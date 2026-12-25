@@ -1,0 +1,177 @@
+OK   Què toca fer demà a l'hort? -> {"tasca":"Collir carabasses"} 
+OK   Qui ha de podar la parra? -> {"qui":"òscar"} 
+OK   On va la malla anti-ocells? -> {"lloc":"bancal 2"} 
+OK   Quantes coses queden per fer? -> {"total":9} 
+OK   Quantes feines portem fetes? -> {"total":9} 
+OK   Què hi ha apuntat per fer? -> {"tasques":["Regar els tomàquets","Collir carabasses","Sembrar enciams","Podar la parra","Desherbar les mongetes","Posar malla anti-ocells","Adobar amb compost","Netejar l'aljub","Plantar alls"]} 
+OK   Quants minuts hem dedicat a l'hort en total? -> {"minuts":570} 
+OK   Quants minuts ha treballat l'Èlia? -> {"minuts":65} 
+OK   Quantes feines ha fet l'Àngel? -> {"total":2} 
+OK   Què ha fet en Pau? -> {"tasques":["Sembrar raves","Muntar l'espantaocells"]} 
+OK   Quin dia vam sembrar les raves? -> {"dia":"2026-08-20"} 
+OK   Ja s'han regat els tomàquets avui? -> {"fet":false} 
+OK   Què es va fer dissabte passat? -> {"tasques":["Treure les males herbes","Reparar la tanca"]} 
+OK   Què s'ha de fer divendres que ve? -> {"tasca":"Sembrar enciams"} 
+OK   Qui té feina d'aquí a tres dies? -> {"qui":"Núria"} 
+OK   Quantes feines vam fer abans-d'ahir? -> {"total":0} 
+OK   Què cal fer a finals de mes? -> {"tasques":["Posar malla anti-ocells","Adobar amb compost"]} 
+OK   Què hi ha previst la setmana que ve? -> {"tasques":["Desherbar les mongetes","Posar malla anti-ocells","Adobar amb compost"]} 
+OK   Què hem fet aquesta setmana? -> {"tasques":["Collir albergínies"]} 
+OK   Quants minuts hem treballat els últims 7 dies? -> {"minuts":340} 
+OK   Quina ha estat la feina més llarga? -> {"tasca":"Reparar la tanca","minuts":120} 
+OK   Qui ha fet la feina més curta? -> {"qui":"èlia"} 
+OK   Quina és la propera feina? -> {"tasca":"Regar els tomàquets","dia":"2026-09-15"} 
+OK   Quina va ser l'última cosa que es va fer? -> {"tasca":"Collir albergínies","qui":"Núria"} 
+OK   Qui s'encarrega de netejar l'aljub i quin dia? -> {"qui":"òscar","dia":"2026-10-03"} 
+OK   Qui s'ocupa de la zona de la pèrgola? -> {"qui":"òscar"} 
+OK   Quin dia s'ha d'adobar? -> {"dia":"2026-09-27"} 
+OK   Quantes tasques té pendents l'Àngel? -> {"total":2} 
+OK   Quan es va arreglar la tanca? -> {"dia":"2026-09-12"} 
+OK   Quants minuts de feina portem i quants quilos de compost hem afegit? -> {"minuts":570,"quilos":71.5} 
+OK   Quan es va sembrar el bròquil? -> {"dia":"2026-08-25"} 
+OK   On hem posat les faves? -> {"bancal":"bancal 4"} 
+OK   Qui va sembrar les raves? -> {"qui":"Pau"} 
+OK   Quants quilos de tomàquet s'han collit en total? -> {"quilos":36} 
+OK   Quants quilos hem portat de l'hort? -> {"quilos":68.5} 
+OK   Quantes llavors hem posat en terra? -> {"total":8} 
+OK   Quantes collites hi ha apuntades? -> {"total":10} 
+OK   Què hem sembrat aquesta setmana? -> {"cultius":["Cols","Faves"]} 
+OK   Què vam sembrar dilluns passat? -> {"cultiu":"Cols"} 
+OK   Què es va collir dissabte passat? -> {"cultiu":"Tomàquet"} 
+OK   Quants quilos es van collir ahir? -> {"quilos":2} 
+OK   Quants quilos hem collit els últims 7 dies? -> {"quilos":26} 
+OK   Quants quilos es van collir al setembre? -> {"quilos":45} 
+OK   Quant ha collit la Núria? -> {"quilos":12} 
+OK   Qui ha fet la collita més gran? -> {"qui":"èlia","quilos":15} 
+OK   Quina ha estat l'última collita? -> {"cultiu":"Espinacs","dia":"2026-09-14"} 
+OK   Quin és l'últim cultiu que hem sembrat? -> {"cultiu":"Faves"} 
+OK   Què va ser el primer que vam sembrar? -> {"cultiu":"Espinacs"} 
+OK   Els naps estan al bancal 3? -> {"al_bancal_3":true} 
+OK   S'ha collit alguna carabassa aquest mes? -> {"collida":true} 
+OK   Ja hem pogut collir pastanagues? -> {"collida":false} 
+OK   Quants bancals diferents fem servir? -> {"total":4} 
+OK   Quins bancals tenen alguna cosa plantada? -> {"bancals":["bancal 1","bancal 2","bancal 3","bancal 4"]} 
+OK   Quants quilos de pebrot i quants de tomàquet portem? -> {"pebrots":6,"tomaquets":36} 
+OK   Quants quilos pesa de mitjana cada collita? -> {"mitjana":6.85} 
+OK   Quantes coses ha sembrat la Núria? -> {"total":2} 
+OK   Què vam sembrar la setmana passada? -> {"cultius":["Enciam","Naps"]} 
+OK   Quan vam collir l'última carabassa? -> {"dia":"2026-09-09"} 
+OK   Quants quilos hem collit i quantes tasques hem fet a l'hort? -> {"quilos":68.5,"tasques":9} 
+OK   Qui té la motoserra? -> {"qui":"úrsula"} 
+OK   Qui s'ha quedat el trepant? -> {"qui":"Núria"} 
+OK   Quan s'ha de tornar l'escala? -> {"dia":"2026-10-05"} 
+OK   Des de quan té l'Íngrid l'escarificador? -> {"dia":"2026-08-30"} 
+OK   On guardem la regadora? -> {"lloc":"prestatge B"} 
+OK   Com està el carretó? -> {"estat":"cal arreglar"} 
+OK   Quants tipus d'eines hi ha al cobert? -> {"total":9} 
+OK   Quantes peces tenim al cobert? -> {"total":21} 
+OK   Quantes coses han sortit del cobert? -> {"total":8} 
+OK   Quines eines ens falten ara? -> {"eines":["Escarificador","Motoserra","Pala","Carretó gran","Trepant","Tisores de podar","Motocultor","Escala"]} 
+OK   Quines eines cal arreglar? -> {"eines":["Carretó","Mànega"]} 
+OK   Quantes eines estan en bon estat? -> {"total":6} 
+OK   Quantes eines té l'Íngrid? -> {"total":2} 
+OK   Què té l'Íngrid? -> {"eines":["Escarificador","Escala"]} 
+OK   Qui s'ho ha deixat per tornar? -> {"persones":["íngrid","úrsula"]} 
+OK   Quantes eines s'haurien d'haver tornat ja? -> {"total":2} 
+OK   Què s'ha de tornar demà? -> {"eina":"Pala"} 
+OK   Què s'ha de tornar aquesta setmana? -> {"eines":["Pala","Carretó gran","Trepant"]} 
+OK   Quines eines han de tornar la setmana que ve? -> {"eines":["Tisores de podar"]} 
+OK   Què es va deixar dissabte passat? -> {"eina":"Trepant"} 
+OK   Què van agafar abans-d'ahir? -> {"eina":"Tisores de podar"} 
+OK   Quines eines han sortit els últims 7 dies? -> {"eines":["Carretó gran","Trepant","Tisores de podar","Motocultor","Escala"]} 
+OK   Quina eina fa més temps que és fora? -> {"eina":"Escarificador","qui":"íngrid"} 
+OK   Quina serà la propera eina a tornar? -> {"eina":"Pala"} 
+OK   De quina eina tenim més unitats? -> {"eina":"Regadora","unitats":5} 
+OK   Queda alguna pala al cobert? -> {"hi_ha":true} 
+OK   Ja ha tornat l'Òscar la pala? -> {"tornada":false} 
+OK   Qui té el motocultor i fins quan? -> {"qui":"Pau","dia":"2026-09-28"} 
+OK   Quantes unitats de mitjana tenim de cada eina? -> {"mitjana":2.3333333333333335} 
+OK   Quantes eines estan fora i quantes tasques queden a l'hort? -> {"eines":8,"tasques":9} 
+OK   Quant ha de pagar la Mercè pel cistell de fruita? -> {"euros":15} 
+OK   Quan va demanar l'oli l'Òscar? -> {"dia":"2026-09-08"} 
+OK   Què ha demanat la Núria? -> {"producte":"Formatge fresc"} 
+OK   Quin dia es va portar la mel a en Jordi? -> {"dia":"2026-09-11"} 
+OK   Ja ha pagat l'Àngel el formatge? -> {"ha_pagat":false} 
+OK   Qui s'ha deixat de pagar? -> {"clients":["àngel Mas","Jordi Pons","òscar Bosch"]} 
+OK   Quantes comandes hi ha per portar? -> {"total":9} 
+OK   Quantes comandes hem repartit ja? -> {"total":8} 
+OK   Quant val tot el que queda per portar? -> {"euros":93} 
+OK   Quantes comandes de cistell de verdura hi ha pendents? -> {"total":2} 
+OK   Quantes comandes ha fet la Mercè? -> {"total":2} 
+OK   Quant ha demanat en Jordi en total? -> {"euros":22} 
+OK   Quantes comandes s'han portat sense cobrar? -> {"total":3} 
+OK   Què es va demanar ahir? -> {"productes":["Cistell de verdura"]} 
+OK   Què s'ha demanat avui? -> {"productes":["Formatge fresc","Pa de pagès"]} 
+OK   Què es va demanar dissabte passat? -> {"producte":"Mel de romaní"} 
+OK   Quantes comandes hem entregat aquesta setmana? -> {"total":1} 
+OK   Què es va entregar abans-d'ahir? -> {"producte":"Cistell de verdura"} 
+OK   Quantes comandes hem portat els últims 7 dies? -> {"total":5} 
+OK   Quants diners es van demanar la setmana passada? -> {"euros":58} 
+OK   Quina és la comanda més cara? -> {"producte":"Cistell de verdura","client":"Mercè Vidal"} 
+OK   Qui ha fet la comanda més barata? -> {"client":"àngel Mas"} 
+OK   Quina va ser l'última entrega? -> {"producte":"Oli d'oliva (litre)","client":"Mercè Vidal"} 
+OK   Quina comanda fa més dies que espera? -> {"producte":"Melmelada de figues","client":"úrsula Casals"} 
+OK   Quants euros val una comanda de mitjana? -> {"mitjana":10.333333333333334} 
+OK   Ja s'ha dut el pa a la Úrsula? -> {"entregat":true} 
+OK   L'Èlia té alguna comanda per rebre? -> {"pendent":true} 
+OK   Quant val la mel de l'Èlia i quan la va demanar? -> {"euros":9,"dia":"2026-09-12"} 
+OK   Quants quilos de tomàquet hem collit i quantes comandes falta portar? -> {"quilos":36,"comandes":9} 
+OK   Qui va portar les closques d'ou? -> {"qui":"Pau"} 
+OK   Quants quilos de fulles seques s'han afegit? -> {"quilos":20} 
+OK   Quant marro de cafè hem aportat? -> {"quilos":5} 
+OK   Quant compost ha anat al bancal 1? -> {"quilos":28} 
+OK   Quin dia vam abonar el bancal 4? -> {"dia":"2026-09-09"} 
+OK   Qui va escampar compost ahir? -> {"qui":"òscar"} 
+OK   Quants quilos hem aportat en total? -> {"quilos":71.5} 
+OK   Quants quilos hem gastat en total? -> {"quilos":75} 
+OK   Quantes vegades hem tirat coses al compostador? -> {"total":10} 
+OK   Quants cops hem tret compost? -> {"total":7} 
+OK   Què ha portat la Núria? -> {"materials":["Pells de verdura"]} 
+OK   Quins materials hi tirem? -> {"materials":["Closques d'ou","Fulles seques","Herba tallada","Marro de cafè","Pells de verdura","Restes de poda"]} 
+OK   Quins bancals han rebut compost? -> {"bancals":["bancal 1","bancal 2","bancal 3","bancal 4"]} 
+OK   Quantes vegades ha portat herba l'Àngel? -> {"total":2} 
+OK   Quant s'ha afegit la setmana passada? -> {"quilos":22} 
+OK   Quant vam portar ahir? -> {"quilos":8} 
+OK   Quants quilos hem escampat els últims 7 dies? -> {"quilos":30} 
+OK   Quant es va afegir el mes passat? -> {"quilos":35} 
+OK   Quin material ha pesat més en una aportació? -> {"material":"Herba tallada","quilos":15} 
+OK   Qui va treure més compost d'un cop? -> {"qui":"àngel"} 
+OK   Quina va ser l'última aportació? -> {"material":"Fulles seques","qui":"òscar"} 
+OK   A quin bancal vam abonar per última vegada? -> {"bancal":"bancal 3","quilos":6} 
+OK   Quin bancal en va rebre menys? -> {"bancal":"bancal 2"} 
+OK   Quants quilos s'afegeixen de mitjana cada cop? -> {"mitjana":7.15} 
+OK   S'ha afegit res al compostador avui? -> {"afegit":false} 
+OK   L'Èlia ja ha escampat compost? -> {"escampat":true} 
+OK   Quant ha portat la Núria i quantes vegades? -> {"quilos":11,"vegades":2} 
+OK   Quants quilos de compost hem aportat i quants litres hem recarregat d'aigua? -> {"quilos":71.5,"litres":2200} 
+OK   Quants litres va apuntar l'Àngel ahir? -> {"litres":420} 
+OK   Quants litres hi havia a la cisterna el 28 d'agost? -> {"litres":300} 
+OK   Qui va mirar el dipòsit petit el 5 de setembre? -> {"qui":"Núria"} 
+OK   D'on venia l'aigua que es va posar ahir? -> {"origen":"pluja"} 
+OK   Quants litres es van posar a la cisterna el 30 d'agost? -> {"litres":180} 
+OK   Qui va llegir el dipòsit gran el 10 de setembre? -> {"qui":"òscar"} 
+OK   Quantes vegades s'ha mirat el nivell? -> {"total":9} 
+OK   Quantes vegades hem omplert dipòsits? -> {"total":8} 
+OK   Quants litres hem afegit en total? -> {"litres":2200} 
+OK   Quanta aigua de pluja hem recollit? -> {"litres":1250} 
+OK   Quants cops ha vingut el camió? -> {"total":2} 
+OK   Quantes lectures ha fet la Núria? -> {"total":2} 
+OK   Quins dipòsits s'han omplert amb aigua de pou? -> {"dipositos":["cisterna","dipòsit gran","dipòsit petit"]} 
+OK   Quants litres vam afegir la setmana passada? -> {"litres":700} 
+OK   Quants litres hem afegit aquesta setmana? -> {"litres":720} 
+OK   Quants litres vam recarregar els últims 7 dies? -> {"litres":1120} 
+OK   Quants litres hem afegit a l'agost? -> {"litres":680} 
+OK   Quants litres es van afegir divendres passat? -> {"litres":250} 
+OK   Quin dipòsit ha tingut la lectura més baixa? -> {"diposit":"dipòsit petit","litres":80} 
+OK   Quin dia es va veure el nivell més alt? -> {"dia":"2026-08-20","litres":900} 
+OK   Quina ha estat l'última lectura? -> {"diposit":"dipòsit gran","litres":420} 
+OK   Quina és la darrera recàrrega? -> {"diposit":"cisterna","litres":120} 
+OK   Quan va ser la recàrrega més gran i d'on venia? -> {"dia":"2026-09-14","origen":"pluja"} 
+OK   Quan es va omplir per última vegada el dipòsit petit? -> {"dia":"2026-09-13"} 
+OK   Avui s'ha afegit aigua? -> {"afegida":true} 
+OK   Algú ha mirat la cisterna aquesta setmana? -> {"mirada":false} 
+OK   Van carregar aigua de pou dissabte passat? -> {"carregada":false} 
+OK   Quants litres hi havia de mitjana a les lectures? -> {"mitjana":371.1111111111111} 
+OK   Qui va mirar el nivell abans-d'ahir? -> {"qui":"Pau"} 
+OK   Quan va venir l'últim camió i quants litres va deixar? -> {"dia":"2026-09-11","litres":250} 
+done 187 dropped 0

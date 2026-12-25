@@ -1,0 +1,4086 @@
+{
+ "date": "2026-11-05",
+ "tools": [
+  {
+   "name": "Pràctica de piano",
+   "queries": [
+    {
+     "name": "practica_piano",
+     "description": "Torna les sessions de pràctica de piano: la data, qui toca, la peça, els minuts que dura i si s'ha tocat amb metrònom.",
+     "records": [
+      {
+       "data": "2026-10-12",
+       "qui": "Marta",
+       "peca": "Minuet en sol",
+       "minuts": 20,
+       "amb_metronom": true
+      },
+      {
+       "data": "2026-10-19",
+       "qui": "Pau",
+       "peca": "Per a Elisa",
+       "minuts": 35,
+       "amb_metronom": false
+      },
+      {
+       "data": "2026-10-22",
+       "qui": "Júlia",
+       "peca": "Sonatina en do",
+       "minuts": 20,
+       "amb_metronom": true
+      },
+      {
+       "data": "2026-10-27",
+       "qui": "Marta",
+       "peca": "Clair de lune",
+       "minuts": 40,
+       "amb_metronom": true
+      },
+      {
+       "data": "2026-10-30",
+       "qui": "Júlia",
+       "peca": "Gymnopédie núm. 1",
+       "minuts": 25,
+       "amb_metronom": false
+      },
+      {
+       "data": "2026-11-01",
+       "qui": "Marta",
+       "peca": "Minuet en sol",
+       "minuts": 25,
+       "amb_metronom": true
+      },
+      {
+       "data": "2026-11-02",
+       "qui": "Pau",
+       "peca": "Per a Elisa",
+       "minuts": 30,
+       "amb_metronom": true
+      },
+      {
+       "data": "2026-11-03",
+       "qui": "Marta",
+       "peca": "Clair de lune",
+       "minuts": 45,
+       "amb_metronom": false
+      },
+      {
+       "data": "2026-11-04",
+       "qui": "Júlia",
+       "peca": "Gymnopédie núm. 1",
+       "minuts": 30,
+       "amb_metronom": true
+      },
+      {
+       "data": "2026-11-05",
+       "qui": "Pau",
+       "peca": "Sonatina en do",
+       "minuts": 15,
+       "amb_metronom": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Classes de guitarra",
+   "queries": [
+    {
+     "name": "classes_guitarra",
+     "description": "Torna les classes de guitarra: la data, l'alumne, el professor, el tema, el preu en euros i si ja s'ha pagat.",
+     "records": [
+      {
+       "data": "2026-10-01",
+       "alumne": "Júlia",
+       "professor": "Jordi",
+       "tema": "acords oberts",
+       "preu": 18,
+       "pagada": true
+      },
+      {
+       "data": "2026-10-08",
+       "alumne": "Arnau",
+       "professor": "Neus",
+       "tema": "escales pentatòniques",
+       "preu": 20,
+       "pagada": true
+      },
+      {
+       "data": "2026-10-15",
+       "alumne": "Júlia",
+       "professor": "Jordi",
+       "tema": "ritme i rasgueig",
+       "preu": 18,
+       "pagada": true
+      },
+      {
+       "data": "2026-10-22",
+       "alumne": "Arnau",
+       "professor": "Neus",
+       "tema": "acords amb cella",
+       "preu": 20,
+       "pagada": false
+      },
+      {
+       "data": "2026-10-29",
+       "alumne": "Laia",
+       "professor": "Jordi",
+       "tema": "acords oberts",
+       "preu": 18,
+       "pagada": true
+      },
+      {
+       "data": "2026-11-03",
+       "alumne": "Júlia",
+       "professor": "Jordi",
+       "tema": "ritme i rasgueig",
+       "preu": 18,
+       "pagada": false
+      },
+      {
+       "data": "2026-11-05",
+       "alumne": "Arnau",
+       "professor": "Neus",
+       "tema": "escales pentatòniques",
+       "preu": 20,
+       "pagada": false
+      },
+      {
+       "data": "2026-11-10",
+       "alumne": "Laia",
+       "professor": "Jordi",
+       "tema": "fingerpicking",
+       "preu": 22,
+       "pagada": false
+      },
+      {
+       "data": "2026-11-12",
+       "alumne": "Júlia",
+       "professor": "Jordi",
+       "tema": "fingerpicking",
+       "preu": 22,
+       "pagada": false
+      },
+      {
+       "data": "2026-11-19",
+       "alumne": "Arnau",
+       "professor": "Neus",
+       "tema": "solo de blues",
+       "preu": 30,
+       "pagada": false
+      },
+      {
+       "data": "2026-11-26",
+       "alumne": "Laia",
+       "professor": "Neus",
+       "tema": "solo de blues",
+       "preu": 25,
+       "pagada": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Classe de dibuix",
+   "queries": [
+    {
+     "name": "classe_dibuix",
+     "description": "Torna les classes de dibuix: la data, el tema, la tècnica, la llista de persones que hi assisteixen i la sala.",
+     "records": [
+      {
+       "data": "2026-10-03",
+       "tema": "paisatge de tardor",
+       "tecnica": "aquarel·la",
+       "assistents": [
+        "Anna",
+        "Roger",
+        "Montse"
+       ],
+       "sala": "Sala Gran"
+      },
+      {
+       "data": "2026-10-10",
+       "tema": "retrat",
+       "tecnica": "carbó",
+       "assistents": [
+        "Anna",
+        "Montse"
+       ],
+       "sala": "Aula 2"
+      },
+      {
+       "data": "2026-10-17",
+       "tema": "natura morta",
+       "tecnica": "pastel",
+       "assistents": [
+        "Roger",
+        "Clara",
+        "Montse",
+        "Biel"
+       ],
+       "sala": "Sala Gran"
+      },
+      {
+       "data": "2026-10-24",
+       "tema": "perspectiva",
+       "tecnica": "llapis",
+       "assistents": [
+        "Anna",
+        "Clara"
+       ],
+       "sala": "Aula 2"
+      },
+      {
+       "data": "2026-10-31",
+       "tema": "caricatures",
+       "tecnica": "retolador",
+       "assistents": [
+        "Biel",
+        "Roger",
+        "Anna"
+       ],
+       "sala": "Sala Gran"
+      },
+      {
+       "data": "2026-11-07",
+       "tema": "mans i peus",
+       "tecnica": "carbó",
+       "assistents": [
+        "Montse",
+        "Clara",
+        "Biel",
+        "Anna"
+       ],
+       "sala": "Aula 2"
+      },
+      {
+       "data": "2026-11-10",
+       "tema": "ombres",
+       "tecnica": "llapis",
+       "assistents": [
+        "Clara",
+        "Roger"
+       ],
+       "sala": "Aula 2"
+      },
+      {
+       "data": "2026-11-14",
+       "tema": "paisatge urbà",
+       "tecnica": "aquarel·la",
+       "assistents": [
+        "Anna",
+        "Biel",
+        "Roger",
+        "Montse"
+       ],
+       "sala": "Sala Gran"
+      },
+      {
+       "data": "2026-11-21",
+       "tema": "animals",
+       "tecnica": "pastel",
+       "assistents": [
+        "Clara",
+        "Montse"
+       ],
+       "sala": "Sala Gran"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Projectes de teixit",
+   "queries": [
+    {
+     "name": "projectes_teixit",
+     "description": "Torna els projectes de teixit: el nom, qui el fa, la llana, quants cabdells porta, quan es va començar i si ja està acabat.",
+     "records": [
+      {
+       "nom": "Bufanda gris",
+       "qui": "Montse",
+       "llana": "merino",
+       "cabdells": 4,
+       "data_inici": "2026-09-28",
+       "acabat": true
+      },
+      {
+       "nom": "Jersei per al Biel",
+       "qui": "Montse",
+       "llana": "cotó",
+       "cabdells": 12,
+       "data_inici": "2026-10-05",
+       "acabat": false
+      },
+      {
+       "nom": "Mitjons de Nadal",
+       "qui": "Pilar",
+       "llana": "llana d'ovella",
+       "cabdells": 2,
+       "data_inici": "2026-10-14",
+       "acabat": true
+      },
+      {
+       "nom": "Gorra d'orelles",
+       "qui": "Pilar",
+       "llana": "acrílic",
+       "cabdells": 2,
+       "data_inici": "2026-10-20",
+       "acabat": false
+      },
+      {
+       "nom": "Manta de ganxet",
+       "qui": "Núria",
+       "llana": "cotó",
+       "cabdells": 15,
+       "data_inici": "2026-09-30",
+       "acabat": false
+      },
+      {
+       "nom": "Guants verds",
+       "qui": "Núria",
+       "llana": "merino",
+       "cabdells": 3,
+       "data_inici": "2026-10-25",
+       "acabat": true
+      },
+      {
+       "nom": "Xal de mohair",
+       "qui": "Montse",
+       "llana": "mohair",
+       "cabdells": 5,
+       "data_inici": "2026-11-01",
+       "acabat": false
+      },
+      {
+       "nom": "Barret blau",
+       "qui": "Pilar",
+       "llana": "merino",
+       "cabdells": 2,
+       "data_inici": "2026-11-03",
+       "acabat": false
+      },
+      {
+       "nom": "Coixí de ganxet",
+       "qui": "Núria",
+       "llana": "cotó",
+       "cabdells": 6,
+       "data_inici": "2026-11-04",
+       "acabat": false
+      },
+      {
+       "nom": "Jersei d'infant",
+       "qui": "Montse",
+       "llana": "llana d'ovella",
+       "cabdells": 7,
+       "data_inici": "2026-10-10",
+       "acabat": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Llista de podcasts",
+   "queries": [
+    {
+     "name": "llista_podcasts",
+     "description": "Torna els podcasts de la llista: el títol, el programa, els minuts que dura, qui l'ha recomanat, si ja s'ha escoltat i quan es va afegir.",
+     "records": [
+      {
+       "titol": "L'origen de la sardana",
+       "programa": "Històries de casa",
+       "minuts": 42,
+       "recomanat_per": "Núria",
+       "escoltat": true,
+       "data_afegit": "2026-09-30"
+      },
+      {
+       "titol": "Les cases de colònies",
+       "programa": "Històries de casa",
+       "minuts": 55,
+       "recomanat_per": "Pau",
+       "escoltat": false,
+       "data_afegit": "2026-10-08"
+      },
+      {
+       "titol": "Com funciona un volcà",
+       "programa": "Ciència de butxaca",
+       "minuts": 25,
+       "recomanat_per": "Laia",
+       "escoltat": true,
+       "data_afegit": "2026-10-15"
+      },
+      {
+       "titol": "El cervell dorm",
+       "programa": "Ciència de butxaca",
+       "minuts": 30,
+       "recomanat_per": "Laia",
+       "escoltat": false,
+       "data_afegit": "2026-10-22"
+      },
+      {
+       "titol": "Entrevista amb una lutier",
+       "programa": "Converses de plaça",
+       "minuts": 70,
+       "recomanat_per": "Núria",
+       "escoltat": false,
+       "data_afegit": "2026-10-28"
+      },
+      {
+       "titol": "Les festes majors",
+       "programa": "Converses de plaça",
+       "minuts": 65,
+       "recomanat_per": "Marta",
+       "escoltat": true,
+       "data_afegit": "2026-11-01"
+      },
+      {
+       "titol": "Receptes de la padrina",
+       "programa": "Cuina i memòria",
+       "minuts": 38,
+       "recomanat_per": "Marta",
+       "escoltat": false,
+       "data_afegit": "2026-11-02"
+      },
+      {
+       "titol": "El mercat de Sants",
+       "programa": "Cuina i memòria",
+       "minuts": 45,
+       "recomanat_per": "Pau",
+       "escoltat": false,
+       "data_afegit": "2026-11-04"
+      },
+      {
+       "titol": "La ràdio dels vuitanta",
+       "programa": "Històries de casa",
+       "minuts": 50,
+       "recomanat_per": "Núria",
+       "escoltat": true,
+       "data_afegit": "2026-10-18"
+      },
+      {
+       "titol": "Per què plou",
+       "programa": "Ciència de butxaca",
+       "minuts": 20,
+       "recomanat_per": "Laia",
+       "escoltat": false,
+       "data_afegit": "2026-11-05"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Visites a museus",
+   "queries": [
+    {
+     "name": "visites_museus",
+     "description": "Torna les visites a museus: el museu, la ciutat, la data, el preu de l'entrada en euros i la llista de persones que hi van.",
+     "records": [
+      {
+       "museu": "Museu Picasso",
+       "ciutat": "Barcelona",
+       "data": "2026-10-03",
+       "entrada_euros": 14,
+       "amb": [
+        "Marta",
+        "Pau"
+       ]
+      },
+      {
+       "museu": "Museu d'Història de Barcelona",
+       "ciutat": "Barcelona",
+       "data": "2026-10-11",
+       "entrada_euros": 6,
+       "amb": [
+        "Laia"
+       ]
+      },
+      {
+       "museu": "Museu de Girona",
+       "ciutat": "Girona",
+       "data": "2026-10-17",
+       "entrada_euros": 6,
+       "amb": [
+        "Marta",
+        "Laia",
+        "Arnau"
+       ]
+      },
+      {
+       "museu": "Museu Dalí",
+       "ciutat": "Figueres",
+       "data": "2026-10-25",
+       "entrada_euros": 15,
+       "amb": [
+        "Pau",
+        "Arnau"
+       ]
+      },
+      {
+       "museu": "Museu Cau Ferrat",
+       "ciutat": "Sitges",
+       "data": "2026-10-29",
+       "entrada_euros": 7,
+       "amb": [
+        "Marta",
+        "Pau",
+        "Arnau"
+       ]
+      },
+      {
+       "museu": "Museu Marès",
+       "ciutat": "Barcelona",
+       "data": "2026-11-01",
+       "entrada_euros": 5,
+       "amb": [
+        "Marta"
+       ]
+      },
+      {
+       "museu": "Museu del Joguet",
+       "ciutat": "Figueres",
+       "data": "2026-11-08",
+       "entrada_euros": 8,
+       "amb": [
+        "Laia",
+        "Arnau",
+        "Marta"
+       ]
+      },
+      {
+       "museu": "CosmoCaixa",
+       "ciutat": "Barcelona",
+       "data": "2026-11-14",
+       "entrada_euros": 7,
+       "amb": [
+        "Pau",
+        "Laia"
+       ]
+      },
+      {
+       "museu": "Museu Episcopal de Vic",
+       "ciutat": "Vic",
+       "data": "2026-11-21",
+       "entrada_euros": 8,
+       "amb": [
+        "Marta",
+        "Pau"
+       ]
+      },
+      {
+       "museu": "Museu Nacional d'Art de Catalunya",
+       "ciutat": "Barcelona",
+       "data": "2026-12-05",
+       "entrada_euros": 12,
+       "amb": [
+        "Arnau",
+        "Laia"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "question": "Què va tocar la Júlia el 4 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peca": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "peca"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "first(.practica_piano[] | select((.qui | ascii_downcase) == \"júlia\" and .data == \"2026-11-04\")) | {peca: .peca}"
+  },
+  {
+   "question": "Minuts de pràctica del Pau el 2 de novembre",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "first(.practica_piano[] | select((.qui | ascii_downcase) == \"pau\" and .data == \"2026-11-02\")) | {minuts: .minuts}"
+  },
+  {
+   "question": "La Marta va tocar amb metrònom el dia 3?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "amb_metronom": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "amb_metronom"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "first(.practica_piano[] | select((.qui | ascii_downcase) == \"marta\" and .data == \"2026-11-03\")) | {amb_metronom: .amb_metronom}"
+  },
+  {
+   "question": "Quin dia va tocar la Júlia la sonatina?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "first(.practica_piano[] | select((.qui | ascii_downcase) == \"júlia\" and (.peca | ascii_downcase | contains(\"sonatina\")))) | {dia: .data}"
+  },
+  {
+   "question": "Qui va tocar el Per a Elisa el 19 d'octubre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "first(.practica_piano[] | select((.peca | ascii_downcase | contains(\"per a elisa\")) and .data == \"2026-10-19\")) | {qui: .qui}"
+  },
+  {
+   "question": "Durada de la sessió de la Marta del 27 d'octubre",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "first(.practica_piano[] | select((.qui | ascii_downcase) == \"marta\" and .data == \"2026-10-27\")) | {minuts: .minuts}"
+  },
+  {
+   "question": "I el Pau, què ha tocat avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peca": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "peca"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "first(.practica_piano[] | select((.qui | ascii_downcase) == \"pau\" and .data == \"2026-11-05\")) | {peca: .peca}"
+  },
+  {
+   "question": "Quantes vegades ha tocat la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sessions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sessions"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{sessions: ([.practica_piano[] | select((.qui | ascii_downcase) == \"marta\")] | length)}"
+  },
+  {
+   "question": "Quantes sessions hi ha apuntades en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{total: (.practica_piano | length)}"
+  },
+  {
+   "question": "Nombre de sessions amb metrònom",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sessions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sessions"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{sessions: ([.practica_piano[] | select(.amb_metronom)] | length)}"
+  },
+  {
+   "question": "Quantes sessions hi ha hagut de Per a Elisa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sessions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sessions"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{sessions: ([.practica_piano[] | select((.peca | ascii_downcase | contains(\"per a elisa\")))] | length)}"
+  },
+  {
+   "question": "Total de minuts de piano del Pau",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{minuts: (([.practica_piano[] | select((.qui | ascii_downcase) == \"pau\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quants minuts ha tocat la Júlia en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{minuts: (([.practica_piano[] | select((.qui | ascii_downcase) == \"júlia\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Mitjana de minuts per sessió de la Marta",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{mitjana: ([.practica_piano[] | select((.qui | ascii_downcase) == \"marta\") | .minuts] | add / length)}"
+  },
+  {
+   "question": "Quant dura de mitjana una sessió?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{mitjana: ([.practica_piano[] | .minuts] | add / length)}"
+  },
+  {
+   "question": "Quines peces ha tocat la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "peces"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{peces: ([.practica_piano[] | select((.qui | ascii_downcase) == \"marta\") | .peca] | unique)}"
+  },
+  {
+   "question": "Qui ha tocat més de 30 minuts seguits?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{noms: ([.practica_piano[] | select(.minuts > 30) | .qui] | unique)}"
+  },
+  {
+   "question": "Dies de pràctica sense metrònom",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{dies: [.practica_piano[] | select(.amb_metronom | not) | .data]}"
+  },
+  {
+   "question": "Què ha tocat el Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "peces"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{peces: ([.practica_piano[] | select((.qui | ascii_downcase) == \"pau\") | .peca] | unique)}"
+  },
+  {
+   "question": "Quina ha estat la sessió més llarga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "qui",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": ".practica_piano | max_by(.minuts) | {qui: .qui, minuts: .minuts}"
+  },
+  {
+   "question": "Quan va ser la darrera vegada que va tocar la Júlia i què?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "peca": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "dia",
+     "peca"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "[.practica_piano[] | select((.qui | ascii_downcase) == \"júlia\" and .data <= \"2026-11-05\")] | max_by(.data) | {dia: .data, peca: .peca}"
+  },
+  {
+   "question": "Sessió més curta registrada",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "qui",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": ".practica_piano | min_by(.minuts) | {qui: .qui, minuts: .minuts}"
+  },
+  {
+   "question": "Quants minuts hem tocat aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{minuts: (([.practica_piano[] | select(.data >= \"2026-11-02\" and .data <= \"2026-11-08\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Qui va tocar ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "first(.practica_piano[] | select(.data == \"2026-11-04\")) | {qui: .qui}"
+  },
+  {
+   "question": "Quantes sessions vam fer la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sessions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sessions"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{sessions: ([.practica_piano[] | select(.data >= \"2026-10-26\" and .data <= \"2026-11-01\")] | length)}"
+  },
+  {
+   "question": "Peces tocades els últims 7 dies",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "peces"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{peces: ([.practica_piano[] | select(.data >= \"2026-10-30\" and .data <= \"2026-11-05\") | .peca] | unique)}"
+  },
+  {
+   "question": "Aquest mes, quants minuts i quantes sessions ha fet la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     },
+     "sessions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts",
+     "sessions"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": "{minuts: (([.practica_piano[] | select((.qui | ascii_downcase) == \"marta\" and .data >= \"2026-11-01\" and .data <= \"2026-11-30\") | .minuts] | add) // 0), sessions: ([.practica_piano[] | select((.qui | ascii_downcase) == \"marta\" and .data >= \"2026-11-01\" and .data <= \"2026-11-30\")] | length)}"
+  },
+  {
+   "question": "Quin dia i quants minuts va durar la sessió més llarga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "dia",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "practica_piano"
+   ],
+   "filter": ".practica_piano | max_by(.minuts) | {dia: .data, minuts: .minuts}"
+  },
+  {
+   "question": "Quants minuts de piano ha fet la Júlia i quantes classes de guitarra té?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     },
+     "classes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts",
+     "classes"
+    ]
+   },
+   "queries": [
+    "practica_piano",
+    "classes_guitarra"
+   ],
+   "filter": "{minuts: (([.practica_piano[] | select((.qui | ascii_downcase) == \"júlia\") | .minuts] | add) // 0), classes: ([.classes_guitarra[] | select((.alumne | ascii_downcase) == \"júlia\")] | length)}"
+  },
+  {
+   "question": "Quina nota li ha posat la professora al Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nota": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "nota"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Què fem a la classe d'avui de l'Arnau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tema": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tema"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "first(.classes_guitarra[] | select((.alumne | ascii_downcase) == \"arnau\" and .data == \"2026-11-05\")) | {tema: .tema}"
+  },
+  {
+   "question": "Quant costa la classe de la Laia del 10 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "first(.classes_guitarra[] | select((.alumne | ascii_downcase) == \"laia\" and .data == \"2026-11-10\")) | {euros: .preu}"
+  },
+  {
+   "question": "Qui és el professor de la Júlia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "professor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "professor"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "first(.classes_guitarra[] | select((.alumne | ascii_downcase) == \"júlia\")) | {professor: .professor}"
+  },
+  {
+   "question": "L'Arnau ja ha pagat la classe del 22 d'octubre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagada": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "pagada"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "first(.classes_guitarra[] | select((.alumne | ascii_downcase) == \"arnau\" and .data == \"2026-10-22\")) | {pagada: .pagada}"
+  },
+  {
+   "question": "Quin dia és la classe de fingerpicking de la Júlia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "first(.classes_guitarra[] | select((.alumne | ascii_downcase) == \"júlia\" and (.tema | ascii_downcase | contains(\"fingerpicking\")))) | {dia: .data}"
+  },
+  {
+   "question": "Qui té classe el 19 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "alumne": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "alumne"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "first(.classes_guitarra[] | select(.data == \"2026-11-19\")) | {alumne: .alumne}"
+  },
+  {
+   "question": "Tema de la classe de la Laia del 29 d'octubre",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tema": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tema"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "first(.classes_guitarra[] | select((.alumne | ascii_downcase) == \"laia\" and .data == \"2026-10-29\")) | {tema: .tema}"
+  },
+  {
+   "question": "Quantes classes té l'Arnau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "classes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "classes"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{classes: ([.classes_guitarra[] | select((.alumne | ascii_downcase) == \"arnau\")] | length)}"
+  },
+  {
+   "question": "Quantes classes hi ha programades en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{total: (.classes_guitarra | length)}"
+  },
+  {
+   "question": "Nombre de classes sense pagar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "classes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "classes"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{classes: ([.classes_guitarra[] | select(.pagada | not)] | length)}"
+  },
+  {
+   "question": "Quantes classes dóna en Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "classes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "classes"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{classes: ([.classes_guitarra[] | select((.professor | ascii_downcase) == \"jordi\")] | length)}"
+  },
+  {
+   "question": "Quants euros deu la Júlia de classes pendents?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{euros: (([.classes_guitarra[] | select((.alumne | ascii_downcase) == \"júlia\" and (.pagada | not)) | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Total d'euros pagats per l'Arnau",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{euros: (([.classes_guitarra[] | select((.alumne | ascii_downcase) == \"arnau\" and .pagada) | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quant val de mitjana una classe amb la Neus?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{mitjana: ([.classes_guitarra[] | select((.professor | ascii_downcase) == \"neus\") | .preu] | add / length)}"
+  },
+  {
+   "question": "Quant queda per pagar en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{euros: (([.classes_guitarra[] | select(.pagada | not) | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Qui té alguna classe pendent de pagar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "alumnes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "alumnes"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{alumnes: ([.classes_guitarra[] | select(.pagada | not) | .alumne] | unique)}"
+  },
+  {
+   "question": "Quins temes treballa amb en Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "temes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "temes"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{temes: ([.classes_guitarra[] | select((.professor | ascii_downcase) == \"jordi\") | .tema] | unique)}"
+  },
+  {
+   "question": "Dates de les classes de la Laia",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{dies: [.classes_guitarra[] | select((.alumne | ascii_downcase) == \"laia\") | .data]}"
+  },
+  {
+   "question": "Temes de les classes que costen més de 20 euros",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "temes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "temes"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{temes: ([.classes_guitarra[] | select(.preu > 20) | .tema] | unique)}"
+  },
+  {
+   "question": "Quina és la classe més cara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "dia",
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": ".classes_guitarra | max_by(.preu) | {dia: .data, euros: .preu}"
+  },
+  {
+   "question": "Quan és la següent classe de la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "[.classes_guitarra[] | select((.alumne | ascii_downcase) == \"laia\" and .data >= \"2026-11-05\")] | min_by(.data) | {dia: .data}"
+  },
+  {
+   "question": "Quina va ser l'última classe de la Júlia i de què va?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "tema": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "dia",
+     "tema"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "[.classes_guitarra[] | select((.alumne | ascii_downcase) == \"júlia\" and .data <= \"2026-11-05\")] | max_by(.data) | {dia: .data, tema: .tema}"
+  },
+  {
+   "question": "Quantes classes tenim aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "classes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "classes"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{classes: ([.classes_guitarra[] | select(.data >= \"2026-11-02\" and .data <= \"2026-11-08\")] | length)}"
+  },
+  {
+   "question": "Qui té classe la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "alumnes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "alumnes"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{alumnes: [.classes_guitarra[] | select(.data >= \"2026-11-09\" and .data <= \"2026-11-15\") | .alumne]}"
+  },
+  {
+   "question": "Quant s'ha de pagar de classes aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{euros: (([.classes_guitarra[] | select(.data >= \"2026-11-01\" and .data <= \"2026-11-30\") | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quantes classes va haver-hi la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "classes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "classes"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{classes: ([.classes_guitarra[] | select(.data >= \"2026-10-26\" and .data <= \"2026-11-01\")] | length)}"
+  },
+  {
+   "question": "Quantes classes té la Júlia i quant paga en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "classes": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "classes",
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": "{classes: ([.classes_guitarra[] | select((.alumne | ascii_downcase) == \"júlia\")] | length), euros: (([.classes_guitarra[] | select((.alumne | ascii_downcase) == \"júlia\") | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quan és la darrera classe i amb quin professor?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "professor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "dia",
+     "professor"
+    ]
+   },
+   "queries": [
+    "classes_guitarra"
+   ],
+   "filter": ".classes_guitarra | max_by(.data) | {dia: .data, professor: .professor}"
+  },
+  {
+   "question": "Quin tema de dibuix toca el 10 de novembre i quant val la guitarra de la Laia aquell dia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tema": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "tema",
+     "euros"
+    ]
+   },
+   "queries": [
+    "classe_dibuix",
+    "classes_guitarra"
+   ],
+   "filter": "{tema: (first(.classe_dibuix[] | select(.data == \"2026-11-10\")) | .tema), euros: (first(.classes_guitarra[] | select((.alumne | ascii_downcase) == \"laia\" and .data == \"2026-11-10\")) | .preu)}"
+  },
+  {
+   "question": "Quantes cordes té la guitarra de l'Arnau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cordes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cordes"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quina tècnica fem el 14 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tecnica": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tecnica"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "first(.classe_dibuix[] | select(.data == \"2026-11-14\")) | {tecnica: .tecnica}"
+  },
+  {
+   "question": "On és la classe de dibuix del 7 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sala": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sala"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "first(.classe_dibuix[] | select(.data == \"2026-11-07\")) | {sala: .sala}"
+  },
+  {
+   "question": "Qui ve a dibuixar el 21 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assistents": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "assistents"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "first(.classe_dibuix[] | select(.data == \"2026-11-21\")) | {assistents: .assistents}"
+  },
+  {
+   "question": "Quin dia vam fer caricatures?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "first(.classe_dibuix[] | select((.tema | ascii_downcase | contains(\"caricatures\")))) | {dia: .data}"
+  },
+  {
+   "question": "Tema de la classe del 24 d'octubre",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tema": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tema"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "first(.classe_dibuix[] | select(.data == \"2026-10-24\")) | {tema: .tema}"
+  },
+  {
+   "question": "A quina sala fem el retrat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sala": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sala"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "first(.classe_dibuix[] | select((.tema | ascii_downcase | contains(\"retrat\")))) | {sala: .sala}"
+  },
+  {
+   "question": "Amb què vam pintar la natura morta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tecnica": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tecnica"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "first(.classe_dibuix[] | select((.tema | ascii_downcase | contains(\"natura morta\")))) | {tecnica: .tecnica}"
+  },
+  {
+   "question": "A quantes classes ha anat la Montse?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "classes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "classes"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{classes: ([.classe_dibuix[] | select(any(.assistents[]; ascii_downcase == \"montse\"))] | length)}"
+  },
+  {
+   "question": "Quantes classes de dibuix hi ha en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{total: (.classe_dibuix | length)}"
+  },
+  {
+   "question": "Nombre de classes a l'Aula 2",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "classes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "classes"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{classes: ([.classe_dibuix[] | select((.sala | ascii_downcase) == \"aula 2\")] | length)}"
+  },
+  {
+   "question": "Quantes classes hi ha hagut de carbó?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "classes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "classes"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{classes: ([.classe_dibuix[] | select((.tecnica | ascii_downcase) == \"carbó\")] | length)}"
+  },
+  {
+   "question": "Quanta gent ha vingut en total a les classes d'aquarel·la?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{persones: (([.classe_dibuix[] | select((.tecnica | ascii_downcase) == \"aquarel·la\") | (.assistents | length)] | add) // 0)}"
+  },
+  {
+   "question": "Quanta gent ve de mitjana a les classes que ja hem fet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{mitjana: ([.classe_dibuix[] | select(.data <= \"2026-11-05\") | (.assistents | length)] | add / length)}"
+  },
+  {
+   "question": "Total de persones que han vingut a la Sala Gran",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{persones: (([.classe_dibuix[] | select((.sala | ascii_downcase) == \"sala gran\") | (.assistents | length)] | add) // 0)}"
+  },
+  {
+   "question": "Quanta gent ha vingut a les classes de carbó?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{persones: (([.classe_dibuix[] | select((.tecnica | ascii_downcase) == \"carbó\") | (.assistents | length)] | add) // 0)}"
+  },
+  {
+   "question": "Quins dies fem aquarel·la?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{dies: [.classe_dibuix[] | select((.tecnica | ascii_downcase) == \"aquarel·la\") | .data]}"
+  },
+  {
+   "question": "Temes de les classes de l'Aula 2",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "temes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "temes"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{temes: [.classe_dibuix[] | select((.sala | ascii_downcase) == \"aula 2\") | .tema]}"
+  },
+  {
+   "question": "De què van les classes on ve la Clara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "temes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "temes"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{temes: [.classe_dibuix[] | select(any(.assistents[]; ascii_downcase == \"clara\")) | .tema]}"
+  },
+  {
+   "question": "Quines classes han tingut més de tres persones? Només els temes",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "temes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "temes"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{temes: [.classe_dibuix[] | select((.assistents | length) > 3) | .tema]}"
+  },
+  {
+   "question": "Quina és la propera classe?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "tema": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "dia",
+     "tema"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "[.classe_dibuix[] | select(.data >= \"2026-11-05\")] | min_by(.data) | {dia: .data, tema: .tema}"
+  },
+  {
+   "question": "Quina va ser l'última classe que vam fer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "tema": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "dia",
+     "tema"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "[.classe_dibuix[] | select(.data <= \"2026-11-05\")] | max_by(.data) | {dia: .data, tema: .tema}"
+  },
+  {
+   "question": "Quina va ser la primera classe del curs?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "tema": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "dia",
+     "tema"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": ".classe_dibuix | min_by(.data) | {dia: .data, tema: .tema}"
+  },
+  {
+   "question": "Quantes classes hi ha aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "classes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "classes"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{classes: ([.classe_dibuix[] | select(.data >= \"2026-11-02\" and .data <= \"2026-11-08\")] | length)}"
+  },
+  {
+   "question": "Què dibuixarem la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "temes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "temes"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{temes: [.classe_dibuix[] | select(.data >= \"2026-11-09\" and .data <= \"2026-11-15\") | .tema]}"
+  },
+  {
+   "question": "Qui va venir la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assistents": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "assistents"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "first(.classe_dibuix[] | select(.data >= \"2026-10-26\" and .data <= \"2026-11-01\")) | {assistents: .assistents}"
+  },
+  {
+   "question": "Quantes classes de dibuix hi ha aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "classes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "classes"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{classes: ([.classe_dibuix[] | select(.data >= \"2026-11-01\" and .data <= \"2026-11-30\")] | length)}"
+  },
+  {
+   "question": "Quantes classes de pastel hi ha i de què van?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "classes": {
+      "type": "integer"
+     },
+     "temes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "classes",
+     "temes"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "{classes: ([.classe_dibuix[] | select((.tecnica | ascii_downcase) == \"pastel\")] | length), temes: [.classe_dibuix[] | select((.tecnica | ascii_downcase) == \"pastel\") | .tema]}"
+  },
+  {
+   "question": "Amb quina tècnica i a quina sala fem les ombres?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tecnica": {
+      "type": "string"
+     },
+     "sala": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tecnica",
+     "sala"
+    ]
+   },
+   "queries": [
+    "classe_dibuix"
+   ],
+   "filter": "first(.classe_dibuix[] | select((.tema | ascii_downcase | contains(\"ombres\")))) | {tecnica: .tecnica, sala: .sala}"
+  },
+  {
+   "question": "Quanta gent ve a dibuix el 10 de novembre i quants projectes de punt porta la Montse?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "integer"
+     },
+     "projectes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persones",
+     "projectes"
+    ]
+   },
+   "queries": [
+    "classe_dibuix",
+    "projectes_teixit"
+   ],
+   "filter": "{persones: (first(.classe_dibuix[] | select(.data == \"2026-11-10\")) | (.assistents | length)), projectes: ([.projectes_teixit[] | select((.qui | ascii_downcase) == \"montse\")] | length)}"
+  },
+  {
+   "question": "Quin preu té la classe de dibuix?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Amb quina llana es fa la manta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llana": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "llana"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "first(.projectes_teixit[] | select((.nom | ascii_downcase | contains(\"manta\")))) | {llana: .llana}"
+  },
+  {
+   "question": "Qui fa el xal de mohair?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "first(.projectes_teixit[] | select((.nom | ascii_downcase | contains(\"xal\")))) | {qui: .qui}"
+  },
+  {
+   "question": "Quan va començar la Pilar la gorra?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "first(.projectes_teixit[] | select((.qui | ascii_downcase) == \"pilar\" and (.nom | ascii_downcase | contains(\"gorra\")))) | {dia: .data_inici}"
+  },
+  {
+   "question": "Quina llana fa servir la Núria per als guants?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llana": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "llana"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "first(.projectes_teixit[] | select((.qui | ascii_downcase) == \"núria\" and (.nom | ascii_downcase | contains(\"guants\")))) | {llana: .llana}"
+  },
+  {
+   "question": "El jersei del Biel ja està acabat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "acabat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "acabat"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "first(.projectes_teixit[] | select((.nom | ascii_downcase | contains(\"biel\")))) | {acabat: .acabat}"
+  },
+  {
+   "question": "Quin dia es va començar el coixí de ganxet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "first(.projectes_teixit[] | select((.nom | ascii_downcase | contains(\"coixí\")))) | {dia: .data_inici}"
+  },
+  {
+   "question": "Quants cabdells porta el jersei d'infant?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cabdells": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cabdells"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "first(.projectes_teixit[] | select((.nom | ascii_downcase | contains(\"jersei d'infant\")))) | {cabdells: .cabdells}"
+  },
+  {
+   "question": "Quants projectes té la Montse?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "projectes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "projectes"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{projectes: ([.projectes_teixit[] | select((.qui | ascii_downcase) == \"montse\")] | length)}"
+  },
+  {
+   "question": "Quants projectes hi ha en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{total: (.projectes_teixit | length)}"
+  },
+  {
+   "question": "Quantes coses ja s'han acabat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "acabats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "acabats"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{acabats: ([.projectes_teixit[] | select(.acabat)] | length)}"
+  },
+  {
+   "question": "Nombre de projectes de cotó",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "projectes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "projectes"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{projectes: ([.projectes_teixit[] | select((.llana | ascii_downcase) == \"cotó\")] | length)}"
+  },
+  {
+   "question": "Total de cabdells de la Pilar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cabdells": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "cabdells"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{cabdells: (([.projectes_teixit[] | select((.qui | ascii_downcase) == \"pilar\") | .cabdells] | add) // 0)}"
+  },
+  {
+   "question": "Quants cabdells gasta la Montse en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cabdells": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "cabdells"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{cabdells: (([.projectes_teixit[] | select((.qui | ascii_downcase) == \"montse\") | .cabdells] | add) // 0)}"
+  },
+  {
+   "question": "Mitjana de cabdells per projecte",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{mitjana: ([.projectes_teixit[] | .cabdells] | add / length)}"
+  },
+  {
+   "question": "Quants cabdells necessiten els projectes sense acabar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cabdells": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "cabdells"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{cabdells: (([.projectes_teixit[] | select(.acabat | not) | .cabdells] | add) // 0)}"
+  },
+  {
+   "question": "Què està fent la Núria?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "projectes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "projectes"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{projectes: [.projectes_teixit[] | select((.qui | ascii_downcase) == \"núria\") | .nom]}"
+  },
+  {
+   "question": "Qui ha acabat algun projecte?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{noms: ([.projectes_teixit[] | select(.acabat) | .qui] | unique)}"
+  },
+  {
+   "question": "Quines llanes fa servir la Montse?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llanes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "llanes"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{llanes: ([.projectes_teixit[] | select((.qui | ascii_downcase) == \"montse\") | .llana] | unique)}"
+  },
+  {
+   "question": "Projectes que necessiten més de 5 cabdells",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "projectes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "projectes"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{projectes: [.projectes_teixit[] | select(.cabdells > 5) | .nom]}"
+  },
+  {
+   "question": "Quin és el projecte més gran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     },
+     "cabdells": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "nom",
+     "cabdells"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": ".projectes_teixit | max_by(.cabdells) | {nom: .nom, cabdells: .cabdells}"
+  },
+  {
+   "question": "Quin projecte es va començar primer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "nom",
+     "dia"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": ".projectes_teixit | min_by(.data_inici) | {nom: .nom, dia: .data_inici}"
+  },
+  {
+   "question": "Quin és l'últim que s'ha començat i de qui és?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     },
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom",
+     "qui"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "[.projectes_teixit[] | select(.data_inici <= \"2026-11-05\")] | max_by(.data_inici) | {nom: .nom, qui: .qui}"
+  },
+  {
+   "question": "Quants projectes s'han començat aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "projectes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "projectes"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{projectes: ([.projectes_teixit[] | select(.data_inici >= \"2026-11-02\" and .data_inici <= \"2026-11-08\")] | length)}"
+  },
+  {
+   "question": "Què s'ha començat ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "first(.projectes_teixit[] | select(.data_inici == \"2026-11-04\")) | {nom: .nom}"
+  },
+  {
+   "question": "Quins projectes han començat aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "projectes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "projectes"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{projectes: [.projectes_teixit[] | select(.data_inici >= \"2026-11-01\" and .data_inici <= \"2026-11-30\") | .nom]}"
+  },
+  {
+   "question": "Quants cabdells hem començat a gastar els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cabdells": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "cabdells"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{cabdells: (([.projectes_teixit[] | select(.data_inici >= \"2026-10-30\" and .data_inici <= \"2026-11-05\") | .cabdells] | add) // 0)}"
+  },
+  {
+   "question": "Quants projectes té la Núria i quants n'ha acabat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "projectes": {
+      "type": "integer"
+     },
+     "acabats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "projectes",
+     "acabats"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{projectes: ([.projectes_teixit[] | select((.qui | ascii_downcase) == \"núria\")] | length), acabats: ([.projectes_teixit[] | select((.qui | ascii_downcase) == \"núria\" and .acabat)] | length)}"
+  },
+  {
+   "question": "Quants projectes porta la Pilar i quants cabdells gasta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "projectes": {
+      "type": "integer"
+     },
+     "cabdells": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "projectes",
+     "cabdells"
+    ]
+   },
+   "queries": [
+    "projectes_teixit"
+   ],
+   "filter": "{projectes: ([.projectes_teixit[] | select((.qui | ascii_downcase) == \"pilar\")] | length), cabdells: (([.projectes_teixit[] | select((.qui | ascii_downcase) == \"pilar\") | .cabdells] | add) // 0)}"
+  },
+  {
+   "question": "Quants projectes ha acabat la Núria i quants podcasts li queden per escoltar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "acabats": {
+      "type": "integer"
+     },
+     "pendents": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "acabats",
+     "pendents"
+    ]
+   },
+   "queries": [
+    "projectes_teixit",
+    "llista_podcasts"
+   ],
+   "filter": "{acabats: ([.projectes_teixit[] | select((.qui | ascii_downcase) == \"núria\" and .acabat)] | length), pendents: ([.llista_podcasts[] | select((.recomanat_per | ascii_downcase) == \"núria\" and (.escoltat | not))] | length)}"
+  },
+  {
+   "question": "Quin patró segueix el xal de mohair?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "patro": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "patro"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quant dura el del cervell?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "first(.llista_podcasts[] | select((.titol | ascii_downcase | contains(\"cervell\")))) | {minuts: .minuts}"
+  },
+  {
+   "question": "Qui va recomanar el de les festes majors?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "first(.llista_podcasts[] | select((.titol | ascii_downcase | contains(\"festes majors\")))) | {qui: .recomanat_per}"
+  },
+  {
+   "question": "De quin programa és Per què plou?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "programa": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "programa"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "first(.llista_podcasts[] | select((.titol | ascii_downcase | contains(\"per què plou\")))) | {programa: .programa}"
+  },
+  {
+   "question": "Ja he escoltat el de la lutier?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "escoltat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "escoltat"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "first(.llista_podcasts[] | select((.titol | ascii_downcase | contains(\"lutier\")))) | {escoltat: .escoltat}"
+  },
+  {
+   "question": "Quin dia vaig afegir el del mercat de Sants?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "first(.llista_podcasts[] | select((.titol | ascii_downcase | contains(\"mercat de sants\")))) | {dia: .data_afegit}"
+  },
+  {
+   "question": "Programa de l'entrevista amb la lutier",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "programa": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "programa"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "first(.llista_podcasts[] | select((.titol | ascii_downcase | contains(\"lutier\")))) | {programa: .programa}"
+  },
+  {
+   "question": "Durada de l'episodi del volcà",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "first(.llista_podcasts[] | select((.titol | ascii_downcase | contains(\"volcà\")))) | {minuts: .minuts}"
+  },
+  {
+   "question": "Quants podcasts m'ha recomanat la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "podcasts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "podcasts"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{podcasts: ([.llista_podcasts[] | select((.recomanat_per | ascii_downcase) == \"laia\")] | length)}"
+  },
+  {
+   "question": "Quants podcasts hi ha a la llista?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{total: (.llista_podcasts | length)}"
+  },
+  {
+   "question": "Quants me'n queden per escoltar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "podcasts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "podcasts"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{podcasts: ([.llista_podcasts[] | select(.escoltat | not)] | length)}"
+  },
+  {
+   "question": "Nombre d'episodis de Històries de casa",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "episodis": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "episodis"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{episodis: ([.llista_podcasts[] | select((.programa | ascii_downcase) == \"històries de casa\")] | length)}"
+  },
+  {
+   "question": "Total de minuts d'escolta pendents",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{minuts: (([.llista_podcasts[] | select(.escoltat | not) | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quants minuts sumen els que ha recomanat la Núria?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{minuts: (([.llista_podcasts[] | select((.recomanat_per | ascii_downcase) == \"núria\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quant dura de mitjana un episodi de Ciència de butxaca?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{mitjana: ([.llista_podcasts[] | select((.programa | ascii_downcase) == \"ciència de butxaca\") | .minuts] | add / length)}"
+  },
+  {
+   "question": "Durada mitjana de tots els podcasts",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{mitjana: ([.llista_podcasts[] | .minuts] | add / length)}"
+  },
+  {
+   "question": "Quins de la Laia em queden per escoltar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "podcasts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "podcasts"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{podcasts: [.llista_podcasts[] | select((.recomanat_per | ascii_downcase) == \"laia\" and (.escoltat | not)) | .titol]}"
+  },
+  {
+   "question": "Qui m'ha recomanat podcasts de més de 50 minuts?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{noms: ([.llista_podcasts[] | select(.minuts > 50) | .recomanat_per] | unique)}"
+  },
+  {
+   "question": "Programes amb episodis encara per escoltar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "programes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "programes"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{programes: ([.llista_podcasts[] | select(.escoltat | not) | .programa] | unique)}"
+  },
+  {
+   "question": "Títols dels podcasts de menys de 30 minuts",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{titols: [.llista_podcasts[] | select(.minuts < 30) | .titol]}"
+  },
+  {
+   "question": "Quin és el podcast més llarg?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": ".llista_podcasts | max_by(.minuts) | {titol: .titol, minuts: .minuts}"
+  },
+  {
+   "question": "I el més curt?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": ".llista_podcasts | min_by(.minuts) | {titol: .titol, minuts: .minuts}"
+  },
+  {
+   "question": "Quin és l'últim que he afegit?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "programa": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol",
+     "programa"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "[.llista_podcasts[] | select(.data_afegit <= \"2026-11-05\")] | max_by(.data_afegit) | {titol: .titol, programa: .programa}"
+  },
+  {
+   "question": "Quants podcasts he afegit aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "podcasts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "podcasts"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{podcasts: ([.llista_podcasts[] | select(.data_afegit >= \"2026-11-02\" and .data_afegit <= \"2026-11-08\")] | length)}"
+  },
+  {
+   "question": "Què vaig afegir ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "first(.llista_podcasts[] | select(.data_afegit == \"2026-11-04\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quins podcasts vaig afegir la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "podcasts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "podcasts"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{podcasts: [.llista_podcasts[] | select(.data_afegit >= \"2026-10-26\" and .data_afegit <= \"2026-11-01\") | .titol]}"
+  },
+  {
+   "question": "Minuts de podcasts afegits aquest mes",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{minuts: (([.llista_podcasts[] | select(.data_afegit >= \"2026-11-01\" and .data_afegit <= \"2026-11-30\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quants podcasts m'ha recomanat la Marta i quants minuts sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "podcasts": {
+      "type": "integer"
+     },
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "podcasts",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "{podcasts: ([.llista_podcasts[] | select((.recomanat_per | ascii_downcase) == \"marta\")] | length), minuts: (([.llista_podcasts[] | select((.recomanat_per | ascii_downcase) == \"marta\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quin és el més llarg que em queda per escoltar i quant dura?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "llista_podcasts"
+   ],
+   "filter": "[.llista_podcasts[] | select(.escoltat | not)] | max_by(.minuts) | {titol: .titol, minuts: .minuts}"
+  },
+  {
+   "question": "Quants podcasts em queden per escoltar i quantes visites a museus tenim aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "podcasts": {
+      "type": "integer"
+     },
+     "visites": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "podcasts",
+     "visites"
+    ]
+   },
+   "queries": [
+    "llista_podcasts",
+    "visites_museus"
+   ],
+   "filter": "{podcasts: ([.llista_podcasts[] | select(.escoltat | not)] | length), visites: ([.visites_museus[] | select(.data >= \"2026-11-01\" and .data <= \"2026-11-30\")] | length)}"
+  },
+  {
+   "question": "Quants oients té el programa Cuina i memòria?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "oients": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "oients"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quant val l'entrada del Museu Dalí?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "first(.visites_museus[] | select((.museu | ascii_downcase | contains(\"dalí\")))) | {euros: .entrada_euros}"
+  },
+  {
+   "question": "A quina ciutat és el Cau Ferrat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ciutat": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ciutat"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "first(.visites_museus[] | select((.museu | ascii_downcase | contains(\"cau ferrat\")))) | {ciutat: .ciutat}"
+  },
+  {
+   "question": "Amb qui vam anar al museu de Girona?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "first(.visites_museus[] | select((.museu | ascii_downcase | contains(\"girona\")))) | {persones: .amb}"
+  },
+  {
+   "question": "Quin dia anem al CosmoCaixa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "first(.visites_museus[] | select((.museu | ascii_downcase | contains(\"cosmocaixa\")))) | {dia: .data}"
+  },
+  {
+   "question": "Quin dia va ser la visita al Picasso?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "first(.visites_museus[] | select((.museu | ascii_downcase | contains(\"picasso\")))) | {dia: .data}"
+  },
+  {
+   "question": "On anem el 21 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "museu": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "museu"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "first(.visites_museus[] | select(.data == \"2026-11-21\")) | {museu: .museu}"
+  },
+  {
+   "question": "Quant costa entrar al Marès?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "first(.visites_museus[] | select((.museu | ascii_downcase | contains(\"marès\")))) | {euros: .entrada_euros}"
+  },
+  {
+   "question": "Quantes visites té apuntades la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visites": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "visites"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{visites: ([.visites_museus[] | select(any(.amb[]; ascii_downcase == \"laia\"))] | length)}"
+  },
+  {
+   "question": "Quantes visites hi ha en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{total: (.visites_museus | length)}"
+  },
+  {
+   "question": "Quants museus són a Barcelona?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "museus": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "museus"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{museus: ([.visites_museus[] | select((.ciutat | ascii_downcase) == \"barcelona\")] | length)}"
+  },
+  {
+   "question": "Nombre de visites a Figueres",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visites": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "visites"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{visites: ([.visites_museus[] | select((.ciutat | ascii_downcase) == \"figueres\")] | length)}"
+  },
+  {
+   "question": "Total d'euros d'entrades dels museus de Barcelona",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{euros: (([.visites_museus[] | select((.ciutat | ascii_downcase) == \"barcelona\") | .entrada_euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant sumen les entrades de les visites de la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{euros: (([.visites_museus[] | select(any(.amb[]; ascii_downcase == \"marta\")) | .entrada_euros] | add) // 0)}"
+  },
+  {
+   "question": "Entrada mitjana dels museus de Figueres",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{mitjana: ([.visites_museus[] | select((.ciutat | ascii_downcase) == \"figueres\") | .entrada_euros] | add / length)}"
+  },
+  {
+   "question": "Preu mitjà de totes les entrades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{mitjana: ([.visites_museus[] | .entrada_euros] | add / length)}"
+  },
+  {
+   "question": "A quins museus ha anat el Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "museus": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "museus"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{museus: [.visites_museus[] | select(any(.amb[]; ascii_downcase == \"pau\")) | .museu]}"
+  },
+  {
+   "question": "Museus que costen menys de 7 euros",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "museus": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "museus"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{museus: [.visites_museus[] | select(.entrada_euros < 7) | .museu]}"
+  },
+  {
+   "question": "Qui ha vingut a les visites de Figueres?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{persones: ([.visites_museus[] | select((.ciutat | ascii_downcase) == \"figueres\") | .amb[]] | unique)}"
+  },
+  {
+   "question": "Ciutats on ha anat la Marta",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ciutats": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "ciutats"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{ciutats: ([.visites_museus[] | select(any(.amb[]; ascii_downcase == \"marta\")) | .ciutat] | unique)}"
+  },
+  {
+   "question": "Quin és el museu més car?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "museu": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "museu",
+     "euros"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": ".visites_museus | max_by(.entrada_euros) | {museu: .museu, euros: .entrada_euros}"
+  },
+  {
+   "question": "Quina va ser la darrera visita que vam fer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "museu": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "museu",
+     "dia"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "[.visites_museus[] | select(.data <= \"2026-11-05\")] | max_by(.data) | {museu: .museu, dia: .data}"
+  },
+  {
+   "question": "Quina és la propera visita?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "museu": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "museu",
+     "dia"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "[.visites_museus[] | select(.data >= \"2026-11-05\")] | min_by(.data) | {museu: .museu, dia: .data}"
+  },
+  {
+   "question": "Quins museus visitem aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "museus": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "museus"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{museus: [.visites_museus[] | select(.data >= \"2026-11-02\" and .data <= \"2026-11-08\") | .museu]}"
+  },
+  {
+   "question": "Quant van costar les entrades de la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{euros: (([.visites_museus[] | select(.data >= \"2026-10-26\" and .data <= \"2026-11-01\") | .entrada_euros] | add) // 0)}"
+  },
+  {
+   "question": "Quantes visites tenim aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visites": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "visites"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{visites: ([.visites_museus[] | select(.data >= \"2026-11-01\" and .data <= \"2026-11-30\")] | length)}"
+  },
+  {
+   "question": "On vam anar els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "museu": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "museu"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "first(.visites_museus[] | select(.data >= \"2026-10-30\" and .data <= \"2026-11-05\")) | {museu: .museu}"
+  },
+  {
+   "question": "Quantes visites té el Pau i quant paga en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visites": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "visites",
+     "euros"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": "{visites: ([.visites_museus[] | select(any(.amb[]; ascii_downcase == \"pau\"))] | length), euros: (([.visites_museus[] | select(any(.amb[]; ascii_downcase == \"pau\")) | .entrada_euros] | add) // 0)}"
+  },
+  {
+   "question": "Quin és el museu més barat i quant costa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "museu": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "museu",
+     "euros"
+    ]
+   },
+   "queries": [
+    "visites_museus"
+   ],
+   "filter": ".visites_museus | min_by(.entrada_euros) | {museu: .museu, euros: .entrada_euros}"
+  },
+  {
+   "question": "Quantes visites té la Marta a museus i quants minuts ha tocat de piano?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visites": {
+      "type": "integer"
+     },
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "visites",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "visites_museus",
+    "practica_piano"
+   ],
+   "filter": "{visites: ([.visites_museus[] | select(any(.amb[]; ascii_downcase == \"marta\"))] | length), minuts: (([.practica_piano[] | select((.qui | ascii_downcase) == \"marta\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quin museu té la cua més llarga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "museu": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "museu"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  }
+ ]
+}

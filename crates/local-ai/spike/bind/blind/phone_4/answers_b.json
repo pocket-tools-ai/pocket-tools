@@ -1,0 +1,611 @@
+{
+ "0": {
+  "answer": {
+   "pendents": 5
+  },
+  "rows": {
+   "comandes_proveidors": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": ""
+ },
+ "1": {
+  "answer": {
+   "total": 2361
+  },
+  "rows": {
+   "caixa_dia": [
+    10,
+    11,
+    12
+   ]
+  },
+  "note": ""
+ },
+ "2": {
+  "answer": null,
+  "rows": {},
+  "note": "cap torn ni dia de caixa del 2027-04-15"
+ },
+ "3": {
+  "answer": {
+   "encarrecs": 1
+  },
+  "rows": {
+   "encarrecs": [
+    10
+   ]
+  },
+  "note": ""
+ },
+ "4": {
+  "answer": {
+   "concepte": "Lloguer del pis de març",
+   "import": 780
+  },
+  "rows": {
+   "moviments": [
+    0,
+    8
+   ]
+  },
+  "note": "AMBIGU: el lloguer de març i el d'abril valen igual (780); trio el primer"
+ },
+ "5": {
+  "answer": null,
+  "rows": {},
+  "note": "el proper proveïdor és Benali Fruits (C-112, 2027-04-15) però cap torn diu qui obre el 15"
+ },
+ "6": {
+  "answer": {
+   "client": "Carme Roig",
+   "adreca": "Carrer de Monterols 21, Reus",
+   "data": "2027-04-16"
+  },
+  "rows": {
+   "encarrecs": [
+    10
+   ],
+   "contactes": [
+    2
+   ]
+  },
+  "note": ""
+ },
+ "7": {
+  "answer": {
+   "despeses_casa": 1475.1,
+   "pagat_caixa": 349.5,
+   "vendes": 5017.4
+  },
+  "rows": {
+   "moviments": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "despeses_caixa": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "caixa_dia": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": ""
+ },
+ "8": {
+  "answer": null,
+  "rows": {},
+  "note": "cap torn ni encàrrec per al diumenge 2027-04-18 que digui qui obre"
+ },
+ "9": {
+  "answer": {
+   "proveidor": "Mas del Vidal",
+   "cost": 129.6,
+   "te_telefon": true
+  },
+  "rows": {
+   "comandes_proveidors": [
+    10
+   ],
+   "contactes": [
+    0
+   ]
+  },
+  "note": ""
+ },
+ "10": {
+  "answer": {
+   "marge": 4839.8
+  },
+  "rows": {
+   "caixa_dia": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "despeses_caixa": [
+    10,
+    11
+   ]
+  },
+  "note": ""
+ },
+ "11": {
+  "answer": {
+   "percentatge": 3.54
+  },
+  "rows": {
+   "caixa_dia": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "despeses_caixa": [
+    10,
+    11
+   ]
+  },
+  "note": ""
+ },
+ "12": {
+  "answer": {
+   "diferencia": 197
+  },
+  "rows": {
+   "comandes_proveidors": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "encarrecs": [
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ]
+  },
+  "note": ""
+ },
+ "13": {
+  "answer": {
+   "total": 3964.35
+  },
+  "rows": {
+   "moviments": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "despeses_caixa": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": ""
+ },
+ "14": {
+  "answer": {
+   "mitjana": 802.14
+  },
+  "rows": {
+   "caixa_dia": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "note": "8 dies oberts"
+ },
+ "15": {
+  "answer": {
+   "total": 1824.6
+  },
+  "rows": {
+   "moviments": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "despeses_caixa": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": ""
+ },
+ "16": {
+  "answer": {
+   "total": 249.5
+  },
+  "rows": {
+   "moviments": [
+    12
+   ],
+   "despeses_caixa": [
+    10,
+    11
+   ]
+  },
+  "note": "AMBIGU: compto el súper i les compres de fruita a proveïdors; el dinar de Divendres Sant (categoria oci, 45.8) queda fora"
+ },
+ "17": {
+  "answer": {
+   "total": 15
+  },
+  "rows": {
+   "contactes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": "AMBIGU: compto totes les entrades de la llibreta (inclou Neus, taller, gestor, gerent del mercat)"
+ },
+ "18": {
+  "answer": null,
+  "rows": {},
+  "note": "els encàrrecs no tenen import, no es pot sumar amb la caixa"
+ },
+ "19": {
+  "answer": {
+   "total": 3
+  },
+  "rows": {
+   "encarrecs": [
+    10
+   ],
+   "comandes_proveidors": [
+    11,
+    12
+   ]
+  },
+  "note": ""
+ },
+ "20": {
+  "answer": {
+   "telefon": "639 21 45 08"
+  },
+  "rows": {
+   "comandes_proveidors": [
+    14
+   ],
+   "contactes": [
+    0
+   ]
+  },
+  "note": "comanda més recent: Mas del Vidal (també l'última rebuda)"
+ },
+ "21": {
+  "answer": {
+   "adreca": "Carrer de Monterols 21, Reus"
+  },
+  "rows": {
+   "encarrecs": [
+    10
+   ],
+   "contactes": [
+    2
+   ]
+  },
+  "note": ""
+ },
+ "22": {
+  "answer": null,
+  "rows": {},
+  "note": "cap torn ni caixa del 2027-04-15"
+ },
+ "23": {
+  "answer": {
+   "adreca": "Carretera de Montbrió km 3, Riudoms"
+  },
+  "rows": {
+   "comandes_proveidors": [
+    4
+   ],
+   "contactes": [
+    9
+   ]
+  },
+  "note": ""
+ },
+ "24": {
+  "answer": {
+   "telefon": "688 14 25 70"
+  },
+  "rows": {
+   "encarrecs": [
+    9
+   ],
+   "contactes": [
+    13
+   ]
+  },
+  "note": "AMBIGU: pendent = no pagat; el més antic és el de Pau Mestres (2027-04-10); si fos pendent de recollir seria la Carme Roig"
+ },
+ "25": {
+  "answer": null,
+  "rows": {},
+  "note": "el proper encàrrec és el 2027-04-16 però cap torn diu qui obre aquell dia"
+ },
+ "26": {
+  "answer": {
+   "dia": "2027-04-03",
+   "persona": "Jordi",
+   "telefon": "677 19 30 56"
+  },
+  "rows": {
+   "caixa_dia": [
+    9
+   ],
+   "torns_obertura": [
+    7
+   ],
+   "contactes": [
+    5
+   ]
+  },
+  "note": ""
+ },
+ "27": {
+  "answer": {
+   "proveidor": "Avellanes Gaudí",
+   "total": 172.5
+  },
+  "rows": {
+   "comandes_proveidors": [
+    4,
+    13
+   ],
+   "despeses_caixa": [
+    4
+   ]
+  },
+  "note": "AMBIGU: pagat fins ara 172.5 (C-105); amb la comanda C-114 encara no rebuda serien 310.5"
+ },
+ "28": {
+  "answer": {
+   "client": "Carme Roig",
+   "adreca": "Carrer de Monterols 21, Reus",
+   "data": "2027-04-16"
+  },
+  "rows": {
+   "encarrecs": [
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "contactes": [
+    2
+   ]
+  },
+  "note": "AMBIGU: els cistells de temporada no tenen pes; entre els pesats guanya 13 kg"
+ },
+ "29": {
+  "answer": {
+   "persona": "Neus",
+   "torns": 5,
+   "telefon": "677 19 30 55"
+  },
+  "rows": {
+   "caixa_dia": [
+    8,
+    10,
+    11,
+    13
+   ],
+   "torns_obertura": [
+    12
+   ],
+   "contactes": [
+    4
+   ]
+  },
+  "note": "obertures d'abril: caixa (qui ha obert) i torns"
+ },
+ "30": {
+  "answer": {
+   "proveidor": "Mas del Vidal",
+   "total": 690.4
+  },
+  "rows": {
+   "comandes_proveidors": [
+    0,
+    1,
+    5,
+    7,
+    10,
+    12,
+    14
+   ]
+  },
+  "note": "AMBIGU: comptat com a comandes fetes no cancel·lades; només rebudes serien 426.7"
+ },
+ "31": {
+  "answer": {
+   "categoria": "casa",
+   "total": 780
+  },
+  "rows": {
+   "moviments": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": ""
+ },
+ "32": {
+  "answer": {
+   "persona": "Laia",
+   "dies": 1
+  },
+  "rows": {
+   "caixa_dia": [
+    8,
+    10,
+    11,
+    13,
+    14
+   ],
+   "torns_obertura": [
+    7,
+    11,
+    12,
+    10
+   ]
+  },
+  "note": ""
+ },
+ "33": {
+  "answer": {
+   "client": "Carme Roig",
+   "encarrecs": 5
+  },
+  "rows": {
+   "encarrecs": [
+    0,
+    4,
+    7,
+    10,
+    14
+   ]
+  },
+  "note": ""
+ },
+ "34": {
+  "answer": {
+   "dia_setmana": "dissabte",
+   "mitjana": 1093.93
+  },
+  "rows": {
+   "caixa_dia": [
+    1,
+    3,
+    5,
+    7,
+    9,
+    12
+   ]
+  },
+  "note": ""
+ },
+ "35": {
+  "answer": null,
+  "rows": {},
+  "note": "només hi ha una tassa mensual del mercat (96.8, març), no un lloguer amb dades completes de l'any"
+ },
+ "36": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda comptes bancaris"
+ },
+ "37": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda vacances ni hotels"
+ },
+ "38": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda el temps"
+ },
+ "39": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda nòmines ni hores treballades"
+ }
+}

@@ -1,0 +1,23 @@
+  ✗ Quantes feines té pendents la Clara?
+      pla tasques_fetes {quantitat: (([.tasques_fetes[] | select((.feta_per | ascii_downcase) == "clara" and (.tasca | ascii_downcase) != "escombrar") | .data] | length) // 0)}
+      → Answer(Object {"quantitat": Number(0)})
+      esperat {"quantitat":4} (calien ["tasques_obertes"])
+  ✗ Quant hem gastat en farmàcia i quantes vegades hi hem pagat?
+      pla compra_pendent {total_euros: (([.compra_pendent[] | .quantitat] | add) // 0), vegades: ([.compra_pendent[] | .quantitat] | unique | length)}
+      → Answer(Object {"total_euros": Number(24), "vegades": Number(3)})
+      esperat {"total_euros":249.42,"vegades":3} (calien ["pagaments"])
+  ✗ Quantes feines queden per fer a casa i quantes ja s'han fet?
+      pla tasques_obertes,tasques_fetes {per_fer: ([.tasques_obertes[] | select(.tasca | ascii_downcase | not)] | length), fetes: ([.tasques_fetes[] | select(.feta_per | ascii_downcase)] | length)}
+      → Answer(Object {"per_fer": Number(0), "fetes": Number(5)})
+      esperat {"per_fer":7,"fetes":5} (calien ["tasques_obertes", "tasques_fetes"])
+  · no hi ha dades (seguretat 0.976), i no és cert: Quin dia vaig al cinema i quant va costar el gas?
+  ✗ Quin dia vaig al cinema i quant va costar el gas?
+      pla  null
+      → NotEnoughData
+      esperat {"dia_cinema":"2026-12-19","euros_gas":109.33} (calien ["esdeveniments", "pagaments"])
+  · no hi ha dades (seguretat 0.972), i és cert: Quant val un pa a la botiga?
+  · no hi ha dades (seguretat 0.963), i és cert: Qui ha pagat el lloguer aquest mes?
+  · no hi ha dades (seguretat 0.984), i és cert: Quin telèfon té el dentista?
+plan-qwen-2-Q8_0.gguf: encerts 36/40 (90.0%), tria les consultes 37/40, el router les ofereix 38/40, filtres sense resultat 0, errors 0; càrrega 494.1ms, mediana 17.80s (llegir 13.28s, dels quals abans de la pregunta 11.85s; escriure 4.08s), pitjor 28.59s, tokens 757
+    consultes ofertes per pregunta: de 3 a 6, mitjana 4.3
+    memòria màxima 1196600 kB (anònima ara 281296 kB)

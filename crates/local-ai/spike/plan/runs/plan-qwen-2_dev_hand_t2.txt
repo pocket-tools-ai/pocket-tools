@@ -1,0 +1,43 @@
+  · no hi ha dades (seguretat 0.965), i no és cert: Quants plans tinc a Gràcia?
+  ✗ Quants plans tinc a Gràcia?
+      pla  null
+      → NotEnoughData
+      esperat {"quantitat":5} (calien ["esdeveniments"])
+  ✗ Quantes feines té pendents la Clara?
+      pla tasques_fetes {quantitat: (([.tasques_fetes[] | select((.feta_per | ascii_downcase) == "clara" and (.tasca | ascii_downcase) != .tasca) | .data] | length) // 0)}
+      → Answer(Object {"quantitat": Number(0)})
+      esperat {"quantitat":4} (calien ["tasques_obertes"])
+  · no hi ha dades (seguretat 0.949), i no és cert: Quants pagaments ha fet la Mireia?
+  ✗ Quants pagaments ha fet la Mireia?
+      pla  null
+      → NotEnoughData
+      esperat {"pagaments":3} (calien ["pagaments"])
+  · no hi ha dades (seguretat 0.945), i no és cert: Quantes unitats en total ha de portar en Marc?
+  ✗ Quantes unitats en total ha de portar en Marc?
+      pla  null
+      → NotEnoughData
+      esperat {"unitats":13} (calien ["compra_pendent"])
+  ✗ Qui fa anys aquesta setmana?
+      pla esdeveniments {persones: ([.esdeveniments[] | select(.dia >= "2026-12-21" and .dia <= "2026-12-27") | .amb[]] | unique)}
+      → Answer(Object {"persones": Array [String("Arnau"), String("Clara"), String("Pau")]})
+      esperat {"persones":["Júlia","Arnau"]} (calien ["aniversaris"])
+  · no hi ha dades (seguretat 0.936), i no és cert: Quant hem gastat en farmàcia i quantes vegades hi hem pagat?
+  ✗ Quant hem gastat en farmàcia i quantes vegades hi hem pagat?
+      pla  null
+      → NotEnoughData
+      esperat {"total_euros":249.42,"vegades":3} (calien ["pagaments"])
+  ✗ Quantes feines queden per fer a casa i quantes ja s'han fet?
+      pla tasques_obertes,tasques_fetes {per_fer: ([.tasques_obertes[] | select(.tasca | ascii_downcase | not)] | length), fetes: ([.tasques_fetes[] | select(.feta_per | ascii_downcase)] | length)}
+      → Answer(Object {"per_fer": Number(0), "fetes": Number(5)})
+      esperat {"per_fer":7,"fetes":5} (calien ["tasques_obertes", "tasques_fetes"])
+  · no hi ha dades (seguretat 0.981), i no és cert: Quin dia vaig al cinema i quant va costar el gas?
+  ✗ Quin dia vaig al cinema i quant va costar el gas?
+      pla  null
+      → NotEnoughData
+      esperat {"dia_cinema":"2026-12-19","euros_gas":109.33} (calien ["esdeveniments", "pagaments"])
+  · no hi ha dades (seguretat 0.971), i és cert: Quant val un pa a la botiga?
+  · no hi ha dades (seguretat 0.987), i és cert: Qui ha pagat el lloguer aquest mes?
+  · no hi ha dades (seguretat 0.979), i és cert: Quin telèfon té el dentista?
+plan-qwen-2-Q8_0.gguf: encerts 32/40 (80.0%), tria les consultes 33/40, el router les ofereix 34/40, filtres sense resultat 0, errors 0; càrrega 548.7ms, mediana 14.22s (llegir 10.88s, dels quals abans de la pregunta 9.47s; escriure 3.41s), pitjor 24.41s, tokens 622
+    consultes ofertes per pregunta: de 2 a 4, mitjana 2.9
+    memòria màxima 1130648 kB (anònima ara 237308 kB)

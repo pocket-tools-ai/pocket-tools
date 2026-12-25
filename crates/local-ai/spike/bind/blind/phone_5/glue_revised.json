@@ -1,0 +1,56 @@
+{
+ "0": "SELECT COUNT(*) AS pendents FROM feines_camp f WHERE f.fet = 0 AND f.data_prevista BETWEEN '2027-04-12' AND '2027-04-18' AND fits(f._row, 'és una feina de l''hort')",
+ "1": "SELECT c.telefon AS telefon FROM contactes c WHERE fits(c._row, 'és el veterinari') LIMIT 1",
+ "2": "SELECT COUNT(*) AS total FROM animals_finca",
+ "3": "SELECT COALESCE(SUM(v.total), 0) AS total_degut FROM vendes_botiga v WHERE v.cobrat = 0",
+ "4": "SELECT MIN(a.dia) AS data FROM agenda_familiar a WHERE a.dia >= '2027-04-14' AND fits(a._row, 'és una visita del veterinari')",
+ "5": "SELECT n.d AS data_aniversari, n.nom AS nom, (SELECT MAX(k.preu_total) FROM compres_finca k WHERE k.data_compra BETWEEN '2027-04-01' AND '2027-04-30') AS compra_mes_cara FROM (SELECT c.nom AS nom, CASE WHEN strftime('%m-%d',c.aniversari) >= '04-14' THEN '2027-'||strftime('%m-%d',c.aniversari) ELSE '2028-'||strftime('%m-%d',c.aniversari) END AS d FROM contactes c WHERE fits(c._row, 'és una persona de la família') ORDER BY d LIMIT 1) n",
+ "6": "SELECT (SELECT v.dia FROM vendes_botiga v ORDER BY v.dia DESC LIMIT 1) AS data_venda, (SELECT v.total FROM vendes_botiga v ORDER BY v.dia DESC LIMIT 1) AS import_venda, (SELECT f.feina FROM feines_camp f WHERE f.fet = 0 ORDER BY f.data_prevista LIMIT 1) AS feina_propera",
+ "7": {
+  "unclear": "Cap eina no té les feines de casa: només hi ha feines del camp, cites i despeses."
+ },
+ "8": "SELECT n.nom AS nom, n.telefon AS telefon, n.d AS data FROM (SELECT c.nom AS nom, c.telefon AS telefon, CASE WHEN strftime('%m-%d',c.aniversari) >= '04-14' THEN '2027-'||strftime('%m-%d',c.aniversari) ELSE '2028-'||strftime('%m-%d',c.aniversari) END AS d FROM contactes c WHERE fits(c._row, 'és un veí') ORDER BY d LIMIT 1) n",
+ "9": "SELECT g.client AS client, g.deute AS deute, (SELECT MAX(v2.dia) FROM vendes_botiga v2 WHERE who(v2.client) = g.w) AS ultima_venda FROM (SELECT who(v.client) AS w, MAX(v.client) AS client, SUM(v.total) AS deute FROM vendes_botiga v WHERE v.cobrat = 0 GROUP BY who(v.client) ORDER BY SUM(v.total) DESC LIMIT 1) g",
+ "10": "SELECT (SELECT COALESCE(SUM(v.total), 0) FROM vendes_botiga v WHERE v.cobrat = 1 AND v.dia BETWEEN '2027-04-01' AND '2027-04-30') - (SELECT COALESCE(SUM(k.preu_total), 0) FROM compres_finca k WHERE k.data_compra BETWEEN '2027-04-01' AND '2027-04-30') AS diferencia",
+ "11": "SELECT 100.0 * (SELECT COALESCE(SUM(k.preu_total), 0) FROM compres_finca k WHERE k.data_compra BETWEEN '2027-01-01' AND '2027-12-31') / NULLIF((SELECT SUM(v.total) FROM vendes_botiga v WHERE v.dia BETWEEN '2027-01-01' AND '2027-12-31'), 0) AS percentatge",
+ "12": "SELECT (SELECT COALESCE(SUM(d.import), 0) FROM despeses_llar d WHERE d.quan BETWEEN '2027-01-01' AND '2027-12-31') + (SELECT COALESCE(SUM(k.preu_total), 0) FROM compres_finca k WHERE k.data_compra BETWEEN '2027-01-01' AND '2027-12-31') AS total",
+ "13": "SELECT (SELECT COALESCE(SUM(k.preu_total), 0) FROM compres_finca k WHERE k.data_compra BETWEEN '2027-01-01' AND '2027-12-31') / NULLIF((SELECT COUNT(*) FROM animals_finca), 0) AS per_animal",
+ "14": {
+  "unclear": "Cap eina no té les feines de casa: només hi ha feines del camp."
+ },
+ "15": "SELECT (SELECT COALESCE(SUM(d.import), 0) FROM despeses_llar d WHERE d.quan BETWEEN '2027-04-01' AND '2027-04-30') + (SELECT COALESCE(SUM(k.preu_total), 0) FROM compres_finca k WHERE k.data_compra BETWEEN '2027-04-01' AND '2027-04-30') AS total",
+ "16": {
+  "unclear": "Cap eina no té les feines de casa: només hi ha feines del camp."
+ },
+ "17": "SELECT (SELECT COALESCE(SUM(d.import), 0) FROM despeses_llar d WHERE d.quan BETWEEN '2027-01-01' AND '2027-12-31' AND fits(d._row, 'és una despesa de menjar')) + (SELECT COALESCE(SUM(k.preu_total), 0) FROM compres_finca k WHERE k.data_compra BETWEEN '2027-01-01' AND '2027-12-31' AND fits(k._row, 'és una compra de pinso')) AS total",
+ "18": {
+  "unclear": "Cap eina no té les feines de casa: només hi ha feines del camp."
+ },
+ "19": "SELECT (SELECT COALESCE(SUM(d.import), 0) FROM despeses_llar d WHERE d.quan BETWEEN '2027-04-01' AND '2027-04-30') + (SELECT COALESCE(SUM(k.preu_total), 0) FROM compres_finca k WHERE k.data_compra BETWEEN '2027-04-01' AND '2027-04-30') AS despeses",
+ "20": "SELECT c.telefon AS telefon FROM contactes c WHERE refers(c.nom, (SELECT v.client FROM vendes_botiga v ORDER BY v.dia DESC LIMIT 1)) LIMIT 1",
+ "21": "SELECT c.adreca AS adreca FROM contactes c WHERE refers(c.nom, (SELECT k.botiga FROM compres_finca k WHERE k.data_compra BETWEEN '2027-01-01' AND '2027-12-31' ORDER BY k.preu_total DESC LIMIT 1)) LIMIT 1",
+ "22": "SELECT c.telefon AS telefon FROM contactes c WHERE refers(c.nom, (SELECT f.qui FROM feines_camp f WHERE f.fet = 0 AND fits(f._row, 'és una feina de l''hort') ORDER BY f.data_prevista LIMIT 1)) LIMIT 1",
+ "23": "SELECT c.aniversari AS aniversari FROM contactes c WHERE refers(c.nom, (SELECT MAX(v.client) FROM vendes_botiga v WHERE v.cobrat = 0 GROUP BY who(v.client) ORDER BY SUM(v.total) DESC LIMIT 1)) LIMIT 1",
+ "24": "SELECT c.adreca AS adreca FROM contactes c WHERE fits(c._row, 'és el veterinari') LIMIT 1",
+ "25": "SELECT c.aniversari AS aniversari FROM contactes c WHERE refers(c.nom, (SELECT MAX(d.pagat_per) FROM despeses_llar d WHERE d.quan BETWEEN '2027-04-01' AND '2027-04-30' GROUP BY who(d.pagat_per) ORDER BY SUM(d.import) DESC LIMIT 1)) LIMIT 1",
+ "26": "SELECT c.telefon AS telefon FROM contactes c WHERE refers(c.nom, (SELECT MAX(k.botiga) FROM compres_finca k WHERE k.data_compra BETWEEN '2027-01-01' AND '2027-12-31' AND fits(k._row, 'és una compra de pinso') GROUP BY who(k.botiga) ORDER BY SUM(k.preu_total) DESC LIMIT 1)) LIMIT 1",
+ "27": {
+  "unclear": "No queda clar què són les parades: l'única eina de vendes és la de la botiga i no distingeix parades."
+ },
+ "28": "SELECT c.telefon AS telefon, c.nom AS nom FROM contactes c WHERE refers(c.nom, (SELECT MAX(f.qui) FROM feines_camp f WHERE f.fet = 0 GROUP BY who(f.qui) ORDER BY COUNT(*) DESC LIMIT 1)) LIMIT 1",
+ "29": {
+  "unclear": "Cap eina no té les feines de casa ni qui se n'ocupa."
+ },
+ "30": "SELECT MAX(v.client) AS client, SUM(v.total) AS total FROM vendes_botiga v WHERE v.dia BETWEEN '2027-01-01' AND '2027-12-31' GROUP BY who(v.client) ORDER BY SUM(v.total) DESC LIMIT 1",
+ "31": "SELECT t.categoria AS categoria, t.total AS total FROM (SELECT 'pinso' AS categoria, COALESCE(SUM(k.preu_total), 0) AS total FROM compres_finca k WHERE k.data_compra BETWEEN '2027-01-01' AND '2027-12-31' AND fits(k._row, 'és una compra de pinso') UNION ALL SELECT 'palla' AS categoria, COALESCE(SUM(k.preu_total), 0) AS total FROM compres_finca k WHERE k.data_compra BETWEEN '2027-01-01' AND '2027-12-31' AND fits(k._row, 'és una compra de palla') UNION ALL SELECT 'llavors' AS categoria, COALESCE(SUM(k.preu_total), 0) AS total FROM compres_finca k WHERE k.data_compra BETWEEN '2027-01-01' AND '2027-12-31' AND fits(k._row, 'és una compra de llavors') UNION ALL SELECT 'material' AS categoria, COALESCE(SUM(k.preu_total), 0) AS total FROM compres_finca k WHERE k.data_compra BETWEEN '2027-01-01' AND '2027-12-31' AND fits(k._row, 'és una compra de material')) t ORDER BY t.total LIMIT 1",
+ "32": {
+  "unclear": "Cap eina no té les feines de casa, només les del camp."
+ },
+ "33": "SELECT LOWER(TRIM(d.categoria)) AS categoria, SUM(d.import) AS total FROM despeses_llar d WHERE d.quan BETWEEN '2027-04-01' AND '2027-04-30' GROUP BY LOWER(TRIM(d.categoria)) ORDER BY SUM(d.import) DESC LIMIT 1",
+ "34": "SELECT MAX(a.especie) AS especie, COUNT(DISTINCT v._row) AS visites FROM visites_veterinari v JOIN animals_finca a ON refers(v.animal, a.nom) WHERE v.data BETWEEN '2027-01-01' AND '2027-12-31' GROUP BY LOWER(a.especie) ORDER BY COUNT(DISTINCT v._row) DESC LIMIT 1",
+ "35": null,
+ "36": null,
+ "37": null,
+ "38": null,
+ "39": "SELECT AVG(a.pes_kg) AS pes FROM animals_finca a WHERE fits(a._row, 'és una vaca')"
+}

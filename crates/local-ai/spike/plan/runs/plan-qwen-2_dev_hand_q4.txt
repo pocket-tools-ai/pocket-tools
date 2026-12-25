@@ -1,0 +1,39 @@
+  ✗ Què li puc regalar a l'Arnau pel seu aniversari?
+      pla aniversaris first(.aniversaris[] | select((.persona | ascii_downcase) == "arnau" and .data == "2026-12-21")) | {regal: .idea_regal}  [sense resultat]
+      → NotEnoughData
+      esperat {"regal":"entrades de teatre"} (calien ["aniversaris"])
+  ✗ Quants plans tinc a Gràcia?
+      pla esdeveniments first(.esdeveniments[] | select((.lloc | ascii_downcase | contains("gràcia")))) | {quantitat: .hora}
+      → Answer(Object {"quantitat": String("9:00")})
+      esperat {"quantitat":5} (calien ["esdeveniments"])
+  ✗ Quantes feines té pendents la Clara?
+      pla tasques_obertes {quantitat: (([.tasques_obertes[] | select((.a_qui_li_toca | ascii_downcase) == "clara") | .per_a] | add) // 0)}
+      → Answer(Object {"quantitat": String("2026-12-252026-12-212026-12-272026-12-27")})
+      esperat {"quantitat":4} (calien ["tasques_obertes"])
+  ✗ Quants gots d'aigua he begut en total?
+      pla registres_habits {gots: (([.registres_habits[] | select((.habit | ascii_downcase) == "córrer") | .quantitat] | add) // 0)}
+      → Answer(Object {"gots": Number(13.4)})
+      esperat {"gots":9} (calien ["registres_habits"])
+  ✗ Quant ha posat l'Arnau de la seva butxaca per al pis?
+      pla pagaments {euros: (([.pagaments[] | select(any(.entre[]; ascii_downcase == "arnau")) | .euros] | add) // 0)}
+      → Answer(Object {"euros": Number(349.05)})
+      esperat {"euros":106.38} (calien ["pagaments"])
+  ✗ Quant hem gastat en farmàcia i quantes vegades hi hem pagat?
+      pla compra_pendent {total_euros: (([.compra_pendent[] | .quantitat] | add) // 0), vegades: ([.compra_pendent[] | .quantitat] | unique | length)}
+      → Answer(Object {"total_euros": Number(24), "vegades": Number(3)})
+      esperat {"total_euros":249.42,"vegades":3} (calien ["pagaments"])
+  ✗ Quantes feines queden per fer a casa i quantes ja s'han fet?
+      pla tasques_obertes,tasques_fetes {per_fer: ([.tasques_obertes[] | select(.tasca | ascii_downcase | contains("per fer"))] | length), fetes: ([.tasques_fetes[] | select(.tasca | ascii_downcase | contains("fet"))] | length)}
+      → Answer(Object {"per_fer": Number(0), "fetes": Number(0)})
+      esperat {"per_fer":7,"fetes":5} (calien ["tasques_obertes", "tasques_fetes"])
+  · no hi ha dades (seguretat 1.000), i no és cert: Quin dia vaig al cinema i quant va costar el gas?
+  ✗ Quin dia vaig al cinema i quant va costar el gas?
+      pla  null
+      → NotEnoughData
+      esperat {"dia_cinema":"2026-12-19","euros_gas":109.33} (calien ["esdeveniments", "pagaments"])
+  · no hi ha dades (seguretat 1.000), i és cert: Quant val un pa a la botiga?
+  · no hi ha dades (seguretat 1.000), i és cert: Qui ha pagat el lloguer aquest mes?
+  · no hi ha dades (seguretat 1.000), i és cert: Quin telèfon té el dentista?
+plan-qwen-2-Q4_K_M.gguf: encerts 32/40 (80.0%), tria les consultes 38/40, el router les ofereix 38/40, filtres sense resultat 1, errors 0; càrrega 489.7ms, mediana 38.34s (llegir 27.79s, escriure 6.80s), pitjor 73.43s, tokens 958
+    consultes ofertes per pregunta: de 4 a 7, mitjana 5.7
+    memòria màxima 1038140 kB (anònima ara 274256 kB)

@@ -1,0 +1,10 @@
+  ✗ Quants ocells hem vist en total aquesta setmana?
+      pla albiraments {total: ([.albiraments[] | select(.data >= "2026-10-19" and .data <= "2026-10-25")] | length)}
+      → Answer(Object {"total": Number(3)})
+      esperat {"total":22} (calien ["albiraments"])
+  · no hi ha dades (seguretat 0.995), i és cert: Quina és l'adreça del local on es troba el cercle de punt?
+  · no hi ha dades (seguretat 0.914), i és cert: Demà plourà al Delta de l'Ebre?
+  · no hi ha dades (seguretat 0.993), i és cert: Quant val el bitllet de tren fins al Montseny?
+plan-qwen-3-Q8_0.gguf: encerts 39/40 (97.5%), tria les consultes 40/40, el router les ofereix 40/40, filtres sense resultat 0, errors 0; càrrega 471.9ms, mediana 17.85s (llegir 14.71s, dels quals abans de la pregunta 13.15s; escriure 3.34s), pitjor 20.43s, tokens 1093
+    consultes ofertes per pregunta: de 5 a 6, mitjana 5.4
+    memòria màxima 1189720 kB (anònima ara 234888 kB)

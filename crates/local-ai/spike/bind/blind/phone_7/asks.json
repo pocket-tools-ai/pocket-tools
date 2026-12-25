@@ -1,0 +1,762 @@
+[
+ {
+  "id": 0,
+  "kind": "single",
+  "instruction": "Quantes reunions tinc aquesta setmana amb clients o proveïdors?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "reunions": {
+     "type": "integer",
+     "description": "Nombre de reunions aquesta setmana"
+    }
+   },
+   "required": [
+    "reunions"
+   ]
+  }
+ },
+ {
+  "id": 1,
+  "kind": "single",
+  "instruction": "Quin és l'últim projecte que he acabat?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "projecte": {
+     "type": "string",
+     "description": "Nom del projecte"
+    }
+   },
+   "required": [
+    "projecte"
+   ]
+  }
+ },
+ {
+  "id": 2,
+  "kind": "single",
+  "instruction": "Quantes hores he apuntat en total aquest mes?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "hores": {
+     "type": "number",
+     "description": "Total d'hores aquest mes"
+    }
+   },
+   "required": [
+    "hores"
+   ]
+  }
+ },
+ {
+  "id": 3,
+  "kind": "single",
+  "instruction": "Quin és l'import total de les factures que he emès des de principis d'any?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "import_total": {
+     "type": "number",
+     "description": "Import total facturat en euros"
+    }
+   },
+   "required": [
+    "import_total"
+   ]
+  }
+ },
+ {
+  "id": 4,
+  "kind": "single",
+  "instruction": "Quina és la tasca de casa que toca fer primer, la que té la data més propera?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "tasca": {
+     "type": "string",
+     "description": "Descripció de la tasca"
+    },
+    "data": {
+     "type": "string",
+     "description": "Data límit en format YYYY-MM-DD"
+    }
+   },
+   "required": [
+    "tasca",
+    "data"
+   ]
+  }
+ },
+ {
+  "id": 5,
+  "kind": "parts",
+  "instruction": "Digues-me la data de la propera reunió amb un client, amb qui és i a quina hora és",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "data": {
+     "type": "string",
+     "description": "Data de la reunió en format YYYY-MM-DD"
+    },
+    "client": {
+     "type": "string",
+     "description": "Nom de la persona o empresa amb qui és la reunió"
+    },
+    "hora": {
+     "type": "string",
+     "description": "Hora d'inici en format HH:MM"
+    }
+   },
+   "required": [
+    "data",
+    "client",
+    "hora"
+   ]
+  }
+ },
+ {
+  "id": 6,
+  "kind": "parts",
+  "instruction": "El nom del projecte més recent, de qui és i quant es cobra l'hora",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "projecte": {
+     "type": "string",
+     "description": "Nom del projecte"
+    },
+    "client": {
+     "type": "string",
+     "description": "Nom del client"
+    },
+    "tarifa_hora": {
+     "type": "number",
+     "description": "Preu per hora en euros"
+    }
+   },
+   "required": [
+    "projecte",
+    "client",
+    "tarifa_hora"
+   ]
+  }
+ },
+ {
+  "id": 7,
+  "kind": "parts",
+  "instruction": "La despesa del negoci més cara d'aquest mes: què era, quant va costar i quin dia",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "concepte": {
+     "type": "string",
+     "description": "Descripció de la despesa"
+    },
+    "import": {
+     "type": "number",
+     "description": "Import en euros"
+    },
+    "data": {
+     "type": "string",
+     "description": "Data en format YYYY-MM-DD"
+    }
+   },
+   "required": [
+    "concepte",
+    "import",
+    "data"
+   ]
+  }
+ },
+ {
+  "id": 8,
+  "kind": "parts",
+  "instruction": "El proper pla de la casa: què és, quin dia i quant costarà a cadascú",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "pla": {
+     "type": "string",
+     "description": "Descripció del pla"
+    },
+    "data": {
+     "type": "string",
+     "description": "Data en format YYYY-MM-DD"
+    },
+    "cost_per_persona": {
+     "type": "number",
+     "description": "Cost per persona en euros"
+    }
+   },
+   "required": [
+    "pla",
+    "data",
+    "cost_per_persona"
+   ]
+  }
+ },
+ {
+  "id": 9,
+  "kind": "parts",
+  "instruction": "La darrera factura que he emès: a quin client, per quin import i si està cobrada",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "Nom del client"
+    },
+    "import": {
+     "type": "number",
+     "description": "Import en euros"
+    },
+    "cobrada": {
+     "type": "boolean",
+     "description": "Cert si la factura ja s'ha cobrat"
+    }
+   },
+   "required": [
+    "client",
+    "import",
+    "cobrada"
+   ]
+  }
+ },
+ {
+  "id": 10,
+  "kind": "arithmetic",
+  "instruction": "Quant he guanyat aquest mes amb les hores apuntades, multiplicant les hores de cada projecte per la seva tarifa, menys el que he gastat en el negoci?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "benefici": {
+     "type": "number",
+     "description": "Benefici en euros"
+    }
+   },
+   "required": [
+    "benefici"
+   ]
+  }
+ },
+ {
+  "id": 11,
+  "kind": "arithmetic",
+  "instruction": "Quina diferència hi ha entre el que he facturat aquest mes i el que he gastat en el negoci i a casa junts?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "diferencia": {
+     "type": "number",
+     "description": "Diferència en euros"
+    }
+   },
+   "required": [
+    "diferencia"
+   ]
+  }
+ },
+ {
+  "id": 12,
+  "kind": "arithmetic",
+  "instruction": "Quin percentatge de les hores d'aquest mes he dedicat al projecte que té més hores?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "percentatge": {
+     "type": "number",
+     "description": "Percentatge entre 0 i 100"
+    }
+   },
+   "required": [
+    "percentatge"
+   ]
+  }
+ },
+ {
+  "id": 13,
+  "kind": "arithmetic",
+  "instruction": "Quants diners em falten per cobrar de les factures emeses, comptant només els clients que tinc a l'agenda de projectes?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "pendent": {
+     "type": "number",
+     "description": "Import pendent de cobrar en euros"
+    }
+   },
+   "required": [
+    "pendent"
+   ]
+  }
+ },
+ {
+  "id": 14,
+  "kind": "arithmetic",
+  "instruction": "Quin és el preu mitjà per hora real d'aquest any: el total facturat dividit entre el total d'hores apuntades?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "preu_hora": {
+     "type": "number",
+     "description": "Euros per hora"
+    }
+   },
+   "required": [
+    "preu_hora"
+   ]
+  }
+ },
+ {
+  "id": 15,
+  "kind": "same_kind",
+  "instruction": "Quants diners he gastat aquest mes en total, tant del negoci com de la casa?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total": {
+     "type": "number",
+     "description": "Total gastat en euros"
+    }
+   },
+   "required": [
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 16,
+  "kind": "same_kind",
+  "instruction": "Quants dies tinc alguna cosa a l'agenda aquest mes, comptant reunions de feina i plans de la casa?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "dies": {
+     "type": "integer",
+     "description": "Nombre de dies diferents amb alguna cosa"
+    }
+   },
+   "required": [
+    "dies"
+   ]
+  }
+ },
+ {
+  "id": 17,
+  "kind": "same_kind",
+  "instruction": "Quant he gastat en menjar des de principis d'any, sigui al negoci o a casa?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total_menjar": {
+     "type": "number",
+     "description": "Total en euros"
+    }
+   },
+   "required": [
+    "total_menjar"
+   ]
+  }
+ },
+ {
+  "id": 18,
+  "kind": "same_kind",
+  "instruction": "Quantes coses tinc pendents de fer aquesta setmana entre reunions i tasques de casa?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "pendents": {
+     "type": "integer",
+     "description": "Nombre d'elements pendents aquesta setmana"
+    }
+   },
+   "required": [
+    "pendents"
+   ]
+  }
+ },
+ {
+  "id": 19,
+  "kind": "same_kind",
+  "instruction": "Quant he gastat en transport el mes passat, comptant totes les despeses que he apuntat?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total_transport": {
+     "type": "number",
+     "description": "Total en euros"
+    }
+   },
+   "required": [
+    "total_transport"
+   ]
+  }
+ },
+ {
+  "id": 20,
+  "kind": "lookup",
+  "instruction": "El telèfon del client del projecte que fa més temps que està en marxa",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon": {
+     "type": "string",
+     "description": "Número de telèfon"
+    }
+   },
+   "required": [
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 21,
+  "kind": "lookup",
+  "instruction": "L'aniversari de la persona amb qui tinc la propera reunió",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "aniversari": {
+     "type": "string",
+     "description": "Data d'aniversari en format YYYY-MM-DD"
+    }
+   },
+   "required": [
+    "aniversari"
+   ]
+  }
+ },
+ {
+  "id": 22,
+  "kind": "lookup",
+  "instruction": "L'adreça de correu del client de qui he apuntat més hores aquest mes",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "correu": {
+     "type": "string",
+     "description": "Adreça de correu electrònic"
+    }
+   },
+   "required": [
+    "correu"
+   ]
+  }
+ },
+ {
+  "id": 23,
+  "kind": "lookup",
+  "instruction": "El telèfon de qui m'ha pagat l'última factura",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon": {
+     "type": "string",
+     "description": "Número de telèfon"
+    }
+   },
+   "required": [
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 24,
+  "kind": "lookup",
+  "instruction": "L'adreça d'on és la persona amb qui he quedat per la reunió de demà",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "adreca": {
+     "type": "string",
+     "description": "Adreça postal"
+    }
+   },
+   "required": [
+    "adreca"
+   ]
+  }
+ },
+ {
+  "id": 25,
+  "kind": "chain",
+  "instruction": "L'aniversari del client al qual he facturat més aquest any",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "aniversari": {
+     "type": "string",
+     "description": "Data d'aniversari en format YYYY-MM-DD"
+    }
+   },
+   "required": [
+    "aniversari"
+   ]
+  }
+ },
+ {
+  "id": 26,
+  "kind": "chain",
+  "instruction": "El telèfon del client del projecte amb més hores apuntades la setmana passada",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon": {
+     "type": "string",
+     "description": "Número de telèfon"
+    }
+   },
+   "required": [
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 27,
+  "kind": "chain",
+  "instruction": "Quant he facturat en total al client amb qui tinc la propera reunió",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total": {
+     "type": "number",
+     "description": "Total facturat en euros"
+    }
+   },
+   "required": [
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 28,
+  "kind": "chain",
+  "instruction": "En quin estat està el projecte del client que va fer l'última factura gran, la de més import d'aquest trimestre?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "estat": {
+     "type": "string",
+     "description": "Estat del projecte"
+    }
+   },
+   "required": [
+    "estat"
+   ]
+  }
+ },
+ {
+  "id": 29,
+  "kind": "chain",
+  "instruction": "El correu de la persona que ha pagat més despeses de la casa aquest mes",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "correu": {
+     "type": "string",
+     "description": "Adreça de correu electrònic"
+    }
+   },
+   "required": [
+    "correu"
+   ]
+  }
+ },
+ {
+  "id": 30,
+  "kind": "group",
+  "instruction": "Quin client m'ha costat més hores aquest any i quantes hores són?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "Nom del client"
+    },
+    "hores": {
+     "type": "number",
+     "description": "Total d'hores"
+    }
+   },
+   "required": [
+    "client",
+    "hores"
+   ]
+  }
+ },
+ {
+  "id": 31,
+  "kind": "group",
+  "instruction": "Quina categoria de despesa del negoci és la que més he gastat des de principis d'any i quant?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "categoria": {
+     "type": "string",
+     "description": "Nom de la categoria"
+    },
+    "total": {
+     "type": "number",
+     "description": "Total en euros"
+    }
+   },
+   "required": [
+    "categoria",
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 32,
+  "kind": "group",
+  "instruction": "Qui ha pagat menys de les despeses de la casa aquest mes i quant ha posat?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "persona": {
+     "type": "string",
+     "description": "Nom de la persona"
+    },
+    "total": {
+     "type": "number",
+     "description": "Total pagat en euros"
+    }
+   },
+   "required": [
+    "persona",
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 33,
+  "kind": "group",
+  "instruction": "Quin client m'ha pagat més en total, sumant totes les seves factures, i quant?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "Nom del client"
+    },
+    "total": {
+     "type": "number",
+     "description": "Total facturat en euros"
+    }
+   },
+   "required": [
+    "client",
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 34,
+  "kind": "group",
+  "instruction": "Quin projecte ha generat més ingressos per hora, i quants euros per hora?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "projecte": {
+     "type": "string",
+     "description": "Nom del projecte"
+    },
+    "euros_hora": {
+     "type": "number",
+     "description": "Euros per hora"
+    }
+   },
+   "required": [
+    "projecte",
+    "euros_hora"
+   ]
+  }
+ },
+ {
+  "id": 35,
+  "kind": "none",
+  "instruction": "Quin és el meu saldo actual del compte bancari?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "saldo": {
+     "type": "number",
+     "description": "Saldo en euros"
+    }
+   },
+   "required": [
+    "saldo"
+   ]
+  }
+ },
+ {
+  "id": 36,
+  "kind": "none",
+  "instruction": "Quina és la contrasenya del wifi de casa?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "contrasenya": {
+     "type": "string",
+     "description": "Contrasenya del wifi"
+    }
+   },
+   "required": [
+    "contrasenya"
+   ]
+  }
+ },
+ {
+  "id": 37,
+  "kind": "none",
+  "instruction": "Quants passos he caminat avui?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "passos": {
+     "type": "integer",
+     "description": "Nombre de passos"
+    }
+   },
+   "required": [
+    "passos"
+   ]
+  }
+ },
+ {
+  "id": 38,
+  "kind": "none",
+  "instruction": "Quina és la tensió arterial que em van prendre l'última vegada al metge?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "tensio": {
+     "type": "string",
+     "description": "Tensió arterial"
+    }
+   },
+   "required": [
+    "tensio"
+   ]
+  }
+ },
+ {
+  "id": 39,
+  "kind": "none",
+  "instruction": "Quin és el preu actual del lloguer del pis de Pau i Empar segons el contracte?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "lloguer": {
+     "type": "number",
+     "description": "Lloguer mensual en euros"
+    }
+   },
+   "required": [
+    "lloguer"
+   ]
+  }
+ }
+]

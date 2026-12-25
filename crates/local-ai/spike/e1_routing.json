@@ -1,0 +1,36 @@
+{
+  "tools": {
+    "compra": "Llista de la compra compartida amb la família: el que cal comprar al súper i qui ho porta.",
+    "setmana": "Calendari de la setmana: sopars, quedades, cites i activitats de cada dia amb l'hora i el lloc.",
+    "diari": "Diari personal privat: el que he fet cada dia, com m'he sentit i notes íntimes.",
+    "despeses": "Despeses compartides del pis: qui ha pagat què, quant i quant es deu cadascú.",
+    "receptes": "Receptari: plats amb ingredients, quantitats, passos i temps de cocció.",
+    "tasques": "Tasques pendents de la casa repartides entre els companys, amb data límit.",
+    "aniversaris": "Aniversaris i dates importants dels amics i la família, amb idees de regal.",
+    "habits": "Seguiment d'hàbits: córrer, meditar, beure aigua; ratxes de dies seguits.",
+    "tallers": "Tallers del centre d'aprenentatge: propostes, interessos de la gent i qui s'hi apunta.",
+    "enquestes": "Enquestes i votacions del grup: preguntes, opcions i resultats."
+  },
+  "cases": [
+    {"instruction": "Què he de portar al sopar de dimecres?", "tools": ["setmana", "compra"]},
+    {"instruction": "Quants diners li dec a la Marta?", "tools": ["despeses"]},
+    {"instruction": "Quin dia és el sant de l'avi i què li podria regalar?", "tools": ["aniversaris"]},
+    {"instruction": "Fes-me un resum de com m'he trobat aquest mes.", "tools": ["diari"]},
+    {"instruction": "Em falta alguna cosa per fer la truita de patates?", "tools": ["receptes", "compra"]},
+    {"instruction": "A qui li toca fregar els plats aquesta setmana?", "tools": ["tasques"]},
+    {"instruction": "Quants dies seguits porto sortint a córrer?", "tools": ["habits"]},
+    {"instruction": "Hi ha algun curs d'astronomia on m'hi pugui apuntar?", "tools": ["tallers"]},
+    {"instruction": "Què va guanyar la votació del lloc de vacances?", "tools": ["enquestes"]},
+    {"instruction": "Tinc algun forat lliure dijous a la tarda?", "tools": ["setmana"]},
+    {"instruction": "Quant ens hem gastat en llum aquest trimestre?", "tools": ["despeses"]},
+    {"instruction": "Afegeix els ingredients del pa amb tomàquet al que hem de comprar.", "tools": ["receptes", "compra"]},
+    {"instruction": "Quins són els propers aniversaris d'aquest mes?", "tools": ["aniversaris"]},
+    {"instruction": "Quins dies em vaig sentir trist la setmana passada?", "tools": ["diari"]},
+    {"instruction": "Quines feines de casa estan endarrerides?", "tools": ["tasques"]},
+    {"instruction": "He begut prou aigua avui?", "tools": ["habits"]},
+    {"instruction": "Quanta gent falta perquè es faci el taller de ceràmica?", "tools": ["tallers"]},
+    {"instruction": "Qui encara no ha votat a l'enquesta del sopar de Nadal?", "tools": ["enquestes"]},
+    {"instruction": "Amb qui quedo divendres i on?", "tools": ["setmana"]},
+    {"instruction": "Recorda'm de comprar llet i ous.", "tools": ["compra"]}
+  ]
+}

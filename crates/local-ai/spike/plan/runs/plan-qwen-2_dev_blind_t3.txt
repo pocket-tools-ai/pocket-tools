@@ -1,0 +1,37 @@
+  ✗ Quantes coses ens falten encara per comprar?
+      pla compra_pendent {quantitat: (([.compra_pendent[] | .quantitat] | add) // 0)}
+      → Answer(Object {"quantitat": Number(16)})
+      esperat {"quantitat":4} (calien ["compra_pendent"])
+  · no hi ha dades (seguretat 0.963), i no és cert: Qui va avançar els diners de la farmàcia?
+  ✗ Qui va avançar els diners de la farmàcia?
+      pla  null
+      → NotEnoughData
+      esperat {"persona":"Roger"} (calien ["pagaments"])
+  ✗ Què puc cuinar si tinc pasta a la nevera? Dona'm els plats que en porten.
+      pla compra_pendent {plats: [.compra_pendent[] | select((.producte | ascii_downcase) == "pasta") | .producte]}
+      → Answer(Object {"plats": Array [String("pasta")]})
+      esperat {"plats":["canelons","escalivada"]} (calien ["receptes"])
+  ✗ Quina feina és la que corre més pressa, i per quin dia l'hem de tenir feta?
+      pla tasques_fetes .tasques_fetes | min_by(.data) | {tasca: .tasca, dia: .data}
+      → Answer(Object {"tasca": String("regar les plantes"), "dia": String("2026-12-12")})
+      esperat {"tasca":"treure les escombraries","dia":"2026-12-19"} (calien ["tasques_obertes"])
+  · no hi ha dades (seguretat 0.978), i no és cert: Qui va regar les plantes?
+  ✗ Qui va regar les plantes?
+      pla  null
+      → NotEnoughData
+      esperat {"persona":"Roger"} (calien ["tasques_fetes"])
+  · no hi ha dades (seguretat 0.988), i no és cert: Quina nota va treure l'Arnau amb Per a Elisa?
+  ✗ Quina nota va treure l'Arnau amb Per a Elisa?
+      pla  null
+      → NotEnoughData
+      esperat {"valoracio":3} (calien ["sessions_practica"])
+  ✗ Quant haurem de pagar pel que ens arriba el 18 de desembre?
+      pla compra_pendent {total_euros: (([.compra_pendent[] | select(.producte | ascii_downcase | contains("pasta")) | .quantitat] | add) // 0)}
+      → Answer(Object {"total_euros": Number(4)})
+      esperat {"total_euros":112.2} (calien ["comandes"])
+  · no hi ha dades (seguretat 0.975), i és cert: Quin temps farà demà?
+  · no hi ha dades (seguretat 0.978), i és cert: Em pots dir el telèfon del lampista?
+  · no hi ha dades (seguretat 0.980), i és cert: Qui va guanyar el partit d'ahir?
+plan-qwen-2-Q8_0.gguf: encerts 33/40 (82.5%), tria les consultes 34/40, el router les ofereix 36/40, filtres sense resultat 0, errors 0; càrrega 474.1ms, mediana 18.67s (llegir 14.42s, dels quals abans de la pregunta 12.71s; escriure 3.45s), pitjor 21.51s, tokens 807
+    consultes ofertes per pregunta: de 3 a 6, mitjana 4.5
+    memòria màxima 1167984 kB (anònima ara 252104 kB)

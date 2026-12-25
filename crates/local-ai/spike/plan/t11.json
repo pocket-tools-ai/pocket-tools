@@ -1,0 +1,3955 @@
+{
+ "date": "2026-08-19",
+ "tools": [
+  {
+   "name": "Pesca amb els amics",
+   "queries": [
+    {
+     "name": "sortides_pesca",
+     "description": "Torna les sortides de pesca fetes i previstes, amb el dia, el lloc, les persones que hi van, els peixos pescats i els quilos.",
+     "records": [
+      {
+       "data": "2026-07-14",
+       "lloc": "Cambrils",
+       "amb": [
+        "Pau",
+        "Jordi"
+       ],
+       "peces": 12,
+       "pes_kg": 3.5
+      },
+      {
+       "data": "2026-07-21",
+       "lloc": "Sant Carles de la Ràpita",
+       "amb": [
+        "Jordi"
+       ],
+       "peces": 7,
+       "pes_kg": 2.0
+      },
+      {
+       "data": "2026-07-28",
+       "lloc": "Cambrils",
+       "amb": [
+        "Pau",
+        "Marta"
+       ],
+       "peces": 20,
+       "pes_kg": 6.2
+      },
+      {
+       "data": "2026-08-04",
+       "lloc": "L'Ametlla de Mar",
+       "amb": [
+        "Pau"
+       ],
+       "peces": 5,
+       "pes_kg": 1.4
+      },
+      {
+       "data": "2026-08-11",
+       "lloc": "Cambrils",
+       "amb": [
+        "Jordi",
+        "Marta"
+       ],
+       "peces": 15,
+       "pes_kg": 4.8
+      },
+      {
+       "data": "2026-08-16",
+       "lloc": "Salou",
+       "amb": [
+        "Pau",
+        "Jordi",
+        "Marta"
+       ],
+       "peces": 22,
+       "pes_kg": 7.5
+      },
+      {
+       "data": "2026-08-19",
+       "lloc": "Cambrils",
+       "amb": [
+        "Marta"
+       ],
+       "peces": 9,
+       "pes_kg": 2.7
+      },
+      {
+       "data": "2026-08-22",
+       "lloc": "L'Ametlla de Mar",
+       "amb": [
+        "Pau",
+        "Jordi"
+       ],
+       "peces": 0,
+       "pes_kg": 0
+      },
+      {
+       "data": "2026-08-29",
+       "lloc": "Salou",
+       "amb": [
+        "Pau",
+        "Marta"
+       ],
+       "peces": 0,
+       "pes_kg": 0
+      },
+      {
+       "data": "2026-09-05",
+       "lloc": "Cambrils",
+       "amb": [
+        "Jordi"
+       ],
+       "peces": 0,
+       "pes_kg": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Hort de la comunitat",
+   "queries": [
+    {
+     "name": "collita_hort",
+     "description": "Torna cada collita de l'hort amb el dia, el producte, els quilos, qui l'ha collida i si s'ha regalat.",
+     "records": [
+      {
+       "data": "2026-07-12",
+       "producte": "tomàquets",
+       "quilos": 6.5,
+       "collit_per": "Montserrat",
+       "regalat": true
+      },
+      {
+       "data": "2026-07-15",
+       "producte": "mongetes",
+       "quilos": 1.9,
+       "collit_per": "Quim",
+       "regalat": true
+      },
+      {
+       "data": "2026-07-19",
+       "producte": "carabassons",
+       "quilos": 4.0,
+       "collit_per": "Quim",
+       "regalat": true
+      },
+      {
+       "data": "2026-07-26",
+       "producte": "tomàquets",
+       "quilos": 8.2,
+       "collit_per": "Montserrat",
+       "regalat": false
+      },
+      {
+       "data": "2026-08-02",
+       "producte": "pebrots",
+       "quilos": 2.4,
+       "collit_per": "Quim",
+       "regalat": false
+      },
+      {
+       "data": "2026-08-09",
+       "producte": "albergínies",
+       "quilos": 3.1,
+       "collit_per": "Montserrat",
+       "regalat": true
+      },
+      {
+       "data": "2026-08-13",
+       "producte": "tomàquets",
+       "quilos": 9.0,
+       "collit_per": "Quim",
+       "regalat": true
+      },
+      {
+       "data": "2026-08-17",
+       "producte": "carabassons",
+       "quilos": 5.5,
+       "collit_per": "Montserrat",
+       "regalat": false
+      },
+      {
+       "data": "2026-08-18",
+       "producte": "pebrots",
+       "quilos": 1.8,
+       "collit_per": "Quim",
+       "regalat": false
+      },
+      {
+       "data": "2026-08-19",
+       "producte": "tomàquets",
+       "quilos": 7.3,
+       "collit_per": "Montserrat",
+       "regalat": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Ous del galliner",
+   "queries": [
+    {
+     "name": "registre_ous",
+     "description": "Torna el registre diari dels ous amb el dia, quants n'hi ha hagut, quants s'han trencat i qui els ha recollit.",
+     "records": [
+      {
+       "data": "2026-08-04",
+       "ous": 9,
+       "trencats": 0,
+       "recollit_per": "Neus"
+      },
+      {
+       "data": "2026-08-06",
+       "ous": 11,
+       "trencats": 1,
+       "recollit_per": "Arnau"
+      },
+      {
+       "data": "2026-08-08",
+       "ous": 8,
+       "trencats": 0,
+       "recollit_per": "Neus"
+      },
+      {
+       "data": "2026-08-10",
+       "ous": 10,
+       "trencats": 0,
+       "recollit_per": "Arnau"
+      },
+      {
+       "data": "2026-08-12",
+       "ous": 12,
+       "trencats": 2,
+       "recollit_per": "Neus"
+      },
+      {
+       "data": "2026-08-14",
+       "ous": 9,
+       "trencats": 0,
+       "recollit_per": "Joan"
+      },
+      {
+       "data": "2026-08-15",
+       "ous": 11,
+       "trencats": 1,
+       "recollit_per": "Arnau"
+      },
+      {
+       "data": "2026-08-16",
+       "ous": 7,
+       "trencats": 0,
+       "recollit_per": "Joan"
+      },
+      {
+       "data": "2026-08-17",
+       "ous": 10,
+       "trencats": 0,
+       "recollit_per": "Neus"
+      },
+      {
+       "data": "2026-08-18",
+       "ous": 13,
+       "trencats": 1,
+       "recollit_per": "Joan"
+      },
+      {
+       "data": "2026-08-19",
+       "ous": 8,
+       "trencats": 0,
+       "recollit_per": "Arnau"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Llenya per a l'hivern",
+   "queries": [
+    {
+     "name": "comandes_llenya",
+     "description": "Torna les comandes de llenya amb el dia d'entrega, el tipus de fusta, les esteres, el proveïdor, el preu en euros i si ja ha arribat.",
+     "records": [
+      {
+       "data": "2026-07-12",
+       "tipus": "alzina",
+       "steres": 2,
+       "proveidor": "Fusteria Ribes",
+       "euros": 160,
+       "rebuda": true
+      },
+      {
+       "data": "2026-07-20",
+       "tipus": "faig",
+       "steres": 1.5,
+       "proveidor": "Josep Vila",
+       "euros": 120,
+       "rebuda": true
+      },
+      {
+       "data": "2026-07-29",
+       "tipus": "pi",
+       "steres": 2.5,
+       "proveidor": "Fusteria Ribes",
+       "euros": 105,
+       "rebuda": true
+      },
+      {
+       "data": "2026-08-05",
+       "tipus": "alzina",
+       "steres": 1,
+       "proveidor": "Josep Vila",
+       "euros": 85,
+       "rebuda": true
+      },
+      {
+       "data": "2026-08-11",
+       "tipus": "om",
+       "steres": 2,
+       "proveidor": "Magatzem Soler",
+       "euros": 130,
+       "rebuda": true
+      },
+      {
+       "data": "2026-08-17",
+       "tipus": "faig",
+       "steres": 2,
+       "proveidor": "Fusteria Ribes",
+       "euros": 150,
+       "rebuda": true
+      },
+      {
+       "data": "2026-08-24",
+       "tipus": "alzina",
+       "steres": 3,
+       "proveidor": "Josep Vila",
+       "euros": 240,
+       "rebuda": false
+      },
+      {
+       "data": "2026-09-02",
+       "tipus": "pi",
+       "steres": 2,
+       "proveidor": "Magatzem Soler",
+       "euros": 75,
+       "rebuda": false
+      },
+      {
+       "data": "2026-09-10",
+       "tipus": "faig",
+       "steres": 1,
+       "proveidor": "Josep Vila",
+       "euros": 80,
+       "rebuda": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Plaques solars",
+   "queries": [
+    {
+     "name": "produccio_solar",
+     "description": "Torna la producció diària dels panells amb el dia, els kWh produïts, els kWh venuts a la xarxa i el temps que va fer.",
+     "records": [
+      {
+       "data": "2026-07-28",
+       "kwh": 28.9,
+       "kwh_venuts": 10.2,
+       "temps": "serè"
+      },
+      {
+       "data": "2026-08-04",
+       "kwh": 31.2,
+       "kwh_venuts": 12.5,
+       "temps": "serè"
+      },
+      {
+       "data": "2026-08-07",
+       "kwh": 22.4,
+       "kwh_venuts": 8.0,
+       "temps": "ennuvolat"
+      },
+      {
+       "data": "2026-08-10",
+       "kwh": 33.0,
+       "kwh_venuts": 14.1,
+       "temps": "serè"
+      },
+      {
+       "data": "2026-08-12",
+       "kwh": 12.8,
+       "kwh_venuts": 2.2,
+       "temps": "plujós"
+      },
+      {
+       "data": "2026-08-14",
+       "kwh": 29.5,
+       "kwh_venuts": 11.0,
+       "temps": "serè"
+      },
+      {
+       "data": "2026-08-15",
+       "kwh": 34.1,
+       "kwh_venuts": 15.3,
+       "temps": "serè"
+      },
+      {
+       "data": "2026-08-16",
+       "kwh": 26.7,
+       "kwh_venuts": 9.4,
+       "temps": "ennuvolat"
+      },
+      {
+       "data": "2026-08-17",
+       "kwh": 31.8,
+       "kwh_venuts": 13.2,
+       "temps": "serè"
+      },
+      {
+       "data": "2026-08-18",
+       "kwh": 18.3,
+       "kwh_venuts": 5.1,
+       "temps": "ennuvolat"
+      },
+      {
+       "data": "2026-08-19",
+       "kwh": 30.4,
+       "kwh_venuts": 12.0,
+       "temps": "serè"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Comptadors de casa",
+   "queries": [
+    {
+     "name": "lectures_comptadors",
+     "description": "Torna les lectures dels comptadors d'aigua i gas amb el dia, quin comptador és, la lectura, el consum en metres cúbics i qui l'ha apuntada.",
+     "records": [
+      {
+       "data": "2026-07-15",
+       "comptador": "aigua",
+       "lectura": 1203.4,
+       "consum": 4.8,
+       "qui": "Laia"
+      },
+      {
+       "data": "2026-07-18",
+       "comptador": "gas",
+       "lectura": 884.0,
+       "consum": 11.0,
+       "qui": "Roger"
+      },
+      {
+       "data": "2026-07-22",
+       "comptador": "aigua",
+       "lectura": 1206.3,
+       "consum": 2.9,
+       "qui": "Roger"
+      },
+      {
+       "data": "2026-07-29",
+       "comptador": "aigua",
+       "lectura": 1209.0,
+       "consum": 2.7,
+       "qui": "Laia"
+      },
+      {
+       "data": "2026-08-01",
+       "comptador": "gas",
+       "lectura": 893.5,
+       "consum": 9.5,
+       "qui": "Laia"
+      },
+      {
+       "data": "2026-08-05",
+       "comptador": "aigua",
+       "lectura": 1213.1,
+       "consum": 4.1,
+       "qui": "Roger"
+      },
+      {
+       "data": "2026-08-12",
+       "comptador": "aigua",
+       "lectura": 1217.5,
+       "consum": 4.4,
+       "qui": "Laia"
+      },
+      {
+       "data": "2026-08-15",
+       "comptador": "gas",
+       "lectura": 901.2,
+       "consum": 7.7,
+       "qui": "Roger"
+      },
+      {
+       "data": "2026-08-19",
+       "comptador": "aigua",
+       "lectura": 1222.0,
+       "consum": 4.5,
+       "qui": "Laia"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "question": "On vam pescar el 28 de juliol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "first(.sortides_pesca[] | select(.data == \"2026-07-28\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quants peixos vam agafar a Salou el 16?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "peces"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "first(.sortides_pesca[] | select(.data == \"2026-08-16\")) | {peces: .peces}"
+  },
+  {
+   "question": "Qui va anar a pescar a l'Ametlla de Mar el 4 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "first(.sortides_pesca[] | select(.data == \"2026-08-04\")) | {persones: .amb}"
+  },
+  {
+   "question": "Quant va pesar el peix del 28 de juliol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "first(.sortides_pesca[] | select(.data == \"2026-07-28\")) | {quilos: .pes_kg}"
+  },
+  {
+   "question": "Qui hi havia a la sortida d'avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "first(.sortides_pesca[] | select(.data == \"2026-08-19\")) | {persones: .amb}"
+  },
+  {
+   "question": "A quin lloc anirem el 29 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "first(.sortides_pesca[] | select(.data == \"2026-08-29\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quants quilos vam pescar el 21 de juliol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "first(.sortides_pesca[] | select(.data == \"2026-07-21\")) | {quilos: .pes_kg}"
+  },
+  {
+   "question": "Quan vam anar a Sant Carles de la Ràpita?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "first(.sortides_pesca[] | select(.lloc | ascii_downcase | contains(\"ràpita\"))) | {data: .data}"
+  },
+  {
+   "question": "Quantes sortides de pesca tenim apuntades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "{total: (.sortides_pesca | length)}"
+  },
+  {
+   "question": "Quantes vegades hem anat a Cambrils?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "{total: ([.sortides_pesca[] | select((.lloc | ascii_downcase) == \"cambrils\")] | length)}"
+  },
+  {
+   "question": "Quantes sortides ha fet en Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "{total: ([.sortides_pesca[] | select(any(.amb[]; ascii_downcase == \"jordi\"))] | length)}"
+  },
+  {
+   "question": "Quantes vegades hem tret més de 10 peixos?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "{total: ([.sortides_pesca[] | select(.peces > 10)] | length)}"
+  },
+  {
+   "question": "Quants peixos hem pescat en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "peces"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "{peces: (([.sortides_pesca[] | .peces] | add) // 0)}"
+  },
+  {
+   "question": "Quants quilos hem pescat a Cambrils?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "{quilos: (([.sortides_pesca[] | select((.lloc | ascii_downcase) == \"cambrils\") | .pes_kg] | add) // 0)}"
+  },
+  {
+   "question": "De mitjana, quants quilos pesquem per sortida fins avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos_mitjans": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos_mitjans"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "{quilos_mitjans: ([.sortides_pesca[] | select(.data <= \"2026-08-19\") | .pes_kg] | add / length)}"
+  },
+  {
+   "question": "Quants peixos van sortir quan hi era la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "peces"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "{peces: (([.sortides_pesca[] | select(any(.amb[]; ascii_downcase == \"marta\")) | .peces] | add) // 0)}"
+  },
+  {
+   "question": "Quins llocs vam visitar al juliol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "llocs"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "{llocs: ([.sortides_pesca[] | select(.data >= \"2026-07-01\" and .data <= \"2026-07-31\") | .lloc] | unique)}"
+  },
+  {
+   "question": "Digues les dates en què hi va anar en Pau.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "{dates: [.sortides_pesca[] | select(any(.amb[]; ascii_downcase == \"pau\")) | .data]}"
+  },
+  {
+   "question": "Quins dies tenim sortida a partir de demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "{dates: [.sortides_pesca[] | select(.data >= \"2026-08-20\") | .data]}"
+  },
+  {
+   "question": "Quina va ser la sortida amb més quilos?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": ".sortides_pesca | max_by(.pes_kg) | {data: .data, lloc: .lloc}"
+  },
+  {
+   "question": "Quina és la següent sortida després d'avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "[.sortides_pesca[] | select(.data >= \"2026-08-20\")] | min_by(.data) | {data: .data, lloc: .lloc}"
+  },
+  {
+   "question": "Quina va ser l'última vegada que vam pescar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "[.sortides_pesca[] | select(.data <= \"2026-08-19\")] | max_by(.data) | {data: .data, lloc: .lloc}"
+  },
+  {
+   "question": "On pesquem avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "first(.sortides_pesca[] | select(.data == \"2026-08-19\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quantes sortides tenim aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "{total: ([.sortides_pesca[] | select(.data >= \"2026-08-17\" and .data <= \"2026-08-23\")] | length)}"
+  },
+  {
+   "question": "Quants peixos vam agafar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "peces"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "{peces: (([.sortides_pesca[] | select(.data >= \"2026-08-10\" and .data <= \"2026-08-16\") | .peces] | add) // 0)}"
+  },
+  {
+   "question": "Hi ha sortida demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hi_ha_sortida": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "hi_ha_sortida"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "{hi_ha_sortida: (.sortides_pesca | any(.[]; .data == \"2026-08-20\"))}"
+  },
+  {
+   "question": "Quants peixos i quants quilos hem pescat a Salou?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "integer"
+     },
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "peces",
+     "quilos"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": "{peces: (([.sortides_pesca[] | select((.lloc | ascii_downcase) == \"salou\") | .peces] | add) // 0), quilos: (([.sortides_pesca[] | select((.lloc | ascii_downcase) == \"salou\") | .pes_kg] | add) // 0)}"
+  },
+  {
+   "question": "Quina és la sortida més pesada i quants quilos va fer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "data",
+     "quilos"
+    ]
+   },
+   "queries": [
+    "sortides_pesca"
+   ],
+   "filter": ".sortides_pesca | max_by(.pes_kg) | {data: .data, quilos: .pes_kg}"
+  },
+  {
+   "question": "Quants peixos hem agafat avui i quants ous han post les gallines avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "integer"
+     },
+     "ous": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "peces",
+     "ous"
+    ]
+   },
+   "queries": [
+    "sortides_pesca",
+    "registre_ous"
+   ],
+   "filter": "{peces: (first(.sortides_pesca[] | select(.data == \"2026-08-19\")) | .peces), ous: (first(.registre_ous[] | select(.data == \"2026-08-19\")) | .ous)}"
+  },
+  {
+   "question": "Quin preu té el peix a la llotja?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "preu": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "preu"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quants quilos de tomàquets vam collir el 13 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "first(.collita_hort[] | select(.data == \"2026-08-13\")) | {quilos: .quilos}"
+  },
+  {
+   "question": "Qui va collir les albergínies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "first(.collita_hort[] | select((.producte | ascii_downcase) == \"albergínies\")) | {persona: .collit_per}"
+  },
+  {
+   "question": "Es van regalar els pebrots del 2 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "regalat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "regalat"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "first(.collita_hort[] | select(.data == \"2026-08-02\")) | {regalat: .regalat}"
+  },
+  {
+   "question": "Què es va collir ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "producte": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "producte"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "first(.collita_hort[] | select(.data == \"2026-08-18\")) | {producte: .producte}"
+  },
+  {
+   "question": "Quant va pesar la collita d'avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "first(.collita_hort[] | select(.data == \"2026-08-19\")) | {quilos: .quilos}"
+  },
+  {
+   "question": "Qui va collir les mongetes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "first(.collita_hort[] | select((.producte | ascii_downcase) == \"mongetes\")) | {persona: .collit_per}"
+  },
+  {
+   "question": "Quin dia vam collir les mongetes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "first(.collita_hort[] | select((.producte | ascii_downcase) == \"mongetes\")) | {data: .data}"
+  },
+  {
+   "question": "Qui va collir el 26 de juliol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "first(.collita_hort[] | select(.data == \"2026-07-26\")) | {persona: .collit_per}"
+  },
+  {
+   "question": "Quantes collites hem apuntat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{total: (.collita_hort | length)}"
+  },
+  {
+   "question": "Quantes vegades hem collit tomàquets?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{total: ([.collita_hort[] | select((.producte | ascii_downcase) == \"tomàquets\")] | length)}"
+  },
+  {
+   "question": "Quantes collites ha fet en Quim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{total: ([.collita_hort[] | select((.collit_per | ascii_downcase) == \"quim\")] | length)}"
+  },
+  {
+   "question": "Quantes collites no s'han regalat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{total: ([.collita_hort[] | select(.regalat | not)] | length)}"
+  },
+  {
+   "question": "Quants quilos hem collit en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{quilos: (([.collita_hort[] | .quilos] | add) // 0)}"
+  },
+  {
+   "question": "Quants quilos de tomàquets hem collit?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{quilos: (([.collita_hort[] | select((.producte | ascii_downcase) == \"tomàquets\") | .quilos] | add) // 0)}"
+  },
+  {
+   "question": "Quants quilos hem regalat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{quilos: (([.collita_hort[] | select(.regalat) | .quilos] | add) // 0)}"
+  },
+  {
+   "question": "Quants quilos pesa de mitjana cada collita de la Montserrat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos_mitjans": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos_mitjans"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{quilos_mitjans: ([.collita_hort[] | select((.collit_per | ascii_downcase) == \"montserrat\") | .quilos] | add / length)}"
+  },
+  {
+   "question": "Quins productes hem collit aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "productes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "productes"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{productes: ([.collita_hort[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\") | .producte] | unique)}"
+  },
+  {
+   "question": "Quins dies hem collit més de 7 quilos?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{dates: [.collita_hort[] | select(.quilos > 7) | .data]}"
+  },
+  {
+   "question": "Quins productes encara no s'han regalat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "productes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "productes"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{productes: ([.collita_hort[] | select(.regalat | not) | .producte] | unique)}"
+  },
+  {
+   "question": "Quina ha estat la collita més gran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "producte": {
+      "type": "string"
+     },
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "producte",
+     "quilos"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": ".collita_hort | max_by(.quilos) | {producte: .producte, quilos: .quilos}"
+  },
+  {
+   "question": "Quina va ser la collita més petita?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "producte": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "producte",
+     "data"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": ".collita_hort | min_by(.quilos) | {producte: .producte, data: .data}"
+  },
+  {
+   "question": "Què vam collir l'última vegada i quant?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "producte": {
+      "type": "string"
+     },
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "producte",
+     "quilos"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "[.collita_hort[] | select(.data <= \"2026-08-19\")] | max_by(.data) | {producte: .producte, quilos: .quilos}"
+  },
+  {
+   "question": "Quants quilos vam collir ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{quilos: (([.collita_hort[] | select(.data == \"2026-08-18\") | .quilos] | add) // 0)}"
+  },
+  {
+   "question": "Quants quilos hem collit aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{quilos: (([.collita_hort[] | select(.data >= \"2026-08-17\" and .data <= \"2026-08-23\") | .quilos] | add) // 0)}"
+  },
+  {
+   "question": "Què vam collir la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "productes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "productes"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{productes: ([.collita_hort[] | select(.data >= \"2026-08-10\" and .data <= \"2026-08-16\") | .producte] | unique)}"
+  },
+  {
+   "question": "Quantes collites hi ha hagut els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{total: ([.collita_hort[] | select(.data >= \"2026-08-13\" and .data <= \"2026-08-19\")] | length)}"
+  },
+  {
+   "question": "Quantes collites hi ha hagut a l'agost i quants quilos pesen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "collites": {
+      "type": "integer"
+     },
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "collites",
+     "quilos"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{collites: ([.collita_hort[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\")] | length), quilos: (([.collita_hort[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\") | .quilos] | add) // 0)}"
+  },
+  {
+   "question": "Quantes collites de carabassons tenim i quants quilos fan en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "collites": {
+      "type": "integer"
+     },
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "collites",
+     "quilos"
+    ]
+   },
+   "queries": [
+    "collita_hort"
+   ],
+   "filter": "{collites: ([.collita_hort[] | select((.producte | ascii_downcase) == \"carabassons\")] | length), quilos: (([.collita_hort[] | select((.producte | ascii_downcase) == \"carabassons\") | .quilos] | add) // 0)}"
+  },
+  {
+   "question": "Quants quilos hem collit en total i quants euros hem gastat en llenya?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos",
+     "euros"
+    ]
+   },
+   "queries": [
+    "collita_hort",
+    "comandes_llenya"
+   ],
+   "filter": "{quilos: (([.collita_hort[] | .quilos] | add) // 0), euros: (([.comandes_llenya[] | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant ens costen les llavors?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quants ous vam recollir el 12 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ous": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ous"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "first(.registre_ous[] | select(.data == \"2026-08-12\")) | {ous: .ous}"
+  },
+  {
+   "question": "Qui va recollir els ous ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "first(.registre_ous[] | select(.data == \"2026-08-18\")) | {persona: .recollit_per}"
+  },
+  {
+   "question": "Quants ous es van trencar el dia 12?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "trencats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "trencats"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "first(.registre_ous[] | select(.data == \"2026-08-12\")) | {trencats: .trencats}"
+  },
+  {
+   "question": "El 6 d'agost, quants ous vam fer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ous": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ous"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "first(.registre_ous[] | select(.data == \"2026-08-06\")) | {ous: .ous}"
+  },
+  {
+   "question": "Qui s'ha encarregat dels ous avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "first(.registre_ous[] | select(.data == \"2026-08-19\")) | {persona: .recollit_per}"
+  },
+  {
+   "question": "Quants ous va portar en Joan el dia 16?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ous": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ous"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "first(.registre_ous[] | select(.data == \"2026-08-16\" and (.recollit_per | ascii_downcase) == \"joan\")) | {ous: .ous}"
+  },
+  {
+   "question": "Quants ous trencats vam tenir el dia 15?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "trencats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "trencats"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "first(.registre_ous[] | select(.data == \"2026-08-15\")) | {trencats: .trencats}"
+  },
+  {
+   "question": "Qui va recollir els ous el 8 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "first(.registre_ous[] | select(.data == \"2026-08-08\")) | {persona: .recollit_per}"
+  },
+  {
+   "question": "Quants dies hem apuntat ous?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{total: (.registre_ous | length)}"
+  },
+  {
+   "question": "Quants dies hem passat de 10 ous?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{total: ([.registre_ous[] | select(.ous > 10)] | length)}"
+  },
+  {
+   "question": "Quantes vegades ha recollit els ous la Neus?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{total: ([.registre_ous[] | select((.recollit_per | ascii_downcase) == \"neus\")] | length)}"
+  },
+  {
+   "question": "Quants dies s'ha trencat algun ou?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{total: ([.registre_ous[] | select(.trencats > 0)] | length)}"
+  },
+  {
+   "question": "Quants ous hem recollit en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ous": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ous"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{ous: (([.registre_ous[] | .ous] | add) // 0)}"
+  },
+  {
+   "question": "Quants ous ha recollit l'Arnau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ous": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ous"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{ous: (([.registre_ous[] | select((.recollit_per | ascii_downcase) == \"arnau\") | .ous] | add) // 0)}"
+  },
+  {
+   "question": "Quants ous s'han trencat en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "trencats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "trencats"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{trencats: (([.registre_ous[] | .trencats] | add) // 0)}"
+  },
+  {
+   "question": "Quants ous fem de mitjana al dia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ous_mitjans": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "ous_mitjans"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{ous_mitjans: ([.registre_ous[] | .ous] | add / length)}"
+  },
+  {
+   "question": "Quins dies hem tingut 11 ous?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{dates: [.registre_ous[] | select(.ous == 11) | .data]}"
+  },
+  {
+   "question": "Qui ha recollit els ous els dies que se n'han trencat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{persones: ([.registre_ous[] | select(.trencats > 0) | .recollit_per] | unique)}"
+  },
+  {
+   "question": "Quins dies hem tingut menys de 9 ous?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{dates: [.registre_ous[] | select(.ous < 9) | .data]}"
+  },
+  {
+   "question": "Quin dia hem tingut més ous?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "ous": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "data",
+     "ous"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": ".registre_ous | max_by(.ous) | {data: .data, ous: .ous}"
+  },
+  {
+   "question": "Quin va ser el dia amb menys ous?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": ".registre_ous | min_by(.ous) | {data: .data}"
+  },
+  {
+   "question": "Quin va ser l'últim dia que es va trencar algun ou?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "[.registre_ous[] | select(.trencats > 0 and .data <= \"2026-08-19\")] | max_by(.data) | {data: .data}"
+  },
+  {
+   "question": "Quants ous hem recollit aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ous": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ous"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{ous: (([.registre_ous[] | select(.data >= \"2026-08-17\" and .data <= \"2026-08-23\") | .ous] | add) // 0)}"
+  },
+  {
+   "question": "Quants ous vam recollir la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ous": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ous"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{ous: (([.registre_ous[] | select(.data >= \"2026-08-10\" and .data <= \"2026-08-16\") | .ous] | add) // 0)}"
+  },
+  {
+   "question": "Quants ous hem fet els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ous": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ous"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{ous: (([.registre_ous[] | select(.data >= \"2026-08-13\" and .data <= \"2026-08-19\") | .ous] | add) // 0)}"
+  },
+  {
+   "question": "Quants ous es van trencar ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "trencats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "trencats"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{trencats: (([.registre_ous[] | select(.data == \"2026-08-18\") | .trencats] | add) // 0)}"
+  },
+  {
+   "question": "Quants ous vam fer ahir i quants avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ahir": {
+      "type": "integer"
+     },
+     "avui": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ahir",
+     "avui"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{ahir: (([.registre_ous[] | select(.data == \"2026-08-18\") | .ous] | add) // 0), avui: (([.registre_ous[] | select(.data == \"2026-08-19\") | .ous] | add) // 0)}"
+  },
+  {
+   "question": "Quants ous hem recollit a l'agost i quants s'han trencat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ous": {
+      "type": "integer"
+     },
+     "trencats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ous",
+     "trencats"
+    ]
+   },
+   "queries": [
+    "registre_ous"
+   ],
+   "filter": "{ous: (([.registre_ous[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\") | .ous] | add) // 0), trencats: (([.registre_ous[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\") | .trencats] | add) // 0)}"
+  },
+  {
+   "question": "Quants ous hem recollit avui i quants quilos de verdura hem collit avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ous": {
+      "type": "integer"
+     },
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "ous",
+     "quilos"
+    ]
+   },
+   "queries": [
+    "registre_ous",
+    "collita_hort"
+   ],
+   "filter": "{ous: (first(.registre_ous[] | select(.data == \"2026-08-19\")) | .ous), quilos: (([.collita_hort[] | select(.data == \"2026-08-19\") | .quilos] | add) // 0)}"
+  },
+  {
+   "question": "Quants ous ha posat la gallina Pepeta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ous": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ous"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quantes esteres vam rebre l'11 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "steres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "steres"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "first(.comandes_llenya[] | select(.data == \"2026-08-11\")) | {steres: .steres}"
+  },
+  {
+   "question": "Qui ens porta la llenya el 24 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proveidor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "proveidor"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "first(.comandes_llenya[] | select(.data == \"2026-08-24\")) | {proveidor: .proveidor}"
+  },
+  {
+   "question": "Quant vam pagar el 29 de juliol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "first(.comandes_llenya[] | select(.data == \"2026-07-29\")) | {euros: .euros}"
+  },
+  {
+   "question": "Quin tipus de llenya ens porten el 2 de setembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tipus": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tipus"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "first(.comandes_llenya[] | select(.data == \"2026-09-02\")) | {tipus: .tipus}"
+  },
+  {
+   "question": "Ja ha arribat la llenya del 17 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "rebuda": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "rebuda"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "first(.comandes_llenya[] | select(.data == \"2026-08-17\")) | {rebuda: .rebuda}"
+  },
+  {
+   "question": "Qui ens va portar la llenya d'om?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proveidor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "proveidor"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "first(.comandes_llenya[] | select((.tipus | ascii_downcase) == \"om\")) | {proveidor: .proveidor}"
+  },
+  {
+   "question": "Quin dia arriba la llenya de faig de setembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "first(.comandes_llenya[] | select((.tipus | ascii_downcase) == \"faig\" and .data >= \"2026-09-01\")) | {data: .data}"
+  },
+  {
+   "question": "Quantes esteres d'alzina vindran el 24?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "steres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "steres"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "first(.comandes_llenya[] | select(.data == \"2026-08-24\")) | {steres: .steres}"
+  },
+  {
+   "question": "Quantes comandes de llenya tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{total: (.comandes_llenya | length)}"
+  },
+  {
+   "question": "Quantes entregues té en Josep Vila?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{total: ([.comandes_llenya[] | select((.proveidor | ascii_downcase) == \"josep vila\")] | length)}"
+  },
+  {
+   "question": "Quantes comandes falten per arribar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{total: ([.comandes_llenya[] | select(.rebuda | not)] | length)}"
+  },
+  {
+   "question": "Quantes comandes de pi hi ha?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{total: ([.comandes_llenya[] | select((.tipus | ascii_downcase) == \"pi\")] | length)}"
+  },
+  {
+   "question": "Quant hem gastat en llenya en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{euros: (([.comandes_llenya[] | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quantes esteres tenim ja a casa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "steres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "steres"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{steres: (([.comandes_llenya[] | select(.rebuda) | .steres] | add) // 0)}"
+  },
+  {
+   "question": "Quantes esteres d'alzina hem demanat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "steres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "steres"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{steres: (([.comandes_llenya[] | select((.tipus | ascii_downcase) == \"alzina\") | .steres] | add) // 0)}"
+  },
+  {
+   "question": "Quant paguem de mitjana a la Fusteria Ribes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros_mitjans": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros_mitjans"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{euros_mitjans: ([.comandes_llenya[] | select((.proveidor | ascii_downcase) == \"fusteria ribes\") | .euros] | add / length)}"
+  },
+  {
+   "question": "Quins tipus de llenya hem comprat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tipus": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "tipus"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{tipus: ([.comandes_llenya[] | .tipus] | unique)}"
+  },
+  {
+   "question": "Quins dies ens porten llenya a partir de demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{dates: [.comandes_llenya[] | select(.data >= \"2026-08-20\") | .data]}"
+  },
+  {
+   "question": "Quins proveïdors ens cobren més de 120 euros per comanda?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proveidors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "proveidors"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{proveidors: ([.comandes_llenya[] | select(.euros > 120) | .proveidor] | unique)}"
+  },
+  {
+   "question": "Quina és la comanda més cara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tipus": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "tipus",
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": ".comandes_llenya | max_by(.euros) | {tipus: .tipus, euros: .euros}"
+  },
+  {
+   "question": "Quina és la propera entrega de llenya?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "tipus": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "tipus"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "[.comandes_llenya[] | select(.data >= \"2026-08-19\")] | min_by(.data) | {data: .data, tipus: .tipus}"
+  },
+  {
+   "question": "Quina va ser l'última comanda que ens van portar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "tipus": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "tipus"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "[.comandes_llenya[] | select(.data <= \"2026-08-19\")] | max_by(.data) | {data: .data, tipus: .tipus}"
+  },
+  {
+   "question": "Quantes esteres arriben la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "steres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "steres"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{steres: (([.comandes_llenya[] | select(.data >= \"2026-08-24\" and .data <= \"2026-08-30\") | .steres] | add) // 0)}"
+  },
+  {
+   "question": "Quant costa el que hem demanat aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{euros: (([.comandes_llenya[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quantes comandes vam rebre la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{total: ([.comandes_llenya[] | select(.data >= \"2026-08-10\" and .data <= \"2026-08-16\")] | length)}"
+  },
+  {
+   "question": "Ha arribat llenya aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ha_arribat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ha_arribat"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{ha_arribat: (.comandes_llenya | any(.[]; .data >= \"2026-08-17\" and .data <= \"2026-08-23\" and .rebuda))}"
+  },
+  {
+   "question": "Quantes esteres de pi hem demanat i quant costen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "steres": {
+      "type": "number"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "steres",
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": "{steres: (([.comandes_llenya[] | select((.tipus | ascii_downcase) == \"pi\") | .steres] | add) // 0), euros: (([.comandes_llenya[] | select((.tipus | ascii_downcase) == \"pi\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quina és la comanda més gran i qui la porta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tipus": {
+      "type": "string"
+     },
+     "proveidor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tipus",
+     "proveidor"
+    ]
+   },
+   "queries": [
+    "comandes_llenya"
+   ],
+   "filter": ".comandes_llenya | max_by(.steres) | {tipus: .tipus, proveidor: .proveidor}"
+  },
+  {
+   "question": "Quant hem pagat de llenya aquest mes i quants kWh han fet els panells aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     },
+     "kwh": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros",
+     "kwh"
+    ]
+   },
+   "queries": [
+    "comandes_llenya",
+    "produccio_solar"
+   ],
+   "filter": "{euros: (([.comandes_llenya[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\") | .euros] | add) // 0), kwh: (([.produccio_solar[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\") | .kwh] | add) // 0)}"
+  },
+  {
+   "question": "Quant pesa una estere d'alzina?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quants kWh van fer els panells ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "kwh": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "kwh"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "first(.produccio_solar[] | select(.data == \"2026-08-18\")) | {kwh: .kwh}"
+  },
+  {
+   "question": "Quin temps va fer el 12 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "temps": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "temps"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "first(.produccio_solar[] | select(.data == \"2026-08-12\")) | {temps: .temps}"
+  },
+  {
+   "question": "Quant vam vendre a la xarxa el dia 15?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "venuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "venuts"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "first(.produccio_solar[] | select(.data == \"2026-08-15\")) | {venuts: .kwh_venuts}"
+  },
+  {
+   "question": "Quants kWh van produir els panells el 10?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "kwh": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "kwh"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "first(.produccio_solar[] | select(.data == \"2026-08-10\")) | {kwh: .kwh}"
+  },
+  {
+   "question": "Va ser un dia serè el 16?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sere": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "sere"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "first(.produccio_solar[] | select(.data == \"2026-08-16\")) | {sere: ((.temps | ascii_downcase) == \"serè\")}"
+  },
+  {
+   "question": "Quant vam produir el 28 de juliol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "kwh": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "kwh"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "first(.produccio_solar[] | select(.data == \"2026-07-28\")) | {kwh: .kwh}"
+  },
+  {
+   "question": "Quants kWh hem enviat a la xarxa avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "venuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "venuts"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "first(.produccio_solar[] | select(.data == \"2026-08-19\")) | {venuts: .kwh_venuts}"
+  },
+  {
+   "question": "Quant vam vendre el 4 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "venuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "venuts"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "first(.produccio_solar[] | select(.data == \"2026-08-04\")) | {venuts: .kwh_venuts}"
+  },
+  {
+   "question": "Quants dies tenim registrats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{total: (.produccio_solar | length)}"
+  },
+  {
+   "question": "Quants dies ha fet sol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{total: ([.produccio_solar[] | select((.temps | ascii_downcase) == \"serè\")] | length)}"
+  },
+  {
+   "question": "Quants dies hem passat dels 30 kWh?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{total: ([.produccio_solar[] | select(.kwh > 30)] | length)}"
+  },
+  {
+   "question": "Quants dies ha plogut?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{total: ([.produccio_solar[] | select((.temps | ascii_downcase) == \"plujós\")] | length)}"
+  },
+  {
+   "question": "Quants kWh hem produït aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "kwh": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "kwh"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{kwh: (([.produccio_solar[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\") | .kwh] | add) // 0)}"
+  },
+  {
+   "question": "Quants kWh hem venut en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "venuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "venuts"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{venuts: (([.produccio_solar[] | .kwh_venuts] | add) // 0)}"
+  },
+  {
+   "question": "Quants kWh fem de mitjana els dies de sol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "kwh_mitjans": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "kwh_mitjans"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{kwh_mitjans: ([.produccio_solar[] | select((.temps | ascii_downcase) == \"serè\") | .kwh] | add / length)}"
+  },
+  {
+   "question": "Quants kWh hem produït els dies ennuvolats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "kwh": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "kwh"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{kwh: (([.produccio_solar[] | select((.temps | ascii_downcase) == \"ennuvolat\") | .kwh] | add) // 0)}"
+  },
+  {
+   "question": "Quins dies hem arribat als 33 kWh o més?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{dates: [.produccio_solar[] | select(.kwh >= 33) | .data]}"
+  },
+  {
+   "question": "Quins dies ha estat ennuvolat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{dates: [.produccio_solar[] | select((.temps | ascii_downcase) == \"ennuvolat\") | .data]}"
+  },
+  {
+   "question": "Quins dies hem venut menys de 6 kWh?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{dates: [.produccio_solar[] | select(.kwh_venuts < 6) | .data]}"
+  },
+  {
+   "question": "Quin va ser el millor dia de producció?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "kwh": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "data",
+     "kwh"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": ".produccio_solar | max_by(.kwh) | {data: .data, kwh: .kwh}"
+  },
+  {
+   "question": "Quin va ser el pitjor dia dels panells?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "temps": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "temps"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": ".produccio_solar | min_by(.kwh) | {data: .data, temps: .temps}"
+  },
+  {
+   "question": "Quin és l'últim dia que hem fet menys de 20 kWh?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "[.produccio_solar[] | select(.kwh < 20 and .data <= \"2026-08-19\")] | max_by(.data) | {data: .data}"
+  },
+  {
+   "question": "Quants kWh hem produït aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "kwh": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "kwh"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{kwh: (([.produccio_solar[] | select(.data >= \"2026-08-17\" and .data <= \"2026-08-23\") | .kwh] | add) // 0)}"
+  },
+  {
+   "question": "Quants kWh vam produir la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "kwh": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "kwh"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{kwh: (([.produccio_solar[] | select(.data >= \"2026-08-10\" and .data <= \"2026-08-16\") | .kwh] | add) // 0)}"
+  },
+  {
+   "question": "Quants kWh hem venut els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "venuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "venuts"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{venuts: (([.produccio_solar[] | select(.data >= \"2026-08-13\" and .data <= \"2026-08-19\") | .kwh_venuts] | add) // 0)}"
+  },
+  {
+   "question": "Quants dies d'aquest mes hem passat dels 30 kWh?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{total: ([.produccio_solar[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\" and .kwh > 30)] | length)}"
+  },
+  {
+   "question": "Quants kWh hem produït i quants hem venut aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "produits": {
+      "type": "number"
+     },
+     "venuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "produits",
+     "venuts"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{produits: (([.produccio_solar[] | select(.data >= \"2026-08-17\" and .data <= \"2026-08-23\") | .kwh] | add) // 0), venuts: (([.produccio_solar[] | select(.data >= \"2026-08-17\" and .data <= \"2026-08-23\") | .kwh_venuts] | add) // 0)}"
+  },
+  {
+   "question": "Quants dies ha fet sol i quants ha plogut?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies_sol": {
+      "type": "integer"
+     },
+     "dies_pluja": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "dies_sol",
+     "dies_pluja"
+    ]
+   },
+   "queries": [
+    "produccio_solar"
+   ],
+   "filter": "{dies_sol: ([.produccio_solar[] | select((.temps | ascii_downcase) == \"serè\")] | length), dies_pluja: ([.produccio_solar[] | select((.temps | ascii_downcase) == \"plujós\")] | length)}"
+  },
+  {
+   "question": "Quant gas vam gastar el 15 i quants kWh van fer els panells aquell dia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "gas_m3": {
+      "type": "number"
+     },
+     "kwh": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "gas_m3",
+     "kwh"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors",
+    "produccio_solar"
+   ],
+   "filter": "{gas_m3: (first(.lectures_comptadors[] | select(.data == \"2026-08-15\" and (.comptador | ascii_downcase) == \"gas\")) | .consum), kwh: (first(.produccio_solar[] | select(.data == \"2026-08-15\")) | .kwh)}"
+  },
+  {
+   "question": "Quant ens va costar la instal·lació dels panells?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quina lectura va marcar l'aigua el 12 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lectura": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "lectura"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "first(.lectures_comptadors[] | select(.data == \"2026-08-12\" and (.comptador | ascii_downcase) == \"aigua\")) | {lectura: .lectura}"
+  },
+  {
+   "question": "Qui va mirar el gas el 15 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "first(.lectures_comptadors[] | select(.data == \"2026-08-15\" and (.comptador | ascii_downcase) == \"gas\")) | {persona: .qui}"
+  },
+  {
+   "question": "Quants metres cúbics d'aigua vam gastar el 5 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "m3": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "m3"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "first(.lectures_comptadors[] | select(.data == \"2026-08-05\" and (.comptador | ascii_downcase) == \"aigua\")) | {m3: .consum}"
+  },
+  {
+   "question": "Qui va apuntar l'aigua avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "first(.lectures_comptadors[] | select(.data == \"2026-08-19\" and (.comptador | ascii_downcase) == \"aigua\")) | {persona: .qui}"
+  },
+  {
+   "question": "Quina lectura tenia el gas el primer d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lectura": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "lectura"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "first(.lectures_comptadors[] | select(.data == \"2026-08-01\" and (.comptador | ascii_downcase) == \"gas\")) | {lectura: .lectura}"
+  },
+  {
+   "question": "Quants m3 de gas vam gastar el 18 de juliol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "m3": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "m3"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "first(.lectures_comptadors[] | select(.data == \"2026-07-18\" and (.comptador | ascii_downcase) == \"gas\")) | {m3: .consum}"
+  },
+  {
+   "question": "Qui va mirar l'aigua el 22 de juliol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "first(.lectures_comptadors[] | select(.data == \"2026-07-22\" and (.comptador | ascii_downcase) == \"aigua\")) | {persona: .qui}"
+  },
+  {
+   "question": "Quin consum d'aigua es va apuntar el 15 de juliol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "m3": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "m3"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "first(.lectures_comptadors[] | select(.data == \"2026-07-15\" and (.comptador | ascii_downcase) == \"aigua\")) | {m3: .consum}"
+  },
+  {
+   "question": "Quantes lectures tenim apuntades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{total: (.lectures_comptadors | length)}"
+  },
+  {
+   "question": "Quantes vegades hem mirat el gas?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{total: ([.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"gas\")] | length)}"
+  },
+  {
+   "question": "Quantes lectures ha apuntat la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{total: ([.lectures_comptadors[] | select((.qui | ascii_downcase) == \"laia\")] | length)}"
+  },
+  {
+   "question": "Quantes lectures d'aigua hi ha hagut a l'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{total: ([.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"aigua\" and .data >= \"2026-08-01\" and .data <= \"2026-08-31\")] | length)}"
+  },
+  {
+   "question": "Quanta aigua hem gastat en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "m3": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "m3"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{m3: (([.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"aigua\") | .consum] | add) // 0)}"
+  },
+  {
+   "question": "Quant gas hem gastat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "m3": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "m3"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{m3: (([.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"gas\") | .consum] | add) // 0)}"
+  },
+  {
+   "question": "Quanta aigua gastem de mitjana entre lectures?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "m3_mitjans": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "m3_mitjans"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{m3_mitjans: ([.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"aigua\") | .consum] | add / length)}"
+  },
+  {
+   "question": "Quants metres cúbics d'aigua hem consumit aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "m3": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "m3"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{m3: (([.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"aigua\" and .data >= \"2026-08-01\" and .data <= \"2026-08-31\") | .consum] | add) // 0)}"
+  },
+  {
+   "question": "Quins dies hem mirat el gas?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{dates: [.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"gas\") | .data]}"
+  },
+  {
+   "question": "Quins dies hem gastat més de 4 m3 d'aigua?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{dates: [.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"aigua\" and .consum > 4) | .data]}"
+  },
+  {
+   "question": "Qui ha apuntat les lectures d'aigua?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{persones: ([.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"aigua\") | .qui] | unique)}"
+  },
+  {
+   "question": "Quina és la lectura més alta del gas?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "lectura": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "data",
+     "lectura"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "[.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"gas\")] | max_by(.lectura) | {data: .data, lectura: .lectura}"
+  },
+  {
+   "question": "Quin va ser el dia amb més consum d'aigua?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "m3": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "data",
+     "m3"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "[.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"aigua\")] | max_by(.consum) | {data: .data, m3: .consum}"
+  },
+  {
+   "question": "Quina és l'última lectura del gas?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "lectura": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "data",
+     "lectura"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "[.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"gas\" and .data <= \"2026-08-19\")] | max_by(.data) | {data: .data, lectura: .lectura}"
+  },
+  {
+   "question": "Quanta aigua hem gastat aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "m3": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "m3"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{m3: (([.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"aigua\" and .data >= \"2026-08-17\" and .data <= \"2026-08-23\") | .consum] | add) // 0)}"
+  },
+  {
+   "question": "Quantes lectures vam fer la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{total: ([.lectures_comptadors[] | select(.data >= \"2026-08-10\" and .data <= \"2026-08-16\")] | length)}"
+  },
+  {
+   "question": "Quant gas hem consumit aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "m3": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "m3"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{m3: (([.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"gas\" and .data >= \"2026-08-01\" and .data <= \"2026-08-31\") | .consum] | add) // 0)}"
+  },
+  {
+   "question": "Hem mirat l'aigua aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ho_hem_fet": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ho_hem_fet"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{ho_hem_fet: (.lectures_comptadors | any(.[]; (.comptador | ascii_downcase) == \"aigua\" and .data >= \"2026-08-17\" and .data <= \"2026-08-23\"))}"
+  },
+  {
+   "question": "Quin va ser l'últim consum d'aigua i qui el va apuntar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "m3": {
+      "type": "number"
+     },
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "m3",
+     "persona"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "[.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"aigua\" and .data <= \"2026-08-19\")] | max_by(.data) | {m3: .consum, persona: .qui}"
+  },
+  {
+   "question": "Quantes lectures de gas hi ha hagut i quant gas hem gastat en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lectures": {
+      "type": "integer"
+     },
+     "m3": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "lectures",
+     "m3"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors"
+   ],
+   "filter": "{lectures: ([.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"gas\")] | length), m3: (([.lectures_comptadors[] | select((.comptador | ascii_downcase) == \"gas\") | .consum] | add) // 0)}"
+  },
+  {
+   "question": "Quina lectura d'aigua hem apuntat avui i quants peixos hem pescat avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lectura": {
+      "type": "number"
+     },
+     "peces": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "lectura",
+     "peces"
+    ]
+   },
+   "queries": [
+    "lectures_comptadors",
+    "sortides_pesca"
+   ],
+   "filter": "{lectura: (first(.lectures_comptadors[] | select(.data == \"2026-08-19\" and (.comptador | ascii_downcase) == \"aigua\")) | .lectura), peces: (first(.sortides_pesca[] | select(.data == \"2026-08-19\")) | .peces)}"
+  },
+  {
+   "question": "Quant ens ha costat la factura de l'aigua?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  }
+ ]
+}

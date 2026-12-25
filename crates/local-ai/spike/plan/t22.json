@@ -1,0 +1,4064 @@
+{
+ "date": "2027-02-02",
+ "tools": [
+  {
+   "name": "Caixa de verdura",
+   "queries": [
+    {
+     "name": "lliuraments",
+     "description": "Llista de les cistelles de verdura lliurades o per lliurar, amb el dia, qui la recull, la mida, els euros, si està pagada i el punt de recollida.",
+     "records": [
+      {
+       "data": "2027-01-05",
+       "qui": "Marta",
+       "cistella": "mitjana",
+       "euros": 14,
+       "pagat": true,
+       "punt_recollida": "Cal Jordi"
+      },
+      {
+       "data": "2027-01-12",
+       "qui": "Pau",
+       "cistella": "gran",
+       "euros": 20,
+       "pagat": true,
+       "punt_recollida": "Plaça Major"
+      },
+      {
+       "data": "2027-01-19",
+       "qui": "Núria",
+       "cistella": "petita",
+       "euros": 9,
+       "pagat": true,
+       "punt_recollida": "Cal Jordi"
+      },
+      {
+       "data": "2027-01-26",
+       "qui": "Marta",
+       "cistella": "mitjana",
+       "euros": 14,
+       "pagat": true,
+       "punt_recollida": "Cal Jordi"
+      },
+      {
+       "data": "2027-01-27",
+       "qui": "Oriol",
+       "cistella": "gran",
+       "euros": 20,
+       "pagat": false,
+       "punt_recollida": "Plaça Major"
+      },
+      {
+       "data": "2027-01-30",
+       "qui": "Laia",
+       "cistella": "petita",
+       "euros": 9,
+       "pagat": true,
+       "punt_recollida": "Local de l'AMPA"
+      },
+      {
+       "data": "2027-02-01",
+       "qui": "Pau",
+       "cistella": "gran",
+       "euros": 20,
+       "pagat": false,
+       "punt_recollida": "Plaça Major"
+      },
+      {
+       "data": "2027-02-02",
+       "qui": "Núria",
+       "cistella": "petita",
+       "euros": 9,
+       "pagat": false,
+       "punt_recollida": "Cal Jordi"
+      },
+      {
+       "data": "2027-02-03",
+       "qui": "Montse",
+       "cistella": "mitjana",
+       "euros": 14,
+       "pagat": false,
+       "punt_recollida": "Local de l'AMPA"
+      },
+      {
+       "data": "2027-02-09",
+       "qui": "Marta",
+       "cistella": "mitjana",
+       "euros": 14,
+       "pagat": false,
+       "punt_recollida": "Cal Jordi"
+      },
+      {
+       "data": "2027-02-10",
+       "qui": "Quim",
+       "cistella": "gran",
+       "euros": 20,
+       "pagat": false,
+       "punt_recollida": "Plaça Major"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Cooperativa d'oli",
+   "queries": [
+    {
+     "name": "entregues",
+     "description": "Les entregues d'olives dels socis de la cooperativa, amb el dia, el soci, la varietat, els quilos portats i els litres d'oli que n'han sortit.",
+     "records": [
+      {
+       "data": "2026-12-28",
+       "soci": "Josep",
+       "varietat": "arbequina",
+       "quilos": 850,
+       "litres": 170
+      },
+      {
+       "data": "2027-01-04",
+       "soci": "Carme",
+       "varietat": "farga",
+       "quilos": 620,
+       "litres": 118
+      },
+      {
+       "data": "2027-01-11",
+       "soci": "Ramon",
+       "varietat": "arbequina",
+       "quilos": 1200,
+       "litres": 250
+      },
+      {
+       "data": "2027-01-18",
+       "soci": "Josep",
+       "varietat": "picual",
+       "quilos": 400,
+       "litres": 84
+      },
+      {
+       "data": "2027-01-25",
+       "soci": "Teresa",
+       "varietat": "arbequina",
+       "quilos": 950,
+       "litres": 195
+      },
+      {
+       "data": "2027-01-29",
+       "soci": "Carme",
+       "varietat": "arbequina",
+       "quilos": 700,
+       "litres": 140
+      },
+      {
+       "data": "2027-02-01",
+       "soci": "Ramon",
+       "varietat": "farga",
+       "quilos": 500,
+       "litres": 95
+      },
+      {
+       "data": "2027-02-02",
+       "soci": "Teresa",
+       "varietat": "picual",
+       "quilos": 300,
+       "litres": 63
+      },
+      {
+       "data": "2027-02-04",
+       "soci": "Josep",
+       "varietat": "arbequina",
+       "quilos": 1100,
+       "litres": 230
+      },
+      {
+       "data": "2027-02-11",
+       "soci": "Carme",
+       "varietat": "picual",
+       "quilos": 450,
+       "litres": 94
+      },
+      {
+       "data": "2027-02-16",
+       "soci": "Ramon",
+       "varietat": "arbequina",
+       "quilos": 600,
+       "litres": 125
+      }
+     ]
+    },
+    {
+     "name": "comandes",
+     "description": "Les comandes de garrafes d'oli, amb el dia, qui les demana, quantes garrafes, els euros i si ja s'han recollit.",
+     "records": [
+      {
+       "data": "2027-01-10",
+       "qui": "Marta",
+       "garrafes": 2,
+       "euros": 60,
+       "recollit": true
+      },
+      {
+       "data": "2027-01-22",
+       "qui": "Pau",
+       "garrafes": 1,
+       "euros": 30,
+       "recollit": true
+      },
+      {
+       "data": "2027-01-28",
+       "qui": "Laia",
+       "garrafes": 3,
+       "euros": 90,
+       "recollit": true
+      },
+      {
+       "data": "2027-02-02",
+       "qui": "Núria",
+       "garrafes": 2,
+       "euros": 60,
+       "recollit": false
+      },
+      {
+       "data": "2027-02-05",
+       "qui": "Marta",
+       "garrafes": 1,
+       "euros": 30,
+       "recollit": false
+      },
+      {
+       "data": "2027-02-08",
+       "qui": "Oriol",
+       "garrafes": 4,
+       "euros": 120,
+       "recollit": false
+      },
+      {
+       "data": "2027-02-15",
+       "qui": "Pau",
+       "garrafes": 2,
+       "euros": 60,
+       "recollit": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Formatgeria",
+   "queries": [
+    {
+     "name": "lots",
+     "description": "Els lots de formatge, amb el dia, qui els fa, el tipus de llet, els litres de llet, quants formatges en surten i en quin estat estan.",
+     "records": [
+      {
+       "data": "2026-12-30",
+       "qui": "Anna",
+       "tipus": "cabra",
+       "litres_llet": 40,
+       "formatges": 16,
+       "estat": "venut"
+      },
+      {
+       "data": "2027-01-06",
+       "qui": "Ferran",
+       "tipus": "ovella",
+       "litres_llet": 60,
+       "formatges": 20,
+       "estat": "venut"
+      },
+      {
+       "data": "2027-01-13",
+       "qui": "Anna",
+       "tipus": "vaca",
+       "litres_llet": 80,
+       "formatges": 24,
+       "estat": "llest"
+      },
+      {
+       "data": "2027-01-20",
+       "qui": "Ferran",
+       "tipus": "cabra",
+       "litres_llet": 50,
+       "formatges": 20,
+       "estat": "llest"
+      },
+      {
+       "data": "2027-01-27",
+       "qui": "Berta",
+       "tipus": "ovella",
+       "litres_llet": 70,
+       "formatges": 22,
+       "estat": "madurant"
+      },
+      {
+       "data": "2027-01-29",
+       "qui": "Anna",
+       "tipus": "cabra",
+       "litres_llet": 45,
+       "formatges": 18,
+       "estat": "madurant"
+      },
+      {
+       "data": "2027-02-02",
+       "qui": "Ferran",
+       "tipus": "vaca",
+       "litres_llet": 90,
+       "formatges": 28,
+       "estat": "madurant"
+      },
+      {
+       "data": "2027-02-04",
+       "qui": "Berta",
+       "tipus": "cabra",
+       "litres_llet": 55,
+       "formatges": 21,
+       "estat": "madurant"
+      },
+      {
+       "data": "2027-02-09",
+       "qui": "Anna",
+       "tipus": "ovella",
+       "litres_llet": 65,
+       "formatges": 21,
+       "estat": "madurant"
+      },
+      {
+       "data": "2027-02-12",
+       "qui": "Ferran",
+       "tipus": "cabra",
+       "litres_llet": 40,
+       "formatges": 15,
+       "estat": "madurant"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Sortides de bolets",
+   "queries": [
+    {
+     "name": "sortides",
+     "description": "Les sortides a collir bolets, amb el dia, el lloc, la gent que hi va, els quilos collits, l'espècie principal i si ja s'ha fet.",
+     "records": [
+      {
+       "data": "2026-12-27",
+       "lloc": "Montseny",
+       "amb": [
+        "Pere",
+        "Rosa"
+       ],
+       "quilos": 3,
+       "especie": "camagroc",
+       "feta": true
+      },
+      {
+       "data": "2027-01-03",
+       "lloc": "Solsonès",
+       "amb": [
+        "Pere",
+        "Anna"
+       ],
+       "quilos": 5,
+       "especie": "rovelló",
+       "feta": true
+      },
+      {
+       "data": "2027-01-10",
+       "lloc": "Berguedà",
+       "amb": [
+        "Rosa",
+        "Jordi",
+        "Mar"
+       ],
+       "quilos": 8,
+       "especie": "cep",
+       "feta": true
+      },
+      {
+       "data": "2027-01-17",
+       "lloc": "Montseny",
+       "amb": [
+        "Pere",
+        "Mar"
+       ],
+       "quilos": 2,
+       "especie": "camagroc",
+       "feta": true
+      },
+      {
+       "data": "2027-01-24",
+       "lloc": "La Garrotxa",
+       "amb": [
+        "Rosa",
+        "Anna"
+       ],
+       "quilos": 6,
+       "especie": "rovelló",
+       "feta": true
+      },
+      {
+       "data": "2027-01-31",
+       "lloc": "Solsonès",
+       "amb": [
+        "Jordi",
+        "Pere"
+       ],
+       "quilos": 4,
+       "especie": "cep",
+       "feta": true
+      },
+      {
+       "data": "2027-02-01",
+       "lloc": "Berguedà",
+       "amb": [
+        "Mar",
+        "Anna"
+       ],
+       "quilos": 1,
+       "especie": "llengua de bou",
+       "feta": true
+      },
+      {
+       "data": "2027-02-06",
+       "lloc": "Montseny",
+       "amb": [
+        "Pere",
+        "Rosa",
+        "Jordi"
+       ],
+       "quilos": 0,
+       "especie": "pendent",
+       "feta": false
+      },
+      {
+       "data": "2027-02-13",
+       "lloc": "La Garrotxa",
+       "amb": [
+        "Anna",
+        "Mar"
+       ],
+       "quilos": 0,
+       "especie": "pendent",
+       "feta": false
+      },
+      {
+       "data": "2027-02-20",
+       "lloc": "Solsonès",
+       "amb": [
+        "Rosa",
+        "Pere"
+       ],
+       "quilos": 0,
+       "especie": "pendent",
+       "feta": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Verema",
+   "queries": [
+    {
+     "name": "torns",
+     "description": "Els torns de feina a la verema, amb el dia, qui treballa, la vinya, la tasca, les hores i si hi ha dinar.",
+     "records": [
+      {
+       "data": "2026-12-26",
+       "qui": "Joan",
+       "vinya": "Vinya Vella",
+       "tasca": "collir",
+       "hores": 6,
+       "dinar": true
+      },
+      {
+       "data": "2027-01-02",
+       "qui": "Maria",
+       "vinya": "La Costa",
+       "tasca": "collir",
+       "hores": 5,
+       "dinar": false
+      },
+      {
+       "data": "2027-01-09",
+       "qui": "Joan",
+       "vinya": "La Costa",
+       "tasca": "transportar",
+       "hores": 4,
+       "dinar": true
+      },
+      {
+       "data": "2027-01-16",
+       "qui": "Eulàlia",
+       "vinya": "Vinya Vella",
+       "tasca": "premsar",
+       "hores": 7,
+       "dinar": true
+      },
+      {
+       "data": "2027-01-25",
+       "qui": "Maria",
+       "vinya": "Pla de Sant Joan",
+       "tasca": "collir",
+       "hores": 6,
+       "dinar": false
+      },
+      {
+       "data": "2027-01-28",
+       "qui": "Joan",
+       "vinya": "Pla de Sant Joan",
+       "tasca": "collir",
+       "hores": 8,
+       "dinar": true
+      },
+      {
+       "data": "2027-02-02",
+       "qui": "Eulàlia",
+       "vinya": "La Costa",
+       "tasca": "collir",
+       "hores": 5,
+       "dinar": true
+      },
+      {
+       "data": "2027-02-03",
+       "qui": "Joan",
+       "vinya": "Vinya Vella",
+       "tasca": "transportar",
+       "hores": 4,
+       "dinar": false
+      },
+      {
+       "data": "2027-02-05",
+       "qui": "Maria",
+       "vinya": "Vinya Vella",
+       "tasca": "premsar",
+       "hores": 6,
+       "dinar": true
+      },
+      {
+       "data": "2027-02-08",
+       "qui": "Eulàlia",
+       "vinya": "Pla de Sant Joan",
+       "tasca": "collir",
+       "hores": 7,
+       "dinar": true
+      },
+      {
+       "data": "2027-02-15",
+       "qui": "Joan",
+       "vinya": "La Costa",
+       "tasca": "premsar",
+       "hores": 5,
+       "dinar": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Mare de pa",
+   "queries": [
+    {
+     "name": "alimentacions",
+     "description": "Les alimentacions de la mare del pa, amb el dia, qui les fa, la farina, els grams i el resultat.",
+     "records": [
+      {
+       "data": "2026-12-29",
+       "qui": "Clara",
+       "farina": "blat",
+       "grams": 100,
+       "resultat": "ha pujat"
+      },
+      {
+       "data": "2027-01-05",
+       "qui": "Clara",
+       "farina": "sègol",
+       "grams": 80,
+       "resultat": "ha pujat"
+      },
+      {
+       "data": "2027-01-12",
+       "qui": "Biel",
+       "farina": "blat",
+       "grams": 100,
+       "resultat": "no ha pujat"
+      },
+      {
+       "data": "2027-01-19",
+       "qui": "Clara",
+       "farina": "espelta",
+       "grams": 120,
+       "resultat": "ha pujat"
+      },
+      {
+       "data": "2027-01-26",
+       "qui": "Biel",
+       "farina": "blat",
+       "grams": 100,
+       "resultat": "ha pujat"
+      },
+      {
+       "data": "2027-01-30",
+       "qui": "Mònica",
+       "farina": "sègol",
+       "grams": 60,
+       "resultat": "ha pujat"
+      },
+      {
+       "data": "2027-02-01",
+       "qui": "Biel",
+       "farina": "espelta",
+       "grams": 120,
+       "resultat": "no ha pujat"
+      },
+      {
+       "data": "2027-02-02",
+       "qui": "Clara",
+       "farina": "blat",
+       "grams": 100,
+       "resultat": "pendent"
+      },
+      {
+       "data": "2027-02-03",
+       "qui": "Mònica",
+       "farina": "blat",
+       "grams": 90,
+       "resultat": "pendent"
+      },
+      {
+       "data": "2027-02-08",
+       "qui": "Biel",
+       "farina": "sègol",
+       "grams": 80,
+       "resultat": "pendent"
+      },
+      {
+       "data": "2027-02-10",
+       "qui": "Clara",
+       "farina": "espelta",
+       "grams": 120,
+       "resultat": "pendent"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "question": "Quan va recollir la cistella l'Oriol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "first(.lliuraments[] | select((.qui | ascii_downcase) == \"oriol\")) | {data: .data}"
+  },
+  {
+   "question": "On va a buscar la cistella la Montse?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "first(.lliuraments[] | select((.qui | ascii_downcase) == \"montse\")) | {lloc: .punt_recollida}"
+  },
+  {
+   "question": "Quant paga la Laia per la cistella?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "first(.lliuraments[] | select((.qui | ascii_downcase) == \"laia\")) | {euros: .euros}"
+  },
+  {
+   "question": "La Montse ja ha pagat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ha_pagat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ha_pagat"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "first(.lliuraments[] | select((.qui | ascii_downcase) == \"montse\")) | {ha_pagat: .pagat}"
+  },
+  {
+   "question": "De quina mida és la cistella d'en Quim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mida": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "mida"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "first(.lliuraments[] | select((.qui | ascii_downcase) == \"quim\")) | {mida: .cistella}"
+  },
+  {
+   "question": "Qui va recollir la verdura el 30 de gener?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "first(.lliuraments[] | select(.data == \"2027-01-30\")) | {nom: .qui}"
+  },
+  {
+   "question": "On es recull la cistella del 10 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "first(.lliuraments[] | select(.data == \"2027-02-10\")) | {lloc: .punt_recollida}"
+  },
+  {
+   "question": "Nombre total de cistelles lliurades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{total: (.lliuraments | length)}"
+  },
+  {
+   "question": "Quantes cistelles grans hi ha hagut?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{total: ([.lliuraments[] | select((.cistella | ascii_downcase) == \"gran\")] | length)}"
+  },
+  {
+   "question": "Nombre de cistelles sense pagar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{total: ([.lliuraments[] | select(.pagat | not)] | length)}"
+  },
+  {
+   "question": "Quantes cistelles es recullen a Cal Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{total: ([.lliuraments[] | select((.punt_recollida | ascii_downcase) == \"cal jordi\")] | length)}"
+  },
+  {
+   "question": "Total d'euros pendents de cobrar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{euros: (([.lliuraments[] | select(.pagat | not) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quants diners ha pagat ja la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{euros: (([.lliuraments[] | select((.qui | ascii_downcase) == \"marta\" and .pagat) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant costa de mitjana una cistella?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{euros: ([.lliuraments[] | .euros] | add / length)}"
+  },
+  {
+   "question": "Total d'euros pagats a Cal Jordi",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{euros: (([.lliuraments[] | select((.punt_recollida | ascii_downcase) == \"cal jordi\" and .pagat) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Qui té cistella gran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{noms: ([.lliuraments[] | select((.cistella | ascii_downcase) == \"gran\") | .qui] | unique)}"
+  },
+  {
+   "question": "Llista de dies de recollida a la Plaça Major",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{dates: [.lliuraments[] | select((.punt_recollida | ascii_downcase) == \"plaça major\") | .data]}"
+  },
+  {
+   "question": "A qui li falta pagar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{noms: ([.lliuraments[] | select(.pagat | not) | .qui] | unique)}"
+  },
+  {
+   "question": "Qui recull la verdura al local de l'AMPA?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{noms: [.lliuraments[] | select((.punt_recollida | ascii_downcase) == \"local de l'ampa\") | .qui]}"
+  },
+  {
+   "question": "Quina és la cistella més cara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mida": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "mida"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": ".lliuraments | max_by(.euros) | {mida: .cistella}"
+  },
+  {
+   "question": "Qui va ser l'últim a recollir la verdura fins avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "[.lliuraments[] | select(.data <= \"2027-02-02\")] | max_by(.data) | {nom: .qui}"
+  },
+  {
+   "question": "Després d'avui, qui és el primer a recollir cistella?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "[.lliuraments[] | select(.data >= \"2027-02-03\")] | min_by(.data) | {nom: .qui}"
+  },
+  {
+   "question": "Quantes cistelles es van lliurar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{total: ([.lliuraments[] | select(.data >= \"2027-01-25\" and .data <= \"2027-01-31\")] | length)}"
+  },
+  {
+   "question": "Quants euros queden per cobrar aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{euros: (([.lliuraments[] | select(.data >= \"2027-02-01\" and .data <= \"2027-02-07\" and (.pagat | not)) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Qui va venir a buscar verdura ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "first(.lliuraments[] | select(.data == \"2027-02-01\")) | {nom: .qui}"
+  },
+  {
+   "question": "Qui té cistella la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{noms: [.lliuraments[] | select(.data >= \"2027-02-08\" and .data <= \"2027-02-14\") | .qui]}"
+  },
+  {
+   "question": "Quantes cistelles ha tingut la Marta i quant fan en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cistelles": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "cistelles",
+     "euros"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "{cistelles: ([.lliuraments[] | select((.qui | ascii_downcase) == \"marta\")] | length), euros: (([.lliuraments[] | select((.qui | ascii_downcase) == \"marta\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Qui té la cistella de demà i on la recull?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui",
+     "lloc"
+    ]
+   },
+   "queries": [
+    "lliuraments"
+   ],
+   "filter": "first(.lliuraments[] | select(.data == \"2027-02-03\")) | {qui: .qui, lloc: .punt_recollida}"
+  },
+  {
+   "question": "Quan va ser l'última cistella de la Marta i quantes garrafes d'oli ha demanat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "garrafes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "data",
+     "garrafes"
+    ]
+   },
+   "queries": [
+    "lliuraments",
+    "comandes"
+   ],
+   "filter": "{data: ([.lliuraments[] | select((.qui | ascii_downcase) == \"marta\" and .data <= \"2027-02-02\")] | max_by(.data) | .data), garrafes: (([.comandes[] | select((.qui | ascii_downcase) == \"marta\") | .garrafes] | add) // 0)}"
+  },
+  {
+   "question": "Quin pes de patates porta la cistella gran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quants litres d'oli van sortir de les olives del 25 de gener?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "first(.entregues[] | select(.data == \"2027-01-25\")) | {litres: .litres}"
+  },
+  {
+   "question": "Quina varietat d'olives ha portat avui la Teresa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "varietat": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "varietat"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "first(.entregues[] | select(.data == \"2027-02-02\" and (.soci | ascii_downcase) == \"teresa\")) | {varietat: .varietat}"
+  },
+  {
+   "question": "Quin dia va portar el Josep les picual?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "first(.entregues[] | select((.soci | ascii_downcase) == \"josep\" and (.varietat | ascii_downcase) == \"picual\")) | {data: .data}"
+  },
+  {
+   "question": "Quants quilos de farga va portar en Ramon?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "first(.entregues[] | select((.soci | ascii_downcase) == \"ramon\" and (.varietat | ascii_downcase) == \"farga\")) | {quilos: .quilos}"
+  },
+  {
+   "question": "La Núria ja ha passat a buscar l'oli?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ha_recollit": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ha_recollit"
+    ]
+   },
+   "queries": [
+    "comandes"
+   ],
+   "filter": "first(.comandes[] | select((.qui | ascii_downcase) == \"núria\")) | {ha_recollit: .recollit}"
+  },
+  {
+   "question": "Quantes garrafes va demanar l'Oriol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "garrafes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "garrafes"
+    ]
+   },
+   "queries": [
+    "comandes"
+   ],
+   "filter": "first(.comandes[] | select((.qui | ascii_downcase) == \"oriol\")) | {garrafes: .garrafes}"
+  },
+  {
+   "question": "Quant li va costar l'oli a la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes"
+   ],
+   "filter": "first(.comandes[] | select((.qui | ascii_downcase) == \"laia\")) | {euros: .euros}"
+  },
+  {
+   "question": "Nombre d'entregues d'olives fetes",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "{total: (.entregues | length)}"
+  },
+  {
+   "question": "Quantes comandes d'oli falten per recollir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comandes"
+   ],
+   "filter": "{total: ([.comandes[] | select(.recollit | not)] | length)}"
+  },
+  {
+   "question": "Quantes vegades ha portat olives el Josep?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "{total: ([.entregues[] | select((.soci | ascii_downcase) == \"josep\")] | length)}"
+  },
+  {
+   "question": "Nombre d'entregues d'arbequina",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "{total: ([.entregues[] | select((.varietat | ascii_downcase) == \"arbequina\")] | length)}"
+  },
+  {
+   "question": "Total de quilos d'olives portats per la Carme",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "{quilos: (([.entregues[] | select((.soci | ascii_downcase) == \"carme\") | .quilos] | add) // 0)}"
+  },
+  {
+   "question": "Quant oli s'ha fet en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "{litres: ([.entregues[] | .litres] | add)}"
+  },
+  {
+   "question": "Total d'euros de les comandes sense recollir",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes"
+   ],
+   "filter": "{euros: (([.comandes[] | select(.recollit | not) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "De mitjana, quants litres d'oli surten per entrega?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "{litres: ([.entregues[] | .litres] | add / length)}"
+  },
+  {
+   "question": "Quins socis han portat arbequina?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "{noms: ([.entregues[] | select((.varietat | ascii_downcase) == \"arbequina\") | .soci] | unique)}"
+  },
+  {
+   "question": "Llista de dies de comandes pendents de recollir",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "comandes"
+   ],
+   "filter": "{dates: [.comandes[] | select(.recollit | not) | .data]}"
+  },
+  {
+   "question": "Qui ha demanat més d'una garrafa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "comandes"
+   ],
+   "filter": "{noms: ([.comandes[] | select(.garrafes > 1) | .qui] | unique)}"
+  },
+  {
+   "question": "Quins dies han portat més de mil quilos d'olives?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "{dates: [.entregues[] | select(.quilos > 1000) | .data]}"
+  },
+  {
+   "question": "Qui ha portat més olives d'una vegada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "soci": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "soci"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": ".entregues | max_by(.quilos) | {soci: .soci}"
+  },
+  {
+   "question": "Qui va portar olives per última vegada fins avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "soci": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "soci"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "[.entregues[] | select(.data <= \"2027-02-02\")] | max_by(.data) | {soci: .soci}"
+  },
+  {
+   "question": "Qui és el següent a venir a buscar oli, a partir de demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "comandes"
+   ],
+   "filter": "[.comandes[] | select(.data >= \"2027-02-03\")] | min_by(.data) | {nom: .qui}"
+  },
+  {
+   "question": "Quantes entregues d'olives hi va haver la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "{total: ([.entregues[] | select(.data >= \"2027-01-25\" and .data <= \"2027-01-31\")] | length)}"
+  },
+  {
+   "question": "Quants quilos d'olives han arribat aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "{quilos: (([.entregues[] | select(.data >= \"2027-02-01\" and .data <= \"2027-02-07\") | .quilos] | add) // 0)}"
+  },
+  {
+   "question": "Qui ha de recollir oli la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "comandes"
+   ],
+   "filter": "{noms: [.comandes[] | select(.data >= \"2027-02-08\" and .data <= \"2027-02-14\") | .qui]}"
+  },
+  {
+   "question": "Litres d'oli fets aquest mes",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "{litres: (([.entregues[] | select(.data >= \"2027-02-01\" and .data <= \"2027-02-28\") | .litres] | add) // 0)}"
+  },
+  {
+   "question": "Quantes garrafes s'han demanat i quants euros fan?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "garrafes": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "garrafes",
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes"
+   ],
+   "filter": "{garrafes: ([.comandes[] | .garrafes] | add), euros: ([.comandes[] | .euros] | add)}"
+  },
+  {
+   "question": "Quants quilos ha portat la Teresa i quin oli n'ha tret?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     },
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos",
+     "litres"
+    ]
+   },
+   "queries": [
+    "entregues"
+   ],
+   "filter": "{quilos: (([.entregues[] | select((.soci | ascii_downcase) == \"teresa\") | .quilos] | add) // 0), litres: (([.entregues[] | select((.soci | ascii_downcase) == \"teresa\") | .litres] | add) // 0)}"
+  },
+  {
+   "question": "Aquest mes, quants litres d'oli i quants formatges portem?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     },
+     "formatges": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "litres",
+     "formatges"
+    ]
+   },
+   "queries": [
+    "entregues",
+    "lots"
+   ],
+   "filter": "{litres: (([.entregues[] | select(.data >= \"2027-02-01\" and .data <= \"2027-02-28\") | .litres] | add) // 0), formatges: (([.lots[] | select(.data >= \"2027-02-01\" and .data <= \"2027-02-28\") | .formatges] | add) // 0)}"
+  },
+  {
+   "question": "Quina acidesa té l'oli de la Carme?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "acidesa": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "acidesa"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quants formatges van sortir del lot del 4 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "formatges": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "formatges"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "first(.lots[] | select(.data == \"2027-02-04\")) | {formatges: .formatges}"
+  },
+  {
+   "question": "Qui va fer formatge el 27 de gener?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "first(.lots[] | select(.data == \"2027-01-27\")) | {nom: .qui}"
+  },
+  {
+   "question": "De quin animal és la llet del lot d'avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "animal": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "animal"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "first(.lots[] | select(.data == \"2027-02-02\")) | {animal: .tipus}"
+  },
+  {
+   "question": "En quin punt està el lot del 13 de gener?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "estat": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "estat"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "first(.lots[] | select(.data == \"2027-01-13\")) | {estat: .estat}"
+  },
+  {
+   "question": "Quanta llet es va fer servir el 6 de gener?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "first(.lots[] | select(.data == \"2027-01-06\")) | {litres: .litres_llet}"
+  },
+  {
+   "question": "Quin dia va fer la Berta formatge d'ovella?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "first(.lots[] | select((.qui | ascii_downcase) == \"berta\" and (.tipus | ascii_downcase) == \"ovella\")) | {data: .data}"
+  },
+  {
+   "question": "Qui fa el formatge el 12 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "first(.lots[] | select(.data == \"2027-02-12\")) | {nom: .qui}"
+  },
+  {
+   "question": "Nombre de lots registrats",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{total: (.lots | length)}"
+  },
+  {
+   "question": "Quants lots estan madurant?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{total: ([.lots[] | select((.estat | ascii_downcase) == \"madurant\")] | length)}"
+  },
+  {
+   "question": "Quants lots són de cabra?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{total: ([.lots[] | select((.tipus | ascii_downcase) == \"cabra\")] | length)}"
+  },
+  {
+   "question": "Quantes vegades ha fet formatge l'Anna?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{total: ([.lots[] | select((.qui | ascii_downcase) == \"anna\")] | length)}"
+  },
+  {
+   "question": "Total de formatges de cabra",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "formatges": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "formatges"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{formatges: (([.lots[] | select((.tipus | ascii_downcase) == \"cabra\") | .formatges] | add) // 0)}"
+  },
+  {
+   "question": "Quanta llet ha gastat en Ferran en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{litres: (([.lots[] | select((.qui | ascii_downcase) == \"ferran\") | .litres_llet] | add) // 0)}"
+  },
+  {
+   "question": "Quants formatges surten de mitjana per lot?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "formatges": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "formatges"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{formatges: ([.lots[] | .formatges] | add / length)}"
+  },
+  {
+   "question": "Total de litres de llet dels lots que encara maduren",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{litres: (([.lots[] | select((.estat | ascii_downcase) == \"madurant\") | .litres_llet] | add) // 0)}"
+  },
+  {
+   "question": "Llista de qui fa formatge",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{noms: ([.lots[] | .qui] | unique)}"
+  },
+  {
+   "question": "Quins dies s'ha fet formatge de vaca?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{dates: [.lots[] | select((.tipus | ascii_downcase) == \"vaca\") | .data]}"
+  },
+  {
+   "question": "Dies dels lots que ja són llestos",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{dates: [.lots[] | select((.estat | ascii_downcase) == \"llest\") | .data]}"
+  },
+  {
+   "question": "Llista de tipus de llet que gastem",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tipus": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "tipus"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{tipus: ([.lots[] | .tipus] | unique)}"
+  },
+  {
+   "question": "Quin dia ha sortit el lot amb més formatges?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": ".lots | max_by(.formatges) | {data: .data}"
+  },
+  {
+   "question": "Quin és l'últim lot fet fins avui i qui l'ha fet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "[.lots[] | select(.data <= \"2027-02-02\")] | max_by(.data) | {qui: .qui}"
+  },
+  {
+   "question": "Qui farà el pròxim lot, sense comptar avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "[.lots[] | select(.data >= \"2027-02-03\")] | min_by(.data) | {nom: .qui}"
+  },
+  {
+   "question": "Quants lots es van fer la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{total: ([.lots[] | select(.data >= \"2027-01-25\" and .data <= \"2027-01-31\")] | length)}"
+  },
+  {
+   "question": "Quanta llet es gasta aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{litres: (([.lots[] | select(.data >= \"2027-02-01\" and .data <= \"2027-02-07\") | .litres_llet] | add) // 0)}"
+  },
+  {
+   "question": "Qui fa formatge la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{noms: [.lots[] | select(.data >= \"2027-02-08\" and .data <= \"2027-02-14\") | .qui]}"
+  },
+  {
+   "question": "Total de formatges fets aquest mes",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "formatges": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "formatges"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{formatges: (([.lots[] | select(.data >= \"2027-02-01\" and .data <= \"2027-02-28\") | .formatges] | add) // 0)}"
+  },
+  {
+   "question": "Quants lots d'ovella hi ha i quants formatges han donat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lots": {
+      "type": "integer"
+     },
+     "formatges": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "lots",
+     "formatges"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "{lots: ([.lots[] | select((.tipus | ascii_downcase) == \"ovella\")] | length), formatges: (([.lots[] | select((.tipus | ascii_downcase) == \"ovella\") | .formatges] | add) // 0)}"
+  },
+  {
+   "question": "Qui fa el lot d'avui i quants formatges en sortiran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "formatges": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "qui",
+     "formatges"
+    ]
+   },
+   "queries": [
+    "lots"
+   ],
+   "filter": "first(.lots[] | select(.data == \"2027-02-02\")) | {qui: .qui, formatges: .formatges}"
+  },
+  {
+   "question": "Els últims 7 dies, quants quilos de bolets hem collit i quants formatges hem fet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     },
+     "formatges": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "quilos",
+     "formatges"
+    ]
+   },
+   "queries": [
+    "lots",
+    "sortides"
+   ],
+   "filter": "{quilos: (([.sortides[] | select(.data >= \"2027-01-27\" and .data <= \"2027-02-02\") | .quilos] | add) // 0), formatges: (([.lots[] | select(.data >= \"2027-01-27\" and .data <= \"2027-02-02\") | .formatges] | add) // 0)}"
+  },
+  {
+   "question": "Quant val un formatge de cabra?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "On vam anar el 17 de gener?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "first(.sortides[] | select(.data == \"2027-01-17\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quants quilos vam collir el 10 de gener?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "first(.sortides[] | select(.data == \"2027-01-10\")) | {quilos: .quilos}"
+  },
+  {
+   "question": "Quins bolets vam trobar el 24 de gener?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "especie": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "especie"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "first(.sortides[] | select(.data == \"2027-01-24\")) | {especie: .especie}"
+  },
+  {
+   "question": "Qui hi anirà el 13 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "first(.sortides[] | select(.data == \"2027-02-13\")) | {persones: .amb}"
+  },
+  {
+   "question": "Quin dia vam trobar cep al Berguedà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "first(.sortides[] | select((.lloc | ascii_downcase) == \"berguedà\" and (.especie | ascii_downcase) == \"cep\")) | {data: .data}"
+  },
+  {
+   "question": "Quanta gent va a la sortida del 6 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "first(.sortides[] | select(.data == \"2027-02-06\")) | {persones: (.amb | length)}"
+  },
+  {
+   "question": "On vam anar l'1 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "first(.sortides[] | select(.data == \"2027-02-01\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Nombre de sortides apuntades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{total: (.sortides | length)}"
+  },
+  {
+   "question": "Quantes sortides al Montseny ja s'han fet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{total: ([.sortides[] | select((.lloc | ascii_downcase) == \"montseny\" and .feta)] | length)}"
+  },
+  {
+   "question": "Quantes sortides ha fet ja la Rosa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{total: ([.sortides[] | select(any(.amb[]; ascii_downcase == \"rosa\") and .feta)] | length)}"
+  },
+  {
+   "question": "Nombre de sortides que encara no s'han fet",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{total: ([.sortides[] | select(.feta | not)] | length)}"
+  },
+  {
+   "question": "Total de quilos de bolets del Solsonès",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{quilos: (([.sortides[] | select((.lloc | ascii_downcase) == \"solsonès\") | .quilos] | add) // 0)}"
+  },
+  {
+   "question": "Quants quilos hem collit fins ara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{quilos: ([.sortides[] | select(.feta) | .quilos] | add)}"
+  },
+  {
+   "question": "Quants quilos surten de mitjana en cada sortida feta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{quilos: ([.sortides[] | select(.feta) | .quilos] | add / length)}"
+  },
+  {
+   "question": "Total de quilos collits amb en Pere",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{quilos: (([.sortides[] | select(any(.amb[]; ascii_downcase == \"pere\")) | .quilos] | add) // 0)}"
+  },
+  {
+   "question": "Llista de llocs on ja hem anat",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "llocs"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{llocs: ([.sortides[] | select(.feta) | .lloc] | unique)}"
+  },
+  {
+   "question": "Dies en què hem trobat cep",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{dates: [.sortides[] | select((.especie | ascii_downcase) == \"cep\") | .data]}"
+  },
+  {
+   "question": "Qui ha anat al Berguedà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{noms: ([.sortides[] | select((.lloc | ascii_downcase) == \"berguedà\") | .amb[]] | unique)}"
+  },
+  {
+   "question": "Quines sortides han passat dels 5 quilos?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{dates: [.sortides[] | select(.quilos > 5) | .data]}"
+  },
+  {
+   "question": "On va ser la millor sortida?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": ".sortides | max_by(.quilos) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quan va ser l'última vegada que vam sortir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "[.sortides[] | select(.data <= \"2027-02-02\")] | max_by(.data) | {data: .data}"
+  },
+  {
+   "question": "On anirem la propera vegada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "[.sortides[] | select(.data >= \"2027-02-02\")] | min_by(.data) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quantes sortides vam fer la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{total: ([.sortides[] | select(.data >= \"2027-01-25\" and .data <= \"2027-01-31\")] | length)}"
+  },
+  {
+   "question": "Quantes sortides hi ha aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{total: ([.sortides[] | select(.data >= \"2027-02-01\" and .data <= \"2027-02-07\")] | length)}"
+  },
+  {
+   "question": "On anem la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "first(.sortides[] | select(.data >= \"2027-02-08\" and .data <= \"2027-02-14\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quants bolets hem collit els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilos"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{quilos: (([.sortides[] | select(.data >= \"2027-01-27\" and .data <= \"2027-02-02\") | .quilos] | add) // 0)}"
+  },
+  {
+   "question": "Qui va a la sortida del 10 de gener i quants quilos van collir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "persones",
+     "quilos"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "first(.sortides[] | select(.data == \"2027-01-10\")) | {persones: .amb, quilos: .quilos}"
+  },
+  {
+   "question": "Quantes sortides hem fet i quants quilos en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sortides": {
+      "type": "integer"
+     },
+     "quilos": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "sortides",
+     "quilos"
+    ]
+   },
+   "queries": [
+    "sortides"
+   ],
+   "filter": "{sortides: ([.sortides[] | select(.feta)] | length), quilos: ([.sortides[] | select(.feta) | .quilos] | add)}"
+  },
+  {
+   "question": "Aquesta setmana, quantes sortides de bolets i quants torns de verema tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sortides": {
+      "type": "integer"
+     },
+     "torns": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sortides",
+     "torns"
+    ]
+   },
+   "queries": [
+    "sortides",
+    "torns"
+   ],
+   "filter": "{sortides: ([.sortides[] | select(.data >= \"2027-02-01\" and .data <= \"2027-02-07\")] | length), torns: ([.torns[] | select(.data >= \"2027-02-01\" and .data <= \"2027-02-07\")] | length)}"
+  },
+  {
+   "question": "Quins bolets són tòxics?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "toxics": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "toxics"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quantes hores fa la Maria el 5 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "first(.torns[] | select(.data == \"2027-02-05\" and (.qui | ascii_downcase) == \"maria\")) | {hores: .hores}"
+  },
+  {
+   "question": "A quina vinya va avui l'Eulàlia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vinya": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "vinya"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "first(.torns[] | select(.data == \"2027-02-02\" and (.qui | ascii_downcase) == \"eulàlia\")) | {vinya: .vinya}"
+  },
+  {
+   "question": "Què fa en Joan el 3 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tasca": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tasca"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "first(.torns[] | select(.data == \"2027-02-03\" and (.qui | ascii_downcase) == \"joan\")) | {tasca: .tasca}"
+  },
+  {
+   "question": "Hi haurà dinar el 28 de gener?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hi_ha_dinar": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "hi_ha_dinar"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "first(.torns[] | select(.data == \"2027-01-28\")) | {hi_ha_dinar: .dinar}"
+  },
+  {
+   "question": "Qui treballa el 8 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "first(.torns[] | select(.data == \"2027-02-08\")) | {nom: .qui}"
+  },
+  {
+   "question": "Quin dia premsa l'Eulàlia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "first(.torns[] | select((.qui | ascii_downcase) == \"eulàlia\" and (.tasca | ascii_downcase) == \"premsar\")) | {data: .data}"
+  },
+  {
+   "question": "On treballava la Maria el 25 de gener?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vinya": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "vinya"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "first(.torns[] | select(.data == \"2027-01-25\" and (.qui | ascii_downcase) == \"maria\")) | {vinya: .vinya}"
+  },
+  {
+   "question": "Nombre total de torns",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{total: (.torns | length)}"
+  },
+  {
+   "question": "Quants torns són de collir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{total: ([.torns[] | select((.tasca | ascii_downcase) == \"collir\")] | length)}"
+  },
+  {
+   "question": "Quants torns ha fet en Joan?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{total: ([.torns[] | select((.qui | ascii_downcase) == \"joan\")] | length)}"
+  },
+  {
+   "question": "Quants torns tenen dinar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{total: ([.torns[] | select(.dinar)] | length)}"
+  },
+  {
+   "question": "Total d'hores de la Maria",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{hores: (([.torns[] | select((.qui | ascii_downcase) == \"maria\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quantes hores s'han fet a La Costa en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{hores: (([.torns[] | select((.vinya | ascii_downcase) == \"la costa\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quantes hores dura de mitjana un torn?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{hores: ([.torns[] | .hores] | add / length)}"
+  },
+  {
+   "question": "Total d'hores dels torns de collir",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{hores: (([.torns[] | select((.tasca | ascii_downcase) == \"collir\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Qui ha treballat a la Vinya Vella?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{noms: ([.torns[] | select((.vinya | ascii_downcase) == \"vinya vella\") | .qui] | unique)}"
+  },
+  {
+   "question": "Llista de dies de premsar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{dates: [.torns[] | select((.tasca | ascii_downcase) == \"premsar\") | .data]}"
+  },
+  {
+   "question": "Llista de vinyes on es treballa",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vinyes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "vinyes"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{vinyes: ([.torns[] | .vinya] | unique)}"
+  },
+  {
+   "question": "Qui fa torns de més de 6 hores?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{noms: ([.torns[] | select(.hores > 6) | .qui] | unique)}"
+  },
+  {
+   "question": "Qui ha fet el torn més llarg?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": ".torns | max_by(.hores) | {nom: .qui}"
+  },
+  {
+   "question": "Quan va ser l'últim torn d'en Joan fins avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "[.torns[] | select((.qui | ascii_downcase) == \"joan\" and .data <= \"2027-02-02\")] | max_by(.data) | {data: .data}"
+  },
+  {
+   "question": "A partir de demà, qui té el pròxim torn?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "[.torns[] | select(.data >= \"2027-02-03\")] | min_by(.data) | {nom: .qui}"
+  },
+  {
+   "question": "Quants torns hi va haver la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{total: ([.torns[] | select(.data >= \"2027-01-25\" and .data <= \"2027-01-31\")] | length)}"
+  },
+  {
+   "question": "Quantes hores es treballen aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{hores: (([.torns[] | select(.data >= \"2027-02-01\" and .data <= \"2027-02-07\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Qui treballa a la vinya la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{noms: [.torns[] | select(.data >= \"2027-02-08\" and .data <= \"2027-02-14\") | .qui]}"
+  },
+  {
+   "question": "Quants torns hi ha hagut els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{total: ([.torns[] | select(.data >= \"2027-01-27\" and .data <= \"2027-02-02\")] | length)}"
+  },
+  {
+   "question": "Quants torns té la Maria i quantes hores fan en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "torns": {
+      "type": "integer"
+     },
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "torns",
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "{torns: ([.torns[] | select((.qui | ascii_downcase) == \"maria\")] | length), hores: (([.torns[] | select((.qui | ascii_downcase) == \"maria\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Què fa en Joan el 28 de gener i a quina vinya?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tasca": {
+      "type": "string"
+     },
+     "vinya": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tasca",
+     "vinya"
+    ]
+   },
+   "queries": [
+    "torns"
+   ],
+   "filter": "first(.torns[] | select(.data == \"2027-01-28\" and (.qui | ascii_downcase) == \"joan\")) | {tasca: .tasca, vinya: .vinya}"
+  },
+  {
+   "question": "Demà, qui treballa a la vinya i qui alimenta la mare del pa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui_vinya": {
+      "type": "string"
+     },
+     "qui_pa": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui_vinya",
+     "qui_pa"
+    ]
+   },
+   "queries": [
+    "torns",
+    "alimentacions"
+   ],
+   "filter": "{qui_vinya: (first(.torns[] | select(.data == \"2027-02-03\")) | .qui), qui_pa: (first(.alimentacions[] | select(.data == \"2027-02-03\")) | .qui)}"
+  },
+  {
+   "question": "Quin grau té el most?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "grau": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "grau"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quina farina li toca el 10 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "farina": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "farina"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "first(.alimentacions[] | select(.data == \"2027-02-10\")) | {farina: .farina}"
+  },
+  {
+   "question": "Qui l'alimenta el 10 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "first(.alimentacions[] | select(.data == \"2027-02-10\")) | {nom: .qui}"
+  },
+  {
+   "question": "Quants grams va posar la Mònica el 30 de gener?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "grams": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "grams"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "first(.alimentacions[] | select(.data == \"2027-01-30\" and (.qui | ascii_downcase) == \"mònica\")) | {grams: .grams}"
+  },
+  {
+   "question": "Va pujar la mare l'1 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ha_pujat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ha_pujat"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "first(.alimentacions[] | select(.data == \"2027-02-01\")) | {ha_pujat: ((.resultat | ascii_downcase) == \"ha pujat\")}"
+  },
+  {
+   "question": "Quan alimenta amb sègol el Biel?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "first(.alimentacions[] | select((.qui | ascii_downcase) == \"biel\" and (.farina | ascii_downcase) == \"sègol\")) | {data: .data}"
+  },
+  {
+   "question": "Quanta farina necessita la mare avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "grams": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "grams"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "first(.alimentacions[] | select(.data == \"2027-02-02\")) | {grams: .grams}"
+  },
+  {
+   "question": "Amb quina farina va ser el 19 de gener?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "farina": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "farina"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "first(.alimentacions[] | select(.data == \"2027-01-19\")) | {farina: .farina}"
+  },
+  {
+   "question": "Nombre d'alimentacions apuntades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{total: (.alimentacions | length)}"
+  },
+  {
+   "question": "Quantes vegades ha pujat bé la mare?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{total: ([.alimentacions[] | select((.resultat | ascii_downcase) == \"ha pujat\")] | length)}"
+  },
+  {
+   "question": "Quantes alimentacions ha fet la Clara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{total: ([.alimentacions[] | select((.qui | ascii_downcase) == \"clara\")] | length)}"
+  },
+  {
+   "question": "Nombre de vegades amb farina d'espelta",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{total: ([.alimentacions[] | select((.farina | ascii_downcase) == \"espelta\")] | length)}"
+  },
+  {
+   "question": "Total de grams de farina de blat",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "grams": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "grams"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{grams: (([.alimentacions[] | select((.farina | ascii_downcase) == \"blat\") | .grams] | add) // 0)}"
+  },
+  {
+   "question": "Quants grams de farina ha posat el Biel en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "grams": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "grams"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{grams: (([.alimentacions[] | select((.qui | ascii_downcase) == \"biel\") | .grams] | add) // 0)}"
+  },
+  {
+   "question": "Quants grams de farina es posen de mitjana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "grams": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "grams"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{grams: ([.alimentacions[] | .grams] | add / length)}"
+  },
+  {
+   "question": "Total de grams de les alimentacions pendents",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "grams": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "grams"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{grams: (([.alimentacions[] | select((.resultat | ascii_downcase) == \"pendent\") | .grams] | add) // 0)}"
+  },
+  {
+   "question": "Quines farines fem servir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "farines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "farines"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{farines: ([.alimentacions[] | .farina] | unique)}"
+  },
+  {
+   "question": "Dies en què no ha pujat",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{dates: [.alimentacions[] | select((.resultat | ascii_downcase) == \"no ha pujat\") | .data]}"
+  },
+  {
+   "question": "Qui l'ha alimentat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{noms: ([.alimentacions[] | .qui] | unique)}"
+  },
+  {
+   "question": "Llista de qui té alimentacions pendents",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{noms: ([.alimentacions[] | select((.resultat | ascii_downcase) == \"pendent\") | .qui] | unique)}"
+  },
+  {
+   "question": "Quin dia es va posar menys farina?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": ".alimentacions | min_by(.grams) | {data: .data}"
+  },
+  {
+   "question": "Quan va ser l'última vegada que va pujar bé?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "[.alimentacions[] | select((.resultat | ascii_downcase) == \"ha pujat\" and .data <= \"2027-02-02\")] | max_by(.data) | {data: .data}"
+  },
+  {
+   "question": "Qui és el següent a alimentar-la, després d'avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "[.alimentacions[] | select(.data >= \"2027-02-03\")] | min_by(.data) | {nom: .qui}"
+  },
+  {
+   "question": "Quantes alimentacions es van fer la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{total: ([.alimentacions[] | select(.data >= \"2027-01-25\" and .data <= \"2027-01-31\")] | length)}"
+  },
+  {
+   "question": "Quants grams de farina es gasten aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "grams": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "grams"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{grams: (([.alimentacions[] | select(.data >= \"2027-02-01\" and .data <= \"2027-02-07\") | .grams] | add) // 0)}"
+  },
+  {
+   "question": "Qui l'alimenta la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{noms: [.alimentacions[] | select(.data >= \"2027-02-08\" and .data <= \"2027-02-14\") | .qui]}"
+  },
+  {
+   "question": "Qui l'ha alimentat ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "first(.alimentacions[] | select(.data == \"2027-02-01\")) | {nom: .qui}"
+  },
+  {
+   "question": "Qui l'alimenta avui i amb quina farina?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "farina": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui",
+     "farina"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "first(.alimentacions[] | select(.data == \"2027-02-02\")) | {qui: .qui, farina: .farina}"
+  },
+  {
+   "question": "Quantes vegades no ha pujat i quants grams s'hi van posar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vegades": {
+      "type": "integer"
+     },
+     "grams": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "vegades",
+     "grams"
+    ]
+   },
+   "queries": [
+    "alimentacions"
+   ],
+   "filter": "{vegades: ([.alimentacions[] | select((.resultat | ascii_downcase) == \"no ha pujat\")] | length), grams: (([.alimentacions[] | select((.resultat | ascii_downcase) == \"no ha pujat\") | .grams] | add) // 0)}"
+  },
+  {
+   "question": "Demà, quants euros de cistella s'han de cobrar i quants grams de farina cal posar a la mare?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     },
+     "grams": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros",
+     "grams"
+    ]
+   },
+   "queries": [
+    "lliuraments",
+    "alimentacions"
+   ],
+   "filter": "{euros: (([.lliuraments[] | select(.data == \"2027-02-03\") | .euros] | add) // 0), grams: (([.alimentacions[] | select(.data == \"2027-02-03\") | .grams] | add) // 0)}"
+  },
+  {
+   "question": "Quina temperatura fa a la cuina?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "graus": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "graus"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  }
+ ]
+}

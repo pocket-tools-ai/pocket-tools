@@ -1,0 +1,142 @@
+{
+  "Quant em costarà arreglar la cremallera de l'abric de la Marta?": {
+    "preu": 22
+  },
+  "Quin dia ha de passar la Núria a recollir el vestit?": {
+    "data_recollida": "2027-03-06"
+  },
+  "De quin color és la tela de vellut que ens queda?": {
+    "color": "vermell"
+  },
+  "Qui s'ha endut la tenda gran de quatre places?": {
+    "persona": "Anna Cases"
+  },
+  "Quin dia ha de tornar el Ferran la llanterna?": {
+    "data_devolucio": "2027-03-02"
+  },
+  "Quants matalassos inflables tenim?": {
+    "quantitat": 5
+  },
+  "Quant va pagar l'alumne que va tenir classe ahir?": {
+    "preu": 25
+  },
+  "Quants anys fa que la Sílvia es dedica a això?": {
+    "anys": 5
+  },
+  "Quins idiomes parla el Toni?": {
+    "idiomes": [
+      "català",
+      "francès",
+      "anglès"
+    ]
+  },
+  "Quin plat es va cuinar ahir a la vetllada?": {
+    "plat": "canelons de carabassa"
+  },
+  "Quant es triga a fer l'escalivada?": {
+    "minuts": 90
+  },
+  "De quin any és el duro de plata?": {
+    "any": 1957
+  },
+  "Quantes peces hi ha ara a la cua de reparacions?": {
+    "quantitat": 9
+  },
+  "Quantes coses encara no han tornat?": {
+    "quantitat": 6
+  },
+  "Quantes classes hi ha aquesta setmana?": {
+    "quantitat": 6
+  },
+  "Quants monitors em poden cobrir dissabte?": {
+    "quantitat": 3
+  },
+  "Quantes vetllades hi ha aquest mes?": {
+    "quantitat": 6
+  },
+  "Quantes monedes he afegit aquest mes a la col·lecció?": {
+    "quantitat": 4
+  },
+  "Quant sumen els arranjaments que són urgents?": {
+    "total": 24
+  },
+  "Quants metres de tela tenim entre tota?": {
+    "metres": 63
+  },
+  "Quants diners entraran amb les classes de la setmana que ve?": {
+    "total": 85
+  },
+  "Quants anys d'experiència tenen de mitjana els monitors?": {
+    "mitjana": 5.83
+  },
+  "Si volguéssim totes les monedes de subhasta que ens agraden, quant seria el preu de sortida sumat?": {
+    "total": 243
+  },
+  "Quanta fiança tenim ara mateix en joc, de coses que són fora?": {
+    "total": 70
+  },
+  "Qui ha de venir a buscar roba la setmana que ve?": {
+    "clients": [
+      "Pau Ferrer",
+      "Joan Mas",
+      "Roger Serra"
+    ]
+  },
+  "Quins monitors saben anglès?": {
+    "monitors": [
+      "Quim",
+      "Toni",
+      "Nora"
+    ]
+  },
+  "Quines receptes porten albergínia?": {
+    "receptes": [
+      "escalivada",
+      "samfaina"
+    ]
+  },
+  "Quins plats de les vetllades són sense carn ni peix?": {
+    "plats": [
+      "canelons de carabassa",
+      "coca de recapte",
+      "crema catalana",
+      "bunyols"
+    ]
+  },
+  "Quines subhastes es tanquen aquesta setmana?": {
+    "monedes": [
+      "dòlar de plata",
+      "corona danesa"
+    ]
+  },
+  "Quina és la moneda que he comprat més recentment?": {
+    "moneda": "cèntim d'euro"
+  },
+  "Quina subhasta s'acaba abans?": {
+    "moneda": "corona danesa"
+  },
+  "Quina tela és la més cara de comprar?": {
+    "tela": "seda"
+  },
+  "Quin alumne té la classe més llunyana de tot el calendari?": {
+    "alumne": "Marc"
+  },
+  "Quin material pesa més per unitat?": {
+    "objecte": "tenda de 4 places"
+  },
+  "Quina peça costa més d'arreglar i quant val?": {
+    "peca": "jaqueta",
+    "preu": 35
+  },
+  "Quina és la moneda que val més i de quin any és?": {
+    "moneda": "duro de plata",
+    "any": 1957
+  },
+  "Quanta gent vindrà a l'arròs negre i qui el fa?": {
+    "comensals": 10,
+    "cuiner": "Eduard"
+  },
+  "Demà farà bon dia per anar a surfejar?": null,
+  "Quin és el telèfon de la Marta?": null,
+  "Quantes calories té la crema catalana?": null
+}

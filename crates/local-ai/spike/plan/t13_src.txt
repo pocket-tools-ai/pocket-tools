@@ -1,0 +1,180 @@
+A quina hora li va donar el biberó la Marta ahir al matí? @@ hora:string @@ preses_bebe @@ first(.preses_bebe[] | select(.data == "2026-10-26" and (.qui_ho_dona | ascii_downcase) == "marta")) | {hora: .hora}
+Què va menjar el Pere el dia 25? @@ menjar:string @@ preses_bebe @@ first(.preses_bebe[] | select((.qui_ho_dona | ascii_downcase) == "pere" and .data == "2026-10-25")) | {menjar: .tipus}
+Quanta paparra va menjar la setmana passada? @@ ml:number @@ preses_bebe @@ first(.preses_bebe[] | select((.tipus | ascii_downcase) == "paparra" and .data >= "2026-10-19" and .data <= "2026-10-25")) | {ml: .ml}
+Qui li va donar el que va prendre a les 19:20? @@ qui:string @@ preses_bebe @@ first(.preses_bebe[] | select(.hora == "19:20")) | {qui: .qui_ho_dona}
+Què li va donar el Jordi el dia 14? @@ menjar:string @@ preses_bebe @@ first(.preses_bebe[] | select((.qui_ho_dona | ascii_downcase) == "jordi" and .data == "2026-10-14")) | {menjar: .tipus}
+Qui li va fer menjar la fruita el 27? @@ qui:string @@ preses_bebe @@ first(.preses_bebe[] | select((.tipus | ascii_downcase) == "fruita" and .data == "2026-10-27")) | {qui: .qui_ho_dona}
+Quant va menjar avui a les 7:45? @@ quantitat:number @@ preses_bebe @@ first(.preses_bebe[] | select(.data == "2026-10-27" and .hora == "07:45")) | {quantitat: .ml}
+Quantes vegades ha menjat en total? @@ total:integer @@ preses_bebe @@ {total: (.preses_bebe | length)}
+Quants biberons ha pres des del dia 20? @@ biberons:integer @@ preses_bebe @@ {biberons: ([.preses_bebe[] | select((.tipus | ascii_downcase) == "biberó" and .data >= "2026-10-20")] | length)}
+Quants cops l'ha alimentat la Marta? @@ total:integer @@ preses_bebe @@ {total: ([.preses_bebe[] | select((.qui_ho_dona | ascii_downcase) == "marta")] | length)}
+Quantes paparres s'ha menjat? @@ paparres:integer @@ preses_bebe @@ {paparres: ([.preses_bebe[] | select((.tipus | ascii_downcase) == "paparra")] | length)}
+Quants ml de biberó ha pres en total? @@ ml:number @@ preses_bebe @@ {ml: (([.preses_bebe[] | select((.tipus | ascii_downcase) == "biberó") | .ml] | add) // 0)}
+De mitjana, quants ml pren per biberó? @@ mitjana_ml:number @@ preses_bebe @@ {mitjana_ml: ([.preses_bebe[] | select((.tipus | ascii_downcase) == "biberó") | .ml] | add / length)}
+Quant va menjar ahir entre tot? @@ ml:number @@ preses_bebe @@ {ml: (([.preses_bebe[] | select(.data == "2026-10-26") | .ml] | add) // 0)}
+Quant li ha donat el Jordi en total? @@ ml:number @@ preses_bebe @@ {ml: (([.preses_bebe[] | select((.qui_ho_dona | ascii_downcase) == "jordi") | .ml] | add) // 0)}
+A quines hores va menjar ahir? @@ hores:array @@ preses_bebe @@ {hores: [.preses_bebe[] | select(.data == "2026-10-26") | .hora]}
+Quins dies li ha donat el biberó la Marta? @@ dies:array @@ preses_bebe @@ {dies: ([.preses_bebe[] | select((.qui_ho_dona | ascii_downcase) == "marta" and (.tipus | ascii_downcase) == "biberó") | .data] | unique)}
+Qui li ha donat paparra? @@ persones:array @@ preses_bebe @@ {persones: ([.preses_bebe[] | select((.tipus | ascii_downcase) == "paparra") | .qui_ho_dona] | unique)}
+A quines hores ha menjat més de 140 ml? @@ hores:array @@ preses_bebe @@ {hores: [.preses_bebe[] | select(.ml > 140) | .hora]}
+Quin ha estat l'àpat més gran? @@ ml:number,qui:string @@ preses_bebe @@ .preses_bebe | max_by(.ml) | {ml: .ml, qui: .qui_ho_dona}
+Quan va menjar paparra l'última vegada? @@ data:date,hora:string @@ preses_bebe @@ [.preses_bebe[] | select((.tipus | ascii_downcase) == "paparra" and .data <= "2026-10-27")] | max_by(.data) | {data: .data, hora: .hora}
+I l'àpat més petit, què va ser? @@ menjar:string,ml:number @@ preses_bebe @@ .preses_bebe | min_by(.ml) | {menjar: .tipus, ml: .ml}
+Quants cops va menjar ahir? @@ total:integer @@ preses_bebe @@ {total: ([.preses_bebe[] | select(.data == "2026-10-26")] | length)}
+Quants ml de biberó ha pres aquesta setmana? @@ ml:number @@ preses_bebe @@ {ml: (([.preses_bebe[] | select((.tipus | ascii_downcase) == "biberó" and .data >= "2026-10-26" and .data <= "2026-11-01") | .ml] | add) // 0)}
+Què ha menjat avui? @@ menjars:array @@ preses_bebe @@ {menjars: [.preses_bebe[] | select(.data == "2026-10-27") | .tipus]}
+Quants àpats va fer la setmana passada? @@ total:integer @@ preses_bebe @@ {total: ([.preses_bebe[] | select(.data >= "2026-10-19" and .data <= "2026-10-25")] | length)}
+Ahir, quants biberons va prendre i quants ml van ser? @@ biberons:integer,ml:number @@ preses_bebe @@ {biberons: ([.preses_bebe[] | select((.tipus | ascii_downcase) == "biberó" and .data == "2026-10-26")] | length), ml: (([.preses_bebe[] | select((.tipus | ascii_downcase) == "biberó" and .data == "2026-10-26") | .ml] | add) // 0)}
+Quants àpats hi ha apuntats i quants ml sumen? @@ total:integer,ml:number @@ preses_bebe @@ {total: (.preses_bebe | length), ml: ([.preses_bebe[] | .ml] | add)}
+Quant biberó va prendre ahir i quantes hores va dormir aquella nit? @@ ml:number,hores:number @@ preses_bebe,nits_son @@ {ml: (([.preses_bebe[] | select((.tipus | ascii_downcase) == "biberó" and .data == "2026-10-26") | .ml] | add) // 0), hores: (first(.nits_son[] | select(.data == "2026-10-26")) | .hores)}
+Quina marca de llet en pols li donem? @@ marca:string @@ - @@ -
+Quantes hores va dormir la nit del 23? @@ hores:number @@ nits_son @@ first(.nits_son[] | select(.data == "2026-10-23")) | {hores: .hores}
+Quants cops es va despertar el dia 22? @@ despertars:integer @@ nits_son @@ first(.nits_son[] | select(.data == "2026-10-22")) | {despertars: .despertars}
+On va dormir el 25? @@ lloc:string @@ nits_son @@ first(.nits_son[] | select(.data == "2026-10-25")) | {lloc: .lloc}
+Qui el va ficar al llit el dia 20? @@ qui:string @@ nits_son @@ first(.nits_son[] | select(.data == "2026-10-20")) | {qui: .qui_l_adorm}
+El 23 va dormir al bressol? @@ al_bressol:boolean @@ nits_son @@ first(.nits_son[] | select(.data == "2026-10-23")) | {al_bressol: ((.lloc | ascii_downcase) == "bressol")}
+Quantes hores ha dormit avui? @@ hores:number @@ nits_son @@ first(.nits_son[] | select(.data == "2026-10-27")) | {hores: .hores}
+Qui l'adormia el dia 13? @@ qui:string @@ nits_son @@ first(.nits_son[] | select(.data == "2026-10-13")) | {qui: .qui_l_adorm}
+Quantes nits tenim apuntades? @@ total:integer @@ nits_son @@ {total: (.nits_son | length)}
+Quantes nits ha dormit al llit dels pares? @@ nits:integer @@ nits_son @@ {nits: ([.nits_son[] | select((.lloc | ascii_downcase) == "llit dels pares")] | length)}
+Quantes nits s'ha despertat més de dues vegades? @@ nits:integer @@ nits_son @@ {nits: ([.nits_son[] | select(.despertars > 2)] | length)}
+Quantes nits l'ha adormit el Jordi? @@ nits:integer @@ nits_son @@ {nits: ([.nits_son[] | select((.qui_l_adorm | ascii_downcase) == "jordi")] | length)}
+Quantes hores ha dormit entre totes les nits? @@ hores:number @@ nits_son @@ {hores: ([.nits_son[] | .hores] | add)}
+Quantes hores dorm de mitjana? @@ mitjana_hores:number @@ nits_son @@ {mitjana_hores: ([.nits_son[] | .hores] | add / length)}
+Quants despertars ha fet al bressol en total? @@ despertars:integer @@ nits_son @@ {despertars: (([.nits_son[] | select((.lloc | ascii_downcase) == "bressol") | .despertars] | add) // 0)}
+Quantes hores dorm de mitjana quan l'adorm la Marta? @@ mitjana_hores:number @@ nits_son @@ {mitjana_hores: ([.nits_son[] | select((.qui_l_adorm | ascii_downcase) == "marta") | .hores] | add / length)}
+Quines nits ha dormit més de 9 hores? @@ dies:array @@ nits_son @@ {dies: [.nits_son[] | select(.hores > 9) | .data]}
+On ha dormit, en general? @@ llocs:array @@ nits_son @@ {llocs: ([.nits_son[] | .lloc] | unique)}
+Quines nits només es va despertar un cop? @@ dies:array @@ nits_son @@ {dies: [.nits_son[] | select(.despertars == 1) | .data]}
+Quins dies l'ha adormit el Jordi? @@ dies:array @@ nits_son @@ {dies: [.nits_son[] | select((.qui_l_adorm | ascii_downcase) == "jordi") | .data]}
+Quina nit va dormir més? @@ data:date,hores:number @@ nits_son @@ .nits_son | max_by(.hores) | {data: .data, hores: .hores}
+I quin dia va dormir menys? @@ data:date,hores:number @@ nits_son @@ .nits_son | min_by(.hores) | {data: .data, hores: .hores}
+Quan va ser l'última nit al llit dels pares? @@ data:date @@ nits_son @@ [.nits_son[] | select((.lloc | ascii_downcase) == "llit dels pares" and .data <= "2026-10-27")] | max_by(.data) | {data: .data}
+Quantes hores va dormir ahir? @@ hores:number @@ nits_son @@ first(.nits_son[] | select(.data == "2026-10-26")) | {hores: .hores}
+Quantes hores ha dormit aquesta setmana? @@ hores:number @@ nits_son @@ {hores: (([.nits_son[] | select(.data >= "2026-10-26" and .data <= "2026-11-01") | .hores] | add) // 0)}
+La setmana passada, quantes nits es va despertar tres cops o més? @@ nits:integer @@ nits_son @@ {nits: ([.nits_son[] | select(.data >= "2026-10-19" and .data <= "2026-10-25" and .despertars >= 3)] | length)}
+Quants despertars ha fet els últims 7 dies? @@ despertars:integer @@ nits_son @@ {despertars: (([.nits_son[] | select(.data >= "2026-10-21" and .data <= "2026-10-27") | .despertars] | add) // 0)}
+Aquest mes, quantes hores dorm de mitjana i quantes nits són? @@ mitjana_hores:number,nits:integer @@ nits_son @@ {mitjana_hores: ([.nits_son[] | select(.data >= "2026-10-01" and .data <= "2026-10-31") | .hores] | add / length), nits: ([.nits_son[] | select(.data >= "2026-10-01" and .data <= "2026-10-31")] | length)}
+Quina ha estat la nit més llarga i quants despertars hi va haver? @@ data:date,despertars:integer @@ nits_son @@ .nits_son | max_by(.hores) | {data: .data, despertars: .despertars}
+Quantes hores ha dormit avui i quin va ser el primer que va menjar? @@ hores:number,menjar:string @@ nits_son,preses_bebe @@ {hores: (first(.nits_son[] | select(.data == "2026-10-27")) | .hores), menjar: ([.preses_bebe[] | select(.data == "2026-10-27")] | min_by(.hora) | .tipus)}
+De quin color és el pijama que porta per dormir? @@ color:string @@ - @@ -
+Com es sentia la Laia el dia 22? @@ humor:string @@ estats_anim @@ first(.estats_anim[] | select((.persona | ascii_downcase) == "laia" and .data == "2026-10-22")) | {humor: .humor}
+Què va escriure el Jordi el 24? @@ nota:string @@ estats_anim @@ first(.estats_anim[] | select((.persona | ascii_downcase) == "jordi" and .data == "2026-10-24")) | {nota: .nota}
+Quina puntuació es va posar la Laia el dia 25? @@ puntuacio:integer @@ estats_anim @@ first(.estats_anim[] | select((.persona | ascii_downcase) == "laia" and .data == "2026-10-25")) | {puntuacio: .puntuacio}
+Per què estava cansada la Laia ahir? @@ motiu:string @@ estats_anim @@ first(.estats_anim[] | select((.persona | ascii_downcase) == "laia" and .data == "2026-10-26")) | {motiu: .nota}
+Com estava el Jordi el dia 20? @@ humor:string @@ estats_anim @@ first(.estats_anim[] | select((.persona | ascii_downcase) == "jordi" and .data == "2026-10-20")) | {humor: .humor}
+Quin dia va estar trista la Laia? @@ dia:date @@ estats_anim @@ first(.estats_anim[] | select((.persona | ascii_downcase) == "laia" and (.humor | ascii_downcase) == "trista")) | {dia: .data}
+Com se sentia el dia 15? @@ humor:string @@ estats_anim @@ first(.estats_anim[] | select(.data == "2026-10-15")) | {humor: .humor}
+Quants registres hi ha? @@ total:integer @@ estats_anim @@ {total: (.estats_anim | length)}
+Quantes vegades ha apuntat com se sentia la Laia? @@ total:integer @@ estats_anim @@ {total: ([.estats_anim[] | select((.persona | ascii_downcase) == "laia")] | length)}
+Quants cops algú ha estat content? @@ total:integer @@ estats_anim @@ {total: ([.estats_anim[] | select((.humor | ascii_downcase) == "content")] | length)}
+Quantes vegades el Jordi s'ha posat menys d'un 5? @@ total:integer @@ estats_anim @@ {total: ([.estats_anim[] | select((.persona | ascii_downcase) == "jordi" and .puntuacio < 5)] | length)}
+Quina nota de mitjana es posa la Laia? @@ mitjana:number @@ estats_anim @@ {mitjana: ([.estats_anim[] | select((.persona | ascii_downcase) == "laia") | .puntuacio] | add / length)}
+I el Jordi, quina mitjana té? @@ mitjana:number @@ estats_anim @@ {mitjana: ([.estats_anim[] | select((.persona | ascii_downcase) == "jordi") | .puntuacio] | add / length)}
+Quina és la mitjana de tothom? @@ mitjana:number @@ estats_anim @@ {mitjana: ([.estats_anim[] | .puntuacio] | add / length)}
+Aquest mes, quants punts ha sumat la Laia? @@ punts:integer @@ estats_anim @@ {punts: (([.estats_anim[] | select((.persona | ascii_downcase) == "laia" and .data >= "2026-10-01" and .data <= "2026-10-31") | .puntuacio] | add) // 0)}
+Quins dies ha estat cansada la Laia? @@ dies:array @@ estats_anim @@ {dies: [.estats_anim[] | select((.persona | ascii_downcase) == "laia" and (.humor | ascii_downcase) == "cansada") | .data]}
+Què ha escrit el Jordi? @@ notes:array @@ estats_anim @@ {notes: [.estats_anim[] | select((.persona | ascii_downcase) == "jordi") | .nota]}
+Qui s'ha sentit nerviós? @@ persones:array @@ estats_anim @@ {persones: ([.estats_anim[] | select((.humor | ascii_downcase) == "nerviós") | .persona] | unique)}
+Quins dies han estat de 7 o més? @@ dies:array @@ estats_anim @@ {dies: ([.estats_anim[] | select(.puntuacio >= 7) | .data] | unique)}
+Quin va ser el pitjor dia de la Laia? @@ dia:date,puntuacio:integer @@ estats_anim @@ [.estats_anim[] | select((.persona | ascii_downcase) == "laia")] | min_by(.puntuacio) | {dia: .data, puntuacio: .puntuacio}
+I el millor del Jordi? @@ dia:date @@ estats_anim @@ [.estats_anim[] | select((.persona | ascii_downcase) == "jordi")] | max_by(.puntuacio) | {dia: .data}
+Com estava la Laia l'última vegada que ho va apuntar? @@ humor:string @@ estats_anim @@ [.estats_anim[] | select((.persona | ascii_downcase) == "laia" and .data <= "2026-10-27")] | max_by(.data) | {humor: .humor}
+Com estava la Laia ahir? @@ humor:string @@ estats_anim @@ first(.estats_anim[] | select((.persona | ascii_downcase) == "laia" and .data == "2026-10-26")) | {humor: .humor}
+Quants registres hi ha d'avui? @@ total:integer @@ estats_anim @@ {total: ([.estats_anim[] | select(.data == "2026-10-27")] | length)}
+Quina puntuació de mitjana hi ha aquesta setmana? @@ mitjana:number @@ estats_anim @@ {mitjana: ([.estats_anim[] | select(.data >= "2026-10-26" and .data <= "2026-11-01") | .puntuacio] | add / length)}
+Com es van sentir la setmana passada? @@ humors:array @@ estats_anim @@ {humors: [.estats_anim[] | select(.data >= "2026-10-19" and .data <= "2026-10-25") | .humor]}
+Com està el Jordi avui i quina nota té? @@ humor:string,puntuacio:integer @@ estats_anim @@ first(.estats_anim[] | select((.persona | ascii_downcase) == "jordi" and .data == "2026-10-27")) | {humor: .humor, puntuacio: .puntuacio}
+Quantes vegades ho ha apuntat la Laia i amb quina mitjana? @@ total:integer,mitjana:number @@ estats_anim @@ {total: ([.estats_anim[] | select((.persona | ascii_downcase) == "laia")] | length), mitjana: ([.estats_anim[] | select((.persona | ascii_downcase) == "laia") | .puntuacio] | add / length)}
+Com estava la Laia el 22 i quina temperatura tenia l'Arnau el 23? @@ humor:string,temperatura:number @@ estats_anim,simptomes @@ {humor: (first(.estats_anim[] | select((.persona | ascii_downcase) == "laia" and .data == "2026-10-22")) | .humor), temperatura: (first(.simptomes[] | select((.persona | ascii_downcase) == "arnau" and .data == "2026-10-23")) | .temperatura)}
+Quantes hores va plorar la Laia? @@ hores:number @@ - @@ -
+Quina temperatura tenia l'Arnau el dia 19? @@ temperatura:number @@ simptomes @@ first(.simptomes[] | select((.persona | ascii_downcase) == "arnau" and .data == "2026-10-19")) | {temperatura: .temperatura}
+Què li va donar a l'Arnau el 25? @@ medicament:string @@ simptomes @@ first(.simptomes[] | select((.persona | ascii_downcase) == "arnau" and .data == "2026-10-25")) | {medicament: .medicament}
+Què va tenir el Jordi? @@ simptoma:string @@ simptomes @@ first(.simptomes[] | select((.persona | ascii_downcase) == "jordi")) | {simptoma: .simptoma}
+Què li feia mal a la Laia el dia 21? @@ simptoma:string @@ simptomes @@ first(.simptomes[] | select((.persona | ascii_downcase) == "laia" and .data == "2026-10-21")) | {simptoma: .simptoma}
+El Jordi va prendre alguna cosa? @@ ha_pres_medicament:boolean @@ simptomes @@ first(.simptomes[] | select((.persona | ascii_downcase) == "jordi")) | {ha_pres_medicament: ((.medicament | ascii_downcase) != "cap")}
+Quina temperatura tenia l'Arnau avui? @@ temperatura:number @@ simptomes @@ first(.simptomes[] | select((.persona | ascii_downcase) == "arnau" and .data == "2026-10-27")) | {temperatura: .temperatura}
+Què li va passar a l'Arnau el 16? @@ simptoma:string @@ simptomes @@ first(.simptomes[] | select((.persona | ascii_downcase) == "arnau" and .data == "2026-10-16")) | {simptoma: .simptoma}
+Quants símptomes hi ha apuntats? @@ total:integer @@ simptomes @@ {total: (.simptomes | length)}
+Quantes vegades ha tingut febre l'Arnau? @@ total:integer @@ simptomes @@ {total: ([.simptomes[] | select((.persona | ascii_downcase) == "arnau" and (.simptoma | ascii_downcase) == "febre")] | length)}
+Quantes vegades hem donat paracetamol? @@ total:integer @@ simptomes @@ {total: ([.simptomes[] | select((.medicament | ascii_downcase) == "paracetamol")] | length)}
+Quants cops ha tingut mal de cap la Laia? @@ total:integer @@ simptomes @@ {total: ([.simptomes[] | select((.persona | ascii_downcase) == "laia" and (.simptoma | ascii_downcase | contains("mal de cap")))] | length)}
+Quina temperatura mitjana ha tingut l'Arnau? @@ mitjana:number @@ simptomes @@ {mitjana: ([.simptomes[] | select((.persona | ascii_downcase) == "arnau") | .temperatura] | add / length)}
+Quina temperatura mitjana hi ha quan hi ha febre? @@ mitjana:number @@ simptomes @@ {mitjana: ([.simptomes[] | select((.simptoma | ascii_downcase) == "febre") | .temperatura] | add / length)}
+I la mitjana de temperatura de la Laia? @@ mitjana:number @@ simptomes @@ {mitjana: ([.simptomes[] | select((.persona | ascii_downcase) == "laia") | .temperatura] | add / length)}
+Aquest mes, quina temperatura mitjana hi ha hagut entre tots? @@ mitjana:number @@ simptomes @@ {mitjana: ([.simptomes[] | select(.data >= "2026-10-01" and .data <= "2026-10-31") | .temperatura] | add / length)}
+Quins medicaments ha près l'Arnau? @@ medicaments:array @@ simptomes @@ {medicaments: ([.simptomes[] | select((.persona | ascii_downcase) == "arnau" and (.medicament | ascii_downcase) != "cap") | .medicament] | unique)}
+Quins dies ha tingut mal de cap la Laia? @@ dies:array @@ simptomes @@ {dies: [.simptomes[] | select((.persona | ascii_downcase) == "laia" and (.simptoma | ascii_downcase | contains("mal de cap"))) | .data]}
+Quins dies ha passat de 37 graus? @@ dies:array @@ simptomes @@ {dies: [.simptomes[] | select(.temperatura > 37) | .data]}
+Qui ha tingut tos? @@ persones:array @@ simptomes @@ {persones: ([.simptomes[] | select((.simptoma | ascii_downcase) == "tos") | .persona] | unique)}
+Quan va tenir més febre? @@ data:date @@ simptomes @@ .simptomes | max_by(.temperatura) | {data: .data}
+Quina va ser la temperatura més baixa i de qui? @@ temperatura:number,persona:string @@ simptomes @@ .simptomes | min_by(.temperatura) | {temperatura: .temperatura, persona: .persona}
+Quan va ser l'última vegada que l'Arnau va tenir febre? @@ data:date @@ simptomes @@ [.simptomes[] | select((.persona | ascii_downcase) == "arnau" and (.simptoma | ascii_downcase) == "febre" and .data <= "2026-10-27")] | max_by(.data) | {data: .data}
+Qui està malalt avui? @@ persones:array @@ simptomes @@ {persones: [.simptomes[] | select(.data == "2026-10-27") | .persona]}
+Quants símptomes hi ha hagut aquesta setmana? @@ total:integer @@ simptomes @@ {total: ([.simptomes[] | select(.data >= "2026-10-26" and .data <= "2026-11-01")] | length)}
+Què va tenir l'Arnau la setmana passada? @@ simptomes:array @@ simptomes @@ {simptomes: ([.simptomes[] | select((.persona | ascii_downcase) == "arnau" and .data >= "2026-10-19" and .data <= "2026-10-25") | .simptoma] | unique)}
+Quants cops s'ha trobat malament algú aquests últims 7 dies? @@ total:integer @@ simptomes @@ {total: ([.simptomes[] | select(.data >= "2026-10-21" and .data <= "2026-10-27")] | length)}
+Quina és la febre més alta i qui la va tenir? @@ temperatura:number,persona:string @@ simptomes @@ .simptomes | max_by(.temperatura) | {temperatura: .temperatura, persona: .persona}
+Quants símptomes ha tingut l'Arnau i quina temperatura de mitjana? @@ total:integer,mitjana:number @@ simptomes @@ {total: ([.simptomes[] | select((.persona | ascii_downcase) == "arnau")] | length), mitjana: ([.simptomes[] | select((.persona | ascii_downcase) == "arnau") | .temperatura] | add / length)}
+Quants dies ha estat cansada la Laia i quantes vegades l'Arnau ha tingut mocs? @@ dies_cansada:integer,vegades_mocs:integer @@ estats_anim,simptomes @@ {dies_cansada: ([.estats_anim[] | select((.persona | ascii_downcase) == "laia" and (.humor | ascii_downcase) == "cansada")] | length), vegades_mocs: ([.simptomes[] | select((.persona | ascii_downcase) == "arnau" and (.simptoma | ascii_downcase) == "mocs")] | length)}
+Quant pesa l'Arnau? @@ pes:number @@ - @@ -
+A quina hora és el dentista? @@ hora:string @@ visites_metge @@ first(.visites_metge[] | select((.especialista | ascii_downcase) == "dentista")) | {hora: .hora}
+On anem al dermatòleg? @@ centre:string @@ visites_metge @@ first(.visites_metge[] | select((.especialista | ascii_downcase) == "dermatòleg")) | {centre: .centre}
+Qui va anar al pediatre el 21? @@ persones:array @@ visites_metge @@ first(.visites_metge[] | select((.especialista | ascii_downcase) == "pediatra" and .data == "2026-10-21")) | {persones: .qui_hi_va}
+On va el Jordi a l'oculista? @@ centre:string @@ visites_metge @@ first(.visites_metge[] | select((.especialista | ascii_downcase) == "oculista")) | {centre: .centre}
+Quant val la cita de la fisio? @@ euros:number @@ visites_metge @@ first(.visites_metge[] | select((.especialista | ascii_downcase) == "fisioterapeuta")) | {euros: .euros}
+A quina hora era la ginecòloga el 15? @@ hora:string @@ visites_metge @@ first(.visites_metge[] | select((.especialista | ascii_downcase) == "ginecòloga" and .data == "2026-10-15")) | {hora: .hora}
+Quin dia toca el dermatòleg? @@ dia:date @@ visites_metge @@ first(.visites_metge[] | select((.especialista | ascii_downcase) == "dermatòleg")) | {dia: .data}
+Quantes visites hi ha apuntades? @@ total:integer @@ visites_metge @@ {total: (.visites_metge | length)}
+A quantes visites va l'Arnau? @@ total:integer @@ visites_metge @@ {total: ([.visites_metge[] | select(any(.qui_hi_va[]; ascii_downcase == "arnau"))] | length)}
+Quantes visites són de pagament? @@ total:integer @@ visites_metge @@ {total: ([.visites_metge[] | select(.euros > 0)] | length)}
+Quantes vegades toca pediatre? @@ total:integer @@ visites_metge @@ {total: ([.visites_metge[] | select((.especialista | ascii_downcase) == "pediatra")] | length)}
+Quants euros costen totes les visites? @@ euros:number @@ visites_metge @@ {euros: ([.visites_metge[] | .euros] | add)}
+Quant costa de mitjana una visita de pagament? @@ mitjana_euros:number @@ visites_metge @@ {mitjana_euros: ([.visites_metge[] | select(.euros > 0) | .euros] | add / length)}
+Quant ens costen les visites del Jordi? @@ euros:number @@ visites_metge @@ {euros: (([.visites_metge[] | select(any(.qui_hi_va[]; ascii_downcase == "jordi")) | .euros] | add) // 0)}
+Quant paguem per les visites de la Laia? @@ euros:number @@ visites_metge @@ {euros: (([.visites_metge[] | select(any(.qui_hi_va[]; ascii_downcase == "laia")) | .euros] | add) // 0)}
+Quins especialistes ens queden per veure des de demà? @@ especialistes:array @@ visites_metge @@ {especialistes: ([.visites_metge[] | select(.data >= "2026-10-28") | .especialista] | unique)}
+Quins dies va la Laia al pediatre? @@ dies:array @@ visites_metge @@ {dies: [.visites_metge[] | select((.especialista | ascii_downcase) == "pediatra" and any(.qui_hi_va[]; ascii_downcase == "laia")) | .data]}
+A quins llocs ha d'anar l'Arnau? @@ centres:array @@ visites_metge @@ {centres: ([.visites_metge[] | select(any(.qui_hi_va[]; ascii_downcase == "arnau")) | .centre] | unique)}
+Quines visites costen més de 50 euros? @@ especialistes:array @@ visites_metge @@ {especialistes: [.visites_metge[] | select(.euros > 50) | .especialista]}
+Quina és la propera visita? @@ data:date,especialista:string @@ visites_metge @@ [.visites_metge[] | select(.data >= "2026-10-27")] | min_by(.data) | {data: .data, especialista: .especialista}
+Quan va ser l'última visita al pediatre? @@ data:date,hora:string @@ visites_metge @@ [.visites_metge[] | select((.especialista | ascii_downcase) == "pediatra" and .data <= "2026-10-27")] | max_by(.data) | {data: .data, hora: .hora}
+Quina visita és la més cara? @@ especialista:string,euros:number @@ visites_metge @@ .visites_metge | max_by(.euros) | {especialista: .especialista, euros: .euros}
+Què tenim avui? @@ especialista:string,hora:string @@ visites_metge @@ first(.visites_metge[] | select(.data == "2026-10-27")) | {especialista: .especialista, hora: .hora}
+Quantes visites hi ha aquesta setmana? @@ total:integer @@ visites_metge @@ {total: ([.visites_metge[] | select(.data >= "2026-10-26" and .data <= "2026-11-01")] | length)}
+Quines visites tenim la setmana que ve? @@ especialistes:array @@ visites_metge @@ {especialistes: [.visites_metge[] | select(.data >= "2026-11-02" and .data <= "2026-11-08") | .especialista]}
+Quants diners ens gastem en metges aquest mes? @@ euros:number @@ visites_metge @@ {euros: (([.visites_metge[] | select(.data >= "2026-10-01" and .data <= "2026-10-31") | .euros] | add) // 0)}
+Quan és el proper pediatre i a quina hora? @@ data:date,hora:string @@ visites_metge @@ [.visites_metge[] | select((.especialista | ascii_downcase) == "pediatra" and .data >= "2026-10-27")] | min_by(.data) | {data: .data, hora: .hora}
+Quantes visites hi ha i quant costen en total? @@ total:integer,euros:number @@ visites_metge @@ {total: (.visites_metge | length), euros: ([.visites_metge[] | .euros] | add)}
+Quan és la propera visita al pediatre i quan toca la propera vacuna de l'Arnau? @@ visita:date,vacuna:date @@ visites_metge,vacunes @@ {visita: ([.visites_metge[] | select((.especialista | ascii_downcase) == "pediatra" and .data >= "2026-10-27")] | min_by(.data) | .data), vacuna: ([.vacunes[] | select((.persona | ascii_downcase) == "arnau" and .posada == false and .data >= "2026-10-27")] | min_by(.data) | .data)}
+Com es diu la pediatra de l'Arnau? @@ nom:string @@ - @@ -
+Quan es posa la vacuna del meningococ? @@ data:date @@ vacunes @@ first(.vacunes[] | select((.vacuna | ascii_downcase) == "meningococ b")) | {data: .data}
+On es vacuna el Jordi de la tos ferina? @@ lloc:string @@ vacunes @@ first(.vacunes[] | select((.persona | ascii_downcase) == "jordi" and (.vacuna | ascii_downcase) == "tos ferina")) | {lloc: .lloc}
+Ja s'ha posat la del rotavirus? @@ posada:boolean @@ vacunes @@ first(.vacunes[] | select((.vacuna | ascii_downcase) == "rotavirus")) | {posada: .posada}
+Quina dosi de l'hexavalent toca el 17 de novembre? @@ dosi:integer @@ vacunes @@ first(.vacunes[] | select((.vacuna | ascii_downcase) == "hexavalent" and .data == "2026-11-17")) | {dosi: .dosi}
+Què es posa la Laia el dia 10 de novembre? @@ vacuna:string @@ vacunes @@ first(.vacunes[] | select((.persona | ascii_downcase) == "laia" and .data == "2026-11-10")) | {vacuna: .vacuna}
+Quin dia es va posar la grip el Jordi? @@ dia:date @@ vacunes @@ first(.vacunes[] | select((.persona | ascii_downcase) == "jordi" and (.vacuna | ascii_downcase) == "grip")) | {dia: .data}
+On es posa la de la covid? @@ lloc:string @@ vacunes @@ first(.vacunes[] | select((.vacuna | ascii_downcase) == "covid")) | {lloc: .lloc}
+Quantes vacunes hi ha apuntades? @@ total:integer @@ vacunes @@ {total: (.vacunes | length)}
+Quantes vacunes falten per posar? @@ total:integer @@ vacunes @@ {total: ([.vacunes[] | select(.posada | not)] | length)}
+Quantes vacunes s'ha posat l'Arnau? @@ total:integer @@ vacunes @@ {total: ([.vacunes[] | select((.persona | ascii_downcase) == "arnau" and .posada)] | length)}
+Quantes vacunes es posen al CAP Sants? @@ total:integer @@ vacunes @@ {total: ([.vacunes[] | select(.lloc | ascii_downcase | contains("cap sants"))] | length)}
+Quantes dosis s'han posat en total? @@ dosis:integer @@ vacunes @@ {dosis: (([.vacunes[] | select(.posada) | .dosi] | add) // 0)}
+Quina és la dosi mitjana de les vacunes de l'Arnau? @@ mitjana_dosi:number @@ vacunes @@ {mitjana_dosi: ([.vacunes[] | select((.persona | ascii_downcase) == "arnau") | .dosi] | add / length)}
+Quantes dosis ha posat la Laia ja? @@ dosis:integer @@ vacunes @@ {dosis: (([.vacunes[] | select((.persona | ascii_downcase) == "laia" and .posada) | .dosi] | add) // 0)}
+Quina dosi mitjana tenen les vacunes pendents? @@ mitjana_dosi:number @@ vacunes @@ {mitjana_dosi: ([.vacunes[] | select(.posada | not) | .dosi] | add / length)}
+Quines vacunes s'ha posat l'Arnau? @@ vacunes:array @@ vacunes @@ {vacunes: [.vacunes[] | select((.persona | ascii_downcase) == "arnau" and .posada) | .vacuna]}
+Quines vacunes falten? @@ vacunes:array @@ vacunes @@ {vacunes: [.vacunes[] | select(.posada | not) | .vacuna]}
+Qui s'ha vacunat de la grip? @@ persones:array @@ vacunes @@ {persones: [.vacunes[] | select((.vacuna | ascii_downcase) == "grip" and .posada) | .persona]}
+Quins dies hem d'anar al CAP Sants a vacunar? @@ dies:array @@ vacunes @@ {dies: [.vacunes[] | select(.lloc | ascii_downcase | contains("cap sants")) | select(.posada | not) | .data]}
+Quina és la propera vacuna? @@ vacuna:string,data:date @@ vacunes @@ [.vacunes[] | select(.data >= "2026-10-27")] | min_by(.data) | {vacuna: .vacuna, data: .data}
+Quina va ser l'última vacuna que es van posar? @@ vacuna:string,persona:string @@ vacunes @@ [.vacunes[] | select(.data <= "2026-10-27")] | max_by(.data) | {vacuna: .vacuna, persona: .persona}
+Quina és l'última vacuna que està prevista? @@ vacuna:string,data:date @@ vacunes @@ .vacunes | max_by(.data) | {vacuna: .vacuna, data: .data}
+Què es posa l'Arnau aquesta setmana? @@ vacunes:array @@ vacunes @@ {vacunes: [.vacunes[] | select((.persona | ascii_downcase) == "arnau" and .data >= "2026-10-26" and .data <= "2026-11-01") | .vacuna]}
+Quantes vacunes hi ha la setmana que ve? @@ total:integer @@ vacunes @@ {total: ([.vacunes[] | select(.data >= "2026-11-02" and .data <= "2026-11-08")] | length)}
+Quantes vacunes ens vam posar la setmana passada? @@ total:integer @@ vacunes @@ {total: ([.vacunes[] | select(.data >= "2026-10-19" and .data <= "2026-10-25")] | length)}
+Quines vacunes hi ha aquest mes? @@ vacunes:array @@ vacunes @@ {vacunes: ([.vacunes[] | select(.data >= "2026-10-01" and .data <= "2026-10-31") | .vacuna] | unique)}
+Quan és la propera vacuna i on? @@ data:date,lloc:string @@ vacunes @@ [.vacunes[] | select(.data >= "2026-10-27")] | min_by(.data) | {data: .data, lloc: .lloc}
+Quantes vacunes s'ha posat la Laia i quantes li'n falten? @@ posades:integer,pendents:integer @@ vacunes @@ {posades: ([.vacunes[] | select((.persona | ascii_downcase) == "laia" and .posada)] | length), pendents: ([.vacunes[] | select((.persona | ascii_downcase) == "laia" and (.posada | not))] | length)}
+Quin dia li toca la propera vacuna a l'Arnau i a quina hora és el proper pediatre? @@ vacuna_dia:date,pediatre_hora:string @@ vacunes,visites_metge @@ {vacuna_dia: ([.vacunes[] | select((.persona | ascii_downcase) == "arnau" and .posada == false and .data >= "2026-10-27")] | min_by(.data) | .data), pediatre_hora: ([.visites_metge[] | select((.especialista | ascii_downcase) == "pediatra" and .data >= "2026-10-27")] | min_by(.data) | .hora)}
+Quant costa la vacuna del meningococ? @@ preu:number @@ - @@ -

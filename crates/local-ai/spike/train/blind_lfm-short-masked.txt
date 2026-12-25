@@ -1,0 +1,4 @@
+Error: loading /home/guillem/.cache/einesdebutxaca-models/lfm-short-masked-Q8_0.gguf
+
+Caused by:
+    null result from llama cpp

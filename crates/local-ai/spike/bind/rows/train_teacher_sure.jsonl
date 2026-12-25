@@ -1,0 +1,1048 @@
+{"a":"color: Blau mari\nmarca: Drops\ngrams: 500\npreu_euros: 12.5","b":"el color de la llana és verd pi","label":"no"}
+{"a":"color: Groc mostassa\nmarca: Katia\ngrams: 300\npreu_euros: 9.9","b":"el color de la llana és verd pi","label":"no"}
+{"a":"color: Verd pi\nmarca: Drops\ngrams: 250\npreu_euros: 7.25","b":"el color de la llana és verd pi","label":"yes"}
+{"a":"color: Gris perla\nmarca: Rowan\ngrams: 400\npreu_euros: 14","b":"el color de la llana és verd pi","label":"no"}
+{"a":"color: Vermell cirera\nmarca: Katia\ngrams: 200\npreu_euros: 6.8","b":"el color de la llana és verd pi","label":"no"}
+{"a":"color: Crema\nmarca: Rowan\ngrams: 600\npreu_euros: 18.5","b":"el color de la llana és verd pi","label":"no"}
+{"a":"data: 2027-06-14\ngos: Boira\npassejador: Marta\nminuts: 30\nfet: true","b":"el gos que passeja es diu Neu","label":"no"}
+{"a":"data: 2027-06-14\ngos: Neu\npassejador: Pau\nminuts: 45\nfet: true","b":"el gos que passeja es diu Neu","label":"yes"}
+{"a":"data: 2027-06-15\ngos: Tuna\npassejador: Jana\nminuts: 60\nfet: true","b":"el gos que passeja es diu Neu","label":"no"}
+{"a":"data: 2027-06-15\ngos: Boira\npassejador: Pau\nminuts: 30\nfet: true","b":"el gos que passeja es diu Neu","label":"no"}
+{"a":"data: 2027-06-17\ngos: Neu\npassejador: Marta\nminuts: 45\nfet: false","b":"el gos que passeja es diu Neu","label":"yes"}
+{"a":"data: 2027-06-18\ngos: Tuna\npassejador: Pau\nminuts: 60\nfet: false","b":"el gos que passeja es diu Neu","label":"no"}
+{"a":"data: 2027-06-19\ngos: Boira\npassejador: Jana\nminuts: 30\nfet: false","b":"el gos que passeja es diu Neu","label":"no"}
+{"a":"data: 2027-06-20\ngos: Moka\npassejador: Marta\nminuts: 40\nfet: false","b":"el gos que passeja es diu Neu","label":"no"}
+{"a":"data: 2027-06-22\ngos: Neu\npassejador: Jana\nminuts: 45\nfet: false","b":"el gos que passeja es diu Neu","label":"yes"}
+{"a":"data: 2027-06-23\ngos: Tuna\npassejador: Marta\nminuts: 60\nfet: false","b":"el gos que passeja es diu Neu","label":"no"}
+{"a":"data: 2027-06-14\ngos: Boira\npassejador: Marta\nminuts: 30\nfet: true","b":"el gos que passeja es diu Tuna","label":"no"}
+{"a":"data: 2027-06-14\ngos: Neu\npassejador: Pau\nminuts: 45\nfet: true","b":"el gos que passeja es diu Tuna","label":"no"}
+{"a":"data: 2027-06-15\ngos: Tuna\npassejador: Jana\nminuts: 60\nfet: true","b":"el gos que passeja es diu Tuna","label":"yes"}
+{"a":"data: 2027-06-15\ngos: Boira\npassejador: Pau\nminuts: 30\nfet: true","b":"el gos que passeja es diu Tuna","label":"no"}
+{"a":"data: 2027-06-17\ngos: Neu\npassejador: Marta\nminuts: 45\nfet: false","b":"el gos que passeja es diu Tuna","label":"no"}
+{"a":"data: 2027-06-18\ngos: Tuna\npassejador: Pau\nminuts: 60\nfet: false","b":"el gos que passeja es diu Tuna","label":"yes"}
+{"a":"data: 2027-06-19\ngos: Boira\npassejador: Jana\nminuts: 30\nfet: false","b":"el gos que passeja es diu Tuna","label":"no"}
+{"a":"data: 2027-06-20\ngos: Moka\npassejador: Marta\nminuts: 40\nfet: false","b":"el gos que passeja es diu Tuna","label":"no"}
+{"a":"data: 2027-06-22\ngos: Neu\npassejador: Jana\nminuts: 45\nfet: false","b":"el gos que passeja es diu Tuna","label":"no"}
+{"a":"data: 2027-06-23\ngos: Tuna\npassejador: Marta\nminuts: 60\nfet: false","b":"el gos que passeja es diu Tuna","label":"yes"}
+{"a":"data: 2027-01-21\njoc: Catan\nlloc: Casa d'en Marc\njugadors: 4\ndurada_minuts: 120","b":"el joc jugat és el Catan","label":"yes"}
+{"a":"data: 2027-01-28\njoc: Carcassonne\nlloc: Local del club\njugadors: 3\ndurada_minuts: 60","b":"el joc jugat és el Catan","label":"no"}
+{"a":"data: 2027-02-04\njoc: Terraforming Mars\nlloc: Casa de l'Eva\njugadors: 4\ndurada_minuts: 180","b":"el joc jugat és el Catan","label":"no"}
+{"a":"data: 2027-02-07\njoc: Dixit\nlloc: Local del club\njugadors: 6\ndurada_minuts: 45","b":"el joc jugat és el Catan","label":"no"}
+{"a":"data: 2027-02-11\njoc: Catan\nlloc: Local del club\njugadors: 5\ndurada_minuts: 110","b":"el joc jugat és el Catan","label":"yes"}
+{"a":"data: 2027-02-14\njoc: Azul\nlloc: Casa d'en Marc\njugadors: 2\ndurada_minuts: 40","b":"el joc jugat és el Catan","label":"no"}
+{"a":"data: 2027-02-17\njoc: Wingspan\nlloc: Casa de l'Eva\njugadors: 4\ndurada_minuts: 90","b":"el joc jugat és el Catan","label":"no"}
+{"a":"data: 2027-02-21\njoc: Ticket to Ride\nlloc: Local del club\njugadors: 5\ndurada_minuts: 75","b":"el joc jugat és el Catan","label":"no"}
+{"a":"data: 2027-02-27\njoc: Pandèmia\nlloc: Casa d'en Marc\njugadors: 4\ndurada_minuts: 100","b":"el joc jugat és el Catan","label":"no"}
+{"a":"data: 2027-03-04\njoc: Splendor\nlloc: Local del club\njugadors: 3\ndurada_minuts: 70","b":"el joc jugat és el Catan","label":"no"}
+{"a":"jugador: Ferran\nposicio: 1\npunts: 24\npartides: 10","b":"el jugador és la Montse","label":"no"}
+{"a":"jugador: Montse\nposicio: 2\npunts: 22\npartides: 10","b":"el jugador és la Montse","label":"yes"}
+{"a":"jugador: Oriol\nposicio: 3\npunts: 19\npartides: 9","b":"el jugador és la Montse","label":"no"}
+{"a":"jugador: Sílvia\nposicio: 4\npunts: 17\npartides: 10","b":"el jugador és la Montse","label":"no"}
+{"a":"jugador: Biel\nposicio: 5\npunts: 15\npartides: 8","b":"el jugador és la Montse","label":"no"}
+{"a":"jugador: Nuria\nposicio: 6\npunts: 12\npartides: 9","b":"el jugador és la Montse","label":"no"}
+{"a":"jugador: Jordi\nposicio: 7\npunts: 9\npartides: 7","b":"el jugador és la Montse","label":"no"}
+{"a":"jugador: Anna\nposicio: 8\npunts: 6\npartides: 8","b":"el jugador és la Montse","label":"no"}
+{"a":"lloc: Montseny\ndata: 2026-10-18\nquilos: 3.5\nbolets_trobats: Rovelló, Cama-sec","b":"el lloc de la sortida és el Montseny","label":"yes"}
+{"a":"lloc: Solsonès\ndata: 2026-10-10\nquilos: 5.2\nbolets_trobats: Rovelló, Ceps, Llenega","b":"el lloc de la sortida és el Montseny","label":"no"}
+{"a":"lloc: Pallars\ndata: 2026-09-26\nquilos: 1.8\nbolets_trobats: Trompeta de la mort","b":"el lloc de la sortida és el Montseny","label":"no"}
+{"a":"lloc: Guilleries\ndata: 2026-10-04\nquilos: 4\nbolets_trobats: Ceps, Rovelló","b":"el lloc de la sortida és el Montseny","label":"no"}
+{"a":"lloc: Berguedà\ndata: 2026-10-14\nquilos: 0\nbolets_trobats: ","b":"el lloc de la sortida és el Montseny","label":"no"}
+{"a":"lloc: Garrotxa\ndata: 2026-10-19\nquilos: 2.7\nbolets_trobats: Camagroc, Rovelló","b":"el lloc de la sortida és el Montseny","label":"no"}
+{"a":"lloc: Ports\ndata: 2026-10-11\nquilos: 6.1\nbolets_trobats: Ceps, Camagroc, Rovelló","b":"el lloc de la sortida és el Montseny","label":"no"}
+{"a":"lloc: Solsonès\ndata: 2026-10-10\nquilos: 5.2\nbolets_trobats: Rovelló, Ceps, Llenega","b":"el lloc de la sortida és el Solsonès","label":"yes"}
+{"a":"lloc: Pallars\ndata: 2026-09-26\nquilos: 1.8\nbolets_trobats: Trompeta de la mort","b":"el lloc de la sortida és el Solsonès","label":"no"}
+{"a":"lloc: Guilleries\ndata: 2026-10-04\nquilos: 4\nbolets_trobats: Ceps, Rovelló","b":"el lloc de la sortida és el Solsonès","label":"no"}
+{"a":"lloc: Berguedà\ndata: 2026-10-14\nquilos: 0\nbolets_trobats: ","b":"el lloc de la sortida és el Solsonès","label":"no"}
+{"a":"lloc: Garrotxa\ndata: 2026-10-19\nquilos: 2.7\nbolets_trobats: Camagroc, Rovelló","b":"el lloc de la sortida és el Solsonès","label":"no"}
+{"a":"lloc: Ports\ndata: 2026-10-11\nquilos: 6.1\nbolets_trobats: Ceps, Camagroc, Rovelló","b":"el lloc de la sortida és el Solsonès","label":"no"}
+{"a":"lloc: Montseny\ndata: 2026-10-18\nquilos: 3.5\nbolets_trobats: Rovelló, Cama-sec","b":"el lloc de la sortida és la Garrotxa","label":"no"}
+{"a":"lloc: Pallars\ndata: 2026-09-26\nquilos: 1.8\nbolets_trobats: Trompeta de la mort","b":"el lloc de la sortida és la Garrotxa","label":"no"}
+{"a":"lloc: Berguedà\ndata: 2026-10-14\nquilos: 0\nbolets_trobats: ","b":"el lloc de la sortida és la Garrotxa","label":"no"}
+{"a":"lloc: Garrotxa\ndata: 2026-10-19\nquilos: 2.7\nbolets_trobats: Camagroc, Rovelló","b":"el lloc de la sortida és la Garrotxa","label":"yes"}
+{"a":"lloc: Ports\ndata: 2026-10-11\nquilos: 6.1\nbolets_trobats: Ceps, Camagroc, Rovelló","b":"el lloc de la sortida és la Garrotxa","label":"no"}
+{"a":"titol: Concert\ndia: 2026-12-29\nhora: 10:30\nlloc: el centre cívic\namb: Arnau","b":"el lloc de l'esdeveniment és al barri de Gràcia","label":"no"}
+{"a":"titol: Partit de bàsquet\ndia: 2026-12-18\nhora: 9:00\nlloc: Gràcia\namb: Pau, Clara","b":"el lloc de l'esdeveniment és al barri de Gràcia","label":"yes"}
+{"a":"titol: Classe de ioga\ndia: 2026-12-24\nhora: 18:00\nlloc: Gràcia\namb: Clara, Arnau","b":"el lloc de l'esdeveniment és al barri de Gràcia","label":"yes"}
+{"a":"titol: Sopar amb l'Anna\ndia: 2026-12-23\nhora: 10:30\nlloc: Gràcia\namb: Arnau","b":"el lloc de l'esdeveniment és al barri de Gràcia","label":"yes"}
+{"a":"titol: Assaig de teatre\ndia: 2026-12-25\nhora: 12:30\nlloc: Gràcia\namb: Pau, Clara","b":"el lloc de l'esdeveniment és al barri de Gràcia","label":"yes"}
+{"a":"titol: Dentista\ndia: 2026-12-20\nhora: 19:00\nlloc: el centre cívic\namb: Clara, Pau","b":"el lloc de l'esdeveniment és al barri de Gràcia","label":"no"}
+{"a":"titol: Cinema\ndia: 2026-12-19\nhora: 10:30\nlloc: Gràcia\namb: Pau","b":"el lloc de l'esdeveniment és al barri de Gràcia","label":"yes"}
+{"a":"titol: Classe de ioga\ndia: 2026-12-18\nhora: 17:00\nlloc: casa\namb: Jordi, Berta","b":"el lloc de l'esdeveniment és al barri de Gràcia","label":"no"}
+{"a":"titol: Cinema\ndia: 2026-12-17\nhora: 11:00\nlloc: casa\namb: Jordi, Xavi","b":"el lloc de l'esdeveniment és al barri de Gràcia","label":"no"}
+{"a":"titol: Concert\ndia: 2026-12-14\nhora: 17:00\nlloc: el centre cívic\namb: Xavi","b":"el lloc de l'esdeveniment és al barri de Gràcia","label":"no"}
+{"a":"especie: Pit-roig\nlloc: Parc de la Ciutadella\ndata: 2026-10-19\nquantitat: 3","b":"el lloc és el Delta (de l'Ebre)","label":"no"}
+{"a":"especie: Flamenc\nlloc: Delta de l'Ebre\ndata: 2026-10-11\nquantitat: 40","b":"el lloc és el Delta (de l'Ebre)","label":"yes"}
+{"a":"especie: Mallerenga blava\nlloc: Collserola\ndata: 2026-10-17\nquantitat: 5","b":"el lloc és el Delta (de l'Ebre)","label":"no"}
+{"a":"especie: Milà reial\nlloc: Garraf\ndata: 2026-09-27\nquantitat: 2","b":"el lloc és el Delta (de l'Ebre)","label":"no"}
+{"a":"especie: Cigonya blanca\nlloc: Empordà\ndata: 2026-10-04\nquantitat: 12","b":"el lloc és el Delta (de l'Ebre)","label":"no"}
+{"a":"especie: Xoriguer\nlloc: Collserola\ndata: 2026-10-20\nquantitat: 1","b":"el lloc és el Delta (de l'Ebre)","label":"no"}
+{"a":"especie: Ànec collverd\nlloc: Parc de la Ciutadella\ndata: 2026-10-18\nquantitat: 9","b":"el lloc és el Delta (de l'Ebre)","label":"no"}
+{"a":"especie: Cormorà gros\nlloc: Delta de l'Ebre\ndata: 2026-10-19\nquantitat: 18","b":"el lloc és el Delta (de l'Ebre)","label":"yes"}
+{"a":"especie: Picot verd\nlloc: Collserola\ndata: 2026-10-13\nquantitat: 1","b":"el lloc és el Delta (de l'Ebre)","label":"no"}
+{"a":"especie: Rossinyol bord\nlloc: Garraf\ndata: 2026-10-09\nquantitat: 4","b":"el lloc és el Delta (de l'Ebre)","label":"no"}
+{"a":"objecte: tenda de 4 places\nquantitat: 2\nestat: bo\npes_kg: 5.5","b":"el material és un matalàs inflable","label":"no"}
+{"a":"objecte: tenda de 2 places\nquantitat: 3\nestat: nou\npes_kg: 2.8","b":"el material és un matalàs inflable","label":"no"}
+{"a":"objecte: sac de dormir\nquantitat: 6\nestat: bo\npes_kg: 1.4","b":"el material és un matalàs inflable","label":"no"}
+{"a":"objecte: hornet de gas\nquantitat: 4\nestat: gastat\npes_kg: 0.9","b":"el material és un matalàs inflable","label":"no"}
+{"a":"objecte: motxilla de 60 litres\nquantitat: 3\nestat: bo\npes_kg: 2.1","b":"el material és un matalàs inflable","label":"no"}
+{"a":"objecte: matalàs inflable\nquantitat: 5\nestat: nou\npes_kg: 1.2","b":"el material és un matalàs inflable","label":"yes"}
+{"a":"objecte: llanterna frontal\nquantitat: 8\nestat: bo\npes_kg: 0.1","b":"el material és un matalàs inflable","label":"no"}
+{"a":"objecte: tenda de 4 places\npersona: Anna Cases\ndata_devolucio: 2027-03-06\nretornat: false\nfianca: 30","b":"el material prestat és una llanterna","label":"no"}
+{"a":"objecte: sac de dormir\npersona: Biel Torres\ndata_devolucio: 2027-03-01\nretornat: true\nfianca: 10","b":"el material prestat és una llanterna","label":"no"}
+{"a":"objecte: hornet de gas\npersona: Carla Pons\ndata_devolucio: 2027-03-13\nretornat: false\nfianca: 5","b":"el material prestat és una llanterna","label":"no"}
+{"a":"objecte: motxilla de 60 litres\npersona: Dani Mir\ndata_devolucio: 2027-02-26\nretornat: true\nfianca: 15","b":"el material prestat és una llanterna","label":"no"}
+{"a":"objecte: matalàs inflable\npersona: Eva Valls\ndata_devolucio: 2027-03-09\nretornat: false\nfianca: 8","b":"el material prestat és una llanterna","label":"no"}
+{"a":"objecte: cadira plegable\npersona: Gemma Roig\ndata_devolucio: 2027-03-20\nretornat: false\nfianca: 3","b":"el material prestat és una llanterna","label":"no"}
+{"a":"objecte: tenda de 2 places\npersona: Hugo Salvat\ndata_devolucio: 2027-04-02\nretornat: false\nfianca: 20","b":"el material prestat és una llanterna","label":"no"}
+{"a":"objecte: tenda de 4 places\npersona: Anna Cases\ndata_devolucio: 2027-03-06\nretornat: false\nfianca: 30","b":"el material prestat és una tenda gran de quatre places","label":"yes"}
+{"a":"objecte: sac de dormir\npersona: Biel Torres\ndata_devolucio: 2027-03-01\nretornat: true\nfianca: 10","b":"el material prestat és una tenda gran de quatre places","label":"no"}
+{"a":"objecte: hornet de gas\npersona: Carla Pons\ndata_devolucio: 2027-03-13\nretornat: false\nfianca: 5","b":"el material prestat és una tenda gran de quatre places","label":"no"}
+{"a":"objecte: motxilla de 60 litres\npersona: Dani Mir\ndata_devolucio: 2027-02-26\nretornat: true\nfianca: 15","b":"el material prestat és una tenda gran de quatre places","label":"no"}
+{"a":"objecte: matalàs inflable\npersona: Eva Valls\ndata_devolucio: 2027-03-09\nretornat: false\nfianca: 8","b":"el material prestat és una tenda gran de quatre places","label":"no"}
+{"a":"objecte: llanterna frontal\npersona: Ferran Oller\ndata_devolucio: 2027-03-02\nretornat: false\nfianca: 4","b":"el material prestat és una tenda gran de quatre places","label":"no"}
+{"a":"objecte: cadira plegable\npersona: Gemma Roig\ndata_devolucio: 2027-03-20\nretornat: false\nfianca: 3","b":"el material prestat és una tenda gran de quatre places","label":"no"}
+{"a":"objecte: tenda de 2 places\npersona: Hugo Salvat\ndata_devolucio: 2027-04-02\nretornat: false\nfianca: 20","b":"el material prestat és una tenda gran de quatre places","label":"no"}
+{"a":"nom: Quim\nanys_experiencia: 8\nidiomes: català, anglès\ndisponible_dissabte: true","b":"el monitor parla anglès","label":"yes"}
+{"a":"nom: Rita\nanys_experiencia: 3\nidiomes: català, castellà\ndisponible_dissabte: false","b":"el monitor parla anglès","label":"no"}
+{"a":"nom: Toni\nanys_experiencia: 12\nidiomes: català, francès, anglès\ndisponible_dissabte: true","b":"el monitor parla anglès","label":"yes"}
+{"a":"nom: Sílvia\nanys_experiencia: 5\nidiomes: català, alemany\ndisponible_dissabte: false","b":"el monitor parla anglès","label":"no"}
+{"a":"nom: Marcel\nanys_experiencia: 1\nidiomes: català\ndisponible_dissabte: true","b":"el monitor parla anglès","label":"no"}
+{"a":"nom: Nora\nanys_experiencia: 6\nidiomes: castellà, anglès\ndisponible_dissabte: false","b":"el monitor parla anglès","label":"yes"}
+{"a":"data: 2027-06-14\ngos: Neu\npassejador: Pau\nminuts: 45\nfet: true","b":"el passeja la Marta","label":"no"}
+{"a":"data: 2027-06-15\ngos: Tuna\npassejador: Jana\nminuts: 60\nfet: true","b":"el passeja la Marta","label":"no"}
+{"a":"data: 2027-06-15\ngos: Boira\npassejador: Pau\nminuts: 30\nfet: true","b":"el passeja la Marta","label":"no"}
+{"a":"data: 2027-06-18\ngos: Tuna\npassejador: Pau\nminuts: 60\nfet: false","b":"el passeja la Marta","label":"no"}
+{"a":"data: 2027-06-19\ngos: Boira\npassejador: Jana\nminuts: 30\nfet: false","b":"el passeja la Marta","label":"no"}
+{"a":"data: 2027-06-22\ngos: Neu\npassejador: Jana\nminuts: 45\nfet: false","b":"el passeja la Marta","label":"no"}
+{"a":"data: 2027-02-24\nplat: mongetes amb botifarra\ncuiner: Albert\ncomensals: 5\nvegetaria: false","b":"el plat és arròs negre","label":"no"}
+{"a":"data: 2027-03-03\nplat: canelons de carabassa\ncuiner: Montse\ncomensals: 8\nvegetaria: true","b":"el plat és arròs negre","label":"no"}
+{"a":"data: 2027-03-10\nplat: coca de recapte\ncuiner: Laura\ncomensals: 6\nvegetaria: true","b":"el plat és arròs negre","label":"no"}
+{"a":"data: 2027-03-12\nplat: arròs negre\ncuiner: Eduard\ncomensals: 10\nvegetaria: false","b":"el plat és arròs negre","label":"yes"}
+{"a":"data: 2027-03-19\nplat: crema catalana\ncuiner: Teresa\ncomensals: 9\nvegetaria: true","b":"el plat és arròs negre","label":"no"}
+{"a":"data: 2027-03-26\nplat: fricandó\ncuiner: Josep\ncomensals: 7\nvegetaria: false","b":"el plat és arròs negre","label":"no"}
+{"a":"producte: pa\ncomprat_per: Clara\ndata: 2026-12-12","b":"el producte comprat és oli","label":"no"}
+{"a":"producte: pomes\ncomprat_per: Oriol\ndata: 2026-12-18","b":"el producte comprat és oli","label":"no"}
+{"a":"producte: cafè\ncomprat_per: Clara\ndata: 2026-12-17","b":"el producte comprat és oli","label":"no"}
+{"a":"producte: oli\ncomprat_per: Oriol\ndata: 2026-12-15","b":"el producte comprat és oli","label":"yes"}
+{"a":"producte: arròs\ncomprat_per: Oriol\ndata: 2026-12-17","b":"el producte comprat és oli","label":"no"}
+{"a":"producte: arròs\ncomprat_per: Mireia\ndata: 2026-12-10","b":"el producte comprat és oli","label":"no"}
+{"a":"producte: formatge\ncomprat_per: Arnau\ndata: 2026-12-14","b":"el producte comprat és oli","label":"no"}
+{"a":"producte: tomàquets\ncomprat_per: Arnau\ndata: 2026-12-09","b":"el producte comprat és oli","label":"no"}
+{"a":"producte: pomes\ncomprat_per: Arnau\ndata: 2026-12-12","b":"el producte comprat és oli","label":"no"}
+{"a":"producte: cafè\ncomprat_per: Mireia\ndata: 2026-12-16","b":"el producte comprat és oli","label":"no"}
+{"a":"lloc: Montseny\ndata: 2026-10-18\nquilos: 3.5\nbolets_trobats: Rovelló, Cama-sec","b":"entre els bolets trobats hi ha ceps","label":"no"}
+{"a":"lloc: Solsonès\ndata: 2026-10-10\nquilos: 5.2\nbolets_trobats: Rovelló, Ceps, Llenega","b":"entre els bolets trobats hi ha ceps","label":"yes"}
+{"a":"lloc: Pallars\ndata: 2026-09-26\nquilos: 1.8\nbolets_trobats: Trompeta de la mort","b":"entre els bolets trobats hi ha ceps","label":"no"}
+{"a":"lloc: Guilleries\ndata: 2026-10-04\nquilos: 4\nbolets_trobats: Ceps, Rovelló","b":"entre els bolets trobats hi ha ceps","label":"yes"}
+{"a":"lloc: Berguedà\ndata: 2026-10-14\nquilos: 0\nbolets_trobats: ","b":"entre els bolets trobats hi ha ceps","label":"no"}
+{"a":"lloc: Garrotxa\ndata: 2026-10-19\nquilos: 2.7\nbolets_trobats: Camagroc, Rovelló","b":"entre els bolets trobats hi ha ceps","label":"no"}
+{"a":"lloc: Collserola\ndata: 2026-09-20\nquilos: 0.9\nbolets_trobats: Llenega","b":"entre els bolets trobats hi ha ceps","label":"no"}
+{"a":"lloc: Ports\ndata: 2026-10-11\nquilos: 6.1\nbolets_trobats: Ceps, Camagroc, Rovelló","b":"entre els bolets trobats hi ha ceps","label":"yes"}
+{"a":"data: 2027-06-01\nlloc: Pla de Beret\nobjectes: Antares, M4\ncel_clar: true\ndurada_hores: 3","b":"entre els objectes observats hi ha Venus","label":"no"}
+{"a":"data: 2027-05-29\nlloc: Montsec\nobjectes: Saturn, Júpiter\ncel_clar: true\ndurada_hores: 4","b":"entre els objectes observats hi ha Venus","label":"no"}
+{"a":"data: 2027-06-02\nlloc: terrat de casa\nobjectes: Lluna\ncel_clar: false\ndurada_hores: 1","b":"entre els objectes observats hi ha Venus","label":"no"}
+{"a":"data: 2027-06-05\nlloc: Montsec\nobjectes: Via Làctia, M13\ncel_clar: true\ndurada_hores: 5.5","b":"entre els objectes observats hi ha Venus","label":"no"}
+{"a":"data: 2027-06-08\nlloc: camp del poble\nobjectes: Mart\ncel_clar: true\ndurada_hores: 2","b":"entre els objectes observats hi ha Venus","label":"no"}
+{"a":"data: 2027-06-10\nlloc: terrat de casa\nobjectes: Venus, Lluna\ncel_clar: true\ndurada_hores: 1.5","b":"entre els objectes observats hi ha Venus","label":"yes"}
+{"a":"data: 2027-06-12\nlloc: Montsec\nobjectes: M31, M57, Via Làctia\ncel_clar: true\ndurada_hores: 6","b":"entre els objectes observats hi ha Venus","label":"no"}
+{"a":"data: 2027-06-14\nlloc: camp del poble\nobjectes: Saturn\ncel_clar: false\ndurada_hores: 0.5","b":"entre els objectes observats hi ha Venus","label":"no"}
+{"a":"data: 2027-06-15\nlloc: terrat de casa\nobjectes: Venus\ncel_clar: true\ndurada_hores: 1","b":"entre els objectes observats hi ha Venus","label":"yes"}
+{"a":"aquari: Aquari de gambes\ndata: 2027-06-10\ntasca: canvi d'aigua\nlitres_canviats: 5\nph: 6.8","b":"és de l'aquari de les gambes","label":"yes"}
+{"a":"aquari: Aquari petit\ndata: 2027-06-12\ntasca: canvi d'aigua\nlitres_canviats: 10\nph: 7.1","b":"és de l'aquari de les gambes","label":"no"}
+{"a":"aquari: Aquari petit\ndata: 2027-06-14\ntasca: canvi d'aigua\nlitres_canviats: 12\nph: 7.2","b":"és de l'aquari de les gambes","label":"no"}
+{"a":"aquari: Aquari de gambes\ndata: 2027-06-15\ntasca: mesura de nitrats\nlitres_canviats: 0\nph: 6.9","b":"és de l'aquari de les gambes","label":"yes"}
+{"a":"aquari: Aquari gran\ndata: 2027-06-01\ntasca: canvi d'aigua\nlitres_canviats: 40\nph: 7.2","b":"és de l'aquari gran","label":"yes"}
+{"a":"aquari: Aquari petit\ndata: 2027-06-04\ntasca: neteja del filtre\nlitres_canviats: 0\nph: 7","b":"és de l'aquari gran","label":"no"}
+{"a":"aquari: Aquari gran\ndata: 2027-06-08\ntasca: canvi d'aigua\nlitres_canviats: 35\nph: 7.4","b":"és de l'aquari gran","label":"yes"}
+{"a":"aquari: Aquari petit\ndata: 2027-06-12\ntasca: canvi d'aigua\nlitres_canviats: 10\nph: 7.1","b":"és de l'aquari gran","label":"no"}
+{"a":"aquari: Aquari petit\ndata: 2027-06-14\ntasca: canvi d'aigua\nlitres_canviats: 12\nph: 7.2","b":"és de l'aquari gran","label":"no"}
+{"a":"aquari: Aquari gran\ndata: 2027-06-15\ntasca: neteja del filtre\nlitres_canviats: 0\nph: 7.3","b":"és de l'aquari gran","label":"yes"}
+{"a":"objecte: Espasa de fusta\nobra: Macbeth\nquantitat: 6\nubicacio: Magatzem A\nmaterials: fusta","b":"és de l'obra Macbeth","label":"yes"}
+{"a":"objecte: Cadira plegable\nobra: El Misantrop\nquantitat: 12\nubicacio: Magatzem B\nmaterials: metall, plàstic","b":"és de l'obra Macbeth","label":"no"}
+{"a":"objecte: Llum de petroli\nobra: Els Fantasmes\nquantitat: 4\nubicacio: Magatzem A\nmaterials: vidre, metall","b":"és de l'obra Macbeth","label":"no"}
+{"a":"objecte: Telèfon antic\nobra: El Misantrop\nquantitat: 1\nubicacio: Armari 2\nmaterials: baquelita","b":"és de l'obra Macbeth","label":"no"}
+{"a":"objecte: Calavera de resina\nobra: Macbeth\nquantitat: 2\nubicacio: Armari 2\nmaterials: resina","b":"és de l'obra Macbeth","label":"yes"}
+{"a":"objecte: Maleta de cuir\nobra: Els Fantasmes\nquantitat: 3\nubicacio: Magatzem B\nmaterials: cuir, metall","b":"és de l'obra Macbeth","label":"no"}
+{"a":"peca: Capa de vellut\nobra: Macbeth\ntalla: L\nneta: true","b":"és de l'obra Macbeth","label":"yes"}
+{"a":"peca: Corona daurada\nobra: Macbeth\ntalla: única\nneta: true","b":"és de l'obra Macbeth","label":"yes"}
+{"a":"peca: Vestit de ballar\nobra: El Misantrop\ntalla: M\nneta: false","b":"és de l'obra Macbeth","label":"no"}
+{"a":"peca: Barret de copa\nobra: Els Fantasmes\ntalla: S\nneta: true","b":"és de l'obra Macbeth","label":"no"}
+{"a":"peca: Gavardina\nobra: Els Fantasmes\ntalla: XL\nneta: false","b":"és de l'obra Macbeth","label":"no"}
+{"a":"peca: Davantal\nobra: El Misantrop\ntalla: M\nneta: true","b":"és de l'obra Macbeth","label":"no"}
+{"a":"peca: Armadura de cartró\nobra: Macbeth\ntalla: L\nneta: false","b":"és de l'obra Macbeth","label":"yes"}
+{"a":"peca: Mocador de seda\nobra: El Misantrop\ntalla: única\nneta: true","b":"és de l'obra Macbeth","label":"no"}
+{"a":"producte: pa\ncomprat_per: Clara\ndata: 2026-12-12","b":"és el cafè","label":"no"}
+{"a":"producte: pomes\ncomprat_per: Oriol\ndata: 2026-12-18","b":"és el cafè","label":"no"}
+{"a":"producte: oli\ncomprat_per: Oriol\ndata: 2026-12-15","b":"és el cafè","label":"no"}
+{"a":"producte: arròs\ncomprat_per: Oriol\ndata: 2026-12-17","b":"és el cafè","label":"no"}
+{"a":"producte: ous\ncomprat_per: Júlia\ndata: 2026-12-12","b":"és el cafè","label":"no"}
+{"a":"producte: arròs\ncomprat_per: Mireia\ndata: 2026-12-10","b":"és el cafè","label":"no"}
+{"a":"producte: formatge\ncomprat_per: Arnau\ndata: 2026-12-14","b":"és el cafè","label":"no"}
+{"a":"producte: tomàquets\ncomprat_per: Arnau\ndata: 2026-12-09","b":"és el cafè","label":"no"}
+{"a":"producte: pomes\ncomprat_per: Arnau\ndata: 2026-12-12","b":"és el cafè","label":"no"}
+{"a":"titol: Concert\ndia: 2026-12-29\nhora: 10:30\nlloc: el centre cívic\namb: Arnau","b":"és el cinema","label":"no"}
+{"a":"titol: Partit de bàsquet\ndia: 2026-12-18\nhora: 9:00\nlloc: Gràcia\namb: Pau, Clara","b":"és el cinema","label":"no"}
+{"a":"titol: Classe de ioga\ndia: 2026-12-24\nhora: 18:00\nlloc: Gràcia\namb: Clara, Arnau","b":"és el cinema","label":"no"}
+{"a":"titol: Sopar amb l'Anna\ndia: 2026-12-23\nhora: 10:30\nlloc: Gràcia\namb: Arnau","b":"és el cinema","label":"no"}
+{"a":"titol: Assaig de teatre\ndia: 2026-12-25\nhora: 12:30\nlloc: Gràcia\namb: Pau, Clara","b":"és el cinema","label":"no"}
+{"a":"titol: Dentista\ndia: 2026-12-20\nhora: 19:00\nlloc: el centre cívic\namb: Clara, Pau","b":"és el cinema","label":"no"}
+{"a":"titol: Reunió de veïns\ndia: 2026-12-15\nhora: 12:30\nlloc: l'escola\namb: Berta","b":"és el cinema","label":"no"}
+{"a":"titol: Classe de ioga\ndia: 2026-12-18\nhora: 17:00\nlloc: casa\namb: Jordi, Berta","b":"és el cinema","label":"no"}
+{"a":"titol: Concert\ndia: 2026-12-14\nhora: 17:00\nlloc: el centre cívic\namb: Xavi","b":"és el cinema","label":"no"}
+{"a":"titol: Partit de bàsquet\ndia: 2026-12-18\nhora: 9:00\nlloc: Gràcia\namb: Pau, Clara","b":"és el concert","label":"no"}
+{"a":"titol: Classe de ioga\ndia: 2026-12-24\nhora: 18:00\nlloc: Gràcia\namb: Clara, Arnau","b":"és el concert","label":"no"}
+{"a":"titol: Sopar amb l'Anna\ndia: 2026-12-23\nhora: 10:30\nlloc: Gràcia\namb: Arnau","b":"és el concert","label":"no"}
+{"a":"titol: Assaig de teatre\ndia: 2026-12-25\nhora: 12:30\nlloc: Gràcia\namb: Pau, Clara","b":"és el concert","label":"no"}
+{"a":"titol: Dentista\ndia: 2026-12-20\nhora: 19:00\nlloc: el centre cívic\namb: Clara, Pau","b":"és el concert","label":"no"}
+{"a":"titol: Cinema\ndia: 2026-12-19\nhora: 10:30\nlloc: Gràcia\namb: Pau","b":"és el concert","label":"no"}
+{"a":"titol: Reunió de veïns\ndia: 2026-12-15\nhora: 12:30\nlloc: l'escola\namb: Berta","b":"és el concert","label":"no"}
+{"a":"titol: Classe de ioga\ndia: 2026-12-18\nhora: 17:00\nlloc: casa\namb: Jordi, Berta","b":"és el concert","label":"no"}
+{"a":"titol: Cinema\ndia: 2026-12-17\nhora: 11:00\nlloc: casa\namb: Jordi, Xavi","b":"és el concert","label":"no"}
+{"a":"nom: Bruna\nraca: Bòxer\nedat_anys: 5\npes_kg: 28.5\nvacunat: true","b":"és el gos anomenat Moka","label":"no"}
+{"a":"nom: Kyra\nraca: Pastor alemany\nedat_anys: 8\npes_kg: 34\nvacunat: true","b":"és el gos anomenat Moka","label":"no"}
+{"a":"nom: Toby\nraca: Beagle\nedat_anys: 3\npes_kg: 11.2\nvacunat: false","b":"és el gos anomenat Moka","label":"no"}
+{"a":"nom: Lluna\nraca: Gos d'atura\nedat_anys: 2\npes_kg: 17.8\nvacunat: true","b":"és el gos anomenat Moka","label":"no"}
+{"a":"nom: Fènix\nraca: Teckel\nedat_anys: 10\npes_kg: 7.5\nvacunat: true","b":"és el gos anomenat Moka","label":"no"}
+{"a":"nom: Nuc\nraca: Border collie\nedat_anys: 4\npes_kg: 19\nvacunat: false","b":"és el gos anomenat Moka","label":"no"}
+{"a":"nom: Roc\nraca: Labrador\nedat_anys: 6\npes_kg: 31\nvacunat: true","b":"és el gos anomenat Moka","label":"no"}
+{"a":"nom: Boira\nraca: Border collie\nedat_anys: 4\npes_kg: 18.5\nvacunat: true","b":"és el gos anomenat Moka","label":"no"}
+{"a":"nom: Neu\nraca: Husky\nedat_anys: 6\npes_kg: 24\nvacunat: true","b":"és el gos anomenat Moka","label":"no"}
+{"a":"nom: Tuna\nraca: Labrador\nedat_anys: 9\npes_kg: 31.2\nvacunat: false","b":"és el gos anomenat Moka","label":"no"}
+{"a":"nom: Moka\nraca: Teckel\nedat_anys: 3\npes_kg: 7.4\nvacunat: true","b":"és el gos anomenat Moka","label":"yes"}
+{"a":"nom: Nuc\nraca: Gos d'aigua\nedat_anys: 2\npes_kg: 16.8\nvacunat: false","b":"és el gos anomenat Moka","label":"no"}
+{"a":"nom: Pipa\nraca: Bulldog francès\nedat_anys: 5\npes_kg: 12.6\nvacunat: true","b":"és el gos anomenat Moka","label":"no"}
+{"a":"nom: Bufanda groga\nresponsable: Laia\ncabdells: 5\nacabat: true\ndata_entrega: 2026-10-12","b":"és el jersei de l'Aina","label":"no"}
+{"a":"nom: Mitjons de Nadal\nresponsable: Roser\ncabdells: 3\nacabat: false\ndata_entrega: 2026-11-25","b":"és el jersei de l'Aina","label":"no"}
+{"a":"nom: Gorro per al Pau\nresponsable: Marta\ncabdells: 2\nacabat: true\ndata_entrega: 2026-09-28","b":"és el jersei de l'Aina","label":"no"}
+{"a":"nom: Manta de ganxet\nresponsable: Carme\ncabdells: 20\nacabat: false\ndata_entrega: 2026-11-20","b":"és el jersei de l'Aina","label":"no"}
+{"a":"nom: Guants de llana\nresponsable: Laia\ncabdells: 4\nacabat: false\ndata_entrega: 2026-10-23","b":"és el jersei de l'Aina","label":"no"}
+{"a":"nom: Xal blau mari\nresponsable: Núria\ncabdells: 7\nacabat: true\ndata_entrega: 2026-10-05","b":"és el jersei de l'Aina","label":"no"}
+{"a":"concepte: Internet\neuros: 80.14\npagat_per: Mireia\ndata: 2026-11-29\nentre: Mireia, Clara, jo, Berta","b":"és el pagament del lloguer","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 39.08\npagat_per: Berta\ndata: 2026-12-10\nentre: Mireia, Berta, jo","b":"és el pagament del lloguer","label":"no"}
+{"a":"concepte: Gas\neuros: 109.33\npagat_per: Mireia\ndata: 2026-12-21\nentre: jo, Clara, Arnau","b":"és el pagament del lloguer","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 106.38\npagat_per: Arnau\ndata: 2026-12-17\nentre: Clara, Mireia, jo, Arnau","b":"és el pagament del lloguer","label":"no"}
+{"a":"concepte: Internet\neuros: 48.68\npagat_per: Clara\ndata: 2026-12-07\nentre: Mireia, jo","b":"és el pagament del lloguer","label":"no"}
+{"a":"concepte: Internet\neuros: 107.5\npagat_per: Clara\ndata: 2026-12-21\nentre: Mireia, Arnau, jo, Berta","b":"és el pagament del lloguer","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 103.96\npagat_per: Mireia\ndata: 2026-12-17\nentre: Berta, jo, Mireia","b":"és el pagament del lloguer","label":"no"}
+{"a":"concepte: Sopar\neuros: 77.99\npagat_per: jo\ndata: 2026-12-01\nentre: Roger, jo, Marta, Mireia","b":"és el pagament del lloguer","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 58.03\npagat_per: Roger\ndata: 2026-11-30\nentre: jo, Mireia","b":"és el pagament del lloguer","label":"no"}
+{"a":"concepte: Internet\neuros: 16.11\npagat_per: Mireia\ndata: 2026-12-01\nentre: Roger, Marta, Laia","b":"és el pagament del lloguer","label":"no"}
+{"a":"producte: tomàquets\nquantitat: 6\nqui_ho_porta: Marc","b":"és el producte ous","label":"no"}
+{"a":"producte: pa\nquantitat: 5\nqui_ho_porta: Marc","b":"és el producte ous","label":"no"}
+{"a":"producte: arròs\nquantitat: 6\nqui_ho_porta: Clara","b":"és el producte ous","label":"no"}
+{"a":"producte: iogurts\nquantitat: 6\nqui_ho_porta: Mireia","b":"és el producte ous","label":"no"}
+{"a":"producte: pasta\nquantitat: 4\nqui_ho_porta: Mireia","b":"és el producte ous","label":"no"}
+{"a":"producte: patates\nquantitat: 3\nqui_ho_porta: Mireia","b":"és el producte ous","label":"no"}
+{"a":"producte: oli\nquantitat: 3\nqui_ho_porta: Pol","b":"és el producte ous","label":"no"}
+{"a":"objecte: Espasa de fusta\nobra: Macbeth\nquantitat: 6\nubicacio: Magatzem A\nmaterials: fusta","b":"es guarda al magatzem A","label":"yes"}
+{"a":"objecte: Cadira plegable\nobra: El Misantrop\nquantitat: 12\nubicacio: Magatzem B\nmaterials: metall, plàstic","b":"es guarda al magatzem A","label":"no"}
+{"a":"objecte: Llum de petroli\nobra: Els Fantasmes\nquantitat: 4\nubicacio: Magatzem A\nmaterials: vidre, metall","b":"es guarda al magatzem A","label":"yes"}
+{"a":"objecte: Telèfon antic\nobra: El Misantrop\nquantitat: 1\nubicacio: Armari 2\nmaterials: baquelita","b":"es guarda al magatzem A","label":"no"}
+{"a":"objecte: Calavera de resina\nobra: Macbeth\nquantitat: 2\nubicacio: Armari 2\nmaterials: resina","b":"es guarda al magatzem A","label":"no"}
+{"a":"objecte: Maleta de cuir\nobra: Els Fantasmes\nquantitat: 3\nubicacio: Magatzem B\nmaterials: cuir, metall","b":"es guarda al magatzem A","label":"no"}
+{"a":"objecte: Copa de plàstic\nobra: Macbeth\nquantitat: 20\nubicacio: Magatzem A\nmaterials: plàstic","b":"es guarda al magatzem A","label":"yes"}
+{"a":"nom: Rossa d'estiu\nestil: Pale ale\nlitres: 20\nalcohol: 5.2\ndata_embotellat: 2027-05-14\naromes: cítric, pa torrat","b":"és la cervesa anomenada Llúpol Torrat","label":"no"}
+{"a":"nom: Negra del Pirineu\nestil: Stout\nlitres: 18\nalcohol: 6.8\ndata_embotellat: 2027-05-22\naromes: cafè, xocolata","b":"és la cervesa anomenada Llúpol Torrat","label":"no"}
+{"a":"nom: Trigo fresca\nestil: Weissbier\nlitres: 20\nalcohol: 4.9\ndata_embotellat: 2027-05-30\naromes: plàtan, clau d'olor","b":"és la cervesa anomenada Llúpol Torrat","label":"no"}
+{"a":"nom: Llúpol Torrat\nestil: IPA\nlitres: 15\nalcohol: 6.5\ndata_embotellat: 2027-06-05\naromes: pi, pomelo, resina","b":"és la cervesa anomenada Llúpol Torrat","label":"yes"}
+{"a":"nom: Ambre de casa\nestil: Amber ale\nlitres: 22\nalcohol: 5.5\ndata_embotellat: 2027-06-09\naromes: caramel","b":"és la cervesa anomenada Llúpol Torrat","label":"no"}
+{"a":"nom: Saison del Vallès\nestil: Saison\nlitres: 20\nalcohol: 6.1\ndata_embotellat: 2027-06-12\naromes: pebre, llimona","b":"és la cervesa anomenada Llúpol Torrat","label":"no"}
+{"a":"nom: Rossa curta\nestil: Lager\nlitres: 25\nalcohol: 4.6\ndata_embotellat: 2027-06-15\naromes: cereal","b":"és la cervesa anomenada Llúpol Torrat","label":"no"}
+{"a":"nom: Porter de prova\nestil: Porter\nlitres: 10\nalcohol: 5.8\ndata_embotellat: 2027-06-02\naromes: torrat, pruna","b":"és la cervesa anomenada Llúpol Torrat","label":"no"}
+{"a":"nom: Rossa d'estiu\nestil: Pale ale\nlitres: 20\nalcohol: 5.2\ndata_embotellat: 2027-05-14\naromes: cítric, pa torrat","b":"és la cervesa negra del Pirineu","label":"no"}
+{"a":"nom: Trigo fresca\nestil: Weissbier\nlitres: 20\nalcohol: 4.9\ndata_embotellat: 2027-05-30\naromes: plàtan, clau d'olor","b":"és la cervesa negra del Pirineu","label":"no"}
+{"a":"nom: Ambre de casa\nestil: Amber ale\nlitres: 22\nalcohol: 5.5\ndata_embotellat: 2027-06-09\naromes: caramel","b":"és la cervesa negra del Pirineu","label":"no"}
+{"a":"nom: Saison del Vallès\nestil: Saison\nlitres: 20\nalcohol: 6.1\ndata_embotellat: 2027-06-12\naromes: pebre, llimona","b":"és la cervesa negra del Pirineu","label":"no"}
+{"a":"nom: Rossa curta\nestil: Lager\nlitres: 25\nalcohol: 4.6\ndata_embotellat: 2027-06-15\naromes: cereal","b":"és la cervesa negra del Pirineu","label":"no"}
+{"a":"nom: Porter de prova\nestil: Porter\nlitres: 10\nalcohol: 5.8\ndata_embotellat: 2027-06-02\naromes: torrat, pruna","b":"és la cervesa negra del Pirineu","label":"no"}
+{"a":"nom: Rossa d'estiu\nestil: Pale ale\nlitres: 20\nalcohol: 5.2\ndata_embotellat: 2027-05-14\naromes: cítric, pa torrat","b":"és la cervesa Saison del Vallès","label":"no"}
+{"a":"nom: Negra del Pirineu\nestil: Stout\nlitres: 18\nalcohol: 6.8\ndata_embotellat: 2027-05-22\naromes: cafè, xocolata","b":"és la cervesa Saison del Vallès","label":"no"}
+{"a":"nom: Trigo fresca\nestil: Weissbier\nlitres: 20\nalcohol: 4.9\ndata_embotellat: 2027-05-30\naromes: plàtan, clau d'olor","b":"és la cervesa Saison del Vallès","label":"no"}
+{"a":"nom: Llúpol Torrat\nestil: IPA\nlitres: 15\nalcohol: 6.5\ndata_embotellat: 2027-06-05\naromes: pi, pomelo, resina","b":"és la cervesa Saison del Vallès","label":"no"}
+{"a":"nom: Ambre de casa\nestil: Amber ale\nlitres: 22\nalcohol: 5.5\ndata_embotellat: 2027-06-09\naromes: caramel","b":"és la cervesa Saison del Vallès","label":"no"}
+{"a":"nom: Rossa curta\nestil: Lager\nlitres: 25\nalcohol: 4.6\ndata_embotellat: 2027-06-15\naromes: cereal","b":"és la cervesa Saison del Vallès","label":"no"}
+{"a":"nom: Porter de prova\nestil: Porter\nlitres: 10\nalcohol: 5.8\ndata_embotellat: 2027-06-02\naromes: torrat, pruna","b":"és la cervesa Saison del Vallès","label":"no"}
+{"a":"titol: Concert\ndia: 2026-12-29\nhora: 10:30\nlloc: el centre cívic\namb: Arnau","b":"és la cita amb el dentista","label":"no"}
+{"a":"titol: Partit de bàsquet\ndia: 2026-12-18\nhora: 9:00\nlloc: Gràcia\namb: Pau, Clara","b":"és la cita amb el dentista","label":"no"}
+{"a":"titol: Classe de ioga\ndia: 2026-12-24\nhora: 18:00\nlloc: Gràcia\namb: Clara, Arnau","b":"és la cita amb el dentista","label":"no"}
+{"a":"titol: Sopar amb l'Anna\ndia: 2026-12-23\nhora: 10:30\nlloc: Gràcia\namb: Arnau","b":"és la cita amb el dentista","label":"no"}
+{"a":"titol: Assaig de teatre\ndia: 2026-12-25\nhora: 12:30\nlloc: Gràcia\namb: Pau, Clara","b":"és la cita amb el dentista","label":"no"}
+{"a":"titol: Cinema\ndia: 2026-12-19\nhora: 10:30\nlloc: Gràcia\namb: Pau","b":"és la cita amb el dentista","label":"no"}
+{"a":"titol: Reunió de veïns\ndia: 2026-12-15\nhora: 12:30\nlloc: l'escola\namb: Berta","b":"és la cita amb el dentista","label":"no"}
+{"a":"titol: Classe de ioga\ndia: 2026-12-18\nhora: 17:00\nlloc: casa\namb: Jordi, Berta","b":"és la cita amb el dentista","label":"no"}
+{"a":"titol: Cinema\ndia: 2026-12-17\nhora: 11:00\nlloc: casa\namb: Jordi, Xavi","b":"és la cita amb el dentista","label":"no"}
+{"a":"titol: Concert\ndia: 2026-12-14\nhora: 17:00\nlloc: el centre cívic\namb: Xavi","b":"és la cita amb el dentista","label":"no"}
+{"a":"tasca: regar les plantes\na_qui_li_toca: Clara\nper_a: 2026-12-21","b":"és la feina d'aspirar","label":"no"}
+{"a":"tasca: netejar la nevera\na_qui_li_toca: Clara\nper_a: 2026-12-27","b":"és la feina d'aspirar","label":"no"}
+{"a":"tasca: treure les escombraries\na_qui_li_toca: Oriol\nper_a: 2026-12-24","b":"és la feina d'aspirar","label":"no"}
+{"a":"tasca: fregar els plats\na_qui_li_toca: Clara\nper_a: 2026-12-27","b":"és la feina d'aspirar","label":"no"}
+{"a":"tasca: treure les escombraries\na_qui_li_toca: Anna\nper_a: 2026-12-19","b":"és la feina d'aspirar","label":"no"}
+{"a":"tasca: fregar els plats\na_qui_li_toca: Jordi\nper_a: 2026-12-21","b":"és la feina d'aspirar","label":"no"}
+{"a":"nom: Jersei de l'Aina\nresponsable: Marta\ncabdells: 12\nacabat: false\ndata_entrega: 2026-11-08","b":"és la manta de ganxet","label":"no"}
+{"a":"nom: Mitjons de Nadal\nresponsable: Roser\ncabdells: 3\nacabat: false\ndata_entrega: 2026-11-25","b":"és la manta de ganxet","label":"no"}
+{"a":"nom: Gorro per al Pau\nresponsable: Marta\ncabdells: 2\nacabat: true\ndata_entrega: 2026-09-28","b":"és la manta de ganxet","label":"no"}
+{"a":"nom: Guants de llana\nresponsable: Laia\ncabdells: 4\nacabat: false\ndata_entrega: 2026-10-23","b":"és la manta de ganxet","label":"no"}
+{"a":"plat: arròs al forn\ningredients: pa, ceba, carn\nminuts: 30","b":"és l'escalivada","label":"no"}
+{"a":"plat: canelons\ningredients: pasta, pa, tomàquet\nminuts: 20","b":"és l'escalivada","label":"no"}
+{"a":"plat: macarrons\ningredients: arròs, pa, carn\nminuts: 90","b":"és l'escalivada","label":"no"}
+{"a":"especie: Neó cardenal\naquari: Aquari gran\nquantitat: 12\ndata_entrada: 2027-05-20","b":"és l'espècie corydoras","label":"no"}
+{"a":"especie: Corydoras\naquari: Aquari gran\nquantitat: 6\ndata_entrada: 2027-05-25","b":"és l'espècie corydoras","label":"yes"}
+{"a":"especie: Betta\naquari: Aquari petit\nquantitat: 1\ndata_entrada: 2027-06-02","b":"és l'espècie corydoras","label":"no"}
+{"a":"especie: Guppy\naquari: Aquari petit\nquantitat: 8\ndata_entrada: 2027-06-06","b":"és l'espècie corydoras","label":"no"}
+{"a":"especie: Gamba cirera\naquari: Aquari de gambes\nquantitat: 20\ndata_entrada: 2027-06-09","b":"és l'espècie corydoras","label":"no"}
+{"a":"especie: Ancistrus\naquari: Aquari gran\nquantitat: 2\ndata_entrada: 2027-06-11","b":"és l'espècie corydoras","label":"no"}
+{"a":"especie: Caragol poma\naquari: Aquari de gambes\nquantitat: 3\ndata_entrada: 2027-06-13","b":"és l'espècie corydoras","label":"no"}
+{"a":"especie: Escalar\naquari: Aquari gran\nquantitat: 4\ndata_entrada: 2027-05-12","b":"és l'espècie corydoras","label":"no"}
+{"a":"llenya: Faig\nproveidor: Llenyes Casanovas\nquilos: 300\neuros: 96\ndata: 2026-12-03","b":"és llenya de faig","label":"yes"}
+{"a":"producte: tomàquets\nquantitat: 6\nqui_ho_porta: Marc","b":"és l'oli","label":"no"}
+{"a":"producte: torrons\nquantitat: 5\nqui_ho_porta: Berta","b":"és l'oli","label":"no"}
+{"a":"producte: arròs\nquantitat: 6\nqui_ho_porta: Clara","b":"és l'oli","label":"no"}
+{"a":"producte: iogurts\nquantitat: 6\nqui_ho_porta: Mireia","b":"és l'oli","label":"no"}
+{"a":"producte: pasta\nquantitat: 4\nqui_ho_porta: Mireia","b":"és l'oli","label":"no"}
+{"a":"producte: patates\nquantitat: 3\nqui_ho_porta: Mireia","b":"és l'oli","label":"no"}
+{"a":"producte: Formatge de cabra\nproductor: Cabrals\ncategoria: formatge\nquantitat: 8\npreu: 6.5\nentrega: 2026-12-11","b":"és mel","label":"no"}
+{"a":"producte: Pomes Gala\nproductor: Fruits Ponent\ncategoria: fruita\nquantitat: 20\npreu: 2.1\nentrega: 2026-12-18","b":"és mel","label":"no"}
+{"a":"producte: Mel de romaní\nproductor: Apicultura Gorina\ncategoria: mel\nquantitat: 9\npreu: 7.8\nentrega: 2026-12-18","b":"és mel","label":"yes"}
+{"a":"producte: Ous de pagès\nproductor: Granja Can Sala\ncategoria: ous\nquantitat: 12\npreu: 3.2\nentrega: 2026-12-04","b":"és mel","label":"no"}
+{"a":"producte: Llegums de Tolosa\nproductor: Mas Roig\ncategoria: llegums\nquantitat: 10\npreu: 2.9\nentrega: 2026-12-11","b":"és mel","label":"no"}
+{"a":"tasca: escombrar\nfeta_per: Arnau\ndata: 2026-12-18","b":"és regar les plantes","label":"no"}
+{"a":"tasca: treure les escombraries\nfeta_per: Pol\ndata: 2026-12-21","b":"és regar les plantes","label":"no"}
+{"a":"tasca: fregar els plats\nfeta_per: Laia\ndata: 2026-12-16","b":"és regar les plantes","label":"no"}
+{"a":"tasca: fregar els plats\nfeta_per: Pau\ndata: 2026-12-15","b":"és regar les plantes","label":"no"}
+{"a":"tasca: escombrar\nfeta_per: Anna\ndata: 2026-12-12","b":"és regar les plantes","label":"no"}
+{"a":"tasca: netejar el bany\nfeta_per: Clara\ndata: 2026-12-16","b":"és regar les plantes","label":"no"}
+{"a":"tasca: treure les escombraries\nfeta_per: Anna\ndata: 2026-12-12","b":"és regar les plantes","label":"no"}
+{"a":"tipus: Fanal apagat\ncarrer: carrer de Girona\ndata: 2026-10-06\ntestimonis: 0\nresolt: true","b":"és un avís de grafit pintat","label":"no"}
+{"a":"tipus: Soroll nocturn\ncarrer: plaça Major\ndata: 2026-10-08\ntestimonis: 4\nresolt: false","b":"és un avís de grafit pintat","label":"no"}
+{"a":"tipus: Porta forçada\ncarrer: carrer del Pi\ndata: 2026-10-13\ntestimonis: 2\nresolt: false","b":"és un avís de grafit pintat","label":"no"}
+{"a":"tipus: Bicicleta robada\ncarrer: carrer del Pi\ndata: 2026-10-04\ntestimonis: 1\nresolt: false","b":"és un avís de soroll","label":"no"}
+{"a":"tipus: Fanal apagat\ncarrer: carrer de Girona\ndata: 2026-10-06\ntestimonis: 0\nresolt: true","b":"és un avís de soroll","label":"no"}
+{"a":"tipus: Cotxe mal aparcat\ncarrer: carrer de Girona\ndata: 2026-10-10\ntestimonis: 0\nresolt: true","b":"és un avís de soroll","label":"no"}
+{"a":"tipus: Porta forçada\ncarrer: carrer del Pi\ndata: 2026-10-13\ntestimonis: 2\nresolt: false","b":"és un avís de soroll","label":"no"}
+{"a":"tipus: Contenidor ple\ncarrer: plaça Major\ndata: 2026-10-13\ntestimonis: 1\nresolt: true","b":"és un avís de soroll","label":"no"}
+{"a":"aquari: Aquari gran\ndata: 2027-06-01\ntasca: canvi d'aigua\nlitres_canviats: 40\nph: 7.2","b":"és un canvi d'aigua","label":"yes"}
+{"a":"aquari: Aquari gran\ndata: 2027-06-08\ntasca: canvi d'aigua\nlitres_canviats: 35\nph: 7.4","b":"és un canvi d'aigua","label":"yes"}
+{"a":"aquari: Aquari de gambes\ndata: 2027-06-10\ntasca: canvi d'aigua\nlitres_canviats: 5\nph: 6.8","b":"és un canvi d'aigua","label":"yes"}
+{"a":"aquari: Aquari petit\ndata: 2027-06-12\ntasca: canvi d'aigua\nlitres_canviats: 10\nph: 7.1","b":"és un canvi d'aigua","label":"yes"}
+{"a":"aquari: Aquari petit\ndata: 2027-06-14\ntasca: canvi d'aigua\nlitres_canviats: 12\nph: 7.2","b":"és un canvi d'aigua","label":"yes"}
+{"a":"aquari: Aquari gran\ndata: 2027-06-15\ntasca: neteja del filtre\nlitres_canviats: 0\nph: 7.3","b":"és un canvi d'aigua","label":"no"}
+{"a":"aquari: Aquari de gambes\ndata: 2027-06-15\ntasca: mesura de nitrats\nlitres_canviats: 0\nph: 6.9","b":"és un canvi d'aigua","label":"no"}
+{"a":"objecte: Espasa de fusta\nobra: Macbeth\nquantitat: 6\nubicacio: Magatzem A\nmaterials: fusta","b":"és un mocador de seda","label":"no"}
+{"a":"objecte: Cadira plegable\nobra: El Misantrop\nquantitat: 12\nubicacio: Magatzem B\nmaterials: metall, plàstic","b":"és un mocador de seda","label":"no"}
+{"a":"objecte: Llum de petroli\nobra: Els Fantasmes\nquantitat: 4\nubicacio: Magatzem A\nmaterials: vidre, metall","b":"és un mocador de seda","label":"no"}
+{"a":"objecte: Telèfon antic\nobra: El Misantrop\nquantitat: 1\nubicacio: Armari 2\nmaterials: baquelita","b":"és un mocador de seda","label":"no"}
+{"a":"objecte: Calavera de resina\nobra: Macbeth\nquantitat: 2\nubicacio: Armari 2\nmaterials: resina","b":"és un mocador de seda","label":"no"}
+{"a":"objecte: Maleta de cuir\nobra: Els Fantasmes\nquantitat: 3\nubicacio: Magatzem B\nmaterials: cuir, metall","b":"és un mocador de seda","label":"no"}
+{"a":"objecte: Copa de plàstic\nobra: Macbeth\nquantitat: 20\nubicacio: Magatzem A\nmaterials: plàstic","b":"és un mocador de seda","label":"no"}
+{"a":"peca: Capa de vellut\nobra: Macbeth\ntalla: L\nneta: true","b":"és un mocador de seda","label":"no"}
+{"a":"peca: Vestit de ballar\nobra: El Misantrop\ntalla: M\nneta: false","b":"és un mocador de seda","label":"no"}
+{"a":"peca: Davantal\nobra: El Misantrop\ntalla: M\nneta: true","b":"és un mocador de seda","label":"no"}
+{"a":"peca: Armadura de cartró\nobra: Macbeth\ntalla: L\nneta: false","b":"és un mocador de seda","label":"no"}
+{"a":"peca: Mocador de seda\nobra: El Misantrop\ntalla: única\nneta: true","b":"és un mocador de seda","label":"yes"}
+{"a":"concepte: Llum\neuros: 25.84\npagat_per: Berta\ndata: 2026-12-07\nentre: Arnau, jo, Berta, Clara","b":"és un pagament de farmàcia","label":"no"}
+{"a":"concepte: Internet\neuros: 80.14\npagat_per: Mireia\ndata: 2026-11-29\nentre: Mireia, Clara, jo, Berta","b":"és un pagament de farmàcia","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 39.08\npagat_per: Berta\ndata: 2026-12-10\nentre: Mireia, Berta, jo","b":"és un pagament de farmàcia","label":"yes"}
+{"a":"concepte: Gas\neuros: 109.33\npagat_per: Mireia\ndata: 2026-12-21\nentre: jo, Clara, Arnau","b":"és un pagament de farmàcia","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 106.38\npagat_per: Arnau\ndata: 2026-12-17\nentre: Clara, Mireia, jo, Arnau","b":"és un pagament de farmàcia","label":"yes"}
+{"a":"concepte: Internet\neuros: 48.68\npagat_per: Clara\ndata: 2026-12-07\nentre: Mireia, jo","b":"és un pagament de farmàcia","label":"no"}
+{"a":"concepte: Internet\neuros: 107.5\npagat_per: Clara\ndata: 2026-12-21\nentre: Mireia, Arnau, jo, Berta","b":"és un pagament de farmàcia","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 103.96\npagat_per: Mireia\ndata: 2026-12-17\nentre: Berta, jo, Mireia","b":"és un pagament de farmàcia","label":"yes"}
+{"a":"concepte: Sopar\neuros: 77.99\npagat_per: jo\ndata: 2026-12-01\nentre: Roger, jo, Marta, Mireia","b":"és un pagament de farmàcia","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 58.03\npagat_per: Roger\ndata: 2026-11-30\nentre: jo, Mireia","b":"és un pagament de farmàcia","label":"yes"}
+{"a":"concepte: Internet\neuros: 16.11\npagat_per: Mireia\ndata: 2026-12-01\nentre: Roger, Marta, Laia","b":"és un pagament de farmàcia","label":"no"}
+{"a":"concepte: Llum\neuros: 25.84\npagat_per: Berta\ndata: 2026-12-07\nentre: Arnau, jo, Berta, Clara","b":"és un pagament de la farmàcia","label":"no"}
+{"a":"concepte: Internet\neuros: 80.14\npagat_per: Mireia\ndata: 2026-11-29\nentre: Mireia, Clara, jo, Berta","b":"és un pagament de la farmàcia","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 39.08\npagat_per: Berta\ndata: 2026-12-10\nentre: Mireia, Berta, jo","b":"és un pagament de la farmàcia","label":"yes"}
+{"a":"concepte: Gas\neuros: 109.33\npagat_per: Mireia\ndata: 2026-12-21\nentre: jo, Clara, Arnau","b":"és un pagament de la farmàcia","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 106.38\npagat_per: Arnau\ndata: 2026-12-17\nentre: Clara, Mireia, jo, Arnau","b":"és un pagament de la farmàcia","label":"yes"}
+{"a":"concepte: Internet\neuros: 48.68\npagat_per: Clara\ndata: 2026-12-07\nentre: Mireia, jo","b":"és un pagament de la farmàcia","label":"no"}
+{"a":"concepte: Internet\neuros: 107.5\npagat_per: Clara\ndata: 2026-12-21\nentre: Mireia, Arnau, jo, Berta","b":"és un pagament de la farmàcia","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 103.96\npagat_per: Mireia\ndata: 2026-12-17\nentre: Berta, jo, Mireia","b":"és un pagament de la farmàcia","label":"yes"}
+{"a":"concepte: Sopar\neuros: 77.99\npagat_per: jo\ndata: 2026-12-01\nentre: Roger, jo, Marta, Mireia","b":"és un pagament de la farmàcia","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 58.03\npagat_per: Roger\ndata: 2026-11-30\nentre: jo, Mireia","b":"és un pagament de la farmàcia","label":"yes"}
+{"a":"concepte: Internet\neuros: 16.11\npagat_per: Mireia\ndata: 2026-12-01\nentre: Roger, Marta, Laia","b":"és un pagament de la farmàcia","label":"no"}
+{"a":"concepte: Llum\neuros: 25.84\npagat_per: Berta\ndata: 2026-12-07\nentre: Arnau, jo, Berta, Clara","b":"és un pagament del gas","label":"no"}
+{"a":"concepte: Internet\neuros: 80.14\npagat_per: Mireia\ndata: 2026-11-29\nentre: Mireia, Clara, jo, Berta","b":"és un pagament del gas","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 39.08\npagat_per: Berta\ndata: 2026-12-10\nentre: Mireia, Berta, jo","b":"és un pagament del gas","label":"no"}
+{"a":"concepte: Gas\neuros: 109.33\npagat_per: Mireia\ndata: 2026-12-21\nentre: jo, Clara, Arnau","b":"és un pagament del gas","label":"yes"}
+{"a":"concepte: Farmàcia\neuros: 106.38\npagat_per: Arnau\ndata: 2026-12-17\nentre: Clara, Mireia, jo, Arnau","b":"és un pagament del gas","label":"no"}
+{"a":"concepte: Internet\neuros: 48.68\npagat_per: Clara\ndata: 2026-12-07\nentre: Mireia, jo","b":"és un pagament del gas","label":"no"}
+{"a":"concepte: Internet\neuros: 107.5\npagat_per: Clara\ndata: 2026-12-21\nentre: Mireia, Arnau, jo, Berta","b":"és un pagament del gas","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 103.96\npagat_per: Mireia\ndata: 2026-12-17\nentre: Berta, jo, Mireia","b":"és un pagament del gas","label":"no"}
+{"a":"concepte: Sopar\neuros: 77.99\npagat_per: jo\ndata: 2026-12-01\nentre: Roger, jo, Marta, Mireia","b":"és un pagament del gas","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 58.03\npagat_per: Roger\ndata: 2026-11-30\nentre: jo, Mireia","b":"és un pagament del gas","label":"no"}
+{"a":"concepte: Internet\neuros: 16.11\npagat_per: Mireia\ndata: 2026-12-01\nentre: Roger, Marta, Laia","b":"és un pagament del gas","label":"no"}
+{"a":"concepte: Llum\neuros: 25.84\npagat_per: Berta\ndata: 2026-12-07\nentre: Arnau, jo, Berta, Clara","b":"és un pagament d'internet","label":"no"}
+{"a":"concepte: Internet\neuros: 80.14\npagat_per: Mireia\ndata: 2026-11-29\nentre: Mireia, Clara, jo, Berta","b":"és un pagament d'internet","label":"yes"}
+{"a":"concepte: Farmàcia\neuros: 39.08\npagat_per: Berta\ndata: 2026-12-10\nentre: Mireia, Berta, jo","b":"és un pagament d'internet","label":"no"}
+{"a":"concepte: Gas\neuros: 109.33\npagat_per: Mireia\ndata: 2026-12-21\nentre: jo, Clara, Arnau","b":"és un pagament d'internet","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 106.38\npagat_per: Arnau\ndata: 2026-12-17\nentre: Clara, Mireia, jo, Arnau","b":"és un pagament d'internet","label":"no"}
+{"a":"concepte: Internet\neuros: 48.68\npagat_per: Clara\ndata: 2026-12-07\nentre: Mireia, jo","b":"és un pagament d'internet","label":"yes"}
+{"a":"concepte: Internet\neuros: 107.5\npagat_per: Clara\ndata: 2026-12-21\nentre: Mireia, Arnau, jo, Berta","b":"és un pagament d'internet","label":"yes"}
+{"a":"concepte: Farmàcia\neuros: 103.96\npagat_per: Mireia\ndata: 2026-12-17\nentre: Berta, jo, Mireia","b":"és un pagament d'internet","label":"no"}
+{"a":"concepte: Sopar\neuros: 77.99\npagat_per: jo\ndata: 2026-12-01\nentre: Roger, jo, Marta, Mireia","b":"és un pagament d'internet","label":"no"}
+{"a":"concepte: Farmàcia\neuros: 58.03\npagat_per: Roger\ndata: 2026-11-30\nentre: jo, Mireia","b":"és un pagament d'internet","label":"no"}
+{"a":"concepte: Internet\neuros: 16.11\npagat_per: Mireia\ndata: 2026-12-01\nentre: Roger, Marta, Laia","b":"és un pagament d'internet","label":"yes"}
+{"a":"objecte: Paraigua negre\ntipus: paraigües\nlloc: bar\ndata: 2026-12-07\ntrobat_per: Maria\nretornat: false","b":"és un paraigua","label":"yes"}
+{"a":"objecte: Bufanda blava\ntipus: roba\nlloc: sala gran\ndata: 2026-11-25\ntrobat_per: Maria\nretornat: true","b":"és un paraigua","label":"no"}
+{"a":"objecte: Guants infantils\ntipus: roba\nlloc: pati\ndata: 2026-12-14\ntrobat_per: Anton\nretornat: true","b":"és un paraigua","label":"no"}
+{"a":"objecte: Ulleres de sol\ntipus: complements\nlloc: sala gran\ndata: 2027-01-03\ntrobat_per: Anton\nretornat: false","b":"és un paraigua","label":"no"}
+{"a":"titol: Concert\ndia: 2026-12-29\nhora: 10:30\nlloc: el centre cívic\namb: Arnau","b":"és un partit de bàsquet","label":"no"}
+{"a":"titol: Partit de bàsquet\ndia: 2026-12-18\nhora: 9:00\nlloc: Gràcia\namb: Pau, Clara","b":"és un partit de bàsquet","label":"yes"}
+{"a":"titol: Classe de ioga\ndia: 2026-12-24\nhora: 18:00\nlloc: Gràcia\namb: Clara, Arnau","b":"és un partit de bàsquet","label":"no"}
+{"a":"titol: Sopar amb l'Anna\ndia: 2026-12-23\nhora: 10:30\nlloc: Gràcia\namb: Arnau","b":"és un partit de bàsquet","label":"no"}
+{"a":"titol: Assaig de teatre\ndia: 2026-12-25\nhora: 12:30\nlloc: Gràcia\namb: Pau, Clara","b":"és un partit de bàsquet","label":"no"}
+{"a":"titol: Dentista\ndia: 2026-12-20\nhora: 19:00\nlloc: el centre cívic\namb: Clara, Pau","b":"és un partit de bàsquet","label":"no"}
+{"a":"titol: Cinema\ndia: 2026-12-19\nhora: 10:30\nlloc: Gràcia\namb: Pau","b":"és un partit de bàsquet","label":"no"}
+{"a":"titol: Reunió de veïns\ndia: 2026-12-15\nhora: 12:30\nlloc: l'escola\namb: Berta","b":"és un partit de bàsquet","label":"no"}
+{"a":"titol: Classe de ioga\ndia: 2026-12-18\nhora: 17:00\nlloc: casa\namb: Jordi, Berta","b":"és un partit de bàsquet","label":"no"}
+{"a":"titol: Cinema\ndia: 2026-12-17\nhora: 11:00\nlloc: casa\namb: Jordi, Xavi","b":"és un partit de bàsquet","label":"no"}
+{"a":"titol: Concert\ndia: 2026-12-14\nhora: 17:00\nlloc: el centre cívic\namb: Xavi","b":"és un partit de bàsquet","label":"no"}
+{"a":"rusc: Romaní\nproducte: àcid fòrmic\ndata_inici: 2027-05-20\ndurada_dies: 14","b":"és un tractament del rusc Ginesta","label":"no"}
+{"a":"rusc: Til·ler\nproducte: àcid fòrmic\ndata_inici: 2027-06-14\ndurada_dies: 14","b":"és un tractament del rusc Ginesta","label":"no"}
+{"a":"rusc: Bruc\nproducte: àcid oxàlic\ndata_inici: 2027-06-01\ndurada_dies: 7","b":"és un tractament del rusc Llorer","label":"no"}
+{"a":"rusc: Ginesta\nproducte: àcid oxàlic\ndata_inici: 2027-06-11\ndurada_dies: 7","b":"és un tractament del rusc Llorer","label":"no"}
+{"a":"rusc: Romaní\nproducte: àcid fòrmic\ndata_inici: 2027-05-20\ndurada_dies: 14","b":"és un tractament del rusc Llorer","label":"no"}
+{"a":"rusc: Estepa\nproducte: timol\ndata_inici: 2027-06-13\ndurada_dies: 21","b":"és un tractament del rusc Llorer","label":"no"}
+{"a":"titol: Concert\ndia: 2026-12-29\nhora: 10:30\nlloc: el centre cívic\namb: Arnau","b":"és una anada al cinema","label":"no"}
+{"a":"titol: Partit de bàsquet\ndia: 2026-12-18\nhora: 9:00\nlloc: Gràcia\namb: Pau, Clara","b":"és una anada al cinema","label":"no"}
+{"a":"titol: Classe de ioga\ndia: 2026-12-24\nhora: 18:00\nlloc: Gràcia\namb: Clara, Arnau","b":"és una anada al cinema","label":"no"}
+{"a":"titol: Sopar amb l'Anna\ndia: 2026-12-23\nhora: 10:30\nlloc: Gràcia\namb: Arnau","b":"és una anada al cinema","label":"no"}
+{"a":"titol: Assaig de teatre\ndia: 2026-12-25\nhora: 12:30\nlloc: Gràcia\namb: Pau, Clara","b":"és una anada al cinema","label":"no"}
+{"a":"titol: Dentista\ndia: 2026-12-20\nhora: 19:00\nlloc: el centre cívic\namb: Clara, Pau","b":"és una anada al cinema","label":"no"}
+{"a":"titol: Reunió de veïns\ndia: 2026-12-15\nhora: 12:30\nlloc: l'escola\namb: Berta","b":"és una anada al cinema","label":"no"}
+{"a":"titol: Classe de ioga\ndia: 2026-12-18\nhora: 17:00\nlloc: casa\namb: Jordi, Berta","b":"és una anada al cinema","label":"no"}
+{"a":"titol: Cinema\ndia: 2026-12-17\nhora: 11:00\nlloc: casa\namb: Jordi, Xavi","b":"és una anada al cinema","label":"no"}
+{"a":"titol: Concert\ndia: 2026-12-14\nhora: 17:00\nlloc: el centre cívic\namb: Xavi","b":"és una anada al cinema","label":"no"}
+{"a":"nom_classe: Vinyasa\nprofessor: Clara\ndata: 2026-10-12\nplaces_lliures: 3\nnivell: mitjà","b":"és una classe d'ashtanga","label":"no"}
+{"a":"nom_classe: Hatha suau\nprofessor: Roger\ndata: 2026-10-13\nplaces_lliures: 0\nnivell: principiant","b":"és una classe d'ashtanga","label":"no"}
+{"a":"nom_classe: Ashtanga\nprofessor: Ona\ndata: 2026-10-15\nplaces_lliures: 2\nnivell: avançat","b":"és una classe d'ashtanga","label":"yes"}
+{"a":"nom_classe: Hatha suau\nprofessor: Roger\ndata: 2026-10-17\nplaces_lliures: 6\nnivell: principiant","b":"és una classe d'ashtanga","label":"no"}
+{"a":"nom_classe: Vinyasa\nprofessor: Clara\ndata: 2026-10-20\nplaces_lliures: 4\nnivell: mitjà","b":"és una classe d'ashtanga","label":"no"}
+{"a":"nom_classe: Ashtanga\nprofessor: Ona\ndata: 2026-10-27\nplaces_lliures: 1\nnivell: avançat","b":"és una classe d'ashtanga","label":"yes"}
+{"a":"nom_classe: Ioga prenatal\nprofessor: Roger\ndata: 2026-11-03\nplaces_lliures: 8\nnivell: principiant","b":"és una classe d'ashtanga","label":"no"}
+{"a":"nom_classe: Vinyasa\nprofessor: Clara\ndata: 2026-10-12\nplaces_lliures: 3\nnivell: mitjà","b":"és una classe de hatha suau","label":"no"}
+{"a":"nom_classe: Hatha suau\nprofessor: Roger\ndata: 2026-10-13\nplaces_lliures: 0\nnivell: principiant","b":"és una classe de hatha suau","label":"yes"}
+{"a":"nom_classe: Ashtanga\nprofessor: Ona\ndata: 2026-10-15\nplaces_lliures: 2\nnivell: avançat","b":"és una classe de hatha suau","label":"no"}
+{"a":"nom_classe: Hatha suau\nprofessor: Roger\ndata: 2026-10-17\nplaces_lliures: 6\nnivell: principiant","b":"és una classe de hatha suau","label":"yes"}
+{"a":"nom_classe: Vinyasa\nprofessor: Clara\ndata: 2026-10-20\nplaces_lliures: 4\nnivell: mitjà","b":"és una classe de hatha suau","label":"no"}
+{"a":"nom_classe: Ashtanga\nprofessor: Ona\ndata: 2026-10-27\nplaces_lliures: 1\nnivell: avançat","b":"és una classe de hatha suau","label":"no"}
+{"a":"nom_classe: Vinyasa\nprofessor: Clara\ndata: 2026-10-12\nplaces_lliures: 3\nnivell: mitjà","b":"és una classe de ioga prenatal","label":"no"}
+{"a":"nom_classe: Hatha suau\nprofessor: Roger\ndata: 2026-10-13\nplaces_lliures: 0\nnivell: principiant","b":"és una classe de ioga prenatal","label":"no"}
+{"a":"nom_classe: Ashtanga\nprofessor: Ona\ndata: 2026-10-15\nplaces_lliures: 2\nnivell: avançat","b":"és una classe de ioga prenatal","label":"no"}
+{"a":"nom_classe: Hatha suau\nprofessor: Roger\ndata: 2026-10-17\nplaces_lliures: 6\nnivell: principiant","b":"és una classe de ioga prenatal","label":"no"}
+{"a":"nom_classe: Vinyasa\nprofessor: Clara\ndata: 2026-10-20\nplaces_lliures: 4\nnivell: mitjà","b":"és una classe de ioga prenatal","label":"no"}
+{"a":"nom_classe: Ashtanga\nprofessor: Ona\ndata: 2026-10-27\nplaces_lliures: 1\nnivell: avançat","b":"és una classe de ioga prenatal","label":"no"}
+{"a":"nom_classe: Ioga prenatal\nprofessor: Roger\ndata: 2026-11-03\nplaces_lliures: 8\nnivell: principiant","b":"és una classe de ioga prenatal","label":"yes"}
+{"a":"nom_classe: Vinyasa\nprofessor: Clara\ndata: 2026-10-12\nplaces_lliures: 3\nnivell: mitjà","b":"és una classe de yin","label":"no"}
+{"a":"nom_classe: Hatha suau\nprofessor: Roger\ndata: 2026-10-13\nplaces_lliures: 0\nnivell: principiant","b":"és una classe de yin","label":"no"}
+{"a":"nom_classe: Yin\nprofessor: Clara\ndata: 2026-10-14\nplaces_lliures: 5\nnivell: principiant","b":"és una classe de yin","label":"yes"}
+{"a":"nom_classe: Ashtanga\nprofessor: Ona\ndata: 2026-10-15\nplaces_lliures: 2\nnivell: avançat","b":"és una classe de yin","label":"no"}
+{"a":"nom_classe: Hatha suau\nprofessor: Roger\ndata: 2026-10-17\nplaces_lliures: 6\nnivell: principiant","b":"és una classe de yin","label":"no"}
+{"a":"nom_classe: Vinyasa\nprofessor: Clara\ndata: 2026-10-20\nplaces_lliures: 4\nnivell: mitjà","b":"és una classe de yin","label":"no"}
+{"a":"nom_classe: Yin\nprofessor: Ona\ndata: 2026-10-22\nplaces_lliures: 7\nnivell: principiant","b":"és una classe de yin","label":"yes"}
+{"a":"nom_classe: Ashtanga\nprofessor: Ona\ndata: 2026-10-27\nplaces_lliures: 1\nnivell: avançat","b":"és una classe de yin","label":"no"}
+{"a":"nom_classe: Ioga prenatal\nprofessor: Roger\ndata: 2026-11-03\nplaces_lliures: 8\nnivell: principiant","b":"és una classe de yin","label":"no"}
+{"a":"peca: Capa de vellut\nobra: Macbeth\ntalla: L\nneta: true","b":"és una gavardina","label":"no"}
+{"a":"peca: Corona daurada\nobra: Macbeth\ntalla: única\nneta: true","b":"és una gavardina","label":"no"}
+{"a":"peca: Gavardina\nobra: Els Fantasmes\ntalla: XL\nneta: false","b":"és una gavardina","label":"yes"}
+{"a":"peca: Armadura de cartró\nobra: Macbeth\ntalla: L\nneta: false","b":"és una gavardina","label":"no"}
+{"a":"peca: Mocador de seda\nobra: El Misantrop\ntalla: única\nneta: true","b":"és una gavardina","label":"no"}
+{"a":"eina: Serra de calar\npropietari: Jordi\ndisponible: false\ndies_max: 3","b":"és una hidronetejadora","label":"no"}
+{"a":"eina: Escala de tres trams\npropietari: Pere\ndisponible: false\ndies_max: 5","b":"és una hidronetejadora","label":"no"}
+{"a":"eina: Hidronetejadora\npropietari: Núria\ndisponible: false\ndies_max: 2","b":"és una hidronetejadora","label":"yes"}
+{"a":"eina: Carretó\npropietari: Joan\ndisponible: false\ndies_max: 7","b":"és una hidronetejadora","label":"no"}
+{"a":"eina: Podadora\npropietari: Anna\ndisponible: false\ndies_max: 4","b":"és una hidronetejadora","label":"no"}
+{"a":"eina: Soldador\npropietari: Pere\ndisponible: true\ndies_max: 4","b":"és una hidronetejadora","label":"no"}
+{"a":"titol: Locus iste\ncompositor: Anton Bruckner\nnombre_veus: 4\nja_sabem: true\ndurada_minuts: 3","b":"és una peça tradicional","label":"no"}
+{"a":"titol: El cant dels ocells\ncompositor: Tradicional\nnombre_veus: 3\nja_sabem: true\ndurada_minuts: 3","b":"és una peça tradicional","label":"yes"}
+{"a":"titol: Amazing Grace\ncompositor: Tradicional\nnombre_veus: 3\nja_sabem: true\ndurada_minuts: 4","b":"és una peça tradicional","label":"yes"}
+{"a":"titol: Hallelujah\ncompositor: Leonard Cohen\nnombre_veus: 3\nja_sabem: false\ndurada_minuts: 5","b":"és una peça tradicional","label":"no"}
+{"a":"rusc: Farigola\ndata: 2027-05-28\nkg_mel: 12.5\nreina_vista: true\nobservacio: molta activitat","b":"és una revisió del rusc Til·ler","label":"no"}
+{"a":"rusc: Romaní\ndata: 2027-06-03\nkg_mel: 8\nreina_vista: true\nobservacio: cria sana","b":"és una revisió del rusc Til·ler","label":"no"}
+{"a":"rusc: Ginesta\ndata: 2027-06-10\nkg_mel: 6.4\nreina_vista: true\nobservacio: risc d'eixam","b":"és una revisió del rusc Til·ler","label":"no"}
+{"a":"rusc: Estepa\ndata: 2027-06-12\nkg_mel: 9.8\nreina_vista: true\nobservacio: bona posta","b":"és una revisió del rusc Til·ler","label":"no"}
+{"a":"rusc: Romaní\ndata: 2027-06-13\nkg_mel: 8.9\nreina_vista: true\nobservacio: cria sana","b":"és una revisió del rusc Til·ler","label":"no"}
+{"a":"rusc: Farigola\ndata: 2027-06-15\nkg_mel: 13.7\nreina_vista: true\nobservacio: caixes plenes","b":"és una revisió del rusc Til·ler","label":"no"}
+{"a":"rusc: Bruc\ndata: 2027-06-15\nkg_mel: 16\nreina_vista: true\nobservacio: reina vista","b":"és una revisió del rusc Til·ler","label":"no"}
+{"a":"data: 2027-09-01\nruta: Montseny\nkm: 68\nva_ploure: false","b":"és una sortida per la ruta del Montseny","label":"yes"}
+{"a":"data: 2027-09-03\nruta: Riu Ter\nkm: 24.8\nva_ploure: true","b":"és una sortida per la ruta del Montseny","label":"no"}
+{"a":"persona: Àvia Carme\nespecialitat: cardiologia\ndata: 2027-02-22\ncentre: CAP Gràcia","b":"és una visita per als ulls (oftalmologia)","label":"no"}
+{"a":"persona: Pau\nespecialitat: dentista\ndata: 2027-02-19\ncentre: Clínica Sant Martí","b":"és una visita per als ulls (oftalmologia)","label":"no"}
+{"a":"persona: Lia\nespecialitat: pediatria\ndata: 2027-02-25\ncentre: CAP Gràcia","b":"és una visita per als ulls (oftalmologia)","label":"no"}
+{"a":"persona: Pau\nespecialitat: oftalmologia\ndata: 2027-03-04\ncentre: Hospital Clínic","b":"és una visita per als ulls (oftalmologia)","label":"yes"}
+{"a":"persona: Mare\nespecialitat: ginecologia\ndata: 2027-02-17\ncentre: CAP Sants","b":"és una visita per als ulls (oftalmologia)","label":"no"}
+{"a":"persona: Lia\nespecialitat: vacuna\ndata: 2027-03-09\ncentre: CAP Gràcia","b":"és una visita per als ulls (oftalmologia)","label":"no"}
+{"a":"persona: Avi Joan\nespecialitat: traumatologia\ndata: 2027-02-18\ncentre: Hospital del Mar","b":"és una visita per als ulls (oftalmologia)","label":"no"}
+{"a":"persona: Mare\nespecialitat: anàlisi de sang\ndata: 2027-02-26\ncentre: CAP Sants","b":"és una visita per als ulls (oftalmologia)","label":"no"}
+{"a":"data: 2027-08-24\nfarina: sègol\nhidratacio_percent: 70\nhores_nevera: 12\nnota: 5","b":"la farina és de sègol o en conté","label":"yes"}
+{"a":"data: 2027-09-06\nfarina: sègol\nhidratacio_percent: 72\nhores_nevera: 20\nnota: 5","b":"la farina és de sègol o en conté","label":"yes"}
+{"a":"data: 2027-08-14\nfarina: blat de força\nhidratacio_percent: 75\nhores_nevera: 14\nnota: 4","b":"la farina és espelta integral","label":"no"}
+{"a":"data: 2027-08-19\nfarina: espelta integral\nhidratacio_percent: 80\nhores_nevera: 16\nnota: 3","b":"la farina és espelta integral","label":"yes"}
+{"a":"data: 2027-08-28\nfarina: blat de força\nhidratacio_percent: 78\nhores_nevera: 18\nnota: 4","b":"la farina és espelta integral","label":"no"}
+{"a":"data: 2027-09-04\nfarina: espelta integral\nhidratacio_percent: 76\nhores_nevera: 13\nnota: 4","b":"la farina és espelta integral","label":"yes"}
+{"a":"data: 2027-09-07\nfarina: blat de força\nhidratacio_percent: 75\nhores_nevera: 16\nnota: 3","b":"la farina és espelta integral","label":"no"}
+{"a":"tasca: aspirar\na_qui_li_toca: Clara\nper_a: 2026-12-25","b":"la feina és regar les plantes","label":"no"}
+{"a":"tasca: netejar la nevera\na_qui_li_toca: Clara\nper_a: 2026-12-27","b":"la feina és regar les plantes","label":"no"}
+{"a":"tasca: posar rentadores\na_qui_li_toca: Oriol\nper_a: 2026-12-26","b":"la feina és regar les plantes","label":"no"}
+{"a":"tasca: treure les escombraries\na_qui_li_toca: Oriol\nper_a: 2026-12-24","b":"la feina és regar les plantes","label":"no"}
+{"a":"tasca: fregar els plats\na_qui_li_toca: Clara\nper_a: 2026-12-27","b":"la feina és regar les plantes","label":"no"}
+{"a":"tasca: escombrar\na_qui_li_toca: Xavi\nper_a: 2026-12-23","b":"la feina és regar les plantes","label":"no"}
+{"a":"tasca: escombrar\na_qui_li_toca: Anna\nper_a: 2026-12-24","b":"la feina és regar les plantes","label":"no"}
+{"a":"tasca: treure les escombraries\na_qui_li_toca: Anna\nper_a: 2026-12-19","b":"la feina és regar les plantes","label":"no"}
+{"a":"tasca: aspirar\na_qui_li_toca: Anna\nper_a: 2026-12-23","b":"la feina és regar les plantes","label":"no"}
+{"a":"tasca: fregar els plats\na_qui_li_toca: Jordi\nper_a: 2026-12-21","b":"la feina és regar les plantes","label":"no"}
+{"a":"tasca: regar les plantes\nfeta_per: Laia\ndata: 2026-12-20","b":"la feina és treure les escombraries","label":"no"}
+{"a":"tasca: treure les escombraries\nfeta_per: Pol\ndata: 2026-12-21","b":"la feina és treure les escombraries","label":"yes"}
+{"a":"tasca: fregar els plats\nfeta_per: Laia\ndata: 2026-12-16","b":"la feina és treure les escombraries","label":"no"}
+{"a":"tasca: fregar els plats\nfeta_per: Pau\ndata: 2026-12-15","b":"la feina és treure les escombraries","label":"no"}
+{"a":"tasca: regar les plantes\nfeta_per: Roger\ndata: 2026-12-12","b":"la feina és treure les escombraries","label":"no"}
+{"a":"tasca: netejar el bany\nfeta_per: Clara\ndata: 2026-12-16","b":"la feina és treure les escombraries","label":"no"}
+{"a":"tasca: treure les escombraries\nfeta_per: Anna\ndata: 2026-12-12","b":"la feina és treure les escombraries","label":"yes"}
+{"a":"color: Blau mari\nmarca: Drops\ngrams: 500\npreu_euros: 12.5","b":"la marca de la llana és Drops","label":"yes"}
+{"a":"color: Groc mostassa\nmarca: Katia\ngrams: 300\npreu_euros: 9.9","b":"la marca de la llana és Drops","label":"no"}
+{"a":"color: Verd pi\nmarca: Drops\ngrams: 250\npreu_euros: 7.25","b":"la marca de la llana és Drops","label":"yes"}
+{"a":"color: Gris perla\nmarca: Rowan\ngrams: 400\npreu_euros: 14","b":"la marca de la llana és Drops","label":"no"}
+{"a":"color: Vermell cirera\nmarca: Katia\ngrams: 200\npreu_euros: 6.8","b":"la marca de la llana és Drops","label":"no"}
+{"a":"color: Crema\nmarca: Rowan\ngrams: 600\npreu_euros: 18.5","b":"la marca de la llana és Drops","label":"no"}
+{"a":"color: Blau mari\nmarca: Drops\ngrams: 500\npreu_euros: 12.5","b":"la marca de la llana és Rowan","label":"no"}
+{"a":"color: Groc mostassa\nmarca: Katia\ngrams: 300\npreu_euros: 9.9","b":"la marca de la llana és Rowan","label":"no"}
+{"a":"color: Verd pi\nmarca: Drops\ngrams: 250\npreu_euros: 7.25","b":"la marca de la llana és Rowan","label":"no"}
+{"a":"color: Gris perla\nmarca: Rowan\ngrams: 400\npreu_euros: 14","b":"la marca de la llana és Rowan","label":"yes"}
+{"a":"color: Vermell cirera\nmarca: Katia\ngrams: 200\npreu_euros: 6.8","b":"la marca de la llana és Rowan","label":"no"}
+{"a":"color: Crema\nmarca: Rowan\ngrams: 600\npreu_euros: 18.5","b":"la marca de la llana és Rowan","label":"yes"}
+{"a":"nom: pesseta de 1975\nany: 1975\nvalor_estimat: 4.5\nestat: bo\ndata_adquisicio: 2027-02-10","b":"la moneda és un duro de plata","label":"no"}
+{"a":"nom: duro de plata\nany: 1957\nvalor_estimat: 35\nestat: regular\ndata_adquisicio: 2027-02-18","b":"la moneda és un duro de plata","label":"yes"}
+{"a":"nom: dracma grec\nany: 1973\nvalor_estimat: 2\nestat: bo\ndata_adquisicio: 2027-02-25","b":"la moneda és un duro de plata","label":"no"}
+{"a":"nom: franc francès\nany: 1960\nvalor_estimat: 3.5\nestat: excel·lent\ndata_adquisicio: 2027-03-01","b":"la moneda és un duro de plata","label":"no"}
+{"a":"nom: mark alemany\nany: 1982\nvalor_estimat: 1.8\nestat: bo\ndata_adquisicio: 2027-03-02","b":"la moneda és un duro de plata","label":"no"}
+{"a":"nom: lira italiana\nany: 1969\nvalor_estimat: 2.2\nestat: regular\ndata_adquisicio: 2027-03-03","b":"la moneda és un duro de plata","label":"no"}
+{"a":"nom: escut portuguès\nany: 1971\nvalor_estimat: 1.5\nestat: bo\ndata_adquisicio: 2027-01-30","b":"la moneda és un duro de plata","label":"no"}
+{"a":"nom: rupia índia\nany: 1947\nvalor_estimat: 12\nestat: excel·lent\ndata_adquisicio: 2027-02-05","b":"la moneda és un duro de plata","label":"no"}
+{"a":"nom: cèntim d'euro\nany: 2002\nvalor_estimat: 0.5\nestat: excel·lent\ndata_adquisicio: 2027-03-04","b":"la moneda és un duro de plata","label":"no"}
+{"a":"titol: Virolai\ncompositor: Josep Rodoreda\nnombre_veus: 4\nja_sabem: true\ndurada_minuts: 4","b":"la peça és el Hallelujah","label":"no"}
+{"a":"titol: El cant dels ocells\ncompositor: Tradicional\nnombre_veus: 3\nja_sabem: true\ndurada_minuts: 3","b":"la peça és el Hallelujah","label":"no"}
+{"a":"titol: Ave Maria\ncompositor: Tomás Luis de Victoria\nnombre_veus: 4\nja_sabem: false\ndurada_minuts: 4","b":"la peça és el Hallelujah","label":"no"}
+{"a":"titol: Amazing Grace\ncompositor: Tradicional\nnombre_veus: 3\nja_sabem: true\ndurada_minuts: 4","b":"la peça és el Hallelujah","label":"no"}
+{"a":"titol: L'emigrant\ncompositor: Amadeu Vives\nnombre_veus: 4\nja_sabem: false\ndurada_minuts: 6","b":"la peça és el Hallelujah","label":"no"}
+{"a":"titol: Ubi caritas\ncompositor: Maurice Duruflé\nnombre_veus: 4\nja_sabem: false\ndurada_minuts: 3","b":"la peça és el Hallelujah","label":"no"}
+{"a":"titol: Locus iste\ncompositor: Anton Bruckner\nnombre_veus: 4\nja_sabem: true\ndurada_minuts: 3","b":"la peça és el Locus iste","label":"yes"}
+{"a":"titol: Virolai\ncompositor: Josep Rodoreda\nnombre_veus: 4\nja_sabem: true\ndurada_minuts: 4","b":"la peça és el Locus iste","label":"no"}
+{"a":"titol: El cant dels ocells\ncompositor: Tradicional\nnombre_veus: 3\nja_sabem: true\ndurada_minuts: 3","b":"la peça és el Locus iste","label":"no"}
+{"a":"titol: Ave Maria\ncompositor: Tomás Luis de Victoria\nnombre_veus: 4\nja_sabem: false\ndurada_minuts: 4","b":"la peça és el Locus iste","label":"no"}
+{"a":"titol: Amazing Grace\ncompositor: Tradicional\nnombre_veus: 3\nja_sabem: true\ndurada_minuts: 4","b":"la peça és el Locus iste","label":"no"}
+{"a":"titol: Hallelujah\ncompositor: Leonard Cohen\nnombre_veus: 3\nja_sabem: false\ndurada_minuts: 5","b":"la peça és el Locus iste","label":"no"}
+{"a":"titol: L'emigrant\ncompositor: Amadeu Vives\nnombre_veus: 4\nja_sabem: false\ndurada_minuts: 6","b":"la peça és el Locus iste","label":"no"}
+{"a":"titol: Ubi caritas\ncompositor: Maurice Duruflé\nnombre_veus: 4\nja_sabem: false\ndurada_minuts: 3","b":"la peça és el Locus iste","label":"no"}
+{"a":"peca: Bols de gres\ntemperatura: 1240\ndata: 2026-10-14\nceramista: Joana\nesmaltada: true","b":"la peça és la gerra blanca","label":"no"}
+{"a":"peca: Plat gran\ntemperatura: 1000\ndata: 2026-10-02\nceramista: Pere\nesmaltada: false","b":"la peça és la gerra blanca","label":"no"}
+{"a":"peca: Gerra blanca\ntemperatura: 1260\ndata: 2026-10-19\nceramista: Joana\nesmaltada: true","b":"la peça és la gerra blanca","label":"yes"}
+{"a":"peca: Test de farigola\ntemperatura: 1050\ndata: 2026-10-07\nceramista: Pere\nesmaltada: false","b":"la peça és la gerra blanca","label":"no"}
+{"a":"peca: Olles de fang\ntemperatura: 1100\ndata: 2026-10-20\nceramista: Enric\nesmaltada: true","b":"la peça és la gerra blanca","label":"no"}
+{"a":"peca: Rajoles de la cuina\ntemperatura: 1220\ndata: 2026-09-18\nceramista: Marga\nesmaltada: true","b":"la peça és la gerra blanca","label":"no"}
+{"a":"peca: Fruiter\ntemperatura: 1180\ndata: 2026-10-16\nceramista: Marga\nesmaltada: true","b":"la peça és la gerra blanca","label":"no"}
+{"a":"client: Marta Puig\npeca: abric\narranjament: canviar la cremallera\npreu: 22\ndata_entrega: 2027-03-02\nurgent: false","b":"la peça és un abric","label":"yes"}
+{"a":"client: Jordi Vila\npeca: pantalons\narranjament: baixar la llargada\npreu: 8\ndata_entrega: 2027-03-05\nurgent: true","b":"la peça és un abric","label":"no"}
+{"a":"client: Núria Soler\npeca: vestit\narranjament: estrenyer la cintura\npreu: 15\ndata_entrega: 2027-03-06\nurgent: false","b":"la peça és un abric","label":"no"}
+{"a":"client: Pau Ferrer\npeca: jaqueta\narranjament: posar un forro nou\npreu: 35\ndata_entrega: 2027-03-10\nurgent: false","b":"la peça és un abric","label":"no"}
+{"a":"client: Laia Roca\npeca: faldilla\narranjament: cosir la vora\npreu: 6\ndata_entrega: 2027-03-04\nurgent: true","b":"la peça és un abric","label":"no"}
+{"a":"client: Joan Mas\npeca: camisa\narranjament: canviar els botons\npreu: 9\ndata_entrega: 2027-03-12\nurgent: false","b":"la peça és un abric","label":"no"}
+{"a":"client: Clara Bosch\npeca: texans\narranjament: posar una genollera\npreu: 12\ndata_entrega: 2027-03-18\nurgent: false","b":"la peça és un abric","label":"no"}
+{"a":"client: Roger Serra\npeca: jersei\narranjament: arreglar un forat\npreu: 10\ndata_entrega: 2027-03-08\nurgent: true","b":"la peça és un abric","label":"no"}
+{"a":"client: Irene Camps\npeca: cortina\narranjament: escurçar la llargada\npreu: 20\ndata_entrega: 2027-03-25\nurgent: false","b":"la peça és un abric","label":"no"}
+{"a":"client: Marta Puig\npeca: abric\narranjament: canviar la cremallera\npreu: 22\ndata_entrega: 2027-03-02\nurgent: false","b":"la peça és un vestit","label":"no"}
+{"a":"client: Jordi Vila\npeca: pantalons\narranjament: baixar la llargada\npreu: 8\ndata_entrega: 2027-03-05\nurgent: true","b":"la peça és un vestit","label":"no"}
+{"a":"client: Núria Soler\npeca: vestit\narranjament: estrenyer la cintura\npreu: 15\ndata_entrega: 2027-03-06\nurgent: false","b":"la peça és un vestit","label":"yes"}
+{"a":"client: Pau Ferrer\npeca: jaqueta\narranjament: posar un forro nou\npreu: 35\ndata_entrega: 2027-03-10\nurgent: false","b":"la peça és un vestit","label":"no"}
+{"a":"client: Laia Roca\npeca: faldilla\narranjament: cosir la vora\npreu: 6\ndata_entrega: 2027-03-04\nurgent: true","b":"la peça és un vestit","label":"no"}
+{"a":"client: Joan Mas\npeca: camisa\narranjament: canviar els botons\npreu: 9\ndata_entrega: 2027-03-12\nurgent: false","b":"la peça és un vestit","label":"no"}
+{"a":"client: Clara Bosch\npeca: texans\narranjament: posar una genollera\npreu: 12\ndata_entrega: 2027-03-18\nurgent: false","b":"la peça és un vestit","label":"no"}
+{"a":"client: Roger Serra\npeca: jersei\narranjament: arreglar un forat\npreu: 10\ndata_entrega: 2027-03-08\nurgent: true","b":"la peça és un vestit","label":"no"}
+{"a":"client: Irene Camps\npeca: cortina\narranjament: escurçar la llargada\npreu: 20\ndata_entrega: 2027-03-25\nurgent: false","b":"la peça és un vestit","label":"no"}
+{"a":"peca: cadena\nultima_revisio: 2027-08-10\nkm_des_de_canvi: 1850\ncal_canviar: true","b":"la peça són els llums de la bici","label":"no"}
+{"a":"peca: pastilles de fre darrere\nultima_revisio: 2027-08-25\nkm_des_de_canvi: 750\ncal_canviar: false","b":"la peça són els llums de la bici","label":"no"}
+{"a":"peca: cobertes\nultima_revisio: 2027-07-30\nkm_des_de_canvi: 2300\ncal_canviar: true","b":"la peça són els llums de la bici","label":"no"}
+{"a":"peca: cables del canvi\nultima_revisio: 2027-09-02\nkm_des_de_canvi: 150\ncal_canviar: false","b":"la peça són els llums de la bici","label":"no"}
+{"a":"peca: pinyó\nultima_revisio: 2027-08-10\nkm_des_de_canvi: 1900\ncal_canviar: true","b":"la peça són els llums de la bici","label":"no"}
+{"a":"peca: pressió dels pneumàtics\nultima_revisio: 2027-09-07\nkm_des_de_canvi: 0\ncal_canviar: false","b":"la peça són els llums de la bici","label":"no"}
+{"a":"persona: Marta\ndata: 2027-04-14\nimport_euros: 20\npunt_recarrega: Estació de Sants","b":"la recàrrega s'ha fet des de l'app","label":"no"}
+{"a":"persona: Pau\ndata: 2027-04-28\nimport_euros: 10\npunt_recarrega: Màquina del bus","b":"la recàrrega s'ha fet des de l'app","label":"no"}
+{"a":"persona: Pau\ndata: 2027-05-10\nimport_euros: 15\npunt_recarrega: App","b":"la recàrrega s'ha fet des de l'app","label":"yes"}
+{"a":"persona: Pau\ndata: 2027-05-12\nimport_euros: 12.5\npunt_recarrega: Estació de Sants","b":"la recàrrega s'ha fet des de l'app","label":"no"}
+{"a":"persona: Marta\ndata: 2027-05-17\nimport_euros: 10\npunt_recarrega: App","b":"la recàrrega s'ha fet des de l'app","label":"yes"}
+{"a":"persona: Marta\ndata: 2027-05-21\nimport_euros: 5\npunt_recarrega: Màquina del bus","b":"la recàrrega s'ha fet des de l'app","label":"no"}
+{"a":"nom: pa amb tomàquet\nautor: Montse\ntemps_minuts: 5\ningredients: pa, tomàquet, oli","b":"la recepta és l'escalivada","label":"no"}
+{"a":"nom: crema catalana\nautor: Teresa\ntemps_minuts: 45\ningredients: llet, ous, sucre, canyella","b":"la recepta és l'escalivada","label":"no"}
+{"a":"nom: escalivada\nautor: Ramon\ntemps_minuts: 90\ningredients: albergínia, pebrot, ceba","b":"la recepta és l'escalivada","label":"yes"}
+{"a":"nom: panellets\nautor: Cinta\ntemps_minuts: 120\ningredients: ametlla, sucre, ou, pinyons","b":"la recepta és l'escalivada","label":"no"}
+{"a":"nom: allioli\nautor: Josep\ntemps_minuts: 15\ningredients: all, oli","b":"la recepta és l'escalivada","label":"no"}
+{"a":"nom: pa amb tomàquet\nautor: Montse\ntemps_minuts: 5\ningredients: pa, tomàquet, oli","b":"la recepta porta albergínia com a ingredient","label":"no"}
+{"a":"nom: crema catalana\nautor: Teresa\ntemps_minuts: 45\ningredients: llet, ous, sucre, canyella","b":"la recepta porta albergínia com a ingredient","label":"no"}
+{"a":"nom: coca de recapte\nautor: Laura\ntemps_minuts: 60\ningredients: farina, escalivada, anxoves","b":"la recepta porta albergínia com a ingredient","label":"no"}
+{"a":"nom: escalivada\nautor: Ramon\ntemps_minuts: 90\ningredients: albergínia, pebrot, ceba","b":"la recepta porta albergínia com a ingredient","label":"yes"}
+{"a":"nom: panellets\nautor: Cinta\ntemps_minuts: 120\ningredients: ametlla, sucre, ou, pinyons","b":"la recepta porta albergínia com a ingredient","label":"no"}
+{"a":"nom: samfaina\nautor: Eduard\ntemps_minuts: 50\ningredients: albergínia, carbassó, pebrot, tomàquet","b":"la recepta porta albergínia com a ingredient","label":"yes"}
+{"a":"nom: allioli\nautor: Josep\ntemps_minuts: 15\ningredients: all, oli","b":"la recepta porta albergínia com a ingredient","label":"no"}
+{"a":"lloc: Cardona\ndata: 2027-05-02\npreu_euros: 15\napuntats: 18\ncal_tenda: false","b":"la sortida és a Cardona","label":"yes"}
+{"a":"lloc: Sant Llorenç del Munt\ndata: 2027-05-16\npreu_euros: 8\napuntats: 31\ncal_tenda: false","b":"la sortida és a Cardona","label":"no"}
+{"a":"lloc: Prades\ndata: 2027-05-22\npreu_euros: 25\napuntats: 20\ncal_tenda: true","b":"la sortida és a Cardona","label":"no"}
+{"a":"lloc: Cap de Creus\ndata: 2027-05-29\npreu_euros: 30\napuntats: 16\ncal_tenda: true","b":"la sortida és a Cardona","label":"no"}
+{"a":"lloc: Delta de l'Ebre\ndata: 2027-06-12\npreu_euros: 22\napuntats: 14\ncal_tenda: true","b":"la sortida és a Cardona","label":"no"}
+{"a":"lloc: Els Ports\ndata: 2027-06-19\npreu_euros: 18\napuntats: 12\ncal_tenda: false","b":"la sortida és a Cardona","label":"no"}
+{"a":"lloc: Cardona\ndata: 2027-05-02\npreu_euros: 15\napuntats: 18\ncal_tenda: false","b":"la sortida és a Prades","label":"no"}
+{"a":"lloc: Berga\ndata: 2027-05-09\npreu_euros: 10\napuntats: 27\ncal_tenda: false","b":"la sortida és a Prades","label":"no"}
+{"a":"lloc: Sant Llorenç del Munt\ndata: 2027-05-16\npreu_euros: 8\napuntats: 31\ncal_tenda: false","b":"la sortida és a Prades","label":"no"}
+{"a":"lloc: Prades\ndata: 2027-05-22\npreu_euros: 25\napuntats: 20\ncal_tenda: true","b":"la sortida és a Prades","label":"yes"}
+{"a":"lloc: Cap de Creus\ndata: 2027-05-29\npreu_euros: 30\napuntats: 16\ncal_tenda: true","b":"la sortida és a Prades","label":"no"}
+{"a":"lloc: Els Ports\ndata: 2027-06-19\npreu_euros: 18\napuntats: 12\ncal_tenda: false","b":"la sortida és a Prades","label":"no"}
+{"a":"nom: Rossa del Pirineu\nestil: Pale ale\ndata_embotellat: 2027-04-15\nlitres: 20\ngraus_alcohol: 5.2\nllesta: true","b":"la tanda és la Mel i romer","label":"no"}
+{"a":"nom: Negra de Nadal\nestil: Stout\ndata_embotellat: 2027-04-20\nlitres: 15\ngraus_alcohol: 6.8\nllesta: true","b":"la tanda és la Mel i romer","label":"no"}
+{"a":"nom: Blat d'estiu\nestil: Weissbier\ndata_embotellat: 2027-05-05\nlitres: 25\ngraus_alcohol: 4.9\nllesta: true","b":"la tanda és la Mel i romer","label":"no"}
+{"a":"nom: Ipa del Garraf\nestil: IPA\ndata_embotellat: 2027-05-12\nlitres: 20\ngraus_alcohol: 6.5\nllesta: false","b":"la tanda és la Mel i romer","label":"no"}
+{"a":"nom: Mel i romer\nestil: Hidromel\ndata_embotellat: 2027-05-14\nlitres: 10\ngraus_alcohol: 11\nllesta: false","b":"la tanda és la Mel i romer","label":"yes"}
+{"a":"nom: Saison de poble\nestil: Saison\ndata_embotellat: 2027-05-18\nlitres: 18\ngraus_alcohol: 5.8\nllesta: false","b":"la tanda és la Mel i romer","label":"no"}
+{"a":"nom: Porter del Raval\nestil: Porter\ndata_embotellat: 2027-05-25\nlitres: 20\ngraus_alcohol: 5.5\nllesta: false","b":"la tanda és la Mel i romer","label":"no"}
+{"a":"nom: Lager lleugera\nestil: Lager\ndata_embotellat: 2027-06-02\nlitres: 30\ngraus_alcohol: 4.2\nllesta: false","b":"la tanda és la Mel i romer","label":"no"}
+{"a":"nom: Trapense\nestil: Dubbel\ndata_embotellat: 2027-06-08\nlitres: 12\ngraus_alcohol: 7.4\nllesta: false","b":"la tanda és la Mel i romer","label":"no"}
+{"a":"nom: Rossa del Pirineu\nestil: Pale ale\ndata_embotellat: 2027-04-15\nlitres: 20\ngraus_alcohol: 5.2\nllesta: true","b":"la tanda és la Trapense","label":"no"}
+{"a":"nom: Negra de Nadal\nestil: Stout\ndata_embotellat: 2027-04-20\nlitres: 15\ngraus_alcohol: 6.8\nllesta: true","b":"la tanda és la Trapense","label":"no"}
+{"a":"nom: Blat d'estiu\nestil: Weissbier\ndata_embotellat: 2027-05-05\nlitres: 25\ngraus_alcohol: 4.9\nllesta: true","b":"la tanda és la Trapense","label":"no"}
+{"a":"nom: Ipa del Garraf\nestil: IPA\ndata_embotellat: 2027-05-12\nlitres: 20\ngraus_alcohol: 6.5\nllesta: false","b":"la tanda és la Trapense","label":"no"}
+{"a":"nom: Mel i romer\nestil: Hidromel\ndata_embotellat: 2027-05-14\nlitres: 10\ngraus_alcohol: 11\nllesta: false","b":"la tanda és la Trapense","label":"no"}
+{"a":"nom: Saison de poble\nestil: Saison\ndata_embotellat: 2027-05-18\nlitres: 18\ngraus_alcohol: 5.8\nllesta: false","b":"la tanda és la Trapense","label":"no"}
+{"a":"nom: Porter del Raval\nestil: Porter\ndata_embotellat: 2027-05-25\nlitres: 20\ngraus_alcohol: 5.5\nllesta: false","b":"la tanda és la Trapense","label":"no"}
+{"a":"nom: Lager lleugera\nestil: Lager\ndata_embotellat: 2027-06-02\nlitres: 30\ngraus_alcohol: 4.2\nllesta: false","b":"la tanda és la Trapense","label":"no"}
+{"a":"nom: Trapense\nestil: Dubbel\ndata_embotellat: 2027-06-08\nlitres: 12\ngraus_alcohol: 7.4\nllesta: false","b":"la tanda és la Trapense","label":"yes"}
+{"a":"data: 2027-08-20\nfill: Júlia\ntasca: Regar les plantes\neuros: 1\npagada: true","b":"la tasca és rentar el cotxe","label":"no"}
+{"a":"data: 2027-08-25\nfill: Arnau\ntasca: Treure les escombraries\neuros: 1.5\npagada: true","b":"la tasca és rentar el cotxe","label":"no"}
+{"a":"data: 2027-08-28\nfill: Júlia\ntasca: Parar la taula\neuros: 1\npagada: true","b":"la tasca és rentar el cotxe","label":"no"}
+{"a":"data: 2027-09-01\nfill: Arnau\ntasca: Passejar el gos\neuros: 3\npagada: true","b":"la tasca és rentar el cotxe","label":"no"}
+{"a":"data: 2027-09-02\nfill: Júlia\ntasca: Rentar els plats\neuros: 2\npagada: true","b":"la tasca és rentar el cotxe","label":"no"}
+{"a":"data: 2027-09-04\nfill: Arnau\ntasca: Endreçar l'habitació\neuros: 2.5\npagada: false","b":"la tasca és rentar el cotxe","label":"no"}
+{"a":"data: 2027-09-05\nfill: Júlia\ntasca: Passejar el gos\neuros: 3\npagada: false","b":"la tasca és rentar el cotxe","label":"no"}
+{"a":"data: 2027-09-06\nfill: Arnau\ntasca: Rentar el cotxe\neuros: 5\npagada: false","b":"la tasca és rentar el cotxe","label":"yes"}
+{"a":"data: 2027-09-07\nfill: Júlia\ntasca: Treure les escombraries\neuros: 1.5\npagada: false","b":"la tasca és rentar el cotxe","label":"no"}
+{"a":"data: 2027-09-07\nfill: Arnau\ntasca: Rentar els plats\neuros: 2\npagada: false","b":"la tasca és rentar el cotxe","label":"no"}
+{"a":"nom: cotó\ncolor: blau\nmetres: 12.5\npreu_metre: 6","b":"la tela és de vellut","label":"no"}
+{"a":"nom: lli\ncolor: blanc\nmetres: 8\npreu_metre: 11","b":"la tela és de vellut","label":"no"}
+{"a":"nom: vellut\ncolor: vermell\nmetres: 4.5\npreu_metre: 18","b":"la tela és de vellut","label":"yes"}
+{"a":"nom: pana\ncolor: verd\nmetres: 15\npreu_metre: 9","b":"la tela és de vellut","label":"no"}
+{"a":"nom: seda\ncolor: groc\nmetres: 3\npreu_metre: 30","b":"la tela és de vellut","label":"no"}
+{"a":"nom: texà\ncolor: negre\nmetres: 20\npreu_metre: 8","b":"la tela és de vellut","label":"no"}
+{"a":"client: Jordi Vila\npeca: pantalons\narranjament: baixar la llargada\npreu: 8\ndata_entrega: 2027-03-05\nurgent: true","b":"l'arranjament és reparar la cremallera","label":"no"}
+{"a":"client: Núria Soler\npeca: vestit\narranjament: estrenyer la cintura\npreu: 15\ndata_entrega: 2027-03-06\nurgent: false","b":"l'arranjament és reparar la cremallera","label":"no"}
+{"a":"client: Pau Ferrer\npeca: jaqueta\narranjament: posar un forro nou\npreu: 35\ndata_entrega: 2027-03-10\nurgent: false","b":"l'arranjament és reparar la cremallera","label":"no"}
+{"a":"client: Laia Roca\npeca: faldilla\narranjament: cosir la vora\npreu: 6\ndata_entrega: 2027-03-04\nurgent: true","b":"l'arranjament és reparar la cremallera","label":"no"}
+{"a":"client: Joan Mas\npeca: camisa\narranjament: canviar els botons\npreu: 9\ndata_entrega: 2027-03-12\nurgent: false","b":"l'arranjament és reparar la cremallera","label":"no"}
+{"a":"client: Clara Bosch\npeca: texans\narranjament: posar una genollera\npreu: 12\ndata_entrega: 2027-03-18\nurgent: false","b":"l'arranjament és reparar la cremallera","label":"no"}
+{"a":"client: Roger Serra\npeca: jersei\narranjament: arreglar un forat\npreu: 10\ndata_entrega: 2027-03-08\nurgent: true","b":"l'arranjament és reparar la cremallera","label":"no"}
+{"a":"client: Irene Camps\npeca: cortina\narranjament: escurçar la llargada\npreu: 20\ndata_entrega: 2027-03-25\nurgent: false","b":"l'arranjament és reparar la cremallera","label":"no"}
+{"a":"article: Tendes de campanya\nquantitat: 9\nubicacio: Magatzem A\ncal_revisar: true","b":"l'article són els fogons","label":"no"}
+{"a":"article: Farmaciola\nquantitat: 3\nubicacio: Local\ncal_revisar: false","b":"l'article són els fogons","label":"no"}
+{"a":"article: Motxilles\nquantitat: 15\nubicacio: Magatzem B\ncal_revisar: true","b":"l'article són els fogons","label":"no"}
+{"a":"eina: Escala de tres trams\npersona: Oriol\ndata_retorn: 2027-02-24","b":"l'eina prestada és una podadora","label":"no"}
+{"a":"eina: Hidronetejadora\npersona: Biel\ndata_retorn: 2027-02-16","b":"l'eina prestada és una podadora","label":"no"}
+{"a":"eina: Podadora\npersona: Teresa\ndata_retorn: 2027-02-21","b":"l'eina prestada és una podadora","label":"yes"}
+{"a":"eina: Escala de tres trams\npersona: Oriol\ndata_retorn: 2027-02-24","b":"l'eina prestada és una polidora","label":"no"}
+{"a":"eina: Hidronetejadora\npersona: Biel\ndata_retorn: 2027-02-16","b":"l'eina prestada és una polidora","label":"no"}
+{"a":"eina: Polidora\npersona: Biel\ndata_retorn: 2027-02-26","b":"l'eina prestada és una polidora","label":"yes"}
+{"a":"eina: Escala de tres trams\npersona: Oriol\ndata_retorn: 2027-02-24","b":"l'eina prestada és una serra de calar","label":"no"}
+{"a":"eina: Hidronetejadora\npersona: Biel\ndata_retorn: 2027-02-16","b":"l'eina prestada és una serra de calar","label":"no"}
+{"a":"eina: Podadora\npersona: Teresa\ndata_retorn: 2027-02-21","b":"l'eina prestada és una serra de calar","label":"no"}
+{"a":"data: 2026-12-03\nanim: emocionat\ntext: Mal dia a la feina","b":"l'entrada diu que estava content","label":"no"}
+{"a":"data: 2026-12-04\nanim: nerviós\ntext: Tarda de lectura","b":"l'entrada diu que estava content","label":"no"}
+{"a":"data: 2026-12-12\nanim: trist\ntext: Mercat de Nadal","b":"l'entrada diu que estava content","label":"no"}
+{"a":"especie: Flamenc\ndata: 2027-04-18\nlloc: Delta de l'Ebre\nquantitat: 40\nfotografiat: true","b":"l'espècie observada és l'òliba","label":"no"}
+{"a":"especie: Ànec collverd\ndata: 2027-04-30\nlloc: Parc de la Ciutadella\nquantitat: 8\nfotografiat: true","b":"l'espècie observada és l'òliba","label":"no"}
+{"a":"especie: Abellerol\ndata: 2027-05-01\nlloc: Riu Segre\nquantitat: 6\nfotografiat: false","b":"l'espècie observada és l'òliba","label":"no"}
+{"a":"especie: Puput\ndata: 2027-05-07\nlloc: Camp de Lleida\nquantitat: 1\nfotografiat: true","b":"l'espècie observada és l'òliba","label":"no"}
+{"a":"especie: Falciot\ndata: 2027-05-12\nlloc: Tortosa\nquantitat: 22\nfotografiat: false","b":"l'espècie observada és l'òliba","label":"no"}
+{"a":"especie: Mussol\ndata: 2027-05-13\nlloc: Collserola\nquantitat: 2\nfotografiat: false","b":"l'espècie observada és l'òliba","label":"no"}
+{"a":"especie: Cigonya blanca\ndata: 2027-05-16\nlloc: Aiguamolls de l'Empordà\nquantitat: 5\nfotografiat: true","b":"l'espècie observada és l'òliba","label":"no"}
+{"a":"especie: Martinet\ndata: 2027-05-19\nlloc: Barri Gòtic\nquantitat: 30\nfotografiat: false","b":"l'espècie observada és l'òliba","label":"no"}
+{"a":"especie: Pit-roig\ndata: 2027-05-20\nlloc: Parc de la Ciutadella\nquantitat: 3\nfotografiat: true","b":"l'espècie observada és l'òliba","label":"no"}
+{"a":"especie: Òliba\ndata: 2027-05-21\nlloc: Collserola\nquantitat: 1\nfotografiat: false","b":"l'espècie observada és l'òliba","label":"yes"}
+{"a":"especie: Flamenc\ndata: 2027-04-18\nlloc: Delta de l'Ebre\nquantitat: 40\nfotografiat: true","b":"l'espècie observada són flamencs","label":"yes"}
+{"a":"especie: Ànec collverd\ndata: 2027-04-30\nlloc: Parc de la Ciutadella\nquantitat: 8\nfotografiat: true","b":"l'espècie observada són flamencs","label":"no"}
+{"a":"especie: Abellerol\ndata: 2027-05-01\nlloc: Riu Segre\nquantitat: 6\nfotografiat: false","b":"l'espècie observada són flamencs","label":"no"}
+{"a":"especie: Puput\ndata: 2027-05-07\nlloc: Camp de Lleida\nquantitat: 1\nfotografiat: true","b":"l'espècie observada són flamencs","label":"no"}
+{"a":"especie: Mussol\ndata: 2027-05-13\nlloc: Collserola\nquantitat: 2\nfotografiat: false","b":"l'espècie observada són flamencs","label":"no"}
+{"a":"especie: Cigonya blanca\ndata: 2027-05-16\nlloc: Aiguamolls de l'Empordà\nquantitat: 5\nfotografiat: true","b":"l'espècie observada són flamencs","label":"no"}
+{"a":"especie: Martinet\ndata: 2027-05-19\nlloc: Barri Gòtic\nquantitat: 30\nfotografiat: false","b":"l'espècie observada són flamencs","label":"no"}
+{"a":"especie: Pit-roig\ndata: 2027-05-20\nlloc: Parc de la Ciutadella\nquantitat: 3\nfotografiat: true","b":"l'espècie observada són flamencs","label":"no"}
+{"a":"especie: Òliba\ndata: 2027-05-21\nlloc: Collserola\nquantitat: 1\nfotografiat: false","b":"l'espècie observada són flamencs","label":"no"}
+{"a":"especie: Pit-roig\nlloc: Parc de la Ciutadella\ndata: 2026-10-19\nquantitat: 3","b":"l'espècie vista és el flamenc","label":"no"}
+{"a":"especie: Flamenc\nlloc: Delta de l'Ebre\ndata: 2026-10-11\nquantitat: 40","b":"l'espècie vista és el flamenc","label":"yes"}
+{"a":"especie: Mallerenga blava\nlloc: Collserola\ndata: 2026-10-17\nquantitat: 5","b":"l'espècie vista és el flamenc","label":"no"}
+{"a":"especie: Milà reial\nlloc: Garraf\ndata: 2026-09-27\nquantitat: 2","b":"l'espècie vista és el flamenc","label":"no"}
+{"a":"especie: Cigonya blanca\nlloc: Empordà\ndata: 2026-10-04\nquantitat: 12","b":"l'espècie vista és el flamenc","label":"no"}
+{"a":"especie: Xoriguer\nlloc: Collserola\ndata: 2026-10-20\nquantitat: 1","b":"l'espècie vista és el flamenc","label":"no"}
+{"a":"especie: Ànec collverd\nlloc: Parc de la Ciutadella\ndata: 2026-10-18\nquantitat: 9","b":"l'espècie vista és el flamenc","label":"no"}
+{"a":"especie: Cormorà gros\nlloc: Delta de l'Ebre\ndata: 2026-10-19\nquantitat: 18","b":"l'espècie vista és el flamenc","label":"no"}
+{"a":"especie: Picot verd\nlloc: Collserola\ndata: 2026-10-13\nquantitat: 1","b":"l'espècie vista és el flamenc","label":"no"}
+{"a":"especie: Rossinyol bord\nlloc: Garraf\ndata: 2026-10-09\nquantitat: 4","b":"l'espècie vista és el flamenc","label":"no"}
+{"a":"especie: Pit-roig\nlloc: Parc de la Ciutadella\ndata: 2026-10-19\nquantitat: 3","b":"l'espècie vista és el milà reial","label":"no"}
+{"a":"especie: Flamenc\nlloc: Delta de l'Ebre\ndata: 2026-10-11\nquantitat: 40","b":"l'espècie vista és el milà reial","label":"no"}
+{"a":"especie: Mallerenga blava\nlloc: Collserola\ndata: 2026-10-17\nquantitat: 5","b":"l'espècie vista és el milà reial","label":"no"}
+{"a":"especie: Milà reial\nlloc: Garraf\ndata: 2026-09-27\nquantitat: 2","b":"l'espècie vista és el milà reial","label":"yes"}
+{"a":"especie: Cigonya blanca\nlloc: Empordà\ndata: 2026-10-04\nquantitat: 12","b":"l'espècie vista és el milà reial","label":"no"}
+{"a":"especie: Xoriguer\nlloc: Collserola\ndata: 2026-10-20\nquantitat: 1","b":"l'espècie vista és el milà reial","label":"no"}
+{"a":"especie: Ànec collverd\nlloc: Parc de la Ciutadella\ndata: 2026-10-18\nquantitat: 9","b":"l'espècie vista és el milà reial","label":"no"}
+{"a":"especie: Cormorà gros\nlloc: Delta de l'Ebre\ndata: 2026-10-19\nquantitat: 18","b":"l'espècie vista és el milà reial","label":"no"}
+{"a":"especie: Picot verd\nlloc: Collserola\ndata: 2026-10-13\nquantitat: 1","b":"l'espècie vista és el milà reial","label":"no"}
+{"a":"especie: Rossinyol bord\nlloc: Garraf\ndata: 2026-10-09\nquantitat: 4","b":"l'espècie vista és el milà reial","label":"no"}
+{"a":"habit: córrer\ndata: 2026-12-09\nquantitat: 9.3","b":"l'hàbit és beure aigua","label":"no"}
+{"a":"habit: córrer\ndata: 2026-12-11\nquantitat: 4.1","b":"l'hàbit és beure aigua","label":"no"}
+{"a":"habit: meditar\ndata: 2026-12-14\nquantitat: 5","b":"l'hàbit és beure aigua","label":"no"}
+{"a":"habit: beure aigua\ndata: 2026-12-15\nquantitat: 4","b":"l'hàbit és beure aigua","label":"yes"}
+{"a":"habit: beure aigua\ndata: 2026-12-19\nquantitat: 5","b":"l'hàbit és beure aigua","label":"yes"}
+{"a":"habit: córrer\ndata: 2026-12-09\nquantitat: 9.3","b":"l'hàbit és córrer","label":"yes"}
+{"a":"habit: córrer\ndata: 2026-12-11\nquantitat: 4.1","b":"l'hàbit és córrer","label":"yes"}
+{"a":"habit: meditar\ndata: 2026-12-14\nquantitat: 5","b":"l'hàbit és córrer","label":"no"}
+{"a":"habit: beure aigua\ndata: 2026-12-15\nquantitat: 4","b":"l'hàbit és córrer","label":"no"}
+{"a":"habit: beure aigua\ndata: 2026-12-19\nquantitat: 5","b":"l'hàbit és córrer","label":"no"}
+{"a":"tipus: Llum trencada\ncarrer: carrer de Girona\ndata: 2026-09-30\ntestimonis: 2\nresolt: true","b":"l'incident és a la plaça Major","label":"no"}
+{"a":"tipus: Bicicleta robada\ncarrer: carrer del Pi\ndata: 2026-10-04\ntestimonis: 1\nresolt: false","b":"l'incident és a la plaça Major","label":"no"}
+{"a":"tipus: Fanal apagat\ncarrer: carrer de Girona\ndata: 2026-10-06\ntestimonis: 0\nresolt: true","b":"l'incident és a la plaça Major","label":"no"}
+{"a":"tipus: Soroll nocturn\ncarrer: plaça Major\ndata: 2026-10-08\ntestimonis: 4\nresolt: false","b":"l'incident és a la plaça Major","label":"yes"}
+{"a":"tipus: Cotxe mal aparcat\ncarrer: carrer de Girona\ndata: 2026-10-10\ntestimonis: 0\nresolt: true","b":"l'incident és a la plaça Major","label":"no"}
+{"a":"tipus: Grafit\ncarrer: carrer Nou\ndata: 2026-10-12\ntestimonis: 3\nresolt: false","b":"l'incident és a la plaça Major","label":"no"}
+{"a":"tipus: Porta forçada\ncarrer: carrer del Pi\ndata: 2026-10-13\ntestimonis: 2\nresolt: false","b":"l'incident és a la plaça Major","label":"no"}
+{"a":"tipus: Contenidor ple\ncarrer: plaça Major\ndata: 2026-10-13\ntestimonis: 1\nresolt: true","b":"l'incident és a la plaça Major","label":"yes"}
+{"a":"tipus: Persona sospitosa\ncarrer: carrer Nou\ndata: 2026-10-14\ntestimonis: 5\nresolt: false","b":"l'incident és a la plaça Major","label":"no"}
+{"a":"tipus: Llum trencada\ncarrer: carrer de Girona\ndata: 2026-09-30\ntestimonis: 2\nresolt: true","b":"l'incident és al carrer de Girona","label":"yes"}
+{"a":"tipus: Bicicleta robada\ncarrer: carrer del Pi\ndata: 2026-10-04\ntestimonis: 1\nresolt: false","b":"l'incident és al carrer de Girona","label":"no"}
+{"a":"tipus: Fanal apagat\ncarrer: carrer de Girona\ndata: 2026-10-06\ntestimonis: 0\nresolt: true","b":"l'incident és al carrer de Girona","label":"yes"}
+{"a":"tipus: Soroll nocturn\ncarrer: plaça Major\ndata: 2026-10-08\ntestimonis: 4\nresolt: false","b":"l'incident és al carrer de Girona","label":"no"}
+{"a":"tipus: Cotxe mal aparcat\ncarrer: carrer de Girona\ndata: 2026-10-10\ntestimonis: 0\nresolt: true","b":"l'incident és al carrer de Girona","label":"yes"}
+{"a":"tipus: Grafit\ncarrer: carrer Nou\ndata: 2026-10-12\ntestimonis: 3\nresolt: false","b":"l'incident és al carrer de Girona","label":"no"}
+{"a":"tipus: Porta forçada\ncarrer: carrer del Pi\ndata: 2026-10-13\ntestimonis: 2\nresolt: false","b":"l'incident és al carrer de Girona","label":"no"}
+{"a":"tipus: Contenidor ple\ncarrer: plaça Major\ndata: 2026-10-13\ntestimonis: 1\nresolt: true","b":"l'incident és al carrer de Girona","label":"no"}
+{"a":"tipus: Persona sospitosa\ncarrer: carrer Nou\ndata: 2026-10-14\ntestimonis: 5\nresolt: false","b":"l'incident és al carrer de Girona","label":"no"}
+{"a":"tipus: Llum trencada\ncarrer: carrer de Girona\ndata: 2026-09-30\ntestimonis: 2\nresolt: true","b":"l'incident és al carrer del Pi","label":"no"}
+{"a":"tipus: Bicicleta robada\ncarrer: carrer del Pi\ndata: 2026-10-04\ntestimonis: 1\nresolt: false","b":"l'incident és al carrer del Pi","label":"yes"}
+{"a":"tipus: Fanal apagat\ncarrer: carrer de Girona\ndata: 2026-10-06\ntestimonis: 0\nresolt: true","b":"l'incident és al carrer del Pi","label":"no"}
+{"a":"tipus: Soroll nocturn\ncarrer: plaça Major\ndata: 2026-10-08\ntestimonis: 4\nresolt: false","b":"l'incident és al carrer del Pi","label":"no"}
+{"a":"tipus: Cotxe mal aparcat\ncarrer: carrer de Girona\ndata: 2026-10-10\ntestimonis: 0\nresolt: true","b":"l'incident és al carrer del Pi","label":"no"}
+{"a":"tipus: Grafit\ncarrer: carrer Nou\ndata: 2026-10-12\ntestimonis: 3\nresolt: false","b":"l'incident és al carrer del Pi","label":"no"}
+{"a":"tipus: Porta forçada\ncarrer: carrer del Pi\ndata: 2026-10-13\ntestimonis: 2\nresolt: false","b":"l'incident és al carrer del Pi","label":"yes"}
+{"a":"tipus: Contenidor ple\ncarrer: plaça Major\ndata: 2026-10-13\ntestimonis: 1\nresolt: true","b":"l'incident és al carrer del Pi","label":"no"}
+{"a":"tipus: Persona sospitosa\ncarrer: carrer Nou\ndata: 2026-10-14\ntestimonis: 5\nresolt: false","b":"l'incident és al carrer del Pi","label":"no"}
+{"a":"instrument: Violí\nestudiant: Anna Puig\ndata_retorn: 2027-05-05\nfianca_euros: 100\nretornat: true","b":"l'instrument prestat és un violoncel","label":"no"}
+{"a":"instrument: Violoncel\nestudiant: Pol Vidal\ndata_retorn: 2027-06-15\nfianca_euros: 250\nretornat: false","b":"l'instrument prestat és un violoncel","label":"yes"}
+{"a":"instrument: Flauta travessera\nestudiant: Núria Sala\ndata_retorn: 2027-05-14\nfianca_euros: 80\nretornat: true","b":"l'instrument prestat és un violoncel","label":"no"}
+{"a":"instrument: Clarinet\nestudiant: Marc Roca\ndata_retorn: 2027-05-19\nfianca_euros: 90\nretornat: false","b":"l'instrument prestat és un violoncel","label":"no"}
+{"a":"instrument: Trompeta\nestudiant: Joan Ferrer\ndata_retorn: 2027-05-28\nfianca_euros: 120\nretornat: false","b":"l'instrument prestat és un violoncel","label":"no"}
+{"a":"instrument: Oboè\nestudiant: Clara Soler\ndata_retorn: 2027-06-05\nfianca_euros: 200\nretornat: false","b":"l'instrument prestat és un violoncel","label":"no"}
+{"a":"instrument: Viola\nestudiant: Eva Martí\ndata_retorn: 2027-05-22\nfianca_euros: 110\nretornat: false","b":"l'instrument prestat és un violoncel","label":"no"}
+{"a":"instrument: Contrabaix\nestudiant: Biel Costa\ndata_retorn: 2027-06-30\nfianca_euros: 300\nretornat: false","b":"l'instrument prestat és un violoncel","label":"no"}
+{"a":"instrument: Trombó\nestudiant: Aina Pons\ndata_retorn: 2027-05-11\nfianca_euros: 130\nretornat: true","b":"l'instrument prestat és un violoncel","label":"no"}
+{"a":"instrument: Violoncel\ndata_revisio: 2027-05-06\ntaller: Taller Roig\ncost_euros: 120\npeces_canviades: pica, clavilles, arquet","b":"l'instrument revisat és la viola","label":"no"}
+{"a":"instrument: Trompeta\ndata_revisio: 2027-05-10\ntaller: Lutiers Serra\ncost_euros: 70\npeces_canviades: pistons","b":"l'instrument revisat és la viola","label":"no"}
+{"a":"instrument: Contrabaix\ndata_revisio: 2027-05-15\ntaller: Lutiers Serra\ncost_euros: 200\npeces_canviades: pont","b":"l'instrument revisat és la viola","label":"no"}
+{"a":"instrument: Viola\ndata_revisio: 2027-05-27\ntaller: Taller Roig\ncost_euros: 60\npeces_canviades: cordes","b":"l'instrument revisat és la viola","label":"yes"}
+{"a":"instrument: Flauta travessera\ndata_revisio: 2027-06-03\ntaller: Lutiers Serra\ncost_euros: 85\npeces_canviades: coixinets, moll","b":"l'instrument revisat és la viola","label":"no"}
+{"a":"plat: arròs al forn\ningredients: pa, ceba, carn\nminuts: 30","b":"porta pasta entre els ingredients","label":"no"}
+{"a":"plat: canelons\ningredients: pasta, pa, tomàquet\nminuts: 20","b":"porta pasta entre els ingredients","label":"yes"}
+{"a":"objecte: Cadira plegable\nobra: El Misantrop\nquantitat: 12\nubicacio: Magatzem B\nmaterials: metall, plàstic","b":"són calaveres","label":"no"}
+{"a":"objecte: Telèfon antic\nobra: El Misantrop\nquantitat: 1\nubicacio: Armari 2\nmaterials: baquelita","b":"són calaveres","label":"no"}
+{"a":"objecte: Maleta de cuir\nobra: Els Fantasmes\nquantitat: 3\nubicacio: Magatzem B\nmaterials: cuir, metall","b":"són calaveres","label":"no"}
+{"a":"objecte: Copa de plàstic\nobra: Macbeth\nquantitat: 20\nubicacio: Magatzem A\nmaterials: plàstic","b":"són calaveres","label":"no"}
+{"a":"parcela: P1\nhortola: Montserrat Vidal\ncultius: tomàquets, albergínies\nmetres: 24\nrega_pendent: false","b":"té pastanagues plantades","label":"no"}
+{"a":"parcela: P2\nhortola: Jordi Camps\ncultius: enciams, raves, pastanagues\nmetres: 18\nrega_pendent: true","b":"té pastanagues plantades","label":"yes"}
+{"a":"parcela: P3\nhortola: Neus Ferrer\ncultius: carbasses\nmetres: 30\nrega_pendent: false","b":"té pastanagues plantades","label":"no"}
+{"a":"parcela: P4\nhortola: Pau Soler\ncultius: mongetes, pèsols\nmetres: 20\nrega_pendent: true","b":"té pastanagues plantades","label":"no"}
+{"a":"parcela: P5\nhortola: Laia Roca\ncultius: pebrots, bledes\nmetres: 22\nrega_pendent: false","b":"té pastanagues plantades","label":"no"}
+{"a":"parcela: P7\nhortola: Anna Bosch\ncultius: espinacs\nmetres: 12\nrega_pendent: true","b":"té pastanagues plantades","label":"no"}
+{"a":"parcela: P8\nhortola: Quim Vila\ncultius: patates, pastanagues\nmetres: 28\nrega_pendent: false","b":"té pastanagues plantades","label":"yes"}
+{"a":"especie: Betta\naquari: Aquari petit\nquantitat: 1\ndata_entrada: 2027-06-02","b":"viu a l'aquari gran","label":"no"}
+{"a":"especie: Guppy\naquari: Aquari petit\nquantitat: 8\ndata_entrada: 2027-06-06","b":"viu a l'aquari gran","label":"no"}
+{"a":"data: 2027-04-01\ndescripcio: Lloguer habitació abril (a Montserrat Roca)\npreu_total: 395\ncategoria: Habitatge\namb_qui: \npagat_amb: transferència","b":"és una despesa de menjar o beguda fora de casa (restaurant, bar, cafeteria o similar)","label":"no"}
+{"a":"data: 2027-04-03\ndescripcio: Gasolina escapada a Cadaqués\npreu_total: 42.6\ncategoria: Transport\namb_qui: la Marta, en Pau\npagat_amb: targeta","b":"és una despesa de menjar o beguda fora de casa (restaurant, bar, cafeteria o similar)","label":"no"}
+{"a":"data: 2027-04-03\ndescripcio: Dinar al Casa Anita, Cadaqués\npreu_total: 27.4\ncategoria: Menjar fora\namb_qui: la Marta, en Pau\npagat_amb: targeta","b":"és una despesa de menjar o beguda fora de casa (restaurant, bar, cafeteria o similar)","label":"yes"}
+{"a":"data: 2027-04-06\ndescripcio: Cafè i croissant al Lateral\npreu_total: 4.2\ncategoria: Menjar fora\namb_qui: \npagat_amb: efectiu","b":"és una despesa de menjar o beguda fora de casa (restaurant, bar, cafeteria o similar)","label":"yes"}
+{"a":"data: 2027-04-08\ndescripcio: Abonament Rodalies R11 Girona–Barcelona\npreu_total: 40\ncategoria: Transport\namb_qui: \npagat_amb: targeta","b":"és una despesa de menjar o beguda fora de casa (restaurant, bar, cafeteria o similar)","label":"no"}
+{"a":"data: 2027-04-09\ndescripcio: Iogurts i fruita per mi (Bonpreu Plaça Catalunya)\npreu_total: 11.73\ncategoria: Supermercat\namb_qui: \npagat_amb: targeta","b":"és una despesa de menjar o beguda fora de casa (restaurant, bar, cafeteria o similar)","label":"no"}
+{"a":"data: 2027-04-11\ndescripcio: Entrades cinema Truffaut\npreu_total: 7\ncategoria: Oci\namb_qui: la Laia\npagat_amb: targeta","b":"és una despesa de menjar o beguda fora de casa (restaurant, bar, cafeteria o similar)","label":"no"}
+{"a":"data: 2027-04-12\ndescripcio: Recàrrega mòbil Simyo\npreu_total: 8\ncategoria: Telèfon\namb_qui: \npagat_amb: domiciliació","b":"és una despesa de menjar o beguda fora de casa (restaurant, bar, cafeteria o similar)","label":"no"}
+{"a":"data: 2027-03-03\ndescripcio: Lloguer habitació març (a Montserrat Roca)\npreu_total: 395\ncategoria: Habitatge\namb_qui: \npagat_amb: transferència","b":"és el lloguer de l'habitació de l'Arnau","label":"no"}
+{"a":"data: 2027-03-05\ndescripcio: Menú del dia a La Taverna del Call\npreu_total: 13.5\ncategoria: Menjar fora\namb_qui: en Jordi\npagat_amb: targeta","b":"és el lloguer de l'habitació de l'Arnau","label":"no"}
+{"a":"data: 2027-03-08\ndescripcio: Abonament Rodalies R11 Girona–Barcelona\npreu_total: 40\ncategoria: Transport\namb_qui: \npagat_amb: targeta","b":"és el lloguer de l'habitació de l'Arnau","label":"no"}
+{"a":"data: 2027-03-10\ndescripcio: Llibre \"Canto jo i la muntanya balla\" (Llibreria 22)\npreu_total: 19.9\ncategoria: Oci\namb_qui: \npagat_amb: targeta","b":"és el lloguer de l'habitació de l'Arnau","label":"no"}
+{"a":"data: 2027-03-13\ndescripcio: Concert a La Mirona\npreu_total: 18\ncategoria: Oci\namb_qui: en Pau, la Laia\npagat_amb: Bizum","b":"és el lloguer de l'habitació de l'Arnau","label":"no"}
+{"a":"data: 2027-03-16\ndescripcio: Esmorzar a Bionbô\npreu_total: 6.8\ncategoria: Menjar fora\namb_qui: \npagat_amb: efectiu","b":"és el lloguer de l'habitació de l'Arnau","label":"no"}
+{"a":"data: 2027-03-20\ndescripcio: Regal aniversari de la Marta (vals de Mas Marroch)\npreu_total: 35\ncategoria: Regals\namb_qui: la Laia, en Jordi\npagat_amb: Bizum","b":"és el lloguer de l'habitació de l'Arnau","label":"no"}
+{"a":"data: 2027-03-24\ndescripcio: Quota gimnàs Duet Fit\npreu_total: 34.9\ncategoria: Salut\namb_qui: \npagat_amb: domiciliació","b":"és el lloguer de l'habitació de l'Arnau","label":"no"}
+{"a":"concepte: Bombona de butà per la barbacoa del terrat\nimport: 19.85\npagat_per: Arnau\ndia: 2027-03-07\nrepartit_entre: Marta, Arnau, Laia, Jordi","b":"és la factura de la fibra","label":"no"}
+{"a":"concepte: Aigua (Agissa, bimestral)\nimport: 48.62\npagat_per: Laia\ndia: 2027-03-11\nrepartit_entre: Marta, Arnau, Laia, Jordi","b":"és la factura de la fibra","label":"no"}
+{"a":"concepte: Filtres i raspalls de recanvi del Roomba\nimport: 27.9\npagat_per: Jordi\ndia: 2027-03-14\nrepartit_entre: Marta, Arnau, Laia, Jordi","b":"és la factura de la fibra","label":"no"}
+{"a":"concepte: Productes de neteja (Drogueria Ferrer)\nimport: 23.45\npagat_per: Laia\ndia: 2027-03-18\nrepartit_entre: Marta, Arnau, Laia, Jordi","b":"és la factura de la fibra","label":"no"}
+{"a":"concepte: Gas Naturgy (febrer-març)\nimport: 86.1\npagat_per: Marta\ndia: 2027-03-22\nrepartit_entre: Marta, Arnau, Laia, Jordi","b":"és la factura de la fibra","label":"no"}
+{"a":"concepte: Sopar de Sant Josep al terrat (pizzes Lloretta)\nimport: 54\npagat_per: Pau\ndia: 2027-03-19\nrepartit_entre: Marta, Arnau, Laia, Jordi, Pau","b":"és la factura de la fibra","label":"no"}
+{"a":"concepte: Pintura i rodets per al passadís (Bricomart)\nimport: 62.75\npagat_per: Arnau\ndia: 2027-03-27\nrepartit_entre: Marta, Arnau, Laia, Jordi","b":"és la factura de la fibra","label":"no"}
+{"a":"titol: Revisió de la caldera\nquan: 2027-03-09\nhora: 09:30\nlloc: Pis (galeria)\nassistents: Arnau Vidal\nnota: Ve el tècnic d'Instal·lacions Pujol","b":"és un pla que té lloc al terrat","label":"no"}
+{"a":"titol: Sopar de Sant Josep\nquan: 2027-03-19\nhora: 21:00\nlloc: Terrat\nassistents: Marta Puig, Arnau Vidal, Laia Ferrer, Jordi Casals, Pau Serra\nnota: Pizzes, les porta en Pau","b":"és un pla que té lloc al terrat","label":"yes"}
+{"a":"titol: Reunió de pis\nquan: 2027-03-24\nhora: 22:00\nlloc: Sala\nassistents: Marta Puig, Arnau Vidal, Laia Ferrer, Jordi Casals\nnota: Torns de neteja i pintar el passadís","b":"és un pla que té lloc al terrat","label":"no"}
+{"a":"titol: Escapada a Cadaqués\nquan: 2027-04-03\nhora: 08:00\nlloc: Cadaqués\nassistents: Marta Puig, Arnau Vidal, Pau Serra\nnota: Cotxe del Pau","b":"és un pla que té lloc al terrat","label":"no"}
+{"a":"titol: Arreglen la caldera\nquan: 2027-04-08\nhora: 10:00\nlloc: Pis (galeria)\nassistents: Jordi Casals\nnota: Paga la Sra. Roca, després ho repartim","b":"és un pla que té lloc al terrat","label":"no"}
+{"a":"titol: Pintar el passadís (1a capa)\nquan: 2027-04-10\nhora: 10:00\nlloc: Passadís\nassistents: Marta Puig, Arnau Vidal, Laia Ferrer, Jordi Casals\nnota: ","b":"és un pla que té lloc al terrat","label":"no"}
+{"a":"feina: Netejar la nevera a fons i llençar el que ha caducat\nquan: 2027-03-06\nqui: LF\nestat: feta\non: Cuina","b":"és una feina que es fa al terrat","label":"no"}
+{"a":"feina: Baixar el sofà vell a la deixalleria de Mas Xirgu\nquan: 2027-03-13\nqui: JC+AV\nestat: feta\non: Sala","b":"és una feina que es fa al terrat","label":"no"}
+{"a":"feina: Desembussar el desguàs de la dutxa\nquan: 2027-03-17\nqui: AV\nestat: feta\non: Bany","b":"és una feina que es fa al terrat","label":"no"}
+{"a":"feina: Comprar pintura per al passadís\nquan: 2027-03-27\nqui: AV\nestat: feta\non: Passadís","b":"és una feina que es fa al terrat","label":"no"}
+{"a":"feina: Pintar el passadís (primera capa)\nquan: 2027-04-10\nqui: tots\nestat: feta\non: Passadís","b":"és una feina que es fa al terrat","label":"no"}
+{"a":"feina: Escombrar i regar les plantes del terrat\nquan: 2027-04-11\nqui: MP\nestat: feta\non: Terrat","b":"és una feina que es fa al terrat","label":"yes"}
+{"a":"setmana_del: 2027-03-15\nzona: Cuina\nqui: MP\nfeta: true","b":"la zona a netejar és el bany","label":"no"}
+{"a":"setmana_del: 2027-03-15\nzona: Bany\nqui: AV\nfeta: true","b":"la zona a netejar és el bany","label":"yes"}
+{"a":"setmana_del: 2027-03-15\nzona: Sala i passadís\nqui: LF\nfeta: true","b":"la zona a netejar és el bany","label":"no"}
+{"a":"setmana_del: 2027-03-15\nzona: Escombraries i reciclatge\nqui: JC\nfeta: true","b":"la zona a netejar és el bany","label":"no"}
+{"a":"setmana_del: 2027-03-22\nzona: Cuina\nqui: AV\nfeta: true","b":"la zona a netejar és el bany","label":"no"}
+{"a":"setmana_del: 2027-03-22\nzona: Bany\nqui: LF\nfeta: true","b":"la zona a netejar és el bany","label":"yes"}
+{"a":"setmana_del: 2027-03-22\nzona: Sala i passadís\nqui: JC\nfeta: true","b":"la zona a netejar és el bany","label":"no"}
+{"a":"setmana_del: 2027-03-22\nzona: Escombraries i reciclatge\nqui: MP\nfeta: true","b":"la zona a netejar és el bany","label":"no"}
+{"a":"setmana_del: 2027-03-29\nzona: Cuina\nqui: LF\nfeta: true","b":"la zona a netejar és el bany","label":"no"}
+{"a":"setmana_del: 2027-03-29\nzona: Bany\nqui: JC\nfeta: false","b":"la zona a netejar és el bany","label":"yes"}
+{"a":"setmana_del: 2027-03-29\nzona: Sala i passadís\nqui: MP\nfeta: true","b":"la zona a netejar és el bany","label":"no"}
+{"a":"setmana_del: 2027-03-29\nzona: Escombraries i reciclatge\nqui: AV\nfeta: true","b":"la zona a netejar és el bany","label":"no"}
+{"a":"setmana_del: 2027-04-05\nzona: Cuina\nqui: JC\nfeta: true","b":"la zona a netejar és el bany","label":"no"}
+{"a":"setmana_del: 2027-04-05\nzona: Bany\nqui: MP\nfeta: true","b":"la zona a netejar és el bany","label":"yes"}
+{"a":"setmana_del: 2027-04-05\nzona: Sala i passadís\nqui: AV\nfeta: true","b":"la zona a netejar és el bany","label":"no"}
+{"a":"setmana_del: 2027-04-05\nzona: Escombraries i reciclatge\nqui: LF\nfeta: true","b":"la zona a netejar és el bany","label":"no"}
+{"a":"feina: Netejar la nevera a fons i llençar el que ha caducat\nquan: 2027-03-06\nqui: LF\nestat: feta\non: Cuina","b":"és una feina assignada a tothom","label":"no"}
+{"a":"feina: Baixar el sofà vell a la deixalleria de Mas Xirgu\nquan: 2027-03-13\nqui: JC+AV\nestat: feta\non: Sala","b":"és una feina assignada a tothom","label":"no"}
+{"a":"feina: Desembussar el desguàs de la dutxa\nquan: 2027-03-17\nqui: AV\nestat: feta\non: Bany","b":"és una feina assignada a tothom","label":"no"}
+{"a":"feina: Comprar pintura per al passadís\nquan: 2027-03-27\nqui: AV\nestat: feta\non: Passadís","b":"és una feina assignada a tothom","label":"no"}
+{"a":"feina: Pintar el passadís (primera capa)\nquan: 2027-04-10\nqui: tots\nestat: feta\non: Passadís","b":"és una feina assignada a tothom","label":"yes"}
+{"a":"feina: Escombrar i regar les plantes del terrat\nquan: 2027-04-11\nqui: MP\nestat: feta\non: Terrat","b":"és una feina assignada a tothom","label":"no"}
+{"a":"data: 2027-03-03\ndescripcio: Lloguer habitació març (a Montserrat Roca)\npreu_total: 395\ncategoria: Habitatge\namb_qui: \npagat_amb: transferència","b":"és una despesa d'habitatge (lloguer, hipoteca o similar)","label":"yes"}
+{"a":"data: 2027-03-05\ndescripcio: Menú del dia a La Taverna del Call\npreu_total: 13.5\ncategoria: Menjar fora\namb_qui: en Jordi\npagat_amb: targeta","b":"és una despesa d'habitatge (lloguer, hipoteca o similar)","label":"no"}
+{"a":"data: 2027-03-08\ndescripcio: Abonament Rodalies R11 Girona–Barcelona\npreu_total: 40\ncategoria: Transport\namb_qui: \npagat_amb: targeta","b":"és una despesa d'habitatge (lloguer, hipoteca o similar)","label":"no"}
+{"a":"data: 2027-03-10\ndescripcio: Llibre \"Canto jo i la muntanya balla\" (Llibreria 22)\npreu_total: 19.9\ncategoria: Oci\namb_qui: \npagat_amb: targeta","b":"és una despesa d'habitatge (lloguer, hipoteca o similar)","label":"no"}
+{"a":"data: 2027-03-13\ndescripcio: Concert a La Mirona\npreu_total: 18\ncategoria: Oci\namb_qui: en Pau, la Laia\npagat_amb: Bizum","b":"és una despesa d'habitatge (lloguer, hipoteca o similar)","label":"no"}
+{"a":"data: 2027-03-16\ndescripcio: Esmorzar a Bionbô\npreu_total: 6.8\ncategoria: Menjar fora\namb_qui: \npagat_amb: efectiu","b":"és una despesa d'habitatge (lloguer, hipoteca o similar)","label":"no"}
+{"a":"data: 2027-03-20\ndescripcio: Regal aniversari de la Marta (vals de Mas Marroch)\npreu_total: 35\ncategoria: Regals\namb_qui: la Laia, en Jordi\npagat_amb: Bizum","b":"és una despesa d'habitatge (lloguer, hipoteca o similar)","label":"no"}
+{"a":"data: 2027-03-24\ndescripcio: Quota gimnàs Duet Fit\npreu_total: 34.9\ncategoria: Salut\namb_qui: \npagat_amb: domiciliació","b":"és una despesa d'habitatge (lloguer, hipoteca o similar)","label":"no"}
+{"a":"data: 2027-03-03\nconcepte: Rebut de la llum Endesa\ncategoria: subministraments\nimport: 87.42\npagat_per: Jordi S.\namb_targeta: true","b":"la categoria és alimentació (menjar)","label":"no"}
+{"a":"data: 2027-03-05\nconcepte: Quota de bàsquet del Pau (CB Lleida) de març\ncategoria: extraescolars\nimport: 38\npagat_per: Núria F.\namb_targeta: true","b":"la categoria és alimentació (menjar)","label":"no"}
+{"a":"data: 2027-03-05\nconcepte: Quota de l'Escola de Música de la Laia de març\ncategoria: extraescolars\nimport: 52.5\npagat_per: Núria F.\namb_targeta: true","b":"la categoria és alimentació (menjar)","label":"no"}
+{"a":"data: 2027-03-08\nconcepte: Compra setmanal al Bonpreu de Pius XII\ncategoria: alimentació\nimport: 112.37\npagat_per: Núria F.\namb_targeta: true","b":"la categoria és alimentació (menjar)","label":"yes"}
+{"a":"data: 2027-03-10\nconcepte: Ortodontista del Pau, revisió\ncategoria: salut\nimport: 45\npagat_per: Jordi S.\namb_targeta: true","b":"la categoria és alimentació (menjar)","label":"no"}
+{"a":"data: 2027-03-15\nconcepte: Gasoil al Petrocat de la Ronda\ncategoria: cotxe\nimport: 61.2\npagat_per: Jordi S.\namb_targeta: true","b":"la categoria és alimentació (menjar)","label":"no"}
+{"a":"data: 2027-03-18\nconcepte: Fruita i verdura al Mercat del Pla\ncategoria: alimentació\nimport: 34.65\npagat_per: Núria F.\namb_targeta: false","b":"la categoria és alimentació (menjar)","label":"yes"}
+{"a":"data: 2027-03-22\nconcepte: Bambes noves per a la Laia\ncategoria: roba\nimport: 42.99\npagat_per: Núria F.\namb_targeta: true","b":"la categoria és alimentació (menjar)","label":"no"}
+{"a":"data: 2027-03-28\nconcepte: Mona de Pasqua de la pastisseria Pujol\ncategoria: alimentació\nimport: 28\npagat_per: Jordi S.\namb_targeta: false","b":"la categoria és alimentació (menjar)","label":"yes"}
+{"a":"data_entrega: 2027-03-10\nalumne: Laia Solé Farré\nassignatura: Català\ndescripcio: Llegir el conte de La Caputxeta i fer-ne un dibuix\nestat: lliurat","b":"és un deure del Pau","label":"no"}
+{"a":"data_entrega: 2027-03-15\nalumne: Laia Solé Farré\nassignatura: Anglès\ndescripcio: Aprendre els colors i els animals\nestat: lliurat","b":"és un deure del Pau","label":"no"}
+{"a":"data_entrega: 2027-04-07\nalumne: Laia Solé Farré\nassignatura: Matemàtiques\ndescripcio: Taules de multiplicar del 2 i del 5\nestat: fet","b":"és un deure del Pau","label":"no"}
+{"a":"data_entrega: 2027-04-14\nalumne: Laia Solé Farré\nassignatura: Música\ndescripcio: Practicar la cançó de l'audició amb l'ukulele\nestat: començat","b":"és un deure del Pau","label":"no"}
+{"a":"data_entrega: 2027-04-19\nalumne: Laia Solé Farré\nassignatura: Català\ndescripcio: Escriure un poema per a Sant Jordi\nestat: començat","b":"és un deure del Pau","label":"no"}
+{"a":"data_entrega: 2027-04-22\nalumne: Laia Solé Farré\nassignatura: Plàstica\ndescripcio: Rosa de paper per a la festa de Sant Jordi\nestat: fet","b":"és un deure del Pau","label":"no"}
+{"a":"dia: 2027-03-03\nhora: 09:15\npacient: Laia S.\nmotiu: Revisió dels 7 anys\nprofessional: Dra. Cristina Vilalta (pediatra)\ncentre: CAP Rambla de Ferran\nestat: feta\ndejuni: false","b":"el pacient és el Pau","label":"no"}
+{"a":"dia: 2027-03-10\nhora: 18:00\npacient: Pau S.\nmotiu: Revisió de l'aparell\nprofessional: Dr. Xavier Gené (ortodontista)\ncentre: Clínica Dental Gené\nestat: feta\ndejuni: false","b":"el pacient és el Pau","label":"yes"}
+{"a":"dia: 2027-03-11\nhora: 08:00\npacient: M. Pujol\nmotiu: Anàlisi de sang\nprofessional: Infermeria\ncentre: CAP Onze de Setembre\nestat: feta\ndejuni: true","b":"el pacient és el Pau","label":"no"}
+{"a":"dia: 2027-03-16\nhora: 12:30\npacient: J. Solé\nmotiu: Fisioteràpia del genoll\nprofessional: Sílvia Roca (fisioterapeuta)\ncentre: Fisio Ronda Lleida\nestat: feta\ndejuni: false","b":"el pacient és el Pau","label":"no"}
+{"a":"dia: 2027-03-30\nhora: 16:20\npacient: Laia S.\nmotiu: Tos i febre\nprofessional: Dra. Cristina Vilalta (pediatra)\ncentre: CAP Rambla de Ferran\nestat: feta\ndejuni: false","b":"el pacient és el Pau","label":"no"}
+{"a":"dia: 2027-04-06\nhora: 11:00\npacient: N. Farré\nmotiu: Revisió ginecològica\nprofessional: Dra. Eva Montaner\ncentre: Hospital Arnau de Vilanova\nestat: anul·lada\ndejuni: false","b":"el pacient és el Pau","label":"no"}
+{"a":"dia: 2027-04-07\nhora: 17:45\npacient: Pau S.\nmotiu: Mal d'orella amb febre (urgències)\nprofessional: Urgències pediàtriques\ncentre: Hospital Arnau de Vilanova\nestat: feta\ndejuni: false","b":"el pacient és el Pau","label":"yes"}
+{"a":"quan: 2027-03-06\nhora: 10:00\nque: Partit de bàsquet contra el Maristes\non: Pavelló Onze de Setembre\nalumne: Pau Solé Farré\nacompanya: Jordi\ncal_portar: equipació, aigua","b":"l'alumne és el Pau","label":"yes"}
+{"a":"quan: 2027-03-09\nhora: 17:00\nque: Classe de llenguatge musical\non: Escola de Música Municipal\nalumne: Laia Solé Farré\nacompanya: àvia Montse\ncal_portar: ukulele, llibreta de música","b":"l'alumne és el Pau","label":"no"}
+{"a":"quan: 2027-03-16\nhora: 17:00\nque: Classe de llenguatge musical\non: Escola de Música Municipal\nalumne: Laia Solé Farré\nacompanya: àvia Montse\ncal_portar: ukulele, llibreta de música","b":"l'alumne és el Pau","label":"no"}
+{"a":"quan: 2027-03-19\nhora: 15:00\nque: Tutoria amb la mestra de la Laia\non: Escola Pràctiques II\nalumne: Laia Solé Farré\nacompanya: Núria\ncal_portar: ","b":"l'alumne és el Pau","label":"no"}
+{"a":"quan: 2027-05-03\nhora: 08:30\nque: Colònies a la Granja Escola de Vilanova de la Sal\non: Escola Pràctiques II\nalumne: Laia Solé Farré\nacompanya: Jordi\ncal_portar: sac de dormir, llanterna, targeta sanitària","b":"l'alumne és el Pau","label":"no"}
+{"a":"nen: Laia\nobjectiu: Ukulele de colors per a classe de música\ncosta: 39\nestalviat: 39\naconseguit: true\ndes_de: 2026-10-15","b":"l'objectiu és una bicicleta","label":"no"}
+{"a":"nen: Laia\nobjectiu: Set de pintura amb aquarel·les\ncosta: 18.5\nestalviat: 18.5\naconseguit: true\ndes_de: 2027-02-02","b":"l'objectiu és una bicicleta","label":"no"}
+{"a":"nen: Laia\nobjectiu: Patins en línia talla 31\ncosta: 54.9\nestalviat: 26.75\naconseguit: false\ndes_de: 2027-01-20","b":"l'objectiu és una bicicleta","label":"no"}
+{"a":"nen: Laia\nobjectiu: Pinta-ungles per a l'aniversari de la Jana\ncosta: 8\nestalviat: 8\naconseguit: true\ndes_de: 2027-03-10","b":"l'objectiu és una bicicleta","label":"no"}
+{"a":"nen: Laia\nobjectiu: Casa de nines de fusta\ncosta: 89\nestalviat: 31\naconseguit: false\ndes_de: 2026-12-26","b":"l'objectiu és una bicicleta","label":"no"}
+{"a":"nen: Laia\nobjectiu: Còmic de la Patrulla Canina\ncosta: 9.95\nestalviat: 9.95\naconseguit: true\ndes_de: 2027-02-20","b":"l'objectiu és una bicicleta","label":"no"}
+{"a":"nen: Laia\nobjectiu: Motxilla de l'excursió de colònies\ncosta: 24\nestalviat: 5\naconseguit: false\ndes_de: 2027-04-10","b":"l'objectiu és una bicicleta","label":"no"}
+{"a":"dia: 2027-03-03\nhora: 09:15\npacient: Laia S.\nmotiu: Revisió dels 7 anys\nprofessional: Dra. Cristina Vilalta (pediatra)\ncentre: CAP Rambla de Ferran\nestat: feta\ndejuni: false","b":"el pacient és la Laia","label":"yes"}
+{"a":"dia: 2027-03-10\nhora: 18:00\npacient: Pau S.\nmotiu: Revisió de l'aparell\nprofessional: Dr. Xavier Gené (ortodontista)\ncentre: Clínica Dental Gené\nestat: feta\ndejuni: false","b":"el pacient és la Laia","label":"no"}
+{"a":"dia: 2027-03-11\nhora: 08:00\npacient: M. Pujol\nmotiu: Anàlisi de sang\nprofessional: Infermeria\ncentre: CAP Onze de Setembre\nestat: feta\ndejuni: true","b":"el pacient és la Laia","label":"no"}
+{"a":"dia: 2027-03-16\nhora: 12:30\npacient: J. Solé\nmotiu: Fisioteràpia del genoll\nprofessional: Sílvia Roca (fisioterapeuta)\ncentre: Fisio Ronda Lleida\nestat: feta\ndejuni: false","b":"el pacient és la Laia","label":"no"}
+{"a":"dia: 2027-03-23\nhora: 10:40\npacient: M. Pujol\nmotiu: Resultats de l'anàlisi\nprofessional: Dr. Ramon Bergés (capçalera)\ncentre: CAP Onze de Setembre\nestat: feta\ndejuni: false","b":"el pacient és la Laia","label":"no"}
+{"a":"dia: 2027-03-30\nhora: 16:20\npacient: Laia S.\nmotiu: Tos i febre\nprofessional: Dra. Cristina Vilalta (pediatra)\ncentre: CAP Rambla de Ferran\nestat: feta\ndejuni: false","b":"el pacient és la Laia","label":"yes"}
+{"a":"dia: 2027-04-06\nhora: 11:00\npacient: N. Farré\nmotiu: Revisió ginecològica\nprofessional: Dra. Eva Montaner\ncentre: Hospital Arnau de Vilanova\nestat: anul·lada\ndejuni: false","b":"el pacient és la Laia","label":"no"}
+{"a":"dia: 2027-04-07\nhora: 17:45\npacient: Pau S.\nmotiu: Mal d'orella amb febre (urgències)\nprofessional: Urgències pediàtriques\ncentre: Hospital Arnau de Vilanova\nestat: feta\ndejuni: false","b":"el pacient és la Laia","label":"no"}
+{"a":"data_entrega: 2027-03-05\nalumne: Pau Solé Farré\nassignatura: Matemàtiques\ndescripcio: Fitxa de fraccions pàgina 42\nestat: lliurat","b":"és un deure de la Laia","label":"no"}
+{"a":"data_entrega: 2027-03-12\nalumne: Pau Solé Farré\nassignatura: Medi\ndescripcio: Mural dels rius de Catalunya (el Segre)\nestat: lliurat","b":"és un deure de la Laia","label":"no"}
+{"a":"data_entrega: 2027-03-19\nalumne: Pau Solé Farré\nassignatura: Català\ndescripcio: Redacció sobre la sortida al Museu de Lleida\nestat: lliurat","b":"és un deure de la Laia","label":"no"}
+{"a":"data_entrega: 2027-04-09\nalumne: Pau Solé Farré\nassignatura: Anglès\ndescripcio: Presentació oral: my favourite sport\nestat: lliurat","b":"és un deure de la Laia","label":"no"}
+{"a":"data: 2027-03-03\nconcepte: Rebut de la llum Endesa\ncategoria: subministraments\nimport: 87.42\npagat_per: Jordi S.\namb_targeta: true","b":"és la compra al Bonpreu","label":"no"}
+{"a":"data: 2027-03-05\nconcepte: Quota de bàsquet del Pau (CB Lleida) de març\ncategoria: extraescolars\nimport: 38\npagat_per: Núria F.\namb_targeta: true","b":"és la compra al Bonpreu","label":"no"}
+{"a":"data: 2027-03-05\nconcepte: Quota de l'Escola de Música de la Laia de març\ncategoria: extraescolars\nimport: 52.5\npagat_per: Núria F.\namb_targeta: true","b":"és la compra al Bonpreu","label":"no"}
+{"a":"data: 2027-03-08\nconcepte: Compra setmanal al Bonpreu de Pius XII\ncategoria: alimentació\nimport: 112.37\npagat_per: Núria F.\namb_targeta: true","b":"és la compra al Bonpreu","label":"yes"}
+{"a":"data: 2027-03-10\nconcepte: Ortodontista del Pau, revisió\ncategoria: salut\nimport: 45\npagat_per: Jordi S.\namb_targeta: true","b":"és la compra al Bonpreu","label":"no"}
+{"a":"data: 2027-03-15\nconcepte: Gasoil al Petrocat de la Ronda\ncategoria: cotxe\nimport: 61.2\npagat_per: Jordi S.\namb_targeta: true","b":"és la compra al Bonpreu","label":"no"}
+{"a":"data: 2027-03-18\nconcepte: Fruita i verdura al Mercat del Pla\ncategoria: alimentació\nimport: 34.65\npagat_per: Núria F.\namb_targeta: false","b":"és la compra al Bonpreu","label":"no"}
+{"a":"data: 2027-03-28\nconcepte: Mona de Pasqua de la pastisseria Pujol\ncategoria: alimentació\nimport: 28\npagat_per: Jordi S.\namb_targeta: false","b":"és la compra al Bonpreu","label":"no"}
+{"a":"data: 2027-04-01\nconcepte: Rebut de l'aigua Aigües de Lleida\ncategoria: subministraments\nimport: 39.18\npagat_per: Jordi S.\namb_targeta: true","b":"és la compra al Bonpreu","label":"no"}
+{"a":"data: 2027-04-02\nconcepte: Quota de bàsquet del Pau (CB Lleida) d'abril\ncategoria: extraescolars\nimport: 38\npagat_per: Núria F.\namb_targeta: true","b":"és la compra al Bonpreu","label":"no"}
+{"a":"data: 2027-04-02\nconcepte: Quota de l'Escola de Música de la Laia d'abril\ncategoria: extraescolars\nimport: 52.5\npagat_per: Núria F.\namb_targeta: true","b":"és la compra al Bonpreu","label":"no"}
+{"a":"data: 2027-04-07\nconcepte: Farmàcia Rambla Ferran: xarop i tiretes\ncategoria: salut\nimport: 14.35\npagat_per: Núria F.\namb_targeta: true","b":"és la compra al Bonpreu","label":"no"}
+{"a":"data: 2027-04-12\nconcepte: Fruita i verdura al Mercat del Pla\ncategoria: alimentació\nimport: 29.4\npagat_per: Núria F.\namb_targeta: false","b":"és la compra al Bonpreu","label":"no"}
+{"a":"data: 2027-04-13\nconcepte: Paga de colònies de la Laia (bestreta)\ncategoria: escola\nimport: 60\npagat_per: Jordi S.\namb_targeta: false","b":"és la compra al Bonpreu","label":"no"}
+{"a":"dia: 2027-03-08\nbotiga: Bonpreu de Pius XII\nproducte: Pit de pollastre\nquantitat: 1.2\nunitat: kg\npreu_unitat: 7.45","b":"la botiga és Bonpreu","label":"yes"}
+{"a":"dia: 2027-03-18\nbotiga: Mercat del Pla\nproducte: Pomes de Lleida\nquantitat: 2\nunitat: kg\npreu_unitat: 1.9","b":"la botiga és Bonpreu","label":"no"}
+{"a":"dia: 2027-03-18\nbotiga: Mercat del Pla\nproducte: Carxofes del Prat\nquantitat: 1\nunitat: kg\npreu_unitat: 3.8","b":"la botiga és Bonpreu","label":"no"}
+{"a":"dia: 2027-03-18\nbotiga: Mercat del Pla\nproducte: Cargols per a la cassola\nquantitat: 1\nunitat: kg\npreu_unitat: 9.5","b":"la botiga és Bonpreu","label":"no"}
+{"a":"dia: 2027-04-12\nbotiga: Mercat del Pla\nproducte: Espinacs\nquantitat: 0.5\nunitat: kg\npreu_unitat: 3.2","b":"la botiga és Bonpreu","label":"no"}
+{"a":"dia: 2027-04-12\nbotiga: Mercat del Pla\nproducte: Préssec d'Aitona (conserva)\nquantitat: 2\nunitat: pot\npreu_unitat: 3.45","b":"la botiga és Bonpreu","label":"no"}
+{"a":"dia: 2027-04-12\nbotiga: Mercat del Pla\nproducte: Llenties pardines\nquantitat: 1\nunitat: kg\npreu_unitat: 2.95","b":"la botiga és Bonpreu","label":"no"}
+{"a":"dia: 2027-04-12\nbotiga: Mercat del Pla\nproducte: Formatge de l'Alt Urgell\nquantitat: 0.4\nunitat: kg\npreu_unitat: 14.5","b":"la botiga és Bonpreu","label":"no"}
+{"a":"data: 2027-03-03\nconcepte: Rebut de la llum Endesa\ncategoria: subministraments\nimport: 87.42\npagat_per: Jordi S.\namb_targeta: true","b":"és una despesa de l'Escola de Música de la Laia","label":"no"}
+{"a":"data: 2027-03-05\nconcepte: Quota de bàsquet del Pau (CB Lleida) de març\ncategoria: extraescolars\nimport: 38\npagat_per: Núria F.\namb_targeta: true","b":"és una despesa de l'Escola de Música de la Laia","label":"no"}
+{"a":"data: 2027-03-05\nconcepte: Quota de l'Escola de Música de la Laia de març\ncategoria: extraescolars\nimport: 52.5\npagat_per: Núria F.\namb_targeta: true","b":"és una despesa de l'Escola de Música de la Laia","label":"yes"}
+{"a":"data: 2027-03-08\nconcepte: Compra setmanal al Bonpreu de Pius XII\ncategoria: alimentació\nimport: 112.37\npagat_per: Núria F.\namb_targeta: true","b":"és una despesa de l'Escola de Música de la Laia","label":"no"}
+{"a":"data: 2027-03-10\nconcepte: Ortodontista del Pau, revisió\ncategoria: salut\nimport: 45\npagat_per: Jordi S.\namb_targeta: true","b":"és una despesa de l'Escola de Música de la Laia","label":"no"}
+{"a":"data: 2027-03-15\nconcepte: Gasoil al Petrocat de la Ronda\ncategoria: cotxe\nimport: 61.2\npagat_per: Jordi S.\namb_targeta: true","b":"és una despesa de l'Escola de Música de la Laia","label":"no"}
+{"a":"data: 2027-03-18\nconcepte: Fruita i verdura al Mercat del Pla\ncategoria: alimentació\nimport: 34.65\npagat_per: Núria F.\namb_targeta: false","b":"és una despesa de l'Escola de Música de la Laia","label":"no"}
+{"a":"data: 2027-03-28\nconcepte: Mona de Pasqua de la pastisseria Pujol\ncategoria: alimentació\nimport: 28\npagat_per: Jordi S.\namb_targeta: false","b":"és una despesa de l'Escola de Música de la Laia","label":"no"}
+{"a":"nen: Pau\ndia: 2027-03-06\nconcepte: Paga setmanal\nquantitat: 5\ntipus: paga","b":"la guardiola és de la Laia","label":"no"}
+{"a":"nen: Laia\ndia: 2027-03-06\nconcepte: Paga setmanal\nquantitat: 3\ntipus: paga","b":"la guardiola és de la Laia","label":"no"}
+{"a":"nen: Pau\ndia: 2027-03-09\nconcepte: Cromos de la Lliga a la llibreria Caselles\nquantitat: 4.5\ntipus: despesa","b":"la guardiola és de la Laia","label":"no"}
+{"a":"nen: Pau\ndia: 2027-03-20\nconcepte: Paga setmanal\nquantitat: 5\ntipus: paga","b":"la guardiola és de la Laia","label":"no"}
+{"a":"nen: Laia\ndia: 2027-03-20\nconcepte: Paga setmanal\nquantitat: 3\ntipus: paga","b":"la guardiola és de la Laia","label":"no"}
+{"a":"nen: Pau\ndia: 2027-03-24\nconcepte: Regal de la tieta Anna per l'aniversari\nquantitat: 20\ntipus: regal","b":"la guardiola és de la Laia","label":"no"}
+{"a":"nen: Pau\ndia: 2027-03-27\nconcepte: Entrada del cine Lauren amb els amics\nquantitat: 6.5\ntipus: despesa","b":"la guardiola és de la Laia","label":"no"}
+{"a":"nen: Pau\ndia: 2027-04-03\nconcepte: Paga setmanal\nquantitat: 5\ntipus: paga","b":"la guardiola és de la Laia","label":"no"}
+{"a":"nen: Laia\ndia: 2027-04-03\nconcepte: Paga setmanal\nquantitat: 3\ntipus: paga","b":"la guardiola és de la Laia","label":"no"}
+{"a":"nen: Laia\ndia: 2027-04-10\nconcepte: Paga setmanal\nquantitat: 3\ntipus: paga","b":"la guardiola és de la Laia","label":"no"}
+{"a":"nen: Pau\ndia: 2027-04-10\nconcepte: Paga setmanal\nquantitat: 5\ntipus: paga","b":"la guardiola és de la Laia","label":"no"}
+{"a":"nen: Pau\ndia: 2027-03-09\nconcepte: Cromos de la Lliga a la llibreria Caselles\nquantitat: 4.5\ntipus: despesa","b":"és una despesa de l'Escola de Música","label":"no"}
+{"a":"nen: Laia\ndia: 2027-03-13\nconcepte: Regal de l'àvia Montse per les bones notes\nquantitat: 10\ntipus: regal","b":"és una despesa de l'Escola de Música","label":"no"}
+{"a":"nen: Laia\ndia: 2027-03-14\nconcepte: Gelatines al quiosc de la plaça de Ricard Viñes\nquantitat: 1.8\ntipus: despesa","b":"és una despesa de l'Escola de Música","label":"no"}
+{"a":"nen: Pau\ndia: 2027-03-27\nconcepte: Entrada del cine Lauren amb els amics\nquantitat: 6.5\ntipus: despesa","b":"és una despesa de l'Escola de Música","label":"no"}
+{"a":"nen: Laia\ndia: 2027-04-11\nconcepte: Regal de l'àvia Montse per Sant Jordi avançat\nquantitat: 5\ntipus: regal","b":"és una despesa de l'Escola de Música","label":"no"}
+{"a":"dia: 2027-04-12\nbotiga: Mercat del Pla\nproducte: Espinacs\nquantitat: 0.5\nunitat: kg\npreu_unitat: 3.2","b":"el producte és llom de porc","label":"no"}
+{"a":"dia: 2027-04-12\nbotiga: Mercat del Pla\nproducte: Préssec d'Aitona (conserva)\nquantitat: 2\nunitat: pot\npreu_unitat: 3.45","b":"el producte és llom de porc","label":"no"}
+{"a":"dia: 2027-04-12\nbotiga: Mercat del Pla\nproducte: Llenties pardines\nquantitat: 1\nunitat: kg\npreu_unitat: 2.95","b":"el producte és llom de porc","label":"no"}
+{"a":"dia: 2027-04-12\nbotiga: Mercat del Pla\nproducte: Formatge de l'Alt Urgell\nquantitat: 0.4\nunitat: kg\npreu_unitat: 14.5","b":"el producte és llom de porc","label":"no"}
+{"a":"data: 2027-03-07\napat: dinar\nplat: Cargols a la llauna\ningredients: cargols, all, julivert, allioli\ncuina: el pare\ncomensals: 6","b":"el plat és llom de porc","label":"no"}
+{"a":"data: 2027-03-14\napat: dinar\nplat: Arròs amb pollastre\ningredients: arròs, pit de pollastre, tomàquet, ceba\ncuina: l'àvia\ncomensals: 5","b":"el plat és llom de porc","label":"no"}
+{"a":"data: 2027-03-19\napat: sopar\nplat: Truita de patates i amanida\ningredients: ous, patates, ceba, enciam\ncuina: la Núria\ncomensals: 4","b":"el plat és llom de porc","label":"no"}
+{"a":"data: 2027-03-21\napat: dinar\nplat: Cassola de cargols\ningredients: cargols, tomàquet, ceba, pernil\ncuina: l'àvia\ncomensals: 6","b":"el plat és llom de porc","label":"no"}
+{"a":"data: 2027-03-28\napat: dinar\nplat: Canelons de Pasqua\ningredients: carn picada, beixamel, pasta de canelons, formatge\ncuina: la tieta Anna\ncomensals: 6","b":"el plat és llom de porc","label":"no"}
+{"a":"data: 2027-04-02\napat: sopar\nplat: Crema de carxofa\ningredients: carxofes, patata, ceba, nata\ncuina: la Núria\ncomensals: 4","b":"el plat és llom de porc","label":"no"}
+{"a":"data: 2027-04-04\napat: dinar\nplat: Macarrons gratinats\ningredients: macarrons, tomàquet, carn picada, formatge\ncuina: el pare\ncomensals: 4","b":"el plat és llom de porc","label":"no"}
+{"a":"data: 2027-04-11\napat: dinar\nplat: Paella de verdures\ningredients: arròs bomba, carxofes, pebrot, mongeta tendra\ncuina: l'àvia\ncomensals: 5","b":"el plat és llom de porc","label":"no"}
+{"a":"data: 2027-04-14\napat: sopar\nplat: Espinacs a la catalana i ou ferrat\ningredients: espinacs, panses, ous\ncuina: la Núria\ncomensals: 4","b":"el plat és llom de porc","label":"no"}
+{"a":"data: 2027-04-16\napat: sopar\nplat: Llenties estofades\ningredients: llenties pardines, pastanaga, ceba, xoriço\ncuina: la Núria\ncomensals: 4","b":"el plat és llom de porc","label":"no"}
+{"a":"data: 2027-04-18\napat: dinar\nplat: Pollastre rostit amb patates\ningredients: pollastre, patates, llimona, romaní\ncuina: el pare\ncomensals: 6","b":"el plat és llom de porc","label":"no"}
+{"a":"data: 2027-04-23\napat: sopar\nplat: Coca de recapte\ningredients: massa de coca, pebrot, albergínia, arengades\ncuina: la tieta Anna\ncomensals: 5","b":"el plat és llom de porc","label":"no"}
+{"a":"data: 2027-04-25\napat: dinar\nplat: Fideuà\ningredients: fideus, sípia, gambes, allioli\ncuina: el pare\ncomensals: 5","b":"el plat és llom de porc","label":"no"}
+{"a":"data: 2027-04-27\napat: dinar\nplat: Aniversari de l'àvia: rostit de vedella\ningredients: vedella, prunes, pinyons, patates\ncuina: la Núria\ncomensals: 7","b":"el plat és llom de porc","label":"no"}
+{"a":"data: 2027-05-02\napat: dinar\nplat: Amanida de pasta i préssec en almívar\ningredients: pasta, tonyina, tomàquet, préssec d'Aitona\ncuina: el pare\ncomensals: 4","b":"el plat és llom de porc","label":"no"}
+{"a":"data: 2027-03-03\nconcepte: Rebut de la llum Endesa\ncategoria: subministraments\nimport: 87.42\npagat_per: Jordi S.\namb_targeta: true","b":"és la quota de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-05\nconcepte: Quota de bàsquet del Pau (CB Lleida) de març\ncategoria: extraescolars\nimport: 38\npagat_per: Núria F.\namb_targeta: true","b":"és la quota de bàsquet del Pau","label":"yes"}
+{"a":"data: 2027-03-05\nconcepte: Quota de l'Escola de Música de la Laia de març\ncategoria: extraescolars\nimport: 52.5\npagat_per: Núria F.\namb_targeta: true","b":"és la quota de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-08\nconcepte: Compra setmanal al Bonpreu de Pius XII\ncategoria: alimentació\nimport: 112.37\npagat_per: Núria F.\namb_targeta: true","b":"és la quota de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-10\nconcepte: Ortodontista del Pau, revisió\ncategoria: salut\nimport: 45\npagat_per: Jordi S.\namb_targeta: true","b":"és la quota de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-12\nconcepte: Menjador escolar de març\ncategoria: escola\nimport: 148.8\npagat_per: Jordi S.\namb_targeta: false","b":"és la quota de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-15\nconcepte: Gasoil al Petrocat de la Ronda\ncategoria: cotxe\nimport: 61.2\npagat_per: Jordi S.\namb_targeta: true","b":"és la quota de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-18\nconcepte: Fruita i verdura al Mercat del Pla\ncategoria: alimentació\nimport: 34.65\npagat_per: Núria F.\namb_targeta: false","b":"és la quota de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-22\nconcepte: Bambes noves per a la Laia\ncategoria: roba\nimport: 42.99\npagat_per: Núria F.\namb_targeta: true","b":"és la quota de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-28\nconcepte: Mona de Pasqua de la pastisseria Pujol\ncategoria: alimentació\nimport: 28\npagat_per: Jordi S.\namb_targeta: false","b":"és la quota de bàsquet del Pau","label":"no"}
+{"a":"quan: 2027-03-04\nhora: 17:30\nque: Entrenament de bàsquet\non: Pavelló Onze de Setembre\nalumne: Pau Solé Farré\nacompanya: Jordi\ncal_portar: roba d'esport, aigua","b":"és un entrenament o un partit de bàsquet","label":"yes"}
+{"a":"quan: 2027-03-09\nhora: 17:00\nque: Classe de llenguatge musical\non: Escola de Música Municipal\nalumne: Laia Solé Farré\nacompanya: àvia Montse\ncal_portar: ukulele, llibreta de música","b":"és un entrenament o un partit de bàsquet","label":"no"}
+{"a":"quan: 2027-03-16\nhora: 17:00\nque: Classe de llenguatge musical\non: Escola de Música Municipal\nalumne: Laia Solé Farré\nacompanya: àvia Montse\ncal_portar: ukulele, llibreta de música","b":"és un entrenament o un partit de bàsquet","label":"no"}
+{"a":"quan: 2027-03-17\nhora: 09:00\nque: Sortida al Museu de Lleida\non: Escola Pràctiques II\nalumne: Pau Solé Farré\nacompanya: \ncal_portar: esmorzar, autorització signada","b":"és un entrenament o un partit de bàsquet","label":"no"}
+{"a":"quan: 2027-03-19\nhora: 15:00\nque: Tutoria amb la mestra de la Laia\non: Escola Pràctiques II\nalumne: Laia Solé Farré\nacompanya: Núria\ncal_portar: ","b":"és un entrenament o un partit de bàsquet","label":"no"}
+{"a":"quan: 2027-05-03\nhora: 08:30\nque: Colònies a la Granja Escola de Vilanova de la Sal\non: Escola Pràctiques II\nalumne: Laia Solé Farré\nacompanya: Jordi\ncal_portar: sac de dormir, llanterna, targeta sanitària","b":"és un entrenament o un partit de bàsquet","label":"no"}
+{"a":"data: 2027-03-03\nconcepte: Rebut de la llum Endesa\ncategoria: subministraments\nimport: 87.42\npagat_per: Jordi S.\namb_targeta: true","b":"és una despesa de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-05\nconcepte: Quota de bàsquet del Pau (CB Lleida) de març\ncategoria: extraescolars\nimport: 38\npagat_per: Núria F.\namb_targeta: true","b":"és una despesa de bàsquet del Pau","label":"yes"}
+{"a":"data: 2027-03-05\nconcepte: Quota de l'Escola de Música de la Laia de març\ncategoria: extraescolars\nimport: 52.5\npagat_per: Núria F.\namb_targeta: true","b":"és una despesa de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-08\nconcepte: Compra setmanal al Bonpreu de Pius XII\ncategoria: alimentació\nimport: 112.37\npagat_per: Núria F.\namb_targeta: true","b":"és una despesa de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-10\nconcepte: Ortodontista del Pau, revisió\ncategoria: salut\nimport: 45\npagat_per: Jordi S.\namb_targeta: true","b":"és una despesa de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-12\nconcepte: Menjador escolar de març\ncategoria: escola\nimport: 148.8\npagat_per: Jordi S.\namb_targeta: false","b":"és una despesa de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-15\nconcepte: Gasoil al Petrocat de la Ronda\ncategoria: cotxe\nimport: 61.2\npagat_per: Jordi S.\namb_targeta: true","b":"és una despesa de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-18\nconcepte: Fruita i verdura al Mercat del Pla\ncategoria: alimentació\nimport: 34.65\npagat_per: Núria F.\namb_targeta: false","b":"és una despesa de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-22\nconcepte: Bambes noves per a la Laia\ncategoria: roba\nimport: 42.99\npagat_per: Núria F.\namb_targeta: true","b":"és una despesa de bàsquet del Pau","label":"no"}
+{"a":"data: 2027-03-28\nconcepte: Mona de Pasqua de la pastisseria Pujol\ncategoria: alimentació\nimport: 28\npagat_per: Jordi S.\namb_targeta: false","b":"és una despesa de bàsquet del Pau","label":"no"}
+{"a":"nen: Laia\ndia: 2027-03-06\nconcepte: Paga setmanal\nquantitat: 3\ntipus: paga","b":"la guardiola és del Pau","label":"no"}
+{"a":"nen: Laia\ndia: 2027-03-13\nconcepte: Regal de l'àvia Montse per les bones notes\nquantitat: 10\ntipus: regal","b":"la guardiola és del Pau","label":"no"}
+{"a":"nen: Laia\ndia: 2027-03-14\nconcepte: Gelatines al quiosc de la plaça de Ricard Viñes\nquantitat: 1.8\ntipus: despesa","b":"la guardiola és del Pau","label":"no"}
+{"a":"nen: Laia\ndia: 2027-03-20\nconcepte: Paga setmanal\nquantitat: 3\ntipus: paga","b":"la guardiola és del Pau","label":"no"}
+{"a":"nen: Pau\ndia: 2027-03-24\nconcepte: Regal de la tieta Anna per l'aniversari\nquantitat: 20\ntipus: regal","b":"la guardiola és del Pau","label":"no"}
+{"a":"nen: Pau\ndia: 2027-03-27\nconcepte: Entrada del cine Lauren amb els amics\nquantitat: 6.5\ntipus: despesa","b":"la guardiola és del Pau","label":"no"}
+{"a":"nen: Laia\ndia: 2027-03-29\nconcepte: Mona de Pasqua de la tieta Anna (diners)\nquantitat: 5\ntipus: regal","b":"la guardiola és del Pau","label":"no"}
+{"a":"nen: Laia\ndia: 2027-04-03\nconcepte: Paga setmanal\nquantitat: 3\ntipus: paga","b":"la guardiola és del Pau","label":"no"}
+{"a":"nen: Laia\ndia: 2027-04-10\nconcepte: Paga setmanal\nquantitat: 3\ntipus: paga","b":"la guardiola és del Pau","label":"no"}
+{"a":"nen: Laia\ndia: 2027-04-11\nconcepte: Regal de l'àvia Montse per Sant Jordi avançat\nquantitat: 5\ntipus: regal","b":"la guardiola és del Pau","label":"no"}
+{"a":"nen: Pau\ndia: 2027-03-06\nconcepte: Paga setmanal\nquantitat: 5\ntipus: paga","b":"és una despesa de bàsquet","label":"no"}
+{"a":"nen: Laia\ndia: 2027-03-06\nconcepte: Paga setmanal\nquantitat: 3\ntipus: paga","b":"és una despesa de bàsquet","label":"no"}
+{"a":"nen: Laia\ndia: 2027-03-13\nconcepte: Regal de l'àvia Montse per les bones notes\nquantitat: 10\ntipus: regal","b":"és una despesa de bàsquet","label":"no"}
+{"a":"nen: Laia\ndia: 2027-03-14\nconcepte: Gelatines al quiosc de la plaça de Ricard Viñes\nquantitat: 1.8\ntipus: despesa","b":"és una despesa de bàsquet","label":"no"}
+{"a":"nen: Pau\ndia: 2027-03-20\nconcepte: Paga setmanal\nquantitat: 5\ntipus: paga","b":"és una despesa de bàsquet","label":"no"}
+{"a":"nen: Laia\ndia: 2027-03-20\nconcepte: Paga setmanal\nquantitat: 3\ntipus: paga","b":"és una despesa de bàsquet","label":"no"}
+{"a":"nen: Pau\ndia: 2027-03-24\nconcepte: Regal de la tieta Anna per l'aniversari\nquantitat: 20\ntipus: regal","b":"és una despesa de bàsquet","label":"no"}
+{"a":"nen: Pau\ndia: 2027-03-27\nconcepte: Entrada del cine Lauren amb els amics\nquantitat: 6.5\ntipus: despesa","b":"és una despesa de bàsquet","label":"no"}
+{"a":"nen: Laia\ndia: 2027-03-29\nconcepte: Mona de Pasqua de la tieta Anna (diners)\nquantitat: 5\ntipus: regal","b":"és una despesa de bàsquet","label":"no"}
+{"a":"nen: Pau\ndia: 2027-04-03\nconcepte: Paga setmanal\nquantitat: 5\ntipus: paga","b":"és una despesa de bàsquet","label":"no"}
+{"a":"nen: Laia\ndia: 2027-04-03\nconcepte: Paga setmanal\nquantitat: 3\ntipus: paga","b":"és una despesa de bàsquet","label":"no"}
+{"a":"nen: Laia\ndia: 2027-04-10\nconcepte: Paga setmanal\nquantitat: 3\ntipus: paga","b":"és una despesa de bàsquet","label":"no"}
+{"a":"nen: Pau\ndia: 2027-04-10\nconcepte: Paga setmanal\nquantitat: 5\ntipus: paga","b":"és una despesa de bàsquet","label":"no"}
+{"a":"nen: Laia\ndia: 2027-04-11\nconcepte: Regal de l'àvia Montse per Sant Jordi avançat\nquantitat: 5\ntipus: regal","b":"és una despesa de bàsquet","label":"no"}
+{"a":"quan: 2027-03-04\nhora: 17:30\nque: Entrenament de bàsquet\non: Pavelló Onze de Setembre\nalumne: Pau Solé Farré\nacompanya: Jordi\ncal_portar: roba d'esport, aigua","b":"és de la Laia","label":"no"}
+{"a":"quan: 2027-03-06\nhora: 10:00\nque: Partit de bàsquet contra el Maristes\non: Pavelló Onze de Setembre\nalumne: Pau Solé Farré\nacompanya: Jordi\ncal_portar: equipació, aigua","b":"és de la Laia","label":"no"}
+{"a":"quan: 2027-03-09\nhora: 17:00\nque: Classe de llenguatge musical\non: Escola de Música Municipal\nalumne: Laia Solé Farré\nacompanya: àvia Montse\ncal_portar: ukulele, llibreta de música","b":"és de la Laia","label":"yes"}
+{"a":"quan: 2027-03-16\nhora: 17:00\nque: Classe de llenguatge musical\non: Escola de Música Municipal\nalumne: Laia Solé Farré\nacompanya: àvia Montse\ncal_portar: ukulele, llibreta de música","b":"és de la Laia","label":"yes"}
+{"a":"quan: 2027-03-17\nhora: 09:00\nque: Sortida al Museu de Lleida\non: Escola Pràctiques II\nalumne: Pau Solé Farré\nacompanya: \ncal_portar: esmorzar, autorització signada","b":"és de la Laia","label":"no"}
+{"a":"quan: 2027-03-19\nhora: 15:00\nque: Tutoria amb la mestra de la Laia\non: Escola Pràctiques II\nalumne: Laia Solé Farré\nacompanya: Núria\ncal_portar: ","b":"és de la Laia","label":"yes"}
+{"a":"quan: 2027-04-06\nhora: 17:00\nque: Classe de llenguatge musical\non: Escola de Música Municipal\nalumne: Laia Solé Farré\nacompanya: tieta Anna\ncal_portar: ukulele","b":"és de la Laia","label":"yes"}
+{"a":"quan: 2027-04-08\nhora: 17:30\nque: Entrenament de bàsquet\non: Pavelló Onze de Setembre\nalumne: Pau Solé Farré\nacompanya: Jordi\ncal_portar: roba d'esport, aigua","b":"és de la Laia","label":"no"}
+{"a":"quan: 2027-04-10\nhora: 11:30\nque: Partit de bàsquet contra el Lleida Bàsquet Club\non: Pavelló Barris Nord\nalumne: Pau Solé Farré\nacompanya: Núria\ncal_portar: equipació, aigua, mitjons nous","b":"és de la Laia","label":"no"}
+{"a":"dia: 2027-03-03\nhora: 09:15\npacient: Laia S.\nmotiu: Revisió dels 7 anys\nprofessional: Dra. Cristina Vilalta (pediatra)\ncentre: CAP Rambla de Ferran\nestat: feta\ndejuni: false","b":"és de la Laia","label":"yes"}
+{"a":"dia: 2027-03-10\nhora: 18:00\npacient: Pau S.\nmotiu: Revisió de l'aparell\nprofessional: Dr. Xavier Gené (ortodontista)\ncentre: Clínica Dental Gené\nestat: feta\ndejuni: false","b":"és de la Laia","label":"no"}
+{"a":"dia: 2027-03-11\nhora: 08:00\npacient: M. Pujol\nmotiu: Anàlisi de sang\nprofessional: Infermeria\ncentre: CAP Onze de Setembre\nestat: feta\ndejuni: true","b":"és de la Laia","label":"no"}
+{"a":"dia: 2027-03-16\nhora: 12:30\npacient: J. Solé\nmotiu: Fisioteràpia del genoll\nprofessional: Sílvia Roca (fisioterapeuta)\ncentre: Fisio Ronda Lleida\nestat: feta\ndejuni: false","b":"és de la Laia","label":"no"}
+{"a":"dia: 2027-03-23\nhora: 10:40\npacient: M. Pujol\nmotiu: Resultats de l'anàlisi\nprofessional: Dr. Ramon Bergés (capçalera)\ncentre: CAP Onze de Setembre\nestat: feta\ndejuni: false","b":"és de la Laia","label":"no"}
+{"a":"dia: 2027-03-30\nhora: 16:20\npacient: Laia S.\nmotiu: Tos i febre\nprofessional: Dra. Cristina Vilalta (pediatra)\ncentre: CAP Rambla de Ferran\nestat: feta\ndejuni: false","b":"és de la Laia","label":"yes"}
+{"a":"dia: 2027-04-06\nhora: 11:00\npacient: N. Farré\nmotiu: Revisió ginecològica\nprofessional: Dra. Eva Montaner\ncentre: Hospital Arnau de Vilanova\nestat: anul·lada\ndejuni: false","b":"és de la Laia","label":"no"}
+{"a":"dia: 2027-04-07\nhora: 17:45\npacient: Pau S.\nmotiu: Mal d'orella amb febre (urgències)\nprofessional: Urgències pediàtriques\ncentre: Hospital Arnau de Vilanova\nestat: feta\ndejuni: false","b":"és de la Laia","label":"no"}
+{"a":"dia: 2027-04-14\nhora: 18:00\npacient: Pau S.\nmotiu: Ajust de l'aparell\nprofessional: Dr. Xavier Gené (ortodontista)\ncentre: Clínica Dental Gené\nestat: confirmada\ndejuni: false","b":"és de la Laia","label":"no"}
+{"a":"dia: 2027-03-03\nhora: 09:15\npacient: Laia S.\nmotiu: Revisió dels 7 anys\nprofessional: Dra. Cristina Vilalta (pediatra)\ncentre: CAP Rambla de Ferran\nestat: feta\ndejuni: false","b":"és una revisió ginecològica","label":"no"}
+{"a":"dia: 2027-03-10\nhora: 18:00\npacient: Pau S.\nmotiu: Revisió de l'aparell\nprofessional: Dr. Xavier Gené (ortodontista)\ncentre: Clínica Dental Gené\nestat: feta\ndejuni: false","b":"és una revisió ginecològica","label":"no"}
+{"a":"dia: 2027-03-11\nhora: 08:00\npacient: M. Pujol\nmotiu: Anàlisi de sang\nprofessional: Infermeria\ncentre: CAP Onze de Setembre\nestat: feta\ndejuni: true","b":"és una revisió ginecològica","label":"no"}
+{"a":"dia: 2027-03-16\nhora: 12:30\npacient: J. Solé\nmotiu: Fisioteràpia del genoll\nprofessional: Sílvia Roca (fisioterapeuta)\ncentre: Fisio Ronda Lleida\nestat: feta\ndejuni: false","b":"és una revisió ginecològica","label":"no"}
+{"a":"dia: 2027-03-23\nhora: 10:40\npacient: M. Pujol\nmotiu: Resultats de l'anàlisi\nprofessional: Dr. Ramon Bergés (capçalera)\ncentre: CAP Onze de Setembre\nestat: feta\ndejuni: false","b":"és una revisió ginecològica","label":"no"}
+{"a":"dia: 2027-03-30\nhora: 16:20\npacient: Laia S.\nmotiu: Tos i febre\nprofessional: Dra. Cristina Vilalta (pediatra)\ncentre: CAP Rambla de Ferran\nestat: feta\ndejuni: false","b":"és una revisió ginecològica","label":"no"}
+{"a":"dia: 2027-04-06\nhora: 11:00\npacient: N. Farré\nmotiu: Revisió ginecològica\nprofessional: Dra. Eva Montaner\ncentre: Hospital Arnau de Vilanova\nestat: anul·lada\ndejuni: false","b":"és una revisió ginecològica","label":"yes"}
+{"a":"dia: 2027-04-07\nhora: 17:45\npacient: Pau S.\nmotiu: Mal d'orella amb febre (urgències)\nprofessional: Urgències pediàtriques\ncentre: Hospital Arnau de Vilanova\nestat: feta\ndejuni: false","b":"és una revisió ginecològica","label":"no"}
+{"a":"dia: 2027-04-14\nhora: 18:00\npacient: Pau S.\nmotiu: Ajust de l'aparell\nprofessional: Dr. Xavier Gené (ortodontista)\ncentre: Clínica Dental Gené\nestat: confirmada\ndejuni: false","b":"és una revisió ginecològica","label":"no"}
+{"a":"dia: 2027-04-21\nhora: 12:30\npacient: J. Solé\nmotiu: Fisioteràpia del genoll\nprofessional: Sílvia Roca (fisioterapeuta)\ncentre: Fisio Ronda Lleida\nestat: confirmada\ndejuni: false","b":"és una revisió ginecològica","label":"no"}
+{"a":"dia: 2027-04-27\nhora: 08:10\npacient: J. Solé\nmotiu: Analítica de colesterol\nprofessional: Infermeria\ncentre: CAP Rambla de Ferran\nestat: demanada\ndejuni: true","b":"és una revisió ginecològica","label":"no"}
+{"a":"dia: 2027-04-28\nhora: 10:00\npacient: M. Pujol\nmotiu: Oculista: graduació d'ulleres\nprofessional: Dr. Joan Ribes (oftalmòleg)\ncentre: Hospital Santa Maria\nestat: demanada\ndejuni: false","b":"és una revisió ginecològica","label":"no"}
+{"a":"dia: 2027-05-04\nhora: 16:00\npacient: Pau S.\nmotiu: Control de l'otitis\nprofessional: Dra. Cristina Vilalta (pediatra)\ncentre: CAP Rambla de Ferran\nestat: demanada\ndejuni: false","b":"és una revisió ginecològica","label":"no"}
+{"a":"dia: 2027-05-10\nhora: 09:30\npacient: Laia S.\nmotiu: Vacuna de la varicel·la (dosi de record)\nprofessional: Infermeria pediàtrica\ncentre: CAP Rambla de Ferran\nestat: demanada\ndejuni: false","b":"és una revisió ginecològica","label":"no"}
+{"a":"dia: 2027-05-12\nhora: 18:00\npacient: Pau S.\nmotiu: Revisió de l'aparell\nprofessional: Dr. Xavier Gené (ortodontista)\ncentre: Clínica Dental Gené\nestat: demanada\ndejuni: false","b":"és una revisió ginecològica","label":"no"}
+{"a":"data: 2027-03-03\nconcepte: Rebut de la llum Endesa\ncategoria: subministraments\nimport: 87.42\npagat_per: Jordi S.\namb_targeta: true","b":"és una quota d'extraescolar del Pau","label":"no"}
+{"a":"data: 2027-03-05\nconcepte: Quota de bàsquet del Pau (CB Lleida) de març\ncategoria: extraescolars\nimport: 38\npagat_per: Núria F.\namb_targeta: true","b":"és una quota d'extraescolar del Pau","label":"yes"}
+{"a":"data: 2027-03-05\nconcepte: Quota de l'Escola de Música de la Laia de març\ncategoria: extraescolars\nimport: 52.5\npagat_per: Núria F.\namb_targeta: true","b":"és una quota d'extraescolar del Pau","label":"no"}
+{"a":"data: 2027-03-08\nconcepte: Compra setmanal al Bonpreu de Pius XII\ncategoria: alimentació\nimport: 112.37\npagat_per: Núria F.\namb_targeta: true","b":"és una quota d'extraescolar del Pau","label":"no"}
+{"a":"data: 2027-03-10\nconcepte: Ortodontista del Pau, revisió\ncategoria: salut\nimport: 45\npagat_per: Jordi S.\namb_targeta: true","b":"és una quota d'extraescolar del Pau","label":"no"}
+{"a":"data: 2027-03-12\nconcepte: Menjador escolar de març\ncategoria: escola\nimport: 148.8\npagat_per: Jordi S.\namb_targeta: false","b":"és una quota d'extraescolar del Pau","label":"no"}
+{"a":"data: 2027-03-15\nconcepte: Gasoil al Petrocat de la Ronda\ncategoria: cotxe\nimport: 61.2\npagat_per: Jordi S.\namb_targeta: true","b":"és una quota d'extraescolar del Pau","label":"no"}
+{"a":"data: 2027-03-18\nconcepte: Fruita i verdura al Mercat del Pla\ncategoria: alimentació\nimport: 34.65\npagat_per: Núria F.\namb_targeta: false","b":"és una quota d'extraescolar del Pau","label":"no"}
+{"a":"data: 2027-03-22\nconcepte: Bambes noves per a la Laia\ncategoria: roba\nimport: 42.99\npagat_per: Núria F.\namb_targeta: true","b":"és una quota d'extraescolar del Pau","label":"no"}
+{"a":"data: 2027-03-28\nconcepte: Mona de Pasqua de la pastisseria Pujol\ncategoria: alimentació\nimport: 28\npagat_per: Jordi S.\namb_targeta: false","b":"és una quota d'extraescolar del Pau","label":"no"}
+{"a":"data: 2027-03-03\nconcepte: Rebut de la llum Endesa\ncategoria: subministraments\nimport: 87.42\npagat_per: Jordi S.\namb_targeta: true","b":"és una quota d'extraescolar de la Laia","label":"no"}
+{"a":"data: 2027-03-05\nconcepte: Quota de l'Escola de Música de la Laia de març\ncategoria: extraescolars\nimport: 52.5\npagat_per: Núria F.\namb_targeta: true","b":"és una quota d'extraescolar de la Laia","label":"yes"}
+{"a":"data: 2027-03-08\nconcepte: Compra setmanal al Bonpreu de Pius XII\ncategoria: alimentació\nimport: 112.37\npagat_per: Núria F.\namb_targeta: true","b":"és una quota d'extraescolar de la Laia","label":"no"}
+{"a":"data: 2027-03-10\nconcepte: Ortodontista del Pau, revisió\ncategoria: salut\nimport: 45\npagat_per: Jordi S.\namb_targeta: true","b":"és una quota d'extraescolar de la Laia","label":"no"}
+{"a":"data: 2027-03-12\nconcepte: Menjador escolar de març\ncategoria: escola\nimport: 148.8\npagat_per: Jordi S.\namb_targeta: false","b":"és una quota d'extraescolar de la Laia","label":"no"}
+{"a":"data: 2027-03-15\nconcepte: Gasoil al Petrocat de la Ronda\ncategoria: cotxe\nimport: 61.2\npagat_per: Jordi S.\namb_targeta: true","b":"és una quota d'extraescolar de la Laia","label":"no"}
+{"a":"data: 2027-03-18\nconcepte: Fruita i verdura al Mercat del Pla\ncategoria: alimentació\nimport: 34.65\npagat_per: Núria F.\namb_targeta: false","b":"és una quota d'extraescolar de la Laia","label":"no"}
+{"a":"data: 2027-03-22\nconcepte: Bambes noves per a la Laia\ncategoria: roba\nimport: 42.99\npagat_per: Núria F.\namb_targeta: true","b":"és una quota d'extraescolar de la Laia","label":"no"}
+{"a":"data: 2027-03-28\nconcepte: Mona de Pasqua de la pastisseria Pujol\ncategoria: alimentació\nimport: 28\npagat_per: Jordi S.\namb_targeta: false","b":"és una quota d'extraescolar de la Laia","label":"no"}
+{"a":"data: 2027-03-07\nconcepte: Esmorzar sortida Tavertet (Bar El Racó)\nimport: -86.4\ncategoria: sortides\ncompte: caixa\nresp: Pere","b":"és una remesa d'ingrés de quotes de socis","label":"no"}
+{"a":"data: 2027-03-08\nconcepte: Assegurança federativa FEEC, 1r trimestre\nimport: -318\ncategoria: assegurances\ncompte: banc\nresp: Núria","b":"és una remesa d'ingrés de quotes de socis","label":"no"}
+{"a":"data: 2027-03-11\nconcepte: Lloguer del local social, març\nimport: -180\ncategoria: local\ncompte: banc\nresp: Núria","b":"és una remesa d'ingrés de quotes de socis","label":"no"}
+{"a":"data: 2027-03-21\nconcepte: Autocar Calsina, Coll de Bracons\nimport: -385\ncategoria: sortides\ncompte: banc\nresp: Pere","b":"és una remesa d'ingrés de quotes de socis","label":"no"}
+{"a":"data: 2027-03-28\nconcepte: Devolució bestreta ruta de Lluçà (anul·lada)\nimport: -120\ncategoria: sortides\ncompte: caixa\nresp: Laia","b":"és una remesa d'ingrés de quotes de socis","label":"no"}
+{"a":"data: 2027-03-31\nconcepte: Comissions bancàries trimestre\nimport: -14.85\ncategoria: banc\ncompte: banc\nresp: Núria","b":"és una remesa d'ingrés de quotes de socis","label":"no"}
+{"a":"data: 2027-04-04\nconcepte: Dinar Restaurant Can Xandri, Rupit (28 menús)\nimport: -490\ncategoria: sortides\ncompte: banc\nresp: Jordi","b":"és una remesa d'ingrés de quotes de socis","label":"no"}
+{"a":"data: 2027-04-08\nconcepte: Lloguer del local social, abril\nimport: -180\ncategoria: local\ncompte: banc\nresp: Núria","b":"és una remesa d'ingrés de quotes de socis","label":"no"}
+{"a":"data: 2027-04-11\nconcepte: Autocar Calsina, Sant Segimon\nimport: -410\ncategoria: sortides\ncompte: banc\nresp: Pere","b":"és una remesa d'ingrés de quotes de socis","label":"no"}
+{"a":"data: 2027-04-18\nconcepte: Autocar Calsina, pantà de Sau (previst)\nimport: -395\ncategoria: sortides\ncompte: banc\nresp: Arnau","b":"és una remesa d'ingrés de quotes de socis","label":"no"}
+{"a":"data: 2027-05-01\nconcepte: Refugi de Santa Fe, sopar i dormir (previst)\nimport: -560\ncategoria: sortides\ncompte: banc\nresp: Pere","b":"és una remesa d'ingrés de quotes de socis","label":"no"}

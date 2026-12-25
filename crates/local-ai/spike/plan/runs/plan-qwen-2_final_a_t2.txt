@@ -1,0 +1,60 @@
+  ✗ Quin dia ha de tornar el Ferran la llanterna?
+      pla arranjaments first(.arranjaments[] | select(.client | ascii_downcase | contains("ferran"))) | {data_devolucio: .data_entrega}  [sense resultat]
+      → NotEnoughData
+      esperat {"data_devolucio":"2027-03-02"} (calien ["prestecs"])
+  · no hi ha dades (seguretat 0.983), i no és cert: Quants anys fa que la Sílvia es dedica a això?
+  ✗ Quants anys fa que la Sílvia es dedica a això?
+      pla  null
+      → NotEnoughData
+      esperat {"anys":5} (calien ["monitors"])
+  · no hi ha dades (seguretat 0.986), i no és cert: Quant es triga a fer l'escalivada?
+  ✗ Quant es triga a fer l'escalivada?
+      pla  null
+      → NotEnoughData
+      esperat {"minuts":90} (calien ["receptes"])
+  · no hi ha dades (seguretat 0.975), i no és cert: De quin any és el duro de plata?
+  ✗ De quin any és el duro de plata?
+      pla  null
+      → NotEnoughData
+      esperat {"any":1957} (calien ["monedes"])
+  ✗ Quantes peces hi ha ara a la cua de reparacions?
+      pla arranjaments {quantitat: ([.arranjaments[] | select(.arranjament | ascii_downcase | contains("reparacions"))] | length)}
+      → Answer(Object {"quantitat": Number(0)})
+      esperat {"quantitat":9} (calien ["arranjaments"])
+  ✗ Quantes monedes he afegit aquest mes a la col·lecció?
+      pla inventari {quantitat: (([.inventari[] | select(.pes_kg > 0 and .estat == "bo" and .pes_kg > 0.1) | .quantitat] | add) // 0)}
+      → Answer(Object {"quantitat": Number(11)})
+      esperat {"quantitat":4} (calien ["monedes"])
+  ✗ Quant sumen els arranjaments que són urgents?
+      pla arranjaments {total: ([.arranjaments[] | select(.urgent == true)] | length)}
+      → Answer(Object {"total": Number(3)})
+      esperat {"total":24} (calien ["arranjaments"])
+  ✗ Quants diners entraran amb les classes de la setmana que ve?
+      pla classes {total: ([.classes[] | select(.data >= "2027-03-08" and .data <= "2027-03-14")] | length)}
+      → Answer(Object {"total": Number(2)})
+      esperat {"total":85} (calien ["classes"])
+  ✗ Quanta fiança tenim ara mateix en joc, de coses que són fora?
+      pla prestecs {total: ([.prestecs[] | select(.retornat | not)] | length)}
+      → Answer(Object {"total": Number(6)})
+      esperat {"total":70} (calien ["prestecs"])
+  ✗ Quins plats de les vetllades són sense carn ni peix?
+      pla vetllades {plats: [.vetllades[] | select(.vegetaria | not) | .plat]}
+      → Answer(Object {"plats": Array [String("mongetes amb botifarra"), String("escudella"), String("arròs negre"), String("fricandó")]})
+      esperat {"plats":["canelons de carabassa","coca de recapte","crema catalana","bunyols"]} (calien ["vetllades"])
+  ✗ Quina és la moneda que he comprat més recentment?
+      pla subhastes .subhastes | min_by(.data_final) | {moneda: .moneda}
+      → Answer(Object {"moneda": String("corona danesa")})
+      esperat {"moneda":"cèntim d'euro"} (calien ["monedes"])
+  ✗ Quin alumne té la classe més llunyana de tot el calendari?
+      pla classes .classes | max_by(.durada_minuts) | {alumne: .alumne}
+      → Answer(Object {"alumne": String("Xavi")})
+      esperat {"alumne":"Marc"} (calien ["classes"])
+  ✗ Demà farà bon dia per anar a surfejar?
+      pla classes {bon_dia: any(.classes[]; .data == "2027-03-05")}
+      → Answer(Object {"bon_dia": Bool(false)})
+      esperat null (calien [])
+  · no hi ha dades (seguretat 0.983), i és cert: Quin és el telèfon de la Marta?
+  · no hi ha dades (seguretat 0.972), i és cert: Quantes calories té la crema catalana?
+plan-qwen-2-Q8_0.gguf: encerts 27/40 (67.5%), tria les consultes 33/40, el router les ofereix 36/40, filtres sense resultat 1, errors 0; càrrega 492.7ms, mediana 21.31s (llegir 17.77s, dels quals abans de la pregunta 15.68s; escriure 3.55s), pitjor 35.81s, tokens 967
+    consultes ofertes per pregunta: de 4 a 4, mitjana 4.0
+    memòria màxima 1197520 kB (anònima ara 281132 kB)

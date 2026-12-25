@@ -1,0 +1,1 @@
+fg-12ep on its own training examples (80): camps correctes 108/108 (100.0%), casos sencers 80/80 (100.0%), consultes necessàries cridades 80/80, errors 0

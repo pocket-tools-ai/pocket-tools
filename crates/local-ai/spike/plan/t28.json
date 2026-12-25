@@ -1,0 +1,4142 @@
+{
+ "date": "2027-03-23",
+ "tools": [
+  {
+   "name": "Marcador de cartes",
+   "queries": [
+    {
+     "name": "partides_cartes",
+     "description": "Torna les partides de cartes jugades, cadascuna amb la data, el joc, qui ha guanyat, els punts del guanyador, el lloc i la llista de jugadors.",
+     "records": [
+      {
+       "data": "2027-02-14",
+       "joc": "Botifarra",
+       "guanyador": "Marta",
+       "punts": 112,
+       "lloc": "Casa de l'avi",
+       "jugadors": [
+        "Marta",
+        "Pau",
+        "Jordi",
+        "Núria"
+       ]
+      },
+      {
+       "data": "2027-02-21",
+       "joc": "Truc",
+       "guanyador": "Jordi",
+       "punts": 30,
+       "lloc": "Bar del Centre",
+       "jugadors": [
+        "Jordi",
+        "Pau"
+       ]
+      },
+      {
+       "data": "2027-02-28",
+       "joc": "Botifarra",
+       "guanyador": "Pau",
+       "punts": 98,
+       "lloc": "Casa de l'avi",
+       "jugadors": [
+        "Pau",
+        "Marta",
+        "Jordi",
+        "Núria"
+       ]
+      },
+      {
+       "data": "2027-03-02",
+       "joc": "Truc",
+       "guanyador": "Núria",
+       "punts": 30,
+       "lloc": "Casal d'avis",
+       "jugadors": [
+        "Núria",
+        "Rosa"
+       ]
+      },
+      {
+       "data": "2027-03-06",
+       "joc": "Escala 40",
+       "guanyador": "Núria",
+       "punts": 215,
+       "lloc": "Casal d'avis",
+       "jugadors": [
+        "Núria",
+        "Rosa",
+        "Marta"
+       ]
+      },
+      {
+       "data": "2027-03-12",
+       "joc": "Botifarra",
+       "guanyador": "Marta",
+       "punts": 105,
+       "lloc": "Bar del Centre",
+       "jugadors": [
+        "Marta",
+        "Pau",
+        "Jordi",
+        "Rosa"
+       ]
+      },
+      {
+       "data": "2027-03-17",
+       "joc": "Truc",
+       "guanyador": "Pau",
+       "punts": 24,
+       "lloc": "Casa de l'avi",
+       "jugadors": [
+        "Pau",
+        "Jordi"
+       ]
+      },
+      {
+       "data": "2027-03-20",
+       "joc": "Escala 40",
+       "guanyador": "Rosa",
+       "punts": 187,
+       "lloc": "Casal d'avis",
+       "jugadors": [
+        "Rosa",
+        "Núria",
+        "Marta"
+       ]
+      },
+      {
+       "data": "2027-03-22",
+       "joc": "Botifarra",
+       "guanyador": "Jordi",
+       "punts": 120,
+       "lloc": "Bar del Centre",
+       "jugadors": [
+        "Jordi",
+        "Núria",
+        "Pau",
+        "Marta"
+       ]
+      },
+      {
+       "data": "2027-03-23",
+       "joc": "Truc",
+       "guanyador": "Marta",
+       "punts": 30,
+       "lloc": "Casa de l'avi",
+       "jugadors": [
+        "Marta",
+        "Pau"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Reserves de l'escape room",
+   "queries": [
+    {
+     "name": "reserves_escape",
+     "description": "Torna les reserves de l'escape room, cadascuna amb el dia, l'hora, qui l'ha feta, la sala, quantes persones són i si ja està pagada.",
+     "records": [
+      {
+       "data": "2027-02-20",
+       "hora": "17:00",
+       "qui_reserva": "Laia",
+       "sala": "La Masia Maleïda",
+       "persones": 4,
+       "pagat": true
+      },
+      {
+       "data": "2027-03-05",
+       "hora": "19:30",
+       "qui_reserva": "Oriol",
+       "sala": "El Tresor del Pirata",
+       "persones": 6,
+       "pagat": true
+      },
+      {
+       "data": "2027-03-13",
+       "hora": "16:00",
+       "qui_reserva": "Carles",
+       "sala": "La Masia Maleïda",
+       "persones": 3,
+       "pagat": true
+      },
+      {
+       "data": "2027-03-19",
+       "hora": "20:00",
+       "qui_reserva": "Montse",
+       "sala": "Missió Final",
+       "persones": 5,
+       "pagat": true
+      },
+      {
+       "data": "2027-03-22",
+       "hora": "18:00",
+       "qui_reserva": "Laia",
+       "sala": "El Tresor del Pirata",
+       "persones": 4,
+       "pagat": true
+      },
+      {
+       "data": "2027-03-23",
+       "hora": "21:00",
+       "qui_reserva": "Oriol",
+       "sala": "Missió Final",
+       "persones": 6,
+       "pagat": false
+      },
+      {
+       "data": "2027-03-26",
+       "hora": "17:30",
+       "qui_reserva": "Ferran",
+       "sala": "La Masia Maleïda",
+       "persones": 2,
+       "pagat": false
+      },
+      {
+       "data": "2027-03-27",
+       "hora": "19:00",
+       "qui_reserva": "Montse",
+       "sala": "El Tresor del Pirata",
+       "persones": 5,
+       "pagat": true
+      },
+      {
+       "data": "2027-04-02",
+       "hora": "18:30",
+       "qui_reserva": "Carles",
+       "sala": "Missió Final",
+       "persones": 4,
+       "pagat": false
+      },
+      {
+       "data": "2027-04-10",
+       "hora": "16:30",
+       "qui_reserva": "Laia",
+       "sala": "La Masia Maleïda",
+       "persones": 3,
+       "pagat": false
+      },
+      {
+       "data": "2027-04-17",
+       "hora": "20:30",
+       "qui_reserva": "Ferran",
+       "sala": "El Tresor del Pirata",
+       "persones": 6,
+       "pagat": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Lliga de trivial",
+   "queries": [
+    {
+     "name": "classificacio_trivial",
+     "description": "Torna la classificació de la lliga de trivial, cada equip amb els punts, els partits jugats, qui n'és el capità i la llista de membres.",
+     "records": [
+      {
+       "equip": "Els Savis del Poble",
+       "punts": 24,
+       "partits": 8,
+       "capita": "Anna",
+       "membres": [
+        "Anna",
+        "Quim",
+        "Berta"
+       ]
+      },
+      {
+       "equip": "Cervells Fosos",
+       "punts": 21,
+       "partits": 8,
+       "capita": "Pere",
+       "membres": [
+        "Pere",
+        "Mireia",
+        "Joan"
+       ]
+      },
+      {
+       "equip": "Pregunta i Gat",
+       "punts": 18,
+       "partits": 7,
+       "capita": "Clara",
+       "membres": [
+        "Clara",
+        "Dídac"
+       ]
+      },
+      {
+       "equip": "Neurones en Vaga",
+       "punts": 15,
+       "partits": 8,
+       "capita": "Sergi",
+       "membres": [
+        "Sergi",
+        "Aina",
+        "Roger"
+       ]
+      },
+      {
+       "equip": "Els Enciclopèdics",
+       "punts": 12,
+       "partits": 7,
+       "capita": "Neus",
+       "membres": [
+        "Neus",
+        "Biel",
+        "Ona"
+       ]
+      },
+      {
+       "equip": "Trivials Pursuit",
+       "punts": 9,
+       "partits": 8,
+       "capita": "Marc",
+       "membres": [
+        "Marc",
+        "Eva"
+       ]
+      },
+      {
+       "equip": "Resposta Incorrecta",
+       "punts": 6,
+       "partits": 7,
+       "capita": "Ivet",
+       "membres": [
+        "Ivet",
+        "Gerard",
+        "Judit"
+       ]
+      },
+      {
+       "equip": "Cap Idea",
+       "punts": 3,
+       "partits": 8,
+       "capita": "Pol",
+       "membres": [
+        "Pol",
+        "Carlota"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "jornades_trivial",
+     "description": "Torna les jornades de la lliga de trivial, cadascuna amb el dia, l'equip local, l'equip visitant, el bar on es juga i el tema de la ronda.",
+     "records": [
+      {
+       "data": "2027-03-02",
+       "local": "Els Savis del Poble",
+       "visitant": "Cap Idea",
+       "bar": "Bar Cal Pep",
+       "tema": "Història"
+      },
+      {
+       "data": "2027-03-09",
+       "local": "Cervells Fosos",
+       "visitant": "Pregunta i Gat",
+       "bar": "Bar Cal Pep",
+       "tema": "Cinema"
+      },
+      {
+       "data": "2027-03-16",
+       "local": "Neurones en Vaga",
+       "visitant": "Els Enciclopèdics",
+       "bar": "Cafè de la Plaça",
+       "tema": "Geografia"
+      },
+      {
+       "data": "2027-03-23",
+       "local": "Trivials Pursuit",
+       "visitant": "Resposta Incorrecta",
+       "bar": "Cafè de la Plaça",
+       "tema": "Música"
+      },
+      {
+       "data": "2027-03-26",
+       "local": "Cervells Fosos",
+       "visitant": "Els Enciclopèdics",
+       "bar": "Bar Cal Pep",
+       "tema": "Gastronomia"
+      },
+      {
+       "data": "2027-03-30",
+       "local": "Els Savis del Poble",
+       "visitant": "Cervells Fosos",
+       "bar": "Bar Cal Pep",
+       "tema": "Esports"
+      },
+      {
+       "data": "2027-04-06",
+       "local": "Pregunta i Gat",
+       "visitant": "Neurones en Vaga",
+       "bar": "Cafè de la Plaça",
+       "tema": "Ciència"
+      },
+      {
+       "data": "2027-04-13",
+       "local": "Els Enciclopèdics",
+       "visitant": "Trivials Pursuit",
+       "bar": "Bar Cal Pep",
+       "tema": "Literatura"
+      },
+      {
+       "data": "2027-04-20",
+       "local": "Cap Idea",
+       "visitant": "Resposta Incorrecta",
+       "bar": "Cafè de la Plaça",
+       "tema": "Cinema"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Construccions de Lego",
+   "queries": [
+    {
+     "name": "construccions_lego",
+     "description": "Torna les construccions de Lego, cadascuna amb el nom, qui la fa, quantes peces té, si ja està acabada, el dia que es va començar i el tema.",
+     "records": [
+      {
+       "nom": "Castell Medieval",
+       "constructor": "Nil",
+       "peces": 2300,
+       "acabada": true,
+       "data_inici": "2027-02-12",
+       "tema": "Castells"
+      },
+      {
+       "nom": "Nau Espacial",
+       "constructor": "Júlia",
+       "peces": 1200,
+       "acabada": true,
+       "data_inici": "2027-02-25",
+       "tema": "Espai"
+      },
+      {
+       "nom": "Far Marítim",
+       "constructor": "Júlia",
+       "peces": 800,
+       "acabada": true,
+       "data_inici": "2027-02-18",
+       "tema": "Pirates"
+      },
+      {
+       "nom": "Tren Exprés",
+       "constructor": "Nil",
+       "peces": 1800,
+       "acabada": false,
+       "data_inici": "2027-03-04",
+       "tema": "Trens"
+      },
+      {
+       "nom": "Dragó de Foc",
+       "constructor": "Nil",
+       "peces": 1100,
+       "acabada": true,
+       "data_inici": "2027-03-10",
+       "tema": "Castells"
+      },
+      {
+       "nom": "Torre Eiffel",
+       "constructor": "Júlia",
+       "peces": 3400,
+       "acabada": false,
+       "data_inici": "2027-03-15",
+       "tema": "Monuments"
+      },
+      {
+       "nom": "Parc d'Atraccions",
+       "constructor": "Arnau",
+       "peces": 2700,
+       "acabada": true,
+       "data_inici": "2027-03-18",
+       "tema": "Ciutat"
+      },
+      {
+       "nom": "Vaixell Pirata",
+       "constructor": "Mia",
+       "peces": 900,
+       "acabada": true,
+       "data_inici": "2027-03-21",
+       "tema": "Pirates"
+      },
+      {
+       "nom": "Estació Lunar",
+       "constructor": "Arnau",
+       "peces": 1500,
+       "acabada": false,
+       "data_inici": "2027-03-22",
+       "tema": "Espai"
+      },
+      {
+       "nom": "Casa del Bosc",
+       "constructor": "Mia",
+       "peces": 650,
+       "acabada": false,
+       "data_inici": "2027-03-23",
+       "tema": "Ciutat"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Préstec de còmics",
+   "queries": [
+    {
+     "name": "comics_prestats",
+     "description": "Torna els còmics prestats, cadascun amb el títol, qui el té, quantes pàgines fa, el dia que s'ha de tornar, si ja s'ha tornat i la sèrie.",
+     "records": [
+      {
+       "titol": "Tintín al Tibet",
+       "qui_el_te": "Eloi",
+       "pagines": 62,
+       "data_retorn": "2027-02-26",
+       "retornat": true,
+       "serie": "Tintín"
+      },
+      {
+       "titol": "El Lotus Blau",
+       "qui_el_te": "Sílvia",
+       "pagines": 62,
+       "data_retorn": "2027-03-06",
+       "retornat": true,
+       "serie": "Tintín"
+      },
+      {
+       "titol": "Lucky Luke i els Dalton",
+       "qui_el_te": "Valentí",
+       "pagines": 46,
+       "data_retorn": "2027-03-01",
+       "retornat": true,
+       "serie": "Lucky Luke"
+      },
+      {
+       "titol": "Astèrix i Cleòpatra",
+       "qui_el_te": "Marcel",
+       "pagines": 48,
+       "data_retorn": "2027-03-15",
+       "retornat": false,
+       "serie": "Astèrix"
+      },
+      {
+       "titol": "Mortadel·lo i Filemó",
+       "qui_el_te": "Rita",
+       "pagines": 46,
+       "data_retorn": "2027-03-22",
+       "retornat": true,
+       "serie": "Mortadel·lo"
+      },
+      {
+       "titol": "Astèrix el Gladiador",
+       "qui_el_te": "Eloi",
+       "pagines": 48,
+       "data_retorn": "2027-03-26",
+       "retornat": false,
+       "serie": "Astèrix"
+      },
+      {
+       "titol": "Les Aventures de Spirou",
+       "qui_el_te": "Sílvia",
+       "pagines": 64,
+       "data_retorn": "2027-03-30",
+       "retornat": false,
+       "serie": "Spirou"
+      },
+      {
+       "titol": "El Cetre d'Ottokar",
+       "qui_el_te": "Marcel",
+       "pagines": 62,
+       "data_retorn": "2027-04-02",
+       "retornat": false,
+       "serie": "Tintín"
+      },
+      {
+       "titol": "Mafalda 1",
+       "qui_el_te": "Rita",
+       "pagines": 124,
+       "data_retorn": "2027-04-05",
+       "retornat": false,
+       "serie": "Mafalda"
+      },
+      {
+       "titol": "Mafalda 2",
+       "qui_el_te": "Valentí",
+       "pagines": 120,
+       "data_retorn": "2027-04-06",
+       "retornat": false,
+       "serie": "Mafalda"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Cua de karaoke",
+   "queries": [
+    {
+     "name": "cua_karaoke",
+     "description": "Torna les cançons apuntades a les nits de karaoke, cadascuna amb el dia, el torn, qui la canta, el títol de la cançó i si ja s'ha cantat.",
+     "records": [
+      {
+       "data": "2027-03-12",
+       "ordre": 1,
+       "cantant": "Carla",
+       "canco": "Boig per tu",
+       "cantada": true
+      },
+      {
+       "data": "2027-03-12",
+       "ordre": 2,
+       "cantant": "Xavi",
+       "canco": "Bohemian Rhapsody",
+       "cantada": true
+      },
+      {
+       "data": "2027-03-19",
+       "ordre": 1,
+       "cantant": "Ariadna",
+       "canco": "Dancing Queen",
+       "cantada": true
+      },
+      {
+       "data": "2027-03-19",
+       "ordre": 2,
+       "cantant": "Xavi",
+       "canco": "L'Estaca",
+       "cantada": true
+      },
+      {
+       "data": "2027-03-19",
+       "ordre": 3,
+       "cantant": "Dani",
+       "canco": "Livin' on a Prayer",
+       "cantada": true
+      },
+      {
+       "data": "2027-03-23",
+       "ordre": 1,
+       "cantant": "Carla",
+       "canco": "Al mar!",
+       "cantada": true
+      },
+      {
+       "data": "2027-03-23",
+       "ordre": 2,
+       "cantant": "Dani",
+       "canco": "Bohemian Rhapsody",
+       "cantada": false
+      },
+      {
+       "data": "2027-03-23",
+       "ordre": 3,
+       "cantant": "Ariadna",
+       "canco": "Jean-Luc",
+       "cantada": false
+      },
+      {
+       "data": "2027-03-23",
+       "ordre": 4,
+       "cantant": "Sònia",
+       "canco": "Dancing Queen",
+       "cantada": false
+      },
+      {
+       "data": "2027-03-26",
+       "ordre": 1,
+       "cantant": "Xavi",
+       "canco": "Boig per tu",
+       "cantada": false
+      },
+      {
+       "data": "2027-03-26",
+       "ordre": 2,
+       "cantant": "Sònia",
+       "canco": "L'Estaca",
+       "cantada": false
+      },
+      {
+       "data": "2027-04-02",
+       "ordre": 1,
+       "cantant": "Carla",
+       "canco": "Livin' on a Prayer",
+       "cantada": false
+      }
+     ]
+    },
+    {
+     "name": "repertori_karaoke",
+     "description": "Torna les cançons que hi ha al repertori del karaoke, cadascuna amb el títol, l'artista, la durada en minuts i l'idioma.",
+     "records": [
+      {
+       "canco": "Boig per tu",
+       "artista": "Sau",
+       "durada_min": 4,
+       "idioma": "català"
+      },
+      {
+       "canco": "Bohemian Rhapsody",
+       "artista": "Queen",
+       "durada_min": 6,
+       "idioma": "anglès"
+      },
+      {
+       "canco": "Dancing Queen",
+       "artista": "ABBA",
+       "durada_min": 4,
+       "idioma": "anglès"
+      },
+      {
+       "canco": "L'Estaca",
+       "artista": "Lluís Llach",
+       "durada_min": 5,
+       "idioma": "català"
+      },
+      {
+       "canco": "Livin' on a Prayer",
+       "artista": "Bon Jovi",
+       "durada_min": 5,
+       "idioma": "anglès"
+      },
+      {
+       "canco": "Al mar!",
+       "artista": "Manel",
+       "durada_min": 3.5,
+       "idioma": "català"
+      },
+      {
+       "canco": "Jean-Luc",
+       "artista": "Els Amics de les Arts",
+       "durada_min": 3,
+       "idioma": "català"
+      },
+      {
+       "canco": "Waterloo",
+       "artista": "ABBA",
+       "durada_min": 2.5,
+       "idioma": "anglès"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "question": "Qui va guanyar la botifarra del 12 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "guanyador": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "guanyador"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "first(.partides_cartes[] | select(.data == \"2027-03-12\")) | {guanyador: .guanyador}"
+  },
+  {
+   "question": "Lloc on es va jugar l'escala 40 del 20 de març",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "first(.partides_cartes[] | select(.data == \"2027-03-20\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quants punts va fer la Núria el 6 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "punts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "punts"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "first(.partides_cartes[] | select(.data == \"2027-03-06\" and (.guanyador | ascii_downcase) == \"núria\")) | {punts: .punts}"
+  },
+  {
+   "question": "Qui jugava el truc del 21 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "jugadors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "jugadors"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "first(.partides_cartes[] | select(.data == \"2027-02-21\")) | {jugadors: .jugadors}"
+  },
+  {
+   "question": "Amb quants punts va guanyar un truc el Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "punts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "punts"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "first(.partides_cartes[] | select((.guanyador | ascii_downcase) == \"jordi\" and (.joc | ascii_downcase) == \"truc\")) | {punts: .punts}"
+  },
+  {
+   "question": "Joc de la partida jugada ahir",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "joc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "joc"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "first(.partides_cartes[] | select(.data == \"2027-03-22\")) | {joc: .joc}"
+  },
+  {
+   "question": "Quanta gent va jugar el 28 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total_jugadors": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total_jugadors"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "first(.partides_cartes[] | select(.data == \"2027-02-28\")) | {total_jugadors: (.jugadors | length)}"
+  },
+  {
+   "question": "Quantes botifarres hem jugat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{total: ([.partides_cartes[] | select((.joc | ascii_downcase) == \"botifarra\")] | length)}"
+  },
+  {
+   "question": "Quantes partides hi ha en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{total: (.partides_cartes | length)}"
+  },
+  {
+   "question": "Nombre de partides guanyades per la Marta",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{total: ([.partides_cartes[] | select((.guanyador | ascii_downcase) == \"marta\")] | length)}"
+  },
+  {
+   "question": "Quantes vegades hem jugat al Bar del Centre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{total: ([.partides_cartes[] | select((.lloc | ascii_downcase) == \"bar del centre\")] | length)}"
+  },
+  {
+   "question": "Total de punts de les partides guanyades per la Marta",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "punts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "punts"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{punts: (([.partides_cartes[] | select((.guanyador | ascii_downcase) == \"marta\") | .punts] | add) // 0)}"
+  },
+  {
+   "question": "Quants punts es fan de mitjana en una botifarra?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{mitjana: ([.partides_cartes[] | select((.joc | ascii_downcase) == \"botifarra\") | .punts] | add / length)}"
+  },
+  {
+   "question": "Suma de punts de les partides d'escala 40",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "punts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "punts"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{punts: (([.partides_cartes[] | select((.joc | ascii_downcase) == \"escala 40\") | .punts] | add) // 0)}"
+  },
+  {
+   "question": "I el Pau, de mitjana, quants punts fa quan guanya?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{mitjana: ([.partides_cartes[] | select((.guanyador | ascii_downcase) == \"pau\") | .punts] | add / length)}"
+  },
+  {
+   "question": "Quins dies hem jugat a casa de l'avi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{dies: [.partides_cartes[] | select((.lloc | ascii_downcase) == \"casa de l'avi\") | .data]}"
+  },
+  {
+   "question": "Quins guanyadors de botifarra hi ha hagut?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "guanyadors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "guanyadors"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{guanyadors: ([.partides_cartes[] | select((.joc | ascii_downcase) == \"botifarra\") | .guanyador] | unique)}"
+  },
+  {
+   "question": "A què juga la Rosa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "jocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "jocs"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{jocs: ([.partides_cartes[] | select(any(.jugadors[]; ascii_downcase == \"rosa\")) | .joc] | unique)}"
+  },
+  {
+   "question": "Dates de les partides de més de 100 punts",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{dies: [.partides_cartes[] | select(.punts > 100) | .data]}"
+  },
+  {
+   "question": "Qui ha fet la puntuació més alta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "guanyador": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "guanyador"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": ".partides_cartes | max_by(.punts) | {guanyador: .guanyador}"
+  },
+  {
+   "question": "Quin joc té la partida amb menys punts?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "joc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "joc"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": ".partides_cartes | min_by(.punts) | {joc: .joc}"
+  },
+  {
+   "question": "Guanyador de l'última partida",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "guanyador": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "guanyador"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "[.partides_cartes[] | select(.data <= \"2027-03-23\")] | max_by(.data) | {guanyador: .guanyador}"
+  },
+  {
+   "question": "Hem jugat avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ha_jugat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ha_jugat"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{ha_jugat: any(.partides_cartes[]; .data == \"2027-03-23\")}"
+  },
+  {
+   "question": "Quantes partides hem fet aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{total: ([.partides_cartes[] | select(.data >= \"2027-03-22\" and .data <= \"2027-03-28\")] | length)}"
+  },
+  {
+   "question": "Total de punts de les partides dels últims 7 dies",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "punts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "punts"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{punts: (([.partides_cartes[] | select(.data >= \"2027-03-17\" and .data <= \"2027-03-23\") | .punts] | add) // 0)}"
+  },
+  {
+   "question": "Qui va guanyar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "guanyadors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "guanyadors"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "{guanyadors: ([.partides_cartes[] | select(.data >= \"2027-03-15\" and .data <= \"2027-03-21\") | .guanyador] | unique)}"
+  },
+  {
+   "question": "Ahir, a què vam jugar i quants punts va fer el guanyador?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "joc": {
+      "type": "string"
+     },
+     "punts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "joc",
+     "punts"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": "first(.partides_cartes[] | select(.data == \"2027-03-22\")) | {joc: .joc, punts: .punts}"
+  },
+  {
+   "question": "Quin és el rècord de punts i en quin joc?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "guanyador": {
+      "type": "string"
+     },
+     "joc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "guanyador",
+     "joc"
+    ]
+   },
+   "queries": [
+    "partides_cartes"
+   ],
+   "filter": ".partides_cartes | max_by(.punts) | {guanyador: .guanyador, joc: .joc}"
+  },
+  {
+   "question": "Qui va guanyar ahir a cartes i a quina hora és l'escape d'avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "guanyador": {
+      "type": "string"
+     },
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "guanyador",
+     "hora"
+    ]
+   },
+   "queries": [
+    "partides_cartes",
+    "reserves_escape"
+   ],
+   "filter": "{guanyador: (first(.partides_cartes[] | select(.data == \"2027-03-22\")) | .guanyador), hora: (first(.reserves_escape[] | select(.data == \"2027-03-23\")) | .hora)}"
+  },
+  {
+   "question": "Quant va durar la partida d'ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "A quina hora tenim l'escape avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "hora"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "first(.reserves_escape[] | select(.data == \"2027-03-23\")) | {hora: .hora}"
+  },
+  {
+   "question": "Quina sala té reservada el Ferran el 26?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sala": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sala"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "first(.reserves_escape[] | select((.qui_reserva | ascii_downcase) == \"ferran\" and .data == \"2027-03-26\")) | {sala: .sala}"
+  },
+  {
+   "question": "Nombre de persones de la reserva del 27 de març",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "first(.reserves_escape[] | select(.data == \"2027-03-27\")) | {persones: .persones}"
+  },
+  {
+   "question": "La Montse ja ha pagat la reserva del 27?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ha_pagat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ha_pagat"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "first(.reserves_escape[] | select((.qui_reserva | ascii_downcase) == \"montse\" and .data == \"2027-03-27\")) | {ha_pagat: .pagat}"
+  },
+  {
+   "question": "A nom de qui està la reserva del 2 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "first(.reserves_escape[] | select(.data == \"2027-04-02\")) | {nom: .qui_reserva}"
+  },
+  {
+   "question": "A quina sala va anar la Laia el 22 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sala": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sala"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "first(.reserves_escape[] | select((.qui_reserva | ascii_downcase) == \"laia\" and .data == \"2027-03-22\")) | {sala: .sala}"
+  },
+  {
+   "question": "Hora de la reserva del Carles del 13 de març",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "hora"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "first(.reserves_escape[] | select((.qui_reserva | ascii_downcase) == \"carles\" and .data == \"2027-03-13\")) | {hora: .hora}"
+  },
+  {
+   "question": "Quantes reserves té la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{total: ([.reserves_escape[] | select((.qui_reserva | ascii_downcase) == \"laia\")] | length)}"
+  },
+  {
+   "question": "Quantes reserves hi ha en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{total: (.reserves_escape | length)}"
+  },
+  {
+   "question": "Nombre de reserves sense pagar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{total: ([.reserves_escape[] | select(.pagat | not)] | length)}"
+  },
+  {
+   "question": "Quantes reserves hi ha a la sala del pirata?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{total: ([.reserves_escape[] | select(.sala | ascii_downcase | contains(\"pirata\"))] | length)}"
+  },
+  {
+   "question": "Total de persones de totes les reserves de la Masia Maleïda",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{persones: (([.reserves_escape[] | select(.sala | ascii_downcase | contains(\"masia\")) | .persones] | add) // 0)}"
+  },
+  {
+   "question": "Quanta gent tenim reservada a partir d'avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{persones: (([.reserves_escape[] | select(.data >= \"2027-03-23\") | .persones] | add) // 0)}"
+  },
+  {
+   "question": "Quantes persones porta de mitjana el Carles a cada reserva?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{mitjana: ([.reserves_escape[] | select((.qui_reserva | ascii_downcase) == \"carles\") | .persones] | add / length)}"
+  },
+  {
+   "question": "Total de persones de les reserves pagades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{persones: (([.reserves_escape[] | select(.pagat) | .persones] | add) // 0)}"
+  },
+  {
+   "question": "Quins dies té reserva la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{dies: [.reserves_escape[] | select((.qui_reserva | ascii_downcase) == \"laia\") | .data]}"
+  },
+  {
+   "question": "Quines sales té l'escape?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sales": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "sales"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{sales: ([.reserves_escape[] | .sala] | unique)}"
+  },
+  {
+   "question": "Noms de les persones amb reserves pendents de pagar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{noms: ([.reserves_escape[] | select(.pagat | not) | .qui_reserva] | unique)}"
+  },
+  {
+   "question": "Quins dies venen grups de més de quatre persones?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{dies: [.reserves_escape[] | select(.persones > 4) | .data]}"
+  },
+  {
+   "question": "Qui té la propera reserva?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui_reserva": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui_reserva"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "[.reserves_escape[] | select(.data >= \"2027-03-23\")] | min_by(.data) | {qui_reserva: .qui_reserva}"
+  },
+  {
+   "question": "Qui ha fet la reserva més petita?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui_reserva": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui_reserva"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": ".reserves_escape | min_by(.persones) | {qui_reserva: .qui_reserva}"
+  },
+  {
+   "question": "Quin dia és l'última reserva apuntada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": ".reserves_escape | max_by(.data) | {data: .data}"
+  },
+  {
+   "question": "Hi ha escape demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hi_ha_reserva": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "hi_ha_reserva"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{hi_ha_reserva: any(.reserves_escape[]; .data == \"2027-03-24\")}"
+  },
+  {
+   "question": "Quantes reserves hi ha aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{total: ([.reserves_escape[] | select(.data >= \"2027-03-22\" and .data <= \"2027-03-28\")] | length)}"
+  },
+  {
+   "question": "Quanta gent ve a l'escape la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{persones: (([.reserves_escape[] | select(.data >= \"2027-03-29\" and .data <= \"2027-04-04\") | .persones] | add) // 0)}"
+  },
+  {
+   "question": "Total de persones amb reserva els últims 7 dies",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{persones: (([.reserves_escape[] | select(.data >= \"2027-03-17\" and .data <= \"2027-03-23\") | .persones] | add) // 0)}"
+  },
+  {
+   "question": "A quina sala i a quina hora anem avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sala": {
+      "type": "string"
+     },
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sala",
+     "hora"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "first(.reserves_escape[] | select(.data == \"2027-03-23\")) | {sala: .sala, hora: .hora}"
+  },
+  {
+   "question": "Aquest mes, quantes reserves hi ha i quanta gent en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "reserves": {
+      "type": "integer"
+     },
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "reserves",
+     "persones"
+    ]
+   },
+   "queries": [
+    "reserves_escape"
+   ],
+   "filter": "{reserves: ([.reserves_escape[] | select(.data >= \"2027-03-01\" and .data <= \"2027-03-31\")] | length), persones: (([.reserves_escape[] | select(.data >= \"2027-03-01\" and .data <= \"2027-03-31\") | .persones] | add) // 0)}"
+  },
+  {
+   "question": "Quantes reserves té el Carles a l'escape i quantes construccions té el Nil?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "reserves_carles": {
+      "type": "integer"
+     },
+     "construccions_nil": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "reserves_carles",
+     "construccions_nil"
+    ]
+   },
+   "queries": [
+    "reserves_escape",
+    "construccions_lego"
+   ],
+   "filter": "{reserves_carles: ([.reserves_escape[] | select((.qui_reserva | ascii_downcase) == \"carles\")] | length), construccions_nil: ([.construccions_lego[] | select((.constructor | ascii_downcase) == \"nil\")] | length)}"
+  },
+  {
+   "question": "Quant val l'entrada a l'escape?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quants punts té Cervells Fosos?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "punts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "punts"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": "first(.classificacio_trivial[] | select((.equip | ascii_downcase) == \"cervells fosos\")) | {punts: .punts}"
+  },
+  {
+   "question": "Qui fa de capità als Savis del Poble?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "capita": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "capita"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": "first(.classificacio_trivial[] | select((.equip | ascii_downcase) == \"els savis del poble\")) | {capita: .capita}"
+  },
+  {
+   "question": "Membres de l'equip Resposta Incorrecta",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "membres": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "membres"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": "first(.classificacio_trivial[] | select((.equip | ascii_downcase) == \"resposta incorrecta\")) | {membres: .membres}"
+  },
+  {
+   "question": "On es juga el trivial d'avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "bar": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "bar"
+    ]
+   },
+   "queries": [
+    "jornades_trivial"
+   ],
+   "filter": "first(.jornades_trivial[] | select(.data == \"2027-03-23\")) | {bar: .bar}"
+  },
+  {
+   "question": "De què va la ronda del 26 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tema": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tema"
+    ]
+   },
+   "queries": [
+    "jornades_trivial"
+   ],
+   "filter": "first(.jornades_trivial[] | select(.data == \"2027-03-26\")) | {tema: .tema}"
+  },
+  {
+   "question": "Equip visitant a la jornada del 6 d'abril",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visitant": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "visitant"
+    ]
+   },
+   "queries": [
+    "jornades_trivial"
+   ],
+   "filter": "first(.jornades_trivial[] | select(.data == \"2027-04-06\")) | {visitant: .visitant}"
+  },
+  {
+   "question": "Quants partits ha jugat Pregunta i Gat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "partits": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "partits"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": "first(.classificacio_trivial[] | select((.equip | ascii_downcase) == \"pregunta i gat\")) | {partits: .partits}"
+  },
+  {
+   "question": "Quants equips hi ha a la lliga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": "{total: (.classificacio_trivial | length)}"
+  },
+  {
+   "question": "Quantes jornades queden per jugar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "jornades_trivial"
+   ],
+   "filter": "{total: ([.jornades_trivial[] | select(.data > \"2027-03-23\")] | length)}"
+  },
+  {
+   "question": "Nombre d'equips amb més de 10 punts",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": "{total: ([.classificacio_trivial[] | select(.punts > 10)] | length)}"
+  },
+  {
+   "question": "Quantes jornades es fan al Cafè de la Plaça?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "jornades_trivial"
+   ],
+   "filter": "{total: ([.jornades_trivial[] | select((.bar | ascii_downcase) == \"cafè de la plaça\")] | length)}"
+  },
+  {
+   "question": "Suma dels punts de tots els equips",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "punts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "punts"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": "{punts: (([.classificacio_trivial[] | .punts] | add) // 0)}"
+  },
+  {
+   "question": "Quanta gent hi ha per equip, de mitjana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": "{mitjana: ([.classificacio_trivial[] | .membres | length] | add / length)}"
+  },
+  {
+   "question": "Total de partits jugats pels equips de més de 10 punts",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "partits": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "partits"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": "{partits: (([.classificacio_trivial[] | select(.punts > 10) | .partits] | add) // 0)}"
+  },
+  {
+   "question": "Quants punts tenen de mitjana els equips que han fet 8 partits?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": "{mitjana: ([.classificacio_trivial[] | select(.partits == 8) | .punts] | add / length)}"
+  },
+  {
+   "question": "Quins equips tenen menys de 10 punts?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "equips": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "equips"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": "{equips: [.classificacio_trivial[] | select(.punts < 10) | .equip]}"
+  },
+  {
+   "question": "Dates de les jornades al Bar Cal Pep",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "jornades_trivial"
+   ],
+   "filter": "{dies: [.jornades_trivial[] | select((.bar | ascii_downcase) == \"bar cal pep\") | .data]}"
+  },
+  {
+   "question": "Noms dels capitans de tots els equips",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "capitans": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "capitans"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": "{capitans: [.classificacio_trivial[] | .capita]}"
+  },
+  {
+   "question": "Quins temes queden per sortir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "temes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "temes"
+    ]
+   },
+   "queries": [
+    "jornades_trivial"
+   ],
+   "filter": "{temes: [.jornades_trivial[] | select(.data > \"2027-03-23\") | .tema]}"
+  },
+  {
+   "question": "Qui va primer a la lliga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "equip": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "equip"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": ".classificacio_trivial | max_by(.punts) | {equip: .equip}"
+  },
+  {
+   "question": "Quin equip és l'últim de la classificació?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "equip": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "equip"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": ".classificacio_trivial | min_by(.punts) | {equip: .equip}"
+  },
+  {
+   "question": "Tema de la propera jornada",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tema": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tema"
+    ]
+   },
+   "queries": [
+    "jornades_trivial"
+   ],
+   "filter": "[.jornades_trivial[] | select(.data >= \"2027-03-23\")] | min_by(.data) | {tema: .tema}"
+  },
+  {
+   "question": "Hi ha trivial avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hi_ha_trivial": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "hi_ha_trivial"
+    ]
+   },
+   "queries": [
+    "jornades_trivial"
+   ],
+   "filter": "{hi_ha_trivial: any(.jornades_trivial[]; .data == \"2027-03-23\")}"
+  },
+  {
+   "question": "Quantes jornades hi ha aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "jornades_trivial"
+   ],
+   "filter": "{total: ([.jornades_trivial[] | select(.data >= \"2027-03-22\" and .data <= \"2027-03-28\")] | length)}"
+  },
+  {
+   "question": "Quin tema va tocar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tema": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tema"
+    ]
+   },
+   "queries": [
+    "jornades_trivial"
+   ],
+   "filter": "first(.jornades_trivial[] | select(.data >= \"2027-03-15\" and .data <= \"2027-03-21\")) | {tema: .tema}"
+  },
+  {
+   "question": "Qui juga de local la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "locals": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "locals"
+    ]
+   },
+   "queries": [
+    "jornades_trivial"
+   ],
+   "filter": "{locals: [.jornades_trivial[] | select(.data >= \"2027-03-29\" and .data <= \"2027-04-04\") | .local]}"
+  },
+  {
+   "question": "Quants punts i quants partits té Neurones en Vaga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "punts": {
+      "type": "integer"
+     },
+     "partits": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "punts",
+     "partits"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": "first(.classificacio_trivial[] | select((.equip | ascii_downcase) == \"neurones en vaga\")) | {punts: .punts, partits: .partits}"
+  },
+  {
+   "question": "Qui lidera Pregunta i Gat i quanta gent hi juga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "capita": {
+      "type": "string"
+     },
+     "total_membres": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "capita",
+     "total_membres"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial"
+   ],
+   "filter": "first(.classificacio_trivial[] | select((.equip | ascii_downcase) == \"pregunta i gat\")) | {capita: .capita, total_membres: (.membres | length)}"
+  },
+  {
+   "question": "Qui és el capità dels Cervells Fosos i quin còmic té ara el Valentí?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "capita": {
+      "type": "string"
+     },
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "capita",
+     "titol"
+    ]
+   },
+   "queries": [
+    "classificacio_trivial",
+    "comics_prestats"
+   ],
+   "filter": "{capita: (first(.classificacio_trivial[] | select((.equip | ascii_downcase) == \"cervells fosos\")) | .capita), titol: (first(.comics_prestats[] | select((.qui_el_te | ascii_downcase) == \"valentí\" and (.retornat | not))) | .titol)}"
+  },
+  {
+   "question": "Quin va ser el resultat de la jornada del 9 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "resultat": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "resultat"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quantes peces té la Torre Eiffel?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "peces"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "first(.construccions_lego[] | select((.nom | ascii_downcase) == \"torre eiffel\")) | {peces: .peces}"
+  },
+  {
+   "question": "Qui està construint l'estació lunar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "constructor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "constructor"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "first(.construccions_lego[] | select((.nom | ascii_downcase) == \"estació lunar\")) | {constructor: .constructor}"
+  },
+  {
+   "question": "El tren ja està acabat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "acabada": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "acabada"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "first(.construccions_lego[] | select((.nom | ascii_downcase) == \"tren exprés\")) | {acabada: .acabada}"
+  },
+  {
+   "question": "Quin dia va començar la Mia el vaixell pirata?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data_inici": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data_inici"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "first(.construccions_lego[] | select((.nom | ascii_downcase) == \"vaixell pirata\")) | {data_inici: .data_inici}"
+  },
+  {
+   "question": "Tema de la construcció Dragó de Foc",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tema": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tema"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "first(.construccions_lego[] | select((.nom | ascii_downcase) == \"dragó de foc\")) | {tema: .tema}"
+  },
+  {
+   "question": "Què té la Mia pendent d'acabar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "first(.construccions_lego[] | select((.constructor | ascii_downcase) == \"mia\" and (.acabada | not))) | {nom: .nom}"
+  },
+  {
+   "question": "Qui va construir el far?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "constructor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "constructor"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "first(.construccions_lego[] | select(.nom | ascii_downcase | contains(\"far\"))) | {constructor: .constructor}"
+  },
+  {
+   "question": "Quantes construccions tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{total: (.construccions_lego | length)}"
+  },
+  {
+   "question": "Quantes n'ha acabat el Nil?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{total: ([.construccions_lego[] | select((.constructor | ascii_downcase) == \"nil\" and .acabada)] | length)}"
+  },
+  {
+   "question": "Nombre de construccions sense acabar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{total: ([.construccions_lego[] | select(.acabada | not)] | length)}"
+  },
+  {
+   "question": "Quantes construccions són de l'espai?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{total: ([.construccions_lego[] | select((.tema | ascii_downcase) == \"espai\")] | length)}"
+  },
+  {
+   "question": "Total de peces de totes les construccions",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "peces"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{peces: (([.construccions_lego[] | .peces] | add) // 0)}"
+  },
+  {
+   "question": "De mitjana, quantes peces té una cosa de la Júlia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{mitjana: ([.construccions_lego[] | select((.constructor | ascii_downcase) == \"júlia\") | .peces] | add / length)}"
+  },
+  {
+   "question": "Suma de peces de les construccions acabades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "peces"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{peces: (([.construccions_lego[] | select(.acabada) | .peces] | add) // 0)}"
+  },
+  {
+   "question": "Quantes peces ha fet servir l'Arnau en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "peces"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{peces: (([.construccions_lego[] | select((.constructor | ascii_downcase) == \"arnau\") | .peces] | add) // 0)}"
+  },
+  {
+   "question": "Què ha construït el Nil?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{noms: [.construccions_lego[] | select((.constructor | ascii_downcase) == \"nil\") | .nom]}"
+  },
+  {
+   "question": "Quines construccions passen de 2000 peces?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{noms: [.construccions_lego[] | select(.peces > 2000) | .nom]}"
+  },
+  {
+   "question": "Noms de qui construeix",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "constructors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "constructors"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{constructors: ([.construccions_lego[] | .constructor] | unique)}"
+  },
+  {
+   "question": "Quines coses de pirates tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{noms: [.construccions_lego[] | select((.tema | ascii_downcase) == \"pirates\") | .nom]}"
+  },
+  {
+   "question": "Quina és la construcció més gran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": ".construccions_lego | max_by(.peces) | {nom: .nom}"
+  },
+  {
+   "question": "Quina construcció té menys peces?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": ".construccions_lego | min_by(.peces) | {nom: .nom}"
+  },
+  {
+   "question": "Què és el darrer que s'ha començat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "[.construccions_lego[] | select(.data_inici <= \"2027-03-23\")] | max_by(.data_inici) | {nom: .nom}"
+  },
+  {
+   "question": "S'ha començat alguna cosa avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ha_comencat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ha_comencat"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{ha_comencat: any(.construccions_lego[]; .data_inici == \"2027-03-23\")}"
+  },
+  {
+   "question": "Quantes construccions hem començat aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{total: ([.construccions_lego[] | select(.data_inici >= \"2027-03-22\" and .data_inici <= \"2027-03-28\")] | length)}"
+  },
+  {
+   "question": "Total de peces de les construccions començades aquest mes",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "peces"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{peces: (([.construccions_lego[] | select(.data_inici >= \"2027-03-01\" and .data_inici <= \"2027-03-31\") | .peces] | add) // 0)}"
+  },
+  {
+   "question": "Què es va començar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{noms: [.construccions_lego[] | select(.data_inici >= \"2027-03-15\" and .data_inici <= \"2027-03-21\") | .nom]}"
+  },
+  {
+   "question": "Quantes peces i quin tema té el Vaixell Pirata?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "integer"
+     },
+     "tema": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "peces",
+     "tema"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "first(.construccions_lego[] | select((.nom | ascii_downcase) == \"vaixell pirata\")) | {peces: .peces, tema: .tema}"
+  },
+  {
+   "question": "Quantes construccions té la Mia i quantes peces sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "peces": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "peces"
+    ]
+   },
+   "queries": [
+    "construccions_lego"
+   ],
+   "filter": "{total: ([.construccions_lego[] | select((.constructor | ascii_downcase) == \"mia\")] | length), peces: (([.construccions_lego[] | select((.constructor | ascii_downcase) == \"mia\") | .peces] | add) // 0)}"
+  },
+  {
+   "question": "Quantes peces té el Dragó de Foc i què canta el Dani avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "integer"
+     },
+     "canco": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "peces",
+     "canco"
+    ]
+   },
+   "queries": [
+    "construccions_lego",
+    "cua_karaoke"
+   ],
+   "filter": "{peces: (first(.construccions_lego[] | select((.nom | ascii_downcase) == \"dragó de foc\")) | .peces), canco: (first(.cua_karaoke[] | select((.cantant | ascii_downcase) == \"dani\" and .data == \"2027-03-23\")) | .canco)}"
+  },
+  {
+   "question": "Quant va costar la Torre Eiffel?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Qui té el Mafalda 2?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui_el_te": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui_el_te"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "first(.comics_prestats[] | select((.titol | ascii_downcase) == \"mafalda 2\")) | {qui_el_te: .qui_el_te}"
+  },
+  {
+   "question": "Quan s'ha de tornar l'Astèrix el Gladiador?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data_retorn": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data_retorn"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "first(.comics_prestats[] | select(.titol | ascii_downcase | contains(\"gladiador\"))) | {data_retorn: .data_retorn}"
+  },
+  {
+   "question": "Pàgines del còmic Les Aventures de Spirou",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "first(.comics_prestats[] | select(.titol | ascii_downcase | contains(\"spirou\"))) | {pagines: .pagines}"
+  },
+  {
+   "question": "El Marcel ja ha tornat el Cetre d'Ottokar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ha_tornat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ha_tornat"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "first(.comics_prestats[] | select(.titol | ascii_downcase | contains(\"ottokar\"))) | {ha_tornat: .retornat}"
+  },
+  {
+   "question": "Sèrie del còmic El Lotus Blau",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "serie": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "serie"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "first(.comics_prestats[] | select(.titol | ascii_downcase | contains(\"lotus\"))) | {serie: .serie}"
+  },
+  {
+   "question": "Quin còmic té la Rita sense tornar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "first(.comics_prestats[] | select((.qui_el_te | ascii_downcase) == \"rita\" and (.retornat | not))) | {titol: .titol}"
+  },
+  {
+   "question": "Qui s'ha endut l'Astèrix i Cleòpatra?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui_el_te": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui_el_te"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "first(.comics_prestats[] | select(.titol | ascii_downcase | contains(\"cleòpatra\"))) | {qui_el_te: .qui_el_te}"
+  },
+  {
+   "question": "Nombre de còmics encara sense retornar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{total: ([.comics_prestats[] | select(.retornat | not)] | length)}"
+  },
+  {
+   "question": "Quants còmics de Tintín hi ha?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{total: ([.comics_prestats[] | select((.serie | ascii_downcase) == \"tintín\")] | length)}"
+  },
+  {
+   "question": "Quants còmics ha agafat l'Eloi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{total: ([.comics_prestats[] | select((.qui_el_te | ascii_downcase) == \"eloi\")] | length)}"
+  },
+  {
+   "question": "Quants préstecs hem fet en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{total: (.comics_prestats | length)}"
+  },
+  {
+   "question": "Total de pàgines dels còmics que encara té el Marcel",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{pagines: (([.comics_prestats[] | select((.qui_el_te | ascii_downcase) == \"marcel\" and (.retornat | not)) | .pagines] | add) // 0)}"
+  },
+  {
+   "question": "Quantes pàgines té de mitjana un Mafalda?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{mitjana: ([.comics_prestats[] | select((.serie | ascii_downcase) == \"mafalda\") | .pagines] | add / length)}"
+  },
+  {
+   "question": "Pàgines totals dels còmics ja tornats",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{pagines: (([.comics_prestats[] | select(.retornat) | .pagines] | add) // 0)}"
+  },
+  {
+   "question": "Els còmics de l'Eloi, quantes pàgines tenen de mitjana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{mitjana: ([.comics_prestats[] | select((.qui_el_te | ascii_downcase) == \"eloi\") | .pagines] | add / length)}"
+  },
+  {
+   "question": "Quins còmics s'ha emportat l'Eloi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{titols: [.comics_prestats[] | select((.qui_el_te | ascii_downcase) == \"eloi\") | .titol]}"
+  },
+  {
+   "question": "Qui té còmics pendents de tornar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{noms: ([.comics_prestats[] | select(.retornat | not) | .qui_el_te] | unique)}"
+  },
+  {
+   "question": "Sèries de còmics disponibles",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "series": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "series"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{series: ([.comics_prestats[] | .serie] | unique)}"
+  },
+  {
+   "question": "Quins còmics són gruixuts, de més de cent pàgines?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{titols: [.comics_prestats[] | select(.pagines > 100) | .titol]}"
+  },
+  {
+   "question": "Quin és el còmic més gruixut?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": ".comics_prestats | max_by(.pagines) | {titol: .titol}"
+  },
+  {
+   "question": "Quin còmic porta més retard per tornar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "[.comics_prestats[] | select(.retornat | not)] | min_by(.data_retorn) | {titol: .titol}"
+  },
+  {
+   "question": "Quin és el proper còmic que s'ha de tornar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "[.comics_prestats[] | select(.data_retorn >= \"2027-03-23\")] | min_by(.data_retorn) | {titol: .titol}"
+  },
+  {
+   "question": "Algú ha de tornar res demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hi_ha_retorns": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "hi_ha_retorns"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{hi_ha_retorns: any(.comics_prestats[]; .data_retorn == \"2027-03-24\")}"
+  },
+  {
+   "question": "Quins còmics s'han de tornar aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{titols: [.comics_prestats[] | select(.data_retorn >= \"2027-03-22\" and .data_retorn <= \"2027-03-28\" and (.retornat | not)) | .titol]}"
+  },
+  {
+   "question": "Quants còmics s'han de tornar la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{total: ([.comics_prestats[] | select(.data_retorn >= \"2027-03-29\" and .data_retorn <= \"2027-04-04\")] | length)}"
+  },
+  {
+   "question": "Quins còmics tocava tornar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "{titols: [.comics_prestats[] | select(.data_retorn >= \"2027-03-15\" and .data_retorn <= \"2027-03-21\") | .titol]}"
+  },
+  {
+   "question": "Qui té el Mafalda 1 i quan l'ha de tornar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui_el_te": {
+      "type": "string"
+     },
+     "data_retorn": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "qui_el_te",
+     "data_retorn"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "first(.comics_prestats[] | select((.titol | ascii_downcase) == \"mafalda 1\")) | {qui_el_te: .qui_el_te, data_retorn: .data_retorn}"
+  },
+  {
+   "question": "Quantes pàgines té El Lotus Blau i de quina sèrie és?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "integer"
+     },
+     "serie": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "pagines",
+     "serie"
+    ]
+   },
+   "queries": [
+    "comics_prestats"
+   ],
+   "filter": "first(.comics_prestats[] | select((.titol | ascii_downcase) == \"el lotus blau\")) | {pagines: .pagines, serie: .serie}"
+  },
+  {
+   "question": "Qui té el Mafalda 2 i qui canta primer avui al karaoke?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui_el_te": {
+      "type": "string"
+     },
+     "primer_cantant": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui_el_te",
+     "primer_cantant"
+    ]
+   },
+   "queries": [
+    "comics_prestats",
+    "cua_karaoke"
+   ],
+   "filter": "{qui_el_te: (first(.comics_prestats[] | select((.titol | ascii_downcase) == \"mafalda 2\")) | .qui_el_te), primer_cantant: (first(.cua_karaoke[] | select(.data == \"2027-03-23\" and .ordre == 1)) | .cantant)}"
+  },
+  {
+   "question": "Qui va dibuixar El Lotus Blau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "autor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "autor"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Qui canta Al mar!?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cantant": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "cantant"
+    ]
+   },
+   "queries": [
+    "cua_karaoke"
+   ],
+   "filter": "first(.cua_karaoke[] | select((.canco | ascii_downcase) == \"al mar!\")) | {cantant: .cantant}"
+  },
+  {
+   "question": "Què canta el Dani avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "canco": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "canco"
+    ]
+   },
+   "queries": [
+    "cua_karaoke"
+   ],
+   "filter": "first(.cua_karaoke[] | select((.cantant | ascii_downcase) == \"dani\" and .data == \"2027-03-23\")) | {canco: .canco}"
+  },
+  {
+   "question": "Artista de la cançó Waterloo",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "artista": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "artista"
+    ]
+   },
+   "queries": [
+    "repertori_karaoke"
+   ],
+   "filter": "first(.repertori_karaoke[] | select((.canco | ascii_downcase) == \"waterloo\")) | {artista: .artista}"
+  },
+  {
+   "question": "Quant dura L'Estaca?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "durada_min": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "durada_min"
+    ]
+   },
+   "queries": [
+    "repertori_karaoke"
+   ],
+   "filter": "first(.repertori_karaoke[] | select((.canco | ascii_downcase) == \"l'estaca\")) | {durada_min: .durada_min}"
+  },
+  {
+   "question": "Idioma de la cançó Jean-Luc",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "idioma": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "idioma"
+    ]
+   },
+   "queries": [
+    "repertori_karaoke"
+   ],
+   "filter": "first(.repertori_karaoke[] | select((.canco | ascii_downcase) == \"jean-luc\")) | {idioma: .idioma}"
+  },
+  {
+   "question": "Quin torn té la Sònia el 26 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ordre": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ordre"
+    ]
+   },
+   "queries": [
+    "cua_karaoke"
+   ],
+   "filter": "first(.cua_karaoke[] | select((.cantant | ascii_downcase) == \"sònia\" and .data == \"2027-03-26\")) | {ordre: .ordre}"
+  },
+  {
+   "question": "La Carla ja ha cantat l'Al mar!?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ha_cantat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ha_cantat"
+    ]
+   },
+   "queries": [
+    "cua_karaoke"
+   ],
+   "filter": "first(.cua_karaoke[] | select((.cantant | ascii_downcase) == \"carla\" and (.canco | ascii_downcase) == \"al mar!\")) | {ha_cantat: .cantada}"
+  },
+  {
+   "question": "Quantes cançons hi ha al repertori?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "repertori_karaoke"
+   ],
+   "filter": "{total: (.repertori_karaoke | length)}"
+  },
+  {
+   "question": "Quantes cançons té apuntades el Xavi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "cua_karaoke"
+   ],
+   "filter": "{total: ([.cua_karaoke[] | select((.cantant | ascii_downcase) == \"xavi\")] | length)}"
+  },
+  {
+   "question": "Quantes cançons queden per cantar avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "cua_karaoke"
+   ],
+   "filter": "{total: ([.cua_karaoke[] | select(.data == \"2027-03-23\" and (.cantada | not))] | length)}"
+  },
+  {
+   "question": "Nombre de cançons en anglès",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "repertori_karaoke"
+   ],
+   "filter": "{total: ([.repertori_karaoke[] | select((.idioma | ascii_downcase) == \"anglès\")] | length)}"
+  },
+  {
+   "question": "Total de minuts de les cançons del repertori",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "repertori_karaoke"
+   ],
+   "filter": "{minuts: (([.repertori_karaoke[] | .durada_min] | add) // 0)}"
+  },
+  {
+   "question": "Quant duren de mitjana les cançons en català?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "repertori_karaoke"
+   ],
+   "filter": "{mitjana: ([.repertori_karaoke[] | select((.idioma | ascii_downcase) == \"català\") | .durada_min] | add / length)}"
+  },
+  {
+   "question": "Quants minuts sumen les cançons d'ABBA?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "repertori_karaoke"
+   ],
+   "filter": "{minuts: (([.repertori_karaoke[] | select((.artista | ascii_downcase) == \"abba\") | .durada_min] | add) // 0)}"
+  },
+  {
+   "question": "Durada mitjana de les cançons en anglès",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "repertori_karaoke"
+   ],
+   "filter": "{mitjana: ([.repertori_karaoke[] | select((.idioma | ascii_downcase) == \"anglès\") | .durada_min] | add / length)}"
+  },
+  {
+   "question": "Quines cançons té apuntades la Carla?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cancons": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "cancons"
+    ]
+   },
+   "queries": [
+    "cua_karaoke"
+   ],
+   "filter": "{cancons: [.cua_karaoke[] | select((.cantant | ascii_downcase) == \"carla\") | .canco]}"
+  },
+  {
+   "question": "Qui canta avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cantants": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "cantants"
+    ]
+   },
+   "queries": [
+    "cua_karaoke"
+   ],
+   "filter": "{cantants: [.cua_karaoke[] | select(.data == \"2027-03-23\") | .cantant]}"
+  },
+  {
+   "question": "Cançons de més de 4 minuts",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cancons": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "cancons"
+    ]
+   },
+   "queries": [
+    "repertori_karaoke"
+   ],
+   "filter": "{cancons: [.repertori_karaoke[] | select(.durada_min > 4) | .canco]}"
+  },
+  {
+   "question": "Quins artistes hi ha al repertori?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "artistes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "artistes"
+    ]
+   },
+   "queries": [
+    "repertori_karaoke"
+   ],
+   "filter": "{artistes: ([.repertori_karaoke[] | .artista] | unique)}"
+  },
+  {
+   "question": "Quina és la cançó més llarga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "canco": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "canco"
+    ]
+   },
+   "queries": [
+    "repertori_karaoke"
+   ],
+   "filter": ".repertori_karaoke | max_by(.durada_min) | {canco: .canco}"
+  },
+  {
+   "question": "Quina cançó dura menys?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "canco": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "canco"
+    ]
+   },
+   "queries": [
+    "repertori_karaoke"
+   ],
+   "filter": ".repertori_karaoke | min_by(.durada_min) | {canco: .canco}"
+  },
+  {
+   "question": "Qui serà el següent a cantar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cantant": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "cantant"
+    ]
+   },
+   "queries": [
+    "cua_karaoke"
+   ],
+   "filter": "first(.cua_karaoke[] | select(.cantada | not)) | {cantant: .cantant}"
+  },
+  {
+   "question": "Qui canta primer avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cantant": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "cantant"
+    ]
+   },
+   "queries": [
+    "cua_karaoke"
+   ],
+   "filter": "first(.cua_karaoke[] | select(.data == \"2027-03-23\" and .ordre == 1)) | {cantant: .cantant}"
+  },
+  {
+   "question": "Quantes cançons hi ha apuntades aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "cua_karaoke"
+   ],
+   "filter": "{total: ([.cua_karaoke[] | select(.data >= \"2027-03-22\" and .data <= \"2027-03-28\")] | length)}"
+  },
+  {
+   "question": "Què es va cantar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cancons": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "cancons"
+    ]
+   },
+   "queries": [
+    "cua_karaoke"
+   ],
+   "filter": "{cancons: [.cua_karaoke[] | select(.data >= \"2027-03-15\" and .data <= \"2027-03-21\") | .canco]}"
+  },
+  {
+   "question": "Qui s'ha apuntat per la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cantants": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "cantants"
+    ]
+   },
+   "queries": [
+    "cua_karaoke"
+   ],
+   "filter": "{cantants: [.cua_karaoke[] | select(.data >= \"2027-03-29\" and .data <= \"2027-04-04\") | .cantant]}"
+  },
+  {
+   "question": "De qui és Boig per tu i quant dura?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "artista": {
+      "type": "string"
+     },
+     "durada_min": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "artista",
+     "durada_min"
+    ]
+   },
+   "queries": [
+    "repertori_karaoke"
+   ],
+   "filter": "first(.repertori_karaoke[] | select((.canco | ascii_downcase) == \"boig per tu\")) | {artista: .artista, durada_min: .durada_min}"
+  },
+  {
+   "question": "Avui, quantes cançons hi ha a la cua i quantes ja s'han cantat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "cantades": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "cantades"
+    ]
+   },
+   "queries": [
+    "cua_karaoke"
+   ],
+   "filter": "{total: ([.cua_karaoke[] | select(.data == \"2027-03-23\")] | length), cantades: ([.cua_karaoke[] | select(.data == \"2027-03-23\" and .cantada)] | length)}"
+  },
+  {
+   "question": "Qui canta Al mar! i quin tema té el trivial d'avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cantant": {
+      "type": "string"
+     },
+     "tema": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "cantant",
+     "tema"
+    ]
+   },
+   "queries": [
+    "cua_karaoke",
+    "jornades_trivial"
+   ],
+   "filter": "{cantant: (first(.cua_karaoke[] | select((.canco | ascii_downcase) == \"al mar!\")) | .cantant), tema: (first(.jornades_trivial[] | select(.data == \"2027-03-23\")) | .tema)}"
+  },
+  {
+   "question": "Quants punts ha tret la Carla?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "punts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "punts"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  }
+ ]
+}

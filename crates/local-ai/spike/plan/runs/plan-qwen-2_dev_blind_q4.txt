@@ -1,0 +1,48 @@
+  ✗ Quantes coses ens falten encara per comprar?
+      pla compra_pendent {quantitat: (([.compra_pendent[] | .quantitat] | add) // 0)}
+      → Answer(Object {"quantitat": Number(16)})
+      esperat {"quantitat":4} (calien ["compra_pendent"])
+  ✗ Digues-me els plans on hi ha la Berta.
+      pla esdeveniments {titols: [.esdeveniments[] | select(any(.[]; (.amb[] | ascii_downcase) == "berta")) | .titol]}  [sense resultat]
+      → NotEnoughData
+      esperat {"titols":["Reunió de veïns","Classe de ioga"]} (calien ["esdeveniments"])
+  · no hi ha dades (seguretat 1.000), i no és cert: Qui va avançar els diners de la farmàcia?
+  ✗ Qui va avançar els diners de la farmàcia?
+      pla  null
+      → NotEnoughData
+      esperat {"persona":"Roger"} (calien ["pagaments"])
+  ✗ Si féssim comptes de tothom, quant sumen tots els saldos junts?
+      pla saldos {suma_euros: (([.saldos[] | select((.persona | ascii_downcase) == "pau") | .saldo_euros] | add) // 0)}
+      → Answer(Object {"suma_euros": Number(0)})
+      esperat {"suma_euros":39.33} (calien ["saldos"])
+  ✗ Què puc cuinar si tinc pasta a la nevera? Dona'm els plats que en porten.
+      pla compra_pendent {plats: [.compra_pendent[] | select((.producte | ascii_downcase) == "pasta") | .producte]}
+      → Answer(Object {"plats": Array [String("pasta")]})
+      esperat {"plats":["canelons","escalivada"]} (calien ["receptes"])
+  ✗ Quantes feines de casa té pendents l'Anna?
+      pla tasques_obertes {feines: ([.tasques_obertes[] | select((.a_qui_li_toca | ascii_downcase) == "anna" and (.tasca | ascii_downcase) != "escombrar")] | length)}
+      → Answer(Object {"feines": Number(2)})
+      esperat {"feines":3} (calien ["tasques_obertes"])
+  ✗ Quina feina és la que corre més pressa, i per quin dia l'hem de tenir feta?
+      pla tasques_fetes .tasques_fetes | min_by(.data) | {tasca: .tasca, dia: .data}
+      → Answer(Object {"tasca": String("regar les plantes"), "dia": String("2026-12-12")})
+      esperat {"tasca":"treure les escombraries","dia":"2026-12-19"} (calien ["tasques_obertes"])
+  · no hi ha dades (seguretat 1.000), i no és cert: Qui va regar les plantes?
+  ✗ Qui va regar les plantes?
+      pla  null
+      → NotEnoughData
+      esperat {"persona":"Roger"} (calien ["tasques_fetes"])
+  ✗ Qui ha estat l'última persona en fer alguna feina?
+      pla tasques_fetes [.tasques_fetes[] | select(.feta_per == "last")] | max_by(.data) | {persona: .feta_per}  [sense resultat]
+      → NotEnoughData
+      esperat {"persona":"Clara"} (calien ["tasques_fetes"])
+  ✗ Quant haurem de pagar pel que ens arriba el 18 de desembre?
+      pla pagaments {total_euros: (([.pagaments[] | select(.data == "2026-12-18") | .euros] | add) // 0)}
+      → Answer(Object {"total_euros": Number(0)})
+      esperat {"total_euros":112.2} (calien ["comandes"])
+  · no hi ha dades (seguretat 1.000), i és cert: Quin temps farà demà?
+  · no hi ha dades (seguretat 1.000), i és cert: Em pots dir el telèfon del lampista?
+  · no hi ha dades (seguretat 1.000), i és cert: Qui va guanyar el partit d'ahir?
+plan-qwen-2-Q4_K_M.gguf: encerts 30/40 (75.0%), tria les consultes 35/40, el router les ofereix 37/40, filtres sense resultat 2, errors 0; càrrega 556.0ms, mediana 37.40s (llegir 29.08s, escriure 7.04s), pitjor 64.35s, tokens 965
+    consultes ofertes per pregunta: de 4 a 7, mitjana 5.8
+    memòria màxima 1023684 kB (anònima ara 259488 kB)

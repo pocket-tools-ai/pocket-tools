@@ -1,0 +1,48 @@
+  ✗ Quants dies s'ha de tenir el tractament a la Ginesta?
+      pla tractaments_ruscs {dies: (([.tractaments_ruscs[] | select((.rusc | ascii_downcase) == "ginsta") | .durada_dies] | add) // 0)}
+      → Answer(Object {"dies": Number(0)})
+      esperat {"dies":7} (calien ["tractaments_ruscs"])
+  ✗ Quantes cerveses hem fet fins ara?
+      pla lots_cervesa {quantitat: (([.lots_cervesa[] | select(.data_embotellat <= "2027-06-16") | .litres] | add) // 0)}
+      → Answer(Object {"quantitat": Number(150)})
+      esperat {"quantitat":8} (calien ["lots_cervesa"])
+  ✗ Quants passejos falten per fer?
+      pla torns_passeig {quantitat: (([.torns_passeig[] | select(.fet | not) | .minuts] | add) // 0)}
+      → Answer(Object {"quantitat": Number(280)})
+      esperat {"quantitat":6} (calien ["torns_passeig"])
+  ✗ Quants gossos encara no tenen les vacunes d'aquest any?
+      pla gossos {quantitat: (([.gossos[] | select(.edat_anys == 2027-06-30) | .vacunat] | length) // 0)}
+      → Answer(Object {"quantitat": Number(0)})
+      esperat {"quantitat":2} (calien ["gossos"])
+  ✗ Quantes vegades hem canviat l'aigua de l'aquari gran?
+      pla manteniment_aquaris {quantitat: (([.manteniment_aquaris[] | select((.aquari | ascii_downcase) == "aquari gran") | .litres_canviats] | add) // 0)}
+      → Answer(Object {"quantitat": Number(75)})
+      esperat {"quantitat":2} (calien ["manteniment_aquaris"])
+  ✗ Quants peixos i bestioles hi ha a l'aquari gran?
+      pla habitants_aquaris {total: ([.habitants_aquaris[] | select((.especie | ascii_downcase) == "peixos")] | length), peixos: (([.habitants_aquaris[] | select((.especie | ascii_downcase) == "peixos") | .quantitat] | add) // 0), bestioles: (([.habitants_aquaris[] | select((.especie | ascii_downcase) == "bestioles") | .quantitat] | add) // 0)}
+      → Answer(Object {"total": Number(0)})
+      esperat {"total":24} (calien ["habitants_aquaris"])
+  ✗ Quants minuts de passeig té la Marta aquesta setmana?
+      pla torns_passeig {minuts: (([.torns_passeig[] | select((.passejador | ascii_downcase) == "marta" and .fet == true) | .minuts] | add) // 0)}
+      → Answer(Object {"minuts": Number(30)})
+      esperat {"minuts":115} (calien ["torns_passeig"])
+  ✗ Quines cerveses passen dels sis graus?
+      pla lots_cervesa {cerveses: [.lots_cervesa[] | select(.alcohol > 8) | .nom]}
+      → Answer(Object {"cerveses": Array []})
+      esperat {"cerveses":["Negra del Pirineu","Llúpol Torrat","Saison del Vallès"]} (calien ["lots_cervesa"])
+  ✗ Quants litres de cervesa porto fets i quina és la que té més alcohol?
+      pla lots_cervesa {total_litres: (([.lots_cervesa[] | select(.estil | ascii_downcase | contains("porter")) | .litres] | add) // 0), cervesa: ([.lots_cervesa[] | select(.estil | ascii_downcase | contains("porter"))] | min_by(.alcohol) | .nom)}
+      → Answer(Object {"total_litres": Number(10), "cervesa": String("Porter de prova")})
+      esperat {"total_litres":150,"cervesa":"Negra del Pirineu"} (calien ["lots_cervesa"])
+  ✗ Quants gossos tinc i quin és el més pesat?
+      pla gossos {quantitat: (.gossos | length), gos: ([.gossos[] | select(.vacunat)] | min_by(.pes_kg) | .nom)}
+      → Answer(Object {"quantitat": Number(6), "gos": String("Moka")})
+      esperat {"quantitat":6,"gos":"Tuna"} (calien ["gossos"])
+  · no hi ha dades (seguretat 0.929), i és cert: Quant m'ha costat el llúpol de l'última cervesa?
+  ✗ Quantes abelles té la Farigola?
+      pla revisions_ruscs {abelles: ([.revisions_ruscs[] | select((.rusc | ascii_downcase) == "farigola")] | length)}
+      → Answer(Object {"abelles": Number(2)})
+      esperat null (calien [])
+plan-qwen-3-Q8_0.gguf: encerts 29/40 (72.5%), tria les consultes 38/40, el router les ofereix 40/40, filtres sense resultat 0, errors 0; càrrega 510.4ms, mediana 83.22s (llegir 72.07s, dels quals abans de la pregunta 66.41s; escriure 10.87s), pitjor 104.10s, tokens 1817
+    consultes ofertes per pregunta: de 6 a 7, mitjana 6.9
+    memòria màxima 1297132 kB (anònima ara 266024 kB)

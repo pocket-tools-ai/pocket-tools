@@ -1,0 +1,762 @@
+[
+ {
+  "id": 0,
+  "kind": "single",
+  "instruction": "Quantes feines hi ha pendents de fer a l'hort aquesta setmana?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "pendents": {
+     "type": "integer",
+     "description": "Nombre de feines pendents de l'hort aquesta setmana"
+    }
+   },
+   "required": [
+    "pendents"
+   ]
+  }
+ },
+ {
+  "id": 1,
+  "kind": "single",
+  "instruction": "Quin és el telèfon del veterinari?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon del veterinari"
+    }
+   },
+   "required": [
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 2,
+  "kind": "single",
+  "instruction": "Quants animals hi ha ara a la finca?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total": {
+     "type": "integer",
+     "description": "Nombre total d'animals de la finca"
+    }
+   },
+   "required": [
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 3,
+  "kind": "single",
+  "instruction": "Quant em deuen en total els clients que encara no han pagat?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total_degut": {
+     "type": "number",
+     "description": "Import total pendent de cobrar, en euros"
+    }
+   },
+   "required": [
+    "total_degut"
+   ]
+  }
+ },
+ {
+  "id": 4,
+  "kind": "single",
+  "instruction": "Quina és la data de la propera visita del veterinari?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "data": {
+     "type": "string",
+     "description": "Data de la visita, en format YYYY-MM-DD"
+    }
+   },
+   "required": [
+    "data"
+   ]
+  }
+ },
+ {
+  "id": 5,
+  "kind": "parts",
+  "instruction": "Digue'm la data del proper aniversari d'algú de la família i què hem de comprar més car aquest mes",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "data_aniversari": {
+     "type": "string",
+     "description": "Data del proper aniversari, en format YYYY-MM-DD"
+    },
+    "nom": {
+     "type": "string",
+     "description": "Nom de la persona que fa anys"
+    },
+    "compra_mes_cara": {
+     "type": "number",
+     "description": "Import de la compra més cara d'aquest mes, en euros"
+    }
+   },
+   "required": [
+    "data_aniversari",
+    "nom",
+    "compra_mes_cara"
+   ]
+  }
+ },
+ {
+  "id": 6,
+  "kind": "parts",
+  "instruction": "Quina és la darrera venda feta, quant va costar i quina feina del camp queda per fer més aviat?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "data_venda": {
+     "type": "string",
+     "description": "Data de l'última venda, en format YYYY-MM-DD"
+    },
+    "import_venda": {
+     "type": "number",
+     "description": "Import de l'última venda en euros"
+    },
+    "feina_propera": {
+     "type": "string",
+     "description": "Descripció de la feina del camp pendent més ppròxima"
+    }
+   },
+   "required": [
+    "data_venda",
+    "import_venda",
+    "feina_propera"
+   ]
+  }
+ },
+ {
+  "id": 7,
+  "kind": "parts",
+  "instruction": "Necessito saber quants animals tinc, quant he gastat aquest mes en compres de la finca i quantes feines de casa hi ha per aquesta setmana",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "animals": {
+     "type": "integer",
+     "description": "Nombre d'animals"
+    },
+    "despesa_compres": {
+     "type": "number",
+     "description": "Total gastat en compres de la finca aquest mes, en euros"
+    },
+    "feines_casa": {
+     "type": "integer",
+     "description": "Nombre de feines de casa previstes aquesta setmana"
+    }
+   },
+   "required": [
+    "animals",
+    "despesa_compres",
+    "feines_casa"
+   ]
+  }
+ },
+ {
+  "id": 8,
+  "kind": "parts",
+  "instruction": "Qui és el veí que té l'aniversari més a prop i quin és el seu telèfon?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "nom": {
+     "type": "string",
+     "description": "Nom del veí"
+    },
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon del veí"
+    },
+    "data": {
+     "type": "string",
+     "description": "Data de l'aniversari, en format YYYY-MM-DD"
+    }
+   },
+   "required": [
+    "nom",
+    "telefon",
+    "data"
+   ]
+  }
+ },
+ {
+  "id": 9,
+  "kind": "parts",
+  "instruction": "Quin client deu més diners, quant deu i quina és la darrera vegada que li hem venut?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "Nom del client que deu més"
+    },
+    "deute": {
+     "type": "number",
+     "description": "Import que deu, en euros"
+    },
+    "ultima_venda": {
+     "type": "string",
+     "description": "Data de l'última venda a aquest client, en format YYYY-MM-DD"
+    }
+   },
+   "required": [
+    "client",
+    "deute",
+    "ultima_venda"
+   ]
+  }
+ },
+ {
+  "id": 10,
+  "kind": "arithmetic",
+  "instruction": "Quants diners hem guanyat aquest mes de vendes menys el que hem gastat en compres de la finca?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "diferencia": {
+     "type": "number",
+     "description": "Vendes menys compres del mes, en euros"
+    }
+   },
+   "required": [
+    "diferencia"
+   ]
+  }
+ },
+ {
+  "id": 11,
+  "kind": "arithmetic",
+  "instruction": "Quina part de les vendes d'aquest any s'ha gastat ja en compres de la finca, en percentatge?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "percentatge": {
+     "type": "number",
+     "description": "Compres de l'any dividides per vendes de l'any, en tant per cent"
+    }
+   },
+   "required": [
+    "percentatge"
+   ]
+  }
+ },
+ {
+  "id": 12,
+  "kind": "arithmetic",
+  "instruction": "Quants euros de despesa de la llar més de compres de la finca hem tingut des de principis d'any?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total": {
+     "type": "number",
+     "description": "Suma de despesa de la llar i compres de la finca des de l'1 de gener, en euros"
+    }
+   },
+   "required": [
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 13,
+  "kind": "arithmetic",
+  "instruction": "Quant gasto de mitjana per animal en compres de la finca aquest any?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "per_animal": {
+     "type": "number",
+     "description": "Compres de la finca de l'any dividides pel nombre d'animals, en euros per animal"
+    }
+   },
+   "required": [
+    "per_animal"
+   ]
+  }
+ },
+ {
+  "id": 14,
+  "kind": "arithmetic",
+  "instruction": "Quantes feines (de camp i de casa) queden per fer aquesta setmana en total?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total": {
+     "type": "integer",
+     "description": "Feines pendents de camp i de casa aquesta setmana"
+    }
+   },
+   "required": [
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 15,
+  "kind": "same_kind",
+  "instruction": "Quants diners s'han gastat aquest mes en total, comptant tant la llar com la finca?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total": {
+     "type": "number",
+     "description": "Total de despeses d'aquest mes, en euros"
+    }
+   },
+   "required": [
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 16,
+  "kind": "same_kind",
+  "instruction": "Quantes feines hi ha pendents de fer, tant al camp com a casa?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "pendents": {
+     "type": "integer",
+     "description": "Nombre de feines pendents en total"
+    }
+   },
+   "required": [
+    "pendents"
+   ]
+  }
+ },
+ {
+  "id": 17,
+  "kind": "same_kind",
+  "instruction": "Quant s'ha gastat en menjar o pinso des de principis d'any, a la llar i a la finca?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total": {
+     "type": "number",
+     "description": "Despesa en menjar i pinso des de l'1 de gener, en euros"
+    }
+   },
+   "required": [
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 18,
+  "kind": "same_kind",
+  "instruction": "Quantes feines s'han acabat la setmana passada, entre camp i casa?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "fetes": {
+     "type": "integer",
+     "description": "Nombre de feines acabades la setmana passada"
+    }
+   },
+   "required": [
+    "fetes"
+   ]
+  }
+ },
+ {
+  "id": 19,
+  "kind": "same_kind",
+  "instruction": "Quants diners han entrat i sortit de la llar i de la finca aquest mes, tot sumat en despeses?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "despeses": {
+     "type": "number",
+     "description": "Total de despeses de tots els llibres aquest mes, en euros"
+    }
+   },
+   "required": [
+    "despeses"
+   ]
+  }
+ },
+ {
+  "id": 20,
+  "kind": "lookup",
+  "instruction": "El telèfon de la persona a qui hem venut l'última vegada",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon del client de l'última venda"
+    }
+   },
+   "required": [
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 21,
+  "kind": "lookup",
+  "instruction": "L'adreça del proveïdor a qui hem fet la compra més cara aquest any",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "adreca": {
+     "type": "string",
+     "description": "Adreça del proveïdor"
+    }
+   },
+   "required": [
+    "adreca"
+   ]
+  }
+ },
+ {
+  "id": 22,
+  "kind": "lookup",
+  "instruction": "El telèfon de qui té assignada la propera feina de l'hort",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon de la persona responsable"
+    }
+   },
+   "required": [
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 23,
+  "kind": "lookup",
+  "instruction": "L'aniversari del client que ens deu més diners",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "aniversari": {
+     "type": "string",
+     "description": "Data de naixement, en format YYYY-MM-DD"
+    }
+   },
+   "required": [
+    "aniversari"
+   ]
+  }
+ },
+ {
+  "id": 24,
+  "kind": "lookup",
+  "instruction": "L'adreça del veterinari que ha de venir a la propera visita",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "adreca": {
+     "type": "string",
+     "description": "Adreça del veterinari"
+    }
+   },
+   "required": [
+    "adreca"
+   ]
+  }
+ },
+ {
+  "id": 25,
+  "kind": "chain",
+  "instruction": "L'aniversari de qui ha gastat més a la llar aquest mes",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "aniversari": {
+     "type": "string",
+     "description": "Data de l'aniversari, en format YYYY-MM-DD"
+    }
+   },
+   "required": [
+    "aniversari"
+   ]
+  }
+ },
+ {
+  "id": 26,
+  "kind": "chain",
+  "instruction": "El telèfon del proveïdor de qui hem comprat més pinso aquest any",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon del proveïdor"
+    }
+   },
+   "required": [
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 27,
+  "kind": "chain",
+  "instruction": "L'adreça del client que ha comprat més a les parades aquest mes",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "adreca": {
+     "type": "string",
+     "description": "Adreça del client"
+    }
+   },
+   "required": [
+    "adreca"
+   ]
+  }
+ },
+ {
+  "id": 28,
+  "kind": "chain",
+  "instruction": "El telèfon de qui té més feines del camp pendents, després de mirar qui en té més",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon de la persona amb més feines pendents"
+    },
+    "nom": {
+     "type": "string",
+     "description": "Nom de la persona"
+    }
+   },
+   "required": [
+    "telefon",
+    "nom"
+   ]
+  }
+ },
+ {
+  "id": 29,
+  "kind": "chain",
+  "instruction": "Quants dies falten per l'aniversari de qui s'ocupa de la feina de casa més propera?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "dies": {
+     "type": "integer",
+     "description": "Dies fins al proper aniversari"
+    }
+   },
+   "required": [
+    "dies"
+   ]
+  }
+ },
+ {
+  "id": 30,
+  "kind": "group",
+  "instruction": "Quin client ens ha comprat més diners des de principis d'any i quants euros són?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "client": {
+     "type": "string",
+     "description": "Nom del client"
+    },
+    "total": {
+     "type": "number",
+     "description": "Total comprat, en euros"
+    }
+   },
+   "required": [
+    "client",
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 31,
+  "kind": "group",
+  "instruction": "Quina categoria de compra de la finca (pinso, palla, llavors, material) ens ha costat menys aquest any?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "categoria": {
+     "type": "string",
+     "description": "Nom de la categoria"
+    },
+    "total": {
+     "type": "number",
+     "description": "Import total, en euros"
+    }
+   },
+   "required": [
+    "categoria",
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 32,
+  "kind": "group",
+  "instruction": "Qui de casa fa més feines aquesta setmana i quantes en té?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "persona": {
+     "type": "string",
+     "description": "Nom de la persona"
+    },
+    "feines": {
+     "type": "integer",
+     "description": "Nombre de feines"
+    }
+   },
+   "required": [
+    "persona",
+    "feines"
+   ]
+  }
+ },
+ {
+  "id": 33,
+  "kind": "group",
+  "instruction": "En quin tipus de despesa de la llar (menjar, factures, roba...) gastem més aquest mes, i quant?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "categoria": {
+     "type": "string",
+     "description": "Tipus de despesa"
+    },
+    "total": {
+     "type": "number",
+     "description": "Total, en euros"
+    }
+   },
+   "required": [
+    "categoria",
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 34,
+  "kind": "group",
+  "instruction": "Quina espècie d'animal té més visites del veterinari aquest any i quantes?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "especie": {
+     "type": "string",
+     "description": "Espècie de l'animal"
+    },
+    "visites": {
+     "type": "integer",
+     "description": "Nombre de visites"
+    }
+   },
+   "required": [
+    "especie",
+    "visites"
+   ]
+  }
+ },
+ {
+  "id": 35,
+  "kind": "none",
+  "instruction": "Quant ha plogut aquest mes al poble?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "litres": {
+     "type": "number",
+     "description": "Pluja en litres per metre quadrat"
+    }
+   },
+   "required": [
+    "litres"
+   ]
+  }
+ },
+ {
+  "id": 36,
+  "kind": "none",
+  "instruction": "Quin és el número del compte bancari de la finca?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "iban": {
+     "type": "string",
+     "description": "Número de compte bancari"
+    }
+   },
+   "required": [
+    "iban"
+   ]
+  }
+ },
+ {
+  "id": 37,
+  "kind": "none",
+  "instruction": "Quin va ser el preu de mercat del formatge ahir a la llotja?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "preu": {
+     "type": "number",
+     "description": "Preu del formatge en euros per quilo"
+    }
+   },
+   "required": [
+    "preu"
+   ]
+  }
+ },
+ {
+  "id": 38,
+  "kind": "none",
+  "instruction": "Quantes hores ha dormit la Montse aquesta setmana?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "hores": {
+     "type": "number",
+     "description": "Hores de son totals"
+    }
+   },
+   "required": [
+    "hores"
+   ]
+  }
+ },
+ {
+  "id": 39,
+  "kind": "none",
+  "instruction": "Quin és el pes actual de cada vaca del ramat en quilos de mitjana a la bàscula?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "pes": {
+     "type": "number",
+     "description": "Pes mitjà en quilos"
+    }
+   },
+   "required": [
+    "pes"
+   ]
+  }
+ }
+]

@@ -1,0 +1,146 @@
+{
+  "assajos": {
+    "title": "Assaig",
+    "description": "Un assaig de l'obra, una sessió en un dia i una sala concrets, ja fet o per fer (hi ha dates passades i futures). No guarda assistència real, només qui està convocat; no hi ha cap import ni cost.",
+    "type": "object",
+    "properties": {
+      "dia": { "type": "string", "format": "date", "description": "dia en què se celebra l'assaig; pot ser futur" },
+      "hora_inici": { "type": "string", "format": "time", "description": "hora d'inici de l'assaig, format HH:MM" },
+      "hora_fi": { "type": "string", "format": "time", "description": "hora prevista d'acabament de l'assaig, format HH:MM" },
+      "sala": { "type": "string", "description": "lloc on es fa l'assaig (local, casal o teatre); és un lloc que altres eines també poden tenir. Text lliure amb el nom del lloc.", "examples": ["Local del Casal", "Teatre Municipal", "Sala petita de l'Ateneu"] },
+      "escena": { "type": "string", "description": "part de l'obra que es treballa: acte, escena o tipus d'assaig (lectura, passada sencera, assaig general). Text lliure, sovint amb l'acte i una coma.", "examples": ["Acte 1, escena del balcó", "Acte 2 sencer", "Obra sencera amb llums"] },
+      "convocats": {
+        "type": "array",
+        "items": { "type": "string", "description": "un convocat: normalment un nom de pila, de vegades nom i cognom, o la paraula especial «tothom» quan es convoca tot el repartiment i l'equip" },
+        "description": "persones convocades a l'assaig, una per element; «tothom» vol dir tot el grup, no una persona. Els noms són persones que altres eines (repartiment, contactes) també poden tenir.",
+        "examples": [["Aina", "Biel"], ["tothom"]]
+      },
+      "notes": { "type": "string", "description": "nota lliure sobre l'assaig (què cal portar, què es farà, avisos); pot ser buida", "examples": ["Portar el text imprès", "Primer cop amb vestuari"] }
+    },
+    "required": ["dia", "hora_inici", "hora_fi", "sala", "escena", "convocats", "notes"]
+  },
+  "repartiment": {
+    "title": "Paper del repartiment",
+    "description": "Un paper de l'obra amb la persona que l'interpreta (un registre per paper, no per persona: una mateixa persona pot sortir en diversos papers). Inclou també substituts i suplents com a registres propis. No guarda dates, imports ni contacte de l'intèrpret.",
+    "type": "object",
+    "properties": {
+      "paper": { "type": "string", "description": "nom del personatge, de vegades amb una aclariment entre parèntesis o una descripció (veu en off, substitut). Text lliure.", "examples": ["Teresa, la tieta", "Lluís (veu en off)", "Suplent del Metge"] },
+      "interpret": { "type": "string", "description": "nom i cognom de la persona que interpreta el paper; és una persona que altres eines (contactes, convocatòries, caixa) també poden tenir, i hi apareix amb nom complet", "examples": ["Carme Ribes", "Joan Pujol"] },
+      "actes": { "type": "string", "description": "actes de l'obra on surt el personatge, escrits com a números separats per guionet; un sol text que n'agrupa diversos", "examples": ["1-3", "2", "1-2-3"] },
+      "estat": {
+        "type": "string",
+        "enum": ["confirmat", "provisional", "a cobrir", "renuncia", "suplent"],
+        "description": "situació del repartiment d'aquest paper: confirmat = repartiment ferm; provisional = assignat però no definitiu; a cobrir = paper encara sense intèrpret segur; renuncia = la persona ha renunciat al paper; suplent = persona de reserva per si falla algú"
+      },
+      "sap_text": { "type": "boolean", "description": "true si l'intèrpret ja s'ha après el text del paper" }
+    },
+    "required": ["paper", "interpret", "actes", "estat", "sap_text"]
+  },
+  "peces_vestuari": {
+    "title": "Peça de vestuari",
+    "description": "Una peça de vestuari concreta (una sola peça, no un conjunt) assignada a un personatge i a la persona que la porta. No guarda preu ni data; és l'inventari i l'estat de cada peça.",
+    "type": "object",
+    "properties": {
+      "peça": { "type": "string", "description": "descripció lliure de la peça, amb el color o detalls distintius; pot ser una peça doble (per exemple dues coses juntes)", "examples": ["Jaqueta de pana marró", "Vestit llarg vermell", "Barret de palla"] },
+      "per_a": { "type": "string", "description": "personatge de l'obra per al qual és la peça (no la persona); coincideix amb el nom del paper al repartiment, de vegades abreujat", "examples": ["Tieta", "Metge", "Narrador"] },
+      "qui_la_porta": { "type": "string", "description": "persona que porta la peça, escrita de maneres diverses: nom de pila, nom amb inicial del cognom o amb article davant; és una persona que altres eines també poden tenir", "examples": ["Carme R.", "el Joan", "Aina"] },
+      "talla": { "type": "string", "description": "talla de la peça: pot ser un número, una lletra (S, M, L, XL), «únic» o una mida de barret; sempre text", "examples": ["38", "M", "únic"] },
+      "estat": {
+        "type": "string",
+        "enum": ["a punt", "a arreglar", "per cosir", "a la bugada"],
+        "description": "situació de la peça: a punt = llesta per fer servir; a arreglar = cal reparar-la o ajustar-la; per cosir = encara s'ha de confeccionar o cosir; a la bugada = s'està rentant"
+      },
+      "neta": { "type": "boolean", "description": "true si la peça és neta i es pot fer servir sense rentar" },
+      "materials": {
+        "type": "array",
+        "items": { "type": "string", "description": "un material o teixit de la peça" },
+        "description": "materials o teixits de què està feta la peça, un per element",
+        "examples": [["cotó"], ["llana", "folre"]]
+      }
+    },
+    "required": ["peça", "per_a", "qui_la_porta", "talla", "estat", "neta", "materials"]
+  },
+  "compres_attrezzo": {
+    "title": "Compra d'attrezzo",
+    "description": "Una compra d'un article d'attrezzo, que pot ser de diverses unitats iguals en una sola línia (el camp unitats diu quantes). Totes les compres ja estan fetes i pagades; no hi ha compres planificades. Només guarda el preu per unitat, no el total.",
+    "type": "object",
+    "properties": {
+      "article": { "type": "string", "description": "nom de l'article comprat, text lliure, de vegades amb la seva funció o un detall; descriu un tipus d'article, encara que se'n comprin diverses unitats", "examples": ["Setrill de metall", "Cortina de vellut", "Llanterna antiga"] },
+      "unitats": { "type": "integer", "description": "nombre d'unitats comprades d'aquest article en aquesta compra" },
+      "preu_unitat": { "type": "number", "description": "preu d'una sola unitat, en euros; el total és unitats per preu_unitat. No es diu si inclou IVA." },
+      "botiga": { "type": "string", "description": "botiga, mercat o plataforma on s'ha comprat; és un proveïdor que altres eines també poden tenir", "examples": ["Ferreteria del Mercat", "Bazar Central", "Wallapop"] },
+      "comprat_per": { "type": "string", "description": "nom de pila de la persona del grup que ha fet la compra (qui ha avançat els diners); és una persona que altres eines també poden tenir", "examples": ["Aina", "Biel"] },
+      "quan": { "type": "string", "format": "date", "description": "dia en què es va fer la compra; sempre és passat" },
+      "escenes": {
+        "type": "array",
+        "items": { "type": "string", "description": "una part de l'obra on es fa servir l'article, normalment «Acte N»" },
+        "description": "actes o escenes de l'obra on es fa servir l'article; pot ser buida si és material general que no surt en escena",
+        "examples": [["Acte 1"], ["Acte 2", "Acte 3"]]
+      }
+    },
+    "required": ["article", "unitats", "preu_unitat", "botiga", "comprat_per", "quan", "escenes"]
+  },
+  "funcions": {
+    "title": "Funció",
+    "description": "Una funció (representació) en un dia, lloc i hora concrets, ja feta, programada o encara per confirmar; hi ha dates passades i futures. Inclou assajos generals i funcions de més d'una obra. No guarda preus ni vendes d'entrades.",
+    "type": "object",
+    "properties": {
+      "quan": { "type": "string", "format": "date", "description": "dia en què es fa la funció; pot ser passat o futur, i és el dia que identifica la funció a les vendes d'entrades" },
+      "hora": { "type": "string", "format": "time", "description": "hora d'inici de la funció, format HH:MM" },
+      "lloc": { "type": "string", "description": "nom de la sala o espai on es fa la funció, de vegades amb una aclariment entre parèntesis; és un lloc que altres eines també poden tenir", "examples": ["Teatre Municipal", "Casal del Barri (plaça)", "Sala Polivalent"] },
+      "població": { "type": "string", "description": "municipi on és el lloc de la funció", "examples": ["Sabadell", "Terrassa"] },
+      "aforament": { "type": "integer", "description": "nombre màxim de persones que caben a la sala (places disponibles), no les entrades venudes" },
+      "situació": {
+        "type": "string",
+        "enum": ["feta", "cancel·lada", "pendent de confirmar", "confirmada", "assaig general"],
+        "description": "estat de la funció: feta = ja s'ha representat; cancel·lada = s'ha anul·lat; pendent de confirmar = encara no hi ha acord amb la sala; confirmada = està acordada i és per fer; assaig general = no és una funció oberta sinó l'assaig final amb convidats"
+      },
+      "obra": { "type": "string", "description": "títol de l'obra que es representa, de vegades amb una aclariment entre parèntesis (per exemple si és una reposició); text lliure", "examples": ["Una nit d'estiu", "Monòlegs de Nadal (reposició)"] }
+    },
+    "required": ["quan", "hora", "lloc", "població", "aforament", "situació", "obra"]
+  },
+  "venda_entrades": {
+    "title": "Venda d'entrades",
+    "description": "Una venda d'entrades a un mateix comprador per a una funció: un registre pot agrupar diverses entrades (el camp entrades diu quantes), amb el mateix preu cadascuna. Totes són vendes ja fetes i cobrades; el total és entrades per preu_entrada.",
+    "type": "object",
+    "properties": {
+      "dia_venda": { "type": "string", "format": "date", "description": "dia en què es van vendre les entrades; sempre és passat" },
+      "funcio": { "type": "string", "format": "date", "description": "dia de la funció a la qual són les entrades (coincideix amb el camp quan de les funcions); pot ser futur" },
+      "comprador": { "type": "string", "description": "qui ha comprat les entrades: una persona (nom i cognom), una família o una entitat o grup, de vegades amb una aclariment entre parèntesis sobre qui és; una sola cadena", "examples": ["Família Camps", "Escola de Dansa Aurora", "Rosa Mas (cosina de la Carme)"] },
+      "entrades": { "type": "integer", "description": "nombre d'entrades que inclou aquesta venda" },
+      "preu_entrada": { "type": "number", "description": "preu d'una sola entrada, en euros, ja cobrat; varia segons el canal i la tarifa (grups, anticipada). No es diu si inclou IVA." },
+      "canal": { "type": "string", "description": "per quin canal s'ha fet la venda: per exemple taquilla anticipada, grup, mòbil o web; text lliure", "examples": ["taquilla anticipada", "web", "grup"] },
+      "venedor": { "type": "string", "description": "persona del grup que ha fet la venda, escrita de maneres diverses (nom de pila, amb inicial o amb article); el valor «—» vol dir que no hi ha venedor (venda directa sense intermediari). És una persona que altres eines també poden tenir.", "examples": ["Carme R.", "el Joan", "—"] }
+    },
+    "required": ["dia_venda", "funcio", "comprador", "entrades", "preu_entrada", "canal", "venedor"]
+  },
+  "despeses": {
+    "title": "Despesa de la producció",
+    "description": "Una despesa de la producció ja pagada, per un import total en euros. El concepte pot incloure quantitats (unitats, funcions o mesos) dins del text. Tot és ja pagat per una persona del grup; no hi ha ingressos ni despeses previstes.",
+    "type": "object",
+    "properties": {
+      "concepte": { "type": "string", "description": "descripció lliure de què s'ha pagat, de vegades amb la quantitat o el detall escrits al mateix text; pot barrejar diverses coses", "examples": ["Impressió de 500 programes", "Lloguer de la sala, 3 funcions", "Pizzes per a l'assaig"] },
+      "import": { "type": "number", "description": "import total pagat, en euros, de tota la despesa (no per unitat). No es diu si inclou IVA." },
+      "pagat_per": { "type": "string", "description": "persona del grup que ha avançat els diners; escrita com a nom de pila o amb inicial del cognom; és una persona que altres eines també poden tenir", "examples": ["Carme R.", "Joan", "Aina"] },
+      "data": { "type": "string", "format": "date", "description": "dia en què es va pagar la despesa; sempre és passat" },
+      "categoria": { "type": "string", "description": "tipus de despesa triat per la persona (per exemple lloguer, publicitat, transport, dietes); text lliure, no una llista tancada", "examples": ["publicitat", "transport", "vestuari"] },
+      "té_rebut": { "type": "boolean", "description": "true si es té el rebut o la factura de la despesa" }
+    },
+    "required": ["concepte", "import", "pagat_per", "data", "categoria", "té_rebut"]
+  },
+  "contactes": {
+    "title": "Contacte",
+    "description": "Un contacte de la llibreta: una persona (membre o col·laborador del grup) o, de vegades, un negoci o col·laborador extern com un bar, amb les seves dades personals. No guarda quin paper fa a l'obra ni quotes o pagaments.",
+    "type": "object",
+    "properties": {
+      "nom": { "type": "string", "description": "nom de pila del contacte (o nom curt, si és un negoci o una persona que el representa); és la persona que altres eines anomenen amb nom de pila", "examples": ["Carme", "Joan"] },
+      "cognoms": { "type": "string", "description": "cognoms del contacte, un darrere l'altre en un sol text", "examples": ["Ribes Pujol", "Mas Serra"] },
+      "mòbil": { "type": "string", "description": "número de telèfon, escrit com a text amb espais entre grups de xifres; pot ser fix en comptes de mòbil", "examples": ["612 00 11 22", "930 00 12 34"] },
+      "aniversari": { "type": "string", "format": "date", "description": "data de naixement completa del contacte; sempre és en el passat" },
+      "adreça": { "type": "string", "description": "adreça postal en una sola línia (carrer, número, pis i població), de vegades amb el nom d'un local al davant; text lliure", "examples": ["C/ Major 5, 2n 1a, Sabadell", "Pl. de l'Església 3, Terrassa"] },
+      "relació": { "type": "string", "description": "relació amb el grup escrita lliurement: pot ser una o més funcions separades per «i» o per coma, o una aclariment de parentiu; no és una llista tancada", "examples": ["actor i tresorer", "so i llum", "bar on fem els sopars"] },
+      "correu": { "type": "string", "description": "adreça de correu electrònic del contacte", "examples": ["nom.cognom@exemple.example"] }
+    },
+    "required": ["nom", "cognoms", "mòbil", "aniversari", "adreça", "relació", "correu"]
+  }
+}

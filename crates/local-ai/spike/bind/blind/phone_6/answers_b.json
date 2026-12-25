@@ -1,0 +1,719 @@
+{
+ "0": {
+  "answer": {
+   "data": "2027-04-17"
+  },
+  "rows": {
+   "funcions": [
+    6
+   ]
+  },
+  "note": "AMBIGU: la propera funció per data és el 04-17 però està pendent de confirmar; la primera confirmada és el 04-23"
+ },
+ "1": {
+  "answer": {
+   "entrades": 127
+  },
+  "rows": {
+   "venda_entrades": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": ""
+ },
+ "2": {
+  "answer": {
+   "total": 1154.25
+  },
+  "rows": {
+   "despeses": [
+    2,
+    7,
+    8,
+    9,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": ""
+ },
+ "3": {
+  "answer": {
+   "hora": "20:00",
+   "lloc": "Local de Can Marcet"
+  },
+  "rows": {
+   "assajos": [
+    12
+   ]
+  },
+  "note": ""
+ },
+ "4": {
+  "answer": {
+   "peces": 16
+  },
+  "rows": {
+   "peces_vestuari": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": ""
+ },
+ "5": {
+  "answer": {
+   "lloc": "Local de Can Marcet",
+   "telefon": "612 34 55 01"
+  },
+  "rows": {
+   "assajos": [
+    12
+   ],
+   "contactes": [
+    0
+   ]
+  },
+  "note": "Marta Puig és directora"
+ },
+ "6": {
+  "answer": {
+   "data": "2027-04-17",
+   "entrades": 0,
+   "despesa": 1154.25
+  },
+  "rows": {
+   "funcions": [
+    6
+   ],
+   "venda_entrades": [],
+   "despeses": [
+    2,
+    7,
+    8,
+    9,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": "AMBIGU: funció 04-17 pendent de confirmar, sense vendes registrades"
+ },
+ "7": {
+  "answer": {
+   "actor": "Núria Vidal",
+   "correu": "nuria.vidal@elnostreteatre.example",
+   "assaig": "2027-04-15"
+  },
+  "rows": {
+   "repartiment": [
+    0
+   ],
+   "contactes": [
+    2
+   ],
+   "assajos": [
+    12
+   ]
+  },
+  "note": "Paper principal: Remei, la mestressa"
+ },
+ "8": {
+  "answer": {
+   "material": "Cadires plegables de fusta",
+   "preu": 75,
+   "comprador": "Jordi"
+  },
+  "rows": {
+   "compres_attrezzo": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": "4 x 18.75"
+ },
+ "9": {
+  "answer": {
+   "data": "2027-04-15",
+   "lloc": "Local de Can Marcet",
+   "persones": 5
+  },
+  "rows": {
+   "assajos": [
+    12
+   ]
+  },
+  "note": ""
+ },
+ "10": {
+  "answer": {
+   "saldo": -2172.02
+  },
+  "rows": {
+   "venda_entrades": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "despeses": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": "1218 d'ingressos menys 3390.02 de despeses"
+ },
+ "11": {
+  "answer": null,
+  "rows": {},
+  "note": "el cost del vestuari no consta enlloc, no es pot calcular"
+ },
+ "12": {
+  "answer": {
+   "mitjana": 7.94
+  },
+  "rows": {
+   "venda_entrades": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "contactes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": "127 entrades / 16 contactes"
+ },
+ "13": {
+  "answer": {
+   "cost": 282.5
+  },
+  "rows": {
+   "assajos": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "despeses": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": "3390.02 / 12 assajos fets"
+ },
+ "14": {
+  "answer": {
+   "persones": 0
+  },
+  "rows": {
+   "repartiment": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "contactes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": ""
+ },
+ "15": {
+  "answer": {
+   "total": 3706.37
+  },
+  "rows": {
+   "despeses": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "compres_attrezzo": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": ""
+ },
+ "16": {
+  "answer": {
+   "compres": 17
+  },
+  "rows": {
+   "compres_attrezzo": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "despeses": [
+    2,
+    7,
+    8,
+    9,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": ""
+ },
+ "17": {
+  "answer": {
+   "activitats": 2
+  },
+  "rows": {
+   "assajos": [
+    13
+   ],
+   "funcions": [
+    7
+   ]
+  },
+  "note": ""
+ },
+ "18": {
+  "answer": null,
+  "rows": {},
+  "note": "empat: Jordi i Núria apareixen el mateix nombre de vegades"
+ },
+ "19": {
+  "answer": {
+   "dies": [
+    "2027-04-20",
+    "2027-04-23"
+   ]
+  },
+  "rows": {
+   "assajos": [
+    13
+   ],
+   "funcions": [
+    7
+   ]
+  },
+  "note": ""
+ },
+ "20": {
+  "answer": null,
+  "rows": {},
+  "note": "no consta quant text té cada personatge"
+ },
+ "21": {
+  "answer": {
+   "correu": "jordi.ferrer@elnostreteatre.example"
+  },
+  "rows": {
+   "compres_attrezzo": [
+    6
+   ],
+   "contactes": [
+    1
+   ]
+  },
+  "note": "AMBIGU: compra de material d'escena (75); si es comptés el lloguer de projectors seria Biel"
+ },
+ "22": {
+  "answer": {
+   "telefon": "654 08 91 33"
+  },
+  "rows": {
+   "assajos": [
+    12
+   ],
+   "repartiment": [
+    0
+   ],
+   "contactes": [
+    2
+   ]
+  },
+  "note": ""
+ },
+ "23": {
+  "answer": {
+   "correu": "nuria.vidal@elnostreteatre.example"
+  },
+  "rows": {
+   "repartiment": [
+    0
+   ],
+   "peces_vestuari": [
+    0
+   ],
+   "contactes": [
+    2
+   ]
+  },
+  "note": ""
+ },
+ "24": {
+  "answer": {
+   "telefon": "650 44 93 11"
+  },
+  "rows": {
+   "peces_vestuari": [
+    15
+   ],
+   "repartiment": [
+    8
+   ],
+   "contactes": [
+    11
+   ]
+  },
+  "note": "última peça: Americana de vestir, per a Pau (Dani Gil)"
+ },
+ "25": {
+  "answer": {
+   "telefon": "607 33 18 25"
+  },
+  "rows": {
+   "despeses": [
+    2,
+    7,
+    8,
+    9,
+    12,
+    13,
+    14,
+    15
+   ],
+   "contactes": [
+    10
+   ]
+  },
+  "note": "Biel 427.30"
+ },
+ "26": {
+  "answer": null,
+  "rows": {},
+  "note": "les peces de vestuari no tenen preu"
+ },
+ "27": {
+  "answer": null,
+  "rows": {},
+  "note": "tots els convocats al 04-15 ja saben el text"
+ },
+ "28": {
+  "answer": {
+   "percentatge": 18.64
+  },
+  "rows": {
+   "compres_attrezzo": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "despeses": [
+    2,
+    7,
+    8,
+    9,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": "AMBIGU: 215.15 de material sobre 1154.25 de la caixa de producció"
+ },
+ "29": {
+  "answer": null,
+  "rows": {},
+  "note": "dues compres el mateix dia 2027-04-13 (Núria i Quim): no es pot decidir quina és l'última"
+ },
+ "30": {
+  "answer": {
+   "nom": "Marta Puig",
+   "total": 2309.75
+  },
+  "rows": {
+   "despeses": [
+    0,
+    1,
+    2,
+    5,
+    6,
+    9
+   ],
+   "contactes": [
+    0
+   ]
+  },
+  "note": "AMBIGU: només caixa de producció; amb attrezzo seria 2313.35"
+ },
+ "31": {
+  "answer": {
+   "categoria": "so i llum",
+   "total": 427.3
+  },
+  "rows": {
+   "despeses": [
+    2,
+    7,
+    8,
+    9,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": ""
+ },
+ "32": {
+  "answer": {
+   "data": "2027-05-01",
+   "entrades": 42
+  },
+  "rows": {
+   "venda_entrades": [
+    0,
+    1,
+    6,
+    9,
+    13
+   ]
+  },
+  "note": ""
+ },
+ "33": {
+  "answer": null,
+  "rows": {},
+  "note": "empat a 7 assajos entre diverses persones"
+ },
+ "34": {
+  "answer": {
+   "lloc": "Casal Pere Quart",
+   "vegades": 2
+  },
+  "rows": {
+   "assajos": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ]
+  },
+  "note": ""
+ },
+ "35": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda el caixet"
+ },
+ "36": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda la crítica"
+ },
+ "37": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda el pes de la roba"
+ },
+ "38": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda el temps que fa"
+ },
+ "39": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda llista d'espera"
+ }
+}

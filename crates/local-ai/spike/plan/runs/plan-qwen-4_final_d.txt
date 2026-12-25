@@ -1,0 +1,64 @@
+  ✗ Quants dies s'ha de tenir el tractament a la Ginesta?
+      pla tractaments_ruscs {dies: (([.tractaments_ruscs[] | select((.rusc | ascii_downcase) == "ginsta") | .durada_dies] | add) // 0)}
+      → Answer(Object {"dies": Number(0)})
+      esperat {"dies":7} (calien ["tractaments_ruscs"])
+  ✗ Quantes cerveses hem fet fins ara?
+      pla lots_cervesa {quantitat: (([.lots_cervesa[] | select(.data_embotellat <= "2027-06-16") | .litres] | add) // 0)}
+      → Answer(Object {"quantitat": Number(150)})
+      esperat {"quantitat":8} (calien ["lots_cervesa"])
+  ✗ Aquest mes, quantes nits he tingut el cel tapat?
+      pla nits_observacio {quantitat: ([.nits_observacio[] | select(.data >= "2027-06-01" and .data <= "2027-06-30" and .cel_clar == true)] | length)}
+      → Answer(Object {"quantitat": Number(6)})
+      esperat {"quantitat":2} (calien ["nits_observacio"])
+  ✗ Quants passejos falten per fer?
+      pla habitants_aquaris {quantitat: (([.habitants_aquaris[] | select(.data_entrada < "2027-06-16") | .quantitat] | add) // 0)}
+      → Answer(Object {"quantitat": Number(56)})
+      esperat {"quantitat":6} (calien ["torns_passeig"])
+  ✗ Quants gossos encara no tenen les vacunes d'aquest any?
+      pla gossos {quantitat: (([.gossos[] | select(.edat_anys == 2027-06-01 and (.vacunat | not)) | .pes_kg] | add) // 0)}
+      → Answer(Object {"quantitat": Number(0)})
+      esperat {"quantitat":2} (calien ["gossos"])
+  ✗ Quantes vegades hem canviat l'aigua de l'aquari gran?
+      pla manteniment_aquaris {quantitat: (([.manteniment_aquaris[] | select((.aquari | ascii_downcase) == "aquari gran") | .litres_canviats] | add) // 0)}
+      → Answer(Object {"quantitat": Number(75)})
+      esperat {"quantitat":2} (calien ["manteniment_aquaris"])
+  ✗ Quants peixos i bestioles hi ha a l'aquari gran?
+      pla habitants_aquaris {total: ([.habitants_aquaris[] | select((.aquari | ascii_downcase) == "aquari gran")] | length)}
+      → Answer(Object {"total": Number(4)})
+      esperat {"total":24} (calien ["habitants_aquaris"])
+  ✗ Quins ruscs vaig mirar ahir?
+      pla nits_observacio {ruscs: [.nits_observacio[] | select(.data == "2027-06-15") | .lloc]}
+      → Answer(Object {"ruscs": Array [String("terrat de casa")]})
+      esperat {"ruscs":["Farigola","Bruc"]} (calien ["revisions_ruscs"])
+  ✗ Quines cerveses passen dels sis graus?
+      pla lots_cervesa {cerveses: [.lots_cervesa[] | select(.alcohol > 8) | .nom]}
+      → Answer(Object {"cerveses": Array []})
+      esperat {"cerveses":["Negra del Pirineu","Llúpol Torrat","Saison del Vallès"]} (calien ["lots_cervesa"])
+  ✗ Quins gossos em falta per treure aquesta setmana?
+      pla gossos {gossos: [.gossos[] | select(.edat_anys >= 2027-06-14 and .edat_anys <= 2027-06-20 and (.vacunat | not)) | .nom]}
+      → Answer(Object {"gossos": Array []})
+      esperat {"gossos":["Neu","Tuna","Boira","Moka"]} (calien ["torns_passeig"])
+  ✗ Quina cervesa és la més fluixeta d'alcohol?
+      pla lots_cervesa .lots_cervesa | max_by(.alcohol) | {nom: .nom}
+      → Answer(Object {"nom": String("Negra del Pirineu")})
+      esperat {"nom":"Rossa curta"} (calien ["lots_cervesa"])
+  ✗ Quants litres de cervesa porto fets i quina és la que té més alcohol?
+      pla lots_cervesa {total_litres: (([.lots_cervesa[] | select(.estil | ascii_downcase | contains("porter")) | .litres] | add) // 0), cervesa: (first(.lots_cervesa[] | select(.estil | ascii_downcase | contains("porter"))) | .nom)}
+      → Answer(Object {"total_litres": Number(10), "cervesa": String("Porter de prova")})
+      esperat {"total_litres":150,"cervesa":"Negra del Pirineu"} (calien ["lots_cervesa"])
+  ✗ Quants gossos tinc i quin és el més pesat?
+      pla gossos {quantitat: (.gossos | length), gos: (first(.gossos[] | select(.edat_anys == max(.edat_anys))) | .nom)}  [sense resultat]
+      → NotEnoughData
+      esperat {"quantitat":6,"gos":"Tuna"} (calien ["gossos"])
+  ✗ Quant m'ha costat el llúpol de l'última cervesa?
+      pla lots_cervesa [.lots_cervesa[] | select(.nom | ascii_downcase | contains("llúpol"))] | max_by(.data_embotellat) | {preu: .alcohol}
+      → Answer(Object {"preu": Number(6.5)})
+      esperat null (calien [])
+  · no hi ha dades (seguretat 0.983), i és cert: Quin temps farà demà a la nit per mirar estrelles?
+  ✗ Quantes abelles té la Farigola?
+      pla revisions_ruscs {abelles: ([.revisions_ruscs[] | select((.rusc | ascii_downcase) == "farigola")] | length)}
+      → Answer(Object {"abelles": Number(2)})
+      esperat null (calien [])
+plan-qwen-4-Q8_0.gguf: encerts 25/40 (62.5%), tria les consultes 35/40, el router les ofereix 40/40, filtres sense resultat 1, errors 0; càrrega 459.7ms, mediana 23.86s (llegir 18.46s, dels quals abans de la pregunta 16.60s; escriure 4.16s), pitjor 38.11s, tokens 1366
+    consultes ofertes per pregunta: de 6 a 7, mitjana 6.6
+    memòria màxima 1239260 kB (anònima ara 266440 kB)

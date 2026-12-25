@@ -1,0 +1,180 @@
+1	ok	Qui s'encarrega de pintar la façana?	{"responsable":"Montserrat Puig"}
+2	ok	Quanta gent va votar a favor dels bancs del parc?	{"vots":35}
+3	ok	Com va lo del compost?	{"estat":"pendent"}
+4	ok	Per quan s'havia de tenir feta la festa major?	{"data_limit":"2026-09-03"}
+5	ok	On és l'assemblea del 14 d'octubre?	{"lloc":"Pati de l'escola"}
+6	ok	Qui va convocar l'assemblea del 16 de setembre?	{"convocada_per":"Pau Vidal"}
+7	ok	Quanta gent s'ha apuntat a l'assemblea del 7 d'octubre?	{"confirmats":36}
+8	ok	Quants acords ens queden pendents?	{"total":6}
+9	ok	Quants acords tenim en total?	{"total":10}
+10	ok	Quantes assemblees hi ha a la plaça major?	{"total":2}
+11	ok	Quants acords té assignats la Laia?	{"total":2}
+12	ok	Quants vots a favor sumen els acords que ja estan fets?	{"vots":93}
+13	ok	Quants vots a favor té un acord de mitjana?	{"mitjana":37.4}
+14	ok	Quanta gent hi ha apuntada en total a les assemblees que vénen?	{"confirmats":102}
+15	ok	Quanta gent de mitjana ve a les assemblees de la plaça?	{"mitjana":25.5}
+16	ok	Quins acords porta en Jordi?	{"acords":["Comprar bancs per al parc","Demanar més il·luminació al carrer"]}
+17	ok	Què té pendent el Pau?	{"acords":["Reparar la porta del local"]}
+18	ok	On hem fet assemblees?	{"llocs":["Local del barri","Pati de l'escola","Plaça Major"]}
+19	ok	Quins acords han passat de 40 vots?	{"acords":["Pintar la façana de la plaça","Organitzar la festa major","Crear un grup de menjar compartit","Reservar la plaça per al mercat"]}
+20	ok	Quin és l'acord que més gent ha recolzat?	{"acord":"Organitzar la festa major","vots":51}
+21	ok	Quan i on és la propera assemblea?	{"data":"2026-10-07","lloc":"Local del barri"}
+22	ok	On va ser l'última assemblea?	{"lloc":"Plaça Major"}
+23	ok	Què s'ha de tenir enllestit aquesta setmana?	{"acords":["Instal·lar un contenidor de compost","Reparar la porta del local"]}
+24	ok	Hi ha assemblea demà?	{"hi_ha_assemblea":false}
+25	ok	Quants acords caduquen la setmana que ve?	{"total":1}
+26	ok	Quants vots a favor sumen els acords d'aquest mes?	{"vots":176}
+27	ok	Quants acords estan pendents i quants fets?	{"pendents":6,"fets":2}
+28	ok	Quan és la propera assemblea i quanta gent hi ha apuntada?	{"data":"2026-10-07","confirmats":36}
+29	ok	Quants acords pendents hi ha i quantes parcel·les de l'hort no han pagat?	{"acords_pendents":6,"parceles_sense_pagar":3}
+30	ok	Quin és el telèfon del president de l'assemblea?	null
+31	ok	De quin pis és la gotera del replà?	{"pis":"2n 2a"}
+32	ok	Quant ens costarà arreglar el timbre?	{"euros":35}
+33	ok	Qui va avisar del soroll de l'ascensor?	{"qui":"Laia Roca"}
+34	ok	En quin punt està lo del vidre del portal?	{"estat":"oberta"}
+35	ok	Quin dia van avisar del llum de l'escala?	{"data":"2026-08-18"}
+36	ok	Què passa al soterrani?	{"descripcio":"Pudor de clavegueram al garatge"}
+37	ok	La gotera de la terrassa, ja està arreglada?	{"resolta":false}
+38	ok	Quantes incidències hi ha obertes?	{"total":4}
+39	ok	Quants avisos ha fet la Marta?	{"total":3}
+40	ok	Quantes incidències tenim apuntades?	{"total":10}
+41	ok	Quantes coses van mal als baixos?	{"total":3}
+42	ok	Quants diners hem gastat en arreglar el que ja està resolt?	{"euros":492}
+43	ok	Quant sumen les incidències obertes?	{"euros":815}
+44	ok	Quant costa una incidència de mitjana?	{"mitjana":170.2}
+45	ok	Quants euros sumen els avisos de l'Anna?	{"euros":480}
+46	ok	Què falla al cinquè?	{"descripcions":["Ascensor encallat","Ascensor fa sorolls estranys"]}
+47	ok	Quines incidències costen més de 200 euros?	{"descripcions":["Gotera al sostre del replà","Pudor de clavegueram al garatge","Gotera a la terrassa comunitària","Ascensor fa sorolls estranys"]}
+48	ok	Qui ha avisat d'alguna cosa que encara està oberta?	{"noms":["Joan Serra","Laia Roca","Marta Cases","Pau Vidal"]}
+49	ok	A quins pisos tenim goteres?	{"pisos":["2n 2a","àtic"]}
+50	ok	Quina és la incidència més cara?	{"descripcio":"Pudor de clavegueram al garatge","euros":420}
+51	ok	Què és el darrer que ens han avisat?	{"descripcio":"Vidre trencat al portal","data":"2026-09-24"}
+52	ok	Quina és la incidència més antiga?	{"descripcio":"Llum de l'escala cremat","data":"2026-08-18"}
+53	ok	Què han avisat aquesta setmana?	{"descripcions":["Gotera a la terrassa comunitària","Ascensor fa sorolls estranys","Vidre trencat al portal"]}
+54	ok	Què ha passat avui a l'edifici?	{"descripcions":["Vidre trencat al portal"]}
+55	ok	Quants avisos va haver-hi la setmana passada?	{"total":2}
+56	ok	Quants euros sumen les incidències d'aquest mes?	{"euros":1450}
+57	ok	Quantes incidències hi ha obertes i quant sumen?	{"total":4,"euros":815}
+58	ok	Quin és l'arreglo més car i qui n'ha avisat?	{"descripcio":"Pudor de clavegueram al garatge","avisat_per":"Joan Serra"}
+59	ok	Quantes incidències obertes hi ha i qui neteja l'escala aquesta setmana?	{"incidencies_obertes":4,"qui_neteja":"Marta Cases"}
+60	ok	Quin és el telèfon del lampista?	null
+61	ok	A qui li toca la setmana del 5 d'octubre?	{"qui":"Anna Mas"}
+62	ok	De quin pis és la Laia?	{"pis":"4t 2a"}
+63	ok	Quan li toca netejar a en Pau a partir d'avui?	{"setmana_inici":"2026-10-12"}
+64	ok	En Pau va netejar la setmana del 7 de setembre?	{"fet":false}
+65	ok	Quanta estona va estar la Laia a l'escala el 14 de setembre?	{"minuts":45}
+66	ok	Quin pis neteja el 28 de setembre?	{"pis":"2n 2a"}
+67	ok	Qui va fer la neteja a final d'agost, el 31?	{"qui":"Anna Mas"}
+68	ok	Quantes setmanes s'han netejat de debò?	{"total":4}
+69	ok	Quants torns hi ha repartits?	{"total":11}
+70	ok	Quantes vegades neteja la Marta?	{"total":3}
+71	ok	Quants torns es van quedar sense fer abans d'aquesta setmana?	{"total":1}
+72	ok	Quants minuts hem dedicat a netejar l'escala en total?	{"minuts":170}
+73	ok	Quant triga de mitjana la neteja quan es fa?	{"mitjana":42.5}
+74	ok	Quants minuts ha posat la Marta?	{"minuts":40}
+75	ok	Quants minuts de neteja es van fer a l'agost?	{"minuts":125}
+76	ok	Quins pisos ja han fet la seva setmana?	{"pisos":["2n 2a","3r 1a","4t 2a","5è 1a"]}
+77	ok	Qui neteja a l'octubre?	{"noms":["Anna Mas","Pau Vidal","Laia Roca","Marta Cases"]}
+78	ok	Qui es va deixar la neteja sense fer?	{"noms":["Pau Vidal"]}
+79	ok	Quines setmanes li toca a l'Anna?	{"setmanes":["2026-08-31","2026-10-05"]}
+80	ok	Qui ha estat més estona netejant?	{"qui":"Anna Mas","minuts":50}
+81	ok	Quin és l'últim torn que hi ha apuntat?	{"setmana_inici":"2026-10-26","qui":"Marta Cases"}
+82	ok	Qui va netejar l'última vegada?	{"qui":"Laia Roca"}
+83	ok	Qui neteja aquesta setmana?	{"qui":"Marta Cases"}
+84	ok	A qui li tocarà la setmana que ve?	{"qui":"Joan Serra"}
+85	ok	Qui s'ocupava de l'escala la setmana passada?	{"qui":"Laia Roca"}
+86	ok	Quants torns hi ha aquest mes?	{"total":4}
+87	ok	Qui neteja aquesta setmana i de quin pis és?	{"qui":"Marta Cases","pis":"3r 1a"}
+88	ok	Quantes setmanes s'han fet i quants minuts sumen?	{"torns_fets":4,"minuts":170}
+89	ok	Qui neteja aquesta setmana i quants avisos han fet els veïns aquesta setmana?	{"qui_neteja":"Marta Cases","avisos":3}
+90	ok	Quin producte de neteja fem servir a l'escala?	null
+91	ok	Quina parcel·la té la Marta?	{"numero":6}
+92	ok	Què cultiva en Ramon?	{"cultiu":"patates"}
+93	ok	Quants metres té la parcel·la 7?	{"metres":15}
+94	ok	De qui és la parcel·la 3?	{"qui":"Núria Soler"}
+95	ok	La Carme ja ha pagat la quota?	{"pagada":false}
+96	ok	Quan va rebre la parcel·la en Pau?	{"data":"2026-09-07"}
+97	ok	Què farem a l'hort el 3 d'octubre?	{"tasca":"Plantar alls"}
+98	ok	Quantes parcel·les hi ha?	{"total":10}
+99	ok	Quanta gent deu la quota?	{"total":3}
+100	ok	Quantes parcel·les tenen tomàquets?	{"total":2}
+101	ok	Quantes tasques té apuntades en Joan?	{"total":3}
+102	ok	Quants metres quadrats fan totes les parcel·les juntes?	{"metres":120}
+103	ok	Quina mida tenen de mitjana les parcel·les?	{"mitjana":12}
+104	ok	Quantes hores de feina comunitària tenim a l'octubre?	{"hores":8}
+105	ok	Quants metres sumen les parcel·les de qui no ha pagat?	{"metres":37}
+106	ok	Qui no ha pagat encara?	{"noms":["Núria Soler","Pau Vidal","Carme Pons"]}
+107	ok	Qui té cebes plantades?	{"persones":["Montserrat Puig","Laia Roca"]}
+108	ok	Què es planta a l'hort?	{"cultius":["carbassons","cebes","enciams","espinacs","mongetes","patates","pebrots","tomàquets"]}
+109	ok	Qui ve a plantar alls?	{"voluntaris":["Anna Mas","Carme Pons"]}
+110	ok	Quina és la parcel·la més gran i de qui és?	{"qui":"Ramon Gil","metres":20}
+111	ok	Quina és la feina que porta més hores?	{"tasca":"Preparar la terra per a l'hivern","hores":5}
+112	ok	Quina serà la propera feina de l'hort?	{"tasca":"Preparar la terra per a l'hivern","data":"2026-09-26"}
+113	ok	Quines feines hi ha aquesta setmana a l'hort?	{"tasques":["Collir tomàquets","Preparar la terra per a l'hivern"]}
+114	ok	Què van fer ahir a l'hort?	{"tasques":["Collir tomàquets"]}
+115	ok	Quantes hores de tasques hi ha la setmana que ve?	{"hores":3}
+116	ok	Qui ha rebut parcel·la en els últims 7 dies?	{"noms":["Laia Roca","Carme Pons","Ramon Gil"]}
+117	ok	Quina parcel·la té en Pau i què hi cultiva?	{"numero":5,"cultiu":"tomàquets"}
+118	ok	Quantes parcel·les hi ha i quants metres sumen?	{"total":10,"metres":120}
+119	ok	Quina parcel·la té la Laia i quina eina ha agafat?	{"numero":8,"eina":"Pistola de silicona"}
+120	ok	Quan plourà aquesta setmana?	null
+121	ok	Qui té la pistola de silicona?	{"qui":"Laia Roca"}
+122	ok	Quan ha de tornar l'escala en Joan?	{"data_retorn":"2026-09-28"}
+123	ok	Quant va deixar de fiança la Núria?	{"euros":20}
+124	ok	Què es va endur en Jordi?	{"eina":"Carretó"}
+125	ok	L'Anna ja ha tornat el trepant?	{"retornada":true}
+126	ok	Quin dia es va endur la pala la Montserrat?	{"data_prestec":"2026-09-23"}
+127	ok	Què té la Carme?	{"eina":"Trepant"}
+128	ok	Quantes eines tenim fora ara mateix?	{"total":6}
+129	ok	Quants préstecs hem fet en total?	{"total":11}
+130	ok	Quantes vegades s'ha demanat el trepant?	{"total":3}
+131	ok	Quantes coses s'ha endut en Joan?	{"total":2}
+132	ok	Quants diners de fiança tenim guardats de les eines que no han tornat?	{"euros":65}
+133	ok	Quant deixen de fiança de mitjana per una escala?	{"mitjana":15}
+134	ok	Quants euros de fiança hem cobrat aquest mes?	{"euros":85}
+135	ok	Quants euros de fiança ha deixat en Joan en total?	{"euros":25}
+136	ok	Qui ha de tornar alguna eina?	{"noms":["Núria Soler","Jordi Ferrer","Laia Roca","Joan Serra","Montserrat Puig","Carme Pons"]}
+137	ok	Quines eines estan sortides?	{"eines":["Màquina de tallar gespa","Carretó","Pistola de silicona","Escala de tisora","Pala i pic","Trepant"]}
+138	ok	Quines eines ha agafat en Joan?	{"eines":["Trepant","Escala de tisora"]}
+139	ok	Quines eines demanen més de 10 euros de fiança?	{"eines":["Escala de tisora","Màquina de tallar gespa"]}
+140	ok	Quina eina té la fiança més alta?	{"eina":"Màquina de tallar gespa","euros":20}
+141	ok	Quin va ser l'últim préstec?	{"eina":"Trepant","qui":"Carme Pons"}
+142	ok	Qui és el següent que ha de tornar alguna cosa?	{"qui":"Laia Roca","eina":"Pistola de silicona"}
+143	ok	Què s'ha prestat aquesta setmana?	{"eines":["Escala de tisora","Pala i pic","Trepant"]}
+144	ok	Quines eines s'han de tornar demà?	{"eines":["Pistola de silicona"]}
+145	ok	Quantes eines han sortit els últims 7 dies?	{"total":4}
+146	ok	Qui es va endur alguna eina ahir?	{"noms":["Montserrat Puig"]}
+147	ok	Quantes eines estan fora i quants diners de fiança fan?	{"total":6,"euros":65}
+148	ok	Qui té el carretó i quan l'ha de tornar?	{"qui":"Jordi Ferrer","data_retorn":"2026-09-22"}
+149	ok	Quantes eines no han tornat i quantes coses perdudes ningú no ha reclamat?	{"eines_fora":6,"objectes_sense_reclamar":6}
+150	ok	Quin és el model del trepant que tenim?	null
+151	ok	On van trobar les ulleres de sol?	{"lloc":"Parc de la Sínia"}
+152	ok	Qui va trobar el mòbil?	{"qui":"Laia Roca"}
+153	ok	Ja han vingut a buscar la cartera?	{"reclamat":true}
+154	ok	Quin dia va aparèixer la bufanda?	{"data":"2026-09-22"}
+155	ok	Què van trobar al pati de l'escola?	{"objecte":"Jaqueta de nena"}
+156	ok	On van trobar el paraigües negre?	{"lloc":"Plaça Major"}
+157	ok	Qui va trobar les claus de la bici?	{"qui":"Ramon Gil"}
+158	ok	Quantes coses ningú no ha reclamat?	{"total":6}
+159	ok	Quantes coses hi ha a la llista de perduts?	{"total":10}
+160	ok	Quantes coses han trobat a la plaça major?	{"total":2}
+161	ok	Quants paraigües tenim?	{"total":2}
+162	ok	Quant valen les coses que encara no ha reclamat ningú?	{"euros":240}
+163	ok	Quin valor tenen de mitjana les coses perdudes?	{"mitjana":30.2}
+164	ok	Quants euros valen les coses trobades aquest mes?	{"euros":285}
+165	ok	Quant val tot el que s'ha trobat al parc?	{"euros":60}
+166	ok	Què hi ha encara per reclamar?	{"objectes":["Ulleres de sol","Guants de feina","Mòbil amb funda verda","Bufanda de llana","Claus de bicicleta","Paraigües blau"]}
+167	ok	Què han trobat a l'hort?	{"objectes":["Guants de feina","Claus de bicicleta"]}
+168	ok	On s'ha trobat coses?	{"llocs":["Hort comunitari","Local del barri","Parc de la Sínia","Pati de l'escola","Plaça Major","Portal del carrer Sant Pere"]}
+169	ok	Quines coses valen més de 25 euros?	{"objectes":["Ulleres de sol","Cartera marró","Mòbil amb funda verda"]}
+170	ok	Quin és l'objecte més valuós?	{"objecte":"Mòbil amb funda verda","euros":150}
+171	ok	Què és el darrer que han trobat i on?	{"objecte":"Paraigües blau","lloc":"Local del barri"}
+172	ok	Quina és la cosa més antiga que encara no ha reclamat ningú?	{"objecte":"Ulleres de sol","data":"2026-09-02"}
+173	ok	Què han trobat aquesta setmana?	{"objectes":["Bufanda de llana","Claus de bicicleta","Paraigües blau"]}
+174	ok	Què van trobar ahir?	{"objectes":["Claus de bicicleta"]}
+175	ok	Quantes coses hem trobat els últims 7 dies?	{"total":4}
+176	ok	Quantes coses van trobar la setmana passada?	{"total":2}
+177	ok	Quantes coses estan sense reclamar i quant valen?	{"total":6,"euros":240}
+178	ok	On van trobar el mòbil i qui el va trobar?	{"lloc":"Plaça Major","qui":"Laia Roca"}
+179	ok	Quantes coses han trobat a l'hort i quantes parcel·les hi ha?	{"objectes_a_l_hort":2,"parceles":10}
+180	ok	De qui són les ulleres de sol?	null

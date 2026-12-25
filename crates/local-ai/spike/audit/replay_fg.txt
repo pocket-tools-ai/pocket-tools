@@ -1,0 +1,1 @@
+fg-short on its own training examples (80): camps correctes 106/108 (98.1%), casos sencers 79/80 (98.8%), consultes necessàries cridades 80/80, errors 0

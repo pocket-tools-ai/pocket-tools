@@ -1,0 +1,98 @@
+{
+  "passejos_gossos": {
+    "unit": "Cada registre és un passeig apuntat d'un gos amb un passejador; durada_minuts diu quant dura aquell passeig.",
+    "fields": {
+      "gos": "nom del gos que passeja",
+      "passejador": "persona que treu el gos a passejar",
+      "data": "dia del passeig, format any-mes-dia",
+      "durada_minuts": "mesura d'un passeig, en minuts: se suma per saber el total",
+      "fet": "true vol dir que el passeig ja s'ha fet; false, que encara està pendent"
+    },
+    "when": "Per saber qui treu quin gos, quins passejos falten o s'han fet i quant temps hi dediquem; no dona dades de salut del gos.",
+    "asks": [
+      {"q": "Quants passejos falten per fer?", "do": "comptar registres amb fet fals"},
+      {"q": "Quants minuts ha passejat la Marta en total?", "do": "sumar durada_minuts dels registres de Marta"},
+      {"q": "Quin és el passeig més llarg?", "do": "el registre amb durada_minuts més gran"}
+    ]
+  },
+  "fitxa_gossos": {
+    "unit": "Cada registre és un gos de la ruta, amb les seves dades personals.",
+    "fields": {
+      "nom": "nom del gos",
+      "raca": "raça del gos",
+      "edat_anys": "mesura d'un gos: anys que té",
+      "pes_kg": "mesura d'un gos: pes en quilos",
+      "vacunat": "true vol dir que el gos té les vacunes al dia; false, que no"
+    },
+    "when": "Per consultar com és cada gos: raça, edat, pes i vacunes; no diu qui el passeja ni quan.",
+    "asks": [
+      {"q": "Quants gossos hi ha sense vacunar?", "do": "comptar registres amb vacunat fals"},
+      {"q": "Quant pesen tots els gossos junts?", "do": "sumar pes_kg"},
+      {"q": "Quin és el gos més vell?", "do": "el registre amb edat_anys més gran"}
+    ]
+  },
+  "llibres_en_venda": {
+    "unit": "Cada registre és un llibre anunciat; preu_euros és el preu d'aquell llibre.",
+    "fields": {
+      "titol": "títol del llibre",
+      "autor": "persona que ha escrit el llibre",
+      "preu_euros": "mesura d'un llibre: el seu preu en euros, se suma per saber el total",
+      "data_anunci": "dia que es va publicar l'anunci, any-mes-dia",
+      "venut": "true vol dir que el llibre ja s'ha venut; false, que encara és disponible"
+    },
+    "when": "Per mirar quins llibres hi ha, què costen, qui els ha escrit i si encara es poden comprar.",
+    "asks": [
+      {"q": "Quants llibres queden per vendre?", "do": "comptar registres amb venut fals"},
+      {"q": "Quants diners he fet venent llibres?", "do": "sumar preu_euros dels registres amb venut cert"},
+      {"q": "Quin és el llibre més car?", "do": "el registre amb preu_euros més gran"}
+    ]
+  },
+  "classes_ioga": {
+    "unit": "Cada registre és una sessió de classe programada un dia concret; places_lliures diu quantes places hi queden.",
+    "fields": {
+      "nom_classe": "tipus o nom de la classe d'ioga",
+      "professor": "persona que fa la classe",
+      "data": "dia de la classe, any-mes-dia",
+      "places_lliures": "mesura d'una classe: places on encara et pots apuntar; 0 vol dir plena",
+      "nivell": "dificultat: principiant, mitjà o avançat"
+    },
+    "when": "Per trobar sessions d'ioga, apuntar-s'hi, veure qui les fa, el nivell i si hi ha lloc.",
+    "asks": [
+      {"q": "Quantes classes hi ha de nivell principiant?", "do": "comptar registres amb nivell principiant"},
+      {"q": "Quantes places lliures hi ha en total?", "do": "sumar places_lliures"},
+      {"q": "Quina és la propera classe?", "do": "el registre amb la data més propera"}
+    ]
+  },
+  "avisos_veinat": {
+    "unit": "Cada registre és un avís d'un incident al barri; testimonis diu quantes persones l'han vist.",
+    "fields": {
+      "tipus": "quin incident és: robatori, soroll, grafit...",
+      "carrer": "lloc on ha passat l'incident",
+      "data": "dia de l'incident, any-mes-dia",
+      "testimonis": "mesura d'un avís: persones que ho han vist, se sumen pel total",
+      "resolt": "true vol dir que l'incident ja està solucionat; false, que continua obert"
+    },
+    "when": "Per saber què ha passat al barri, on, quan i si ja s'ha arreglat o hi ha problemes pendents.",
+    "asks": [
+      {"q": "Quants avisos queden per resoldre?", "do": "comptar registres amb resolt fals"},
+      {"q": "Quants testimonis hi ha en total?", "do": "sumar testimonis"},
+      {"q": "Quants avisos hi ha al carrer de Girona?", "do": "comptar registres del carrer de Girona"}
+    ]
+  },
+  "reserves_forn": {
+    "unit": "Cada registre és una reserva del forn feta per un ceramista; hores diu quantes hores dura la cuita.",
+    "fields": {
+      "ceramista": "persona que ha reservat el forn",
+      "data": "dia de la reserva, any-mes-dia",
+      "temperatura_graus": "temperatura de cuita d'una reserva, en graus; no se suma",
+      "hores": "mesura d'una reserva: hores de cuita, se suma per saber el total",
+      "pagat": "true vol dir que la reserva ja està pagada; false, que s'ha de pagar"
+    },
+    "when": "Per veure qui ha reservat el forn, quan, a quina temperatura i quantes hores, i què falta cobrar.",
+    "asks": [
+      {"q": "Quantes reserves estan sense pagar?", "do": "comptar registres amb pagat fals"},
+      {"q": "Quantes hores de forn s'han reservat?", "do": "sumar hores"},
+      {"q": "Quina reserva és la més calenta?", "do": "el registre amb temperatura_graus més gran"}
+    ]
+  }
+}

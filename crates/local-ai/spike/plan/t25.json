@@ -1,0 +1,4069 @@
+{
+ "date": "2026-08-28",
+ "tools": [
+  {
+   "name": "Pressupost de la llar",
+   "queries": [
+    {
+     "name": "despeses_llar",
+     "description": "Retorna les despeses de la llar, amb el concepte, la categoria, els euros, la data i qui les ha pagat.",
+     "records": [
+      {
+       "concepte": "Supermercat Bonpreu",
+       "categoria": "menjar",
+       "euros": 86.5,
+       "data": "2026-08-27",
+       "pagat_per": "Marta"
+      },
+      {
+       "concepte": "Rebut de la llum",
+       "categoria": "subministraments",
+       "euros": 74,
+       "data": "2026-08-20",
+       "pagat_per": "Jordi"
+      },
+      {
+       "concepte": "Lloguer d'agost",
+       "categoria": "habitatge",
+       "euros": 850,
+       "data": "2026-08-01",
+       "pagat_per": "Jordi"
+      },
+      {
+       "concepte": "Gimnàs dels nens",
+       "categoria": "oci",
+       "euros": 45,
+       "data": "2026-08-25",
+       "pagat_per": "Marta"
+      },
+      {
+       "concepte": "Fruiteria",
+       "categoria": "menjar",
+       "euros": 23.5,
+       "data": "2026-08-24",
+       "pagat_per": "Marta"
+      },
+      {
+       "concepte": "Aigua",
+       "categoria": "subministraments",
+       "euros": 32,
+       "data": "2026-08-12",
+       "pagat_per": "Jordi"
+      },
+      {
+       "concepte": "Cinema",
+       "categoria": "oci",
+       "euros": 28,
+       "data": "2026-08-15",
+       "pagat_per": "Jordi"
+      },
+      {
+       "concepte": "Farmàcia",
+       "categoria": "salut",
+       "euros": 18.5,
+       "data": "2026-08-28",
+       "pagat_per": "Núria"
+      },
+      {
+       "concepte": "Supermercat Mercadona",
+       "categoria": "menjar",
+       "euros": 112,
+       "data": "2026-08-18",
+       "pagat_per": "Núria"
+      },
+      {
+       "concepte": "Lloguer de juliol",
+       "categoria": "habitatge",
+       "euros": 850,
+       "data": "2026-07-31",
+       "pagat_per": "Jordi"
+      },
+      {
+       "concepte": "Gasolina",
+       "categoria": "transport",
+       "euros": 60,
+       "data": "2026-08-22",
+       "pagat_per": "Jordi"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Factures pendents",
+   "queries": [
+    {
+     "name": "factures",
+     "description": "Retorna les factures de la casa, amb el proveïdor, el tipus, els euros, la data de venciment, si ja està pagada i qui la paga.",
+     "records": [
+      {
+       "proveidor": "Endesa",
+       "tipus": "llum",
+       "euros": 68.5,
+       "venciment": "2026-08-31",
+       "pagada": false,
+       "qui_la_paga": "Anna"
+      },
+      {
+       "proveidor": "Aigües de Barcelona",
+       "tipus": "aigua",
+       "euros": 41,
+       "venciment": "2026-08-20",
+       "pagada": true,
+       "qui_la_paga": "Anna"
+      },
+      {
+       "proveidor": "Movistar",
+       "tipus": "internet",
+       "euros": 39.5,
+       "venciment": "2026-08-25",
+       "pagada": false,
+       "qui_la_paga": "Pere"
+      },
+      {
+       "proveidor": "Gas Natural",
+       "tipus": "gas",
+       "euros": 55,
+       "venciment": "2026-09-03",
+       "pagada": false,
+       "qui_la_paga": "Anna"
+      },
+      {
+       "proveidor": "Comunitat de veïns",
+       "tipus": "comunitat",
+       "euros": 90,
+       "venciment": "2026-09-01",
+       "pagada": false,
+       "qui_la_paga": "Pere"
+      },
+      {
+       "proveidor": "Assegurança Mapfre",
+       "tipus": "assegurança",
+       "euros": 312,
+       "venciment": "2026-09-15",
+       "pagada": false,
+       "qui_la_paga": "Pere"
+      },
+      {
+       "proveidor": "Orange",
+       "tipus": "mòbil",
+       "euros": 22,
+       "venciment": "2026-08-28",
+       "pagada": false,
+       "qui_la_paga": "Anna"
+      },
+      {
+       "proveidor": "Ajuntament",
+       "tipus": "IBI",
+       "euros": 185,
+       "venciment": "2026-08-10",
+       "pagada": true,
+       "qui_la_paga": "Pere"
+      },
+      {
+       "proveidor": "Endesa",
+       "tipus": "llum",
+       "euros": 71,
+       "venciment": "2026-07-31",
+       "pagada": true,
+       "qui_la_paga": "Anna"
+      },
+      {
+       "proveidor": "Vodafone",
+       "tipus": "mòbil",
+       "euros": 19.5,
+       "venciment": "2026-09-07",
+       "pagada": false,
+       "qui_la_paga": "Pere"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Préstecs entre amics",
+   "queries": [
+    {
+     "name": "prestecs",
+     "description": "Retorna els préstecs entre amics, amb qui deu els diners, a qui, els euros, la data, si ja s'han tornat i el motiu.",
+     "records": [
+      {
+       "qui_deu": "Laia",
+       "a_qui": "Oriol",
+       "euros": 50,
+       "data": "2026-08-26",
+       "retornat": false,
+       "motiu": "sopar"
+      },
+      {
+       "qui_deu": "Oriol",
+       "a_qui": "Laia",
+       "euros": 20,
+       "data": "2026-08-10",
+       "retornat": true,
+       "motiu": "entrades de concert"
+      },
+      {
+       "qui_deu": "Pau",
+       "a_qui": "Oriol",
+       "euros": 120,
+       "data": "2026-08-02",
+       "retornat": false,
+       "motiu": "bitllets de tren"
+      },
+      {
+       "qui_deu": "Mireia",
+       "a_qui": "Laia",
+       "euros": 35,
+       "data": "2026-08-28",
+       "retornat": false,
+       "motiu": "regal d'aniversari"
+      },
+      {
+       "qui_deu": "Laia",
+       "a_qui": "Pau",
+       "euros": 15,
+       "data": "2026-07-25",
+       "retornat": true,
+       "motiu": "taxi"
+      },
+      {
+       "qui_deu": "Joan",
+       "a_qui": "Mireia",
+       "euros": 200,
+       "data": "2026-08-20",
+       "retornat": false,
+       "motiu": "fiança del pis"
+      },
+      {
+       "qui_deu": "Pau",
+       "a_qui": "Mireia",
+       "euros": 10,
+       "data": "2026-08-27",
+       "retornat": false,
+       "motiu": "pizzes"
+      },
+      {
+       "qui_deu": "Oriol",
+       "a_qui": "Joan",
+       "euros": 80,
+       "data": "2026-07-30",
+       "retornat": true,
+       "motiu": "reparació de la bici"
+      },
+      {
+       "qui_deu": "Mireia",
+       "a_qui": "Oriol",
+       "euros": 45,
+       "data": "2026-08-14",
+       "retornat": false,
+       "motiu": "entrada del festival"
+      },
+      {
+       "qui_deu": "Joan",
+       "a_qui": "Laia",
+       "euros": 25,
+       "data": "2026-08-23",
+       "retornat": false,
+       "motiu": "gasolina"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Rebuts per a la declaració",
+   "queries": [
+    {
+     "name": "rebuts",
+     "description": "Retorna els rebuts guardats per a la declaració de la renda, amb el concepte, l'establiment, els euros, la data, si es poden desgravar i de qui són.",
+     "records": [
+      {
+       "concepte": "Revisió dentista",
+       "establiment": "Clínica Dental Gràcia",
+       "euros": 120,
+       "data": "2026-07-22",
+       "deduible": true,
+       "titular": "Carme"
+      },
+      {
+       "concepte": "Ulleres noves",
+       "establiment": "Òptica Mataró",
+       "euros": 210,
+       "data": "2026-08-05",
+       "deduible": true,
+       "titular": "Ramon"
+      },
+      {
+       "concepte": "Material escolar",
+       "establiment": "Papereria Canigó",
+       "euros": 64.5,
+       "data": "2026-08-24",
+       "deduible": false,
+       "titular": "Carme"
+      },
+      {
+       "concepte": "Quota del sindicat",
+       "establiment": "Sindicat CCOO",
+       "euros": 15,
+       "data": "2026-08-01",
+       "deduible": true,
+       "titular": "Ramon"
+      },
+      {
+       "concepte": "Donació a la Marató",
+       "establiment": "Fundació La Marató",
+       "euros": 50,
+       "data": "2026-08-27",
+       "deduible": true,
+       "titular": "Carme"
+      },
+      {
+       "concepte": "Portàtil per treballar",
+       "establiment": "FNAC",
+       "euros": 799,
+       "data": "2026-07-28",
+       "deduible": false,
+       "titular": "Ramon"
+      },
+      {
+       "concepte": "Fisioterapeuta",
+       "establiment": "Fisio Laietana",
+       "euros": 45,
+       "data": "2026-08-28",
+       "deduible": true,
+       "titular": "Ramon"
+      },
+      {
+       "concepte": "Llibres de text",
+       "establiment": "Llibreria Ona",
+       "euros": 138.5,
+       "data": "2026-08-19",
+       "deduible": false,
+       "titular": "Carme"
+      },
+      {
+       "concepte": "Quota de l'AMPA",
+       "establiment": "AMPA Escola Sant Jordi",
+       "euros": 30,
+       "data": "2026-08-14",
+       "deduible": true,
+       "titular": "Carme"
+      },
+      {
+       "concepte": "Fisioterapeuta",
+       "establiment": "Fisio Laietana",
+       "euros": 45,
+       "data": "2026-08-18",
+       "deduible": true,
+       "titular": "Ramon"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Paga setmanal",
+   "queries": [
+    {
+     "name": "pagues",
+     "description": "Retorna els diners que han rebut els fills, amb el nom del fill, els euros, la data, el motiu i si ja ho ha cobrat.",
+     "records": [
+      {
+       "fill": "Arnau",
+       "euros": 5,
+       "data": "2026-08-28",
+       "motiu": "Paga setmanal",
+       "cobrada": true
+      },
+      {
+       "fill": "Jana",
+       "euros": 8,
+       "data": "2026-08-28",
+       "motiu": "Paga setmanal",
+       "cobrada": true
+      },
+      {
+       "fill": "Bruna",
+       "euros": 3,
+       "data": "2026-08-28",
+       "motiu": "Paga setmanal",
+       "cobrada": false
+      },
+      {
+       "fill": "Arnau",
+       "euros": 5,
+       "data": "2026-08-21",
+       "motiu": "Paga setmanal",
+       "cobrada": true
+      },
+      {
+       "fill": "Jana",
+       "euros": 8,
+       "data": "2026-08-21",
+       "motiu": "Paga setmanal",
+       "cobrada": true
+      },
+      {
+       "fill": "Bruna",
+       "euros": 3,
+       "data": "2026-08-21",
+       "motiu": "Paga setmanal",
+       "cobrada": true
+      },
+      {
+       "fill": "Arnau",
+       "euros": 10,
+       "data": "2026-08-25",
+       "motiu": "Ajudar a rentar el cotxe",
+       "cobrada": true
+      },
+      {
+       "fill": "Jana",
+       "euros": 15,
+       "data": "2026-08-09",
+       "motiu": "Aniversari de l'àvia",
+       "cobrada": true
+      },
+      {
+       "fill": "Bruna",
+       "euros": 2.5,
+       "data": "2026-08-26",
+       "motiu": "Posar la taula tota la setmana",
+       "cobrada": false
+      },
+      {
+       "fill": "Arnau",
+       "euros": 5,
+       "data": "2026-08-14",
+       "motiu": "Paga setmanal",
+       "cobrada": true
+      },
+      {
+       "fill": "Jana",
+       "euros": 6,
+       "data": "2026-08-23",
+       "motiu": "Regar les plantes",
+       "cobrada": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Club d'inversió",
+   "queries": [
+    {
+     "name": "aportacions",
+     "description": "Retorna les aportacions dels socis del club, amb el soci, els euros, la data i el mètode de pagament.",
+     "records": [
+      {
+       "soci": "Marc",
+       "euros": 200,
+       "data": "2026-08-03",
+       "metode": "transferència"
+      },
+      {
+       "soci": "Sílvia",
+       "euros": 200,
+       "data": "2026-08-04",
+       "metode": "bizum"
+      },
+      {
+       "soci": "Ferran",
+       "euros": 150,
+       "data": "2026-08-05",
+       "metode": "transferència"
+      },
+      {
+       "soci": "Marc",
+       "euros": 200,
+       "data": "2026-07-21",
+       "metode": "transferència"
+      },
+      {
+       "soci": "Sílvia",
+       "euros": 200,
+       "data": "2026-07-22",
+       "metode": "bizum"
+      },
+      {
+       "soci": "Ferran",
+       "euros": 150,
+       "data": "2026-07-23",
+       "metode": "transferència"
+      },
+      {
+       "soci": "Aina",
+       "euros": 100,
+       "data": "2026-08-24",
+       "metode": "bizum"
+      },
+      {
+       "soci": "Aina",
+       "euros": 100,
+       "data": "2026-07-27",
+       "metode": "bizum"
+      },
+      {
+       "soci": "Ferran",
+       "euros": 50,
+       "data": "2026-08-27",
+       "metode": "bizum"
+      }
+     ]
+    },
+    {
+     "name": "inversions",
+     "description": "Retorna les inversions fetes pel club, amb l'actiu, el tipus, els euros, la data de compra i qui l'ha proposada.",
+     "records": [
+      {
+       "actiu": "Fons indexat MSCI World",
+       "tipus": "fons",
+       "euros": 600,
+       "data_compra": "2026-08-06",
+       "proposat_per": "Marc"
+      },
+      {
+       "actiu": "Acció d'Inditex",
+       "tipus": "accions",
+       "euros": 420,
+       "data_compra": "2026-07-24",
+       "proposat_per": "Ferran"
+      },
+      {
+       "actiu": "Bons del Tresor",
+       "tipus": "renda fixa",
+       "euros": 300,
+       "data_compra": "2026-08-12",
+       "proposat_per": "Sílvia"
+      },
+      {
+       "actiu": "Acció de Banc Sabadell",
+       "tipus": "accions",
+       "euros": 180.5,
+       "data_compra": "2026-08-26",
+       "proposat_per": "Aina"
+      },
+      {
+       "actiu": "Fons de renda fixa verda",
+       "tipus": "fons",
+       "euros": 250,
+       "data_compra": "2026-08-20",
+       "proposat_per": "Sílvia"
+      },
+      {
+       "actiu": "Acció de Telefónica",
+       "tipus": "accions",
+       "euros": 150,
+       "data_compra": "2026-07-30",
+       "proposat_per": "Marc"
+      },
+      {
+       "actiu": "Fons indexat S&P 500",
+       "tipus": "fons",
+       "euros": 500,
+       "data_compra": "2026-08-28",
+       "proposat_per": "Ferran"
+      },
+      {
+       "actiu": "Lletres del Tresor",
+       "tipus": "renda fixa",
+       "euros": 200,
+       "data_compra": "2026-08-17",
+       "proposat_per": "Aina"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "question": "Quant va costar la farmàcia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "first(.despeses_llar[] | select(.concepte | ascii_downcase | contains(\"farmàcia\"))) | {euros: .euros}"
+  },
+  {
+   "question": "Qui va pagar el lloguer d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "first(.despeses_llar[] | select(.concepte | ascii_downcase | contains(\"lloguer d'agost\"))) | {qui: .pagat_per}"
+  },
+  {
+   "question": "Quin dia vam pagar l'aigua?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "first(.despeses_llar[] | select(.concepte | ascii_downcase | contains(\"aigua\"))) | {dia: .data}"
+  },
+  {
+   "question": "A quina categoria va anar el cinema?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "categoria": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "categoria"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "first(.despeses_llar[] | select(.concepte | ascii_downcase | contains(\"cinema\"))) | {categoria: .categoria}"
+  },
+  {
+   "question": "Què va pagar la Núria el 18 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "concepte": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "concepte"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "first(.despeses_llar[] | select((.pagat_per | ascii_downcase) == \"núria\" and .data == \"2026-08-18\")) | {concepte: .concepte}"
+  },
+  {
+   "question": "Import del rebut de la llum",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "first(.despeses_llar[] | select(.concepte | ascii_downcase | contains(\"llum\"))) | {euros: .euros}"
+  },
+  {
+   "question": "Qui ha pagat el gimnàs dels nens?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "first(.despeses_llar[] | select(.concepte | ascii_downcase | contains(\"gimnàs\"))) | {qui: .pagat_per}"
+  },
+  {
+   "question": "Nombre de despeses apuntades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "{total: (.despeses_llar | length)}"
+  },
+  {
+   "question": "Quantes coses ha pagat el Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "{total: ([.despeses_llar[] | select((.pagat_per | ascii_downcase) == \"jordi\")] | length)}"
+  },
+  {
+   "question": "Quantes despeses de menjar tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "{total: ([.despeses_llar[] | select(.categoria == \"menjar\")] | length)}"
+  },
+  {
+   "question": "Quantes despeses hem fet des del 21 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "{total: ([.despeses_llar[] | select(.data >= \"2026-08-21\")] | length)}"
+  },
+  {
+   "question": "Total d'euros pagats per la Marta",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "{euros: (([.despeses_llar[] | select((.pagat_per | ascii_downcase) == \"marta\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant gastem en menjar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "{euros: (([.despeses_llar[] | select(.categoria == \"menjar\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Preu mitjà de les despeses de subministraments",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "{euros: ([.despeses_llar[] | select(.categoria == \"subministraments\") | .euros] | add / length)}"
+  },
+  {
+   "question": "Suma d'euros de la categoria habitatge",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "{euros: (([.despeses_llar[] | select(.categoria == \"habitatge\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Què ha pagat la Núria?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "conceptes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "conceptes"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "{conceptes: [.despeses_llar[] | select((.pagat_per | ascii_downcase) == \"núria\") | .concepte]}"
+  },
+  {
+   "question": "Quines despeses passen dels 80 euros?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "conceptes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "conceptes"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "{conceptes: [.despeses_llar[] | select(.euros > 80) | .concepte]}"
+  },
+  {
+   "question": "Conceptes de la categoria oci",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "conceptes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "conceptes"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "{conceptes: [.despeses_llar[] | select(.categoria == \"oci\") | .concepte]}"
+  },
+  {
+   "question": "En què hem gastat menys de 30 euros?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "conceptes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "conceptes"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "{conceptes: [.despeses_llar[] | select(.euros < 30) | .concepte]}"
+  },
+  {
+   "question": "Quina és la compra de menjar més cara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "concepte": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "concepte",
+     "euros"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "[.despeses_llar[] | select(.categoria == \"menjar\")] | max_by(.euros) | {concepte: .concepte, euros: .euros}"
+  },
+  {
+   "question": "Quina és la despesa més gran que ha pagat la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "concepte": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "concepte",
+     "euros"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "[.despeses_llar[] | select((.pagat_per | ascii_downcase) == \"marta\")] | max_by(.euros) | {concepte: .concepte, euros: .euros}"
+  },
+  {
+   "question": "Quina va ser l'última despesa apuntada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "concepte": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "concepte",
+     "data"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "[.despeses_llar[] | select(.data <= \"2026-08-28\")] | max_by(.data) | {concepte: .concepte, data: .data}"
+  },
+  {
+   "question": "Quant hem gastat aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "{euros: (([.despeses_llar[] | select(.data >= \"2026-08-24\" and .data <= \"2026-08-30\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Què vam comprar ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "concepte": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "concepte"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "first(.despeses_llar[] | select(.data == \"2026-08-27\")) | {concepte: .concepte}"
+  },
+  {
+   "question": "Nombre de despeses dels últims 7 dies",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "{total: ([.despeses_llar[] | select(.data >= \"2026-08-22\" and .data <= \"2026-08-28\")] | length)}"
+  },
+  {
+   "question": "Quant hem gastat aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "{euros: (([.despeses_llar[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant va costar el gimnàs i qui el va pagar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     },
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "euros",
+     "qui"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "first(.despeses_llar[] | select(.concepte | ascii_downcase | contains(\"gimnàs\"))) | {euros: .euros, qui: .pagat_per}"
+  },
+  {
+   "question": "Quantes despeses té la Marta i quant fan en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "despeses_llar"
+   ],
+   "filter": "[.despeses_llar[] | select((.pagat_per | ascii_downcase) == \"marta\")] | {total: length, euros: (map(.euros) | add)}"
+  },
+  {
+   "question": "Quant va costar l'aigua que ja hem pagat i quina és la propera factura per pagar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros_aigua": {
+      "type": "number"
+     },
+     "propera_factura": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "euros_aigua",
+     "propera_factura"
+    ]
+   },
+   "queries": [
+    "despeses_llar",
+    "factures"
+   ],
+   "filter": "{euros_aigua: (first(.despeses_llar[] | select(.concepte | ascii_downcase | contains(\"aigua\"))) | .euros), propera_factura: ([.factures[] | select((.pagada | not) and .venciment >= \"2026-08-28\")] | min_by(.venciment) | .proveidor)}"
+  },
+  {
+   "question": "Quin saldo tenim al compte de la llar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "saldo": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "saldo"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quan venç la factura del gas?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "venciment": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "venciment"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "first(.factures[] | select((.tipus | ascii_downcase) == \"gas\")) | {venciment: .venciment}"
+  },
+  {
+   "question": "Quant és l'assegurança?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "first(.factures[] | select((.tipus | ascii_downcase) == \"assegurança\")) | {euros: .euros}"
+  },
+  {
+   "question": "Qui s'encarrega de pagar el wifi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "first(.factures[] | select((.tipus | ascii_downcase) == \"internet\")) | {qui: .qui_la_paga}"
+  },
+  {
+   "question": "Ja hem pagat l'IBI?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagada": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "pagada"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "first(.factures[] | select((.tipus | ascii_downcase) == \"ibi\")) | {pagada: .pagada}"
+  },
+  {
+   "question": "Import de la factura de la comunitat de veïns",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "first(.factures[] | select((.tipus | ascii_downcase) == \"comunitat\")) | {euros: .euros}"
+  },
+  {
+   "question": "Qui paga la factura d'Orange?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "first(.factures[] | select((.proveidor | ascii_downcase) == \"orange\")) | {qui: .qui_la_paga}"
+  },
+  {
+   "question": "Quin dia caduca la d'Aigües de Barcelona?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "first(.factures[] | select((.proveidor | ascii_downcase) | contains(\"barcelona\"))) | {dia: .venciment}"
+  },
+  {
+   "question": "Quantes factures hi ha apuntades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{total: (.factures | length)}"
+  },
+  {
+   "question": "Quantes en queden per pagar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{total: ([.factures[] | select(.pagada | not)] | length)}"
+  },
+  {
+   "question": "Quantes en paga en Pere?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{total: ([.factures[] | select((.qui_la_paga | ascii_downcase) == \"pere\")] | length)}"
+  },
+  {
+   "question": "Nombre de factures de llum",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{total: ([.factures[] | select((.tipus | ascii_downcase) == \"llum\")] | length)}"
+  },
+  {
+   "question": "Quant ens falta per pagar en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{euros: (([.factures[] | select(.pagada | not) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant paga l'Anna en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{euros: (([.factures[] | select((.qui_la_paga | ascii_downcase) == \"anna\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Mitjana d'euros de les factures de mòbil",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{euros: ([.factures[] | select((.tipus | ascii_downcase) == \"mòbil\") | .euros] | add / length)}"
+  },
+  {
+   "question": "Total d'euros de les factures ja pagades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{euros: (([.factures[] | select(.pagada) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quines factures passen dels 100 euros?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proveidors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "proveidors"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{proveidors: [.factures[] | select(.euros > 100) | .proveidor]}"
+  },
+  {
+   "question": "Què li queda per pagar a en Pere?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proveidors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "proveidors"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{proveidors: [.factures[] | select((.qui_la_paga | ascii_downcase) == \"pere\" and (.pagada | not)) | .proveidor]}"
+  },
+  {
+   "question": "Proveïdors de les factures ja pagades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proveidors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "proveidors"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{proveidors: ([.factures[] | select(.pagada) | .proveidor] | unique)}"
+  },
+  {
+   "question": "Quins proveïdors tenen factures de mòbil?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proveidors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "proveidors"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{proveidors: [.factures[] | select((.tipus | ascii_downcase) == \"mòbil\") | .proveidor]}"
+  },
+  {
+   "question": "Quina és la factura més cara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proveidor": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "proveidor",
+     "euros"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": ".factures | max_by(.euros) | {proveidor: .proveidor, euros: .euros}"
+  },
+  {
+   "question": "Quina és la propera que vencerà sense estar pagada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proveidor": {
+      "type": "string"
+     },
+     "venciment": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "proveidor",
+     "venciment"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "[.factures[] | select((.pagada | not) and .venciment >= \"2026-08-28\")] | min_by(.venciment) | {proveidor: .proveidor, venciment: .venciment}"
+  },
+  {
+   "question": "Quina és la factura més antiga que encara no hem pagat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proveidor": {
+      "type": "string"
+     },
+     "venciment": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "proveidor",
+     "venciment"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "[.factures[] | select(.pagada | not)] | min_by(.venciment) | {proveidor: .proveidor, venciment: .venciment}"
+  },
+  {
+   "question": "Quines factures venen aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proveidors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "proveidors"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{proveidors: [.factures[] | select(.venciment >= \"2026-08-24\" and .venciment <= \"2026-08-30\") | .proveidor]}"
+  },
+  {
+   "question": "Total d'euros de les factures que venen la setmana que ve",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{euros: (([.factures[] | select(.venciment >= \"2026-08-31\" and .venciment <= \"2026-09-06\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quantes factures venen avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{total: ([.factures[] | select(.venciment == \"2026-08-28\")] | length)}"
+  },
+  {
+   "question": "Quines factures van vèncer la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proveidors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "proveidors"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "{proveidors: [.factures[] | select(.venciment >= \"2026-08-17\" and .venciment <= \"2026-08-23\") | .proveidor]}"
+  },
+  {
+   "question": "Quant val el gas i quan venç?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     },
+     "venciment": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "euros",
+     "venciment"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "first(.factures[] | select((.tipus | ascii_downcase) == \"gas\")) | {euros: .euros, venciment: .venciment}"
+  },
+  {
+   "question": "Quantes en falten per pagar i quants euros són?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "factures"
+   ],
+   "filter": "[.factures[] | select(.pagada | not)] | {total: length, euros: (map(.euros) | add)}"
+  },
+  {
+   "question": "Quant va costar el rebut de la llum que ja vam pagar i quant és la factura d'Endesa pendent?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagat": {
+      "type": "number"
+     },
+     "pendent": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "pagat",
+     "pendent"
+    ]
+   },
+   "queries": [
+    "factures",
+    "despeses_llar"
+   ],
+   "filter": "{pagat: (first(.despeses_llar[] | select(.concepte | ascii_downcase | contains(\"llum\"))) | .euros), pendent: (first(.factures[] | select((.tipus | ascii_downcase) == \"llum\" and (.pagada | not))) | .euros)}"
+  },
+  {
+   "question": "Quin és l'IBAN d'Endesa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "iban": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "iban"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quant deu la Mireia a la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "first(.prestecs[] | select((.qui_deu | ascii_downcase) == \"mireia\" and (.a_qui | ascii_downcase) == \"laia\")) | {euros: .euros}"
+  },
+  {
+   "question": "Per què va demanar diners en Pau a l'Oriol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "motiu": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "motiu"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "first(.prestecs[] | select((.qui_deu | ascii_downcase) == \"pau\" and (.a_qui | ascii_downcase) == \"oriol\")) | {motiu: .motiu}"
+  },
+  {
+   "question": "Quin dia va demanar diners l'Oriol a la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "first(.prestecs[] | select((.qui_deu | ascii_downcase) == \"oriol\" and (.a_qui | ascii_downcase) == \"laia\")) | {dia: .data}"
+  },
+  {
+   "question": "Ja ha tornat els diners en Joan a la Mireia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "retornat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "retornat"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "first(.prestecs[] | select((.qui_deu | ascii_downcase) == \"joan\" and (.a_qui | ascii_downcase) == \"mireia\")) | {retornat: .retornat}"
+  },
+  {
+   "question": "De quant és el préstec de la fiança?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "first(.prestecs[] | select(.motiu | ascii_downcase | contains(\"fiança\"))) | {euros: .euros}"
+  },
+  {
+   "question": "Qui va deixar els diners dels bitllets de tren?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "first(.prestecs[] | select(.motiu | ascii_downcase | contains(\"bitllets\"))) | {qui: .a_qui}"
+  },
+  {
+   "question": "A qui deu diners en Pau per les pizzes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "first(.prestecs[] | select(.motiu | ascii_downcase | contains(\"pizzes\"))) | {qui: .a_qui}"
+  },
+  {
+   "question": "Nombre de préstecs apuntats",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "{total: (.prestecs | length)}"
+  },
+  {
+   "question": "Quants encara no s'han tornat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "{total: ([.prestecs[] | select(.retornat | not)] | length)}"
+  },
+  {
+   "question": "Quantes vegades ha demanat diners la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "{total: ([.prestecs[] | select((.qui_deu | ascii_downcase) == \"laia\")] | length)}"
+  },
+  {
+   "question": "Quants préstecs ha fet l'Oriol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "{total: ([.prestecs[] | select((.a_qui | ascii_downcase) == \"oriol\")] | length)}"
+  },
+  {
+   "question": "Quant deu en total en Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "{euros: (([.prestecs[] | select((.qui_deu | ascii_downcase) == \"pau\" and (.retornat | not)) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Total d'euros pendents de tornar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "{euros: (([.prestecs[] | select(.retornat | not) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quin és l'import mitjà dels préstecs?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "{euros: ([.prestecs[] | .euros] | add / length)}"
+  },
+  {
+   "question": "Quant ha deixat la Mireia en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "{euros: (([.prestecs[] | select((.a_qui | ascii_downcase) == \"mireia\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Qui deu diners a la Laia encara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "{noms: [.prestecs[] | select((.a_qui | ascii_downcase) == \"laia\" and (.retornat | not)) | .qui_deu]}"
+  },
+  {
+   "question": "Motius dels préstecs ja retornats",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "motius": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "motius"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "{motius: [.prestecs[] | select(.retornat) | .motiu]}"
+  },
+  {
+   "question": "Qui ha deixat més de 100 euros?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "{noms: [.prestecs[] | select(.euros > 100) | .a_qui]}"
+  },
+  {
+   "question": "Per què ha demanat diners en Joan?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "motius": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "motius"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "{motius: [.prestecs[] | select((.qui_deu | ascii_downcase) == \"joan\") | .motiu]}"
+  },
+  {
+   "question": "Quin és el préstec més gran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui_deu": {
+      "type": "string"
+     },
+     "a_qui": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "qui_deu",
+     "a_qui",
+     "euros"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": ".prestecs | max_by(.euros) | {qui_deu: .qui_deu, a_qui: .a_qui, euros: .euros}"
+  },
+  {
+   "question": "Qui és l'últim que ha demanat diners?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "[.prestecs[] | select(.data <= \"2026-08-28\")] | max_by(.data) | {qui: .qui_deu}"
+  },
+  {
+   "question": "Quin és el préstec més petit que encara no s'ha tornat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui_deu": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "qui_deu",
+     "euros"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "[.prestecs[] | select(.retornat | not)] | min_by(.euros) | {qui_deu: .qui_deu, euros: .euros}"
+  },
+  {
+   "question": "Quants diners s'han deixat aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "{euros: (([.prestecs[] | select(.data >= \"2026-08-24\" and .data <= \"2026-08-30\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Qui va demanar diners ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "first(.prestecs[] | select(.data == \"2026-08-27\")) | {qui: .qui_deu}"
+  },
+  {
+   "question": "Quants préstecs hi ha hagut aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "{total: ([.prestecs[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\")] | length)}"
+  },
+  {
+   "question": "Qui ha demanat diners els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "{noms: [.prestecs[] | select(.data >= \"2026-08-22\" and .data <= \"2026-08-28\") | .qui_deu]}"
+  },
+  {
+   "question": "De quant va ser el préstec del taxi i ja s'ha tornat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     },
+     "retornat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "euros",
+     "retornat"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "first(.prestecs[] | select(.motiu | ascii_downcase | contains(\"taxi\"))) | {euros: .euros, retornat: .retornat}"
+  },
+  {
+   "question": "Quants préstecs falten per tornar i quants euros sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "prestecs"
+   ],
+   "filter": "[.prestecs[] | select(.retornat | not)] | {total: length, euros: (map(.euros) | add)}"
+  },
+  {
+   "question": "Quant deu en Pau en total i quant falta per pagar de factures?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "deute_pau": {
+      "type": "number"
+     },
+     "factures_pendents": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "deute_pau",
+     "factures_pendents"
+    ]
+   },
+   "queries": [
+    "prestecs",
+    "factures"
+   ],
+   "filter": "{deute_pau: (([.prestecs[] | select((.qui_deu | ascii_downcase) == \"pau\" and (.retornat | not)) | .euros] | add) // 0), factures_pendents: (([.factures[] | select(.pagada | not) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quin interès s'ha aplicat al préstec de la Mireia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "interes": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "interes"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quant van costar les ulleres?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "first(.rebuts[] | select(.concepte | ascii_downcase | contains(\"ulleres\"))) | {euros: .euros}"
+  },
+  {
+   "question": "On vam comprar el portàtil?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "establiment": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "establiment"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "first(.rebuts[] | select(.concepte | ascii_downcase | contains(\"portàtil\"))) | {establiment: .establiment}"
+  },
+  {
+   "question": "Quan vam fer la donació a la Marató?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "first(.rebuts[] | select(.concepte | ascii_downcase | contains(\"donació\"))) | {dia: .data}"
+  },
+  {
+   "question": "Es pot desgravar la quota de l'AMPA?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "deduible": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "deduible"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "first(.rebuts[] | select(.concepte | ascii_downcase | contains(\"ampa\"))) | {deduible: .deduible}"
+  },
+  {
+   "question": "De qui és el rebut del dentista?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titular": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titular"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "first(.rebuts[] | select(.concepte | ascii_downcase | contains(\"dentista\"))) | {titular: .titular}"
+  },
+  {
+   "question": "Establiment del rebut dels llibres de text",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "establiment": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "establiment"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "first(.rebuts[] | select(.concepte | ascii_downcase | contains(\"llibres de text\"))) | {establiment: .establiment}"
+  },
+  {
+   "question": "Qui va pagar la quota del sindicat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "first(.rebuts[] | select(.concepte | ascii_downcase | contains(\"sindicat\"))) | {qui: .titular}"
+  },
+  {
+   "question": "Quants rebuts tenim guardats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{total: (.rebuts | length)}"
+  },
+  {
+   "question": "Quants rebuts es poden desgravar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{total: ([.rebuts[] | select(.deduible)] | length)}"
+  },
+  {
+   "question": "Quants rebuts ha guardat la Carme?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{total: ([.rebuts[] | select((.titular | ascii_downcase) == \"carme\")] | length)}"
+  },
+  {
+   "question": "Nombre de sessions de fisioterapeuta pagades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{total: ([.rebuts[] | select(.concepte | ascii_downcase | contains(\"fisio\"))] | length)}"
+  },
+  {
+   "question": "Quant sumen els rebuts deduïbles?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{euros: (([.rebuts[] | select(.deduible) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Total d'euros pagats per en Ramon",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{euros: (([.rebuts[] | select((.titular | ascii_downcase) == \"ramon\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Import mitjà dels rebuts que no es poden desgravar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{euros: ([.rebuts[] | select(.deduible | not) | .euros] | add / length)}"
+  },
+  {
+   "question": "Quant ha pagat la Carme en coses desgravables?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{euros: (([.rebuts[] | select((.titular | ascii_downcase) == \"carme\" and .deduible) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quins rebuts no es poden desgravar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "conceptes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "conceptes"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{conceptes: [.rebuts[] | select(.deduible | not) | .concepte]}"
+  },
+  {
+   "question": "Què ha pagat la Carme?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "conceptes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "conceptes"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{conceptes: [.rebuts[] | select((.titular | ascii_downcase) == \"carme\") | .concepte]}"
+  },
+  {
+   "question": "Conceptes dels rebuts de més de 100 euros",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "conceptes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "conceptes"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{conceptes: [.rebuts[] | select(.euros > 100) | .concepte]}"
+  },
+  {
+   "question": "En quins llocs hem pagat menys de 50 euros en coses desgravables?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "establiments": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "establiments"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{establiments: ([.rebuts[] | select(.deduible and .euros < 50) | .establiment] | unique)}"
+  },
+  {
+   "question": "Quin és el rebut més car?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "concepte": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "concepte",
+     "euros"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": ".rebuts | max_by(.euros) | {concepte: .concepte, euros: .euros}"
+  },
+  {
+   "question": "Quin va ser l'últim rebut que vam guardar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "concepte": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "concepte",
+     "data"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "[.rebuts[] | select(.data <= \"2026-08-28\")] | max_by(.data) | {concepte: .concepte, data: .data}"
+  },
+  {
+   "question": "Quin és el rebut desgravable més barat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "concepte": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "concepte",
+     "euros"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "[.rebuts[] | select(.deduible)] | min_by(.euros) | {concepte: .concepte, euros: .euros}"
+  },
+  {
+   "question": "Quants euros hem pagat aquesta setmana en rebuts?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{euros: (([.rebuts[] | select(.data >= \"2026-08-24\" and .data <= \"2026-08-30\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Què vam guardar ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "conceptes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "conceptes"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{conceptes: [.rebuts[] | select(.data == \"2026-08-27\") | .concepte]}"
+  },
+  {
+   "question": "Quants rebuts són d'aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{total: ([.rebuts[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\")] | length)}"
+  },
+  {
+   "question": "Total d'euros dels rebuts de la setmana passada",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "{euros: (([.rebuts[] | select(.data >= \"2026-08-17\" and .data <= \"2026-08-23\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant van costar les ulleres i on les vam comprar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     },
+     "establiment": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "euros",
+     "establiment"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "first(.rebuts[] | select(.concepte | ascii_downcase | contains(\"ulleres\"))) | {euros: .euros, establiment: .establiment}"
+  },
+  {
+   "question": "Quants rebuts deduïbles hi ha i quant sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "rebuts"
+   ],
+   "filter": "[.rebuts[] | select(.deduible)] | {total: length, euros: (map(.euros) | add)}"
+  },
+  {
+   "question": "Quant sumen els rebuts de la Carme i quant ens falta per pagar de factures?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "rebuts_carme": {
+      "type": "number"
+     },
+     "factures_pendents": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "rebuts_carme",
+     "factures_pendents"
+    ]
+   },
+   "queries": [
+    "rebuts",
+    "factures"
+   ],
+   "filter": "{rebuts_carme: (([.rebuts[] | select((.titular | ascii_downcase) == \"carme\") | .euros] | add) // 0), factures_pendents: (([.factures[] | select(.pagada | not) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quin percentatge de la declaració ens tornaran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "percentatge": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "percentatge"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quant va rebre la Bruna per posar la taula?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "first(.pagues[] | select(.motiu | ascii_downcase | contains(\"taula\"))) | {euros: .euros}"
+  },
+  {
+   "question": "Quan va cobrar l'Arnau per rentar el cotxe?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "first(.pagues[] | select(.motiu | ascii_downcase | contains(\"cotxe\"))) | {dia: .data}"
+  },
+  {
+   "question": "Per què va rebre diners la Jana el 9 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "motiu": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "motiu"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "first(.pagues[] | select((.fill | ascii_downcase) == \"jana\" and .data == \"2026-08-09\")) | {motiu: .motiu}"
+  },
+  {
+   "question": "La Bruna ja ha cobrat la paga d'avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cobrada": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "cobrada"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "first(.pagues[] | select((.fill | ascii_downcase) == \"bruna\" and .data == \"2026-08-28\")) | {cobrada: .cobrada}"
+  },
+  {
+   "question": "Quant va cobrar la Jana per regar les plantes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "first(.pagues[] | select(.motiu | ascii_downcase | contains(\"regar\"))) | {euros: .euros}"
+  },
+  {
+   "question": "Import de la paga setmanal de la Jana",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "first(.pagues[] | select((.fill | ascii_downcase) == \"jana\" and (.motiu | ascii_downcase | contains(\"paga setmanal\")))) | {euros: .euros}"
+  },
+  {
+   "question": "Qui va rebre diners pel seu aniversari?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "fill": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "fill"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "first(.pagues[] | select(.motiu | ascii_downcase | contains(\"aniversari\"))) | {fill: .fill}"
+  },
+  {
+   "question": "Quants moviments hi ha apuntats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{total: (.pagues | length)}"
+  },
+  {
+   "question": "Quantes vegades ha cobrat la paga l'Arnau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{total: ([.pagues[] | select((.fill | ascii_downcase) == \"arnau\" and (.motiu | ascii_downcase | contains(\"paga setmanal\")))] | length)}"
+  },
+  {
+   "question": "Quants pagaments encara no s'han cobrat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{total: ([.pagues[] | select(.cobrada | not)] | length)}"
+  },
+  {
+   "question": "Nombre de pagues setmanals fetes",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{total: ([.pagues[] | select(.motiu | ascii_downcase | contains(\"paga setmanal\"))] | length)}"
+  },
+  {
+   "question": "Quants diners ha rebut l'Arnau en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{euros: (([.pagues[] | select((.fill | ascii_downcase) == \"arnau\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant ha cobrat la Jana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{euros: (([.pagues[] | select((.fill | ascii_downcase) == \"jana\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Mitjana d'euros per cobrament de l'Arnau",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{euros: ([.pagues[] | select((.fill | ascii_downcase) == \"arnau\") | .euros] | add / length)}"
+  },
+  {
+   "question": "Total d'euros pendents de cobrar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{euros: (([.pagues[] | select(.cobrada | not) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Per quines coses ha rebut diners la Jana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "motius": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "motius"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{motius: ([.pagues[] | select((.fill | ascii_downcase) == \"jana\") | .motiu] | unique)}"
+  },
+  {
+   "question": "Qui té diners per cobrar encara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "fills": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "fills"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{fills: ([.pagues[] | select(.cobrada | not) | .fill] | unique)}"
+  },
+  {
+   "question": "Motius dels pagaments de més de 9 euros",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "motius": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "motius"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{motius: [.pagues[] | select(.euros > 9) | .motiu]}"
+  },
+  {
+   "question": "Quins dies ha cobrat l'Arnau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{dies: [.pagues[] | select((.fill | ascii_downcase) == \"arnau\") | .data]}"
+  },
+  {
+   "question": "Quin és el cobrament més gran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "fill": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     },
+     "motiu": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "fill",
+     "euros",
+     "motiu"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": ".pagues | max_by(.euros) | {fill: .fill, euros: .euros, motiu: .motiu}"
+  },
+  {
+   "question": "Quin va ser l'últim cobrament de l'Arnau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "motiu": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "motiu",
+     "data"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "[.pagues[] | select((.fill | ascii_downcase) == \"arnau\" and .data <= \"2026-08-28\")] | max_by(.data) | {motiu: .motiu, data: .data}"
+  },
+  {
+   "question": "Quin és el pagament més petit?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "fill": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "fill",
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": ".pagues | min_by(.euros) | {fill: .fill, euros: .euros}"
+  },
+  {
+   "question": "Quants euros s'han repartit avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{euros: (([.pagues[] | select(.data == \"2026-08-28\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant va rebre la Jana la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{euros: (([.pagues[] | select((.fill | ascii_downcase) == \"jana\" and .data >= \"2026-08-17\" and .data <= \"2026-08-23\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Nombre de moviments d'aquesta setmana",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{total: ([.pagues[] | select(.data >= \"2026-08-24\" and .data <= \"2026-08-30\")] | length)}"
+  },
+  {
+   "question": "Qui ha cobrat els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "fills": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "fills"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "{fills: ([.pagues[] | select(.data >= \"2026-08-22\" and .data <= \"2026-08-28\") | .fill] | unique)}"
+  },
+  {
+   "question": "Quant va cobrar la Bruna per posar la taula i ja ho ha cobrat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     },
+     "cobrada": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "euros",
+     "cobrada"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "first(.pagues[] | select(.motiu | ascii_downcase | contains(\"taula\"))) | {euros: .euros, cobrada: .cobrada}"
+  },
+  {
+   "question": "Quants cobraments té l'Arnau i quant sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagues"
+   ],
+   "filter": "[.pagues[] | select((.fill | ascii_downcase) == \"arnau\")] | {total: length, euros: (map(.euros) | add)}"
+  },
+  {
+   "question": "Quant ha rebut en total l'Arnau i quant va costar el gimnàs dels nens?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "rebut_arnau": {
+      "type": "number"
+     },
+     "gimnas": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "rebut_arnau",
+     "gimnas"
+    ]
+   },
+   "queries": [
+    "pagues",
+    "despeses_llar"
+   ],
+   "filter": "{rebut_arnau: (([.pagues[] | select((.fill | ascii_downcase) == \"arnau\") | .euros] | add) // 0), gimnas: (first(.despeses_llar[] | select(.concepte | ascii_downcase | contains(\"gimnàs\"))) | .euros)}"
+  },
+  {
+   "question": "Quants diners ha estalviat la Jana per a la bicicleta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "estalviat": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "estalviat"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quant va aportar l'Aina el 24 d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "aportacions"
+   ],
+   "filter": "first(.aportacions[] | select((.soci | ascii_downcase) == \"aina\" and .data == \"2026-08-24\")) | {euros: .euros}"
+  },
+  {
+   "question": "Qui va proposar comprar Inditex?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "first(.inversions[] | select(.actiu | ascii_downcase | contains(\"inditex\"))) | {qui: .proposat_per}"
+  },
+  {
+   "question": "Quant vam pagar pels bons del tresor?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "first(.inversions[] | select(.actiu | ascii_downcase | contains(\"bons del tresor\"))) | {euros: .euros}"
+  },
+  {
+   "question": "Quin dia vam comprar el fons de l'S&P 500?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "first(.inversions[] | select(.actiu | ascii_downcase | contains(\"s&p\"))) | {dia: .data_compra}"
+  },
+  {
+   "question": "Tipus de la inversió de Banc Sabadell",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tipus": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tipus"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "first(.inversions[] | select(.actiu | ascii_downcase | contains(\"sabadell\"))) | {tipus: .tipus}"
+  },
+  {
+   "question": "Com va pagar la Sílvia l'aportació d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "metode": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "metode"
+    ]
+   },
+   "queries": [
+    "aportacions"
+   ],
+   "filter": "first(.aportacions[] | select((.soci | ascii_downcase) == \"sílvia\" and .data >= \"2026-08-01\")) | {metode: .metode}"
+  },
+  {
+   "question": "Qui va proposar l'acció de Telefónica?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "first(.inversions[] | select(.actiu | ascii_downcase | contains(\"telefónica\"))) | {qui: .proposat_per}"
+  },
+  {
+   "question": "Quantes inversions hem fet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "{total: (.inversions | length)}"
+  },
+  {
+   "question": "Nombre d'aportacions registrades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "aportacions"
+   ],
+   "filter": "{total: (.aportacions | length)}"
+  },
+  {
+   "question": "Quantes accions tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "{total: ([.inversions[] | select(.tipus == \"accions\")] | length)}"
+  },
+  {
+   "question": "Quantes vegades ha aportat en Ferran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "aportacions"
+   ],
+   "filter": "{total: ([.aportacions[] | select((.soci | ascii_downcase) == \"ferran\")] | length)}"
+  },
+  {
+   "question": "Quant hem invertit en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "{euros: (([.inversions[] | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant ha aportat la Sílvia en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "aportacions"
+   ],
+   "filter": "{euros: (([.aportacions[] | select((.soci | ascii_downcase) == \"sílvia\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quina és l'aportació mitjana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "aportacions"
+   ],
+   "filter": "{euros: ([.aportacions[] | .euros] | add / length)}"
+  },
+  {
+   "question": "Total d'euros invertits en fons",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "{euros: (([.inversions[] | select(.tipus == \"fons\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quins socis han pagat per bizum?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "socis": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "socis"
+    ]
+   },
+   "queries": [
+    "aportacions"
+   ],
+   "filter": "{socis: ([.aportacions[] | select(.metode == \"bizum\") | .soci] | unique)}"
+  },
+  {
+   "question": "Quines inversions són de renda fixa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "actius": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "actius"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "{actius: [.inversions[] | select(.tipus == \"renda fixa\") | .actiu]}"
+  },
+  {
+   "question": "Què ha proposat en Marc?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "actius": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "actius"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "{actius: [.inversions[] | select((.proposat_per | ascii_downcase) == \"marc\") | .actiu]}"
+  },
+  {
+   "question": "Inversions que han costat més de 400 euros",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "actius": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "actius"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "{actius: [.inversions[] | select(.euros > 400) | .actiu]}"
+  },
+  {
+   "question": "Quina és la inversió més gran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "actiu": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "actiu",
+     "euros"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": ".inversions | max_by(.euros) | {actiu: .actiu, euros: .euros}"
+  },
+  {
+   "question": "Quina va ser l'última inversió?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "actiu": {
+      "type": "string"
+     },
+     "proposat_per": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "actiu",
+     "proposat_per"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "[.inversions[] | select(.data_compra <= \"2026-08-28\")] | max_by(.data_compra) | {actiu: .actiu, proposat_per: .proposat_per}"
+  },
+  {
+   "question": "Qui ha fet l'aportació més petita?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "soci": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "soci",
+     "euros"
+    ]
+   },
+   "queries": [
+    "aportacions"
+   ],
+   "filter": ".aportacions | min_by(.euros) | {soci: .soci, euros: .euros}"
+  },
+  {
+   "question": "Quant s'ha aportat aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "aportacions"
+   ],
+   "filter": "{euros: (([.aportacions[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Actius comprats aquesta setmana",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "actius": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "actius"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "{actius: [.inversions[] | select(.data_compra >= \"2026-08-24\" and .data_compra <= \"2026-08-30\") | .actiu]}"
+  },
+  {
+   "question": "Nombre d'aportacions dels últims 7 dies",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "aportacions"
+   ],
+   "filter": "{total: ([.aportacions[] | select(.data >= \"2026-08-22\" and .data <= \"2026-08-28\")] | length)}"
+  },
+  {
+   "question": "Quant vam invertir la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "{euros: (([.inversions[] | select(.data_compra >= \"2026-08-17\" and .data_compra <= \"2026-08-23\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant vam pagar per l'acció d'Inditex i quan la vam comprar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "euros",
+     "data"
+    ]
+   },
+   "queries": [
+    "inversions"
+   ],
+   "filter": "first(.inversions[] | select(.actiu | ascii_downcase | contains(\"inditex\"))) | {euros: .euros, data: .data_compra}"
+  },
+  {
+   "question": "Quantes aportacions ha fet l'Aina i quant sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "aportacions"
+   ],
+   "filter": "[.aportacions[] | select((.soci | ascii_downcase) == \"aina\")] | {total: length, euros: (map(.euros) | add)}"
+  },
+  {
+   "question": "Quant hem aportat al club aquest mes i quant hem gastat a la llar aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "aportat": {
+      "type": "number"
+     },
+     "gastat": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "aportat",
+     "gastat"
+    ]
+   },
+   "queries": [
+    "aportacions",
+    "despeses_llar"
+   ],
+   "filter": "{aportat: (([.aportacions[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\") | .euros] | add) // 0), gastat: (([.despeses_llar[] | select(.data >= \"2026-08-01\" and .data <= \"2026-08-31\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quin rendiment té el fons indexat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "rendiment": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "rendiment"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  }
+ ]
+}

@@ -1,0 +1,509 @@
+{
+  "Quants euros sumen les visites amb la Dra. Puig?": {
+    "total_euros": 221.5
+  },
+  "Quantes compres tenim amb Llenyes Casanovas?": {
+    "total": 2
+  },
+  "Quants quilos hem comprat en total al Forn de Llenya Ponts?": {
+    "total_quilos": 400
+  },
+  "Quants euros han costat les visites de la Dra. Puig?": {
+    "total_euros": 246.5
+  },
+  "El 3 de desembre es va trobar un joc de claus; aquell dia, quina obra vaig practicar i quin dia era?": {
+    "obra": "Gymnopédie núm. 1",
+    "data": "2026-12-03"
+  },
+  "Quantes sessions de pràctica té la Mariona?": {
+    "nombre": 2
+  },
+  "Quin preu té la comanda de la Berta?": null,
+  "De la comanda d'un productor de cabrals, quan s'entrega i quant val?": {
+    "entrega": "2026-12-11",
+    "preu": 6.5
+  },
+  "Els guants infantils es van trobar el 14 de desembre. Aquell dia, quin veterinari va tenir visita? Digue'm també el dia.": {
+    "veterinari": "Dra. Puig",
+    "data": "2026-12-14"
+  },
+  "Quants euros sumen les visites del Tuc, i quantes n'hi ha?": {
+    "total_euros": 66.0,
+    "nombre": 2
+  },
+  "Com va anar la valoració de la sessió de pràctica dels ocells i quin alumne la va fer?": {
+    "valoracio": 3,
+    "alumne": "Mariona"
+  },
+  "Quantes vegades he practicat El cant dels ocells?": {
+    "total": 1
+  },
+  "Quants metres sumen en total les sessions del Biel, i quantes n'ha fet?": {
+    "total_metres": 1450,
+    "quantitat": 3
+  },
+  "Quin tipus d'objecte és la bufanda blava i qui la va trobar?": {
+    "tipus": "roba",
+    "trobat_per": "Maria"
+  },
+  "Quins objectes negres hi ha, ja s'han retornat i de quin tipus són?": {
+    "retornat": false,
+    "tipus": "paraigües"
+  },
+  "Qui ens ven la llenya de pi?": {
+    "proveidor": "Llenyes Casanovas"
+  },
+  "Quan vaig trobar la bufanda blava i l'han retornada?": {
+    "data": "2026-11-25",
+    "retornat": true
+  },
+  "Quins objectes de roba hem trobat?": {
+    "objectes": [
+      "Guants infantils",
+      "Bufanda blava"
+    ]
+  },
+  "Quants euros hem gastat en total amb Llenyes Casanovas i quantes compres hi hem fet?": {
+    "total_euros": 151.0,
+    "quantitat": 2
+  },
+  "Del mòbil Samsung, qui el va trobar i on?": {
+    "trobat_per": "Jaume",
+    "lloc": "bar"
+  },
+  "Quin és l'últim objecte que s'ha trobat? Digues quin és i quan.": {
+    "objecte": "Paraigua negre",
+    "data": "2026-12-07"
+  },
+  "Quina comanda ha sortit més barata? Quina categoria és i quin preu té?": {
+    "categoria": "fruita",
+    "preu": 2.1
+  },
+  "Ja ens han retornat l'objecte negre?": {
+    "retornat": false
+  },
+  "Quants minuts he practicat en total el Minuet en sol?": {
+    "total_minuts": 25
+  },
+  "Quantes visites ha fet la Moka?": {
+    "quantitat": 1
+  },
+  "Quants metres sumen les sessions amb en Xavi de monitor i quantes sessions són?": {
+    "total_metres": 1450,
+    "nombre": 3
+  },
+  "Quines llenyes ens ven Llenyes Casanovas?": {
+    "llenyes": [
+      "Pi",
+      "Alzina"
+    ]
+  },
+  "Quan s'ha practicat Per a Elisa?": null,
+  "Quants minuts he practicat la Sonatina de Clementi en total?": {
+    "total_minuts": 35
+  },
+  "Quantes vegades he tocat Per a Elisa?": null,
+  "Quants metres sumen les sessions amb en Xavi de monitor, i en quantes vegades?": {
+    "total_metres": 1050,
+    "quantitat": 2
+  },
+  "Quants euros han sumat les visites de la Dra. Puig?": {
+    "total_euros": 246.5
+  },
+  "Qui va trobar el paraigua negre i on?": {
+    "trobat_per": "Maria",
+    "lloc": "bar"
+  },
+  "Quant hem gastat en total al Forn de Llenya Ponts?": {
+    "total_euros": 270.0
+  },
+  "Quan he de comprar la llenya de pi? I aquell dia, de qui és l'aniversari?": {
+    "persona": "Berta",
+    "data": "2027-01-15"
+  },
+  "Quina és la comanda amb menys quantitat? Digue'm el productor i la quantitat.": {
+    "productor": "Cooperativa de Maials",
+    "quantitat": 6
+  },
+  "Quantes unitats van encarregar de romaní?": {
+    "quantitat": 9
+  },
+  "El dia que vam comprar llenya de roure, quin producte es va demanar aquell dia i quin dia és?": {
+    "producte": "Pomes Gala",
+    "data": "2026-12-17"
+  },
+  "Qui subministra la llenya de la Berta? No ho veig per enlloc.": null,
+  "Quan es va perdre la roba i on?": {
+    "data": "2026-11-25",
+    "lloc": "sala gran"
+  },
+  "Quina és la comanda més petita? Digues-me el productor i la quantitat.": {
+    "productor": "Cooperativa de Maials",
+    "quantitat": 6
+  },
+  "Qui va trobar les claus amb el clauer del Barça?": {
+    "trobat_per": "Jaume"
+  },
+  "Quants objectes ha trobat la Maria?": {
+    "quantitat": 1
+  },
+  "Quantes visites hem fet per la vacuna?": {
+    "nombre": 2
+  },
+  "Quin és el pròxim objecte que toca i quina data té?": {
+    "objecte": "Ulleres de sol",
+    "data": "2027-01-03"
+  },
+  "El dia que ens arriba la comanda d'Apicultura Gorina hi ha una sessió. Qui és el monitor i quin dia és?": {
+    "monitor": "Xavi",
+    "data": "2026-12-18"
+  },
+  "Quants quilos hem comprat en total al Forn de Llenya Ponts i en quantes compres?": {
+    "total_quilos": 600,
+    "quantitat": 1
+  },
+  "Quin tipus de cosa és la bufanda?": {
+    "tipus": "roba"
+  },
+  "Quines llenyes hem comprat al Forn de Llenya Ponts?": {
+    "llenyes": [
+      "Roure"
+    ]
+  },
+  "Quin objecte ha trobat la Maria? Fes-me la llista.": {
+    "objectes": [
+      "Paraigua negre",
+      "Bufanda blava"
+    ]
+  },
+  "Quantes sessions de pràctica he fet de la Gymnopédie núm. 1?": {
+    "quantitat": 2
+  },
+  "Quants minuts en total ha practicat l'Arnau?": {
+    "total_minuts": 35
+  },
+  "Quantes compres hem fet a Llenyes Casanovas?": {
+    "nombre": 2
+  },
+  "De quina categoria és el formatge de cabra?": null,
+  "Quins objectes s'han trobat a la sala gran?": {
+    "objectes": [
+      "Bufanda blava",
+      "Ulleres de sol"
+    ]
+  },
+  "Quins tipus d'objecte ha trobat la Maria?": {
+    "tipus": [
+      "roba",
+      "paraigües"
+    ]
+  },
+  "Quantes compres hem fet al Forn de Llenya Ponts?": {
+    "quantitat": 2
+  },
+  "El dia que lliuren el Formatge de cabra (11 de desembre), quin veterinari tenia visita aquell dia i quin dia era?": {
+    "veterinari": "Dra. Puig",
+    "data": "2026-12-11"
+  },
+  "Quantes sessions ha vist el Biel?": {
+    "total": 3
+  },
+  "Les ulleres de sol, on es van trobar i qui les va trobar?": {
+    "lloc": "sala gran",
+    "trobat_per": "Anton"
+  },
+  "Qui va trobar el Samsung i de quin tipus d'objecte és?": {
+    "trobat_per": "Jaume",
+    "tipus": "electrònica"
+  },
+  "Quants quilos de llenya d'alzina hem comprat en total?": {
+    "total_quilos": 1100
+  },
+  "De quin tipus és l'últim objecte que ha aparegut i quin dia va ser?": {
+    "tipus": "roba",
+    "data": "2026-11-25"
+  },
+  "Quin és l'últim objecte que han trobat i quan?": {
+    "objecte": "Paraigua negre",
+    "data": "2026-12-07"
+  },
+  "De quins tipus són els objectes trobats pel Jaume?": {
+    "tipus": [
+      "electrònica"
+    ]
+  },
+  "Quants minuts de pràctica dediquem a la peça dels ocells?": {
+    "minuts": 20
+  },
+  "Quins tipus d'objectes ha trobat l'Anton?": {
+    "tipus": [
+      "roba",
+      "complements"
+    ]
+  },
+  "Quan vam trobar les ulleres de sol?": {
+    "data": "2027-01-03"
+  },
+  "Quants quilos de llenya de pi hem comprat en total, i en quantes compres?": {
+    "total_quilos": 250,
+    "quantitat": 1
+  },
+  "Quants quilos sumen les compres al Forn de Llenya Ponts i quantes compres són?": {
+    "total_quilos": 1000,
+    "quantitat": 2
+  },
+  "Quants euros s'ha gastat en total a les visites de la Moka?": {
+    "total_euros": 56.5
+  },
+  "Quants metres sumen les sessions del Biel, i quantes sessions són?": {
+    "total_metres": 850,
+    "nombre": 2
+  },
+  "Quin és l'últim objecte que s'ha registrat i quan?": {
+    "objecte": "Ulleres de sol",
+    "data": "2027-01-03"
+  },
+  "Quants euros va costar la llenya de roure?": null,
+  "Quantes compres he fet a Llenyes Casanovas?": {
+    "total": 3
+  },
+  "Quin és l'últim objecte que es va trobar? Digue'm l'objecte i la data.": {
+    "objecte": "Mòbil Samsung",
+    "data": "2026-12-18"
+  },
+  "Quantes vegades hem anat al veterinari amb la Moka?": {
+    "total": 2
+  },
+  "Quants minuts ha practicat en total l'Arnau?": {
+    "total_minuts": 75
+  },
+  "Quin és el pròxim objecte que he de recollir, i quin dia?": {
+    "objecte": "Claus amb clauer de Barça",
+    "data": "2026-12-03"
+  },
+  "Per la visita de revisió, quina mascota era i quin veterinari la va atendre?": {
+    "mascota": "Tuc",
+    "veterinari": "Dr. Cases"
+  },
+  "Ja han retornat el paraigua negre?": {
+    "retornat": false
+  },
+  "Quants euros ens hem gastat en llenya d'alzina?": {
+    "total_euros": 295.0
+  },
+  "Del que parla d'un mòbil, on era i de quin tipus d'objecte es tracta?": {
+    "lloc": "bar",
+    "tipus": "electrònica"
+  },
+  "Quanta quantitat té la comanda de fruita?": {
+    "quantitat": 20
+  },
+  "Quantes visites han estat de revisió?": {
+    "total": 2
+  },
+  "Quantes sessions porta en Xavi com a monitor?": {
+    "quantitat": 3
+  },
+  "Quants objectes s'han trobat al bar?": {
+    "quantitat": 1
+  },
+  "Per quins motius han anat al veterinari amb la Dra. Puig?": {
+    "motius": [
+      "esterilització",
+      "desparasitació",
+      "vacuna"
+    ]
+  },
+  "Quantes coses ha trobat en Jaume?": {
+    "quantitat": 2
+  },
+  "Quants euros ha costat en total la visita de la Moka?": {
+    "total_euros": 56.5
+  },
+  "Quant val la comanda de la granja?": {
+    "preu": 3.2
+  },
+  "L'última compra de llenya, quina llenya era i quin dia la vam fer?": {
+    "llenya": "Faig",
+    "data": "2026-12-03"
+  },
+  "Quan i de quin tipus era l'objecte que parlava del mòbil?": {
+    "data": "2026-12-18",
+    "tipus": "electrònica"
+  },
+  "Quants euros val la llenya del Jordi? No sé si ho tinc apuntat.": null,
+  "Quantes sessions de pràctica hi ha hagut del Minuet en sol?": {
+    "total": 2
+  },
+  "Quins tipus d'objectes hi ha a l'entrada?": {
+    "tipus": [
+      "claus"
+    ]
+  },
+  "Quants quilos eren els de la compra per al taller de dibuix?": null,
+  "Quants metres sumen en total les sessions del Biel i quantes sessions són?": {
+    "total_metres": 400,
+    "quantitat": 1
+  },
+  "Quantes coses hi ha a la sala gran?": {
+    "nombre": 2
+  },
+  "On vaig deixar les ulleres de sol, quin dia, i ja m'han tornat?": null,
+  "Quantes coses hem trobat a la sala gran?": null,
+  "Quantes sessions de pràctica hem fet de la Gymnopédie núm. 1?": {
+    "total": 2
+  },
+  "Quantes compres de llenya de pi hi ha?": {
+    "total": 1
+  },
+  "Quants metres sumen les sessions de nivell avançat?": {
+    "total_metres": 600
+  },
+  "Quants metres sumen les sessions de l'infant Biel, i quantes són?": {
+    "total_metres": 1450,
+    "nombre": 3
+  },
+  "Quina visita ha costat menys al veterinari? Digue'm el motiu i els euros.": {
+    "motiu": "desparasitació",
+    "euros": 18.5
+  },
+  "Quantes visites ha fet la Dra. Puig?": {
+    "total": 4
+  },
+  "Quina és la valoració total de les sessions de pràctica de l'Arnau?": {
+    "total_valoracio": 7
+  },
+  "Quin dia i quants minuts vaig fer de la pràctica d'Elisa?": {
+    "data": "2026-11-30",
+    "minuts": 40
+  },
+  "Quina valoració total acumula la Mariona i quantes sessions són?": {
+    "total_valoracio": 12,
+    "nombre": 3
+  },
+  "Quants euros hem gastat en total amb la Dra. Puig?": null,
+  "El dia que està prevista l'entrega de la Granja Can Sala, quin esdeveniment hi ha? Vull el títol i el dia.": {
+    "titol": "Assaig de teatre",
+    "data": "2026-12-04"
+  },
+  "Quins tipus d'objectes s'han trobat al pati?": {
+    "tipus": [
+      "roba"
+    ]
+  },
+  "Quants minuts s'han dedicat a El cant dels ocells?": {
+    "total_minuts": 20
+  },
+  "Quin és el pròxim objecte que he de recollir i quin dia?": {
+    "objecte": "Ulleres de sol",
+    "data": "2027-01-03"
+  },
+  "Quina comanda té la quantitat més baixa, i quina quantitat?": {
+    "producte": "Formatge de cabra",
+    "quantitat": 8
+  },
+  "Quina data d'entrega té la comanda de la categoria Marc?": null,
+  "El dia de la compra de llenya d'alzina, quin nivell tenia la sessió d'aquell dia i quin dia és?": {
+    "nivell": "intermedi",
+    "data": "2027-01-08"
+  },
+  "Quants quilos de llenya hem comprat de roure?": {
+    "quilos": 400
+  },
+  "Quin és l'últim objecte que hem trobat i quin dia?": {
+    "objecte": "Paraigua negre",
+    "data": "2026-12-07"
+  },
+  "On hi ha els objectes que encara no s'han retornat?": {
+    "llocs": [
+      "bar",
+      "sala gran",
+      "entrada"
+    ]
+  },
+  "Quants objectes ha trobat l'Anton?": {
+    "quantitat": 2
+  },
+  "Quan tenim l'entrega de Fruits Ponent, algú va pagar alguna cosa aquell mateix dia. Qui ho va pagar i quin dia és?": {
+    "pagat_per": "Núria",
+    "data": "2026-12-18"
+  },
+  "El dia que es compra el Pi de llenya, quina persona fa anys i quin dia és?": {
+    "persona": "l'avi",
+    "data": "2027-01-15"
+  },
+  "Quants metres sumen les sessions d'iniciació i quantes n'hi ha hagut?": {
+    "total_metres": 600,
+    "quantitat": 3
+  },
+  "De les Claus amb clauer de Barça, de quin tipus són i ja s'han retornat?": {
+    "tipus": "claus",
+    "retornat": false
+  },
+  "Quants euros han sumat les visites de revisió i quantes n'hi ha hagut?": {
+    "total_euros": 50.0,
+    "quantitat": 2
+  },
+  "De quin tipus és l'objecte que es diu el Biel?": null,
+  "Quin veterinari em va posar la vacuna?": null,
+  "Quantes visites ha fet el Tuc al veterinari?": null,
+  "El paraigua negre, ja l'han vingut a buscar? De quin tipus és i on es va trobar?": null,
+  "Quant val el que vaig demanar de llegums de Tolosa?": {
+    "preu": 2.9
+  },
+  "Quin és l'últim objecte que han trobat i quin dia va ser?": {
+    "objecte": "Guants infantils",
+    "data": "2026-12-14"
+  },
+  "Quant hem gastat en total a Llenyes Casanovas i quantes compres són?": {
+    "total_euros": 231.0,
+    "nombre": 2
+  },
+  "Quin producte fa l'Arnau?": null,
+  "Quins tipus d'objectes ja s'han retornat?": {
+    "tipus": [
+      "electrònica",
+      "roba"
+    ]
+  },
+  "Quina va ser l'última comanda que s'ha entregat? Digue'm la categoria i l'entrega.": {
+    "categoria": "llegums",
+    "entrega": "2026-12-11"
+  },
+  "Quants objectes ha trobat en Jaume?": null,
+  "Quina va ser l'última obra que vam practicar i quan?": {
+    "obra": "El cant dels ocells",
+    "data": "2026-12-12"
+  },
+  "Quina comanda de fruita hi ha, i quin preu té?": {
+    "producte": "Pomes Gala",
+    "preu": 2.1
+  },
+  "Quants euros sumen les visites a la Dra. Puig, i quantes són?": {
+    "total_euros": 246.5,
+    "quantitat": 4
+  },
+  "Quantes pomes Gala hem demanat?": {
+    "quantitat": 20
+  },
+  "Quina és la propera compra de llenya i quin dia és?": {
+    "llenya": "Alzina",
+    "data": "2027-01-08"
+  },
+  "Quants quilos de llenya de roure vam comprar?": {
+    "quilos": 400
+  },
+  "La llenya de faig la vam comprar un dia que també és l'aniversari d'algú. Quina idea de regal hi ha i quin dia és?": {
+    "idea_regal": "un joc de taula",
+    "data": "2026-12-03"
+  },
+  "Quantes vegades s'ha practicat Gymnopédie núm. 1?": {
+    "nombre": 2
+  },
+  "Quants euros han costat en total les visites per esterilització?": {
+    "total_euros": 165.0
+  },
+  "Quants quilos sumen les compres a Llenyes Casanovas?": {
+    "total_quilos": 1050
+  }
+}

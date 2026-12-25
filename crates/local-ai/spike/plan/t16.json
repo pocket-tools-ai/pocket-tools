@@ -1,0 +1,4033 @@
+{
+ "date": "2027-02-25",
+ "tools": [
+  {
+   "name": "Grup d'estudi",
+   "queries": [
+    {
+     "name": "sessions_estudi",
+     "description": "Torna les sessions d'estudi del grup, amb l'assignatura, el dia, el lloc, qui porta els apunts, les hores que duren i la llista d'assistents.",
+     "records": [
+      {
+       "assignatura": "Estadística",
+       "dia": "2027-01-19",
+       "lloc": "Biblioteca Jaume Fuster",
+       "qui_porta_apunts": "Marta",
+       "hores": 2,
+       "assistents": [
+        "Marta",
+        "Pau",
+        "Laia"
+       ]
+      },
+      {
+       "assignatura": "Càlcul",
+       "dia": "2027-01-22",
+       "lloc": "Aula 3B",
+       "qui_porta_apunts": "Pau",
+       "hores": 3,
+       "assistents": [
+        "Pau",
+        "Joan",
+        "Núria",
+        "Laia"
+       ]
+      },
+      {
+       "assignatura": "Estadística",
+       "dia": "2027-01-28",
+       "lloc": "Biblioteca Jaume Fuster",
+       "qui_porta_apunts": "Laia",
+       "hores": 2,
+       "assistents": [
+        "Laia",
+        "Marta"
+       ]
+      },
+      {
+       "assignatura": "Física",
+       "dia": "2027-02-03",
+       "lloc": "Cafeteria de la facultat",
+       "qui_porta_apunts": "Joan",
+       "hores": 1,
+       "assistents": [
+        "Joan",
+        "Pau",
+        "Núria"
+       ]
+      },
+      {
+       "assignatura": "Càlcul",
+       "dia": "2027-02-09",
+       "lloc": "Aula 3B",
+       "qui_porta_apunts": "Núria",
+       "hores": 3,
+       "assistents": [
+        "Núria",
+        "Marta",
+        "Pau",
+        "Joan"
+       ]
+      },
+      {
+       "assignatura": "Programació",
+       "dia": "2027-02-16",
+       "lloc": "Sala d'estudi Can Baró",
+       "qui_porta_apunts": "Marta",
+       "hores": 4,
+       "assistents": [
+        "Marta",
+        "Laia",
+        "Joan"
+       ]
+      },
+      {
+       "assignatura": "Física",
+       "dia": "2027-02-22",
+       "lloc": "Biblioteca Jaume Fuster",
+       "qui_porta_apunts": "Pau",
+       "hores": 2,
+       "assistents": [
+        "Pau",
+        "Núria"
+       ]
+      },
+      {
+       "assignatura": "Estadística",
+       "dia": "2027-02-25",
+       "lloc": "Aula 3B",
+       "qui_porta_apunts": "Marta",
+       "hores": 2,
+       "assistents": [
+        "Marta",
+        "Pau",
+        "Núria",
+        "Laia"
+       ]
+      },
+      {
+       "assignatura": "Programació",
+       "dia": "2027-03-02",
+       "lloc": "Sala d'estudi Can Baró",
+       "qui_porta_apunts": "Joan",
+       "hores": 3,
+       "assistents": [
+        "Joan",
+        "Laia",
+        "Pau"
+       ]
+      },
+      {
+       "assignatura": "Càlcul",
+       "dia": "2027-03-10",
+       "lloc": "Biblioteca Jaume Fuster",
+       "qui_porta_apunts": "Laia",
+       "hores": 3,
+       "assistents": [
+        "Laia",
+        "Núria"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Progrés de la tesi",
+   "queries": [
+    {
+     "name": "capitols_tesi",
+     "description": "Torna els capítols de la tesi, amb l'estat, les paraules escrites, la data límit d'entrega i qui el revisa.",
+     "records": [
+      {
+       "capitol": "Introducció",
+       "estat": "revisat",
+       "paraules": 3200,
+       "data_limit": "2027-01-20",
+       "qui_revisa": "Dra. Ferrer"
+      },
+      {
+       "capitol": "Marc teòric",
+       "estat": "revisat",
+       "paraules": 9800,
+       "data_limit": "2027-02-01",
+       "qui_revisa": "Dra. Ferrer"
+      },
+      {
+       "capitol": "Metodologia",
+       "estat": "revisat",
+       "paraules": 5400,
+       "data_limit": "2027-02-10",
+       "qui_revisa": "Dr. Vidal"
+      },
+      {
+       "capitol": "Resultats del camp",
+       "estat": "en curs",
+       "paraules": 7100,
+       "data_limit": "2027-02-26",
+       "qui_revisa": "Dr. Vidal"
+      },
+      {
+       "capitol": "Anàlisi estadística",
+       "estat": "en curs",
+       "paraules": 4300,
+       "data_limit": "2027-03-05",
+       "qui_revisa": "Dra. Ferrer"
+      },
+      {
+       "capitol": "Discussió",
+       "estat": "pendent",
+       "paraules": 0,
+       "data_limit": "2027-03-20",
+       "qui_revisa": "Dra. Ferrer"
+      },
+      {
+       "capitol": "Conclusions",
+       "estat": "pendent",
+       "paraules": 0,
+       "data_limit": "2027-03-30",
+       "qui_revisa": "Dr. Vidal"
+      },
+      {
+       "capitol": "Bibliografia",
+       "estat": "en curs",
+       "paraules": 2100,
+       "data_limit": "2027-04-03",
+       "qui_revisa": "Dra. Ferrer"
+      },
+      {
+       "capitol": "Annexos",
+       "estat": "pendent",
+       "paraules": 0,
+       "data_limit": "2027-04-05",
+       "qui_revisa": "Dr. Vidal"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Xerrades del congrés",
+   "queries": [
+    {
+     "name": "xerrades_congres",
+     "description": "Torna les xerrades del congrés, amb el títol, qui les fa, el dia, la sala i els minuts que duren.",
+     "records": [
+      {
+       "titol": "Models climàtics a escala local",
+       "ponent": "Anna Soler",
+       "dia": "2027-01-21",
+       "sala": "Sala A",
+       "durada_minuts": 30
+      },
+      {
+       "titol": "Biodiversitat als aiguamolls",
+       "ponent": "Jordi Puig",
+       "dia": "2027-01-28",
+       "sala": "Sala B",
+       "durada_minuts": 20
+      },
+      {
+       "titol": "Dades obertes i ciutat",
+       "ponent": "Carme Vila",
+       "dia": "2027-02-04",
+       "sala": "Sala A",
+       "durada_minuts": 45
+      },
+      {
+       "titol": "Energia comunitària",
+       "ponent": "Jordi Puig",
+       "dia": "2027-02-11",
+       "sala": "Sala C",
+       "durada_minuts": 30
+      },
+      {
+       "titol": "Aprenentatge automàtic al camp",
+       "ponent": "Marc Ribes",
+       "dia": "2027-02-23",
+       "sala": "Sala A",
+       "durada_minuts": 25
+      },
+      {
+       "titol": "Mobilitat sostenible",
+       "ponent": "Carme Vila",
+       "dia": "2027-02-25",
+       "sala": "Sala B",
+       "durada_minuts": 30
+      },
+      {
+       "titol": "Agricultura de precisió",
+       "ponent": "Marc Ribes",
+       "dia": "2027-03-04",
+       "sala": "Sala C",
+       "durada_minuts": 20
+      },
+      {
+       "titol": "Residus i economia circular",
+       "ponent": "Anna Soler",
+       "dia": "2027-03-11",
+       "sala": "Sala A",
+       "durada_minuts": 40
+      },
+      {
+       "titol": "Ciència ciutadana",
+       "ponent": "Laia Camps",
+       "dia": "2027-03-18",
+       "sala": "Sala B",
+       "durada_minuts": 30
+      },
+      {
+       "titol": "Qualitat de l'aire",
+       "ponent": "Jordi Puig",
+       "dia": "2027-03-25",
+       "sala": "Sala C",
+       "durada_minuts": 25
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Reserves del laboratori",
+   "queries": [
+    {
+     "name": "reserves_laboratori",
+     "description": "Torna les reserves de material del laboratori, amb l'equip, qui el reserva, el dia, les hores reservades i si la reserva està confirmada.",
+     "records": [
+      {
+       "equip": "Microscopi",
+       "qui": "Roser",
+       "dia": "2027-01-18",
+       "hores": 2,
+       "confirmada": true
+      },
+      {
+       "equip": "Centrífuga",
+       "qui": "Oriol",
+       "dia": "2027-01-25",
+       "hores": 1,
+       "confirmada": true
+      },
+      {
+       "equip": "Espectròmetre",
+       "qui": "Roser",
+       "dia": "2027-02-02",
+       "hores": 3,
+       "confirmada": true
+      },
+      {
+       "equip": "Microscopi",
+       "qui": "Biel",
+       "dia": "2027-02-08",
+       "hores": 4,
+       "confirmada": true
+      },
+      {
+       "equip": "Incubadora",
+       "qui": "Oriol",
+       "dia": "2027-02-17",
+       "hores": 12,
+       "confirmada": true
+      },
+      {
+       "equip": "Espectròmetre",
+       "qui": "Mireia",
+       "dia": "2027-02-24",
+       "hores": 2,
+       "confirmada": true
+      },
+      {
+       "equip": "Centrífuga",
+       "qui": "Roser",
+       "dia": "2027-02-25",
+       "hores": 1,
+       "confirmada": true
+      },
+      {
+       "equip": "Microscopi",
+       "qui": "Mireia",
+       "dia": "2027-02-26",
+       "hores": 3,
+       "confirmada": false
+      },
+      {
+       "equip": "Incubadora",
+       "qui": "Biel",
+       "dia": "2027-03-03",
+       "hores": 10,
+       "confirmada": true
+      },
+      {
+       "equip": "Espectròmetre",
+       "qui": "Oriol",
+       "dia": "2027-03-09",
+       "hores": 2,
+       "confirmada": false
+      },
+      {
+       "equip": "Microscopi",
+       "qui": "Roser",
+       "dia": "2027-03-16",
+       "hores": 3,
+       "confirmada": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Llista de lectures",
+   "queries": [
+    {
+     "name": "lectures_pendents",
+     "description": "Torna els llibres de la llista de lectures, amb el títol, l'autor, les pàgines, l'estat de lectura i la data límit per acabar-lo.",
+     "records": [
+      {
+       "titol": "Mètodes de camp",
+       "autor": "Carles Pons",
+       "pagines": 320,
+       "estat": "llegit",
+       "data_limit": "2027-01-25"
+      },
+      {
+       "titol": "Ecologia del paisatge",
+       "autor": "Marta Ibars",
+       "pagines": 450,
+       "estat": "llegit",
+       "data_limit": "2027-02-05"
+      },
+      {
+       "titol": "Estadística per a biòlegs",
+       "autor": "Pere Gil",
+       "pagines": 280,
+       "estat": "llegint",
+       "data_limit": "2027-02-26"
+      },
+      {
+       "titol": "Cartografia digital",
+       "autor": "Marta Ibars",
+       "pagines": 210,
+       "estat": "llegint",
+       "data_limit": "2027-03-02"
+      },
+      {
+       "titol": "Sistemes d'informació geogràfica",
+       "autor": "Pau Serra",
+       "pagines": 390,
+       "estat": "pendent",
+       "data_limit": "2027-03-10"
+      },
+      {
+       "titol": "Teoria de la mostra",
+       "autor": "Pere Gil",
+       "pagines": 260,
+       "estat": "pendent",
+       "data_limit": "2027-03-15"
+      },
+      {
+       "titol": "Aigua i territori",
+       "autor": "Carles Pons",
+       "pagines": 340,
+       "estat": "pendent",
+       "data_limit": "2027-03-28"
+      },
+      {
+       "titol": "Escriure una tesi",
+       "autor": "Núria Roca",
+       "pagines": 180,
+       "estat": "llegit",
+       "data_limit": "2027-02-12"
+      },
+      {
+       "titol": "Climatologia aplicada",
+       "autor": "Pau Serra",
+       "pagines": 410,
+       "estat": "pendent",
+       "data_limit": "2027-04-04"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Notes del curs",
+   "queries": [
+    {
+     "name": "notes_assignatures",
+     "description": "Torna les notes de les proves del curs, amb l'assignatura, la prova, la nota sobre deu, el pes en percentatge i el dia.",
+     "records": [
+      {
+       "assignatura": "Estadística",
+       "prova": "Examen parcial",
+       "nota": 7.5,
+       "pes": 30,
+       "dia": "2027-01-19"
+      },
+      {
+       "assignatura": "Estadística",
+       "prova": "Pràctica 1",
+       "nota": 8,
+       "pes": 20,
+       "dia": "2027-02-02"
+      },
+      {
+       "assignatura": "Càlcul",
+       "prova": "Examen parcial",
+       "nota": 6,
+       "pes": 40,
+       "dia": "2027-01-27"
+      },
+      {
+       "assignatura": "Càlcul",
+       "prova": "Control",
+       "nota": 5.5,
+       "pes": 10,
+       "dia": "2027-02-10"
+      },
+      {
+       "assignatura": "Física",
+       "prova": "Examen parcial",
+       "nota": 4.5,
+       "pes": 35,
+       "dia": "2027-02-04"
+      },
+      {
+       "assignatura": "Física",
+       "prova": "Informe de laboratori",
+       "nota": 9,
+       "pes": 15,
+       "dia": "2027-02-18"
+      },
+      {
+       "assignatura": "Programació",
+       "prova": "Projecte",
+       "nota": 9.5,
+       "pes": 50,
+       "dia": "2027-02-24"
+      },
+      {
+       "assignatura": "Programació",
+       "prova": "Control",
+       "nota": 8,
+       "pes": 10,
+       "dia": "2027-02-12"
+      },
+      {
+       "assignatura": "Càlcul",
+       "prova": "Pràctica",
+       "nota": 7,
+       "pes": 20,
+       "dia": "2027-02-25"
+      },
+      {
+       "assignatura": "Física",
+       "prova": "Control",
+       "nota": 6,
+       "pes": 10,
+       "dia": "2027-02-22"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "question": "On és la sessió de programació del 2 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "first(.sessions_estudi[] | select((.assignatura | ascii_downcase) == \"programació\" and .dia == \"2027-03-02\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Qui porta els apunts de física el 22 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "first(.sessions_estudi[] | select((.assignatura | ascii_downcase) == \"física\" and .dia == \"2027-02-22\")) | {persona: .qui_porta_apunts}"
+  },
+  {
+   "question": "Quantes hores dura la sessió de càlcul del 9 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "first(.sessions_estudi[] | select((.assignatura | ascii_downcase) == \"càlcul\" and .dia == \"2027-02-09\")) | {hores: .hores}"
+  },
+  {
+   "question": "Qui va venir a la sessió d'estadística del 28 de gener?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assistents": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "assistents"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "first(.sessions_estudi[] | select((.assignatura | ascii_downcase) == \"estadística\" and .dia == \"2027-01-28\")) | {assistents: .assistents}"
+  },
+  {
+   "question": "Quan és la sessió de programació que porta en Joan?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "first(.sessions_estudi[] | select((.assignatura | ascii_downcase) == \"programació\" and (.qui_porta_apunts | ascii_downcase) == \"joan\")) | {dia: .dia}"
+  },
+  {
+   "question": "On es fa la sessió de càlcul que porta la Núria?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "first(.sessions_estudi[] | select((.assignatura | ascii_downcase) == \"càlcul\" and (.qui_porta_apunts | ascii_downcase) == \"núria\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "De què va la sessió del 3 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatura": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "assignatura"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "first(.sessions_estudi[] | select(.dia == \"2027-02-03\")) | {assignatura: .assignatura}"
+  },
+  {
+   "question": "Quantes sessions d'estadística tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{total: ([.sessions_estudi[] | select((.assignatura | ascii_downcase) == \"estadística\")] | length)}"
+  },
+  {
+   "question": "Quantes sessions hi ha apuntades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{total: (.sessions_estudi | length)}"
+  },
+  {
+   "question": "Quantes sessions són a la biblioteca?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{total: ([.sessions_estudi[] | select(.lloc | ascii_downcase | contains(\"biblioteca\"))] | length)}"
+  },
+  {
+   "question": "A quantes sessions ha vingut la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{total: ([.sessions_estudi[] | select(any(.assistents[]; ascii_downcase == \"laia\"))] | length)}"
+  },
+  {
+   "question": "Quantes hores d'estudi fem en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{hores: (([.sessions_estudi[] | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quantes hores de càlcul tenim programades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{hores: (([.sessions_estudi[] | select((.assignatura | ascii_downcase) == \"càlcul\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quant duren de mitjana les sessions?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores_mitjanes": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores_mitjanes"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{hores_mitjanes: ([.sessions_estudi[] | .hores] | add / length)}"
+  },
+  {
+   "question": "Quant dura de mitjana una sessió d'estadística?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores_mitjanes": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores_mitjanes"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{hores_mitjanes: ([.sessions_estudi[] | select((.assignatura | ascii_downcase) == \"estadística\") | .hores] | add / length)}"
+  },
+  {
+   "question": "Quins dies hi ha sessió de física?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{dies: [.sessions_estudi[] | select((.assignatura | ascii_downcase) == \"física\") | .dia]}"
+  },
+  {
+   "question": "Quines assignatures treballem a l'Aula 3B?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatures": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "assignatures"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{assignatures: ([.sessions_estudi[] | select(.lloc | ascii_downcase | contains(\"aula 3b\")) | .assignatura] | unique)}"
+  },
+  {
+   "question": "Qui ha portat els apunts en sessions de més de dues hores?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{persones: ([.sessions_estudi[] | select(.hores > 2) | .qui_porta_apunts] | unique)}"
+  },
+  {
+   "question": "Quins dies de gener vam quedar per estudiar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{dies: [.sessions_estudi[] | select(.dia >= \"2027-01-01\" and .dia <= \"2027-01-31\") | .dia]}"
+  },
+  {
+   "question": "Quina és la sessió més llarga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatura": {
+      "type": "string"
+     },
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "assignatura",
+     "hores"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": ".sessions_estudi | max_by(.hores) | {assignatura: .assignatura, hores: .hores}"
+  },
+  {
+   "question": "Quan és la propera sessió d'estudi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatura": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "assignatura",
+     "dia"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "[.sessions_estudi[] | select(.dia >= \"2027-02-25\")] | min_by(.dia) | {assignatura: .assignatura, dia: .dia}"
+  },
+  {
+   "question": "Quina va ser l'última sessió de física?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "[.sessions_estudi[] | select((.assignatura | ascii_downcase) == \"física\" and .dia <= \"2027-02-25\")] | max_by(.dia) | {dia: .dia}"
+  },
+  {
+   "question": "Quines sessions tenim aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatures": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "assignatures"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{assignatures: [.sessions_estudi[] | select(.dia >= \"2027-02-22\" and .dia <= \"2027-02-28\") | .assignatura]}"
+  },
+  {
+   "question": "Quantes sessions vam fer la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{total: ([.sessions_estudi[] | select(.dia >= \"2027-02-15\" and .dia <= \"2027-02-21\")] | length)}"
+  },
+  {
+   "question": "Quantes hores d'estudi tenim aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{hores: (([.sessions_estudi[] | select(.dia >= \"2027-02-01\" and .dia <= \"2027-02-28\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "On és la sessió d'avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "first(.sessions_estudi[] | select(.dia == \"2027-02-25\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quina assignatura toca avui i qui porta els apunts?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatura": {
+      "type": "string"
+     },
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "assignatura",
+     "persona"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "first(.sessions_estudi[] | select(.dia == \"2027-02-25\")) | {assignatura: .assignatura, persona: .qui_porta_apunts}"
+  },
+  {
+   "question": "Quantes sessions hi ha i quantes hores sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "hores"
+    ]
+   },
+   "queries": [
+    "sessions_estudi"
+   ],
+   "filter": "{total: (.sessions_estudi | length), hores: (([.sessions_estudi[] | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quan és la propera sessió d'estudi i què he de lliurar de la tesi demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "capitol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "dia",
+     "capitol"
+    ]
+   },
+   "queries": [
+    "sessions_estudi",
+    "capitols_tesi"
+   ],
+   "filter": "{dia: ([.sessions_estudi[] | select(.dia >= \"2027-02-25\")] | min_by(.dia) | .dia), capitol: (first(.capitols_tesi[] | select(.data_limit == \"2027-02-26\")) | .capitol)}"
+  },
+  {
+   "question": "Quin és el wifi de la biblioteca?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "contrasenya": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "contrasenya"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quantes paraules té el marc teòric?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "paraules": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "paraules"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "first(.capitols_tesi[] | select((.capitol | ascii_downcase) == \"marc teòric\")) | {paraules: .paraules}"
+  },
+  {
+   "question": "Quan he d'entregar la metodologia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "first(.capitols_tesi[] | select((.capitol | ascii_downcase) == \"metodologia\")) | {data: .data_limit}"
+  },
+  {
+   "question": "Com va la discussió?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "estat": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "estat"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "first(.capitols_tesi[] | select((.capitol | ascii_downcase) == \"discussió\")) | {estat: .estat}"
+  },
+  {
+   "question": "Qui revisa els resultats del camp?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "first(.capitols_tesi[] | select((.capitol | ascii_downcase) == \"resultats del camp\")) | {persona: .qui_revisa}"
+  },
+  {
+   "question": "Per quin dia he de tenir les conclusions?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "first(.capitols_tesi[] | select((.capitol | ascii_downcase) == \"conclusions\")) | {data: .data_limit}"
+  },
+  {
+   "question": "Quantes paraules porto de la bibliografia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "paraules": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "paraules"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "first(.capitols_tesi[] | select((.capitol | ascii_downcase) == \"bibliografia\")) | {paraules: .paraules}"
+  },
+  {
+   "question": "L'anàlisi estadística ja està revisada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "revisada": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "revisada"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "first(.capitols_tesi[] | select((.capitol | ascii_downcase) == \"anàlisi estadística\")) | {revisada: (.estat == \"revisat\")}"
+  },
+  {
+   "question": "Quants capítols té la tesi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{total: (.capitols_tesi | length)}"
+  },
+  {
+   "question": "Quants capítols estan revisats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{total: ([.capitols_tesi[] | select(.estat == \"revisat\")] | length)}"
+  },
+  {
+   "question": "Quants capítols ha de revisar la Ferrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{total: ([.capitols_tesi[] | select(.qui_revisa | ascii_downcase | contains(\"ferrer\"))] | length)}"
+  },
+  {
+   "question": "Quants capítols em falta començar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{total: ([.capitols_tesi[] | select(.estat == \"pendent\")] | length)}"
+  },
+  {
+   "question": "Quantes paraules duc escrites en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "paraules": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "paraules"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{paraules: (([.capitols_tesi[] | .paraules] | add) // 0)}"
+  },
+  {
+   "question": "Quantes paraules sumen els capítols revisats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "paraules": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "paraules"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{paraules: (([.capitols_tesi[] | select(.estat == \"revisat\") | .paraules] | add) // 0)}"
+  },
+  {
+   "question": "Quantes paraules tenen de mitjana els capítols de la Dra. Ferrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "paraules_mitjanes": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "paraules_mitjanes"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{paraules_mitjanes: ([.capitols_tesi[] | select(.qui_revisa | ascii_downcase | contains(\"ferrer\")) | .paraules] | add / length)}"
+  },
+  {
+   "question": "Quantes paraules sumen els capítols que revisa el Dr. Vidal?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "paraules": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "paraules"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{paraules: (([.capitols_tesi[] | select(.qui_revisa | ascii_downcase | contains(\"vidal\")) | .paraules] | add) // 0)}"
+  },
+  {
+   "question": "Quins capítols estan pendents?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "capitols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "capitols"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{capitols: [.capitols_tesi[] | select(.estat == \"pendent\") | .capitol]}"
+  },
+  {
+   "question": "Quins capítols tinc en curs?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "capitols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "capitols"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{capitols: [.capitols_tesi[] | select(.estat == \"en curs\") | .capitol]}"
+  },
+  {
+   "question": "Quins capítols del Dr. Vidal tenen més de 5000 paraules?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "capitols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "capitols"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{capitols: [.capitols_tesi[] | select(.qui_revisa | ascii_downcase | contains(\"vidal\")) | select(.paraules > 5000) | .capitol]}"
+  },
+  {
+   "question": "Quins capítols s'han d'entregar abans de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "capitols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "capitols"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{capitols: [.capitols_tesi[] | select(.data_limit <= \"2027-02-28\") | .capitol]}"
+  },
+  {
+   "question": "Quin és el capítol més llarg?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "capitol": {
+      "type": "string"
+     },
+     "paraules": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "capitol",
+     "paraules"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": ".capitols_tesi | max_by(.paraules) | {capitol: .capitol, paraules: .paraules}"
+  },
+  {
+   "question": "Quin és el proper termini?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "capitol": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "capitol",
+     "data"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "[.capitols_tesi[] | select(.data_limit >= \"2027-02-25\")] | min_by(.data_limit) | {capitol: .capitol, data: .data_limit}"
+  },
+  {
+   "question": "Quin ha estat l'últim termini que ha vençut?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "capitol": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "capitol",
+     "data"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "[.capitols_tesi[] | select(.data_limit <= \"2027-02-25\")] | max_by(.data_limit) | {capitol: .capitol, data: .data_limit}"
+  },
+  {
+   "question": "Quins capítols s'han de lliurar aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "capitols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "capitols"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{capitols: [.capitols_tesi[] | select(.data_limit >= \"2027-02-22\" and .data_limit <= \"2027-02-28\") | .capitol]}"
+  },
+  {
+   "question": "Quants capítols venç la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{total: ([.capitols_tesi[] | select(.data_limit >= \"2027-03-01\" and .data_limit <= \"2027-03-07\")] | length)}"
+  },
+  {
+   "question": "Quantes paraules sumen els capítols amb termini aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "paraules": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "paraules"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{paraules: (([.capitols_tesi[] | select(.data_limit >= \"2027-02-01\" and .data_limit <= \"2027-02-28\") | .paraules] | add) // 0)}"
+  },
+  {
+   "question": "Què he de lliurar demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "capitol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "capitol"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "first(.capitols_tesi[] | select(.data_limit == \"2027-02-26\")) | {capitol: .capitol}"
+  },
+  {
+   "question": "Quants capítols estan revisats i quantes paraules sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "paraules": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "paraules"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "{total: ([.capitols_tesi[] | select(.estat == \"revisat\")] | length), paraules: (([.capitols_tesi[] | select(.estat == \"revisat\") | .paraules] | add) // 0)}"
+  },
+  {
+   "question": "Quan s'ha d'entregar el marc teòric i qui el revisa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "persona"
+    ]
+   },
+   "queries": [
+    "capitols_tesi"
+   ],
+   "filter": "first(.capitols_tesi[] | select((.capitol | ascii_downcase) == \"marc teòric\")) | {data: .data_limit, persona: .qui_revisa}"
+  },
+  {
+   "question": "Què he de lliurar demà i quina xerrada hi ha avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "capitol": {
+      "type": "string"
+     },
+     "xerrada": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "capitol",
+     "xerrada"
+    ]
+   },
+   "queries": [
+    "capitols_tesi",
+    "xerrades_congres"
+   ],
+   "filter": "{capitol: (first(.capitols_tesi[] | select(.data_limit == \"2027-02-26\")) | .capitol), xerrada: (first(.xerrades_congres[] | select(.dia == \"2027-02-25\")) | .titol)}"
+  },
+  {
+   "question": "Quantes vegades he canviat el títol de la tesi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Qui fa la xerrada d'energia comunitària?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "first(.xerrades_congres[] | select(.titol | ascii_downcase | contains(\"energia\"))) | {persona: .ponent}"
+  },
+  {
+   "question": "En quina sala és la de mobilitat sostenible?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sala": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sala"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "first(.xerrades_congres[] | select((.titol | ascii_downcase) == \"mobilitat sostenible\")) | {sala: .sala}"
+  },
+  {
+   "question": "Quan és la xerrada de ciència ciutadana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "first(.xerrades_congres[] | select((.titol | ascii_downcase) == \"ciència ciutadana\")) | {dia: .dia}"
+  },
+  {
+   "question": "Quants minuts dura la de dades obertes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "first(.xerrades_congres[] | select(.titol | ascii_downcase | contains(\"dades obertes\"))) | {minuts: .durada_minuts}"
+  },
+  {
+   "question": "Com es diu la xerrada de la Laia Camps?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "first(.xerrades_congres[] | select((.ponent | ascii_downcase) == \"laia camps\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quina xerrada fa en Marc Ribes a la sala C?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "first(.xerrades_congres[] | select((.ponent | ascii_downcase) == \"marc ribes\" and (.sala | ascii_downcase) == \"sala c\")) | {titol: .titol}"
+  },
+  {
+   "question": "Qui parla de residus?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "first(.xerrades_congres[] | select(.titol | ascii_downcase | contains(\"residus\"))) | {persona: .ponent}"
+  },
+  {
+   "question": "Quantes xerrades hi ha en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{total: (.xerrades_congres | length)}"
+  },
+  {
+   "question": "Quantes xerrades fa en Jordi Puig?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{total: ([.xerrades_congres[] | select((.ponent | ascii_downcase) == \"jordi puig\")] | length)}"
+  },
+  {
+   "question": "Quantes xerrades hi ha a la sala A?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{total: ([.xerrades_congres[] | select((.sala | ascii_downcase) == \"sala a\")] | length)}"
+  },
+  {
+   "question": "Quantes xerrades duren 30 minuts?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{total: ([.xerrades_congres[] | select(.durada_minuts == 30)] | length)}"
+  },
+  {
+   "question": "Quants minuts de xerrades hi ha en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{minuts: (([.xerrades_congres[] | .durada_minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quant temps parla en total la Carme Vila?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{minuts: (([.xerrades_congres[] | select((.ponent | ascii_downcase) == \"carme vila\") | .durada_minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quant duren de mitjana les xerrades de la sala A?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts_mitjans": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts_mitjans"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{minuts_mitjans: ([.xerrades_congres[] | select((.sala | ascii_downcase) == \"sala a\") | .durada_minuts] | add / length)}"
+  },
+  {
+   "question": "Quant duren de mitjana les xerrades d'en Jordi Puig?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts_mitjans": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts_mitjans"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{minuts_mitjans: ([.xerrades_congres[] | select((.ponent | ascii_downcase) == \"jordi puig\") | .durada_minuts] | add / length)}"
+  },
+  {
+   "question": "Quines xerrades fa l'Anna Soler?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{titols: [.xerrades_congres[] | select((.ponent | ascii_downcase) == \"anna soler\") | .titol]}"
+  },
+  {
+   "question": "Quins ponents parlen a la sala C?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{persones: ([.xerrades_congres[] | select((.sala | ascii_downcase) == \"sala c\") | .ponent] | unique)}"
+  },
+  {
+   "question": "Quines xerrades duren més de 30 minuts?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{titols: [.xerrades_congres[] | select(.durada_minuts > 30) | .titol]}"
+  },
+  {
+   "question": "Quins dies de març hi ha xerrades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{dies: [.xerrades_congres[] | select(.dia >= \"2027-03-01\" and .dia <= \"2027-03-31\") | .dia]}"
+  },
+  {
+   "question": "Quina és la xerrada més llarga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": ".xerrades_congres | max_by(.durada_minuts) | {titol: .titol, minuts: .durada_minuts}"
+  },
+  {
+   "question": "Quina és la propera xerrada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "titol",
+     "dia"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "[.xerrades_congres[] | select(.dia >= \"2027-02-25\")] | min_by(.dia) | {titol: .titol, dia: .dia}"
+  },
+  {
+   "question": "Quina és l'última xerrada d'en Jordi Puig que ja s'ha fet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "[.xerrades_congres[] | select((.ponent | ascii_downcase) == \"jordi puig\" and .dia <= \"2027-02-25\")] | max_by(.dia) | {titol: .titol}"
+  },
+  {
+   "question": "Quines xerrades hi ha aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{titols: [.xerrades_congres[] | select(.dia >= \"2027-02-22\" and .dia <= \"2027-02-28\") | .titol]}"
+  },
+  {
+   "question": "Quantes xerrades hi ha la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{total: ([.xerrades_congres[] | select(.dia >= \"2027-03-01\" and .dia <= \"2027-03-07\")] | length)}"
+  },
+  {
+   "question": "Quines xerrades hi ha avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{titols: [.xerrades_congres[] | select(.dia == \"2027-02-25\") | .titol]}"
+  },
+  {
+   "question": "Quantes xerrades hi ha hagut els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{total: ([.xerrades_congres[] | select(.dia >= \"2027-02-19\" and .dia <= \"2027-02-25\")] | length)}"
+  },
+  {
+   "question": "Qui fa la xerrada d'avui i en quina sala?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     },
+     "sala": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona",
+     "sala"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "first(.xerrades_congres[] | select(.dia == \"2027-02-25\")) | {persona: .ponent, sala: .sala}"
+  },
+  {
+   "question": "Quantes xerrades hi ha i quants minuts sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "xerrades_congres"
+   ],
+   "filter": "{total: (.xerrades_congres | length), minuts: (([.xerrades_congres[] | .durada_minuts] | add) // 0)}"
+  },
+  {
+   "question": "Qui fa la xerrada d'avui i qui té la centrífuga reservada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ponent": {
+      "type": "string"
+     },
+     "reserva": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ponent",
+     "reserva"
+    ]
+   },
+   "queries": [
+    "xerrades_congres",
+    "reserves_laboratori"
+   ],
+   "filter": "{ponent: (first(.xerrades_congres[] | select(.dia == \"2027-02-25\")) | .ponent), reserva: (first(.reserves_laboratori[] | select((.equip | ascii_downcase) == \"centrífuga\" and .dia == \"2027-02-25\")) | .qui)}"
+  },
+  {
+   "question": "Es pot seguir la xerrada en línia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "enllac": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "enllac"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Qui té reservada la centrífuga avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "first(.reserves_laboratori[] | select((.equip | ascii_downcase) == \"centrífuga\" and .dia == \"2027-02-25\")) | {persona: .qui}"
+  },
+  {
+   "question": "Quantes hores té reservat el microscopi en Biel?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "first(.reserves_laboratori[] | select((.equip | ascii_downcase) == \"microscopi\" and (.qui | ascii_downcase) == \"biel\")) | {hores: .hores}"
+  },
+  {
+   "question": "La Mireia té confirmada la reserva del microscopi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "confirmada": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "confirmada"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "first(.reserves_laboratori[] | select((.equip | ascii_downcase) == \"microscopi\" and (.qui | ascii_downcase) == \"mireia\")) | {confirmada: .confirmada}"
+  },
+  {
+   "question": "Quin dia té l'espectròmetre en Oriol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "first(.reserves_laboratori[] | select((.equip | ascii_downcase) == \"espectròmetre\" and (.qui | ascii_downcase) == \"oriol\")) | {dia: .dia}"
+  },
+  {
+   "question": "Qui s'ha apuntat a la incubadora el 3 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "first(.reserves_laboratori[] | select((.equip | ascii_downcase) == \"incubadora\" and .dia == \"2027-03-03\")) | {persona: .qui}"
+  },
+  {
+   "question": "Què té reservat la Roser el 2 de febrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "equip": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "equip"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "first(.reserves_laboratori[] | select((.qui | ascii_downcase) == \"roser\" and .dia == \"2027-02-02\")) | {equip: .equip}"
+  },
+  {
+   "question": "Quanta estona té l'espectròmetre la Mireia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "first(.reserves_laboratori[] | select((.equip | ascii_downcase) == \"espectròmetre\" and (.qui | ascii_downcase) == \"mireia\")) | {hores: .hores}"
+  },
+  {
+   "question": "Quantes reserves hi ha en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{total: (.reserves_laboratori | length)}"
+  },
+  {
+   "question": "Quantes reserves té la Roser?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{total: ([.reserves_laboratori[] | select((.qui | ascii_downcase) == \"roser\")] | length)}"
+  },
+  {
+   "question": "Quantes reserves del microscopi hi ha?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{total: ([.reserves_laboratori[] | select((.equip | ascii_downcase) == \"microscopi\")] | length)}"
+  },
+  {
+   "question": "Quantes reserves encara no estan confirmades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{total: ([.reserves_laboratori[] | select(.confirmada | not)] | length)}"
+  },
+  {
+   "question": "Quantes hores de reserva sumen totes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{hores: (([.reserves_laboratori[] | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quantes hores té reservades l'Oriol en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{hores: (([.reserves_laboratori[] | select((.qui | ascii_downcase) == \"oriol\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quantes hores de microscopi hi ha reservades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{hores: (([.reserves_laboratori[] | select((.equip | ascii_downcase) == \"microscopi\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quant dura de mitjana una reserva del microscopi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores_mitjanes": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores_mitjanes"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{hores_mitjanes: ([.reserves_laboratori[] | select((.equip | ascii_downcase) == \"microscopi\") | .hores] | add / length)}"
+  },
+  {
+   "question": "Què té reservat la Mireia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "equips": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "equips"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{equips: [.reserves_laboratori[] | select((.qui | ascii_downcase) == \"mireia\") | .equip]}"
+  },
+  {
+   "question": "Qui té reserves sense confirmar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{persones: [.reserves_laboratori[] | select(.confirmada | not) | .qui]}"
+  },
+  {
+   "question": "Quins equips es reserven per més de 3 hores?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "equips": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "equips"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{equips: ([.reserves_laboratori[] | select(.hores > 3) | .equip] | unique)}"
+  },
+  {
+   "question": "Quins dies hi ha reserves d'incubadora?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{dies: [.reserves_laboratori[] | select((.equip | ascii_downcase) == \"incubadora\") | .dia]}"
+  },
+  {
+   "question": "Quina és la reserva més llarga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "equip": {
+      "type": "string"
+     },
+     "persona": {
+      "type": "string"
+     },
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "equip",
+     "persona",
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": ".reserves_laboratori | max_by(.hores) | {equip: .equip, persona: .qui, hores: .hores}"
+  },
+  {
+   "question": "Quina és la propera reserva?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "equip": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "equip",
+     "dia"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "[.reserves_laboratori[] | select(.dia >= \"2027-02-25\")] | min_by(.dia) | {equip: .equip, dia: .dia}"
+  },
+  {
+   "question": "Qui va fer l'última reserva de l'espectròmetre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "persona",
+     "dia"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "[.reserves_laboratori[] | select((.equip | ascii_downcase) == \"espectròmetre\" and .dia <= \"2027-02-25\")] | max_by(.dia) | {persona: .qui, dia: .dia}"
+  },
+  {
+   "question": "Quantes reserves hi ha aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{total: ([.reserves_laboratori[] | select(.dia >= \"2027-02-22\" and .dia <= \"2027-02-28\")] | length)}"
+  },
+  {
+   "question": "Qui té alguna cosa reservada demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "first(.reserves_laboratori[] | select(.dia == \"2027-02-26\")) | {persona: .qui}"
+  },
+  {
+   "question": "Quantes hores es van reservar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{hores: (([.reserves_laboratori[] | select(.dia >= \"2027-02-15\" and .dia <= \"2027-02-21\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Què hi ha reservat la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "equips": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "equips"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{equips: [.reserves_laboratori[] | select(.dia >= \"2027-03-01\" and .dia <= \"2027-03-07\") | .equip]}"
+  },
+  {
+   "question": "Qui té el microscopi demà i quantes hores?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     },
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persona",
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "first(.reserves_laboratori[] | select((.equip | ascii_downcase) == \"microscopi\" and .dia == \"2027-02-26\")) | {persona: .qui, hores: .hores}"
+  },
+  {
+   "question": "Quantes reserves hi ha i quantes hores sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori"
+   ],
+   "filter": "{total: (.reserves_laboratori | length), hores: (([.reserves_laboratori[] | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quantes reserves hi ha demà i quin llibre he d'acabar demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "reserves": {
+      "type": "integer"
+     },
+     "llibre": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "reserves",
+     "llibre"
+    ]
+   },
+   "queries": [
+    "reserves_laboratori",
+    "lectures_pendents"
+   ],
+   "filter": "{reserves: ([.reserves_laboratori[] | select(.dia == \"2027-02-26\")] | length), llibre: (first(.lectures_pendents[] | select(.data_limit == \"2027-02-26\")) | .titol)}"
+  },
+  {
+   "question": "Quant costa llogar el microscopi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Qui ha escrit Cartografia digital?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "autor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "autor"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "first(.lectures_pendents[] | select((.titol | ascii_downcase) == \"cartografia digital\")) | {autor: .autor}"
+  },
+  {
+   "question": "Quantes pàgines té Aigua i territori?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "first(.lectures_pendents[] | select((.titol | ascii_downcase) == \"aigua i territori\")) | {pagines: .pagines}"
+  },
+  {
+   "question": "Per quan he d'acabar Teoria de la mostra?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "first(.lectures_pendents[] | select((.titol | ascii_downcase) == \"teoria de la mostra\")) | {data: .data_limit}"
+  },
+  {
+   "question": "Ja he llegit Ecologia del paisatge?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llegit": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "llegit"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "first(.lectures_pendents[] | select((.titol | ascii_downcase) == \"ecologia del paisatge\")) | {llegit: (.estat == \"llegit\")}"
+  },
+  {
+   "question": "Quin llibre de la Núria Roca tinc a la llista?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "first(.lectures_pendents[] | select((.autor | ascii_downcase) == \"núria roca\")) | {titol: .titol}"
+  },
+  {
+   "question": "Com va el de climatologia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "estat": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "estat"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "first(.lectures_pendents[] | select(.titol | ascii_downcase | contains(\"climatologia\"))) | {estat: .estat}"
+  },
+  {
+   "question": "Quin llibre de Pere Gil estic llegint?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "first(.lectures_pendents[] | select((.autor | ascii_downcase) == \"pere gil\" and .estat == \"llegint\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quants llibres hi ha a la llista?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{total: (.lectures_pendents | length)}"
+  },
+  {
+   "question": "Quants llibres m'he llegit?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{total: ([.lectures_pendents[] | select(.estat == \"llegit\")] | length)}"
+  },
+  {
+   "question": "Quants llibres són de Carles Pons?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{total: ([.lectures_pendents[] | select((.autor | ascii_downcase) == \"carles pons\")] | length)}"
+  },
+  {
+   "question": "Quants llibres encara no he començat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{total: ([.lectures_pendents[] | select(.estat == \"pendent\")] | length)}"
+  },
+  {
+   "question": "Quantes pàgines sumen tots els llibres?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{pagines: (([.lectures_pendents[] | .pagines] | add) // 0)}"
+  },
+  {
+   "question": "Quantes pàgines em falten dels llibres que no he començat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{pagines: (([.lectures_pendents[] | select(.estat == \"pendent\") | .pagines] | add) // 0)}"
+  },
+  {
+   "question": "Quantes pàgines tenen de mitjana els llibres de la Marta Ibars?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines_mitjanes": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "pagines_mitjanes"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{pagines_mitjanes: ([.lectures_pendents[] | select((.autor | ascii_downcase) == \"marta ibars\") | .pagines] | add / length)}"
+  },
+  {
+   "question": "Quantes pàgines tenen de mitjana els llibres que encara no he començat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines_mitjanes": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "pagines_mitjanes"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{pagines_mitjanes: ([.lectures_pendents[] | select(.estat == \"pendent\") | .pagines] | add / length)}"
+  },
+  {
+   "question": "Quins llibres estic llegint ara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{titols: [.lectures_pendents[] | select(.estat == \"llegint\") | .titol]}"
+  },
+  {
+   "question": "Quins llibres tenen més de 350 pàgines?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{titols: [.lectures_pendents[] | select(.pagines > 350) | .titol]}"
+  },
+  {
+   "question": "Quins autors tinc de llibres que encara no he començat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "autors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "autors"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{autors: ([.lectures_pendents[] | select(.estat == \"pendent\") | .autor] | unique)}"
+  },
+  {
+   "question": "Quins llibres sense acabar tinc amb termini abans de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{titols: [.lectures_pendents[] | select(.estat != \"llegit\" and .data_limit <= \"2027-02-28\") | .titol]}"
+  },
+  {
+   "question": "Quin és el llibre més llarg?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "pagines"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": ".lectures_pendents | max_by(.pagines) | {titol: .titol, pagines: .pagines}"
+  },
+  {
+   "question": "Quin és el proper llibre que he d'acabar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "titol",
+     "data"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "[.lectures_pendents[] | select(.estat != \"llegit\" and .data_limit >= \"2027-02-25\")] | min_by(.data_limit) | {titol: .titol, data: .data_limit}"
+  },
+  {
+   "question": "Quin és el llibre més curt que encara no he llegit?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "pagines"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "[.lectures_pendents[] | select(.estat != \"llegit\")] | min_by(.pagines) | {titol: .titol, pagines: .pagines}"
+  },
+  {
+   "question": "Quins llibres he d'acabar aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{titols: [.lectures_pendents[] | select(.data_limit >= \"2027-02-22\" and .data_limit <= \"2027-02-28\") | .titol]}"
+  },
+  {
+   "question": "Quants llibres venç la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{total: ([.lectures_pendents[] | select(.data_limit >= \"2027-03-01\" and .data_limit <= \"2027-03-07\")] | length)}"
+  },
+  {
+   "question": "Quantes pàgines tinc amb termini aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{pagines: (([.lectures_pendents[] | select(.data_limit >= \"2027-02-01\" and .data_limit <= \"2027-02-28\") | .pagines] | add) // 0)}"
+  },
+  {
+   "question": "Què he d'acabar demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "first(.lectures_pendents[] | select(.data_limit == \"2027-02-26\")) | {titol: .titol}"
+  },
+  {
+   "question": "Qui escriu Teoria de la mostra i quantes pàgines té?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "autor": {
+      "type": "string"
+     },
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "autor",
+     "pagines"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "first(.lectures_pendents[] | select((.titol | ascii_downcase) == \"teoria de la mostra\")) | {autor: .autor, pagines: .pagines}"
+  },
+  {
+   "question": "Quants llibres tinc sense començar i quantes pàgines sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "pagines"
+    ]
+   },
+   "queries": [
+    "lectures_pendents"
+   ],
+   "filter": "{total: ([.lectures_pendents[] | select(.estat == \"pendent\")] | length), pagines: (([.lectures_pendents[] | select(.estat == \"pendent\") | .pagines] | add) // 0)}"
+  },
+  {
+   "question": "Quin llibre he d'acabar demà i quina nota vaig treure ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "nota": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "titol",
+     "nota"
+    ]
+   },
+   "queries": [
+    "lectures_pendents",
+    "notes_assignatures"
+   ],
+   "filter": "{titol: (first(.lectures_pendents[] | select(.data_limit == \"2027-02-26\")) | .titol), nota: (first(.notes_assignatures[] | select(.dia == \"2027-02-24\")) | .nota)}"
+  },
+  {
+   "question": "Quants llibres de la llista hi ha a la biblioteca?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quina nota vaig treure a l'examen parcial de física?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nota": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "nota"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "first(.notes_assignatures[] | select((.assignatura | ascii_downcase) == \"física\" and (.prova | ascii_downcase) == \"examen parcial\")) | {nota: .nota}"
+  },
+  {
+   "question": "Quant val el projecte de programació?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pes"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "first(.notes_assignatures[] | select((.assignatura | ascii_downcase) == \"programació\" and (.prova | ascii_downcase) == \"projecte\")) | {pes: .pes}"
+  },
+  {
+   "question": "Quan va ser l'examen parcial de càlcul?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "first(.notes_assignatures[] | select((.assignatura | ascii_downcase) == \"càlcul\" and (.prova | ascii_downcase) == \"examen parcial\")) | {dia: .dia}"
+  },
+  {
+   "question": "Quina nota tinc a la pràctica de càlcul?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nota": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "nota"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "first(.notes_assignatures[] | select((.assignatura | ascii_downcase) == \"càlcul\" and (.prova | ascii_downcase) == \"pràctica\")) | {nota: .nota}"
+  },
+  {
+   "question": "Vaig aprovar l'examen parcial de física?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "aprovat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "aprovat"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "first(.notes_assignatures[] | select((.assignatura | ascii_downcase) == \"física\" and (.prova | ascii_downcase) == \"examen parcial\")) | {aprovat: (.nota >= 5)}"
+  },
+  {
+   "question": "Quina prova de programació va tenir un 8?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "prova": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "prova"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "first(.notes_assignatures[] | select((.assignatura | ascii_downcase) == \"programació\" and .nota == 8)) | {prova: .prova}"
+  },
+  {
+   "question": "Quin dia vaig entregar l'informe de laboratori?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "first(.notes_assignatures[] | select((.prova | ascii_downcase) == \"informe de laboratori\")) | {dia: .dia}"
+  },
+  {
+   "question": "Quantes notes tinc apuntades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{total: (.notes_assignatures | length)}"
+  },
+  {
+   "question": "Quantes proves he aprovat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{total: ([.notes_assignatures[] | select(.nota >= 5)] | length)}"
+  },
+  {
+   "question": "Quantes proves tinc de càlcul?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{total: ([.notes_assignatures[] | select((.assignatura | ascii_downcase) == \"càlcul\")] | length)}"
+  },
+  {
+   "question": "Quantes proves he tret més d'un 8?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{total: ([.notes_assignatures[] | select(.nota > 8)] | length)}"
+  },
+  {
+   "question": "Quina és la nota mitjana de totes les proves?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{mitjana: ([.notes_assignatures[] | .nota] | add / length)}"
+  },
+  {
+   "question": "Quina mitjana tinc a física?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{mitjana: ([.notes_assignatures[] | select((.assignatura | ascii_downcase) == \"física\") | .nota] | add / length)}"
+  },
+  {
+   "question": "Quin percentatge de física tinc ja avaluat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pes"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{pes: (([.notes_assignatures[] | select((.assignatura | ascii_downcase) == \"física\") | .pes] | add) // 0)}"
+  },
+  {
+   "question": "Quina nota mitjana tinc de programació?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{mitjana: ([.notes_assignatures[] | select((.assignatura | ascii_downcase) == \"programació\") | .nota] | add / length)}"
+  },
+  {
+   "question": "Quines assignatures tenen alguna prova suspesa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatures": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "assignatures"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{assignatures: ([.notes_assignatures[] | select(.nota < 5) | .assignatura] | unique)}"
+  },
+  {
+   "question": "Quines proves tinc a estadística?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proves": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "proves"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{proves: [.notes_assignatures[] | select((.assignatura | ascii_downcase) == \"estadística\") | .prova]}"
+  },
+  {
+   "question": "Quines assignatures tenen alguna prova amb un 9 o més?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatures": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "assignatures"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{assignatures: ([.notes_assignatures[] | select(.nota >= 9) | .assignatura] | unique)}"
+  },
+  {
+   "question": "Quines assignatures tenen proves per sota del 6?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatures": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "assignatures"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{assignatures: ([.notes_assignatures[] | select(.nota < 6) | .assignatura] | unique)}"
+  },
+  {
+   "question": "Quina ha estat la millor nota?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatura": {
+      "type": "string"
+     },
+     "prova": {
+      "type": "string"
+     },
+     "nota": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "assignatura",
+     "prova",
+     "nota"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": ".notes_assignatures | max_by(.nota) | {assignatura: .assignatura, prova: .prova, nota: .nota}"
+  },
+  {
+   "question": "Quina és la nota més baixa que tinc?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatura": {
+      "type": "string"
+     },
+     "prova": {
+      "type": "string"
+     },
+     "nota": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "assignatura",
+     "prova",
+     "nota"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": ".notes_assignatures | min_by(.nota) | {assignatura: .assignatura, prova: .prova, nota: .nota}"
+  },
+  {
+   "question": "Quina és l'última prova que m'han corregit?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatura": {
+      "type": "string"
+     },
+     "prova": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "assignatura",
+     "prova"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "[.notes_assignatures[] | select(.dia <= \"2027-02-25\")] | max_by(.dia) | {assignatura: .assignatura, prova: .prova}"
+  },
+  {
+   "question": "Quines proves vaig fer la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proves": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "proves"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{proves: [.notes_assignatures[] | select(.dia >= \"2027-02-15\" and .dia <= \"2027-02-21\") | .prova]}"
+  },
+  {
+   "question": "Quina nota mitjana he tret aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{mitjana: ([.notes_assignatures[] | select(.dia >= \"2027-02-22\" and .dia <= \"2027-02-28\") | .nota] | add / length)}"
+  },
+  {
+   "question": "Quantes proves he fet aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{total: ([.notes_assignatures[] | select(.dia >= \"2027-02-01\" and .dia <= \"2027-02-28\")] | length)}"
+  },
+  {
+   "question": "Quina nota vaig treure ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nota": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "nota"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "first(.notes_assignatures[] | select(.dia == \"2027-02-24\")) | {nota: .nota}"
+  },
+  {
+   "question": "Quina nota i quin pes té el projecte de programació?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nota": {
+      "type": "number"
+     },
+     "pes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "nota",
+     "pes"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "first(.notes_assignatures[] | select((.assignatura | ascii_downcase) == \"programació\" and (.prova | ascii_downcase) == \"projecte\")) | {nota: .nota, pes: .pes}"
+  },
+  {
+   "question": "Quantes proves tinc de física i quina mitjana en trec?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "notes_assignatures"
+   ],
+   "filter": "{total: ([.notes_assignatures[] | select((.assignatura | ascii_downcase) == \"física\")] | length), mitjana: ([.notes_assignatures[] | select((.assignatura | ascii_downcase) == \"física\") | .nota] | add / length)}"
+  },
+  {
+   "question": "Quina mitjana tinc a estadística i quantes sessions d'estudi en tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     },
+     "sessions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "mitjana",
+     "sessions"
+    ]
+   },
+   "queries": [
+    "notes_assignatures",
+    "sessions_estudi"
+   ],
+   "filter": "{mitjana: ([.notes_assignatures[] | select((.assignatura | ascii_downcase) == \"estadística\") | .nota] | add / length), sessions: ([.sessions_estudi[] | select((.assignatura | ascii_downcase) == \"estadística\")] | length)}"
+  },
+  {
+   "question": "Quan surten les notes de l'examen final?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  }
+ ]
+}

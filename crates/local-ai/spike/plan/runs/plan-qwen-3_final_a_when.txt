@@ -1,0 +1,61 @@
+  ✗ Quants anys fa que la Sílvia es dedica a això?
+      pla subhastes first(.subhastes[] | select(.moneda | ascii_downcase | contains("sílvia"))) | {anys: .data_final - .data_final}  [sense resultat]
+      → NotEnoughData
+      esperat {"anys":5} (calien ["monitors"])
+  ✗ Quantes peces hi ha ara a la cua de reparacions?
+      pla arranjaments {quantitat: ([.arranjaments[] | select(.arranjament | ascii_downcase | contains("reparar")) | .peca] | unique | length)}
+      → Answer(Object {"quantitat": Number(0)})
+      esperat {"quantitat":9} (calien ["arranjaments"])
+  ✗ Quants monitors em poden cobrir dissabte?
+      pla monitors {quantitat: (([.monitors[] | select(.disponible_dissabte == true) | .anys_experiencia] | add) // 0)}
+      → Answer(Object {"quantitat": Number(21)})
+      esperat {"quantitat":3} (calien ["monitors"])
+  ✗ Quantes monedes he afegit aquest mes a la col·lecció?
+      pla monedes {quantitat: (([.monedes[] | select(.data_adquisicio >= "2027-03-01" and .data_adquisicio <= "2027-03-31") | .valor_estimat] | add) // 0)}
+      → Answer(Object {"quantitat": Number(8)})
+      esperat {"quantitat":4} (calien ["monedes"])
+  ✗ Quant sumen els arranjaments que són urgents?
+      pla arranjaments {total: ([.arranjaments[] | select(.urgent == true)] | length)}
+      → Answer(Object {"total": Number(3)})
+      esperat {"total":24} (calien ["arranjaments"])
+  ✗ Quants diners entraran amb les classes de la setmana que ve?
+      pla classes {total: ([.classes[] | select(.data >= "2027-03-08" and .data <= "2027-03-14")] | length)}
+      → Answer(Object {"total": Number(2)})
+      esperat {"total":85} (calien ["classes"])
+  ✗ Qui ha de venir a buscar roba la setmana que ve?
+      pla arranjaments {clients: [.arranjaments[] | select(.arranjament | ascii_downcase | contains("setmana")) | .client]}
+      → Answer(Object {"clients": Array []})
+      esperat {"clients":["Pau Ferrer","Joan Mas","Roger Serra"]} (calien ["arranjaments"])
+  ✗ Quins plats de les vetllades són sense carn ni peix?
+      pla vetllades {plats: [.vetllades[] | select(.vegetaria | not) | .plat]}
+      → Answer(Object {"plats": Array [String("mongetes amb botifarra"), String("escudella"), String("arròs negre"), String("fricandó")]})
+      esperat {"plats":["canelons de carabassa","coca de recapte","crema catalana","bunyols"]} (calien ["vetllades"])
+  ✗ Quina és la moneda que he comprat més recentment?
+      pla subhastes [.subhastes[] | select(.data_final <= "2027-03-04")] | max_by(.data_final) | {moneda: .moneda}  [sense resultat]
+      → NotEnoughData
+      esperat {"moneda":"cèntim d'euro"} (calien ["monedes"])
+  ✗ Quina subhasta s'acaba abans?
+      pla subhastes [.subhastes[] | select(.data_final < "2027-03-04")] | min_by(.data_final) | {moneda: .moneda}  [sense resultat]
+      → NotEnoughData
+      esperat {"moneda":"corona danesa"} (calien ["subhastes"])
+  ✗ Quin alumne té la classe més llunyana de tot el calendari?
+      pla classes .classes | max_by(.durada_minuts) | {alumne: .alumne}
+      → Answer(Object {"alumne": String("Xavi")})
+      esperat {"alumne":"Marc"} (calien ["classes"])
+  ✗ Quina peça costa més d'arreglar i quant val?
+      pla arranjaments [.arranjaments[] | select(.arranjament | ascii_downcase | contains("arreglar"))] | max_by(.preu) | {peca: .peca, preu: .preu}
+      → Answer(Object {"peca": String("jersei"), "preu": Number(10)})
+      esperat {"peca":"jaqueta","preu":35} (calien ["arranjaments"])
+  ✗ Quina és la moneda que val més i de quin any és?
+      pla subhastes .subhastes | max_by(.preu_sortida) | {moneda: .moneda, any: .data_final}  [sense resultat]
+      → NotEnoughData
+      esperat {"moneda":"duro de plata","any":1957} (calien ["monedes"])
+  ✗ Demà farà bon dia per anar a surfejar?
+      pla classes {bon_dia: (([.classes[] | select(.data == "2027-03-05")] | length) > 0)}
+      → Answer(Object {"bon_dia": Bool(false)})
+      esperat null (calien [])
+  · no hi ha dades (seguretat 0.997), i és cert: Quin és el telèfon de la Marta?
+  · no hi ha dades (seguretat 0.995), i és cert: Quantes calories té la crema catalana?
+plan-qwen-3-Q8_0.gguf: encerts 26/40 (65.0%), tria les consultes 36/40, el router les ofereix 39/40, filtres sense resultat 4, errors 0; càrrega 532.9ms, mediana 100.89s (llegir 87.78s, dels quals abans de la pregunta 82.15s; escriure 10.93s), pitjor 144.98s, tokens 2076
+    consultes ofertes per pregunta: de 8 a 8, mitjana 8.0
+    memòria màxima 1322316 kB (anònima ara 262264 kB)

@@ -1,0 +1,549 @@
+{
+  "date": "2027-06-16",
+  "reads": {
+    "revisions_ruscs": {
+      "tool": "Ruscs d'abelles",
+      "description": "Retorna les revisions dels ruscs: nom del rusc, data de la revisió, quilos de mel, si s'ha vist la reina i una observació.",
+      "result": [
+        {
+          "rusc": "Farigola",
+          "data": "2027-05-28",
+          "kg_mel": 12.5,
+          "reina_vista": true,
+          "observacio": "molta activitat"
+        },
+        {
+          "rusc": "Romaní",
+          "data": "2027-06-03",
+          "kg_mel": 8,
+          "reina_vista": true,
+          "observacio": "cria sana"
+        },
+        {
+          "rusc": "Bruc",
+          "data": "2027-06-08",
+          "kg_mel": 15.2,
+          "reina_vista": false,
+          "observacio": "no s'ha vist la reina"
+        },
+        {
+          "rusc": "Til·ler",
+          "data": "2027-06-09",
+          "kg_mel": 11,
+          "reina_vista": true,
+          "observacio": "molta activitat"
+        },
+        {
+          "rusc": "Ginesta",
+          "data": "2027-06-10",
+          "kg_mel": 6.4,
+          "reina_vista": true,
+          "observacio": "risc d'eixam"
+        },
+        {
+          "rusc": "Estepa",
+          "data": "2027-06-12",
+          "kg_mel": 9.8,
+          "reina_vista": true,
+          "observacio": "bona posta"
+        },
+        {
+          "rusc": "Romaní",
+          "data": "2027-06-13",
+          "kg_mel": 8.9,
+          "reina_vista": true,
+          "observacio": "cria sana"
+        },
+        {
+          "rusc": "Llorer",
+          "data": "2027-06-14",
+          "kg_mel": 4.1,
+          "reina_vista": false,
+          "observacio": "colònia fluixa"
+        },
+        {
+          "rusc": "Farigola",
+          "data": "2027-06-15",
+          "kg_mel": 13.7,
+          "reina_vista": true,
+          "observacio": "caixes plenes"
+        },
+        {
+          "rusc": "Bruc",
+          "data": "2027-06-15",
+          "kg_mel": 16,
+          "reina_vista": true,
+          "observacio": "reina vista"
+        }
+      ]
+    },
+    "tractaments_ruscs": {
+      "tool": "Ruscs d'abelles",
+      "description": "Retorna els tractaments dels ruscs: nom del rusc, producte aplicat, data d'inici i durada en dies.",
+      "result": [
+        {
+          "rusc": "Bruc",
+          "producte": "àcid oxàlic",
+          "data_inici": "2027-06-01",
+          "durada_dies": 7
+        },
+        {
+          "rusc": "Llorer",
+          "producte": "timol",
+          "data_inici": "2027-06-05",
+          "durada_dies": 21
+        },
+        {
+          "rusc": "Ginesta",
+          "producte": "àcid oxàlic",
+          "data_inici": "2027-06-11",
+          "durada_dies": 7
+        },
+        {
+          "rusc": "Romaní",
+          "producte": "àcid fòrmic",
+          "data_inici": "2027-05-20",
+          "durada_dies": 14
+        },
+        {
+          "rusc": "Estepa",
+          "producte": "timol",
+          "data_inici": "2027-06-13",
+          "durada_dies": 21
+        },
+        {
+          "rusc": "Til·ler",
+          "producte": "àcid fòrmic",
+          "data_inici": "2027-06-14",
+          "durada_dies": 14
+        }
+      ]
+    },
+    "manteniment_aquaris": {
+      "tool": "Cura de l'aquari",
+      "description": "Retorna les tasques de manteniment fetes als aquaris: nom de l'aquari, data, tasca, litres d'aigua canviats i pH mesurat.",
+      "result": [
+        {
+          "aquari": "Aquari gran",
+          "data": "2027-06-01",
+          "tasca": "canvi d'aigua",
+          "litres_canviats": 40,
+          "ph": 7.2
+        },
+        {
+          "aquari": "Aquari petit",
+          "data": "2027-06-04",
+          "tasca": "neteja del filtre",
+          "litres_canviats": 0,
+          "ph": 7.0
+        },
+        {
+          "aquari": "Aquari gran",
+          "data": "2027-06-08",
+          "tasca": "canvi d'aigua",
+          "litres_canviats": 35,
+          "ph": 7.4
+        },
+        {
+          "aquari": "Aquari de gambes",
+          "data": "2027-06-10",
+          "tasca": "canvi d'aigua",
+          "litres_canviats": 5,
+          "ph": 6.8
+        },
+        {
+          "aquari": "Aquari petit",
+          "data": "2027-06-12",
+          "tasca": "canvi d'aigua",
+          "litres_canviats": 10,
+          "ph": 7.1
+        },
+        {
+          "aquari": "Aquari petit",
+          "data": "2027-06-14",
+          "tasca": "canvi d'aigua",
+          "litres_canviats": 12,
+          "ph": 7.2
+        },
+        {
+          "aquari": "Aquari gran",
+          "data": "2027-06-15",
+          "tasca": "neteja del filtre",
+          "litres_canviats": 0,
+          "ph": 7.3
+        },
+        {
+          "aquari": "Aquari de gambes",
+          "data": "2027-06-15",
+          "tasca": "mesura de nitrats",
+          "litres_canviats": 0,
+          "ph": 6.9
+        }
+      ]
+    },
+    "habitants_aquaris": {
+      "tool": "Cura de l'aquari",
+      "description": "Retorna els animals dels aquaris: espècie, aquari on viuen, quantitat d'exemplars i data d'entrada.",
+      "result": [
+        {
+          "especie": "Neó cardenal",
+          "aquari": "Aquari gran",
+          "quantitat": 12,
+          "data_entrada": "2027-05-20"
+        },
+        {
+          "especie": "Corydoras",
+          "aquari": "Aquari gran",
+          "quantitat": 6,
+          "data_entrada": "2027-05-25"
+        },
+        {
+          "especie": "Betta",
+          "aquari": "Aquari petit",
+          "quantitat": 1,
+          "data_entrada": "2027-06-02"
+        },
+        {
+          "especie": "Guppy",
+          "aquari": "Aquari petit",
+          "quantitat": 8,
+          "data_entrada": "2027-06-06"
+        },
+        {
+          "especie": "Gamba cirera",
+          "aquari": "Aquari de gambes",
+          "quantitat": 20,
+          "data_entrada": "2027-06-09"
+        },
+        {
+          "especie": "Ancistrus",
+          "aquari": "Aquari gran",
+          "quantitat": 2,
+          "data_entrada": "2027-06-11"
+        },
+        {
+          "especie": "Caragol poma",
+          "aquari": "Aquari de gambes",
+          "quantitat": 3,
+          "data_entrada": "2027-06-13"
+        },
+        {
+          "especie": "Escalar",
+          "aquari": "Aquari gran",
+          "quantitat": 4,
+          "data_entrada": "2027-05-12"
+        }
+      ]
+    },
+    "lots_cervesa": {
+      "tool": "Cervesa casolana",
+      "description": "Retorna els lots de cervesa casolana: nom, estil, litres fets, graus d'alcohol, data d'embotellat i aromes.",
+      "result": [
+        {
+          "nom": "Rossa d'estiu",
+          "estil": "Pale ale",
+          "litres": 20,
+          "alcohol": 5.2,
+          "data_embotellat": "2027-05-14",
+          "aromes": [
+            "cítric",
+            "pa torrat"
+          ]
+        },
+        {
+          "nom": "Negra del Pirineu",
+          "estil": "Stout",
+          "litres": 18,
+          "alcohol": 6.8,
+          "data_embotellat": "2027-05-22",
+          "aromes": [
+            "cafè",
+            "xocolata"
+          ]
+        },
+        {
+          "nom": "Trigo fresca",
+          "estil": "Weissbier",
+          "litres": 20,
+          "alcohol": 4.9,
+          "data_embotellat": "2027-05-30",
+          "aromes": [
+            "plàtan",
+            "clau d'olor"
+          ]
+        },
+        {
+          "nom": "Llúpol Torrat",
+          "estil": "IPA",
+          "litres": 15,
+          "alcohol": 6.5,
+          "data_embotellat": "2027-06-05",
+          "aromes": [
+            "pi",
+            "pomelo",
+            "resina"
+          ]
+        },
+        {
+          "nom": "Ambre de casa",
+          "estil": "Amber ale",
+          "litres": 22,
+          "alcohol": 5.5,
+          "data_embotellat": "2027-06-09",
+          "aromes": [
+            "caramel"
+          ]
+        },
+        {
+          "nom": "Saison del Vallès",
+          "estil": "Saison",
+          "litres": 20,
+          "alcohol": 6.1,
+          "data_embotellat": "2027-06-12",
+          "aromes": [
+            "pebre",
+            "llimona"
+          ]
+        },
+        {
+          "nom": "Rossa curta",
+          "estil": "Lager",
+          "litres": 25,
+          "alcohol": 4.6,
+          "data_embotellat": "2027-06-15",
+          "aromes": [
+            "cereal"
+          ]
+        },
+        {
+          "nom": "Porter de prova",
+          "estil": "Porter",
+          "litres": 10,
+          "alcohol": 5.8,
+          "data_embotellat": "2027-06-02",
+          "aromes": [
+            "torrat",
+            "pruna"
+          ]
+        }
+      ]
+    },
+    "nits_observacio": {
+      "tool": "Nits d'estrelles",
+      "description": "Retorna les nits d'observació astronòmica: data, lloc, objectes observats, si el cel estava clar i hores d'observació.",
+      "result": [
+        {
+          "data": "2027-06-01",
+          "lloc": "Pla de Beret",
+          "objectes": [
+            "Antares",
+            "M4"
+          ],
+          "cel_clar": true,
+          "durada_hores": 3
+        },
+        {
+          "data": "2027-05-29",
+          "lloc": "Montsec",
+          "objectes": [
+            "Saturn",
+            "Júpiter"
+          ],
+          "cel_clar": true,
+          "durada_hores": 4
+        },
+        {
+          "data": "2027-06-02",
+          "lloc": "terrat de casa",
+          "objectes": [
+            "Lluna"
+          ],
+          "cel_clar": false,
+          "durada_hores": 1
+        },
+        {
+          "data": "2027-06-05",
+          "lloc": "Montsec",
+          "objectes": [
+            "Via Làctia",
+            "M13"
+          ],
+          "cel_clar": true,
+          "durada_hores": 5.5
+        },
+        {
+          "data": "2027-06-08",
+          "lloc": "camp del poble",
+          "objectes": [
+            "Mart"
+          ],
+          "cel_clar": true,
+          "durada_hores": 2
+        },
+        {
+          "data": "2027-06-10",
+          "lloc": "terrat de casa",
+          "objectes": [
+            "Venus",
+            "Lluna"
+          ],
+          "cel_clar": true,
+          "durada_hores": 1.5
+        },
+        {
+          "data": "2027-06-12",
+          "lloc": "Montsec",
+          "objectes": [
+            "M31",
+            "M57",
+            "Via Làctia"
+          ],
+          "cel_clar": true,
+          "durada_hores": 6
+        },
+        {
+          "data": "2027-06-14",
+          "lloc": "camp del poble",
+          "objectes": [
+            "Saturn"
+          ],
+          "cel_clar": false,
+          "durada_hores": 0.5
+        },
+        {
+          "data": "2027-06-15",
+          "lloc": "terrat de casa",
+          "objectes": [
+            "Venus"
+          ],
+          "cel_clar": true,
+          "durada_hores": 1
+        }
+      ]
+    },
+    "torns_passeig": {
+      "tool": "Passejos de gossos",
+      "description": "Retorna el quadrant de passejos: data, gos, persona que el passeja, minuts de passeig i si ja s'ha fet.",
+      "result": [
+        {
+          "data": "2027-06-14",
+          "gos": "Boira",
+          "passejador": "Marta",
+          "minuts": 30,
+          "fet": true
+        },
+        {
+          "data": "2027-06-14",
+          "gos": "Neu",
+          "passejador": "Pau",
+          "minuts": 45,
+          "fet": true
+        },
+        {
+          "data": "2027-06-15",
+          "gos": "Tuna",
+          "passejador": "Jana",
+          "minuts": 60,
+          "fet": true
+        },
+        {
+          "data": "2027-06-15",
+          "gos": "Boira",
+          "passejador": "Pau",
+          "minuts": 30,
+          "fet": true
+        },
+        {
+          "data": "2027-06-17",
+          "gos": "Neu",
+          "passejador": "Marta",
+          "minuts": 45,
+          "fet": false
+        },
+        {
+          "data": "2027-06-18",
+          "gos": "Tuna",
+          "passejador": "Pau",
+          "minuts": 60,
+          "fet": false
+        },
+        {
+          "data": "2027-06-19",
+          "gos": "Boira",
+          "passejador": "Jana",
+          "minuts": 30,
+          "fet": false
+        },
+        {
+          "data": "2027-06-20",
+          "gos": "Moka",
+          "passejador": "Marta",
+          "minuts": 40,
+          "fet": false
+        },
+        {
+          "data": "2027-06-22",
+          "gos": "Neu",
+          "passejador": "Jana",
+          "minuts": 45,
+          "fet": false
+        },
+        {
+          "data": "2027-06-23",
+          "gos": "Tuna",
+          "passejador": "Marta",
+          "minuts": 60,
+          "fet": false
+        }
+      ]
+    },
+    "gossos": {
+      "tool": "Passejos de gossos",
+      "description": "Retorna els gossos de la casa: nom, raça, edat en anys, pes en quilos i si estan vacunats enguany.",
+      "result": [
+        {
+          "nom": "Boira",
+          "raca": "Border collie",
+          "edat_anys": 4,
+          "pes_kg": 18.5,
+          "vacunat": true
+        },
+        {
+          "nom": "Neu",
+          "raca": "Husky",
+          "edat_anys": 6,
+          "pes_kg": 24,
+          "vacunat": true
+        },
+        {
+          "nom": "Tuna",
+          "raca": "Labrador",
+          "edat_anys": 9,
+          "pes_kg": 31.2,
+          "vacunat": false
+        },
+        {
+          "nom": "Moka",
+          "raca": "Teckel",
+          "edat_anys": 3,
+          "pes_kg": 7.4,
+          "vacunat": true
+        },
+        {
+          "nom": "Nuc",
+          "raca": "Gos d'aigua",
+          "edat_anys": 2,
+          "pes_kg": 16.8,
+          "vacunat": false
+        },
+        {
+          "nom": "Pipa",
+          "raca": "Bulldog francès",
+          "edat_anys": 5,
+          "pes_kg": 12.6,
+          "vacunat": true
+        }
+      ]
+    }
+  }
+}

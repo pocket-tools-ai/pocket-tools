@@ -1,0 +1,140 @@
+{
+  "Quant val anar a Cardona?": {
+    "preu_euros": 15
+  },
+  "Quanta gent s'ha apuntat a Prades?": {
+    "apuntats": 20
+  },
+  "On vam anar diumenge passat?": {
+    "lloc": "Sant Llorenç del Munt"
+  },
+  "On deixem els fogons?": {
+    "ubicacio": "Magatzem B"
+  },
+  "Quants litres vam fer de la Mel i romer?": {
+    "litres": 10
+  },
+  "Quin estil és la Trapense?": {
+    "estil": "Dubbel"
+  },
+  "On vaig veure l'òliba?": {
+    "lloc": "Collserola"
+  },
+  "Quants flamencs vaig comptar al final?": {
+    "quantitat": 40
+  },
+  "I ahir, quant va carregar el Pau al bus?": {
+    "import_euros": 20
+  },
+  "Quin dia caduca l'abonament de la Laia?": {
+    "data_caducitat": "2027-05-25"
+  },
+  "Qui s'ha endut el violoncel?": {
+    "estudiant": "Pol Vidal"
+  },
+  "A quin taller anirà la viola?": {
+    "taller": "Taller Roig"
+  },
+  "Quantes sortides valen més de 15 euros?": {
+    "quantes": 4
+  },
+  "Quantes tandes de cervesa tinc anotades?": {
+    "total": 9
+  },
+  "Quantes espècies diferents he apuntat aquesta setmana?": {
+    "especies": 3
+  },
+  "Quantes vegades ha recarregat la Marta?": {
+    "recarregues": 4
+  },
+  "Quants instruments no han tornat encara?": {
+    "pendents": 6
+  },
+  "Quants abonaments caduquen aquest mes?": {
+    "abonaments": 2
+  },
+  "Quant s'ha gastat el Pau en recàrregues?": {
+    "total_euros": 57.5
+  },
+  "Quants euros s'han carregat aquesta setmana?": {
+    "total_euros": 35
+  },
+  "Quanta gent sumen les sortides de juny?": {
+    "total_apuntats": 26
+  },
+  "Quin és el preu mitjà de les sortides?": {
+    "preu_mitja": 17.5
+  },
+  "Quin grau de mitjana tenen les cerveses que ja estan llestes?": {
+    "graus_mitjans": 5.63
+  },
+  "Quant ens costen les revisions d'aquest mes?": {
+    "total_euros": 450
+  },
+  "A quins llocs hem de portar tenda?": {
+    "llocs": [
+      "Montseny",
+      "Prades",
+      "Cap de Creus",
+      "Delta de l'Ebre"
+    ]
+  },
+  "Quins ocells he aconseguit fotografiar?": {
+    "especies": [
+      "Flamenc",
+      "Ànec collverd",
+      "Puput",
+      "Cigonya blanca",
+      "Pit-roig"
+    ]
+  },
+  "Quins instruments s'han de tornar la setmana que ve?": {
+    "instruments": [
+      "Trompeta"
+    ]
+  },
+  "Quines cerveses passen dels 6 graus?": {
+    "noms": [
+      "Negra de Nadal",
+      "Ipa del Garraf",
+      "Mel i romer",
+      "Trapense"
+    ]
+  },
+  "Quins dies s'ha recarregat des de l'app?": {
+    "dates": [
+      "2027-05-10",
+      "2027-05-17"
+    ]
+  },
+  "Quina sortida és la més cara?": {
+    "lloc": "Cap de Creus"
+  },
+  "De quin ocell en vaig veure més exemplars?": {
+    "especie": "Flamenc"
+  },
+  "Quina és la propera sortida?": {
+    "lloc": "Prades"
+  },
+  "Quin abonament està més buit?": {
+    "persona": "Jordi"
+  },
+  "Quin va ser l'últim ocell que vaig veure?": {
+    "especie": "Òliba"
+  },
+  "On hi ha més gent apuntada i quants són?": {
+    "lloc": "Sant Llorenç del Munt",
+    "apuntats": 31
+  },
+  "Quin instrument té la fiança més cara i quant és?": {
+    "instrument": "Contrabaix",
+    "fianca_euros": 300
+  },
+  "Quina és la tanda més gran i quants litres té?": {
+    "nom": "Lager lleugera",
+    "litres": 30
+  },
+  "Quin és el telèfon de la Clara?": null,
+  "Quant val un bitllet senzill?": null,
+  "Quin temps farà dissabte a Prades?": null
+}

@@ -1,0 +1,1503 @@
+{
+ "today": "2027-04-14",
+ "tools": [
+  {
+   "name": "Contactes",
+   "queries": [
+    {
+     "name": "contactes",
+     "description": "Retorna les persones de l'agenda: nom, telèfon mòbil, aniversari, adreça, quina relació hi tinc i etiquetes.",
+     "records": [
+      {
+       "nom": "Laura Climent",
+       "mobil": "612 40 18 25",
+       "aniversari": "1981-06-14",
+       "adreca": "Carrer de Sueca 22, 46006 València",
+       "relacio": "clienta",
+       "etiquetes": [
+        "forn",
+        "client fix"
+       ]
+      },
+      {
+       "nom": "Jordi Soler",
+       "mobil": "655 21 07 93",
+       "aniversari": "1975-09-02",
+       "adreca": "Camí de la Vega 5, Requena",
+       "relacio": "client",
+       "etiquetes": [
+        "vi",
+        "client"
+       ]
+      },
+      {
+       "nom": "Núria Badenes",
+       "mobil": "634 88 12 40",
+       "aniversari": "1984-01-29",
+       "adreca": "Carrer de Colom 14, 46004 València",
+       "relacio": "clienta",
+       "etiquetes": [
+        "arquitectura",
+        "client"
+       ]
+      },
+      {
+       "nom": "Andreu Gil",
+       "mobil": "963 52 71 18",
+       "aniversari": "1969-11-20",
+       "adreca": "Carrer de Cuba 31, 46006 València",
+       "relacio": "gestor",
+       "etiquetes": [
+        "impostos",
+        "gestoria"
+       ]
+      },
+      {
+       "nom": "Carla Montesinos",
+       "mobil": "699 15 63 02",
+       "aniversari": "1988-04-19",
+       "adreca": "Carrer del Doctor Sumsi 9, 46005 València",
+       "relacio": "fotògrafa i amiga",
+       "etiquetes": [
+        "fotografia",
+        "amics"
+       ]
+      },
+      {
+       "nom": "Pau Ferrer",
+       "mobil": "622 77 30 14",
+       "aniversari": "1986-08-07",
+       "adreca": "Carrer de Literat Azorín 18, 46006 València",
+       "relacio": "parella",
+       "etiquetes": [
+        "casa"
+       ]
+      },
+      {
+       "nom": "Vicent Roig",
+       "mobil": "961 54 22 36",
+       "aniversari": "1972-02-11",
+       "adreca": "Polígon Industrial Els Pous, Manises",
+       "relacio": "client",
+       "etiquetes": [
+        "ceràmica",
+        "client"
+       ]
+      },
+      {
+       "nom": "Mireia Sanchis",
+       "mobil": "647 30 91 58",
+       "aniversari": "1990-10-05",
+       "adreca": "Carrer de Guillem de Castro 70, 46008 València",
+       "relacio": "clienta",
+       "etiquetes": [
+        "fundació"
+       ]
+      },
+      {
+       "nom": "Josep Escrivà",
+       "mobil": "96 291 40 05",
+       "aniversari": "1966-12-12",
+       "adreca": "Carrer Major 3, Xixona",
+       "relacio": "possible client",
+       "etiquetes": [
+        "torró"
+       ]
+      },
+      {
+       "nom": "Toni Ferrando",
+       "mobil": "671 02 44 86",
+       "aniversari": "1983-05-26",
+       "adreca": "Carrer de Cádiz 45, 46006 València",
+       "relacio": "cowork",
+       "etiquetes": [
+        "espai de treball"
+       ]
+      },
+      {
+       "nom": "Rosa Llorca",
+       "mobil": "686 19 53 70",
+       "aniversari": "1979-03-31",
+       "adreca": "Carrer de la Reina 88, 46011 València",
+       "relacio": "clienta",
+       "etiquetes": [
+        "associació",
+        "cabanyal"
+       ]
+      },
+      {
+       "nom": "Clara Vidal",
+       "mobil": "603 71 28 09",
+       "aniversari": "1992-07-23",
+       "adreca": "Carrer d'Alboraia 12, 46010 València",
+       "relacio": "clienta particular",
+       "etiquetes": [
+        "boda"
+       ]
+      },
+      {
+       "nom": "Amparo Tormo",
+       "mobil": "96 337 25 61",
+       "aniversari": "1962-03-17",
+       "adreca": "Carrer de Ruzafa 41, 46004 València",
+       "relacio": "falla",
+       "etiquetes": [
+        "falles",
+        "veïnat"
+       ]
+      },
+      {
+       "nom": "Elena Benlloch",
+       "mobil": "961 12 80 77",
+       "aniversari": "1978-09-30",
+       "adreca": "Gran Via Ramon i Cajal 20, 46007 València",
+       "relacio": "clienta",
+       "etiquetes": [
+        "salut",
+        "client"
+       ]
+      },
+      {
+       "nom": "Pilar Ferrer",
+       "mobil": "650 44 12 96",
+       "aniversari": "1958-04-24",
+       "adreca": "Carrer Major 17, Burjassot",
+       "relacio": "sogra",
+       "etiquetes": [
+        "família"
+       ]
+      },
+      {
+       "nom": "Lluís Puig",
+       "mobil": "666 90 31 28",
+       "aniversari": "1971-01-08",
+       "adreca": "Carrer de Cuba 12, 46006 València",
+       "relacio": "fontaner",
+       "etiquetes": [
+        "manteniment"
+       ]
+      },
+      {
+       "nom": "Inés Gómez",
+       "mobil": "",
+       "aniversari": "1994-12-02",
+       "adreca": "Carrer de Literat Azorín 18, 3a, 46006 València",
+       "relacio": "veïna",
+       "etiquetes": [
+        "veïnat"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Clients i projectes",
+   "queries": [
+    {
+     "name": "projectes",
+     "description": "Retorna els projectes de disseny: nom, client, persona de contacte, estat, data d'entrega, pressupost en euros i si és urgent.",
+     "records": [
+      {
+       "nom": "Identitat Forn Climent",
+       "client": "Forn Climent",
+       "contacte": "Laura Climent",
+       "estat": "entregat",
+       "data_entrega": "2027-03-12",
+       "pressupost": 1850,
+       "urgent": false
+      },
+      {
+       "nom": "Etiquetes Verdil 2027",
+       "client": "Bodegues Soler",
+       "contacte": "Jordi Soler",
+       "estat": "en curs",
+       "data_entrega": "2027-04-23",
+       "pressupost": 2400,
+       "urgent": true
+      },
+      {
+       "nom": "Web Badenes Arquitectes",
+       "client": "Badenes Arquitectes",
+       "contacte": "Núria Badenes",
+       "estat": "en curs",
+       "data_entrega": "2027-05-07",
+       "pressupost": 3900,
+       "urgent": false
+      },
+      {
+       "nom": "Catàleg Ceràmica Roig",
+       "client": "Ceràmica Roig",
+       "contacte": "Vicent Roig",
+       "estat": "esperant feedback",
+       "data_entrega": "2027-04-16",
+       "pressupost": 2200,
+       "urgent": true
+      },
+      {
+       "nom": "Cartell Falles Barri Russafa",
+       "client": "Falla Russafa",
+       "contacte": "Amparo Tormo",
+       "estat": "tancat",
+       "data_entrega": "2027-03-14",
+       "pressupost": 600,
+       "urgent": false
+      },
+      {
+       "nom": "Packaging Torró Artesà",
+       "client": "Torrons Escrivà",
+       "contacte": "Josep Escrivà",
+       "estat": "pressupost enviat",
+       "data_entrega": "2027-05-20",
+       "pressupost": 1700,
+       "urgent": false
+      },
+      {
+       "nom": "Carta Forn Climent",
+       "client": "Forn Climent",
+       "contacte": "Laura Climent",
+       "estat": "en curs",
+       "data_entrega": "2027-04-20",
+       "pressupost": 780,
+       "urgent": false
+      },
+      {
+       "nom": "Memòria anual Fundació Horta",
+       "client": "Fundació Horta Viva",
+       "contacte": "Mireia Sanchis",
+       "estat": "esperant feedback",
+       "data_entrega": "2027-04-28",
+       "pressupost": 1500,
+       "urgent": false
+      },
+      {
+       "nom": "Logotip Clínica Dental Ruzafa",
+       "client": "Clínica Dental Benlloch",
+       "contacte": "Elena Benlloch",
+       "estat": "entregat",
+       "data_entrega": "2027-03-26",
+       "pressupost": 1200,
+       "urgent": false
+      },
+      {
+       "nom": "Fotos de producte Verdil",
+       "client": "Bodegues Soler",
+       "contacte": "Jordi Soler",
+       "estat": "en curs",
+       "data_entrega": "2027-04-30",
+       "pressupost": 950,
+       "urgent": false
+      },
+      {
+       "nom": "Tríptic Badenes obra Cabanyal",
+       "client": "Badenes Arquitectes",
+       "contacte": "Núria Badenes",
+       "estat": "tancat",
+       "data_entrega": "2027-03-05",
+       "pressupost": 480,
+       "urgent": false
+      },
+      {
+       "nom": "Senyalètica Cowork Ubik",
+       "client": "Cowork Ubik",
+       "contacte": "Toni Ferrando",
+       "estat": "pressupost enviat",
+       "data_entrega": "2027-06-04",
+       "pressupost": 3100,
+       "urgent": false
+      },
+      {
+       "nom": "Invitacions boda Clara i Marc",
+       "client": "particular",
+       "contacte": "Clara Vidal",
+       "estat": "entregat",
+       "data_entrega": "2027-04-02",
+       "pressupost": 420,
+       "urgent": false
+      },
+      {
+       "nom": "Web Ceràmica Roig fase 2",
+       "client": "Ceràmica Roig",
+       "contacte": "Vicent Roig",
+       "estat": "pressupost enviat",
+       "data_entrega": "2027-06-18",
+       "pressupost": 2800,
+       "urgent": false
+      },
+      {
+       "nom": "Cartells Festival Cabanyal",
+       "client": "Associació Cabanyal Viu",
+       "contacte": "Rosa Llorca",
+       "estat": "en curs",
+       "data_entrega": "2027-05-09",
+       "pressupost": 650,
+       "urgent": true
+      },
+      {
+       "nom": "Rediseny bossa Forn Climent",
+       "client": "Forn Climent",
+       "contacte": "Laura Climent",
+       "estat": "pressupost enviat",
+       "data_entrega": "2027-05-14",
+       "pressupost": 540,
+       "urgent": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Control d'hores",
+   "queries": [
+    {
+     "name": "hores_treballades",
+     "description": "Retorna les hores treballades cada dia: projecte, hores, preu per hora, feina feta i si es pot facturar.",
+     "records": [
+      {
+       "dia": "2027-03-03",
+       "projecte": "Verdil",
+       "hores": 3.5,
+       "preu_hora": 55,
+       "feina": "Esbossos i proves tipogràfiques",
+       "facturable": true
+      },
+      {
+       "dia": "2027-03-04",
+       "projecte": "Forn Climent",
+       "hores": 2,
+       "preu_hora": 50,
+       "feina": "Reunió amb la Laura i ajustos",
+       "facturable": true
+      },
+      {
+       "dia": "2027-03-05",
+       "projecte": "Web Badenes",
+       "hores": 4,
+       "preu_hora": 55,
+       "feina": "Wireframes de la pàgina d'inici",
+       "facturable": true
+      },
+      {
+       "dia": "2027-03-08",
+       "projecte": "Falla Russafa",
+       "hores": 5.25,
+       "preu_hora": 40,
+       "feina": "Il·lustració del cartell",
+       "facturable": true
+      },
+      {
+       "dia": "2027-03-09",
+       "projecte": "Verdil",
+       "hores": 1.5,
+       "preu_hora": 55,
+       "feina": "Videotrucada de brífing amb el Jordi",
+       "facturable": true
+      },
+      {
+       "dia": "2027-03-10",
+       "projecte": "Forn Climent",
+       "hores": 6,
+       "preu_hora": 50,
+       "feina": "Logotip definitiu i paleta",
+       "facturable": true
+      },
+      {
+       "dia": "2027-03-12",
+       "projecte": "Forn Climent",
+       "hores": 3,
+       "preu_hora": 50,
+       "feina": "Manual d'ús del logotip",
+       "facturable": true
+      },
+      {
+       "dia": "2027-03-15",
+       "projecte": "Tríptic Cabanyal",
+       "hores": 4.5,
+       "preu_hora": 55,
+       "feina": "Maquetació del tríptic",
+       "facturable": true
+      },
+      {
+       "dia": "2027-03-16",
+       "projecte": "Web Badenes",
+       "hores": 2.5,
+       "preu_hora": 55,
+       "feina": "Kick-off amb la Núria",
+       "facturable": true
+      },
+      {
+       "dia": "2027-03-17",
+       "projecte": "Catàleg Roig",
+       "hores": 6.5,
+       "preu_hora": 50,
+       "feina": "Maquetació pàgines de producte",
+       "facturable": true
+      },
+      {
+       "dia": "2027-03-18",
+       "projecte": "Catàleg Roig",
+       "hores": 3,
+       "preu_hora": 50,
+       "feina": "Visita a Manises",
+       "facturable": true
+      },
+      {
+       "dia": "2027-03-22",
+       "projecte": "Clínica Benlloch",
+       "hores": 5,
+       "preu_hora": 50,
+       "feina": "Tres propostes de logotip",
+       "facturable": true
+      },
+      {
+       "dia": "2027-03-24",
+       "projecte": "Clínica Benlloch",
+       "hores": 2.75,
+       "preu_hora": 50,
+       "feina": "Retocs després de la presentació",
+       "facturable": true
+      },
+      {
+       "dia": "2027-03-26",
+       "projecte": "Verdil",
+       "hores": 4,
+       "preu_hora": 55,
+       "feina": "Etiqueta del rosat",
+       "facturable": true
+      },
+      {
+       "dia": "2027-03-29",
+       "projecte": "Boda Clara",
+       "hores": 3.5,
+       "preu_hora": 45,
+       "feina": "Il·lustració floral",
+       "facturable": true
+      },
+      {
+       "dia": "2027-03-31",
+       "projecte": "interna",
+       "hores": 2,
+       "preu_hora": 0,
+       "feina": "Tancament de trimestre amb la gestoria",
+       "facturable": false
+      },
+      {
+       "dia": "2027-04-02",
+       "projecte": "Boda Clara",
+       "hores": 2,
+       "preu_hora": 45,
+       "feina": "Proves d'impressió",
+       "facturable": true
+      },
+      {
+       "dia": "2027-04-06",
+       "projecte": "Web Badenes",
+       "hores": 5.5,
+       "preu_hora": 55,
+       "feina": "Pàgina de projectes",
+       "facturable": true
+      },
+      {
+       "dia": "2027-04-08",
+       "projecte": "Fundació Horta",
+       "hores": 4.5,
+       "preu_hora": 50,
+       "feina": "Maquetació capítols 1 a 3",
+       "facturable": true
+      },
+      {
+       "dia": "2027-04-12",
+       "projecte": "Festival Cabanyal",
+       "hores": 3.25,
+       "preu_hora": 45,
+       "feina": "Primera proposta de cartell",
+       "facturable": true
+      },
+      {
+       "dia": "2027-04-13",
+       "projecte": "Catàleg Roig",
+       "hores": 2.5,
+       "preu_hora": 50,
+       "feina": "Canvis que demana en Vicent",
+       "facturable": true
+      },
+      {
+       "dia": "2027-04-13",
+       "projecte": "Verdil fotos",
+       "hores": 1,
+       "preu_hora": 0,
+       "feina": "Quedar amb la Carla per a la sessió",
+       "facturable": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Facturació i despeses",
+   "queries": [
+    {
+     "name": "factures_emeses",
+     "description": "Retorna les factures emeses: número, client, descripció, base, total amb IVA, dates d'emissió i venciment, i estat de cobrament.",
+     "records": [
+      {
+       "numero": "2027-007",
+       "client": "Cowork Ubik S.L.",
+       "a_l_atencio": "T. Ferrando",
+       "descripcio": "Disseny de targetes",
+       "base_imposable": 220,
+       "total_amb_iva": 266.2,
+       "emesa": "2027-03-10",
+       "venciment": "2027-04-09",
+       "estat": "reclamada"
+      },
+      {
+       "numero": "2027-008",
+       "client": "Fundació Horta Viva",
+       "a_l_atencio": "M. Sanchis",
+       "descripcio": "Cartell de la jornada",
+       "base_imposable": 380,
+       "total_amb_iva": 459.8,
+       "emesa": "2027-03-04",
+       "venciment": "2027-04-03",
+       "estat": "reclamada"
+      },
+      {
+       "numero": "2027-009",
+       "client": "Bodegues Soler",
+       "a_l_atencio": "Jordi Soler",
+       "descripcio": "Etiquetes Verdil, avançament 40%",
+       "base_imposable": 960,
+       "total_amb_iva": 1161.6,
+       "emesa": "2027-03-03",
+       "venciment": "2027-04-02",
+       "estat": "cobrada"
+      },
+      {
+       "numero": "2027-010",
+       "client": "Badenes Arquitectes S.L.P.",
+       "a_l_atencio": "Núria Badenes",
+       "descripcio": "Web, primer pagament 30%",
+       "base_imposable": 1170,
+       "total_amb_iva": 1415.7,
+       "emesa": "2027-03-05",
+       "venciment": "2027-04-04",
+       "estat": "cobrada"
+      },
+      {
+       "numero": "2027-011",
+       "client": "Falla Russafa",
+       "a_l_atencio": "A. Tormo",
+       "descripcio": "Cartell de falles",
+       "base_imposable": 600,
+       "total_amb_iva": 726,
+       "emesa": "2027-03-08",
+       "venciment": "2027-03-22",
+       "estat": "vençuda"
+      },
+      {
+       "numero": "2027-012",
+       "client": "Forn Climent",
+       "a_l_atencio": "Laura",
+       "descripcio": "Identitat, liquidació",
+       "base_imposable": 925,
+       "total_amb_iva": 1119.25,
+       "emesa": "2027-03-12",
+       "venciment": "2027-04-11",
+       "estat": "cobrada"
+      },
+      {
+       "numero": "2027-013",
+       "client": "Badenes Arquitectes S.L.P.",
+       "a_l_atencio": "Núria Badenes",
+       "descripcio": "Tríptic obra Cabanyal",
+       "base_imposable": 480,
+       "total_amb_iva": 580.8,
+       "emesa": "2027-03-15",
+       "venciment": "2027-04-14",
+       "estat": "pendent"
+      },
+      {
+       "numero": "2027-014",
+       "client": "Clínica Dental Benlloch",
+       "a_l_atencio": "Dra. Benlloch",
+       "descripcio": "Logotip",
+       "base_imposable": 1200,
+       "total_amb_iva": 1452,
+       "emesa": "2027-03-26",
+       "venciment": "2027-04-25",
+       "estat": "pendent"
+      },
+      {
+       "numero": "2027-015",
+       "client": "Ceràmica Roig S.A.",
+       "a_l_atencio": "Vicent Roig",
+       "descripcio": "Catàleg, avançament 50%",
+       "base_imposable": 1100,
+       "total_amb_iva": 1331,
+       "emesa": "2027-03-18",
+       "venciment": "2027-04-17",
+       "estat": "pendent"
+      },
+      {
+       "numero": "2027-016",
+       "client": "Clara Vidal",
+       "a_l_atencio": "Clara",
+       "descripcio": "Invitacions de boda",
+       "base_imposable": 420,
+       "total_amb_iva": 508.2,
+       "emesa": "2027-04-02",
+       "venciment": "2027-04-16",
+       "estat": "pendent"
+      },
+      {
+       "numero": "2027-017",
+       "client": "Bodegues Soler",
+       "a_l_atencio": "Jordi Soler",
+       "descripcio": "Fotos de producte, 50%",
+       "base_imposable": 475,
+       "total_amb_iva": 574.75,
+       "emesa": "2027-04-06",
+       "venciment": "2027-05-06",
+       "estat": "pendent"
+      },
+      {
+       "numero": "2027-018",
+       "client": "Fundació Horta Viva",
+       "a_l_atencio": "M. Sanchis",
+       "descripcio": "Memòria anual, avançament",
+       "base_imposable": 750,
+       "total_amb_iva": 907.5,
+       "emesa": "2027-04-08",
+       "venciment": "2027-05-08",
+       "estat": "pendent"
+      },
+      {
+       "numero": "2027-019",
+       "client": "Associació Cabanyal Viu",
+       "a_l_atencio": "Rosa Llorca",
+       "descripcio": "Cartells del festival, 50%",
+       "base_imposable": 325,
+       "total_amb_iva": 393.25,
+       "emesa": "2027-04-12",
+       "venciment": "2027-04-26",
+       "estat": "pendent"
+      },
+      {
+       "numero": "2027-006",
+       "client": "Torrons Escrivà",
+       "a_l_atencio": "J. Escrivà",
+       "descripcio": "Estudi previ de packaging",
+       "base_imposable": 300,
+       "total_amb_iva": 363,
+       "emesa": "2027-03-22",
+       "venciment": "2027-04-21",
+       "estat": "pendent"
+      },
+      {
+       "numero": "2027-020",
+       "client": "Forn Climent",
+       "a_l_atencio": "Laura",
+       "descripcio": "Carta, 50%",
+       "base_imposable": 390,
+       "total_amb_iva": 471.9,
+       "emesa": "2027-04-09",
+       "venciment": "2027-05-09",
+       "estat": "pendent"
+      },
+      {
+       "numero": "2027-021",
+       "client": "Badenes Arquitectes S.L.P.",
+       "a_l_atencio": "Núria Badenes",
+       "descripcio": "Web, segon pagament 30%",
+       "base_imposable": 1170,
+       "total_amb_iva": 1415.7,
+       "emesa": "2027-04-13",
+       "venciment": "2027-05-13",
+       "estat": "pendent"
+      }
+     ]
+    },
+    {
+     "name": "despeses_negoci",
+     "description": "Retorna les despeses del negoci: comerç, concepte, import en euros, dia, tipus i si és deduïble.",
+     "records": [
+      {
+       "comerc": "Adobe",
+       "concepte": "Creative Cloud, mensualitat",
+       "import": 60.49,
+       "dia": "2027-03-03",
+       "tipus": "programari",
+       "deduible": true
+      },
+      {
+       "comerc": "Cowork Ubik",
+       "concepte": "Abonament de març",
+       "import": 120,
+       "dia": "2027-03-04",
+       "tipus": "espai",
+       "deduible": true
+      },
+      {
+       "comerc": "Amazon",
+       "concepte": "Disc dur extern 2 TB",
+       "import": 74.99,
+       "dia": "2027-03-07",
+       "tipus": "equip",
+       "deduible": true
+      },
+      {
+       "comerc": "Gestoria Andreu Gil",
+       "concepte": "Quota trimestral",
+       "import": 145.2,
+       "dia": "2027-03-10",
+       "tipus": "gestoria",
+       "deduible": true
+      },
+      {
+       "comerc": "Papereria Alba",
+       "concepte": "Mostres de paper Fedrigoni",
+       "import": 38.6,
+       "dia": "2027-03-12",
+       "tipus": "material",
+       "deduible": true
+      },
+      {
+       "comerc": "Gràfiques Túria",
+       "concepte": "Prova d'impressió etiquetes Verdil",
+       "import": 86.4,
+       "dia": "2027-03-15",
+       "tipus": "impressió",
+       "deduible": true
+      },
+      {
+       "comerc": "Carla Montesinos",
+       "concepte": "Sessió de fotos per a Forn Climent",
+       "import": 280,
+       "dia": "2027-03-19",
+       "tipus": "col·laboradors",
+       "deduible": true
+      },
+      {
+       "comerc": "Figma",
+       "concepte": "Pla professional",
+       "import": 15,
+       "dia": "2027-03-24",
+       "tipus": "programari",
+       "deduible": true
+      },
+      {
+       "comerc": "Restaurant La Pepica",
+       "concepte": "Dinar amb la Laura Climent",
+       "import": 46.8,
+       "dia": "2027-03-28",
+       "tipus": "dinar de client",
+       "deduible": false
+      },
+      {
+       "comerc": "Cowork Ubik",
+       "concepte": "Abonament d'abril",
+       "import": 120,
+       "dia": "2027-04-01",
+       "tipus": "espai",
+       "deduible": true
+      },
+      {
+       "comerc": "Adobe",
+       "concepte": "Creative Cloud, mensualitat",
+       "import": 60.49,
+       "dia": "2027-04-02",
+       "tipus": "programari",
+       "deduible": true
+      },
+      {
+       "comerc": "Wacom",
+       "concepte": "Tauleta Intuos Pro nova",
+       "import": 329,
+       "dia": "2027-04-05",
+       "tipus": "equip",
+       "deduible": true
+      },
+      {
+       "comerc": "Correus",
+       "concepte": "Mostres enviades a Ceràmica Roig",
+       "import": 18.75,
+       "dia": "2027-04-07",
+       "tipus": "enviaments",
+       "deduible": true
+      },
+      {
+       "comerc": "Raiola Networks",
+       "concepte": "Hosting del web de Badenes",
+       "import": 94.8,
+       "dia": "2027-04-08",
+       "tipus": "hosting",
+       "deduible": true
+      },
+      {
+       "comerc": "Seguretat Social",
+       "concepte": "Quota d'autònoms d'abril",
+       "import": 294,
+       "dia": "2027-04-09",
+       "tipus": "impostos",
+       "deduible": true
+      },
+      {
+       "comerc": "Carla Montesinos",
+       "concepte": "Fotos de producte Verdil, bestreta",
+       "import": 350,
+       "dia": "2027-04-10",
+       "tipus": "col·laboradors",
+       "deduible": true
+      },
+      {
+       "comerc": "Amazon",
+       "concepte": "Teclat ergonòmic",
+       "import": 89.9,
+       "dia": "2027-04-11",
+       "tipus": "equip",
+       "deduible": false
+      },
+      {
+       "comerc": "Spotify",
+       "concepte": "Música per a l'estudi",
+       "import": 10.99,
+       "dia": "2027-04-12",
+       "tipus": "altres",
+       "deduible": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Agenda de feina",
+   "queries": [
+    {
+     "name": "reunions",
+     "description": "Retorna les reunions amb clients i proveïdors: títol, data, hora, durada en minuts, lloc, persones convocades i format.",
+     "records": [
+      {
+       "titol": "Revisió d'identitat",
+       "data": "2027-03-04",
+       "hora": "10:00",
+       "durada_min": 60,
+       "lloc": "Forn Climent, Sueca",
+       "amb": [
+        "Laura Climent"
+       ],
+       "format": "presencial"
+      },
+      {
+       "titol": "Brífing etiquetes",
+       "data": "2027-03-09",
+       "hora": "16:30",
+       "durada_min": 45,
+       "lloc": "",
+       "amb": [
+        "Jordi Soler"
+       ],
+       "format": "videotrucada"
+      },
+      {
+       "titol": "Arrencada del web",
+       "data": "2027-03-16",
+       "hora": "09:30",
+       "durada_min": 90,
+       "lloc": "Badenes Arquitectes, carrer de Colom",
+       "amb": [
+        "Núria Badenes"
+       ],
+       "format": "presencial"
+      },
+      {
+       "titol": "Revisió del catàleg",
+       "data": "2027-03-18",
+       "hora": "11:00",
+       "durada_min": 120,
+       "lloc": "Ceràmica Roig, Manises",
+       "amb": [
+        "Vicent Roig"
+       ],
+       "format": "presencial"
+      },
+      {
+       "titol": "Cafè i fotos",
+       "data": "2027-03-23",
+       "hora": "17:00",
+       "durada_min": 60,
+       "lloc": "Cowork Ubik",
+       "amb": [
+        "Carla Montesinos"
+       ],
+       "format": "presencial"
+      },
+      {
+       "titol": "Presentació de logotips",
+       "data": "2027-03-25",
+       "hora": "10:00",
+       "durada_min": 60,
+       "lloc": "Clínica Benlloch",
+       "amb": [
+        "Elena Benlloch"
+       ],
+       "format": "presencial"
+      },
+      {
+       "titol": "Lliurament del cartell",
+       "data": "2027-03-30",
+       "hora": "18:00",
+       "durada_min": 30,
+       "lloc": "Casal de la Falla Russafa",
+       "amb": [
+        "Amparo Tormo"
+       ],
+       "format": "presencial"
+      },
+      {
+       "titol": "Tancament de trimestre",
+       "data": "2027-03-31",
+       "hora": "12:00",
+       "durada_min": 45,
+       "lloc": "Gestoria Gil",
+       "amb": [
+        "Andreu Gil"
+       ],
+       "format": "presencial"
+      },
+      {
+       "titol": "Seguiment web",
+       "data": "2027-04-08",
+       "hora": "15:00",
+       "durada_min": 30,
+       "lloc": "",
+       "amb": [
+        "Núria Badenes"
+       ],
+       "format": "videotrucada"
+      },
+      {
+       "titol": "Trucada Fundació",
+       "data": "2027-04-13",
+       "hora": "13:00",
+       "durada_min": 20,
+       "lloc": "",
+       "amb": [
+        "Mireia Sanchis"
+       ],
+       "format": "telèfon"
+      },
+      {
+       "titol": "Feedback del catàleg",
+       "data": "2027-04-15",
+       "hora": "10:00",
+       "durada_min": 45,
+       "lloc": "",
+       "amb": [
+        "Vicent Roig"
+       ],
+       "format": "videotrucada"
+      },
+      {
+       "titol": "Revisió de la carta",
+       "data": "2027-04-20",
+       "hora": "09:30",
+       "durada_min": 60,
+       "lloc": "Forn Climent, Sueca",
+       "amb": [
+        "Laura Climent"
+       ],
+       "format": "presencial"
+      },
+      {
+       "titol": "IVA del primer trimestre",
+       "data": "2027-04-19",
+       "hora": "09:00",
+       "durada_min": 30,
+       "lloc": "Gestoria Gil",
+       "amb": [
+        "Andreu Gil"
+       ],
+       "format": "presencial"
+      },
+      {
+       "titol": "Sessió de fotos Verdil",
+       "data": "2027-04-21",
+       "hora": "08:30",
+       "durada_min": 300,
+       "lloc": "Bodegues Soler, Requena",
+       "amb": [
+        "Jordi Soler",
+        "Carla Montesinos"
+       ],
+       "format": "presencial"
+      },
+      {
+       "titol": "Mockups del web",
+       "data": "2027-04-27",
+       "hora": "11:00",
+       "durada_min": 75,
+       "lloc": "Cowork Ubik",
+       "amb": [
+        "Núria Badenes"
+       ],
+       "format": "presencial"
+      },
+      {
+       "titol": "Entrega memòria anual",
+       "data": "2027-04-29",
+       "hora": "12:00",
+       "durada_min": 45,
+       "lloc": "Fundació Horta Viva",
+       "amb": [
+        "Mireia Sanchis"
+       ],
+       "format": "presencial"
+      },
+      {
+       "titol": "Senyalètica del cowork",
+       "data": "2027-05-04",
+       "hora": "10:30",
+       "durada_min": 60,
+       "lloc": "Cowork Ubik",
+       "amb": [
+        "Toni Ferrando"
+       ],
+       "format": "presencial"
+      },
+      {
+       "titol": "Proposta de bossa",
+       "data": "2027-05-11",
+       "hora": "16:00",
+       "durada_min": 40,
+       "lloc": "",
+       "amb": [
+        "Laura Climent"
+       ],
+       "format": "videotrucada"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Casa de Pau i Empar",
+   "queries": [
+    {
+     "name": "despeses_comunes",
+     "description": "Retorna les despeses compartides de casa: què s'ha pagat, preu, qui ho ha pagat, quan i categoria.",
+     "records": [
+      {
+       "que": "Compra Mercadona",
+       "preu": 87.15,
+       "qui_ha_pagat": "Empar",
+       "quan": "2027-03-03",
+       "categoria": "menjar"
+      },
+      {
+       "que": "Aigua Emivasa",
+       "preu": 31.8,
+       "qui_ha_pagat": "Pau",
+       "quan": "2027-03-05",
+       "categoria": "rebuts"
+      },
+      {
+       "que": "Fruita i verdura al Mercat de Russafa",
+       "preu": 22.4,
+       "qui_ha_pagat": "Pau",
+       "quan": "2027-03-08",
+       "categoria": "menjar"
+      },
+      {
+       "que": "Internet Movistar",
+       "preu": 49.9,
+       "qui_ha_pagat": "Empar",
+       "quan": "2027-03-11",
+       "categoria": "rebuts"
+      },
+      {
+       "que": "Compra Consum",
+       "preu": 64.72,
+       "qui_ha_pagat": "Pau",
+       "quan": "2027-03-14",
+       "categoria": "menjar"
+      },
+      {
+       "que": "Aixeta de la cuina (Lluís Puig)",
+       "preu": 85,
+       "qui_ha_pagat": "Pau",
+       "quan": "2027-03-17",
+       "categoria": "manteniment"
+      },
+      {
+       "que": "Sopar al Kiyoshi",
+       "preu": 54.3,
+       "qui_ha_pagat": "Empar",
+       "quan": "2027-03-20",
+       "categoria": "oci"
+      },
+      {
+       "que": "Compra Mercadona",
+       "preu": 91.08,
+       "qui_ha_pagat": "Empar",
+       "quan": "2027-03-23",
+       "categoria": "menjar"
+      },
+      {
+       "que": "Prestatge d'IKEA",
+       "preu": 39.99,
+       "qui_ha_pagat": "Pau",
+       "quan": "2027-03-27",
+       "categoria": "casa"
+      },
+      {
+       "que": "Lloguer d'abril",
+       "preu": 920,
+       "qui_ha_pagat": "Pau",
+       "quan": "2027-03-31",
+       "categoria": "lloguer"
+      },
+      {
+       "que": "Regal d'aniversari de la Carla",
+       "preu": 35,
+       "qui_ha_pagat": "Empar",
+       "quan": "2027-04-02",
+       "categoria": "regals"
+      },
+      {
+       "que": "Llum Iberdrola",
+       "preu": 61.27,
+       "qui_ha_pagat": "Pau",
+       "quan": "2027-04-04",
+       "categoria": "rebuts"
+      },
+      {
+       "que": "Verdura al Mercat de Russafa",
+       "preu": 28.6,
+       "qui_ha_pagat": "Empar",
+       "quan": "2027-04-06",
+       "categoria": "menjar"
+      },
+      {
+       "que": "Vacunes de la Mixeta",
+       "preu": 46,
+       "qui_ha_pagat": "Empar",
+       "quan": "2027-04-09",
+       "categoria": "mascota"
+      },
+      {
+       "que": "Compra Mercadona",
+       "preu": 78.34,
+       "qui_ha_pagat": "Pau",
+       "quan": "2027-04-11",
+       "categoria": "menjar"
+      },
+      {
+       "que": "Farmàcia",
+       "preu": 12.85,
+       "qui_ha_pagat": "Empar",
+       "quan": "2027-04-13",
+       "categoria": "salut"
+      },
+      {
+       "que": "Bombona de butà",
+       "preu": 22.5,
+       "qui_ha_pagat": "Pau",
+       "quan": "2027-04-14",
+       "categoria": "casa"
+      },
+      {
+       "que": "Sorra per a la Mixeta",
+       "preu": 14.95,
+       "qui_ha_pagat": "Pau",
+       "quan": "2027-04-01",
+       "categoria": "mascota"
+      }
+     ]
+    },
+    {
+     "name": "tasques_casa",
+     "description": "Retorna les tasques de casa: qui les fa, estat, per a quan i si es repeteixen.",
+     "records": [
+      {
+       "tasca": "Canviar la bombeta del rebedor",
+       "qui": "Pau",
+       "estat": "feta",
+       "per_a_quan": "2027-03-05",
+       "es_repeteix": false
+      },
+      {
+       "tasca": "Bugada de llençols",
+       "qui": "Empar",
+       "estat": "feta",
+       "per_a_quan": "2027-03-07",
+       "es_repeteix": true
+      },
+      {
+       "tasca": "Pagar el rebut de la comunitat",
+       "qui": "Pau",
+       "estat": "feta",
+       "per_a_quan": "2027-03-10",
+       "es_repeteix": true
+      },
+      {
+       "tasca": "Muntar el prestatge d'IKEA",
+       "qui": "Pau",
+       "estat": "feta",
+       "per_a_quan": "2027-03-30",
+       "es_repeteix": false
+      },
+      {
+       "tasca": "Sorra nova per a la Mixeta",
+       "qui": "Pau",
+       "estat": "feta",
+       "per_a_quan": "2027-04-01",
+       "es_repeteix": false
+      },
+      {
+       "tasca": "Cita al veterinari per a la Mixeta",
+       "qui": "Empar",
+       "estat": "feta",
+       "per_a_quan": "2027-04-09",
+       "es_repeteix": false
+      },
+      {
+       "tasca": "Portar els vidres al contenidor",
+       "qui": "Pau",
+       "estat": "pendent",
+       "per_a_quan": "2027-04-15",
+       "es_repeteix": true
+      },
+      {
+       "tasca": "Netejar la nevera",
+       "qui": "Empar",
+       "estat": "pendent",
+       "per_a_quan": "2027-04-16",
+       "es_repeteix": true
+      },
+      {
+       "tasca": "Treure la pols de l'estudi",
+       "qui": "Empar",
+       "estat": "pendent",
+       "per_a_quan": "2027-04-17",
+       "es_repeteix": true
+      },
+      {
+       "tasca": "Comprar plantes per al balcó",
+       "qui": "Empar",
+       "estat": "en marxa",
+       "per_a_quan": "2027-04-18",
+       "es_repeteix": false
+      },
+      {
+       "tasca": "Passar la ITV del cotxe",
+       "qui": "Pau",
+       "estat": "pendent",
+       "per_a_quan": "2027-04-22",
+       "es_repeteix": false
+      },
+      {
+       "tasca": "Triar el regal per a la mare del Pau",
+       "qui": "Empar",
+       "estat": "pendent",
+       "per_a_quan": "2027-04-24",
+       "es_repeteix": false
+      },
+      {
+       "tasca": "Renovar l'abonament de Metrovalencia",
+       "qui": "Empar",
+       "estat": "pendent",
+       "per_a_quan": "2027-04-25",
+       "es_repeteix": true
+      },
+      {
+       "tasca": "Renovar l'assegurança de la llar",
+       "qui": "Pau",
+       "estat": "en marxa",
+       "per_a_quan": "2027-04-28",
+       "es_repeteix": false
+      },
+      {
+       "tasca": "Revisar la caldera",
+       "qui": "Pau",
+       "estat": "ajornada",
+       "per_a_quan": "2027-04-30",
+       "es_repeteix": false
+      },
+      {
+       "tasca": "Reunir papers per a la renda",
+       "qui": "Empar",
+       "estat": "en marxa",
+       "per_a_quan": "2027-05-05",
+       "es_repeteix": false
+      },
+      {
+       "tasca": "Pintar l'habitació d'invitats",
+       "qui": "Pau",
+       "estat": "ajornada",
+       "per_a_quan": "2027-05-10",
+       "es_repeteix": false
+      }
+     ]
+    },
+    {
+     "name": "plans_parella",
+     "description": "Retorna els plans de la parella: activitat, lloc, quan, hora, amb qui i si està reservat.",
+     "records": [
+      {
+       "pla": "Paella de diumenge",
+       "lloc": "El Palmar",
+       "quan": "2027-03-06",
+       "hora": "14:00",
+       "amb": [
+        "Pau",
+        "Pilar Ferrer"
+       ],
+       "reservat": true
+      },
+      {
+       "pla": "Mascletà",
+       "lloc": "Plaça de l'Ajuntament",
+       "quan": "2027-03-16",
+       "hora": "14:00",
+       "amb": [
+        "Pau",
+        "Carla"
+       ],
+       "reservat": false
+      },
+      {
+       "pla": "Cremà de la falla",
+       "lloc": "Falla Russafa",
+       "quan": "2027-03-19",
+       "hora": "23:00",
+       "amb": [
+        "Pau",
+        "Amparo Tormo"
+       ],
+       "reservat": false
+      },
+      {
+       "pla": "Sopar a casa",
+       "lloc": "casa",
+       "quan": "2027-03-27",
+       "hora": "21:00",
+       "amb": [
+        "Pau",
+        "Carla",
+        "Dani"
+       ],
+       "reservat": false
+      },
+      {
+       "pla": "Cinema Babel",
+       "lloc": "Cine Babel",
+       "quan": "2027-04-03",
+       "hora": "19:30",
+       "amb": [
+        "Pau"
+       ],
+       "reservat": true
+      },
+      {
+       "pla": "Dia de platja",
+       "lloc": "Platja de la Malva-rosa",
+       "quan": "2027-04-10",
+       "hora": "11:00",
+       "amb": [
+        "Pau",
+        "Inés"
+       ],
+       "reservat": false
+      },
+      {
+       "pla": "Dinar amb els pares del Pau",
+       "lloc": "Burjassot",
+       "quan": "2027-04-17",
+       "hora": "14:30",
+       "amb": [
+        "Pau",
+        "Pilar Ferrer"
+       ],
+       "reservat": true
+      },
+      {
+       "pla": "Mercat de Russafa i vermut",
+       "lloc": "Mercat de Russafa",
+       "quan": "2027-04-18",
+       "hora": "12:00",
+       "amb": [
+        "Pau"
+       ],
+       "reservat": false
+      },
+      {
+       "pla": "Aniversari de la sogra",
+       "lloc": "Burjassot",
+       "quan": "2027-04-24",
+       "hora": "14:00",
+       "amb": [
+        "Pau",
+        "Pilar Ferrer",
+        "família"
+       ],
+       "reservat": true
+      },
+      {
+       "pla": "Cap de setmana a Albarrasí",
+       "lloc": "Albarrasí",
+       "quan": "2027-04-30",
+       "hora": "17:00",
+       "amb": [
+        "Pau"
+       ],
+       "reservat": true
+      },
+      {
+       "pla": "Excursió al Penyagolosa",
+       "lloc": "Penyagolosa",
+       "quan": "2027-05-01",
+       "hora": "08:00",
+       "amb": [
+        "Pau",
+        "Carla"
+       ],
+       "reservat": false
+      },
+      {
+       "pla": "Concert a la Wah Wah",
+       "lloc": "Sala Wah Wah",
+       "quan": "2027-05-08",
+       "hora": "21:30",
+       "amb": [
+        "Pau",
+        "Inés"
+       ],
+       "reservat": true
+      },
+      {
+       "pla": "Teatre al Principal",
+       "lloc": "Teatre Principal",
+       "quan": "2027-05-12",
+       "hora": "20:00",
+       "amb": [
+        "Pau"
+       ],
+       "reservat": true
+      },
+      {
+       "pla": "Vermut amb la Carla",
+       "lloc": "Mercat de Russafa",
+       "quan": "2027-04-14",
+       "hora": "12:30",
+       "amb": [
+        "Carla"
+       ],
+       "reservat": false
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

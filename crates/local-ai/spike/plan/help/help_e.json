@@ -1,0 +1,109 @@
+{
+  "projectes_punt": {
+    "unit": "Cada registre és un projecte de punt del cercle; cabdells diu quants cabdells necessita.",
+    "fields": {
+      "nom": "Nom del projecte de punt.",
+      "responsable": "Persona que s'encarrega del projecte.",
+      "cabdells": "Mesura d'un projecte: cabdells de llana necessaris; se sumen pel total.",
+      "acabat": "Cert vol dir que el projecte ja està fet; fals, que encara no.",
+      "data_entrega": "Data en què s'ha d'entregar el projecte."
+    },
+    "when": "Per saber què s'està teixint, què falta acabar, qui ho fa i quan s'ha d'entregar; no és l'estoc de llana.",
+    "asks": [
+      {"q": "Quants projectes tenim sense acabar?", "do": "comptar registres amb acabat fals"},
+      {"q": "Quants cabdells necessitem en total?", "do": "sumar cabdells"},
+      {"q": "Quin és el projecte que s'ha d'entregar més tard?", "do": "el registre amb la data_entrega més gran"}
+    ]
+  },
+  "llana_estoc": {
+    "unit": "Cada registre és un color de llana que hi ha a l'armari; grams diu quanta en queda.",
+    "fields": {
+      "color": "Color de la llana.",
+      "marca": "Marca fabricant de la llana.",
+      "grams": "Mesura d'un color: grams de llana que en queden; se sumen pel total.",
+      "preu_euros": "Mesura d'un color: preu en euros; se suma per saber el total."
+    },
+    "when": "Per saber quina llana tenim guardada, de quina marca, quanta en queda i quant costa; no són els projectes.",
+    "asks": [
+      {"q": "Quants colors de llana tenim?", "do": "comptar registres"},
+      {"q": "Quants grams de llana tenim en total?", "do": "sumar grams"},
+      {"q": "Quina és la llana més cara?", "do": "el registre amb preu_euros més gran"}
+    ]
+  },
+  "albiraments": {
+    "unit": "Cada registre és un albirament d'una espècie en un lloc; quantitat diu quants ocells s'hi van veure.",
+    "fields": {
+      "especie": "Nom de l'ocell que s'ha vist.",
+      "lloc": "Lloc on s'ha vist l'ocell.",
+      "data": "Dia en què es va fer l'albirament.",
+      "quantitat": "Quants ocells (exemplars) es van veure en aquell albirament; se suma pel total d'ocells."
+    },
+    "when": "Per saber quins ocells s'han vist, on, quan i quants; cada fila és una observació, no un ocell.",
+    "asks": [
+      {"q": "Quants albiraments hem fet?", "do": "comptar registres"},
+      {"q": "Quants ocells hem vist en total?", "do": "sumar quantitat"},
+      {"q": "Quin és l'últim ocell que hem vist?", "do": "el registre amb la data més gran"}
+    ]
+  },
+  "fornades": {
+    "unit": "Cada registre és una fornada del forn amb una peça de ceràmica.",
+    "fields": {
+      "peca": "Nom de la peça que s'ha cuit.",
+      "temperatura": "Mesura de la fornada: graus a què es va coure; no se suma.",
+      "data": "Dia en què es va fer la fornada.",
+      "ceramista": "Persona que va fer la peça.",
+      "esmaltada": "Cert vol dir que la peça duia esmalt; fals, que no."
+    },
+    "when": "Per saber què s'ha cuit al forn, qui ho ha fet, a quina temperatura, quan i si duia esmalt.",
+    "asks": [
+      {"q": "Quantes fornades hem fet?", "do": "comptar registres"},
+      {"q": "Quantes peces no estaven esmaltades?", "do": "comptar registres amb esmaltada fals"},
+      {"q": "Quina fornada va ser la més calenta?", "do": "el registre amb temperatura més gran"}
+    ]
+  },
+  "classificacio": {
+    "unit": "Cada registre és un jugador de la lliga del club; punts i partides són els seus.",
+    "fields": {
+      "jugador": "Nom del jugador.",
+      "posicio": "Lloc a la taula: 1 és el primer.",
+      "punts": "Punts que ha sumat aquest jugador; se sumen pel total.",
+      "partides": "Partides que ha jugat aquest jugador; se sumen pel total."
+    },
+    "when": "Per saber qui va primer, qui guanya, com va la taula i quants punts té cadascú; no són les partides pendents.",
+    "asks": [
+      {"q": "Quants jugadors hi ha a la lliga?", "do": "comptar registres"},
+      {"q": "Quants punts sumen entre tots?", "do": "sumar punts"},
+      {"q": "Qui va primer?", "do": "el registre amb posicio 1"}
+    ]
+  },
+  "partides_proximes": {
+    "unit": "Cada registre és una partida pendent entre un jugador de blanques i un de negres.",
+    "fields": {
+      "data": "Dia en què s'ha de jugar la partida.",
+      "blanques": "Jugador que juga amb les peces blanques.",
+      "negres": "Jugador que juga amb les peces negres.",
+      "sala": "Sala del club on es juga."
+    },
+    "when": "Per saber qui juga contra qui, quan i a quina sala; calendari de partides pendents, no la taula de punts.",
+    "asks": [
+      {"q": "Quantes partides queden per jugar?", "do": "comptar registres"},
+      {"q": "Quantes partides hi ha a la sala gran?", "do": "comptar registres amb sala Sala gran"},
+      {"q": "Quina és la propera partida?", "do": "el registre amb la data més petita"}
+    ]
+  },
+  "sortides_bolets": {
+    "unit": "Cada registre és una sortida a collir bolets; quilos diu quant es va collir.",
+    "fields": {
+      "lloc": "Lloc on es va fer la sortida.",
+      "data": "Dia en què es va fer la sortida.",
+      "quilos": "Mesura d'una sortida: quilos de bolets collits; se sumen pel total.",
+      "bolets_trobats": "Llista dels bolets trobats; buida si no se'n va trobar cap."
+    },
+    "when": "Per saber on hem anat a buscar bolets, quan, quant hem collit i quines espècies hem trobat.",
+    "asks": [
+      {"q": "Quantes sortides hem fet?", "do": "comptar registres"},
+      {"q": "Quants quilos de bolets hem collit en total?", "do": "sumar quilos"},
+      {"q": "En quantes sortides hem trobat rovellons?", "do": "comptar registres amb Rovelló a bolets_trobats"}
+    ]
+  }
+}

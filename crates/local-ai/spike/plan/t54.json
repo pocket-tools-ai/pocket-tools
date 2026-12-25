@@ -1,0 +1,4023 @@
+{
+ "date": "2027-05-18",
+ "tools": [
+  {
+   "name": "Feines de fotografia",
+   "queries": [
+    {
+     "name": "encarrecs_foto",
+     "description": "Torna les feines de fotografia amb el client, el tipus de feina, la data, els euros que costa, les hores que dura, si és urgent i qui és el fotògraf.",
+     "records": [
+      {
+       "client": "Marta Puig",
+       "tipus": "casament",
+       "data": "2027-04-24",
+       "euros": 1200,
+       "hores": 9,
+       "urgent": false,
+       "fotograf": "Sílvia"
+      },
+      {
+       "client": "Joan Ferrer",
+       "tipus": "retrat",
+       "data": "2027-05-03",
+       "euros": 180,
+       "hores": 2,
+       "urgent": false,
+       "fotograf": "Pau"
+      },
+      {
+       "client": "Ajuntament de Vic",
+       "tipus": "esdeveniment",
+       "data": "2027-05-09",
+       "euros": 450,
+       "hores": 5,
+       "urgent": false,
+       "fotograf": "Sílvia"
+      },
+      {
+       "client": "Núria Vidal",
+       "tipus": "producte",
+       "data": "2027-05-12",
+       "euros": 320,
+       "hores": 4,
+       "urgent": true,
+       "fotograf": "Eulàlia"
+      },
+      {
+       "client": "Biel Soler",
+       "tipus": "retrat",
+       "data": "2027-05-17",
+       "euros": 150,
+       "hores": 1.5,
+       "urgent": true,
+       "fotograf": "Pau"
+      },
+      {
+       "client": "Cooperativa del Camp",
+       "tipus": "reportatge",
+       "data": "2027-05-18",
+       "euros": 600,
+       "hores": 6,
+       "urgent": false,
+       "fotograf": "Eulàlia"
+      },
+      {
+       "client": "Anna Roca",
+       "tipus": "família",
+       "data": "2027-05-20",
+       "euros": 220,
+       "hores": 2.5,
+       "urgent": false,
+       "fotograf": "Sílvia"
+      },
+      {
+       "client": "Escola Mestral",
+       "tipus": "orla",
+       "data": "2027-05-22",
+       "euros": 380,
+       "hores": 3,
+       "urgent": false,
+       "fotograf": "Pau"
+      },
+      {
+       "client": "Jordi Camps",
+       "tipus": "casament",
+       "data": "2027-06-05",
+       "euros": 1500,
+       "hores": 10,
+       "urgent": false,
+       "fotograf": "Sílvia"
+      },
+      {
+       "client": "Hotel Montseny",
+       "tipus": "producte",
+       "data": "2027-05-26",
+       "euros": 540,
+       "hores": 6,
+       "urgent": true,
+       "fotograf": "Eulàlia"
+      },
+      {
+       "client": "Laia Serra",
+       "tipus": "retrat",
+       "data": "2027-06-12",
+       "euros": 170,
+       "hores": 1,
+       "urgent": false,
+       "fotograf": "Pau"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Inventari d'equip",
+   "queries": [
+    {
+     "name": "equip_estudi",
+     "description": "Torna el material de l'estudi amb el nom, la categoria, el valor en euros, si ha tornat a l'estudi, qui el té ara i la data de l'última revisió.",
+     "records": [
+      {
+       "nom": "Canon R5",
+       "categoria": "càmera",
+       "valor": 3800,
+       "tornat": true,
+       "qui_ho_te": "estudi",
+       "revisio": "2027-05-17"
+      },
+      {
+       "nom": "Sony A7",
+       "categoria": "càmera",
+       "valor": 2100,
+       "tornat": false,
+       "qui_ho_te": "Pau",
+       "revisio": "2027-04-12"
+      },
+      {
+       "nom": "Objectiu 50mm",
+       "categoria": "òptica",
+       "valor": 450,
+       "tornat": true,
+       "qui_ho_te": "estudi",
+       "revisio": "2027-05-18"
+      },
+      {
+       "nom": "Objectiu 24-70",
+       "categoria": "òptica",
+       "valor": 1300,
+       "tornat": false,
+       "qui_ho_te": "Eulàlia",
+       "revisio": "2027-05-10"
+      },
+      {
+       "nom": "Flaix Godox",
+       "categoria": "llum",
+       "valor": 280,
+       "tornat": true,
+       "qui_ho_te": "estudi",
+       "revisio": "2027-04-28"
+      },
+      {
+       "nom": "Softbox gran",
+       "categoria": "llum",
+       "valor": 160,
+       "tornat": false,
+       "qui_ho_te": "Sílvia",
+       "revisio": "2027-05-04"
+      },
+      {
+       "nom": "Trípode Manfrotto",
+       "categoria": "suport",
+       "valor": 220,
+       "tornat": true,
+       "qui_ho_te": "estudi",
+       "revisio": "2027-05-13"
+      },
+      {
+       "nom": "Fons blanc",
+       "categoria": "suport",
+       "valor": 90,
+       "tornat": true,
+       "qui_ho_te": "estudi",
+       "revisio": "2027-04-20"
+      },
+      {
+       "nom": "Dron Mavic",
+       "categoria": "càmera",
+       "valor": 1100,
+       "tornat": false,
+       "qui_ho_te": "Pau",
+       "revisio": "2027-05-11"
+      },
+      {
+       "nom": "Reflector plegable",
+       "categoria": "llum",
+       "valor": 45,
+       "tornat": true,
+       "qui_ho_te": "estudi",
+       "revisio": "2027-05-16"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Comandes d'impressió",
+   "queries": [
+    {
+     "name": "comandes_impressio",
+     "description": "Torna les comandes d'impressió amb el client, el format, les unitats, el preu en euros, la data d'entrega i si ja s'ha recollit.",
+     "records": [
+      {
+       "client": "Marta Puig",
+       "format": "àlbum",
+       "unitats": 1,
+       "preu": 85,
+       "entrega": "2027-04-20",
+       "recollida": true
+      },
+      {
+       "client": "Escola Mestral",
+       "format": "pòster",
+       "unitats": 30,
+       "preu": 210,
+       "entrega": "2027-05-07",
+       "recollida": true
+      },
+      {
+       "client": "Anna Roca",
+       "format": "quadre",
+       "unitats": 2,
+       "preu": 96,
+       "entrega": "2027-05-12",
+       "recollida": true
+      },
+      {
+       "client": "Hotel Montseny",
+       "format": "pòster",
+       "unitats": 12,
+       "preu": 144,
+       "entrega": "2027-05-17",
+       "recollida": false
+      },
+      {
+       "client": "Joan Ferrer",
+       "format": "còpia",
+       "unitats": 20,
+       "preu": 40,
+       "entrega": "2027-05-18",
+       "recollida": false
+      },
+      {
+       "client": "Ajuntament de Vic",
+       "format": "cartell",
+       "unitats": 50,
+       "preu": 325,
+       "entrega": "2027-05-21",
+       "recollida": false
+      },
+      {
+       "client": "Núria Vidal",
+       "format": "quadre",
+       "unitats": 3,
+       "preu": 135,
+       "entrega": "2027-05-24",
+       "recollida": false
+      },
+      {
+       "client": "Biel Soler",
+       "format": "còpia",
+       "unitats": 15,
+       "preu": 30,
+       "entrega": "2027-05-14",
+       "recollida": true
+      },
+      {
+       "client": "Cooperativa del Camp",
+       "format": "cartell",
+       "unitats": 25,
+       "preu": 175,
+       "entrega": "2027-05-28",
+       "recollida": false
+      },
+      {
+       "client": "Laia Serra",
+       "format": "àlbum",
+       "unitats": 2,
+       "preu": 160,
+       "entrega": "2027-06-03",
+       "recollida": false
+      },
+      {
+       "client": "Jordi Camps",
+       "format": "àlbum",
+       "unitats": 3,
+       "preu": 255,
+       "entrega": "2027-06-10",
+       "recollida": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Reserves de l'estudi",
+   "queries": [
+    {
+     "name": "reserves_estudi",
+     "description": "Torna les reserves de l'estudi amb el dia, qui reserva, la sala, les hores, la fiança en euros i si la fiança ja s'ha tornat.",
+     "records": [
+      {
+       "dia": "2027-04-15",
+       "qui": "Marta Puig",
+       "sala": "gran",
+       "hores": 3,
+       "fianca": 60,
+       "devolta": true
+      },
+      {
+       "dia": "2027-05-05",
+       "qui": "Oriol Pujol",
+       "sala": "petita",
+       "hores": 2,
+       "fianca": 30,
+       "devolta": true
+      },
+      {
+       "dia": "2027-05-11",
+       "qui": "Núria Vidal",
+       "sala": "gran",
+       "hores": 4,
+       "fianca": 60,
+       "devolta": true
+      },
+      {
+       "dia": "2027-05-14",
+       "qui": "Pau Giralt",
+       "sala": "petita",
+       "hores": 2.5,
+       "fianca": 30,
+       "devolta": true
+      },
+      {
+       "dia": "2027-05-18",
+       "qui": "Eulàlia Ribas",
+       "sala": "gran",
+       "hores": 5,
+       "fianca": 60,
+       "devolta": false
+      },
+      {
+       "dia": "2027-05-19",
+       "qui": "Biel Soler",
+       "sala": "petita",
+       "hores": 1.5,
+       "fianca": 30,
+       "devolta": false
+      },
+      {
+       "dia": "2027-05-22",
+       "qui": "Sílvia Costa",
+       "sala": "gran",
+       "hores": 6,
+       "fianca": 80,
+       "devolta": false
+      },
+      {
+       "dia": "2027-05-25",
+       "qui": "Pau Giralt",
+       "sala": "gran",
+       "hores": 3,
+       "fianca": 60,
+       "devolta": false
+      },
+      {
+       "dia": "2027-06-02",
+       "qui": "Anna Roca",
+       "sala": "petita",
+       "hores": 2,
+       "fianca": 30,
+       "devolta": false
+      },
+      {
+       "dia": "2027-06-09",
+       "qui": "Jordi Camps",
+       "sala": "gran",
+       "hores": 4,
+       "fianca": 80,
+       "devolta": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Pagaments de clients",
+   "queries": [
+    {
+     "name": "pagaments_clients",
+     "description": "Torna els pagaments dels clients amb el client, el concepte, els euros, la data de venciment i si ja ha pagat.",
+     "records": [
+      {
+       "client": "Marta Puig",
+       "concepte": "casament",
+       "euros": 600,
+       "venciment": "2027-04-18",
+       "pagat": true
+      },
+      {
+       "client": "Jordi Camps",
+       "concepte": "senyal",
+       "euros": 750,
+       "venciment": "2027-05-20",
+       "pagat": false
+      },
+      {
+       "client": "Hotel Montseny",
+       "concepte": "producte",
+       "euros": 540,
+       "venciment": "2027-05-30",
+       "pagat": false
+      },
+      {
+       "client": "Ajuntament de Vic",
+       "concepte": "esdeveniment",
+       "euros": 450,
+       "venciment": "2027-05-10",
+       "pagat": true
+      },
+      {
+       "client": "Núria Vidal",
+       "concepte": "producte",
+       "euros": 320,
+       "venciment": "2027-05-14",
+       "pagat": true
+      },
+      {
+       "client": "Biel Soler",
+       "concepte": "retrat",
+       "euros": 150,
+       "venciment": "2027-05-17",
+       "pagat": false
+      },
+      {
+       "client": "Anna Roca",
+       "concepte": "família",
+       "euros": 220,
+       "venciment": "2027-05-25",
+       "pagat": false
+      },
+      {
+       "client": "Cooperativa del Camp",
+       "concepte": "reportatge",
+       "euros": 300,
+       "venciment": "2027-05-18",
+       "pagat": false
+      },
+      {
+       "client": "Escola Mestral",
+       "concepte": "orla",
+       "euros": 380,
+       "venciment": "2027-05-04",
+       "pagat": true
+      },
+      {
+       "client": "Joan Ferrer",
+       "concepte": "retrat",
+       "euros": 90,
+       "venciment": "2027-05-08",
+       "pagat": true
+      },
+      {
+       "client": "Laia Serra",
+       "concepte": "retrat",
+       "euros": 85,
+       "venciment": "2027-06-12",
+       "pagat": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Peces de l'exposició",
+   "queries": [
+    {
+     "name": "peces_exposicio",
+     "description": "Torna les peces de l'exposició amb el títol, l'autor, l'any de l'obra, el preu, si s'ha venut i la data en què es penja.",
+     "records": [
+      {
+       "titol": "Pluja a Olot",
+       "autor": "Sílvia Costa",
+       "any": 2019,
+       "preu": 350,
+       "venuda": true,
+       "penjada": "2027-04-12"
+      },
+      {
+       "titol": "El meu avi",
+       "autor": "Pau Giralt",
+       "any": 2021,
+       "preu": 280,
+       "venuda": false,
+       "penjada": "2027-04-20"
+      },
+      {
+       "titol": "Mar d'hivern",
+       "autor": "Eulàlia Ribas",
+       "any": 2024,
+       "preu": 420,
+       "venuda": true,
+       "penjada": "2027-05-03"
+      },
+      {
+       "titol": "Cims de Núria",
+       "autor": "Oriol Pujol",
+       "any": 2018,
+       "preu": 500,
+       "venuda": false,
+       "penjada": "2027-05-08"
+      },
+      {
+       "titol": "Taula parada",
+       "autor": "Sílvia Costa",
+       "any": 2025,
+       "preu": 300,
+       "venuda": false,
+       "penjada": "2027-05-12"
+      },
+      {
+       "titol": "Mercat de Vic",
+       "autor": "Pau Giralt",
+       "any": 2023,
+       "preu": 260,
+       "venuda": true,
+       "penjada": "2027-05-17"
+      },
+      {
+       "titol": "Hores baixes",
+       "autor": "Eulàlia Ribas",
+       "any": 2026,
+       "preu": 610,
+       "venuda": false,
+       "penjada": "2027-05-18"
+      },
+      {
+       "titol": "Nit al Ter",
+       "autor": "Oriol Pujol",
+       "any": 2020,
+       "preu": 450,
+       "venuda": false,
+       "penjada": "2027-05-24"
+      },
+      {
+       "titol": "Cara de pagès",
+       "autor": "Sílvia Costa",
+       "any": 2022,
+       "preu": 380,
+       "venuda": true,
+       "penjada": "2027-05-27"
+      },
+      {
+       "titol": "Dones del mercat",
+       "autor": "Pau Giralt",
+       "any": 2017,
+       "preu": 220,
+       "venuda": false,
+       "penjada": "2027-06-01"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "question": "Qui va fer la sessió del Biel?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "fotograf": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "fotograf"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "first(.encarrecs_foto[] | select(.client | ascii_downcase | contains(\"biel\"))) | {fotograf: .fotograf}"
+  },
+  {
+   "question": "Quant va costar el reportatge de la cooperativa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "first(.encarrecs_foto[] | select(.client | ascii_downcase | contains(\"cooperativa\"))) | {euros: .euros}"
+  },
+  {
+   "question": "Quan és la feina de l'escola?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "first(.encarrecs_foto[] | select(.client | ascii_downcase | contains(\"escola\"))) | {data: .data}"
+  },
+  {
+   "question": "Quants diners entraran per les feines de la Sílvia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{euros: (([.encarrecs_foto[] | select((.fotograf | ascii_downcase) == \"sílvia\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quantes feines porta la Sílvia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{total: ([.encarrecs_foto[] | select((.fotograf | ascii_downcase) == \"sílvia\")] | length)}"
+  },
+  {
+   "question": "Quantes hores hi ha dedicat l'Eulàlia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{hores: (([.encarrecs_foto[] | select((.fotograf | ascii_downcase) == \"eulàlia\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quant sumen els urgents?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{euros: (([.encarrecs_foto[] | select(.urgent) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quants n'hi ha d'urgents?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{total: ([.encarrecs_foto[] | select(.urgent)] | length)}"
+  },
+  {
+   "question": "Quantes feines no corren pressa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{total: ([.encarrecs_foto[] | select(.urgent | not)] | length)}"
+  },
+  {
+   "question": "Quant puja tot el que no són retrats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{euros: (([.encarrecs_foto[] | select((.tipus | ascii_downcase) != \"retrat\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quina és la feina que paga més i quant?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "client": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "client",
+     "euros"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": ".encarrecs_foto | max_by(.euros) | {client: .client, euros: .euros}"
+  },
+  {
+   "question": "Quina és la que paga menys i quant?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "client": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "client",
+     "euros"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": ".encarrecs_foto | min_by(.euros) | {client: .client, euros: .euros}"
+  },
+  {
+   "question": "Quina va ser l'última feina feta fins avui i de quin tipus era?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "client": {
+      "type": "string"
+     },
+     "tipus": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "client",
+     "tipus"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "[.encarrecs_foto[] | select(.data <= \"2027-05-18\")] | max_by(.data) | {client: .client, tipus: .tipus}"
+  },
+  {
+   "question": "Quina és la feina més llunyana al calendari i quan és?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "client": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "client",
+     "data"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": ".encarrecs_foto | max_by(.data) | {client: .client, data: .data}"
+  },
+  {
+   "question": "Quina sessió és la més curta i quantes hores dura?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "client": {
+      "type": "string"
+     },
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "client",
+     "hores"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": ".encarrecs_foto | min_by(.hores) | {client: .client, hores: .hores}"
+  },
+  {
+   "question": "Quantes feines tenim aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{total: ([.encarrecs_foto[] | select(.data >= \"2027-05-17\" and .data <= \"2027-05-23\")] | length)}"
+  },
+  {
+   "question": "Quants diners entraran la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{euros: (([.encarrecs_foto[] | select(.data >= \"2027-05-24\" and .data <= \"2027-05-30\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant vam facturar el mes passat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{euros: (([.encarrecs_foto[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quantes hores de feina tenim aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{hores: (([.encarrecs_foto[] | select(.data >= \"2027-05-01\" and .data <= \"2027-05-31\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Tenim res demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hi_ha": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "hi_ha"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{hi_ha: any(.encarrecs_foto[]; .data == \"2027-05-19\")}"
+  },
+  {
+   "question": "Quantes feines hem fet els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{total: ([.encarrecs_foto[] | select(.data >= \"2027-05-11\" and .data <= \"2027-05-18\")] | length)}"
+  },
+  {
+   "question": "Quantes feines hi ha i quants diners fan en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{total: (.encarrecs_foto | length), euros: (([.encarrecs_foto[] | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant val la feina del Jordi Camps i ja l'ha pagada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     },
+     "pagat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "euros",
+     "pagat"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto",
+    "pagaments_clients"
+   ],
+   "filter": "{euros: (first(.encarrecs_foto[] | select(.client | ascii_downcase | contains(\"jordi camps\"))) | .euros), pagat: (first(.pagaments_clients[] | select(.client | ascii_downcase | contains(\"jordi camps\"))) | .pagat)}"
+  },
+  {
+   "question": "Quin color de fons va demanar el Biel?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "color": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "color"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Què em queda per fer aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "clients": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "clients"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{clients: [.encarrecs_foto[] | select(.data >= \"2027-05-18\" and .data <= \"2027-05-23\") | .client]}"
+  },
+  {
+   "question": "Qui ens ha demanat un casament?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "clients": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "clients"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{clients: [.encarrecs_foto[] | select(.tipus | ascii_downcase | contains(\"casament\")) | .client]}"
+  },
+  {
+   "question": "Quants seguidors té l'estudi a Instagram?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "seguidors": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "seguidors"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quant cobrem de mitjana per un retrat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{euros: ([.encarrecs_foto[] | select((.tipus | ascii_downcase) == \"retrat\") | .euros] | add / length)}"
+  },
+  {
+   "question": "Quantes feines no les porta la Sílvia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{total: ([.encarrecs_foto[] | select((.fotograf | ascii_downcase) != \"sílvia\")] | length)}"
+  },
+  {
+   "question": "Quantes hores sumen els casaments?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto"
+   ],
+   "filter": "{hores: (([.encarrecs_foto[] | select((.tipus | ascii_downcase) == \"casament\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quant val el dron?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "first(.equip_estudi[] | select(.nom | ascii_downcase | contains(\"dron\"))) | {euros: .valor}"
+  },
+  {
+   "question": "Qui té ara el Sony?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "first(.equip_estudi[] | select(.nom | ascii_downcase | contains(\"sony\"))) | {qui: .qui_ho_te}"
+  },
+  {
+   "question": "Quan es va revisar el trípode?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "first(.equip_estudi[] | select(.nom | ascii_downcase | contains(\"trípode\"))) | {data: .revisio}"
+  },
+  {
+   "question": "Quant val tot plegat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{euros: (([.equip_estudi[] | select(true) | .valor] | add) // 0)}"
+  },
+  {
+   "question": "Quants trastos tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{total: (.equip_estudi | length)}"
+  },
+  {
+   "question": "Quants diners tenim en llums?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{euros: (([.equip_estudi[] | select((.categoria | ascii_downcase) == \"llum\") | .valor] | add) // 0)}"
+  },
+  {
+   "question": "Quants objectes de llum hi ha?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{total: ([.equip_estudi[] | select((.categoria | ascii_downcase) == \"llum\")] | length)}"
+  },
+  {
+   "question": "Què no ha tornat encara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{noms: [.equip_estudi[] | select(.tornat | not) | .nom]}"
+  },
+  {
+   "question": "Quants no han tornat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{total: ([.equip_estudi[] | select(.tornat | not)] | length)}"
+  },
+  {
+   "question": "Quant val el que encara no ha tornat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{euros: (([.equip_estudi[] | select(.tornat | not) | .valor] | add) // 0)}"
+  },
+  {
+   "question": "Què té fora algú que no sigui el Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{noms: [.equip_estudi[] | select((.tornat | not) and (.qui_ho_te | ascii_downcase) != \"pau\") | .nom]}"
+  },
+  {
+   "question": "Quines coses que no siguin càmeres valen més de 1000 euros?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{noms: [.equip_estudi[] | select((.categoria | ascii_downcase) != \"càmera\" and .valor > 1000) | .nom]}"
+  },
+  {
+   "question": "Quina peça val més i quant?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "nom",
+     "euros"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": ".equip_estudi | max_by(.valor) | {nom: .nom, euros: .valor}"
+  },
+  {
+   "question": "Quina és la més barata i quant val?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "nom",
+     "euros"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": ".equip_estudi | min_by(.valor) | {nom: .nom, euros: .valor}"
+  },
+  {
+   "question": "Quina cosa fa més temps que no es revisa i quan va ser?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     },
+     "revisio": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "nom",
+     "revisio"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": ".equip_estudi | min_by(.revisio) | {nom: .nom, revisio: .revisio}"
+  },
+  {
+   "question": "Què s'ha revisat més recentment?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "[.equip_estudi[] | select(.revisio <= \"2027-05-18\")] | max_by(.revisio) | {nom: .nom}"
+  },
+  {
+   "question": "Quantes coses s'han revisat aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{total: ([.equip_estudi[] | select(.revisio >= \"2027-05-17\" and .revisio <= \"2027-05-23\")] | length)}"
+  },
+  {
+   "question": "Quants diners en material es va revisar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{euros: (([.equip_estudi[] | select(.revisio >= \"2027-05-10\" and .revisio <= \"2027-05-16\") | .valor] | add) // 0)}"
+  },
+  {
+   "question": "Quantes coses s'han revisat aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{total: ([.equip_estudi[] | select(.revisio >= \"2027-05-01\" and .revisio <= \"2027-05-31\")] | length)}"
+  },
+  {
+   "question": "Quant val el material que es va revisar el mes passat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{euros: (([.equip_estudi[] | select(.revisio >= \"2027-04-01\" and .revisio <= \"2027-04-30\") | .valor] | add) // 0)}"
+  },
+  {
+   "question": "Quantes coses hem revisat els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{total: ([.equip_estudi[] | select(.revisio >= \"2027-05-11\" and .revisio <= \"2027-05-18\")] | length)}"
+  },
+  {
+   "question": "Què s'ha revisat avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{noms: [.equip_estudi[] | select(.revisio == \"2027-05-18\") | .nom]}"
+  },
+  {
+   "question": "Quantes coses hi ha i quantes han tornat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "tornats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "tornats"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{total: (.equip_estudi | length), tornats: ([.equip_estudi[] | select(.tornat)] | length)}"
+  },
+  {
+   "question": "Quina és la peça més cara i qui la té?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     },
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom",
+     "qui"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": ".equip_estudi | max_by(.valor) | {nom: .nom, qui: .qui_ho_te}"
+  },
+  {
+   "question": "Què té el Pau de material i quantes hores ha reservat l'estudi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "material": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "material",
+     "hores"
+    ]
+   },
+   "queries": [
+    "equip_estudi",
+    "reserves_estudi"
+   ],
+   "filter": "{material: [.equip_estudi[] | select((.qui_ho_te | ascii_downcase) == \"pau\") | .nom], hores: (([.reserves_estudi[] | select(.qui | ascii_downcase | contains(\"pau\")) | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quin és el número de sèrie de la Canon?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "serie": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "serie"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quant val de mitjana una òptica?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{euros: ([.equip_estudi[] | select((.categoria | ascii_downcase) == \"òptica\") | .valor] | add / length)}"
+  },
+  {
+   "question": "Quantes coses no són càmeres?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{total: ([.equip_estudi[] | select((.categoria | ascii_downcase) != \"càmera\")] | length)}"
+  },
+  {
+   "question": "Quants diners hi ha en material que ja és a l'estudi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "equip_estudi"
+   ],
+   "filter": "{euros: (([.equip_estudi[] | select(.tornat) | .valor] | add) // 0)}"
+  },
+  {
+   "question": "Quant costa assegurar el dron?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quan estarà llesta la comanda del Joan?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "entrega": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "entrega"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "first(.comandes_impressio[] | select(.client | ascii_downcase | contains(\"joan\"))) | {entrega: .entrega}"
+  },
+  {
+   "question": "Quant costa el que va demanar l'Anna?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "first(.comandes_impressio[] | select(.client | ascii_downcase | contains(\"anna\"))) | {euros: .preu}"
+  },
+  {
+   "question": "Quin format ha triat el Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "format": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "format"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "first(.comandes_impressio[] | select(.client | ascii_downcase | contains(\"jordi\"))) | {format: .format}"
+  },
+  {
+   "question": "Quant val tot el que encara no han vingut a buscar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{euros: (([.comandes_impressio[] | select(.recollida | not) | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quantes comandes encara no han passat a recollir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{total: ([.comandes_impressio[] | select(.recollida | not)] | length)}"
+  },
+  {
+   "question": "Quants exemplars sumen totes les comandes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "unitats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "unitats"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{unitats: (([.comandes_impressio[] | select(true) | .unitats] | add) // 0)}"
+  },
+  {
+   "question": "Quantes comandes tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{total: (.comandes_impressio | length)}"
+  },
+  {
+   "question": "Quants pòsters hem d'imprimir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "unitats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "unitats"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{unitats: (([.comandes_impressio[] | select((.format | ascii_downcase) == \"pòster\") | .unitats] | add) // 0)}"
+  },
+  {
+   "question": "Quantes comandes són de pòsters?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{total: ([.comandes_impressio[] | select((.format | ascii_downcase) == \"pòster\")] | length)}"
+  },
+  {
+   "question": "Quant sumen les comandes que no són àlbums?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{euros: (([.comandes_impressio[] | select((.format | ascii_downcase) != \"àlbum\") | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Qui ja ha recollit la seva comanda?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "clients": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "clients"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{clients: [.comandes_impressio[] | select(.recollida) | .client]}"
+  },
+  {
+   "question": "Quantes comandes ja s'han recollit?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{total: ([.comandes_impressio[] | select(.recollida)] | length)}"
+  },
+  {
+   "question": "Quina és la comanda més grossa i de quants exemplars?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "client": {
+      "type": "string"
+     },
+     "unitats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "client",
+     "unitats"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": ".comandes_impressio | max_by(.unitats) | {client: .client, unitats: .unitats}"
+  },
+  {
+   "question": "Quina és la comanda més barata i quant val?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "client": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "client",
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": ".comandes_impressio | min_by(.preu) | {client: .client, euros: .preu}"
+  },
+  {
+   "question": "Quina és la comanda més antiga que encara no han recollit i quan s'havia d'entregar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "client": {
+      "type": "string"
+     },
+     "entrega": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "client",
+     "entrega"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "[.comandes_impressio[] | select(.recollida | not)] | min_by(.entrega) | {client: .client, entrega: .entrega}"
+  },
+  {
+   "question": "Què és el següent que toca entregar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "client": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "client"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "[.comandes_impressio[] | select(.entrega >= \"2027-05-18\")] | min_by(.entrega) | {client: .client}"
+  },
+  {
+   "question": "Quina és l'última comanda de la cua i quant costa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "client": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "client",
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": ".comandes_impressio | max_by(.entrega) | {client: .client, euros: .preu}"
+  },
+  {
+   "question": "Quantes comandes s'entreguen aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{total: ([.comandes_impressio[] | select(.entrega >= \"2027-05-17\" and .entrega <= \"2027-05-23\")] | length)}"
+  },
+  {
+   "question": "Quants diners sumen les comandes de la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{euros: (([.comandes_impressio[] | select(.entrega >= \"2027-05-24\" and .entrega <= \"2027-05-30\") | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quants exemplars s'han d'imprimir aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "unitats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "unitats"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{unitats: (([.comandes_impressio[] | select(.entrega >= \"2027-05-01\" and .entrega <= \"2027-05-31\") | .unitats] | add) // 0)}"
+  },
+  {
+   "question": "Quantes comandes es van entregar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{total: ([.comandes_impressio[] | select(.entrega >= \"2027-05-10\" and .entrega <= \"2027-05-16\")] | length)}"
+  },
+  {
+   "question": "Qui va tenir una comanda el mes passat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "clients": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "clients"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{clients: [.comandes_impressio[] | select(.entrega >= \"2027-04-01\" and .entrega <= \"2027-04-30\") | .client]}"
+  },
+  {
+   "question": "Quant van sumar les comandes dels últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{euros: (([.comandes_impressio[] | select(.entrega >= \"2027-05-11\" and .entrega <= \"2027-05-18\") | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Què s'entrega avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "clients": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "clients"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{clients: [.comandes_impressio[] | select(.entrega == \"2027-05-18\") | .client]}"
+  },
+  {
+   "question": "Quantes comandes tenim i quant sumen plegades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{total: (.comandes_impressio | length), euros: (([.comandes_impressio[] | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quant costa de mitjana una comanda?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{euros: ([.comandes_impressio[] | .preu] | add / length)}"
+  },
+  {
+   "question": "Quant val la comanda de l'hotel i ja ens ha pagat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     },
+     "pagat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "euros",
+     "pagat"
+    ]
+   },
+   "queries": [
+    "comandes_impressio",
+    "pagaments_clients"
+   ],
+   "filter": "{euros: (first(.comandes_impressio[] | select(.client | ascii_downcase | contains(\"hotel\"))) | .preu), pagat: (first(.pagaments_clients[] | select(.client | ascii_downcase | contains(\"hotel\"))) | .pagat)}"
+  },
+  {
+   "question": "Quants exemplars queden per recollir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "unitats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "unitats"
+    ]
+   },
+   "queries": [
+    "comandes_impressio"
+   ],
+   "filter": "{unitats: (([.comandes_impressio[] | select(.recollida | not) | .unitats] | add) // 0)}"
+  },
+  {
+   "question": "Quin paper fem servir per als pòsters?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "paper": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "paper"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quant tarda l'impressora a fer un pòster?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quina sala té reservada el Biel?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sala": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sala"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "first(.reserves_estudi[] | select(.qui | ascii_downcase | contains(\"biel\"))) | {sala: .sala}"
+  },
+  {
+   "question": "Quantes hores té reservades l'Eulàlia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "first(.reserves_estudi[] | select(.qui | ascii_downcase | contains(\"eulàlia\"))) | {hores: .hores}"
+  },
+  {
+   "question": "Quan ve la Sílvia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "first(.reserves_estudi[] | select(.qui | ascii_downcase | contains(\"sílvia\"))) | {dia: .dia}"
+  },
+  {
+   "question": "Quanta fiança tenim en joc?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{euros: (([.reserves_estudi[] | select(.devolta | not) | .fianca] | add) // 0)}"
+  },
+  {
+   "question": "Quantes fiances falten per tornar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{total: ([.reserves_estudi[] | select(.devolta | not)] | length)}"
+  },
+  {
+   "question": "Quantes hores d'estudi s'han llogat en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{hores: (([.reserves_estudi[] | select(true) | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quantes reserves hi ha?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{total: (.reserves_estudi | length)}"
+  },
+  {
+   "question": "Quanta fiança hem cobrat per la sala gran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{euros: (([.reserves_estudi[] | select((.sala | ascii_downcase) == \"gran\") | .fianca] | add) // 0)}"
+  },
+  {
+   "question": "Quantes reserves són de la sala petita?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{total: ([.reserves_estudi[] | select((.sala | ascii_downcase) == \"petita\")] | length)}"
+  },
+  {
+   "question": "Quantes hores han reservat els que no són el Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{hores: (([.reserves_estudi[] | select(.qui | ascii_downcase | contains(\"pau\") | not) | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Qui encara no ha rebut la fiança?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{noms: [.reserves_estudi[] | select(.devolta | not) | .qui]}"
+  },
+  {
+   "question": "Quines reserves de la sala gran encara no han passat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{noms: [.reserves_estudi[] | select((.sala | ascii_downcase) == \"gran\" and .dia >= \"2027-05-18\") | .qui]}"
+  },
+  {
+   "question": "Quina és la reserva més llarga i de qui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "qui",
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": ".reserves_estudi | max_by(.hores) | {qui: .qui, hores: .hores}"
+  },
+  {
+   "question": "Quina és la reserva més curta i de qui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "qui",
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": ".reserves_estudi | min_by(.hores) | {qui: .qui, hores: .hores}"
+  },
+  {
+   "question": "Qui és el següent a venir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "[.reserves_estudi[] | select(.dia >= \"2027-05-18\")] | min_by(.dia) | {qui: .qui}"
+  },
+  {
+   "question": "Quina és la reserva més llunyana i quan és?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "qui",
+     "dia"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": ".reserves_estudi | max_by(.dia) | {qui: .qui, dia: .dia}"
+  },
+  {
+   "question": "Quina és la reserva més antiga i quan va ser?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "qui",
+     "dia"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": ".reserves_estudi | min_by(.dia) | {qui: .qui, dia: .dia}"
+  },
+  {
+   "question": "Quantes hores d'estudi hi ha aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{hores: (([.reserves_estudi[] | select(.dia >= \"2027-05-17\" and .dia <= \"2027-05-23\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quanta fiança entrarà la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{euros: (([.reserves_estudi[] | select(.dia >= \"2027-05-24\" and .dia <= \"2027-05-30\") | .fianca] | add) // 0)}"
+  },
+  {
+   "question": "Quantes hores es van llogar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{hores: (([.reserves_estudi[] | select(.dia >= \"2027-05-10\" and .dia <= \"2027-05-16\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quantes hores hem llogat aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{hores: (([.reserves_estudi[] | select(.dia >= \"2027-05-01\" and .dia <= \"2027-05-31\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quanta fiança vam cobrar el mes passat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{euros: (([.reserves_estudi[] | select(.dia >= \"2027-04-01\" and .dia <= \"2027-04-30\") | .fianca] | add) // 0)}"
+  },
+  {
+   "question": "Qui ve demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{noms: [.reserves_estudi[] | select(.dia == \"2027-05-19\") | .qui]}"
+  },
+  {
+   "question": "Quantes reserves hi ha hagut els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{total: ([.reserves_estudi[] | select(.dia >= \"2027-05-11\" and .dia <= \"2027-05-18\")] | length)}"
+  },
+  {
+   "question": "Quantes reserves hi ha i quantes hores fan?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{total: (.reserves_estudi | length), hores: (([.reserves_estudi[] | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quanta fiança falta tornar i de quantes reserves és?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     },
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "euros",
+     "total"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{euros: (([.reserves_estudi[] | select(.devolta | not) | .fianca] | add) // 0), total: ([.reserves_estudi[] | select(.devolta | not)] | length)}"
+  },
+  {
+   "question": "Quantes hores dura de mitjana una reserva?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{hores: ([.reserves_estudi[] | .hores] | add / length)}"
+  },
+  {
+   "question": "Quina és la contrasenya de la porta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "contrasenya": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "contrasenya"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quanta fiança sumen les reserves que no són de la sala gran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "reserves_estudi"
+   ],
+   "filter": "{euros: (([.reserves_estudi[] | select((.sala | ascii_downcase) != \"gran\") | .fianca] | add) // 0)}"
+  },
+  {
+   "question": "Quant costa llogar l'estudi per hora?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quant ha de pagar l'Anna?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "first(.pagaments_clients[] | select(.client | ascii_downcase | contains(\"anna\"))) | {euros: .euros}"
+  },
+  {
+   "question": "Quan venç el pagament de la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "venciment": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "venciment"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "first(.pagaments_clients[] | select(.client | ascii_downcase | contains(\"laia\"))) | {venciment: .venciment}"
+  },
+  {
+   "question": "Per què paga el Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "concepte": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "concepte"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "first(.pagaments_clients[] | select(.client | ascii_downcase | contains(\"jordi\"))) | {concepte: .concepte}"
+  },
+  {
+   "question": "Quants diners entraran encara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{euros: (([.pagaments_clients[] | select(.pagat | not) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quants clients no han pagat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{total: ([.pagaments_clients[] | select(.pagat | not)] | length)}"
+  },
+  {
+   "question": "Quant hem cobrat ja?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{euros: (([.pagaments_clients[] | select(.pagat) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant puja tot plegat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{euros: (([.pagaments_clients[] | select(true) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quants han pagat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{total: ([.pagaments_clients[] | select(.pagat)] | length)}"
+  },
+  {
+   "question": "Qui s'ha endarrerit?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{noms: [.pagaments_clients[] | select((.pagat | not) and .venciment < \"2027-05-18\") | .client]}"
+  },
+  {
+   "question": "Quant ens deuen dels que ja han passat de data?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{euros: (([.pagaments_clients[] | select((.pagat | not) and .venciment < \"2027-05-18\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant sumen els pagaments que no són retrats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{euros: (([.pagaments_clients[] | select((.concepte | ascii_downcase) != \"retrat\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quins clients no han pagat i no són de retrat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{noms: [.pagaments_clients[] | select((.pagat | not) and (.concepte | ascii_downcase) != \"retrat\") | .client]}"
+  },
+  {
+   "question": "Quin és el pagament més gros i de qui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "client": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "client",
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": ".pagaments_clients | max_by(.euros) | {client: .client, euros: .euros}"
+  },
+  {
+   "question": "Quin és el més petit i de qui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "client": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "client",
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": ".pagaments_clients | min_by(.euros) | {client: .client, euros: .euros}"
+  },
+  {
+   "question": "Quin pagament venç més tard i quan?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "client": {
+      "type": "string"
+     },
+     "venciment": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "client",
+     "venciment"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": ".pagaments_clients | max_by(.venciment) | {client: .client, venciment: .venciment}"
+  },
+  {
+   "question": "Quin va vèncer primer i quan?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "client": {
+      "type": "string"
+     },
+     "venciment": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "client",
+     "venciment"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": ".pagaments_clients | min_by(.venciment) | {client: .client, venciment: .venciment}"
+  },
+  {
+   "question": "Quants diners vencen aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{euros: (([.pagaments_clients[] | select(.venciment >= \"2027-05-17\" and .venciment <= \"2027-05-23\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quants pagaments vencen la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{total: ([.pagaments_clients[] | select(.venciment >= \"2027-05-24\" and .venciment <= \"2027-05-30\")] | length)}"
+  },
+  {
+   "question": "Quant vencia la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{euros: (([.pagaments_clients[] | select(.venciment >= \"2027-05-10\" and .venciment <= \"2027-05-16\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant ens falta cobrar aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{euros: (([.pagaments_clients[] | select(.venciment >= \"2027-05-01\" and .venciment <= \"2027-05-31\" and (.pagat | not)) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quants pagaments vencien el mes passat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{total: ([.pagaments_clients[] | select(.venciment >= \"2027-04-01\" and .venciment <= \"2027-04-30\")] | length)}"
+  },
+  {
+   "question": "Quants pagaments han vençut els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{total: ([.pagaments_clients[] | select(.venciment >= \"2027-05-11\" and .venciment <= \"2027-05-18\")] | length)}"
+  },
+  {
+   "question": "Qui ha de pagar avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{noms: [.pagaments_clients[] | select(.venciment == \"2027-05-18\") | .client]}"
+  },
+  {
+   "question": "Quants n'hi ha d'impagats i quant sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{total: ([.pagaments_clients[] | select(.pagat | not)] | length), euros: (([.pagaments_clients[] | select(.pagat | not) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant hem cobrat i quant falta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cobrat": {
+      "type": "number"
+     },
+     "pendent": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "cobrat",
+     "pendent"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{cobrat: (([.pagaments_clients[] | select(.pagat) | .euros] | add) // 0), pendent: (([.pagaments_clients[] | select(.pagat | not) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Què va demanar la Marta i ja ho ha pagat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tipus": {
+      "type": "string"
+     },
+     "pagat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "tipus",
+     "pagat"
+    ]
+   },
+   "queries": [
+    "encarrecs_foto",
+    "pagaments_clients"
+   ],
+   "filter": "{tipus: (first(.encarrecs_foto[] | select(.client | ascii_downcase | contains(\"marta\"))) | .tipus), pagat: (first(.pagaments_clients[] | select(.client | ascii_downcase | contains(\"marta\"))) | .pagat)}"
+  },
+  {
+   "question": "Quant paga de mitjana cada client?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{euros: ([.pagaments_clients[] | .euros] | add / length)}"
+  },
+  {
+   "question": "Quin banc fa servir el Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "banc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "banc"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quants clients han pagat que no siguin retrats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pagaments_clients"
+   ],
+   "filter": "{total: ([.pagaments_clients[] | select(.pagat and (.concepte | ascii_downcase) != \"retrat\")] | length)}"
+  },
+  {
+   "question": "Quin percentatge d'IVA hi ha a les factures?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "iva": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "iva"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quant val el Mar d'hivern?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "first(.peces_exposicio[] | select(.titol | ascii_downcase | contains(\"mar d'hivern\"))) | {euros: .preu}"
+  },
+  {
+   "question": "Qui ha fet Cims de Núria?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "autor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "autor"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "first(.peces_exposicio[] | select(.titol | ascii_downcase | contains(\"cims de núria\"))) | {autor: .autor}"
+  },
+  {
+   "question": "De quin any és la peça del mercat de Vic?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "any": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "any"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "first(.peces_exposicio[] | select(.titol | ascii_downcase | contains(\"mercat de vic\"))) | {any: .any}"
+  },
+  {
+   "question": "Quants diners hem tret de les vendes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{euros: (([.peces_exposicio[] | select(.venuda) | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quantes peces s'han venut?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{total: ([.peces_exposicio[] | select(.venuda)] | length)}"
+  },
+  {
+   "question": "Quantes peces queden per vendre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{total: ([.peces_exposicio[] | select(.venuda | not)] | length)}"
+  },
+  {
+   "question": "Quant valen les que encara no s'han venut?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{euros: (([.peces_exposicio[] | select(.venuda | not) | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quant val tot el que penja?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{euros: (([.peces_exposicio[] | select(true) | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quant sumen les peces de la Sílvia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{euros: (([.peces_exposicio[] | select(.autor | ascii_downcase | contains(\"sílvia\")) | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quantes peces té la Sílvia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{total: ([.peces_exposicio[] | select(.autor | ascii_downcase | contains(\"sílvia\"))] | length)}"
+  },
+  {
+   "question": "Quantes peces no són del Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{total: ([.peces_exposicio[] | select(.autor | ascii_downcase | contains(\"pau\") | not)] | length)}"
+  },
+  {
+   "question": "Quines no s'han venut i no són de la Sílvia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{titols: [.peces_exposicio[] | select((.venuda | not) and (.autor | ascii_downcase | contains(\"sílvia\") | not)) | .titol]}"
+  },
+  {
+   "question": "Quina és la que val més i de quin any és?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "any": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "any"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": ".peces_exposicio | max_by(.preu) | {titol: .titol, any: .any}"
+  },
+  {
+   "question": "Quina és la més barata i quant val?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "preu": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "titol",
+     "preu"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": ".peces_exposicio | min_by(.preu) | {titol: .titol, preu: .preu}"
+  },
+  {
+   "question": "Quina és la peça més antiga i de qui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "autor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol",
+     "autor"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": ".peces_exposicio | min_by(.any) | {titol: .titol, autor: .autor}"
+  },
+  {
+   "question": "Quina és la peça més nova?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": ".peces_exposicio | max_by(.any) | {titol: .titol}"
+  },
+  {
+   "question": "Quina es va penjar l'última fins avui i quan?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "penjada": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "titol",
+     "penjada"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "[.peces_exposicio[] | select(.penjada <= \"2027-05-18\")] | max_by(.penjada) | {titol: .titol, penjada: .penjada}"
+  },
+  {
+   "question": "Quina és l'última que s'ha de penjar i quan?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "penjada": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "titol",
+     "penjada"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": ".peces_exposicio | max_by(.penjada) | {titol: .titol, penjada: .penjada}"
+  },
+  {
+   "question": "Quant valen les peces que es pengen aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{euros: (([.peces_exposicio[] | select(.penjada >= \"2027-05-17\" and .penjada <= \"2027-05-23\") | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quantes peces entren la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{total: ([.peces_exposicio[] | select(.penjada >= \"2027-05-24\" and .penjada <= \"2027-05-30\")] | length)}"
+  },
+  {
+   "question": "Quant sumen les que es van penjar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{euros: (([.peces_exposicio[] | select(.penjada >= \"2027-05-10\" and .penjada <= \"2027-05-16\") | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quant valen les que es pengen aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{euros: (([.peces_exposicio[] | select(.penjada >= \"2027-05-01\" and .penjada <= \"2027-05-31\") | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quantes peces es van penjar el mes passat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{total: ([.peces_exposicio[] | select(.penjada >= \"2027-04-01\" and .penjada <= \"2027-04-30\")] | length)}"
+  },
+  {
+   "question": "Quantes peces s'han penjat els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{total: ([.peces_exposicio[] | select(.penjada >= \"2027-05-11\" and .penjada <= \"2027-05-18\")] | length)}"
+  },
+  {
+   "question": "Què es penja avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{titols: [.peces_exposicio[] | select(.penjada == \"2027-05-18\") | .titol]}"
+  },
+  {
+   "question": "Quantes peces hi ha i quant valen totes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{total: (.peces_exposicio | length), euros: (([.peces_exposicio[] | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quan ve la Sílvia a l'estudi i quantes peces té penjades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "peces": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "dia",
+     "peces"
+    ]
+   },
+   "queries": [
+    "reserves_estudi",
+    "peces_exposicio"
+   ],
+   "filter": "{dia: (first(.reserves_estudi[] | select(.qui | ascii_downcase | contains(\"sílvia\"))) | .dia), peces: ([.peces_exposicio[] | select(.autor | ascii_downcase | contains(\"sílvia\"))] | length)}"
+  },
+  {
+   "question": "Quant val de mitjana una peça?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "peces_exposicio"
+   ],
+   "filter": "{euros: ([.peces_exposicio[] | .preu] | add / length)}"
+  },
+  {
+   "question": "Quanta gent ha vingut a veure l'exposició?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visitants": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "visitants"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quin horari té l'exposició?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "horari": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "horari"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  }
+ ]
+}

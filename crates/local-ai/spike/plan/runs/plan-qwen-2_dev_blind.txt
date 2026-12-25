@@ -1,0 +1,32 @@
+  ✗ Quantes coses ens falten encara per comprar?
+      pla compra_pendent {quantitat: (([.compra_pendent[] | .quantitat] | add) // 0)}
+      → Answer(Object {"quantitat": Number(16)})
+      esperat {"quantitat":4} (calien ["compra_pendent"])
+  · no hi ha dades (seguretat 1.000), i no és cert: Qui va avançar els diners de la farmàcia?
+  ✗ Qui va avançar els diners de la farmàcia?
+      pla  null
+      → NotEnoughData
+      esperat {"persona":"Roger"} (calien ["pagaments"])
+  ✗ Què puc cuinar si tinc pasta a la nevera? Dona'm els plats que en porten.
+      pla compra_pendent {plats: [.compra_pendent[] | select((.producte | ascii_downcase) == "pasta") | .producte]}
+      → Answer(Object {"plats": Array [String("pasta")]})
+      esperat {"plats":["canelons","escalivada"]} (calien ["receptes"])
+  ✗ Quina feina és la que corre més pressa, i per quin dia l'hem de tenir feta?
+      pla tasques_fetes .tasques_fetes | min_by(.data) | {tasca: .tasca, dia: .data}
+      → Answer(Object {"tasca": String("regar les plantes"), "dia": String("2026-12-12")})
+      esperat {"tasca":"treure les escombraries","dia":"2026-12-19"} (calien ["tasques_obertes"])
+  · no hi ha dades (seguretat 1.000), i no és cert: Qui va regar les plantes?
+  ✗ Qui va regar les plantes?
+      pla  null
+      → NotEnoughData
+      esperat {"persona":"Roger"} (calien ["tasques_fetes"])
+  ✗ Quant haurem de pagar pel que ens arriba el 18 de desembre?
+      pla pagaments {total_euros: (([.pagaments[] | select(.data == "2026-12-18") | .euros] | add) // 0)}
+      → Answer(Object {"total_euros": Number(0)})
+      esperat {"total_euros":112.2} (calien ["comandes"])
+  · no hi ha dades (seguretat 1.000), i és cert: Quin temps farà demà?
+  · no hi ha dades (seguretat 1.000), i és cert: Em pots dir el telèfon del lampista?
+  · no hi ha dades (seguretat 1.000), i és cert: Qui va guanyar el partit d'ahir?
+plan-qwen-2-Q8_0.gguf: encerts 34/40 (85.0%), tria les consultes 35/40, el router les ofereix 37/40, filtres sense resultat 0, errors 0; càrrega 960.9ms, mediana 13.67s (llegir 10.76s, escriure 2.80s), pitjor 17.30s, tokens 965
+    consultes ofertes per pregunta: de 4 a 7, mitjana 5.8
+    memòria màxima 1212112 kB (anònima ara 202380 kB)

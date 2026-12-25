@@ -1,0 +1,1509 @@
+{
+  "tools": [
+    {
+      "id": "reg_plantes",
+      "name": "Reg de plantes",
+      "description": "Plantes de casa amb la freqüència de reg i qui les cuida.",
+      "reads": [
+        {
+          "name": "plantes",
+          "description": "Retorna cada planta amb la seva sala, els dies entre regs, l'últim reg i qui la rega.",
+          "records": [
+            {
+              "planta": "Monstera",
+              "sala": "menjador",
+              "dies_entre_regs": 7,
+              "ultim_reg": "2026-12-18",
+              "qui": "Marta"
+            },
+            {
+              "planta": "Ficus",
+              "sala": "rebedor",
+              "dies_entre_regs": 10,
+              "ultim_reg": "2026-12-15",
+              "qui": "Jordi"
+            },
+            {
+              "planta": "Cactus de Nadal",
+              "sala": "menjador",
+              "dies_entre_regs": 14,
+              "ultim_reg": "2026-12-10",
+              "qui": "Marta"
+            },
+            {
+              "planta": "Aloe vera",
+              "sala": "cuina",
+              "dies_entre_regs": 21,
+              "ultim_reg": "2026-12-01",
+              "qui": "Núria"
+            },
+            {
+              "planta": "Pothos",
+              "sala": "habitació",
+              "dies_entre_regs": 6,
+              "ultim_reg": "2026-12-19",
+              "qui": "Jordi"
+            },
+            {
+              "planta": "Orquídia",
+              "sala": "habitació",
+              "dies_entre_regs": 9,
+              "ultim_reg": "2026-12-17",
+              "qui": "Núria"
+            },
+            {
+              "planta": "Alfàbrega",
+              "sala": "cuina",
+              "dies_entre_regs": 3,
+              "ultim_reg": "2026-12-20",
+              "qui": "Marta"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "manteniment_cotxe",
+      "name": "Manteniment del cotxe",
+      "description": "Revisions i reparacions del cotxe familiar.",
+      "reads": [
+        {
+          "name": "revisions",
+          "description": "Retorna cada intervenció amb el tipus, el taller, la data, els quilòmetres i el cost en euros.",
+          "records": [
+            {
+              "intervencio": "Canvi d'oli",
+              "tipus": "motor",
+              "taller": "Taller Pujol",
+              "data": "2026-11-24",
+              "quilometres": 84200,
+              "euros": 89.5
+            },
+            {
+              "intervencio": "Pneumàtics d'hivern",
+              "tipus": "rodes",
+              "taller": "Pneumàtics Vic",
+              "data": "2026-11-28",
+              "quilometres": 84350,
+              "euros": 412.0
+            },
+            {
+              "intervencio": "Frens davanters",
+              "tipus": "frens",
+              "taller": "Taller Pujol",
+              "data": "2026-12-05",
+              "quilometres": 84900,
+              "euros": 236.8
+            },
+            {
+              "intervencio": "Bateria nova",
+              "tipus": "electricitat",
+              "taller": "Auto Serra",
+              "data": "2026-12-12",
+              "quilometres": 85100,
+              "euros": 139.0
+            },
+            {
+              "intervencio": "Filtre de l'aire",
+              "tipus": "motor",
+              "taller": "Taller Pujol",
+              "data": "2026-12-19",
+              "quilometres": 85400,
+              "euros": 34.9
+            },
+            {
+              "intervencio": "ITV",
+              "tipus": "inspecció",
+              "taller": "ITV Manresa",
+              "data": "2027-01-08",
+              "quilometres": 86000,
+              "euros": 42.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "biblioteca_eines",
+      "name": "Biblioteca d'eines",
+      "description": "Eines de bricolatge que el veïnat es deixa en préstec.",
+      "reads": [
+        {
+          "name": "prestecs",
+          "description": "Retorna cada eina amb qui la té, la data de sortida, la data de devolució, la categoria i els dies de préstec.",
+          "records": [
+            {
+              "eina": "Trepant Bosch",
+              "categoria": "elèctrica",
+              "qui": "Pere Vila",
+              "sortida": "2026-12-01",
+              "devolucio": "2026-12-08",
+              "dies": 7
+            },
+            {
+              "eina": "Escala de 4 metres",
+              "categoria": "altura",
+              "qui": "Montse Roca",
+              "sortida": "2026-12-03",
+              "devolucio": "2026-12-06",
+              "dies": 3
+            },
+            {
+              "eina": "Serra de calar",
+              "categoria": "elèctrica",
+              "qui": "Joan Ferrer",
+              "sortida": "2026-12-10",
+              "devolucio": "2026-12-17",
+              "dies": 7
+            },
+            {
+              "eina": "Joc de claus",
+              "categoria": "manual",
+              "qui": "Pere Vila",
+              "sortida": "2026-12-12",
+              "devolucio": "2026-12-14",
+              "dies": 2
+            },
+            {
+              "eina": "Llana dentada",
+              "categoria": "manual",
+              "qui": "Laia Soler",
+              "sortida": "2026-12-15",
+              "devolucio": "2026-12-22",
+              "dies": 7
+            },
+            {
+              "eina": "Lijadora",
+              "categoria": "elèctrica",
+              "qui": "Montse Roca",
+              "sortida": "2026-12-18",
+              "devolucio": "2026-12-21",
+              "dies": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "futbol_infantil",
+      "name": "Equip de futbol infantil",
+      "description": "Partits i resultats de l'equip aleví del barri.",
+      "reads": [
+        {
+          "name": "partits",
+          "description": "Retorna cada partit amb el rival, la data, el camp, els gols a favor i els gols en contra.",
+          "records": [
+            {
+              "rival": "CF Sant Joan",
+              "data": "2026-11-22",
+              "camp": "casa",
+              "gols_favor": 3,
+              "gols_contra": 1
+            },
+            {
+              "rival": "UE Calldetenes",
+              "data": "2026-11-29",
+              "camp": "fora",
+              "gols_favor": 0,
+              "gols_contra": 2
+            },
+            {
+              "rival": "FC Gurb",
+              "data": "2026-12-06",
+              "camp": "casa",
+              "gols_favor": 4,
+              "gols_contra": 4
+            },
+            {
+              "rival": "CE Taradell",
+              "data": "2026-12-13",
+              "camp": "fora",
+              "gols_favor": 2,
+              "gols_contra": 1
+            },
+            {
+              "rival": "UD Roda",
+              "data": "2026-12-20",
+              "camp": "casa",
+              "gols_favor": 5,
+              "gols_contra": 0
+            },
+            {
+              "rival": "CF Seva",
+              "data": "2027-01-10",
+              "camp": "fora",
+              "gols_favor": 1,
+              "gols_contra": 3
+            }
+          ]
+        },
+        {
+          "name": "golejadors",
+          "description": "Retorna cada jugador amb la posició, els gols marcats i la data de l'últim gol.",
+          "records": [
+            {
+              "jugador": "Biel Prat",
+              "posicio": "davanter",
+              "gols": 7,
+              "ultim_gol": "2026-12-20"
+            },
+            {
+              "jugador": "Arnau Costa",
+              "posicio": "davanter",
+              "gols": 5,
+              "ultim_gol": "2026-12-13"
+            },
+            {
+              "jugador": "Pau Marsal",
+              "posicio": "migcampista",
+              "gols": 3,
+              "ultim_gol": "2026-12-06"
+            },
+            {
+              "jugador": "Èric Sala",
+              "posicio": "defensa",
+              "gols": 1,
+              "ultim_gol": "2026-11-22"
+            },
+            {
+              "jugador": "Martí Grau",
+              "posicio": "migcampista",
+              "gols": 2,
+              "ultim_gol": "2026-12-20"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "assajos_cor",
+      "name": "Assajos del cor",
+      "description": "Calendari d'assajos i cançons del cor parroquial.",
+      "reads": [
+        {
+          "name": "assajos",
+          "description": "Retorna cada assaig amb la data, el lloc, la cançó principal, la veu que treballa i els assistents.",
+          "records": [
+            {
+              "cancao": "El cant dels ocells",
+              "data": "2026-11-24",
+              "lloc": "Sala Joventut",
+              "veu": "sopranos",
+              "assistents": 18
+            },
+            {
+              "cancao": "Fum, fum, fum",
+              "data": "2026-12-01",
+              "lloc": "Sala Joventut",
+              "veu": "tenors",
+              "assistents": 14
+            },
+            {
+              "cancao": "Rotllana de Nadal",
+              "data": "2026-12-08",
+              "lloc": "Església",
+              "veu": "baixos",
+              "assistents": 12
+            },
+            {
+              "cancao": "Santa nit",
+              "data": "2026-12-15",
+              "lloc": "Església",
+              "veu": "tothom",
+              "assistents": 22
+            },
+            {
+              "cancao": "El noi de la mare",
+              "data": "2026-12-22",
+              "lloc": "Església",
+              "veu": "tothom",
+              "assistents": 24
+            },
+            {
+              "cancao": "Virolai",
+              "data": "2027-01-12",
+              "lloc": "Sala Joventut",
+              "veu": "contralts",
+              "assistents": 16
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "deures_escola",
+      "name": "Deures de l'escola",
+      "description": "Deures pendents dels fills per assignatura.",
+      "reads": [
+        {
+          "name": "deures",
+          "description": "Retorna cada deure amb l'assignatura, el nen, la data de lliurament, els minuts estimats i si està fet.",
+          "records": [
+            {
+              "deure": "Fitxa de fraccions",
+              "assignatura": "matemàtiques",
+              "nen": "Aina",
+              "lliurament": "2026-12-22",
+              "minuts": 30,
+              "fet": true
+            },
+            {
+              "deure": "Redacció de Nadal",
+              "assignatura": "català",
+              "nen": "Aina",
+              "lliurament": "2026-12-23",
+              "minuts": 45,
+              "fet": false
+            },
+            {
+              "deure": "Maqueta del cos humà",
+              "assignatura": "naturals",
+              "nen": "Oriol",
+              "lliurament": "2027-01-11",
+              "minuts": 120,
+              "fet": false
+            },
+            {
+              "deure": "Lectura capítol 5",
+              "assignatura": "català",
+              "nen": "Oriol",
+              "lliurament": "2026-12-21",
+              "minuts": 20,
+              "fet": true
+            },
+            {
+              "deure": "Problemes de geometria",
+              "assignatura": "matemàtiques",
+              "nen": "Oriol",
+              "lliurament": "2026-12-22",
+              "minuts": 40,
+              "fet": false
+            },
+            {
+              "deure": "Dibuix del poble",
+              "assignatura": "plàstica",
+              "nen": "Aina",
+              "lliurament": "2027-01-13",
+              "minuts": 60,
+              "fet": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "veterinari",
+      "name": "Visites al veterinari",
+      "description": "Historial de salut de les mascotes de casa.",
+      "reads": [
+        {
+          "name": "visites",
+          "description": "Retorna cada visita amb la mascota, el motiu, la data, el veterinari i el preu en euros.",
+          "records": [
+            {
+              "mascota": "Moka",
+              "motiu": "vacuna",
+              "data": "2026-11-25",
+              "veterinari": "Dra. Puig",
+              "euros": 38.0
+            },
+            {
+              "mascota": "Tuc",
+              "motiu": "revisió",
+              "data": "2026-11-30",
+              "veterinari": "Dr. Cases",
+              "euros": 25.0
+            },
+            {
+              "mascota": "Moka",
+              "motiu": "desparasitació",
+              "data": "2026-12-09",
+              "veterinari": "Dra. Puig",
+              "euros": 18.5
+            },
+            {
+              "mascota": "Nina",
+              "motiu": "esterilització",
+              "data": "2026-12-14",
+              "veterinari": "Dra. Puig",
+              "euros": 165.0
+            },
+            {
+              "mascota": "Tuc",
+              "motiu": "vacuna",
+              "data": "2026-12-18",
+              "veterinari": "Dr. Cases",
+              "euros": 41.0
+            },
+            {
+              "mascota": "Nina",
+              "motiu": "revisió",
+              "data": "2027-01-04",
+              "veterinari": "Dra. Puig",
+              "euros": 25.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hort_collita",
+      "name": "Collita de l'hort",
+      "description": "Collites de l'hort comunitari dels veïns.",
+      "reads": [
+        {
+          "name": "collites",
+          "description": "Retorna cada collita amb la verdura, la parcel·la, la data, els quilos i qui l'ha collida.",
+          "records": [
+            {
+              "verdura": "Cols",
+              "parcella": "A3",
+              "data": "2026-11-23",
+              "quilos": 4.2,
+              "qui": "Ramon"
+            },
+            {
+              "verdura": "Espinacs",
+              "parcella": "B1",
+              "data": "2026-11-27",
+              "quilos": 1.8,
+              "qui": "Carme"
+            },
+            {
+              "verdura": "Bròquil",
+              "parcella": "A3",
+              "data": "2026-12-02",
+              "quilos": 3.1,
+              "qui": "Ramon"
+            },
+            {
+              "verdura": "Porros",
+              "parcella": "C2",
+              "data": "2026-12-09",
+              "quilos": 5.6,
+              "qui": "Enric"
+            },
+            {
+              "verdura": "Carxofes",
+              "parcella": "B1",
+              "data": "2026-12-16",
+              "quilos": 2.4,
+              "qui": "Carme"
+            },
+            {
+              "verdura": "Cols",
+              "parcella": "C2",
+              "data": "2026-12-19",
+              "quilos": 3.7,
+              "qui": "Enric"
+            },
+            {
+              "verdura": "Escarola",
+              "parcella": "A3",
+              "data": "2027-01-05",
+              "quilos": 2.0,
+              "qui": "Ramon"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acords_assemblea",
+      "name": "Acords de l'assemblea",
+      "description": "Acords presos a les assemblees de veïns.",
+      "reads": [
+        {
+          "name": "acords",
+          "description": "Retorna cada acord amb el tema, la data de l'assemblea, el responsable, els vots a favor i l'estat.",
+          "records": [
+            {
+              "acord": "Pintar el portal",
+              "tema": "obres",
+              "data": "2026-11-26",
+              "responsable": "Teresa Mas",
+              "vots_favor": 18,
+              "estat": "fet"
+            },
+            {
+              "acord": "Canviar l'ascensor",
+              "tema": "obres",
+              "data": "2026-11-26",
+              "responsable": "Lluís Bosch",
+              "vots_favor": 14,
+              "estat": "pendent"
+            },
+            {
+              "acord": "Festa de Reis",
+              "tema": "festes",
+              "data": "2026-12-10",
+              "responsable": "Anna Vidal",
+              "vots_favor": 22,
+              "estat": "en curs"
+            },
+            {
+              "acord": "Horari del pàrquing",
+              "tema": "normes",
+              "data": "2026-12-10",
+              "responsable": "Lluís Bosch",
+              "vots_favor": 19,
+              "estat": "fet"
+            },
+            {
+              "acord": "Compostador comú",
+              "tema": "medi ambient",
+              "data": "2027-01-14",
+              "responsable": "Teresa Mas",
+              "vots_favor": 25,
+              "estat": "pendent"
+            },
+            {
+              "acord": "Quota extra de neteja",
+              "tema": "diners",
+              "data": "2027-01-14",
+              "responsable": "Anna Vidal",
+              "vots_favor": 16,
+              "estat": "en curs"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cooperativa_menjar",
+      "name": "Cooperativa de consum",
+      "description": "Comandes de productes de la cooperativa de consum.",
+      "reads": [
+        {
+          "name": "comandes",
+          "description": "Retorna cada producte demanat amb el productor, la categoria, la quantitat, el preu per unitat en euros i la data d'entrega.",
+          "records": [
+            {
+              "producte": "Oli d'oliva 5L",
+              "productor": "Cooperativa de Maials",
+              "categoria": "oli",
+              "quantitat": 6,
+              "preu": 38.0,
+              "entrega": "2026-12-04"
+            },
+            {
+              "producte": "Ous de pagès",
+              "productor": "Granja Can Sala",
+              "categoria": "ous",
+              "quantitat": 12,
+              "preu": 3.2,
+              "entrega": "2026-12-04"
+            },
+            {
+              "producte": "Llegums de Tolosa",
+              "productor": "Mas Roig",
+              "categoria": "llegums",
+              "quantitat": 10,
+              "preu": 2.9,
+              "entrega": "2026-12-11"
+            },
+            {
+              "producte": "Formatge de cabra",
+              "productor": "Cabrals",
+              "categoria": "formatge",
+              "quantitat": 8,
+              "preu": 6.5,
+              "entrega": "2026-12-11"
+            },
+            {
+              "producte": "Pomes Gala",
+              "productor": "Fruits Ponent",
+              "categoria": "fruita",
+              "quantitat": 20,
+              "preu": 2.1,
+              "entrega": "2026-12-18"
+            },
+            {
+              "producte": "Mel de romaní",
+              "productor": "Apicultura Gorina",
+              "categoria": "mel",
+              "quantitat": 9,
+              "preu": 7.8,
+              "entrega": "2026-12-18"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "torns_cangur",
+      "name": "Torns de cangur",
+      "description": "Torns de cangur entre famílies del veïnat.",
+      "reads": [
+        {
+          "name": "torns",
+          "description": "Retorna cada torn amb qui cuida, la família, la data, les hores i els nens.",
+          "records": [
+            {
+              "cangur": "Clàudia Ribas",
+              "familia": "Casals",
+              "data": "2026-11-27",
+              "hores": 4,
+              "nens": [
+                "Pol",
+                "Mia"
+              ]
+            },
+            {
+              "cangur": "Sergi Vila",
+              "familia": "Ferrer",
+              "data": "2026-12-04",
+              "hores": 3,
+              "nens": [
+                "Lia"
+              ]
+            },
+            {
+              "cangur": "Clàudia Ribas",
+              "familia": "Ferrer",
+              "data": "2026-12-12",
+              "hores": 5,
+              "nens": [
+                "Lia",
+                "Pau"
+              ]
+            },
+            {
+              "cangur": "Mireia Costa",
+              "familia": "Casals",
+              "data": "2026-12-19",
+              "hores": 6,
+              "nens": [
+                "Pol",
+                "Mia"
+              ]
+            },
+            {
+              "cangur": "Sergi Vila",
+              "familia": "Soler",
+              "data": "2026-12-30",
+              "hores": 4,
+              "nens": [
+                "Nil"
+              ]
+            },
+            {
+              "cangur": "Mireia Costa",
+              "familia": "Soler",
+              "data": "2027-01-09",
+              "hores": 3,
+              "nens": [
+                "Nil",
+                "Berta"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "medicacio",
+      "name": "Medicació",
+      "description": "Pauta de medicaments de l'avi i l'àvia.",
+      "reads": [
+        {
+          "name": "pauta",
+          "description": "Retorna cada medicament amb la persona, la dosi en mil·ligrams, les preses diàries, l'hora i l'última data de recepta.",
+          "records": [
+            {
+              "medicament": "Metformina",
+              "persona": "Avi Josep",
+              "dosi_mg": 850,
+              "preses_dia": 2,
+              "hora": "08:00",
+              "recepta": "2026-12-02"
+            },
+            {
+              "medicament": "Enalapril",
+              "persona": "Avi Josep",
+              "dosi_mg": 10,
+              "preses_dia": 1,
+              "hora": "09:00",
+              "recepta": "2026-11-25"
+            },
+            {
+              "medicament": "Atorvastatina",
+              "persona": "Àvia Roser",
+              "dosi_mg": 20,
+              "preses_dia": 1,
+              "hora": "21:00",
+              "recepta": "2026-12-10"
+            },
+            {
+              "medicament": "Levotiroxina",
+              "persona": "Àvia Roser",
+              "dosi_mg": 75,
+              "preses_dia": 1,
+              "hora": "07:30",
+              "recepta": "2026-12-10"
+            },
+            {
+              "medicament": "Omeprazol",
+              "persona": "Avi Josep",
+              "dosi_mg": 20,
+              "preses_dia": 1,
+              "hora": "07:45",
+              "recepta": "2027-01-05"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "club_lectura",
+      "name": "Club de lectura",
+      "description": "Llibres llegits i comentats al club de lectura de la biblioteca.",
+      "reads": [
+        {
+          "name": "llibres",
+          "description": "Retorna cada llibre amb l'autor, el gènere, la data de la sessió, les pàgines i la nota mitjana.",
+          "records": [
+            {
+              "llibre": "Solitud",
+              "autor": "Víctor Català",
+              "genere": "novel·la",
+              "sessio": "2026-11-26",
+              "pagines": 320,
+              "nota": 8.1
+            },
+            {
+              "llibre": "La plaça del Diamant",
+              "autor": "Mercè Rodoreda",
+              "genere": "novel·la",
+              "sessio": "2026-12-17",
+              "pagines": 260,
+              "nota": 9.0
+            },
+            {
+              "llibre": "Poemes de Nadal",
+              "autor": "Joan Salvat-Papasseit",
+              "genere": "poesia",
+              "sessio": "2026-12-22",
+              "pagines": 90,
+              "nota": 7.4
+            },
+            {
+              "llibre": "Terra baixa",
+              "autor": "Àngel Guimerà",
+              "genere": "teatre",
+              "sessio": "2027-01-07",
+              "pagines": 140,
+              "nota": 6.8
+            },
+            {
+              "llibre": "Incerta glòria",
+              "autor": "Joan Sales",
+              "genere": "novel·la",
+              "sessio": "2027-01-19",
+              "pagines": 680,
+              "nota": 8.7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jocs_taula",
+      "name": "Partides de jocs de taula",
+      "description": "Puntuacions de les partides de jocs de taula entre amics.",
+      "reads": [
+        {
+          "name": "partides",
+          "description": "Retorna cada partida amb el joc, la data, el guanyador, els punts del guanyador i el nombre de jugadors.",
+          "records": [
+            {
+              "joc": "Catan",
+              "data": "2026-11-21",
+              "guanyador": "Ferran",
+              "punts": 10,
+              "jugadors": 4
+            },
+            {
+              "joc": "Carcassonne",
+              "data": "2026-11-28",
+              "guanyador": "Judit",
+              "punts": 94,
+              "jugadors": 3
+            },
+            {
+              "joc": "Catan",
+              "data": "2026-12-05",
+              "guanyador": "Judit",
+              "punts": 11,
+              "jugadors": 4
+            },
+            {
+              "joc": "Dixit",
+              "data": "2026-12-12",
+              "guanyador": "Marc",
+              "punts": 30,
+              "jugadors": 5
+            },
+            {
+              "joc": "Carcassonne",
+              "data": "2026-12-26",
+              "guanyador": "Ferran",
+              "punts": 102,
+              "jugadors": 2
+            },
+            {
+              "joc": "Dixit",
+              "data": "2027-01-02",
+              "guanyador": "Judit",
+              "punts": 32,
+              "jugadors": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "maleta_viatge",
+      "name": "Maleta del viatge",
+      "description": "Llista d'equipatge per a l'escapada d'hivern als Pirineus.",
+      "reads": [
+        {
+          "name": "equipatge",
+          "description": "Retorna cada objecte amb la categoria, el pes en quilos, qui el porta i si ja és a la maleta.",
+          "records": [
+            {
+              "objecte": "Anorac",
+              "categoria": "roba",
+              "pes": 1.2,
+              "qui": "Sílvia",
+              "preparat": true
+            },
+            {
+              "objecte": "Botes de neu",
+              "categoria": "calçat",
+              "pes": 2.1,
+              "qui": "Sílvia",
+              "preparat": false
+            },
+            {
+              "objecte": "Cadenes de neu",
+              "categoria": "cotxe",
+              "pes": 4.5,
+              "qui": "Albert",
+              "preparat": true
+            },
+            {
+              "objecte": "Guants",
+              "categoria": "roba",
+              "pes": 0.3,
+              "qui": "Albert",
+              "preparat": true
+            },
+            {
+              "objecte": "Farmaciola",
+              "categoria": "salut",
+              "pes": 0.8,
+              "qui": "Sílvia",
+              "preparat": false
+            },
+            {
+              "objecte": "Termos",
+              "categoria": "menjar",
+              "pes": 0.9,
+              "qui": "Albert",
+              "preparat": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "carpooling_escola",
+      "name": "Cotxe compartit a l'escola",
+      "description": "Torns de pares que porten els nens a l'escola amb un sol cotxe.",
+      "reads": [
+        {
+          "name": "torns",
+          "description": "Retorna cada trajecte amb el conductor, la data, la ruta, els nens que porta i els quilòmetres.",
+          "records": [
+            {
+              "conductor": "Roger Camps",
+              "data": "2026-11-23",
+              "ruta": "Bellaterra",
+              "nens": [
+                "Mar",
+                "Pau",
+                "Aleix"
+              ],
+              "quilometres": 12
+            },
+            {
+              "conductor": "Eva Molins",
+              "data": "2026-11-24",
+              "ruta": "Bellaterra",
+              "nens": [
+                "Mar",
+                "Pau"
+              ],
+              "quilometres": 12
+            },
+            {
+              "conductor": "Roger Camps",
+              "data": "2026-12-01",
+              "ruta": "Cerdanyola",
+              "nens": [
+                "Aleix",
+                "Nora"
+              ],
+              "quilometres": 8
+            },
+            {
+              "conductor": "Tònia Serra",
+              "data": "2026-12-02",
+              "ruta": "Cerdanyola",
+              "nens": [
+                "Nora",
+                "Aleix",
+                "Mar"
+              ],
+              "quilometres": 8
+            },
+            {
+              "conductor": "Eva Molins",
+              "data": "2026-12-15",
+              "ruta": "Bellaterra",
+              "nens": [
+                "Pau"
+              ],
+              "quilometres": 12
+            },
+            {
+              "conductor": "Tònia Serra",
+              "data": "2026-12-16",
+              "ruta": "Cerdanyola",
+              "nens": [
+                "Nora",
+                "Mar"
+              ],
+              "quilometres": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "objectes_perduts",
+      "name": "Objectes perduts",
+      "description": "Objectes trobats al casal i pendents de recollir.",
+      "reads": [
+        {
+          "name": "objectes",
+          "description": "Retorna cada objecte amb el tipus, el lloc on es va trobar, la data, qui el va trobar i si s'ha retornat.",
+          "records": [
+            {
+              "objecte": "Bufanda blava",
+              "tipus": "roba",
+              "lloc": "sala gran",
+              "data": "2026-11-25",
+              "trobat_per": "Maria",
+              "retornat": true
+            },
+            {
+              "objecte": "Claus amb clauer de Barça",
+              "tipus": "claus",
+              "lloc": "entrada",
+              "data": "2026-12-03",
+              "trobat_per": "Jaume",
+              "retornat": false
+            },
+            {
+              "objecte": "Paraigua negre",
+              "tipus": "paraigües",
+              "lloc": "bar",
+              "data": "2026-12-07",
+              "trobat_per": "Maria",
+              "retornat": false
+            },
+            {
+              "objecte": "Guants infantils",
+              "tipus": "roba",
+              "lloc": "pati",
+              "data": "2026-12-14",
+              "trobat_per": "Anton",
+              "retornat": true
+            },
+            {
+              "objecte": "Mòbil Samsung",
+              "tipus": "electrònica",
+              "lloc": "bar",
+              "data": "2026-12-18",
+              "trobat_per": "Jaume",
+              "retornat": true
+            },
+            {
+              "objecte": "Ulleres de sol",
+              "tipus": "complements",
+              "lloc": "sala gran",
+              "data": "2027-01-03",
+              "trobat_per": "Anton",
+              "retornat": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "repertori_banda",
+      "name": "Repertori de la banda",
+      "description": "Temes del repertori de la banda de música amb la durada i l'estat.",
+      "reads": [
+        {
+          "name": "temes",
+          "description": "Retorna cada tema amb el compositor, l'estil, la durada en minuts, la data de l'últim assaig i les vegades tocat.",
+          "records": [
+            {
+              "tema": "Els Segadors",
+              "compositor": "Francesc Alió",
+              "estil": "himne",
+              "minuts": 3.0,
+              "ultim_assaig": "2026-12-02",
+              "vegades": 12
+            },
+            {
+              "tema": "La Santa Espina",
+              "compositor": "Enric Morera",
+              "estil": "sardana",
+              "minuts": 6.5,
+              "ultim_assaig": "2026-12-09",
+              "vegades": 8
+            },
+            {
+              "tema": "Jingle Bells",
+              "compositor": "James Pierpont",
+              "estil": "nadalenc",
+              "minuts": 2.5,
+              "ultim_assaig": "2026-12-16",
+              "vegades": 3
+            },
+            {
+              "tema": "Moon River",
+              "compositor": "Henry Mancini",
+              "estil": "jazz",
+              "minuts": 4.0,
+              "ultim_assaig": "2026-12-16",
+              "vegades": 5
+            },
+            {
+              "tema": "Coriolà",
+              "compositor": "Pau Casals",
+              "estil": "sardana",
+              "minuts": 7.0,
+              "ultim_assaig": "2027-01-06",
+              "vegades": 2
+            },
+            {
+              "tema": "Marxa dels Reis",
+              "compositor": "Georges Bizet",
+              "estil": "marxa",
+              "minuts": 3.5,
+              "ultim_assaig": "2027-01-13",
+              "vegades": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llenya",
+      "name": "Estoc de llenya",
+      "description": "Compres i consum de llenya per a la llar de foc.",
+      "reads": [
+        {
+          "name": "compres",
+          "description": "Retorna cada compra amb el tipus de llenya, el proveïdor, els quilos, el preu en euros i la data.",
+          "records": [
+            {
+              "llenya": "Alzina",
+              "proveidor": "Llenyes Casanovas",
+              "quilos": 500,
+              "euros": 135.0,
+              "data": "2026-11-21"
+            },
+            {
+              "llenya": "Faig",
+              "proveidor": "Llenyes Casanovas",
+              "quilos": 300,
+              "euros": 96.0,
+              "data": "2026-12-03"
+            },
+            {
+              "llenya": "Roure",
+              "proveidor": "Forn de Llenya Ponts",
+              "quilos": 400,
+              "euros": 110.0,
+              "data": "2026-12-17"
+            },
+            {
+              "llenya": "Alzina",
+              "proveidor": "Forn de Llenya Ponts",
+              "quilos": 600,
+              "euros": 160.0,
+              "data": "2027-01-08"
+            },
+            {
+              "llenya": "Pi",
+              "proveidor": "Llenyes Casanovas",
+              "quilos": 250,
+              "euros": 55.0,
+              "data": "2027-01-15"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "classes_natacio",
+      "name": "Classes de natació",
+      "description": "Sessions de natació dels nens a la piscina municipal.",
+      "reads": [
+        {
+          "name": "sessions",
+          "description": "Retorna cada sessió amb l'infant, el nivell, el monitor, la data i els metres nadats.",
+          "records": [
+            {
+              "infant": "Laia",
+              "nivell": "iniciació",
+              "monitor": "Cristina",
+              "data": "2026-11-23",
+              "metres": 150
+            },
+            {
+              "infant": "Biel",
+              "nivell": "intermedi",
+              "monitor": "Xavi",
+              "data": "2026-11-23",
+              "metres": 400
+            },
+            {
+              "infant": "Laia",
+              "nivell": "iniciació",
+              "monitor": "Cristina",
+              "data": "2026-11-30",
+              "metres": 200
+            },
+            {
+              "infant": "Biel",
+              "nivell": "intermedi",
+              "monitor": "Xavi",
+              "data": "2026-12-07",
+              "metres": 450
+            },
+            {
+              "infant": "Laia",
+              "nivell": "iniciació",
+              "monitor": "Cristina",
+              "data": "2026-12-14",
+              "metres": 250
+            },
+            {
+              "infant": "Biel",
+              "nivell": "avançat",
+              "monitor": "Xavi",
+              "data": "2027-01-11",
+              "metres": 600
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "voluntariat",
+      "name": "Torns de voluntariat",
+      "description": "Torns de voluntaris al banc d'aliments del poble.",
+      "reads": [
+        {
+          "name": "torns",
+          "description": "Retorna cada torn amb el voluntari, la tasca, la data, les hores fetes i el lloc.",
+          "records": [
+            {
+              "voluntari": "Neus Camprubí",
+              "tasca": "repartiment",
+              "data": "2026-11-28",
+              "hores": 4,
+              "lloc": "magatzem"
+            },
+            {
+              "voluntari": "Pau Ximenes",
+              "tasca": "classificació",
+              "data": "2026-11-28",
+              "hores": 3,
+              "lloc": "magatzem"
+            },
+            {
+              "voluntari": "Neus Camprubí",
+              "tasca": "recollida",
+              "data": "2026-12-12",
+              "hores": 5,
+              "lloc": "supermercat"
+            },
+            {
+              "voluntari": "Ricard Fontanals",
+              "tasca": "repartiment",
+              "data": "2026-12-19",
+              "hores": 4,
+              "lloc": "magatzem"
+            },
+            {
+              "voluntari": "Pau Ximenes",
+              "tasca": "recollida",
+              "data": "2026-12-20",
+              "hores": 6,
+              "lloc": "supermercat"
+            },
+            {
+              "voluntari": "Ricard Fontanals",
+              "tasca": "classificació",
+              "data": "2027-01-16",
+              "hores": 3,
+              "lloc": "magatzem"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cella_vins",
+      "name": "Cel·ler de vins",
+      "description": "Ampolles de vi guardades al cel·ler de casa.",
+      "reads": [
+        {
+          "name": "ampolles",
+          "description": "Retorna cada vi amb la denominació, l'any de collita, les ampolles que en queden, el preu en euros i la data de l'última compra.",
+          "records": [
+            {
+              "vi": "Mas Collet",
+              "denominacio": "Priorat",
+              "collita": 2019,
+              "ampolles": 6,
+              "euros": 24.0,
+              "compra": "2026-11-22"
+            },
+            {
+              "vi": "Can Feixes",
+              "denominacio": "Penedès",
+              "collita": 2021,
+              "ampolles": 12,
+              "euros": 9.5,
+              "compra": "2026-12-04"
+            },
+            {
+              "vi": "Clos Mogador",
+              "denominacio": "Priorat",
+              "collita": 2018,
+              "ampolles": 2,
+              "euros": 58.0,
+              "compra": "2026-12-10"
+            },
+            {
+              "vi": "Raimat Abadia",
+              "denominacio": "Costers del Segre",
+              "collita": 2020,
+              "ampolles": 8,
+              "euros": 11.0,
+              "compra": "2026-12-17"
+            },
+            {
+              "vi": "Cava Gramona",
+              "denominacio": "Cava",
+              "collita": 2020,
+              "ampolles": 10,
+              "euros": 19.5,
+              "compra": "2026-12-18"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cineclub",
+      "name": "Cineclub",
+      "description": "Pel·lícules projectades al cineclub del barri.",
+      "reads": [
+        {
+          "name": "sessions",
+          "description": "Retorna cada pel·lícula amb el director, el gènere, la data de projecció, la durada en minuts i els espectadors.",
+          "records": [
+            {
+              "pelicula": "Pa negre",
+              "director": "Agustí Villaronga",
+              "genere": "drama",
+              "data": "2026-11-27",
+              "minuts": 108,
+              "espectadors": 42
+            },
+            {
+              "pelicula": "Verano 1993",
+              "director": "Carla Simón",
+              "genere": "drama",
+              "data": "2026-12-04",
+              "minuts": 97,
+              "espectadors": 38
+            },
+            {
+              "pelicula": "Les Veus del Pamano",
+              "director": "Jordi Cadena",
+              "genere": "història",
+              "data": "2026-12-11",
+              "minuts": 105,
+              "espectadors": 29
+            },
+            {
+              "pelicula": "Alcarràs",
+              "director": "Carla Simón",
+              "genere": "drama",
+              "data": "2026-12-18",
+              "minuts": 120,
+              "espectadors": 51
+            },
+            {
+              "pelicula": "Tros de vida",
+              "director": "Maria Ripoll",
+              "genere": "comèdia",
+              "data": "2027-01-08",
+              "minuts": 92,
+              "espectadors": 34
+            },
+            {
+              "pelicula": "Estiu 1993 (VO)",
+              "director": "Carla Simón",
+              "genere": "drama",
+              "data": "2027-01-15",
+              "minuts": 97,
+              "espectadors": 27
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "incidencies_edifici",
+      "name": "Incidències de l'edifici",
+      "description": "Avaries i queixes reportades a la comunitat de veïns.",
+      "reads": [
+        {
+          "name": "incidencies",
+          "description": "Retorna cada incidència amb el lloc, la gravetat, la data de l'avís, qui l'ha avisat, el cost estimat en euros i l'estat.",
+          "records": [
+            {
+              "incidencia": "Llum del replà trencada",
+              "lloc": "escala",
+              "gravetat": "baixa",
+              "data": "2026-11-23",
+              "avisat_per": "Sra. Dolors",
+              "euros": 45.0,
+              "estat": "resolta"
+            },
+            {
+              "incidencia": "Gotera al terrat",
+              "lloc": "terrat",
+              "gravetat": "alta",
+              "data": "2026-12-02",
+              "avisat_per": "Sr. Climent",
+              "euros": 900.0,
+              "estat": "en curs"
+            },
+            {
+              "incidencia": "Ascensor aturat",
+              "lloc": "ascensor",
+              "gravetat": "alta",
+              "data": "2026-12-08",
+              "avisat_per": "Sra. Dolors",
+              "euros": 350.0,
+              "estat": "en curs"
+            },
+            {
+              "incidencia": "Porta del garatge encallada",
+              "lloc": "garatge",
+              "gravetat": "mitjana",
+              "data": "2026-12-15",
+              "avisat_per": "Sr. Climent",
+              "euros": 120.0,
+              "estat": "pendent"
+            },
+            {
+              "incidencia": "Timbre sense funcionar",
+              "lloc": "portal",
+              "gravetat": "baixa",
+              "data": "2026-12-19",
+              "avisat_per": "Eloi Pons",
+              "euros": 60.0,
+              "estat": "pendent"
+            },
+            {
+              "incidencia": "Humitat al soterrani",
+              "lloc": "soterrani",
+              "gravetat": "mitjana",
+              "data": "2027-01-07",
+              "avisat_per": "Eloi Pons",
+              "euros": 480.0,
+              "estat": "pendent"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bicicleta_taller",
+      "name": "Taller de bicicletes",
+      "description": "Reparacions de bicicletes al taller col·lectiu del barri.",
+      "reads": [
+        {
+          "name": "reparacions",
+          "description": "Retorna cada bicicleta amb el propietari, l'arranjament, la data, els euros de recanvis i les hores del mecànic.",
+          "records": [
+            {
+              "bicicleta": "BH de carretera",
+              "propietari": "Dani Puig",
+              "arranjament": "canvi de cadena",
+              "data": "2026-11-24",
+              "euros": 18.0,
+              "hores": 1.0
+            },
+            {
+              "bicicleta": "Orbea de muntanya",
+              "propietari": "Sònia Vidal",
+              "arranjament": "frens",
+              "data": "2026-12-01",
+              "euros": 32.5,
+              "hores": 1.5
+            },
+            {
+              "bicicleta": "Plegable Brompton",
+              "propietari": "Dani Puig",
+              "arranjament": "pedals",
+              "data": "2026-12-09",
+              "euros": 14.0,
+              "hores": 0.5
+            },
+            {
+              "bicicleta": "Bicicleta de passeig",
+              "propietari": "Joaquim Roig",
+              "arranjament": "punxada",
+              "data": "2026-12-16",
+              "euros": 6.0,
+              "hores": 0.5
+            },
+            {
+              "bicicleta": "Orbea de muntanya",
+              "propietari": "Sònia Vidal",
+              "arranjament": "canvi de rodes",
+              "data": "2027-01-10",
+              "euros": 85.0,
+              "hores": 2.0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

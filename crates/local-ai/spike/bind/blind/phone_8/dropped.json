@@ -1,0 +1,109 @@
+[
+ {
+  "id": 5,
+  "instruction": "Dóna'm la quota més alta que ha pagat una família aquest curs, el nom del monitor d'una activitat de la tarda i el material més car que s'ha comprat aquest mes.",
+  "A": {
+   "quota_maxima_eur": 90,
+   "monitor": "Pere Vidal",
+   "material_mes_car": "Cadires plegables"
+  },
+  "B": {
+   "quota_maxima_eur": 90,
+   "monitor": "Sarah Doyle",
+   "material_mes_car": "Pantalla de projecció"
+  },
+  "noteA": "AMBIGU: material més car llegit com la compra d'import total més alt (30 cadires, 373,50 €); per preu unitari seria la Pantalla de projecció (89 €). El monitor és un qualsevol.",
+  "noteB": "AMBIGU: 'més car' llegit com a preu per unitat (Pantalla 89 EUR); pel total de la línia seria Cadires plegables (373,50). Monitor: qualsevol d'una activitat de tarda"
+ },
+ {
+  "id": 9,
+  "instruction": "Quantes famílies han pagat la quota aquest mes, quantes compres de material s'han fet aquest mes i quantes sortides hi ha planificades?",
+  "A": {
+   "families_pagat": 2,
+   "compres": 7,
+   "sortides": 2
+  },
+  "B": {
+   "families_pagat": 2,
+   "compres": 7,
+   "sortides": 1
+  },
+  "noteA": "AMBIGU: compto com a sortides la del Parc de Céllecs i el Dia de la bicicleta (Passeig Marítim); només amb el nom 'Sortida' seria 1.",
+  "noteB": ""
+ },
+ {
+  "id": 10,
+  "instruction": "Quina diferència hi ha entre el que s'ha cobrat en quotes aquest curs i el que s'ha gastat en material?",
+  "A": {
+   "diferencia_eur": -1108.65
+  },
+  "B": {
+   "diferencia_eur": -1009.55
+  },
+  "noteA": "Material = totes les comandes (rebudes o no) més despeses de categoria material.",
+  "noteB": "AMBIGU: material = tota la tool de compres (rebudes o no); no hi sumo les despeses de categoria material (99,10)"
+ },
+ {
+  "id": 11,
+  "instruction": "Quin percentatge de les despeses d'aquest any són compres de material?",
+  "A": {
+   "percentatge": 53.45
+  },
+  "B": {
+   "percentatge": 50.4
+  },
+  "noteA": "Material (comandes + despeses de categoria material) sobre el total de despeses i comandes.",
+  "noteB": "AMBIGU: denominador = despeses + compres de material; numerador només la tool de compres"
+ },
+ {
+  "id": 13,
+  "instruction": "Quant s'ha gastat de mitjana en material per cada criatura apuntada a extraescolars?",
+  "A": {
+   "eur_per_criatura": 144.89
+  },
+  "B": {
+   "eur_per_criatura": 136.63
+  },
+  "noteA": "",
+  "noteB": "AMBIGU: 12 criatures (amb pendents de pagament)"
+ },
+ {
+  "id": 18,
+  "instruction": "Quins dies d'aquest mes hi ha alguna activitat, sigui extraescolar, festa o sortida?",
+  "A": {
+   "dies": [
+    "2027-04-08",
+    "2027-04-09",
+    "2027-04-13",
+    "2027-04-14",
+    "2027-04-16",
+    "2027-04-23",
+    "2027-04-28",
+    "2027-04-29"
+   ]
+  },
+  "B": {
+   "dies": [
+    "2027-04-08",
+    "2027-04-09",
+    "2027-04-13",
+    "2027-04-16",
+    "2027-04-21",
+    "2027-04-23",
+    "2027-04-29"
+   ]
+  },
+  "noteA": "AMBIGU: dies registrats (sessions fetes, reserves d'extraescolars, festes i sortides); si es compta l'horari setmanal d'extraescolars serien tots els dies feiners. Excloc l'assemblea.",
+  "noteB": "AMBIGU: només sessions registrades i esdeveniments; no compto l'horari setmanal ni reserves d'espais"
+ },
+ {
+  "id": 22,
+  "instruction": "L'adreça de l'espai on se celebra la propera festa",
+  "A": {
+   "adreca": "Av. Gatassa s/n, Mataró"
+  },
+  "B": null,
+  "noteA": "Sant Jordi al Pati gran de l'escola; adreça de l'escola.",
+  "noteB": "Cap eina guarda adreces d'espais (Pati gran / Parc de Céllecs)"
+ }
+]

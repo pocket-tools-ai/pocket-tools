@@ -1,0 +1,4083 @@
+{
+ "date": "2027-06-22",
+ "tools": [
+  {
+   "name": "Sortides dels gegants",
+   "queries": [
+    {
+     "name": "sortides_gegants",
+     "description": "Torna les sortides dels gegants amb la data, el lloc, els portadors (una llista de persones), l'import de l'autocar en euros i si la sortida està confirmada.",
+     "records": [
+      {
+       "data": "2027-05-16",
+       "lloc": "Vilafranca",
+       "portadors": [
+        "Marta",
+        "Jordi"
+       ],
+       "euros_autocar": 120,
+       "confirmada": true
+      },
+      {
+       "data": "2027-05-23",
+       "lloc": "Sitges",
+       "portadors": [
+        "Pau",
+        "Núria"
+       ],
+       "euros_autocar": 90,
+       "confirmada": true
+      },
+      {
+       "data": "2027-05-30",
+       "lloc": "Berga",
+       "portadors": [
+        "Pau",
+        "Jordi",
+        "Laia"
+       ],
+       "euros_autocar": 200,
+       "confirmada": true
+      },
+      {
+       "data": "2027-06-06",
+       "lloc": "Valls",
+       "portadors": [
+        "Marta",
+        "Laia"
+       ],
+       "euros_autocar": 110,
+       "confirmada": true
+      },
+      {
+       "data": "2027-06-13",
+       "lloc": "Manresa",
+       "portadors": [
+        "Núria",
+        "Jordi"
+       ],
+       "euros_autocar": 95,
+       "confirmada": true
+      },
+      {
+       "data": "2027-06-20",
+       "lloc": "Igualada",
+       "portadors": [
+        "Jordi",
+        "Pau"
+       ],
+       "euros_autocar": 80,
+       "confirmada": true
+      },
+      {
+       "data": "2027-06-24",
+       "lloc": "Vic",
+       "portadors": [
+        "Pau",
+        "Marta"
+       ],
+       "euros_autocar": 130,
+       "confirmada": true
+      },
+      {
+       "data": "2027-06-27",
+       "lloc": "Tarragona",
+       "portadors": [
+        "Núria",
+        "Laia"
+       ],
+       "euros_autocar": 150,
+       "confirmada": false
+      },
+      {
+       "data": "2027-07-04",
+       "lloc": "Reus",
+       "portadors": [
+        "Marta",
+        "Jordi"
+       ],
+       "euros_autocar": 140,
+       "confirmada": true
+      },
+      {
+       "data": "2027-07-11",
+       "lloc": "Olot",
+       "portadors": [
+        "Laia",
+        "Pau"
+       ],
+       "euros_autocar": 210,
+       "confirmada": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Parades de la festa",
+   "queries": [
+    {
+     "name": "parades_festa",
+     "description": "Torna les parades de la festa major amb el nom de la parada, qui se n'encarrega, la categoria (menjar, beguda, joc o artesania), els euros cobrats i el dia.",
+     "records": [
+      {
+       "parada": "Coques i pastissos",
+       "responsable": "Roser",
+       "categoria": "menjar",
+       "euros_cobrats": 240,
+       "dia": "2027-05-22"
+      },
+      {
+       "parada": "Cervesa artesana",
+       "responsable": "Biel",
+       "categoria": "beguda",
+       "euros_cobrats": 310,
+       "dia": "2027-05-22"
+      },
+      {
+       "parada": "Joc de l'oca gegant",
+       "responsable": "Anna",
+       "categoria": "joc",
+       "euros_cobrats": 60,
+       "dia": "2027-06-05"
+      },
+      {
+       "parada": "Ceràmica del poble",
+       "responsable": "Quim",
+       "categoria": "artesania",
+       "euros_cobrats": 150,
+       "dia": "2027-06-05"
+      },
+      {
+       "parada": "Botifarrada",
+       "responsable": "Biel",
+       "categoria": "menjar",
+       "euros_cobrats": 420,
+       "dia": "2027-06-19"
+      },
+      {
+       "parada": "Orxata i granissats",
+       "responsable": "Roser",
+       "categoria": "beguda",
+       "euros_cobrats": 130,
+       "dia": "2027-06-19"
+      },
+      {
+       "parada": "Tómbola",
+       "responsable": "Anna",
+       "categoria": "joc",
+       "euros_cobrats": 95,
+       "dia": "2027-06-21"
+      },
+      {
+       "parada": "Espelmes i sabons",
+       "responsable": "Quim",
+       "categoria": "artesania",
+       "euros_cobrats": 0,
+       "dia": "2027-06-26"
+      },
+      {
+       "parada": "Entrepans de truita",
+       "responsable": "Roser",
+       "categoria": "menjar",
+       "euros_cobrats": 0,
+       "dia": "2027-06-27"
+      },
+      {
+       "parada": "Mojitos sense alcohol",
+       "responsable": "Anna",
+       "categoria": "beguda",
+       "euros_cobrats": 0,
+       "dia": "2027-07-03"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Votacions del poble",
+   "queries": [
+    {
+     "name": "votacions_assemblea",
+     "description": "Torna les votacions de l'assemblea del poble amb el tema, la data, els vots a favor, els vots en contra, l'estat (aprovada, rebutjada o pendent) i qui ho proposa.",
+     "records": [
+      {
+       "tema": "Arranjar la font",
+       "data": "2027-05-18",
+       "a_favor": 42,
+       "en_contra": 11,
+       "estat": "aprovada",
+       "proposa": "Mercè"
+      },
+      {
+       "tema": "Prohibir cotxes a la plaça",
+       "data": "2027-05-25",
+       "a_favor": 20,
+       "en_contra": 35,
+       "estat": "rebutjada",
+       "proposa": "Ramon"
+      },
+      {
+       "tema": "Nou horari de la biblioteca",
+       "data": "2027-06-01",
+       "a_favor": 38,
+       "en_contra": 9,
+       "estat": "aprovada",
+       "proposa": "Mercè"
+      },
+      {
+       "tema": "Comprar un escenari",
+       "data": "2027-06-08",
+       "a_favor": 29,
+       "en_contra": 30,
+       "estat": "rebutjada",
+       "proposa": "Jaume"
+      },
+      {
+       "tema": "Pla de reciclatge",
+       "data": "2027-06-11",
+       "a_favor": 27,
+       "en_contra": 26,
+       "estat": "aprovada",
+       "proposa": "Carla"
+      },
+      {
+       "tema": "Pressupost de la festa major",
+       "data": "2027-06-15",
+       "a_favor": 51,
+       "en_contra": 4,
+       "estat": "aprovada",
+       "proposa": "Jaume"
+      },
+      {
+       "tema": "Més papereres al carrer",
+       "data": "2027-06-22",
+       "a_favor": 33,
+       "en_contra": 6,
+       "estat": "aprovada",
+       "proposa": "Carla"
+      },
+      {
+       "tema": "Tancar el parc a la nit",
+       "data": "2027-06-29",
+       "a_favor": 0,
+       "en_contra": 0,
+       "estat": "pendent",
+       "proposa": "Ramon"
+      },
+      {
+       "tema": "Horts comunitaris",
+       "data": "2027-07-06",
+       "a_favor": 0,
+       "en_contra": 0,
+       "estat": "pendent",
+       "proposa": "Carla"
+      },
+      {
+       "tema": "Camí escolar segur",
+       "data": "2027-07-13",
+       "a_favor": 0,
+       "en_contra": 0,
+       "estat": "pendent",
+       "proposa": "Mercè"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Preparatius de la castanyada",
+   "queries": [
+    {
+     "name": "tasques_castanyada",
+     "description": "Torna les tasques per preparar la castanyada amb el nom de la tasca, qui l'ha de fer, la data límit, si ja està feta i els euros previstos.",
+     "records": [
+      {
+       "tasca": "Reservar el local",
+       "qui_ho_fa": "Laia",
+       "data_limit": "2027-05-20",
+       "feta": true,
+       "euros_previstos": 150
+      },
+      {
+       "tasca": "Demanar pressupost de castanyes",
+       "qui_ho_fa": "Oriol",
+       "data_limit": "2027-05-28",
+       "feta": true,
+       "euros_previstos": 320
+      },
+      {
+       "tasca": "Comprar panellets",
+       "qui_ho_fa": "Oriol",
+       "data_limit": "2027-06-03",
+       "feta": true,
+       "euros_previstos": 280
+      },
+      {
+       "tasca": "Imprimir els cartells",
+       "qui_ho_fa": "Sílvia",
+       "data_limit": "2027-06-10",
+       "feta": true,
+       "euros_previstos": 45
+      },
+      {
+       "tasca": "Buscar voluntaris",
+       "qui_ho_fa": "Laia",
+       "data_limit": "2027-06-18",
+       "feta": true,
+       "euros_previstos": 0
+      },
+      {
+       "tasca": "Llogar la torradora",
+       "qui_ho_fa": "Dídac",
+       "data_limit": "2027-06-24",
+       "feta": false,
+       "euros_previstos": 90
+      },
+      {
+       "tasca": "Comprar moniatos",
+       "qui_ho_fa": "Sílvia",
+       "data_limit": "2027-06-30",
+       "feta": false,
+       "euros_previstos": 60
+      },
+      {
+       "tasca": "Preparar la música",
+       "qui_ho_fa": "Dídac",
+       "data_limit": "2027-07-08",
+       "feta": false,
+       "euros_previstos": 120
+      },
+      {
+       "tasca": "Fer el sorteig",
+       "qui_ho_fa": "Laia",
+       "data_limit": "2027-07-15",
+       "feta": false,
+       "euros_previstos": 25
+      },
+      {
+       "tasca": "Avisar els veïns",
+       "qui_ho_fa": "Oriol",
+       "data_limit": "2027-07-22",
+       "feta": false,
+       "euros_previstos": 10
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Parada de llibres",
+   "queries": [
+    {
+     "name": "vendes_llibres",
+     "description": "Torna les vendes de la parada de llibres de Sant Jordi amb el títol, qui l'ha venut, els exemplars, els euros cobrats i la data.",
+     "records": [
+      {
+       "titol": "La plaça del Diamant",
+       "venedor": "Alba",
+       "copies": 2,
+       "euros": 36,
+       "data": "2027-05-20"
+      },
+      {
+       "titol": "Mirall trencat",
+       "venedor": "Eloi",
+       "copies": 1,
+       "euros": 18,
+       "data": "2027-05-20"
+      },
+      {
+       "titol": "Solitud",
+       "venedor": "Alba",
+       "copies": 1,
+       "euros": 14,
+       "data": "2027-05-29"
+      },
+      {
+       "titol": "Tirant lo Blanc",
+       "venedor": "Berta",
+       "copies": 1,
+       "euros": 20,
+       "data": "2027-06-02"
+      },
+      {
+       "titol": "El quadern gris",
+       "venedor": "Eloi",
+       "copies": 3,
+       "euros": 63,
+       "data": "2027-06-05"
+      },
+      {
+       "titol": "Canigó",
+       "venedor": "Berta",
+       "copies": 2,
+       "euros": 24,
+       "data": "2027-06-05"
+      },
+      {
+       "titol": "La plaça del Diamant",
+       "venedor": "Berta",
+       "copies": 1,
+       "euros": 18,
+       "data": "2027-06-12"
+      },
+      {
+       "titol": "Tirant lo Blanc",
+       "venedor": "Alba",
+       "copies": 1,
+       "euros": 20,
+       "data": "2027-06-19"
+      },
+      {
+       "titol": "El quadern gris",
+       "venedor": "Berta",
+       "copies": 2,
+       "euros": 42,
+       "data": "2027-06-20"
+      },
+      {
+       "titol": "Solitud",
+       "venedor": "Eloi",
+       "copies": 2,
+       "euros": 28,
+       "data": "2027-06-21"
+      },
+      {
+       "titol": "Mirall trencat",
+       "venedor": "Alba",
+       "copies": 1,
+       "euros": 18,
+       "data": "2027-06-22"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Gira del cor",
+   "queries": [
+    {
+     "name": "concerts_gira",
+     "description": "Torna els concerts de la gira del cor amb el lloc, la data, l'hora, el nombre de cantants, els euros del cachet i els solistes (una llista de persones).",
+     "records": [
+      {
+       "lloc": "Banyoles",
+       "data": "2027-05-15",
+       "hora": "19:00",
+       "cantants": 28,
+       "euros_cache": 400,
+       "solistes": [
+        "Clara",
+        "Martí"
+       ]
+      },
+      {
+       "lloc": "Girona",
+       "data": "2027-05-29",
+       "hora": "20:30",
+       "cantants": 30,
+       "euros_cache": 600,
+       "solistes": [
+        "Clara"
+       ]
+      },
+      {
+       "lloc": "Figueres",
+       "data": "2027-06-05",
+       "hora": "18:00",
+       "cantants": 26,
+       "euros_cache": 350,
+       "solistes": [
+        "Martí",
+        "Neus"
+       ]
+      },
+      {
+       "lloc": "Lleida",
+       "data": "2027-06-12",
+       "hora": "21:00",
+       "cantants": 29,
+       "euros_cache": 500,
+       "solistes": [
+        "Neus"
+       ]
+      },
+      {
+       "lloc": "Tortosa",
+       "data": "2027-06-19",
+       "hora": "19:30",
+       "cantants": 27,
+       "euros_cache": 450,
+       "solistes": [
+        "Clara",
+        "Neus"
+       ]
+      },
+      {
+       "lloc": "Cervera",
+       "data": "2027-06-23",
+       "hora": "12:00",
+       "cantants": 25,
+       "euros_cache": 300,
+       "solistes": [
+        "Martí"
+       ]
+      },
+      {
+       "lloc": "Tarragona",
+       "data": "2027-06-27",
+       "hora": "11:00",
+       "cantants": 25,
+       "euros_cache": 280,
+       "solistes": [
+        "Neus"
+       ]
+      },
+      {
+       "lloc": "Palma",
+       "data": "2027-07-03",
+       "hora": "20:00",
+       "cantants": 30,
+       "euros_cache": 800,
+       "solistes": [
+        "Clara",
+        "Martí"
+       ]
+      },
+      {
+       "lloc": "Maó",
+       "data": "2027-07-04",
+       "hora": "19:00",
+       "cantants": 22,
+       "euros_cache": 650,
+       "solistes": [
+        "Neus"
+       ]
+      },
+      {
+       "lloc": "Perpinyà",
+       "data": "2027-07-10",
+       "hora": "21:30",
+       "cantants": 28,
+       "euros_cache": 700,
+       "solistes": [
+        "Clara",
+        "Neus"
+       ]
+      },
+      {
+       "lloc": "Andorra la Vella",
+       "data": "2027-07-17",
+       "hora": "18:30",
+       "cantants": 24,
+       "euros_cache": 550,
+       "solistes": [
+        "Martí",
+        "Neus"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "question": "On van els gegants el 24 de juny?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "first(.sortides_gegants[] | select(.data == \"2027-06-24\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quant va costar l'autocar de Berga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "first(.sortides_gegants[] | select(.lloc | ascii_downcase | contains(\"berga\"))) | {euros: .euros_autocar}"
+  },
+  {
+   "question": "Està confirmada la sortida de Tarragona?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "confirmada": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "confirmada"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "first(.sortides_gegants[] | select(.lloc | ascii_downcase | contains(\"tarragona\"))) | {confirmada: .confirmada}"
+  },
+  {
+   "question": "Quin dia vam anar a Sitges?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "first(.sortides_gegants[] | select(.lloc | ascii_downcase | contains(\"sitges\"))) | {data: .data}"
+  },
+  {
+   "question": "Qui porta els gegants a Olot?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "portadors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "portadors"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "first(.sortides_gegants[] | select(.lloc | ascii_downcase | contains(\"olot\"))) | {portadors: .portadors}"
+  },
+  {
+   "question": "Preu de l'autocar cap a Manresa",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "first(.sortides_gegants[] | select(.lloc | ascii_downcase | contains(\"manresa\"))) | {euros: .euros_autocar}"
+  },
+  {
+   "question": "Data de la sortida a Reus",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "first(.sortides_gegants[] | select(.lloc | ascii_downcase | contains(\"reus\"))) | {data: .data}"
+  },
+  {
+   "question": "Nombre total de sortides registrades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{total: (.sortides_gegants | length)}"
+  },
+  {
+   "question": "Quantes vegades hi va la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{total: ([.sortides_gegants[] | select(any(.portadors[]; ascii_downcase == \"marta\"))] | length)}"
+  },
+  {
+   "question": "Nombre de sortides sense confirmar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{total: ([.sortides_gegants[] | select(.confirmada | not)] | length)}"
+  },
+  {
+   "question": "Quantes sortides tenim a partir del juliol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{total: ([.sortides_gegants[] | select(.data >= \"2027-07-01\")] | length)}"
+  },
+  {
+   "question": "Total d'euros d'autocar de les sortides confirmades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{euros: (([.sortides_gegants[] | select(.confirmada) | .euros_autocar] | add) // 0)}"
+  },
+  {
+   "question": "Quant ens ha costat l'autocar en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{euros: (([.sortides_gegants[] | .euros_autocar] | add) // 0)}"
+  },
+  {
+   "question": "Quin preu mitjà tenen els autocars?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{euros: ([.sortides_gegants[] | .euros_autocar] | add / length)}"
+  },
+  {
+   "question": "Quant val de mitjana l'autocar quan ve en Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{euros: ([.sortides_gegants[] | select(any(.portadors[]; ascii_downcase == \"pau\")) | .euros_autocar] | add / length)}"
+  },
+  {
+   "question": "Quins llocs visita en Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "llocs"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{llocs: [.sortides_gegants[] | select(any(.portadors[]; ascii_downcase == \"jordi\")) | .lloc]}"
+  },
+  {
+   "question": "Llista de llocs de les sortides sense confirmar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "llocs"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{llocs: [.sortides_gegants[] | select(.confirmada | not) | .lloc]}"
+  },
+  {
+   "question": "Dates de les sortides de més de 130 euros",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{dates: [.sortides_gegants[] | select(.euros_autocar > 130) | .data]}"
+  },
+  {
+   "question": "On anem el juliol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "llocs"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{llocs: [.sortides_gegants[] | select(.data >= \"2027-07-01\" and .data <= \"2027-07-31\") | .lloc]}"
+  },
+  {
+   "question": "Quina és la sortida més cara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "lloc",
+     "euros"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": ".sortides_gegants | max_by(.euros_autocar) | {lloc: .lloc, euros: .euros_autocar}"
+  },
+  {
+   "question": "Data i lloc de la propera sortida programada",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "lloc"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "[.sortides_gegants[] | select(.data >= \"2027-06-22\")] | min_by(.data) | {data: .data, lloc: .lloc}"
+  },
+  {
+   "question": "Sortida amb l'autocar més barat",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "lloc",
+     "euros"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": ".sortides_gegants | min_by(.euros_autocar) | {lloc: .lloc, euros: .euros_autocar}"
+  },
+  {
+   "question": "Quines sortides tenim aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "llocs"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{llocs: [.sortides_gegants[] | select(.data >= \"2027-06-21\" and .data <= \"2027-06-27\") | .lloc]}"
+  },
+  {
+   "question": "Quantes sortides vam fer la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{total: ([.sortides_gegants[] | select(.data >= \"2027-06-14\" and .data <= \"2027-06-20\")] | length)}"
+  },
+  {
+   "question": "Import d'autocar de la setmana següent",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{euros: (([.sortides_gegants[] | select(.data >= \"2027-06-28\" and .data <= \"2027-07-04\") | .euros_autocar] | add) // 0)}"
+  },
+  {
+   "question": "Hi ha sortida demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hi_ha": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "hi_ha"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{hi_ha: any(.sortides_gegants[]; .data == \"2027-06-23\")}"
+  },
+  {
+   "question": "Quin és el proper lloc i quant costa l'autocar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "lloc",
+     "euros"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "[.sortides_gegants[] | select(.data >= \"2027-06-22\")] | min_by(.data) | {lloc: .lloc, euros: .euros_autocar}"
+  },
+  {
+   "question": "Quantes sortides porta la Núria i què sumen els autocars?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "sortides_gegants"
+   ],
+   "filter": "{total: ([.sortides_gegants[] | select(any(.portadors[]; ascii_downcase == \"núria\"))] | length), euros: (([.sortides_gegants[] | select(any(.portadors[]; ascii_downcase == \"núria\")) | .euros_autocar] | add) // 0)}"
+  },
+  {
+   "question": "On van els gegants el 24 de juny i qui té la tómbola?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     },
+     "responsable": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc",
+     "responsable"
+    ]
+   },
+   "queries": [
+    "sortides_gegants",
+    "parades_festa"
+   ],
+   "filter": "{lloc: (first(.sortides_gegants[] | select(.data == \"2027-06-24\")) | .lloc), responsable: (first(.parades_festa[] | select(.parada | ascii_downcase | contains(\"tómbola\"))) | .responsable)}"
+  },
+  {
+   "question": "Quin gegant és el més alt?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "gegant": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "gegant"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Qui porta la tómbola?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "responsable": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "responsable"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "first(.parades_festa[] | select(.parada | ascii_downcase | contains(\"tómbola\"))) | {responsable: .responsable}"
+  },
+  {
+   "question": "Quant va cobrar la botifarrada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "first(.parades_festa[] | select(.parada | ascii_downcase | contains(\"botifarrada\"))) | {euros: .euros_cobrats}"
+  },
+  {
+   "question": "Quin dia és la parada d'orxata?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "first(.parades_festa[] | select(.parada | ascii_downcase | contains(\"orxata\"))) | {dia: .dia}"
+  },
+  {
+   "question": "De quin tipus és la parada de ceràmica?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "categoria": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "categoria"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "first(.parades_festa[] | select(.parada | ascii_downcase | contains(\"ceràmica\"))) | {categoria: .categoria}"
+  },
+  {
+   "question": "Responsable de la parada de cervesa",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "responsable": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "responsable"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "first(.parades_festa[] | select(.parada | ascii_downcase | contains(\"cervesa\"))) | {responsable: .responsable}"
+  },
+  {
+   "question": "Quan fan els mojitos?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "first(.parades_festa[] | select(.parada | ascii_downcase | contains(\"mojitos\"))) | {dia: .dia}"
+  },
+  {
+   "question": "Euros cobrats per la parada de coques",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "first(.parades_festa[] | select(.parada | ascii_downcase | contains(\"coques\"))) | {euros: .euros_cobrats}"
+  },
+  {
+   "question": "Nombre total de parades registrades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{total: (.parades_festa | length)}"
+  },
+  {
+   "question": "Quantes parades porta la Roser?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{total: ([.parades_festa[] | select((.responsable | ascii_downcase) == \"roser\")] | length)}"
+  },
+  {
+   "question": "Nombre de parades de beguda",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{total: ([.parades_festa[] | select(.categoria == \"beguda\")] | length)}"
+  },
+  {
+   "question": "Quantes parades encara no han cobrat res?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{total: ([.parades_festa[] | select(.euros_cobrats == 0)] | length)}"
+  },
+  {
+   "question": "Total d'euros cobrats per les parades d'en Biel",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{euros: (([.parades_festa[] | select((.responsable | ascii_downcase) == \"biel\") | .euros_cobrats] | add) // 0)}"
+  },
+  {
+   "question": "Quant hem cobrat entre totes les parades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{euros: (([.parades_festa[] | .euros_cobrats] | add) // 0)}"
+  },
+  {
+   "question": "Mitjana d'euros cobrats per les parades de menjar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{euros: ([.parades_festa[] | select(.categoria == \"menjar\") | .euros_cobrats] | add / length)}"
+  },
+  {
+   "question": "Suma d'euros de les parades de joc",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{euros: (([.parades_festa[] | select(.categoria == \"joc\") | .euros_cobrats] | add) // 0)}"
+  },
+  {
+   "question": "Quines parades porta l'Anna?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "parades": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "parades"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{parades: [.parades_festa[] | select((.responsable | ascii_downcase) == \"anna\") | .parada]}"
+  },
+  {
+   "question": "Responsables de les parades de beguda",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "responsables": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "responsables"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{responsables: [.parades_festa[] | select(.categoria == \"beguda\") | .responsable]}"
+  },
+  {
+   "question": "Quines parades han cobrat més de 200 euros?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "parades": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "parades"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{parades: [.parades_festa[] | select(.euros_cobrats > 200) | .parada]}"
+  },
+  {
+   "question": "Dates de les parades d'artesania",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{dies: [.parades_festa[] | select(.categoria == \"artesania\") | .dia]}"
+  },
+  {
+   "question": "Quina parada ha cobrat més?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "parada": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "parada",
+     "euros"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": ".parades_festa | max_by(.euros_cobrats) | {parada: .parada, euros: .euros_cobrats}"
+  },
+  {
+   "question": "Quina és la propera parada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "parada": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "parada",
+     "dia"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "[.parades_festa[] | select(.dia >= \"2027-06-22\")] | min_by(.dia) | {parada: .parada, dia: .dia}"
+  },
+  {
+   "question": "Última parada celebrada fins avui",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "parada": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "parada",
+     "dia"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "[.parades_festa[] | select(.dia <= \"2027-06-22\")] | max_by(.dia) | {parada: .parada, dia: .dia}"
+  },
+  {
+   "question": "Quines parades hi ha aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "parades": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "parades"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{parades: [.parades_festa[] | select(.dia >= \"2027-06-21\" and .dia <= \"2027-06-27\") | .parada]}"
+  },
+  {
+   "question": "Quants euros es van cobrar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{euros: (([.parades_festa[] | select(.dia >= \"2027-06-14\" and .dia <= \"2027-06-20\") | .euros_cobrats] | add) // 0)}"
+  },
+  {
+   "question": "Qui tenia parada ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "responsable": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "responsable"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "first(.parades_festa[] | select(.dia == \"2027-06-21\")) | {responsable: .responsable}"
+  },
+  {
+   "question": "Nombre de parades de la setmana vinent",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{total: ([.parades_festa[] | select(.dia >= \"2027-06-28\" and .dia <= \"2027-07-04\")] | length)}"
+  },
+  {
+   "question": "Qui porta la botifarrada i quant ha cobrat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "responsable": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "responsable",
+     "euros"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "first(.parades_festa[] | select(.parada | ascii_downcase | contains(\"botifarrada\"))) | {responsable: .responsable, euros: .euros_cobrats}"
+  },
+  {
+   "question": "Quantes parades de joc hi ha i quant han cobrat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "parades_festa"
+   ],
+   "filter": "{total: ([.parades_festa[] | select(.categoria == \"joc\")] | length), euros: (([.parades_festa[] | select(.categoria == \"joc\") | .euros_cobrats] | add) // 0)}"
+  },
+  {
+   "question": "Quant va cobrar la botifarrada i quants vots a favor va tenir el pressupost de la festa major?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     },
+     "vots_a_favor": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "euros",
+     "vots_a_favor"
+    ]
+   },
+   "queries": [
+    "parades_festa",
+    "votacions_assemblea"
+   ],
+   "filter": "{euros: (first(.parades_festa[] | select(.parada | ascii_downcase | contains(\"botifarrada\"))) | .euros_cobrats), vots_a_favor: (first(.votacions_assemblea[] | select(.tema | ascii_downcase | contains(\"festa major\"))) | .a_favor)}"
+  },
+  {
+   "question": "Quanta gent va venir a la botifarrada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assistents": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "assistents"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quants vots a favor va tenir la font?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "vots"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "first(.votacions_assemblea[] | select(.tema | ascii_downcase | contains(\"font\"))) | {vots: .a_favor}"
+  },
+  {
+   "question": "Va sortir endavant l'escenari?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "aprovada": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "aprovada"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "first(.votacions_assemblea[] | select(.tema | ascii_downcase | contains(\"escenari\"))) | {aprovada: (.estat == \"aprovada\")}"
+  },
+  {
+   "question": "Qui va proposar el camí escolar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proposa": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "proposa"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "first(.votacions_assemblea[] | select(.tema | ascii_downcase | contains(\"camí escolar\"))) | {proposa: .proposa}"
+  },
+  {
+   "question": "Quin dia es vota el tema dels horts?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "first(.votacions_assemblea[] | select(.tema | ascii_downcase | contains(\"horts\"))) | {data: .data}"
+  },
+  {
+   "question": "Vots en contra de la proposta sobre els cotxes",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "vots"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "first(.votacions_assemblea[] | select(.tema | ascii_downcase | contains(\"cotxes\"))) | {vots: .en_contra}"
+  },
+  {
+   "question": "En quin punt està el tema del parc?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "estat": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "estat"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "first(.votacions_assemblea[] | select(.tema | ascii_downcase | contains(\"parc\"))) | {estat: .estat}"
+  },
+  {
+   "question": "Proponent de les papereres",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proposa": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "proposa"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "first(.votacions_assemblea[] | select(.tema | ascii_downcase | contains(\"papereres\"))) | {proposa: .proposa}"
+  },
+  {
+   "question": "Nombre total de votacions registrades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{total: (.votacions_assemblea | length)}"
+  },
+  {
+   "question": "Quantes votacions ha proposat la Mercè?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{total: ([.votacions_assemblea[] | select((.proposa | ascii_downcase) == \"mercè\")] | length)}"
+  },
+  {
+   "question": "Quantes propostes s'han rebutjat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{total: ([.votacions_assemblea[] | select(.estat == \"rebutjada\")] | length)}"
+  },
+  {
+   "question": "Quantes votacions falten encara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{total: ([.votacions_assemblea[] | select(.estat == \"pendent\")] | length)}"
+  },
+  {
+   "question": "Total de vots a favor de les propostes aprovades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "vots"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{vots: (([.votacions_assemblea[] | select(.estat == \"aprovada\") | .a_favor] | add) // 0)}"
+  },
+  {
+   "question": "Quants vots en contra han sumat les propostes d'en Jaume?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "vots"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{vots: (([.votacions_assemblea[] | select((.proposa | ascii_downcase) == \"jaume\") | .en_contra] | add) // 0)}"
+  },
+  {
+   "question": "Quants vots a favor tenen de mitjana les propostes aprovades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vots": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "vots"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{vots: ([.votacions_assemblea[] | select(.estat == \"aprovada\") | .a_favor] | add / length)}"
+  },
+  {
+   "question": "Quants vots en contra hi ha hagut entre totes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "vots"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{vots: (([.votacions_assemblea[] | .en_contra] | add) // 0)}"
+  },
+  {
+   "question": "Quins temes ha portat en Ramon?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "temes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "temes"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{temes: [.votacions_assemblea[] | select((.proposa | ascii_downcase) == \"ramon\") | .tema]}"
+  },
+  {
+   "question": "Llista de temes rebutjats",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "temes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "temes"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{temes: [.votacions_assemblea[] | select(.estat == \"rebutjada\") | .tema]}"
+  },
+  {
+   "question": "Quines coses queden per votar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "temes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "temes"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{temes: [.votacions_assemblea[] | select(.estat == \"pendent\") | .tema]}"
+  },
+  {
+   "question": "Quines propostes han tingut més de 35 vots a favor?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "temes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "temes"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{temes: [.votacions_assemblea[] | select(.a_favor > 35) | .tema]}"
+  },
+  {
+   "question": "Quina proposta ha tingut més vots a favor?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tema": {
+      "type": "string"
+     },
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "tema",
+     "vots"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": ".votacions_assemblea | max_by(.a_favor) | {tema: .tema, vots: .a_favor}"
+  },
+  {
+   "question": "Votació propera programada",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tema": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "tema",
+     "data"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "[.votacions_assemblea[] | select(.data >= \"2027-06-22\")] | min_by(.data) | {tema: .tema, data: .data}"
+  },
+  {
+   "question": "Quina proposta va rebre més vots en contra?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tema": {
+      "type": "string"
+     },
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "tema",
+     "vots"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": ".votacions_assemblea | max_by(.en_contra) | {tema: .tema, vots: .en_contra}"
+  },
+  {
+   "question": "Quines votacions hi ha aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "temes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "temes"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{temes: [.votacions_assemblea[] | select(.data >= \"2027-06-21\" and .data <= \"2027-06-27\") | .tema]}"
+  },
+  {
+   "question": "Quantes votacions es van fer la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{total: ([.votacions_assemblea[] | select(.data >= \"2027-06-14\" and .data <= \"2027-06-20\")] | length)}"
+  },
+  {
+   "question": "Què es vota la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tema": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tema"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "first(.votacions_assemblea[] | select(.data >= \"2027-06-28\" and .data <= \"2027-07-04\")) | {tema: .tema}"
+  },
+  {
+   "question": "Vots a favor sumats de les votacions d'aquest mes",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "vots"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{vots: (([.votacions_assemblea[] | select(.data >= \"2027-06-01\" and .data <= \"2027-06-30\") | .a_favor] | add) // 0)}"
+  },
+  {
+   "question": "Qui va proposar la font i quin dia es va votar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "proposa": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "proposa",
+     "data"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "first(.votacions_assemblea[] | select(.tema | ascii_downcase | contains(\"font\"))) | {proposa: .proposa, data: .data}"
+  },
+  {
+   "question": "Quantes propostes s'han aprovat i quantes rebutjat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "aprovades": {
+      "type": "integer"
+     },
+     "rebutjades": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "aprovades",
+     "rebutjades"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea"
+   ],
+   "filter": "{aprovades: ([.votacions_assemblea[] | select(.estat == \"aprovada\")] | length), rebutjades: ([.votacions_assemblea[] | select(.estat == \"rebutjada\")] | length)}"
+  },
+  {
+   "question": "Quan es vota el tancament del parc i fins quan s'ha de llogar la torradora?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data_votacio": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "data_limit": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data_votacio",
+     "data_limit"
+    ]
+   },
+   "queries": [
+    "votacions_assemblea",
+    "tasques_castanyada"
+   ],
+   "filter": "{data_votacio: (first(.votacions_assemblea[] | select(.tema | ascii_downcase | contains(\"parc\"))) | .data), data_limit: (first(.tasques_castanyada[] | select(.tasca | ascii_downcase | contains(\"torradora\"))) | .data_limit)}"
+  },
+  {
+   "question": "Qui ha parlat més estona a l'assemblea?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Qui s'encarrega dels panellets?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "first(.tasques_castanyada[] | select(.tasca | ascii_downcase | contains(\"panellets\"))) | {qui: .qui_ho_fa}"
+  },
+  {
+   "question": "Quan s'ha d'avisar els veïns?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "first(.tasques_castanyada[] | select(.tasca | ascii_downcase | contains(\"veïns\"))) | {data: .data_limit}"
+  },
+  {
+   "question": "Ja hem llogat la torradora?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feta": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "feta"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "first(.tasques_castanyada[] | select(.tasca | ascii_downcase | contains(\"torradora\"))) | {feta: .feta}"
+  },
+  {
+   "question": "Quant costa el local?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "first(.tasques_castanyada[] | select(.tasca | ascii_downcase | contains(\"local\"))) | {euros: .euros_previstos}"
+  },
+  {
+   "question": "Responsable d'imprimir els cartells",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "first(.tasques_castanyada[] | select(.tasca | ascii_downcase | contains(\"cartells\"))) | {qui: .qui_ho_fa}"
+  },
+  {
+   "question": "Quants diners hem de posar als moniatos?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "first(.tasques_castanyada[] | select(.tasca | ascii_downcase | contains(\"moniatos\"))) | {euros: .euros_previstos}"
+  },
+  {
+   "question": "Data límit del sorteig",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "first(.tasques_castanyada[] | select(.tasca | ascii_downcase | contains(\"sorteig\"))) | {data: .data_limit}"
+  },
+  {
+   "question": "Quantes tasques hi ha?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{total: (.tasques_castanyada | length)}"
+  },
+  {
+   "question": "Quantes en queden per fer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{total: ([.tasques_castanyada[] | select(.feta | not)] | length)}"
+  },
+  {
+   "question": "Nombre de tasques de la Laia",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{total: ([.tasques_castanyada[] | select((.qui_ho_fa | ascii_downcase) == \"laia\")] | length)}"
+  },
+  {
+   "question": "Quantes tasques s'han d'acabar abans de juliol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{total: ([.tasques_castanyada[] | select(.data_limit <= \"2027-06-30\")] | length)}"
+  },
+  {
+   "question": "Total d'euros previstos de les tasques pendents",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{euros: (([.tasques_castanyada[] | select(.feta | not) | .euros_previstos] | add) // 0)}"
+  },
+  {
+   "question": "Quant ens gastarem en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{euros: (([.tasques_castanyada[] | .euros_previstos] | add) // 0)}"
+  },
+  {
+   "question": "Quant costen de mitjana les tasques d'en Dídac?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{euros: ([.tasques_castanyada[] | select((.qui_ho_fa | ascii_downcase) == \"dídac\") | .euros_previstos] | add / length)}"
+  },
+  {
+   "question": "Quant gasta la Sílvia entre totes les seves feines?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{euros: (([.tasques_castanyada[] | select((.qui_ho_fa | ascii_downcase) == \"sílvia\") | .euros_previstos] | add) // 0)}"
+  },
+  {
+   "question": "Què ha de fer en Dídac?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tasques": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "tasques"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{tasques: [.tasques_castanyada[] | select((.qui_ho_fa | ascii_downcase) == \"dídac\") | .tasca]}"
+  },
+  {
+   "question": "Llista de tasques acabades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tasques": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "tasques"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{tasques: [.tasques_castanyada[] | select(.feta) | .tasca]}"
+  },
+  {
+   "question": "Qui encara té feina per fer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{persones: ([.tasques_castanyada[] | select(.feta | not) | .qui_ho_fa] | unique)}"
+  },
+  {
+   "question": "Quines tasques passen dels 100 euros?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tasques": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "tasques"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{tasques: [.tasques_castanyada[] | select(.euros_previstos > 100) | .tasca]}"
+  },
+  {
+   "question": "Quina és la tasca més cara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tasca": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "tasca",
+     "euros"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": ".tasques_castanyada | max_by(.euros_previstos) | {tasca: .tasca, euros: .euros_previstos}"
+  },
+  {
+   "question": "Pròxima tasca per data límit",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tasca": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "tasca",
+     "data"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "[.tasques_castanyada[] | select(.data_limit >= \"2027-06-22\")] | min_by(.data_limit) | {tasca: .tasca, data: .data_limit}"
+  },
+  {
+   "question": "Quina va ser l'última tasca que s'havia d'acabar abans d'avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tasca": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "tasca",
+     "data"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "[.tasques_castanyada[] | select(.data_limit <= \"2027-06-22\")] | max_by(.data_limit) | {tasca: .tasca, data: .data_limit}"
+  },
+  {
+   "question": "Què s'ha d'acabar aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tasques": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "tasques"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{tasques: [.tasques_castanyada[] | select(.data_limit >= \"2027-06-21\" and .data_limit <= \"2027-06-27\") | .tasca]}"
+  },
+  {
+   "question": "Quantes tasques tenien data límit la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{total: ([.tasques_castanyada[] | select(.data_limit >= \"2027-06-14\" and .data_limit <= \"2027-06-20\")] | length)}"
+  },
+  {
+   "question": "Euros previstos per a la setmana que ve",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{euros: (([.tasques_castanyada[] | select(.data_limit >= \"2027-06-28\" and .data_limit <= \"2027-07-04\") | .euros_previstos] | add) // 0)}"
+  },
+  {
+   "question": "Quants euros hi ha previstos per a les tasques d'aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{euros: (([.tasques_castanyada[] | select(.data_limit >= \"2027-06-01\" and .data_limit <= \"2027-06-30\") | .euros_previstos] | add) // 0)}"
+  },
+  {
+   "question": "Qui s'encarrega de la torradora i quant costa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "qui",
+     "euros"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "first(.tasques_castanyada[] | select(.tasca | ascii_downcase | contains(\"torradora\"))) | {qui: .qui_ho_fa, euros: .euros_previstos}"
+  },
+  {
+   "question": "Quantes tasques queden i quants euros falten per gastar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada"
+   ],
+   "filter": "{total: ([.tasques_castanyada[] | select(.feta | not)] | length), euros: (([.tasques_castanyada[] | select(.feta | not) | .euros_previstos] | add) // 0)}"
+  },
+  {
+   "question": "Quant costa el local de la castanyada i quant va fer el Canigó?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros_local": {
+      "type": "number"
+     },
+     "euros_canigo": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros_local",
+     "euros_canigo"
+    ]
+   },
+   "queries": [
+    "tasques_castanyada",
+    "vendes_llibres"
+   ],
+   "filter": "{euros_local: (first(.tasques_castanyada[] | select(.tasca | ascii_downcase | contains(\"local\"))) | .euros_previstos), euros_canigo: (first(.vendes_llibres[] | select(.titol | ascii_downcase | contains(\"canigó\"))) | .euros)}"
+  },
+  {
+   "question": "Quanta gent vindrà a la castanyada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assistents": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "assistents"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quant va fer el Canigó?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "first(.vendes_llibres[] | select(.titol | ascii_downcase | contains(\"canigó\"))) | {euros: .euros}"
+  },
+  {
+   "question": "Qui va vendre el Tirant el 19 de juny?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "venedor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "venedor"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "first(.vendes_llibres[] | select((.titol | ascii_downcase | contains(\"tirant\")) and .data == \"2027-06-19\")) | {venedor: .venedor}"
+  },
+  {
+   "question": "Quants exemplars d'El quadern gris es van vendre el 5 de juny?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "copies": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "copies"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "first(.vendes_llibres[] | select((.titol | ascii_downcase | contains(\"quadern gris\")) and .data == \"2027-06-05\")) | {copies: .copies}"
+  },
+  {
+   "question": "Quin dia es va vendre el Canigó?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "first(.vendes_llibres[] | select(.titol | ascii_downcase | contains(\"canigó\"))) | {data: .data}"
+  },
+  {
+   "question": "Import cobrat pel quadern gris el 20 de juny",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "first(.vendes_llibres[] | select((.titol | ascii_downcase | contains(\"quadern gris\")) and .data == \"2027-06-20\")) | {euros: .euros}"
+  },
+  {
+   "question": "Qui va vendre el Mirall trencat el 20 de maig?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "venedor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "venedor"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "first(.vendes_llibres[] | select((.titol | ascii_downcase | contains(\"mirall trencat\")) and .data == \"2027-05-20\")) | {venedor: .venedor}"
+  },
+  {
+   "question": "Euros de La plaça del Diamant el 20 de maig",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "first(.vendes_llibres[] | select((.titol | ascii_downcase | contains(\"diamant\")) and .data == \"2027-05-20\")) | {euros: .euros}"
+  },
+  {
+   "question": "Quantes vendes hi ha apuntades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{total: (.vendes_llibres | length)}"
+  },
+  {
+   "question": "Quantes vendes ha fet l'Alba?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{total: ([.vendes_llibres[] | select((.venedor | ascii_downcase) == \"alba\")] | length)}"
+  },
+  {
+   "question": "Nombre de vendes d'El quadern gris",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{total: ([.vendes_llibres[] | select(.titol | ascii_downcase | contains(\"quadern gris\"))] | length)}"
+  },
+  {
+   "question": "Quantes vegades s'ha venut més d'un llibre de cop?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{total: ([.vendes_llibres[] | select(.copies > 1)] | length)}"
+  },
+  {
+   "question": "Total d'euros de les vendes d'en Eloi",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{euros: (([.vendes_llibres[] | select((.venedor | ascii_downcase) == \"eloi\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quants llibres hem venut en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "exemplars": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "exemplars"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{exemplars: (([.vendes_llibres[] | .copies] | add) // 0)}"
+  },
+  {
+   "question": "Quant fem de mitjana per venda?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{euros: ([.vendes_llibres[] | .euros] | add / length)}"
+  },
+  {
+   "question": "Quants euros ha fet la Berta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{euros: (([.vendes_llibres[] | select((.venedor | ascii_downcase) == \"berta\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quins llibres ha venut la Berta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{titols: [.vendes_llibres[] | select((.venedor | ascii_downcase) == \"berta\") | .titol]}"
+  },
+  {
+   "question": "Títols de les vendes de més de 30 euros",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{titols: ([.vendes_llibres[] | select(.euros > 30) | .titol] | unique)}"
+  },
+  {
+   "question": "Quins dies ha venut l'Eloi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{dies: [.vendes_llibres[] | select((.venedor | ascii_downcase) == \"eloi\") | .data]}"
+  },
+  {
+   "question": "Qui ha venut Solitud?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "venedors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "venedors"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{venedors: [.vendes_llibres[] | select(.titol | ascii_downcase | contains(\"solitud\")) | .venedor]}"
+  },
+  {
+   "question": "Quina ha estat la venda més grossa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "titol",
+     "euros"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": ".vendes_llibres | max_by(.euros) | {titol: .titol, euros: .euros}"
+  },
+  {
+   "question": "Quina va ser l'última venda?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "venedor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol",
+     "venedor"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "[.vendes_llibres[] | select(.data <= \"2027-06-22\")] | max_by(.data) | {titol: .titol, venedor: .venedor}"
+  },
+  {
+   "question": "Venda amb menys import",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "titol",
+     "euros"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": ".vendes_llibres | min_by(.euros) | {titol: .titol, euros: .euros}"
+  },
+  {
+   "question": "Quants llibres s'han venut aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "exemplars": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "exemplars"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{exemplars: (([.vendes_llibres[] | select(.data >= \"2027-06-21\" and .data <= \"2027-06-27\") | .copies] | add) // 0)}"
+  },
+  {
+   "question": "Quants euros vam fer ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{euros: (([.vendes_llibres[] | select(.data == \"2027-06-21\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quantes vendes hi va haver la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{total: ([.vendes_llibres[] | select(.data >= \"2027-06-14\" and .data <= \"2027-06-20\")] | length)}"
+  },
+  {
+   "question": "Títols venuts aquest mes",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{titols: ([.vendes_llibres[] | select(.data >= \"2027-06-01\" and .data <= \"2027-06-30\") | .titol] | unique)}"
+  },
+  {
+   "question": "Quants llibres i quants euros ha fet l'Alba?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "exemplars": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "exemplars",
+     "euros"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{exemplars: (([.vendes_llibres[] | select((.venedor | ascii_downcase) == \"alba\") | .copies] | add) // 0), euros: (([.vendes_llibres[] | select((.venedor | ascii_downcase) == \"alba\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quantes vendes hi ha i quants euros sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "vendes_llibres"
+   ],
+   "filter": "{total: (.vendes_llibres | length), euros: (([.vendes_llibres[] | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Qui va vendre Solitud el 21 de juny i a quina hora cantem a Lleida?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "venedor": {
+      "type": "string"
+     },
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "venedor",
+     "hora"
+    ]
+   },
+   "queries": [
+    "vendes_llibres",
+    "concerts_gira"
+   ],
+   "filter": "{venedor: (first(.vendes_llibres[] | select((.titol | ascii_downcase | contains(\"solitud\")) and .data == \"2027-06-21\")) | .venedor), hora: (first(.concerts_gira[] | select(.lloc | ascii_downcase | contains(\"lleida\"))) | .hora)}"
+  },
+  {
+   "question": "Quants llibres queden al magatzem?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "exemplars": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "exemplars"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "A quina hora cantem a Lleida?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "hora"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "first(.concerts_gira[] | select(.lloc | ascii_downcase | contains(\"lleida\"))) | {hora: .hora}"
+  },
+  {
+   "question": "Quants cantants venen a Girona?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cantants": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cantants"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "first(.concerts_gira[] | select(.lloc | ascii_downcase | contains(\"girona\"))) | {cantants: .cantants}"
+  },
+  {
+   "question": "Quin dia és el concert de Palma?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "first(.concerts_gira[] | select(.lloc | ascii_downcase | contains(\"palma\"))) | {data: .data}"
+  },
+  {
+   "question": "Qui fa de solista a Figueres?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "solistes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "solistes"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "first(.concerts_gira[] | select(.lloc | ascii_downcase | contains(\"figueres\"))) | {solistes: .solistes}"
+  },
+  {
+   "question": "Quant cobrem a Maó?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "first(.concerts_gira[] | select(.lloc | ascii_downcase | contains(\"maó\"))) | {euros: .euros_cache}"
+  },
+  {
+   "question": "Hora del concert d'Andorra la Vella",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "hora"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "first(.concerts_gira[] | select(.lloc | ascii_downcase | contains(\"andorra\"))) | {hora: .hora}"
+  },
+  {
+   "question": "On cantem el 5 de juny?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "first(.concerts_gira[] | select(.data == \"2027-06-05\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Nombre de concerts de la gira",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{total: (.concerts_gira | length)}"
+  },
+  {
+   "question": "Quants concerts canta la Clara de solista?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{total: ([.concerts_gira[] | select(any(.solistes[]; ascii_downcase == \"clara\"))] | length)}"
+  },
+  {
+   "question": "Quants concerts tenim del juliol cap endavant?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{total: ([.concerts_gira[] | select(.data >= \"2027-07-01\")] | length)}"
+  },
+  {
+   "question": "En quants concerts hi ha més de 28 cantants?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{total: ([.concerts_gira[] | select(.cantants > 28)] | length)}"
+  },
+  {
+   "question": "Total d'euros dels concerts de juliol",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{euros: (([.concerts_gira[] | select(.data >= \"2027-07-01\" and .data <= \"2027-07-31\") | .euros_cache] | add) // 0)}"
+  },
+  {
+   "question": "Quants diners hem cobrat fins avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{euros: (([.concerts_gira[] | select(.data <= \"2027-06-22\") | .euros_cache] | add) // 0)}"
+  },
+  {
+   "question": "Quants cantants hi ha de mitjana per concert?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cantants": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "cantants"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{cantants: ([.concerts_gira[] | .cantants] | add / length)}"
+  },
+  {
+   "question": "Quant sumen els concerts on canta la Neus?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{euros: (([.concerts_gira[] | select(any(.solistes[]; ascii_downcase == \"neus\")) | .euros_cache] | add) // 0)}"
+  },
+  {
+   "question": "On canta la Clara de solista?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "llocs"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{llocs: [.concerts_gira[] | select(any(.solistes[]; ascii_downcase == \"clara\")) | .lloc]}"
+  },
+  {
+   "question": "Llocs dels concerts amb un cobrament superior a 600 euros",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "llocs"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{llocs: [.concerts_gira[] | select(.euros_cache > 600) | .lloc]}"
+  },
+  {
+   "question": "Quins dies canta en Martí?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{dies: [.concerts_gira[] | select(any(.solistes[]; ascii_downcase == \"martí\")) | .data]}"
+  },
+  {
+   "question": "On som menys de 26 cantants?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "llocs"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{llocs: [.concerts_gira[] | select(.cantants < 26) | .lloc]}"
+  },
+  {
+   "question": "Quin concert paga més?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "lloc",
+     "euros"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": ".concerts_gira | max_by(.euros_cache) | {lloc: .lloc, euros: .euros_cache}"
+  },
+  {
+   "question": "On és el proper concert?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "lloc",
+     "data"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "[.concerts_gira[] | select(.data >= \"2027-06-22\")] | min_by(.data) | {lloc: .lloc, data: .data}"
+  },
+  {
+   "question": "Últim concert celebrat fins avui",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "lloc",
+     "data"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "[.concerts_gira[] | select(.data <= \"2027-06-22\")] | max_by(.data) | {lloc: .lloc, data: .data}"
+  },
+  {
+   "question": "Quins concerts tenim aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "llocs"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{llocs: [.concerts_gira[] | select(.data >= \"2027-06-21\" and .data <= \"2027-06-27\") | .lloc]}"
+  },
+  {
+   "question": "Hi ha concert demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hi_ha": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "hi_ha"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{hi_ha: any(.concerts_gira[]; .data == \"2027-06-23\")}"
+  },
+  {
+   "question": "Euros a cobrar la setmana vinent",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{euros: (([.concerts_gira[] | select(.data >= \"2027-06-28\" and .data <= \"2027-07-04\") | .euros_cache] | add) // 0)}"
+  },
+  {
+   "question": "Quants concerts vam fer els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{total: ([.concerts_gira[] | select(.data >= \"2027-06-16\" and .data <= \"2027-06-22\")] | length)}"
+  },
+  {
+   "question": "A quina hora cantem a Perpinyà i quants som?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hora": {
+      "type": "string"
+     },
+     "cantants": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hora",
+     "cantants"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "first(.concerts_gira[] | select(.lloc | ascii_downcase | contains(\"perpinyà\"))) | {hora: .hora, cantants: .cantants}"
+  },
+  {
+   "question": "Quants concerts hi ha i quants euros sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "concerts_gira"
+   ],
+   "filter": "{total: (.concerts_gira | length), euros: (([.concerts_gira[] | .euros_cache] | add) // 0)}"
+  },
+  {
+   "question": "Quin dia cantem a Girona i quin dia van els gegants a Berga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia_concert": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "dia_gegants": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia_concert",
+     "dia_gegants"
+    ]
+   },
+   "queries": [
+    "concerts_gira",
+    "sortides_gegants"
+   ],
+   "filter": "{dia_concert: (first(.concerts_gira[] | select(.lloc | ascii_downcase | contains(\"girona\"))) | .data), dia_gegants: (first(.sortides_gegants[] | select(.lloc | ascii_downcase | contains(\"berga\"))) | .data)}"
+  },
+  {
+   "question": "Quin concert ha agradat més al públic?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  }
+ ]
+}

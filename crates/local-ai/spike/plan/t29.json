@@ -1,0 +1,4271 @@
+{
+ "date": "2026-11-24",
+ "tools": [
+  {
+   "name": "Exercicis de fisioteràpia",
+   "queries": [
+    {
+     "name": "sessions_fisio",
+     "description": "Torna les sessions d'exercicis de fisioteràpia amb la data, l'exercici, les sèries, les repeticions, el dolor sentit de 0 a 10 i si s'ha fet.",
+     "records": [
+      {
+       "data": "2026-10-29",
+       "exercici": "Pont de glutis",
+       "series": 3,
+       "repeticions": 12,
+       "dolor": 3,
+       "fet": true
+      },
+      {
+       "data": "2026-11-05",
+       "exercici": "Rotació externa d'espatlla",
+       "series": 3,
+       "repeticions": 15,
+       "dolor": 4,
+       "fet": true
+      },
+      {
+       "data": "2026-11-10",
+       "exercici": "Estiraments d'isquiotibials",
+       "series": 2,
+       "repeticions": 30,
+       "dolor": 1,
+       "fet": true
+      },
+      {
+       "data": "2026-11-12",
+       "exercici": "Pont de glutis",
+       "series": 3,
+       "repeticions": 12,
+       "dolor": 2,
+       "fet": true
+      },
+      {
+       "data": "2026-11-16",
+       "exercici": "Planxa lateral",
+       "series": 3,
+       "repeticions": 20,
+       "dolor": 5,
+       "fet": true
+      },
+      {
+       "data": "2026-11-18",
+       "exercici": "Rotació externa d'espatlla",
+       "series": 3,
+       "repeticions": 15,
+       "dolor": 4,
+       "fet": true
+      },
+      {
+       "data": "2026-11-20",
+       "exercici": "Estiraments d'isquiotibials",
+       "series": 2,
+       "repeticions": 30,
+       "dolor": 0,
+       "fet": false
+      },
+      {
+       "data": "2026-11-23",
+       "exercici": "Pont de glutis",
+       "series": 4,
+       "repeticions": 15,
+       "dolor": 2,
+       "fet": true
+      },
+      {
+       "data": "2026-11-24",
+       "exercici": "Planxa lateral",
+       "series": 3,
+       "repeticions": 20,
+       "dolor": 3,
+       "fet": true
+      },
+      {
+       "data": "2026-11-26",
+       "exercici": "Rotació externa d'espatlla",
+       "series": 3,
+       "repeticions": 15,
+       "dolor": 0,
+       "fet": false
+      },
+      {
+       "data": "2026-11-30",
+       "exercici": "Pont de glutis",
+       "series": 4,
+       "repeticions": 15,
+       "dolor": 0,
+       "fet": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Tensió arterial",
+   "queries": [
+    {
+     "name": "mesures_tensio",
+     "description": "Torna les mesures de tensió arterial amb la data, l'hora, qui s'ha mesurat, la tensió alta, la tensió baixa i el pols.",
+     "records": [
+      {
+       "data": "2026-10-28",
+       "hora": "08:00",
+       "qui": "Pere",
+       "sistolica": 140,
+       "diastolica": 90,
+       "pols": 74
+      },
+      {
+       "data": "2026-11-05",
+       "hora": "08:10",
+       "qui": "Pere",
+       "sistolica": 138,
+       "diastolica": 88,
+       "pols": 72
+      },
+      {
+       "data": "2026-11-08",
+       "hora": "08:20",
+       "qui": "Pere",
+       "sistolica": 135,
+       "diastolica": 86,
+       "pols": 70
+      },
+      {
+       "data": "2026-11-12",
+       "hora": "19:30",
+       "qui": "Roser",
+       "sistolica": 122,
+       "diastolica": 78,
+       "pols": 66
+      },
+      {
+       "data": "2026-11-15",
+       "hora": "08:05",
+       "qui": "Pere",
+       "sistolica": 142,
+       "diastolica": 91,
+       "pols": 75
+      },
+      {
+       "data": "2026-11-17",
+       "hora": "19:45",
+       "qui": "Roser",
+       "sistolica": 118,
+       "diastolica": 75,
+       "pols": 62
+      },
+      {
+       "data": "2026-11-18",
+       "hora": "08:15",
+       "qui": "Pere",
+       "sistolica": 133,
+       "diastolica": 85,
+       "pols": 68
+      },
+      {
+       "data": "2026-11-19",
+       "hora": "20:00",
+       "qui": "Roser",
+       "sistolica": 125,
+       "diastolica": 80,
+       "pols": 64
+      },
+      {
+       "data": "2026-11-22",
+       "hora": "08:30",
+       "qui": "Pere",
+       "sistolica": 130,
+       "diastolica": 84,
+       "pols": 69
+      },
+      {
+       "data": "2026-11-23",
+       "hora": "08:10",
+       "qui": "Pere",
+       "sistolica": 128,
+       "diastolica": 82,
+       "pols": 67
+      },
+      {
+       "data": "2026-11-24",
+       "hora": "08:20",
+       "qui": "Roser",
+       "sistolica": 120,
+       "diastolica": 76,
+       "pols": 63
+      }
+     ]
+    },
+    {
+     "name": "medicaments_tensio",
+     "description": "Torna els medicaments per a la tensió amb el nom, qui el pren, la dosi en mil·ligrams, el moment del dia i la data de caducitat.",
+     "records": [
+      {
+       "nom": "Enalapril",
+       "qui": "Pere",
+       "dosi_mg": 10,
+       "moment": "matí",
+       "caduca": "2026-12-15"
+      },
+      {
+       "nom": "Amlodipina",
+       "qui": "Pere",
+       "dosi_mg": 5,
+       "moment": "vespre",
+       "caduca": "2026-12-02"
+      },
+      {
+       "nom": "Hidroclorotiazida",
+       "qui": "Roser",
+       "dosi_mg": 25,
+       "moment": "matí",
+       "caduca": "2026-12-28"
+      },
+      {
+       "nom": "Atorvastatina",
+       "qui": "Pere",
+       "dosi_mg": 20,
+       "moment": "vespre",
+       "caduca": "2026-11-27"
+      },
+      {
+       "nom": "Omega 3",
+       "qui": "Roser",
+       "dosi_mg": 1000,
+       "moment": "matí",
+       "caduca": "2026-11-19"
+      },
+      {
+       "nom": "Aspirina",
+       "qui": "Pere",
+       "dosi_mg": 100,
+       "moment": "matí",
+       "caduca": "2026-12-20"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Dietari d'al·lèrgies",
+   "queries": [
+    {
+     "name": "reaccions",
+     "description": "Torna les reaccions al·lèrgiques amb la data, qui les ha tingut, el que les ha provocat, el símptoma, la gravetat i les hores que han durat.",
+     "records": [
+      {
+       "data": "2026-10-20",
+       "qui": "Jana",
+       "desencadenant": "Fruits secs",
+       "simptoma": "urticària",
+       "gravetat": "moderada",
+       "durada_hores": 6
+      },
+      {
+       "data": "2026-10-31",
+       "qui": "Pau",
+       "desencadenant": "Gluten",
+       "simptoma": "mal de panxa",
+       "gravetat": "lleu",
+       "durada_hores": 3
+      },
+      {
+       "data": "2026-11-04",
+       "qui": "Jana",
+       "desencadenant": "Marisc",
+       "simptoma": "inflor de llavis",
+       "gravetat": "greu",
+       "durada_hores": 12
+      },
+      {
+       "data": "2026-11-09",
+       "qui": "Pau",
+       "desencadenant": "Llet",
+       "simptoma": "vòmits",
+       "gravetat": "moderada",
+       "durada_hores": 2
+      },
+      {
+       "data": "2026-11-12",
+       "qui": "Marc",
+       "desencadenant": "Pol·len",
+       "simptoma": "ulls vermells",
+       "gravetat": "moderada",
+       "durada_hores": 4
+      },
+      {
+       "data": "2026-11-13",
+       "qui": "Jana",
+       "desencadenant": "Ou",
+       "simptoma": "picor",
+       "gravetat": "lleu",
+       "durada_hores": 1
+      },
+      {
+       "data": "2026-11-17",
+       "qui": "Marc",
+       "desencadenant": "Pol·len",
+       "simptoma": "esternuts",
+       "gravetat": "lleu",
+       "durada_hores": 5
+      },
+      {
+       "data": "2026-11-20",
+       "qui": "Pau",
+       "desencadenant": "Gluten",
+       "simptoma": "mal de panxa",
+       "gravetat": "moderada",
+       "durada_hores": 8
+      },
+      {
+       "data": "2026-11-23",
+       "qui": "Jana",
+       "desencadenant": "Fruits secs",
+       "simptoma": "picor",
+       "gravetat": "lleu",
+       "durada_hores": 2
+      },
+      {
+       "data": "2026-11-24",
+       "qui": "Marc",
+       "desencadenant": "Àcars",
+       "simptoma": "tos",
+       "gravetat": "lleu",
+       "durada_hores": 1
+      }
+     ]
+    },
+    {
+     "name": "visites_alergolog",
+     "description": "Torna les visites a l'al·lergòleg amb la data, qui hi va, el metge, el lloc, l'hora i si la visita està confirmada.",
+     "records": [
+      {
+       "data": "2026-10-22",
+       "qui": "Jana",
+       "metge": "Dra. Casals",
+       "lloc": "Hospital de Mataró",
+       "hora": "10:30",
+       "confirmada": true
+      },
+      {
+       "data": "2026-11-06",
+       "qui": "Pau",
+       "metge": "Dra. Casals",
+       "lloc": "Hospital de Mataró",
+       "hora": "11:00",
+       "confirmada": true
+      },
+      {
+       "data": "2026-11-18",
+       "qui": "Marc",
+       "metge": "Dr. Ferrer",
+       "lloc": "CAP Cirera",
+       "hora": "09:15",
+       "confirmada": true
+      },
+      {
+       "data": "2026-11-27",
+       "qui": "Jana",
+       "metge": "Dra. Casals",
+       "lloc": "Hospital de Mataró",
+       "hora": "10:00",
+       "confirmada": true
+      },
+      {
+       "data": "2026-12-10",
+       "qui": "Pau",
+       "metge": "Dr. Ferrer",
+       "lloc": "CAP Cirera",
+       "hora": "16:30",
+       "confirmada": false
+      },
+      {
+       "data": "2026-12-18",
+       "qui": "Marc",
+       "metge": "Dra. Casals",
+       "lloc": "Hospital de Mataró",
+       "hora": "12:15",
+       "confirmada": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Revisions d'ulleres i dentista",
+   "queries": [
+    {
+     "name": "revisions",
+     "description": "Torna les revisions al dentista i a l'òptica amb la data, el tipus, qui hi va, el lloc, el preu en euros i si ja s'ha fet.",
+     "records": [
+      {
+       "data": "2026-10-16",
+       "tipus": "Dentista",
+       "qui": "Núria",
+       "lloc": "Clínica Dental Riera",
+       "preu": 55,
+       "feta": true
+      },
+      {
+       "data": "2026-10-27",
+       "tipus": "Òptica",
+       "qui": "Jordi",
+       "lloc": "Òptica Vila",
+       "preu": 25,
+       "feta": true
+      },
+      {
+       "data": "2026-11-03",
+       "tipus": "Dentista",
+       "qui": "Biel",
+       "lloc": "Clínica Dental Riera",
+       "preu": 40,
+       "feta": true
+      },
+      {
+       "data": "2026-11-10",
+       "tipus": "Òptica",
+       "qui": "Núria",
+       "lloc": "Òptica Vila",
+       "preu": 30,
+       "feta": true
+      },
+      {
+       "data": "2026-11-17",
+       "tipus": "Dentista",
+       "qui": "Jordi",
+       "lloc": "Dental Mar",
+       "preu": 120,
+       "feta": true
+      },
+      {
+       "data": "2026-11-20",
+       "tipus": "Òptica",
+       "qui": "Biel",
+       "lloc": "Òptica Vila",
+       "preu": 35,
+       "feta": true
+      },
+      {
+       "data": "2026-11-25",
+       "tipus": "Dentista",
+       "qui": "Núria",
+       "lloc": "Clínica Dental Riera",
+       "preu": 60,
+       "feta": false
+      },
+      {
+       "data": "2026-12-02",
+       "tipus": "Òptica",
+       "qui": "Jordi",
+       "lloc": "Òptica Vila",
+       "preu": 25,
+       "feta": false
+      },
+      {
+       "data": "2026-12-09",
+       "tipus": "Dentista",
+       "qui": "Biel",
+       "lloc": "Dental Mar",
+       "preu": 45,
+       "feta": false
+      },
+      {
+       "data": "2026-12-16",
+       "tipus": "Dentista",
+       "qui": "Jordi",
+       "lloc": "Clínica Dental Riera",
+       "preu": 55,
+       "feta": false
+      }
+     ]
+    },
+    {
+     "name": "ulleres",
+     "description": "Torna les ulleres i lents comprades amb qui les porta, el model, la data de compra, el preu en euros i si ja s'han recollit.",
+     "records": [
+      {
+       "qui": "Núria",
+       "model": "Vogue marró",
+       "data_compra": "2026-10-29",
+       "preu": 180,
+       "recollides": true
+      },
+      {
+       "qui": "Jordi",
+       "model": "Ray-Ban negres",
+       "data_compra": "2026-11-06",
+       "preu": 150,
+       "recollides": true
+      },
+      {
+       "qui": "Núria",
+       "model": "Ulleres de lectura",
+       "data_compra": "2026-11-13",
+       "preu": 60,
+       "recollides": true
+      },
+      {
+       "qui": "Biel",
+       "model": "Ulleres de sol Polar",
+       "data_compra": "2026-11-18",
+       "preu": 70,
+       "recollides": true
+      },
+      {
+       "qui": "Jordi",
+       "model": "Lents de contacte",
+       "data_compra": "2026-11-21",
+       "preu": 45,
+       "recollides": false
+      },
+      {
+       "qui": "Biel",
+       "model": "Montura Flexi blava",
+       "data_compra": "2026-11-24",
+       "preu": 95,
+       "recollides": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Lesions de córrer",
+   "queries": [
+    {
+     "name": "lesions",
+     "description": "Torna les lesions de córrer amb la data, qui s'ha lesionat, la zona del cos, el tipus de lesió i els dies de repòs.",
+     "records": [
+      {
+       "data": "2026-10-18",
+       "qui": "Eva",
+       "zona": "genoll",
+       "tipus": "tendinitis",
+       "dies_repos": 14
+      },
+      {
+       "data": "2026-10-30",
+       "qui": "Quim",
+       "zona": "taló",
+       "tipus": "fascitis plantar",
+       "dies_repos": 21
+      },
+      {
+       "data": "2026-11-04",
+       "qui": "Eva",
+       "zona": "tíbia",
+       "tipus": "periostitis",
+       "dies_repos": 10
+      },
+      {
+       "data": "2026-11-08",
+       "qui": "Laia",
+       "zona": "turmell",
+       "tipus": "esquinç",
+       "dies_repos": 18
+      },
+      {
+       "data": "2026-11-12",
+       "qui": "Quim",
+       "zona": "bessó",
+       "tipus": "contractura",
+       "dies_repos": 4
+      },
+      {
+       "data": "2026-11-13",
+       "qui": "Quim",
+       "zona": "genoll",
+       "tipus": "sobrecàrrega",
+       "dies_repos": 7
+      },
+      {
+       "data": "2026-11-19",
+       "qui": "Laia",
+       "zona": "bessó",
+       "tipus": "contractura",
+       "dies_repos": 5
+      },
+      {
+       "data": "2026-11-23",
+       "qui": "Eva",
+       "zona": "taló",
+       "tipus": "fascitis plantar",
+       "dies_repos": 12
+      },
+      {
+       "data": "2026-11-24",
+       "qui": "Laia",
+       "zona": "genoll",
+       "tipus": "cintilla iliotibial",
+       "dies_repos": 6
+      }
+     ]
+    },
+    {
+     "name": "sortides_corrent",
+     "description": "Torna les sortides a córrer amb la data, qui les fa, la ruta, els quilòmetres i la llista de companys que hi van.",
+     "records": [
+      {
+       "data": "2026-11-02",
+       "qui": "Eva",
+       "ruta": "Serra de Marina",
+       "km": 10.5,
+       "amb": [
+        "Laia"
+       ]
+      },
+      {
+       "data": "2026-11-07",
+       "qui": "Quim",
+       "ruta": "Platja de Premià",
+       "km": 8,
+       "amb": [
+        "Eva",
+        "Laia"
+       ]
+      },
+      {
+       "data": "2026-11-11",
+       "qui": "Laia",
+       "ruta": "Parc de la Serralada",
+       "km": 6.2,
+       "amb": [
+        "Quim"
+       ]
+      },
+      {
+       "data": "2026-11-15",
+       "qui": "Eva",
+       "ruta": "Serra de Marina",
+       "km": 12,
+       "amb": [
+        "Quim",
+        "Laia"
+       ]
+      },
+      {
+       "data": "2026-11-17",
+       "qui": "Quim",
+       "ruta": "Platja de Premià",
+       "km": 5,
+       "amb": [
+        "Eva"
+       ]
+      },
+      {
+       "data": "2026-11-21",
+       "qui": "Laia",
+       "ruta": "Parc de la Serralada",
+       "km": 7.5,
+       "amb": [
+        "Eva",
+        "Quim"
+       ]
+      },
+      {
+       "data": "2026-11-22",
+       "qui": "Eva",
+       "ruta": "Serra de Marina",
+       "km": 14,
+       "amb": [
+        "Laia"
+       ]
+      },
+      {
+       "data": "2026-11-24",
+       "qui": "Quim",
+       "ruta": "Platja de Premià",
+       "km": 5.5,
+       "amb": [
+        "Laia"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Aigua que bec",
+   "queries": [
+    {
+     "name": "aigua_diaria",
+     "description": "Torna l'aigua beguda cada dia per cada persona amb la data, qui, els litres i si ha arribat a l'objectiu de dos litres.",
+     "records": [
+      {
+       "data": "2026-11-19",
+       "qui": "Marta",
+       "litres": 1.5,
+       "objectiu_assolit": false
+      },
+      {
+       "data": "2026-11-19",
+       "qui": "Oriol",
+       "litres": 2.5,
+       "objectiu_assolit": true
+      },
+      {
+       "data": "2026-11-20",
+       "qui": "Marta",
+       "litres": 2,
+       "objectiu_assolit": true
+      },
+      {
+       "data": "2026-11-20",
+       "qui": "Oriol",
+       "litres": 1.2,
+       "objectiu_assolit": false
+      },
+      {
+       "data": "2026-11-21",
+       "qui": "Marta",
+       "litres": 1.8,
+       "objectiu_assolit": false
+      },
+      {
+       "data": "2026-11-21",
+       "qui": "Oriol",
+       "litres": 1.9,
+       "objectiu_assolit": false
+      },
+      {
+       "data": "2026-11-22",
+       "qui": "Marta",
+       "litres": 2.4,
+       "objectiu_assolit": true
+      },
+      {
+       "data": "2026-11-22",
+       "qui": "Oriol",
+       "litres": 2.2,
+       "objectiu_assolit": true
+      },
+      {
+       "data": "2026-11-23",
+       "qui": "Marta",
+       "litres": 2.1,
+       "objectiu_assolit": true
+      },
+      {
+       "data": "2026-11-23",
+       "qui": "Oriol",
+       "litres": 1.6,
+       "objectiu_assolit": false
+      },
+      {
+       "data": "2026-11-24",
+       "qui": "Marta",
+       "litres": 0.8,
+       "objectiu_assolit": false
+      },
+      {
+       "data": "2026-11-24",
+       "qui": "Oriol",
+       "litres": 1.1,
+       "objectiu_assolit": false
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "question": "Quantes repeticions porta la rotació d'espatlla?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "repeticions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "repeticions"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "first(.sessions_fisio[] | select(.exercici | ascii_downcase | contains(\"rotació\"))) | {repeticions: .repeticions}"
+  },
+  {
+   "question": "Quin dolor vaig apuntar a la planxa lateral del 16 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dolor": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "dolor"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "first(.sessions_fisio[] | select(.data == \"2026-11-16\" and (.exercici | ascii_downcase | contains(\"planxa\")))) | {dolor: .dolor}"
+  },
+  {
+   "question": "Quin exercici toca el 26 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "exercici": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "exercici"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "first(.sessions_fisio[] | select(.data == \"2026-11-26\")) | {exercici: .exercici}"
+  },
+  {
+   "question": "I el dia 12 de novembre, quin dolor vaig tenir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dolor": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "dolor"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "first(.sessions_fisio[] | select(.data == \"2026-11-12\")) | {dolor: .dolor}"
+  },
+  {
+   "question": "Quantes sèries porta la planxa lateral?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "series": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "series"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "first(.sessions_fisio[] | select(.exercici | ascii_downcase | contains(\"planxa\"))) | {series: .series}"
+  },
+  {
+   "question": "Exercici fet el 5 de novembre",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "exercici": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "exercici"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "first(.sessions_fisio[] | select(.data == \"2026-11-05\")) | {exercici: .exercici}"
+  },
+  {
+   "question": "Vaig fer la sessió del 20 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "fet": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "fet"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "first(.sessions_fisio[] | select(.data == \"2026-11-20\")) | {fet: .fet}"
+  },
+  {
+   "question": "Quantes sessions hi ha apuntades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{total: (.sessions_fisio | length)}"
+  },
+  {
+   "question": "Quantes vegades he fet el pont de glutis?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{total: ([.sessions_fisio[] | select(.fet == true and (.exercici | ascii_downcase | contains(\"pont\")))] | length)}"
+  },
+  {
+   "question": "Quantes sessions m'he saltat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{total: ([.sessions_fisio[] | select(.fet == false and .data <= \"2026-11-24\")] | length)}"
+  },
+  {
+   "question": "Nombre de sessions amb dolor de 4 o més",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{total: ([.sessions_fisio[] | select(.dolor >= 4)] | length)}"
+  },
+  {
+   "question": "Total de sèries de pont de glutis que he fet",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "series": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "series"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{series: (([.sessions_fisio[] | select(.fet == true and (.exercici | ascii_downcase | contains(\"pont\"))) | .series] | add) // 0)}"
+  },
+  {
+   "question": "Quin dolor mitjà tinc a les sessions fetes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dolor_mitja": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "dolor_mitja"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{dolor_mitja: ([.sessions_fisio[] | select(.fet == true) | .dolor] | add / length)}"
+  },
+  {
+   "question": "Total de sèries fetes aquest mes",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "series": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "series"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{series: (([.sessions_fisio[] | select(.fet == true and .data >= \"2026-11-01\" and .data <= \"2026-11-30\") | .series] | add) // 0)}"
+  },
+  {
+   "question": "Quant mal em fa de mitjana el pont de glutis?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dolor_mitja": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "dolor_mitja"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{dolor_mitja: ([.sessions_fisio[] | select(.fet == true and (.exercici | ascii_downcase | contains(\"pont\"))) | .dolor] | add / length)}"
+  },
+  {
+   "question": "Quins exercicis m'han fet més de 3 de dolor?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "exercicis": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "exercicis"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{exercicis: ([.sessions_fisio[] | select(.dolor > 3) | .exercici] | unique)}"
+  },
+  {
+   "question": "Llista dels dies que no vaig fer la sessió",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{dies: [.sessions_fisio[] | select(.fet == false and .data <= \"2026-11-24\") | .data]}"
+  },
+  {
+   "question": "Quins dies tinc pont de glutis a partir d'avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{dies: [.sessions_fisio[] | select(.data >= \"2026-11-24\" and (.exercici | ascii_downcase | contains(\"pont\"))) | .data]}"
+  },
+  {
+   "question": "Quins exercicis porten 4 sèries?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "exercicis": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "exercicis"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{exercicis: ([.sessions_fisio[] | select(.series == 4) | .exercici] | unique)}"
+  },
+  {
+   "question": "Quin exercici m'ha fet més mal?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "exercici": {
+      "type": "string"
+     },
+     "dolor": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "exercici",
+     "dolor"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": ".sessions_fisio | max_by(.dolor) | {exercici: .exercici, dolor: .dolor}"
+  },
+  {
+   "question": "Quina va ser l'última sessió que vaig fer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "exercici": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "exercici"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "[.sessions_fisio[] | select(.fet == true and .data <= \"2026-11-24\")] | max_by(.data) | {data: .data, exercici: .exercici}"
+  },
+  {
+   "question": "Quina és la propera sessió que em queda per fer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "exercici": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "exercici"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "[.sessions_fisio[] | select(.fet == false and .data >= \"2026-11-24\")] | min_by(.data) | {data: .data, exercici: .exercici}"
+  },
+  {
+   "question": "Què toca fer avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "exercici": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "exercici"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "first(.sessions_fisio[] | select(.data == \"2026-11-24\")) | {exercici: .exercici}"
+  },
+  {
+   "question": "Quantes sèries de pont vaig fer ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "series": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "series"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "first(.sessions_fisio[] | select(.data == \"2026-11-23\" and (.exercici | ascii_downcase | contains(\"pont\")))) | {series: .series}"
+  },
+  {
+   "question": "Quantes sessions he fet aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{total: ([.sessions_fisio[] | select(.fet == true and .data >= \"2026-11-23\" and .data <= \"2026-11-29\")] | length)}"
+  },
+  {
+   "question": "Quins exercicis tinc la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "exercicis": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "exercicis"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{exercicis: [.sessions_fisio[] | select(.data >= \"2026-11-30\" and .data <= \"2026-12-06\") | .exercici]}"
+  },
+  {
+   "question": "Quantes sessions hi ha apuntades i quantes en porto fetes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "fetes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "fetes"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{total: (.sessions_fisio | length), fetes: ([.sessions_fisio[] | select(.fet == true)] | length)}"
+  },
+  {
+   "question": "Quin és el primer i l'últim dia apuntats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "primer": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "ultim": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "primer",
+     "ultim"
+    ]
+   },
+   "queries": [
+    "sessions_fisio"
+   ],
+   "filter": "{primer: (.sessions_fisio | min_by(.data) | .data), ultim: (.sessions_fisio | max_by(.data) | .data)}"
+  },
+  {
+   "question": "Quantes sessions de fisio he fet aquesta setmana i quantes sortides a córrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sessions": {
+      "type": "integer"
+     },
+     "sortides": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sessions",
+     "sortides"
+    ]
+   },
+   "queries": [
+    "sessions_fisio",
+    "sortides_corrent"
+   ],
+   "filter": "{sessions: ([.sessions_fisio[] | select(.fet == true and .data >= \"2026-11-23\" and .data <= \"2026-11-29\")] | length), sortides: ([.sortides_corrent[] | select(.data >= \"2026-11-23\" and .data <= \"2026-11-29\")] | length)}"
+  },
+  {
+   "question": "Quin fisioterapeuta em fa els exercicis?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "fisioterapeuta": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "fisioterapeuta"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quina tensió va tenir la Roser el 12 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sistolica": {
+      "type": "integer"
+     },
+     "diastolica": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sistolica",
+     "diastolica"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "first(.mesures_tensio[] | select((.qui | ascii_downcase) == \"roser\" and .data == \"2026-11-12\")) | {sistolica: .sistolica, diastolica: .diastolica}"
+  },
+  {
+   "question": "A quina hora es va mesurar la tensió el 15 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "hora"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "first(.mesures_tensio[] | select(.data == \"2026-11-15\")) | {hora: .hora}"
+  },
+  {
+   "question": "Quin pols tenia el Pere el 5 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pols": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pols"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "first(.mesures_tensio[] | select((.qui | ascii_downcase) == \"pere\" and .data == \"2026-11-05\")) | {pols: .pols}"
+  },
+  {
+   "question": "Dosi en mg de l'Enalapril",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dosi_mg": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "dosi_mg"
+    ]
+   },
+   "queries": [
+    "medicaments_tensio"
+   ],
+   "filter": "first(.medicaments_tensio[] | select(.nom | ascii_downcase | contains(\"enalapril\"))) | {dosi_mg: .dosi_mg}"
+  },
+  {
+   "question": "La hidroclorotiazida es pren al matí o al vespre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "moment": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "moment"
+    ]
+   },
+   "queries": [
+    "medicaments_tensio"
+   ],
+   "filter": "first(.medicaments_tensio[] | select(.nom | ascii_downcase | contains(\"hidroclorotiazida\"))) | {moment: .moment}"
+  },
+  {
+   "question": "Qui es pren l'atorvastatina?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "medicaments_tensio"
+   ],
+   "filter": "first(.medicaments_tensio[] | select(.nom | ascii_downcase | contains(\"atorvastatina\"))) | {qui: .qui}"
+  },
+  {
+   "question": "Quan caduca l'amlodipina?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "caduca": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "caduca"
+    ]
+   },
+   "queries": [
+    "medicaments_tensio"
+   ],
+   "filter": "first(.medicaments_tensio[] | select(.nom | ascii_downcase | contains(\"amlodipina\"))) | {caduca: .caduca}"
+  },
+  {
+   "question": "Total de mesures guardades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "{total: (.mesures_tensio | length)}"
+  },
+  {
+   "question": "Quantes vegades s'ha mesurat la tensió la Roser?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "{total: ([.mesures_tensio[] | select((.qui | ascii_downcase) == \"roser\")] | length)}"
+  },
+  {
+   "question": "Quantes mesures tenen la tensió alta per sobre de 135?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "{total: ([.mesures_tensio[] | select(.sistolica > 135)] | length)}"
+  },
+  {
+   "question": "Quants medicaments pren el Pere?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "medicaments_tensio"
+   ],
+   "filter": "{total: ([.medicaments_tensio[] | select((.qui | ascii_downcase) == \"pere\")] | length)}"
+  },
+  {
+   "question": "Quina és la tensió alta mitjana del Pere?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sistolica_mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "sistolica_mitjana"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "{sistolica_mitjana: ([.mesures_tensio[] | select((.qui | ascii_downcase) == \"pere\") | .sistolica] | add / length)}"
+  },
+  {
+   "question": "Pols mitjà de la Roser",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pols_mitja": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "pols_mitja"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "{pols_mitja: ([.mesures_tensio[] | select((.qui | ascii_downcase) == \"roser\") | .pols] | add / length)}"
+  },
+  {
+   "question": "Quants mil·ligrams pren en total la Roser?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dosi_mg": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "dosi_mg"
+    ]
+   },
+   "queries": [
+    "medicaments_tensio"
+   ],
+   "filter": "{dosi_mg: (([.medicaments_tensio[] | select((.qui | ascii_downcase) == \"roser\") | .dosi_mg] | add) // 0)}"
+  },
+  {
+   "question": "Suma de mg de les pastilles del matí del Pere",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dosi_mg": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "dosi_mg"
+    ]
+   },
+   "queries": [
+    "medicaments_tensio"
+   ],
+   "filter": "{dosi_mg: (([.medicaments_tensio[] | select((.qui | ascii_downcase) == \"pere\" and .moment == \"matí\") | .dosi_mg] | add) // 0)}"
+  },
+  {
+   "question": "Quins dies m'he mesurat al vespre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "{dies: [.mesures_tensio[] | select(.hora >= \"18:00\") | .data]}"
+  },
+  {
+   "question": "Quins medicaments pren la Roser?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "medicaments": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "medicaments"
+    ]
+   },
+   "queries": [
+    "medicaments_tensio"
+   ],
+   "filter": "{medicaments: [.medicaments_tensio[] | select((.qui | ascii_downcase) == \"roser\") | .nom]}"
+  },
+  {
+   "question": "Llista dels medicaments del vespre",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "medicaments": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "medicaments"
+    ]
+   },
+   "queries": [
+    "medicaments_tensio"
+   ],
+   "filter": "{medicaments: [.medicaments_tensio[] | select(.moment == \"vespre\") | .nom]}"
+  },
+  {
+   "question": "Quins dies la tensió baixa ha estat de 85 o més?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "{dies: [.mesures_tensio[] | select(.diastolica >= 85) | .data]}"
+  },
+  {
+   "question": "Quina ha estat la tensió més alta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sistolica": {
+      "type": "integer"
+     },
+     "diastolica": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sistolica",
+     "diastolica"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": ".mesures_tensio | max_by(.sistolica) | {sistolica: .sistolica, diastolica: .diastolica}"
+  },
+  {
+   "question": "Quin és el següent medicament que caduca?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     },
+     "caduca": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "nom",
+     "caduca"
+    ]
+   },
+   "queries": [
+    "medicaments_tensio"
+   ],
+   "filter": "[.medicaments_tensio[] | select(.caduca >= \"2026-11-24\")] | min_by(.caduca) | {nom: .nom, caduca: .caduca}"
+  },
+  {
+   "question": "Quina és l'última tensió de la Roser?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sistolica": {
+      "type": "integer"
+     },
+     "diastolica": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sistolica",
+     "diastolica"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "[.mesures_tensio[] | select((.qui | ascii_downcase) == \"roser\" and .data <= \"2026-11-24\")] | max_by(.data) | {sistolica: .sistolica, diastolica: .diastolica}"
+  },
+  {
+   "question": "Quina tensió em va sortir ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sistolica": {
+      "type": "integer"
+     },
+     "diastolica": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sistolica",
+     "diastolica"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "first(.mesures_tensio[] | select(.data == \"2026-11-23\")) | {sistolica: .sistolica, diastolica: .diastolica}"
+  },
+  {
+   "question": "Quantes mesures hi ha aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "{total: ([.mesures_tensio[] | select(.data >= \"2026-11-23\" and .data <= \"2026-11-29\")] | length)}"
+  },
+  {
+   "question": "Pols mitjà dels últims 7 dies",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pols_mitja": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "pols_mitja"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "{pols_mitja: ([.mesures_tensio[] | select(.data >= \"2026-11-18\" and .data <= \"2026-11-24\") | .pols] | add / length)}"
+  },
+  {
+   "question": "Quins medicaments caduquen aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "medicaments": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "medicaments"
+    ]
+   },
+   "queries": [
+    "medicaments_tensio"
+   ],
+   "filter": "{medicaments: [.medicaments_tensio[] | select(.caduca >= \"2026-11-01\" and .caduca <= \"2026-11-30\") | .nom]}"
+  },
+  {
+   "question": "Quina és la tensió alta més gran i la més petita?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "maxima": {
+      "type": "integer"
+     },
+     "minima": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "maxima",
+     "minima"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "{maxima: (.mesures_tensio | max_by(.sistolica) | .sistolica), minima: (.mesures_tensio | min_by(.sistolica) | .sistolica)}"
+  },
+  {
+   "question": "Quantes mesures té el Pere i quantes la Roser?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pere": {
+      "type": "integer"
+     },
+     "roser": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pere",
+     "roser"
+    ]
+   },
+   "queries": [
+    "mesures_tensio"
+   ],
+   "filter": "{pere: ([.mesures_tensio[] | select((.qui | ascii_downcase) == \"pere\")] | length), roser: ([.mesures_tensio[] | select((.qui | ascii_downcase) == \"roser\")] | length)}"
+  },
+  {
+   "question": "Quantes mesures de tensió hi ha aquesta setmana i quants litres va beure l'Oriol ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mesures": {
+      "type": "integer"
+     },
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mesures",
+     "litres"
+    ]
+   },
+   "queries": [
+    "mesures_tensio",
+    "aigua_diaria"
+   ],
+   "filter": "{mesures: ([.mesures_tensio[] | select(.data >= \"2026-11-23\" and .data <= \"2026-11-29\")] | length), litres: (first(.aigua_diaria[] | select((.qui | ascii_downcase) == \"oriol\" and .data == \"2026-11-23\")) | .litres)}"
+  },
+  {
+   "question": "Quin tensiòmetre faig servir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tensiometre": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tensiometre"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quin símptoma va tenir la Jana amb el marisc?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "simptoma": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "simptoma"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "first(.reaccions[] | select((.qui | ascii_downcase) == \"jana\" and (.desencadenant | ascii_downcase | contains(\"marisc\")))) | {simptoma: .simptoma}"
+  },
+  {
+   "question": "Amb què va reaccionar el Pau el 9 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "desencadenant": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "desencadenant"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "first(.reaccions[] | select((.qui | ascii_downcase) == \"pau\" and .data == \"2026-11-09\")) | {desencadenant: .desencadenant}"
+  },
+  {
+   "question": "Quina gravetat va tenir la reacció del 4 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "gravetat": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "gravetat"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "first(.reaccions[] | select(.data == \"2026-11-04\")) | {gravetat: .gravetat}"
+  },
+  {
+   "question": "Està confirmada la visita del 10 de desembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "confirmada": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "confirmada"
+    ]
+   },
+   "queries": [
+    "visites_alergolog"
+   ],
+   "filter": "first(.visites_alergolog[] | select(.data == \"2026-12-10\")) | {confirmada: .confirmada}"
+  },
+  {
+   "question": "A quina hora és la visita del 27 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "hora"
+    ]
+   },
+   "queries": [
+    "visites_alergolog"
+   ],
+   "filter": "first(.visites_alergolog[] | select(.data == \"2026-11-27\")) | {hora: .hora}"
+  },
+  {
+   "question": "On és la visita del 10 de desembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "visites_alergolog"
+   ],
+   "filter": "first(.visites_alergolog[] | select(.data == \"2026-12-10\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quin metge veu el Marc el 18 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "metge": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "metge"
+    ]
+   },
+   "queries": [
+    "visites_alergolog"
+   ],
+   "filter": "first(.visites_alergolog[] | select((.qui | ascii_downcase) == \"marc\" and .data == \"2026-11-18\")) | {metge: .metge}"
+  },
+  {
+   "question": "Quantes reaccions hi ha al dietari?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "{total: (.reaccions | length)}"
+  },
+  {
+   "question": "Quantes vegades ha reaccionat la Jana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "{total: ([.reaccions[] | select((.qui | ascii_downcase) == \"jana\")] | length)}"
+  },
+  {
+   "question": "Nombre de reaccions que no han estat lleus",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "{total: ([.reaccions[] | select((.gravetat | ascii_downcase) != \"lleu\")] | length)}"
+  },
+  {
+   "question": "Quantes visites tenim a partir d'avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "visites_alergolog"
+   ],
+   "filter": "{total: ([.visites_alergolog[] | select(.data >= \"2026-11-24\")] | length)}"
+  },
+  {
+   "question": "Quantes hores en total ha tingut símptomes el Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "{hores: (([.reaccions[] | select((.qui | ascii_downcase) == \"pau\") | .durada_hores] | add) // 0)}"
+  },
+  {
+   "question": "Durada mitjana de les reaccions",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores_mitjanes": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores_mitjanes"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "{hores_mitjanes: ([.reaccions[] | .durada_hores] | add / length)}"
+  },
+  {
+   "question": "Quantes hores duren de mitjana les reaccions al gluten?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores_mitjanes": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores_mitjanes"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "{hores_mitjanes: ([.reaccions[] | select(.desencadenant | ascii_downcase | contains(\"gluten\")) | .durada_hores] | add / length)}"
+  },
+  {
+   "question": "Total d'hores de reacció aquest mes",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "{hores: (([.reaccions[] | select(.data >= \"2026-11-01\" and .data <= \"2026-11-30\") | .durada_hores] | add) // 0)}"
+  },
+  {
+   "question": "Quins dies ha reaccionat el Marc?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "{dies: [.reaccions[] | select((.qui | ascii_downcase) == \"marc\") | .data]}"
+  },
+  {
+   "question": "Quins aliments no li van bé a la Jana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "aliments": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "aliments"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "{aliments: ([.reaccions[] | select((.qui | ascii_downcase) == \"jana\") | .desencadenant] | unique)}"
+  },
+  {
+   "question": "Què ha donat reaccions de més de 5 hores?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "desencadenants": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "desencadenants"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "{desencadenants: ([.reaccions[] | select(.durada_hores > 5) | .desencadenant] | unique)}"
+  },
+  {
+   "question": "Llista dels metges de les visites",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "metges": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "metges"
+    ]
+   },
+   "queries": [
+    "visites_alergolog"
+   ],
+   "filter": "{metges: ([.visites_alergolog[] | .metge] | unique)}"
+  },
+  {
+   "question": "Quina reacció va durar més?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "desencadenant": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui",
+     "desencadenant"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": ".reaccions | max_by(.durada_hores) | {qui: .qui, desencadenant: .desencadenant}"
+  },
+  {
+   "question": "Quina va ser l'última reacció?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "desencadenant": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui",
+     "desencadenant"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "[.reaccions[] | select(.data <= \"2026-11-24\")] | max_by(.data) | {qui: .qui, desencadenant: .desencadenant}"
+  },
+  {
+   "question": "Quina és la següent visita?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "metge": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "metge"
+    ]
+   },
+   "queries": [
+    "visites_alergolog"
+   ],
+   "filter": "[.visites_alergolog[] | select(.data >= \"2026-11-24\")] | min_by(.data) | {data: .data, metge: .metge}"
+  },
+  {
+   "question": "Qui ha reaccionat avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "first(.reaccions[] | select(.data == \"2026-11-24\")) | {qui: .qui}"
+  },
+  {
+   "question": "Què li va sentar malament ahir a la Jana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "desencadenant": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "desencadenant"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "first(.reaccions[] | select((.qui | ascii_downcase) == \"jana\" and .data == \"2026-11-23\")) | {desencadenant: .desencadenant}"
+  },
+  {
+   "question": "Quantes reaccions hi ha hagut aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "{total: ([.reaccions[] | select(.data >= \"2026-11-23\" and .data <= \"2026-11-29\")] | length)}"
+  },
+  {
+   "question": "Quins dies tenim visita aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "visites_alergolog"
+   ],
+   "filter": "{dies: [.visites_alergolog[] | select(.data >= \"2026-11-01\" and .data <= \"2026-11-30\") | .data]}"
+  },
+  {
+   "question": "Quantes reaccions ha tingut el Pau i quantes hores en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "reaccions": {
+      "type": "integer"
+     },
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "reaccions",
+     "hores"
+    ]
+   },
+   "queries": [
+    "reaccions"
+   ],
+   "filter": "{reaccions: ([.reaccions[] | select((.qui | ascii_downcase) == \"pau\")] | length), hores: (([.reaccions[] | select((.qui | ascii_downcase) == \"pau\") | .durada_hores] | add) // 0)}"
+  },
+  {
+   "question": "Quin metge i a quina hora és la visita del 27 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "metge": {
+      "type": "string"
+     },
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "metge",
+     "hora"
+    ]
+   },
+   "queries": [
+    "visites_alergolog"
+   ],
+   "filter": "first(.visites_alergolog[] | select(.data == \"2026-11-27\")) | {metge: .metge, hora: .hora}"
+  },
+  {
+   "question": "Quantes reaccions hi ha hagut aquest mes i quantes revisions del dentista o l'òptica ens queden?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "reaccions": {
+      "type": "integer"
+     },
+     "revisions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "reaccions",
+     "revisions"
+    ]
+   },
+   "queries": [
+    "reaccions",
+    "revisions"
+   ],
+   "filter": "{reaccions: ([.reaccions[] | select(.data >= \"2026-11-01\" and .data <= \"2026-11-30\")] | length), revisions: ([.revisions[] | select(.feta == false)] | length)}"
+  },
+  {
+   "question": "Quant val fer-se les proves d'al·lèrgia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "preu": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "preu"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "On va la Núria al dentista?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "first(.revisions[] | select((.qui | ascii_downcase) == \"núria\" and .tipus == \"Dentista\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quant va costar el dentista del Biel del 3 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "preu": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "preu"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "first(.revisions[] | select((.qui | ascii_downcase) == \"biel\" and .data == \"2026-11-03\")) | {preu: .preu}"
+  },
+  {
+   "question": "Què val la revisió de l'òptica del 2 de desembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "preu": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "preu"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "first(.revisions[] | select(.data == \"2026-12-02\")) | {preu: .preu}"
+  },
+  {
+   "question": "Qui va al dentista el 9 de desembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "first(.revisions[] | select(.data == \"2026-12-09\")) | {qui: .qui}"
+  },
+  {
+   "question": "Ha recollit ja el Jordi les lents de contacte?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "recollides": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "recollides"
+    ]
+   },
+   "queries": [
+    "ulleres"
+   ],
+   "filter": "first(.ulleres[] | select((.qui | ascii_downcase) == \"jordi\" and (.model | ascii_downcase | contains(\"lents\")))) | {recollides: .recollides}"
+  },
+  {
+   "question": "Quant van costar les ulleres Vogue?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "preu": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "preu"
+    ]
+   },
+   "queries": [
+    "ulleres"
+   ],
+   "filter": "first(.ulleres[] | select(.model | ascii_downcase | contains(\"vogue\"))) | {preu: .preu}"
+  },
+  {
+   "question": "Quin dia vam comprar la montura blava?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "ulleres"
+   ],
+   "filter": "first(.ulleres[] | select(.model | ascii_downcase | contains(\"blava\"))) | {data: .data_compra}"
+  },
+  {
+   "question": "Quantes revisions hi ha apuntades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "{total: (.revisions | length)}"
+  },
+  {
+   "question": "Quantes visites al dentista té el Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "{total: ([.revisions[] | select((.qui | ascii_downcase) == \"jordi\" and .tipus == \"Dentista\")] | length)}"
+  },
+  {
+   "question": "Nombre d'ulleres comprades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "ulleres"
+   ],
+   "filter": "{total: (.ulleres | length)}"
+  },
+  {
+   "question": "Quantes revisions queden per fer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "{total: ([.revisions[] | select(.feta == false)] | length)}"
+  },
+  {
+   "question": "Total pagat al dentista",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "{euros: (([.revisions[] | select(.tipus == \"Dentista\" and .feta == true) | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quin és el preu mitjà de les ulleres?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros_mitjans": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros_mitjans"
+    ]
+   },
+   "queries": [
+    "ulleres"
+   ],
+   "filter": "{euros_mitjans: ([.ulleres[] | .preu] | add / length)}"
+  },
+  {
+   "question": "Quants diners ha posat el Jordi en revisions ja fetes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "{euros: (([.revisions[] | select((.qui | ascii_downcase) == \"jordi\" and .feta == true) | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quants euros costaran les revisions que falten?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "{euros: (([.revisions[] | select(.feta == false) | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Qui ha anat ja a l'òptica?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "{persones: ([.revisions[] | select(.tipus == \"Òptica\" and .feta == true) | .qui] | unique)}"
+  },
+  {
+   "question": "Quins dies tenim dentista pendent?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "{dies: [.revisions[] | select(.tipus == \"Dentista\" and .feta == false) | .data]}"
+  },
+  {
+   "question": "Quines ulleres falten per recollir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "models": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "models"
+    ]
+   },
+   "queries": [
+    "ulleres"
+   ],
+   "filter": "{models: [.ulleres[] | select(.recollides == false) | .model]}"
+  },
+  {
+   "question": "Dies de les revisions de més de 50 euros",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "{dies: [.revisions[] | select(.preu > 50) | .data]}"
+  },
+  {
+   "question": "Quina ha estat la revisió més cara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tipus": {
+      "type": "string"
+     },
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tipus",
+     "qui"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": ".revisions | max_by(.preu) | {tipus: .tipus, qui: .qui}"
+  },
+  {
+   "question": "Quina és la propera revisió?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "tipus": {
+      "type": "string"
+     },
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "tipus",
+     "qui"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "[.revisions[] | select(.data >= \"2026-11-24\")] | min_by(.data) | {data: .data, tipus: .tipus, qui: .qui}"
+  },
+  {
+   "question": "Quina va ser l'última revisió que vam fer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tipus": {
+      "type": "string"
+     },
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tipus",
+     "qui"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "[.revisions[] | select(.data <= \"2026-11-24\")] | max_by(.data) | {tipus: .tipus, qui: .qui}"
+  },
+  {
+   "question": "Qui va al dentista demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "first(.revisions[] | select(.data == \"2026-11-25\" and .tipus == \"Dentista\")) | {qui: .qui}"
+  },
+  {
+   "question": "Quantes revisions tenim aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "{total: ([.revisions[] | select(.data >= \"2026-11-23\" and .data <= \"2026-11-29\")] | length)}"
+  },
+  {
+   "question": "Quant gastarem en revisions la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "{euros: (([.revisions[] | select(.data >= \"2026-11-30\" and .data <= \"2026-12-06\") | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quines ulleres hem comprat els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "models": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "models"
+    ]
+   },
+   "queries": [
+    "ulleres"
+   ],
+   "filter": "{models: [.ulleres[] | select(.data_compra >= \"2026-11-18\" and .data_compra <= \"2026-11-24\") | .model]}"
+  },
+  {
+   "question": "Quantes revisions hem fet i quants euros han costat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "revisions": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "revisions",
+     "euros"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "{revisions: ([.revisions[] | select(.feta == true)] | length), euros: (([.revisions[] | select(.feta == true) | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quan és la primera i l'última revisió pendent?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "primera": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "ultima": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "primera",
+     "ultima"
+    ]
+   },
+   "queries": [
+    "revisions"
+   ],
+   "filter": "{primera: ([.revisions[] | select(.feta == false)] | min_by(.data) | .data), ultima: ([.revisions[] | select(.feta == false)] | max_by(.data) | .data)}"
+  },
+  {
+   "question": "Quantes revisions tenim aquesta setmana i quantes mesures de tensió s'han fet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "revisions": {
+      "type": "integer"
+     },
+     "mesures": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "revisions",
+     "mesures"
+    ]
+   },
+   "queries": [
+    "mesures_tensio",
+    "revisions"
+   ],
+   "filter": "{revisions: ([.revisions[] | select(.data >= \"2026-11-23\" and .data <= \"2026-11-29\")] | length), mesures: ([.mesures_tensio[] | select(.data >= \"2026-11-23\" and .data <= \"2026-11-29\")] | length)}"
+  },
+  {
+   "question": "Quina graduació té la Núria?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "graduacio": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "graduacio"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quants dies de repòs va necessitar l'Eva pel genoll?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies_repos": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "dies_repos"
+    ]
+   },
+   "queries": [
+    "lesions"
+   ],
+   "filter": "first(.lesions[] | select((.qui | ascii_downcase) == \"eva\" and .zona == \"genoll\")) | {dies_repos: .dies_repos}"
+  },
+  {
+   "question": "Què es va fer la Laia al turmell?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lesio": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lesio"
+    ]
+   },
+   "queries": [
+    "lesions"
+   ],
+   "filter": "first(.lesions[] | select((.qui | ascii_downcase) == \"laia\" and .zona == \"turmell\")) | {lesio: .tipus}"
+  },
+  {
+   "question": "Quin dia es va fer mal al taló el Quim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "lesions"
+   ],
+   "filter": "first(.lesions[] | select((.qui | ascii_downcase) == \"quim\" and .zona == \"taló\")) | {data: .data}"
+  },
+  {
+   "question": "Quants km va fer la Laia el 21 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "km": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "km"
+    ]
+   },
+   "queries": [
+    "sortides_corrent"
+   ],
+   "filter": "first(.sortides_corrent[] | select((.qui | ascii_downcase) == \"laia\" and .data == \"2026-11-21\")) | {km: .km}"
+  },
+  {
+   "question": "Amb qui va córrer l'Eva el 15 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "companys": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "companys"
+    ]
+   },
+   "queries": [
+    "sortides_corrent"
+   ],
+   "filter": "first(.sortides_corrent[] | select((.qui | ascii_downcase) == \"eva\" and .data == \"2026-11-15\")) | {companys: .amb}"
+  },
+  {
+   "question": "Per quina ruta va anar el Quim el 7 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ruta": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ruta"
+    ]
+   },
+   "queries": [
+    "sortides_corrent"
+   ],
+   "filter": "first(.sortides_corrent[] | select((.qui | ascii_downcase) == \"quim\" and .data == \"2026-11-07\")) | {ruta: .ruta}"
+  },
+  {
+   "question": "Quina lesió té la Laia al genoll?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lesio": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lesio"
+    ]
+   },
+   "queries": [
+    "lesions"
+   ],
+   "filter": "first(.lesions[] | select((.qui | ascii_downcase) == \"laia\" and .zona == \"genoll\")) | {lesio: .tipus}"
+  },
+  {
+   "question": "Quantes lesions hi ha apuntades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lesions"
+   ],
+   "filter": "{total: (.lesions | length)}"
+  },
+  {
+   "question": "Quantes lesions ha tingut l'Eva?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "lesions"
+   ],
+   "filter": "{total: ([.lesions[] | select((.qui | ascii_downcase) == \"eva\")] | length)}"
+  },
+  {
+   "question": "Nombre de sortides del Quim",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides_corrent"
+   ],
+   "filter": "{total: ([.sortides_corrent[] | select((.qui | ascii_downcase) == \"quim\")] | length)}"
+  },
+  {
+   "question": "Quantes vegades s'ha corregut a la Serra de Marina?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides_corrent"
+   ],
+   "filter": "{total: ([.sortides_corrent[] | select(.ruta | ascii_downcase | contains(\"marina\"))] | length)}"
+  },
+  {
+   "question": "Total de quilòmetres de l'Eva",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "km": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "km"
+    ]
+   },
+   "queries": [
+    "sortides_corrent"
+   ],
+   "filter": "{km: (([.sortides_corrent[] | select((.qui | ascii_downcase) == \"eva\") | .km] | add) // 0)}"
+  },
+  {
+   "question": "Quants dies de repòs porten de mitjana les lesions?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies_mitjans": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "dies_mitjans"
+    ]
+   },
+   "queries": [
+    "lesions"
+   ],
+   "filter": "{dies_mitjans: ([.lesions[] | .dies_repos] | add / length)}"
+  },
+  {
+   "question": "Quants dies de repòs porta acumulats el Quim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies_repos": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "dies_repos"
+    ]
+   },
+   "queries": [
+    "lesions"
+   ],
+   "filter": "{dies_repos: (([.lesions[] | select((.qui | ascii_downcase) == \"quim\") | .dies_repos] | add) // 0)}"
+  },
+  {
+   "question": "Total de km corrent a la platja de Premià",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "km": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "km"
+    ]
+   },
+   "queries": [
+    "sortides_corrent"
+   ],
+   "filter": "{km: (([.sortides_corrent[] | select(.ruta | ascii_downcase | contains(\"premià\")) | .km] | add) // 0)}"
+  },
+  {
+   "question": "Quines parts del cos s'ha fet mal l'Eva?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "zones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "zones"
+    ]
+   },
+   "queries": [
+    "lesions"
+   ],
+   "filter": "{zones: [.lesions[] | select((.qui | ascii_downcase) == \"eva\") | .zona]}"
+  },
+  {
+   "question": "Qui ha sortit a córrer amb l'Eva?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "sortides_corrent"
+   ],
+   "filter": "{persones: ([.sortides_corrent[] | select(any(.amb[]; ascii_downcase == \"eva\")) | .qui] | unique)}"
+  },
+  {
+   "question": "Quines lesions han demanat més de 10 dies de repòs?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lesions": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "lesions"
+    ]
+   },
+   "queries": [
+    "lesions"
+   ],
+   "filter": "{lesions: ([.lesions[] | select(.dies_repos > 10) | .tipus] | unique)}"
+  },
+  {
+   "question": "Quins dies ha sortit a córrer la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "sortides_corrent"
+   ],
+   "filter": "{dies: [.sortides_corrent[] | select((.qui | ascii_downcase) == \"laia\") | .data]}"
+  },
+  {
+   "question": "Quina és la sortida més llarga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "km": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "qui",
+     "km"
+    ]
+   },
+   "queries": [
+    "sortides_corrent"
+   ],
+   "filter": ".sortides_corrent | max_by(.km) | {qui: .qui, km: .km}"
+  },
+  {
+   "question": "Quina lesió ha estat la més curta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "lesio": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui",
+     "lesio"
+    ]
+   },
+   "queries": [
+    "lesions"
+   ],
+   "filter": ".lesions | min_by(.dies_repos) | {qui: .qui, lesio: .tipus}"
+  },
+  {
+   "question": "Quina va ser l'última sortida?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "ruta": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui",
+     "ruta"
+    ]
+   },
+   "queries": [
+    "sortides_corrent"
+   ],
+   "filter": "[.sortides_corrent[] | select(.data <= \"2026-11-24\")] | max_by(.data) | {qui: .qui, ruta: .ruta}"
+  },
+  {
+   "question": "Qui s'ha lesionat avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "lesions"
+   ],
+   "filter": "first(.lesions[] | select(.data == \"2026-11-24\")) | {qui: .qui}"
+  },
+  {
+   "question": "Què es va fer l'Eva ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "zona": {
+      "type": "string"
+     },
+     "lesio": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "zona",
+     "lesio"
+    ]
+   },
+   "queries": [
+    "lesions"
+   ],
+   "filter": "first(.lesions[] | select((.qui | ascii_downcase) == \"eva\" and .data == \"2026-11-23\")) | {zona: .zona, lesio: .tipus}"
+  },
+  {
+   "question": "Quantes sortides a córrer hi ha aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "sortides_corrent"
+   ],
+   "filter": "{total: ([.sortides_corrent[] | select(.data >= \"2026-11-23\" and .data <= \"2026-11-29\")] | length)}"
+  },
+  {
+   "question": "Quants km s'han corregut els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "km": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "km"
+    ]
+   },
+   "queries": [
+    "sortides_corrent"
+   ],
+   "filter": "{km: (([.sortides_corrent[] | select(.data >= \"2026-11-18\" and .data <= \"2026-11-24\") | .km] | add) // 0)}"
+  },
+  {
+   "question": "Quantes sortides ha fet l'Eva i quants km en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sortides": {
+      "type": "integer"
+     },
+     "km": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "sortides",
+     "km"
+    ]
+   },
+   "queries": [
+    "sortides_corrent"
+   ],
+   "filter": "{sortides: ([.sortides_corrent[] | select((.qui | ascii_downcase) == \"eva\")] | length), km: (([.sortides_corrent[] | select((.qui | ascii_downcase) == \"eva\") | .km] | add) // 0)}"
+  },
+  {
+   "question": "Quantes lesions hi ha i quants dies de repòs sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lesions": {
+      "type": "integer"
+     },
+     "dies": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "lesions",
+     "dies"
+    ]
+   },
+   "queries": [
+    "lesions"
+   ],
+   "filter": "{lesions: (.lesions | length), dies: ((.lesions | map(.dies_repos) | add) // 0)}"
+  },
+  {
+   "question": "Quants km s'han corregut els últims 7 dies i quants litres ha begut la Marta avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "km": {
+      "type": "number"
+     },
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "km",
+     "litres"
+    ]
+   },
+   "queries": [
+    "sortides_corrent",
+    "aigua_diaria"
+   ],
+   "filter": "{km: (([.sortides_corrent[] | select(.data >= \"2026-11-18\" and .data <= \"2026-11-24\") | .km] | add) // 0), litres: (first(.aigua_diaria[] | select((.qui | ascii_downcase) == \"marta\" and .data == \"2026-11-24\")) | .litres)}"
+  },
+  {
+   "question": "Quin model de sabatilles porta el Quim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sabatilles": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sabatilles"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quants litres va beure la Marta el 22 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "first(.aigua_diaria[] | select((.qui | ascii_downcase) == \"marta\" and .data == \"2026-11-22\")) | {litres: .litres}"
+  },
+  {
+   "question": "L'Oriol va arribar a l'objectiu el 20 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "objectiu_assolit": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "objectiu_assolit"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "first(.aigua_diaria[] | select((.qui | ascii_downcase) == \"oriol\" and .data == \"2026-11-20\")) | {objectiu_assolit: .objectiu_assolit}"
+  },
+  {
+   "question": "Quants litres va beure l'Oriol el 19 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "first(.aigua_diaria[] | select((.qui | ascii_downcase) == \"oriol\" and .data == \"2026-11-19\")) | {litres: .litres}"
+  },
+  {
+   "question": "Va complir la Marta el 23 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "objectiu_assolit": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "objectiu_assolit"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "first(.aigua_diaria[] | select((.qui | ascii_downcase) == \"marta\" and .data == \"2026-11-23\")) | {objectiu_assolit: .objectiu_assolit}"
+  },
+  {
+   "question": "Quin dia va beure l'Oriol 1,9 litres?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "first(.aigua_diaria[] | select((.qui | ascii_downcase) == \"oriol\" and .litres == 1.9)) | {data: .data}"
+  },
+  {
+   "question": "Quanta aigua va apuntar la Marta el dia 19?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "first(.aigua_diaria[] | select((.qui | ascii_downcase) == \"marta\" and .data == \"2026-11-19\")) | {litres: .litres}"
+  },
+  {
+   "question": "Qui va beure 2,2 litres el 22 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "first(.aigua_diaria[] | select(.data == \"2026-11-22\" and .litres == 2.2)) | {qui: .qui}"
+  },
+  {
+   "question": "Quants registres d'aigua hi ha?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{total: (.aigua_diaria | length)}"
+  },
+  {
+   "question": "Quantes vegades ha complert l'objectiu la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{total: ([.aigua_diaria[] | select((.qui | ascii_downcase) == \"marta\" and .objectiu_assolit == true)] | length)}"
+  },
+  {
+   "question": "Nombre de registres amb menys d'un litre i mig",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{total: ([.aigua_diaria[] | select(.litres < 1.5)] | length)}"
+  },
+  {
+   "question": "Quants cops no s'ha arribat a l'objectiu?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{total: ([.aigua_diaria[] | select(.objectiu_assolit == false)] | length)}"
+  },
+  {
+   "question": "Total de litres de la Marta",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{litres: (([.aigua_diaria[] | select((.qui | ascii_downcase) == \"marta\") | .litres] | add) // 0)}"
+  },
+  {
+   "question": "Quants litres beu l'Oriol de mitjana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres_mitjans": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres_mitjans"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{litres_mitjans: ([.aigua_diaria[] | select((.qui | ascii_downcase) == \"oriol\") | .litres] | add / length)}"
+  },
+  {
+   "question": "Quants litres s'han begut aquest mes entre tots dos?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{litres: (([.aigua_diaria[] | select(.data >= \"2026-11-01\" and .data <= \"2026-11-30\") | .litres] | add) // 0)}"
+  },
+  {
+   "question": "Litres que van beure entre els dos ahir",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{litres: (([.aigua_diaria[] | select(.data == \"2026-11-23\") | .litres] | add) // 0)}"
+  },
+  {
+   "question": "Quins dies ha arribat a l'objectiu l'Oriol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{dies: [.aigua_diaria[] | select((.qui | ascii_downcase) == \"oriol\" and .objectiu_assolit == true) | .data]}"
+  },
+  {
+   "question": "Dies que la Marta ha begut més de 2 litres",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{dies: [.aigua_diaria[] | select((.qui | ascii_downcase) == \"marta\" and .litres > 2) | .data]}"
+  },
+  {
+   "question": "Quins dies s'ha arribat a l'objectiu?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{dies: ([.aigua_diaria[] | select(.objectiu_assolit == true) | .data] | unique)}"
+  },
+  {
+   "question": "Qui ha begut més de 2,4 litres un dia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{persones: ([.aigua_diaria[] | select(.litres > 2.4) | .qui] | unique)}"
+  },
+  {
+   "question": "Quin dia es va beure més aigua?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "qui",
+     "data"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": ".aigua_diaria | max_by(.litres) | {qui: .qui, data: .data}"
+  },
+  {
+   "question": "Quina és la quantitat d'aigua més baixa que s'ha apuntat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "qui",
+     "litres"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": ".aigua_diaria | min_by(.litres) | {qui: .qui, litres: .litres}"
+  },
+  {
+   "question": "Quin va ser l'últim registre de l'Oriol?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "data",
+     "litres"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "[.aigua_diaria[] | select((.qui | ascii_downcase) == \"oriol\" and .data <= \"2026-11-24\")] | max_by(.data) | {data: .data, litres: .litres}"
+  },
+  {
+   "question": "Quants litres porta avui la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "first(.aigua_diaria[] | select((.qui | ascii_downcase) == \"marta\" and .data == \"2026-11-24\")) | {litres: .litres}"
+  },
+  {
+   "question": "I l'Oriol, quant va beure ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "first(.aigua_diaria[] | select((.qui | ascii_downcase) == \"oriol\" and .data == \"2026-11-23\")) | {litres: .litres}"
+  },
+  {
+   "question": "Litres que han begut entre tots dos la setmana passada",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{litres: (([.aigua_diaria[] | select(.data >= \"2026-11-16\" and .data <= \"2026-11-22\") | .litres] | add) // 0)}"
+  },
+  {
+   "question": "Quanta aigua ha begut de mitjana la Marta els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres_mitjans": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres_mitjans"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{litres_mitjans: ([.aigua_diaria[] | select((.qui | ascii_downcase) == \"marta\" and .data >= \"2026-11-18\" and .data <= \"2026-11-24\") | .litres] | add / length)}"
+  },
+  {
+   "question": "Quants litres ha begut en total la Marta i quants dies ha complert?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     },
+     "dies": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "litres",
+     "dies"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{litres: (([.aigua_diaria[] | select((.qui | ascii_downcase) == \"marta\") | .litres] | add) // 0), dies: ([.aigua_diaria[] | select((.qui | ascii_downcase) == \"marta\" and .objectiu_assolit == true)] | length)}"
+  },
+  {
+   "question": "Quants registres hi ha i quants litres sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "registres": {
+      "type": "integer"
+     },
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "registres",
+     "litres"
+    ]
+   },
+   "queries": [
+    "aigua_diaria"
+   ],
+   "filter": "{registres: (.aigua_diaria | length), litres: ((.aigua_diaria | map(.litres) | add) // 0)}"
+  },
+  {
+   "question": "Quants litres ha begut avui la Marta i quantes sessions de fisio he fet aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     },
+     "sessions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "litres",
+     "sessions"
+    ]
+   },
+   "queries": [
+    "sessions_fisio",
+    "aigua_diaria"
+   ],
+   "filter": "{litres: (first(.aigua_diaria[] | select((.qui | ascii_downcase) == \"marta\" and .data == \"2026-11-24\")) | .litres), sessions: ([.sessions_fisio[] | select(.fet == true and .data >= \"2026-11-23\" and .data <= \"2026-11-29\")] | length)}"
+  },
+  {
+   "question": "Quanta aigua hauria de beure l'Oriol segons el metge?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  }
+ ]
+}

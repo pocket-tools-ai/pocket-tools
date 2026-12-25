@@ -1,0 +1,24 @@
+  ✗ Qui té el forn demà passat?
+      pla reserves_forn first(.reserves_forn[] | select(.data == "2026-10-15")) | {ceramista: .ceramista}
+      → Answer(Object {"ceramista": String("Carme")})
+      esperat {"ceramista":"Anna"} (calien ["reserves_forn"])
+  ✗ Quins llibres que encara no s'han venut costen menys de 5 euros?
+      pla llibres_en_venda {titols: [.llibres_en_venda[] | select(.venut | not) | .titol]}
+      → Answer(Object {"titols": Array [String("Solitud"), String("Pedra de tartera"), String("Les veus del Pamano"), String("Canigó"), String("Tirant lo Blanc")]})
+      esperat {"titols":["Solitud","Canigó"]} (calien ["llibres_en_venda"])
+  ✗ Quin és el gos més jove?
+      pla passejos_gossos .passejos_gossos | min_by(.durada_minuts) | {nom: .gos}
+      → Answer(Object {"nom": String("Bruna")})
+      esperat {"nom":"Lluna"} (calien ["fitxa_gossos"])
+  ✗ Quina és l'última classe del calendari?
+      pla classes_ioga [.classes_ioga[] | select(.data <= "2026-10-14")] | max_by(.data) | {nom_classe: .nom_classe}
+      → Answer(Object {"nom_classe": String("Yin")})
+      esperat {"nom_classe":"Ioga prenatal"} (calien ["classes_ioga"])
+  ✗ Quin dia de yin queden més llocs i quants?
+      pla classes_ioga first(.classes_ioga[] | select((.nom_classe | ascii_downcase) == "yin")) | {data: .data, places: .places_lliures}
+      → Answer(Object {"data": String("2026-10-14"), "places": Number(5)})
+      esperat {"data":"2026-10-22","places":7} (calien ["classes_ioga"])
+  · no hi ha dades (seguretat 0.992), i és cert: Quin és el telèfon de la Marta?
+plan-qwen-5-Q8_0.gguf: encerts 35/40 (87.5%), tria les consultes 37/40, el router les ofereix 40/40, filtres sense resultat 0, errors 0; càrrega 498.2ms, mediana 23.08s (llegir 17.90s, dels quals abans de la pregunta 16.15s; escriure 4.12s), pitjor 32.61s, tokens 1059
+    consultes ofertes per pregunta: de 4 a 5, mitjana 4.9
+    memòria màxima 1189940 kB (anònima ara 268960 kB)

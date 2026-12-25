@@ -1,0 +1,5 @@
+/home/guillem/projects/einesdebutxaca/crates/local-ai/spike/train/to_gguf.py:55: RuntimeWarning: overflow encountered in exp
+  "minus exp": lambda x: -np.exp(x),
+/home/guillem/projects/einesdebutxaca/crates/local-ai/spike/train/to_gguf.py:56: RuntimeWarning: overflow encountered in exp
+  "exp": lambda x: np.exp(x),
+trained plan-words-1

@@ -4,6 +4,7 @@ mod checks;
 mod compile;
 mod ids;
 mod operations;
+pub mod queries;
 mod rules;
 
 pub use bundle::{

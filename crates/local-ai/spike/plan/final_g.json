@@ -1,0 +1,1398 @@
+{
+  "today": "dijous 18 de febrer de 2027",
+  "date": "2027-02-18",
+  "reads": {
+    "eines_barri": {
+      "tool": "Biblioteca d'eines del barri",
+      "description": "Retorna les eines de la biblioteca del barri amb el seu propietari, si estan disponibles i el màxim de dies que es poden tenir en préstec.",
+      "result": [
+        {
+          "eina": "Trepant",
+          "propietari": "Marta",
+          "disponible": true,
+          "dies_max": 7
+        },
+        {
+          "eina": "Serra de calar",
+          "propietari": "Jordi",
+          "disponible": false,
+          "dies_max": 3
+        },
+        {
+          "eina": "Escala de tres trams",
+          "propietari": "Pere",
+          "disponible": false,
+          "dies_max": 5
+        },
+        {
+          "eina": "Hidronetejadora",
+          "propietari": "Núria",
+          "disponible": false,
+          "dies_max": 2
+        },
+        {
+          "eina": "Carretó",
+          "propietari": "Joan",
+          "disponible": false,
+          "dies_max": 7
+        },
+        {
+          "eina": "Podadora",
+          "propietari": "Anna",
+          "disponible": false,
+          "dies_max": 4
+        },
+        {
+          "eina": "Polidora",
+          "propietari": "Marta",
+          "disponible": false,
+          "dies_max": 3
+        },
+        {
+          "eina": "Soldador",
+          "propietari": "Pere",
+          "disponible": true,
+          "dies_max": 4
+        }
+      ]
+    },
+    "prestecs_actius": {
+      "tool": "Biblioteca d'eines del barri",
+      "description": "Retorna els préstecs en curs amb l'eina prestada, la persona que la té i la data en què s'ha de tornar.",
+      "result": [
+        {
+          "eina": "Serra de calar",
+          "persona": "Laia",
+          "data_retorn": "2027-02-19"
+        },
+        {
+          "eina": "Escala de tres trams",
+          "persona": "Oriol",
+          "data_retorn": "2027-02-24"
+        },
+        {
+          "eina": "Hidronetejadora",
+          "persona": "Biel",
+          "data_retorn": "2027-02-16"
+        },
+        {
+          "eina": "Carretó",
+          "persona": "Rosa",
+          "data_retorn": "2027-03-01"
+        },
+        {
+          "eina": "Podadora",
+          "persona": "Teresa",
+          "data_retorn": "2027-02-21"
+        },
+        {
+          "eina": "Polidora",
+          "persona": "Biel",
+          "data_retorn": "2027-02-26"
+        }
+      ]
+    },
+    "cites_medicques": {
+      "tool": "Cites mèdiques de la família",
+      "description": "Retorna les cites mèdiques de la família amb la persona, l'especialitat, la data i el centre.",
+      "result": [
+        {
+          "persona": "Àvia Carme",
+          "especialitat": "cardiologia",
+          "data": "2027-02-22",
+          "centre": "CAP Gràcia"
+        },
+        {
+          "persona": "Pau",
+          "especialitat": "dentista",
+          "data": "2027-02-19",
+          "centre": "Clínica Sant Martí"
+        },
+        {
+          "persona": "Lia",
+          "especialitat": "pediatria",
+          "data": "2027-02-25",
+          "centre": "CAP Gràcia"
+        },
+        {
+          "persona": "Pau",
+          "especialitat": "oftalmologia",
+          "data": "2027-03-04",
+          "centre": "Hospital Clínic"
+        },
+        {
+          "persona": "Mare",
+          "especialitat": "ginecologia",
+          "data": "2027-02-17",
+          "centre": "CAP Sants"
+        },
+        {
+          "persona": "Lia",
+          "especialitat": "vacuna",
+          "data": "2027-03-09",
+          "centre": "CAP Gràcia"
+        },
+        {
+          "persona": "Avi Joan",
+          "especialitat": "traumatologia",
+          "data": "2027-02-18",
+          "centre": "Hospital del Mar"
+        },
+        {
+          "persona": "Mare",
+          "especialitat": "anàlisi de sang",
+          "data": "2027-02-26",
+          "centre": "CAP Sants"
+        }
+      ]
+    },
+    "medicaments": {
+      "tool": "Cites mèdiques de la família",
+      "description": "Retorna els medicaments de la família amb la persona que el pren, les dosis al dia i les caixes que queden.",
+      "result": [
+        {
+          "medicament": "Ibuprofè",
+          "persona": "Pau",
+          "dosis_al_dia": 2,
+          "caixes_restants": 1
+        },
+        {
+          "medicament": "Omeprazole",
+          "persona": "Mare",
+          "dosis_al_dia": 1,
+          "caixes_restants": 3
+        },
+        {
+          "medicament": "Atorvastatina",
+          "persona": "Àvia Carme",
+          "dosis_al_dia": 1,
+          "caixes_restants": 2
+        },
+        {
+          "medicament": "Salbutamol",
+          "persona": "Lia",
+          "dosis_al_dia": 3,
+          "caixes_restants": 1
+        },
+        {
+          "medicament": "Metformina",
+          "persona": "Avi Joan",
+          "dosis_al_dia": 2,
+          "caixes_restants": 4
+        },
+        {
+          "medicament": "Levotiroxina",
+          "persona": "Mare",
+          "dosis_al_dia": 1,
+          "caixes_restants": 5
+        }
+      ]
+    },
+    "sessions_club": {
+      "tool": "Club de jocs de taula",
+      "description": "Retorna les sessions del club, passades i previstes, amb la data, el joc, el lloc, el nombre de jugadors i la durada en minuts.",
+      "result": [
+        {
+          "data": "2027-01-21",
+          "joc": "Catan",
+          "lloc": "Casa d'en Marc",
+          "jugadors": 4,
+          "durada_minuts": 120
+        },
+        {
+          "data": "2027-01-28",
+          "joc": "Carcassonne",
+          "lloc": "Local del club",
+          "jugadors": 3,
+          "durada_minuts": 60
+        },
+        {
+          "data": "2027-02-04",
+          "joc": "Terraforming Mars",
+          "lloc": "Casa de l'Eva",
+          "jugadors": 4,
+          "durada_minuts": 180
+        },
+        {
+          "data": "2027-02-07",
+          "joc": "Dixit",
+          "lloc": "Local del club",
+          "jugadors": 6,
+          "durada_minuts": 45
+        },
+        {
+          "data": "2027-02-11",
+          "joc": "Catan",
+          "lloc": "Local del club",
+          "jugadors": 5,
+          "durada_minuts": 110
+        },
+        {
+          "data": "2027-02-14",
+          "joc": "Azul",
+          "lloc": "Casa d'en Marc",
+          "jugadors": 2,
+          "durada_minuts": 40
+        },
+        {
+          "data": "2027-02-17",
+          "joc": "Wingspan",
+          "lloc": "Casa de l'Eva",
+          "jugadors": 4,
+          "durada_minuts": 90
+        },
+        {
+          "data": "2027-02-21",
+          "joc": "Ticket to Ride",
+          "lloc": "Local del club",
+          "jugadors": 5,
+          "durada_minuts": 75
+        },
+        {
+          "data": "2027-02-27",
+          "joc": "Pandèmia",
+          "lloc": "Casa d'en Marc",
+          "jugadors": 4,
+          "durada_minuts": 100
+        },
+        {
+          "data": "2027-03-04",
+          "joc": "Splendor",
+          "lloc": "Local del club",
+          "jugadors": 3,
+          "durada_minuts": 70
+        }
+      ]
+    },
+    "classificacio": {
+      "tool": "Club de jocs de taula",
+      "description": "Retorna la classificació del club amb cada jugador, les partides guanyades i els punts totals.",
+      "result": [
+        {
+          "jugador": "Marc",
+          "victories": 5,
+          "punts_totals": 312
+        },
+        {
+          "jugador": "Eva",
+          "victories": 7,
+          "punts_totals": 405
+        },
+        {
+          "jugador": "Jaume",
+          "victories": 3,
+          "punts_totals": 198
+        },
+        {
+          "jugador": "Sílvia",
+          "victories": 4,
+          "punts_totals": 276
+        },
+        {
+          "jugador": "Oriol",
+          "victories": 2,
+          "punts_totals": 150
+        },
+        {
+          "jugador": "Neus",
+          "victories": 6,
+          "punts_totals": 340
+        },
+        {
+          "jugador": "Pol",
+          "victories": 1,
+          "punts_totals": 95
+        }
+      ]
+    },
+    "entregues_llenya": {
+      "tool": "Llenya i gasoil de la casa de muntanya",
+      "description": "Retorna les entregues de llenya, fetes i previstes, amb la data, el proveïdor, els metres cúbics i el preu en euros.",
+      "result": [
+        {
+          "data": "2027-01-15",
+          "proveidor": "Fusteria Serra",
+          "metres_cubics": 2,
+          "preu_euros": 160
+        },
+        {
+          "data": "2027-01-29",
+          "proveidor": "Llenyes Pirineu",
+          "metres_cubics": 3,
+          "preu_euros": 255
+        },
+        {
+          "data": "2027-02-05",
+          "proveidor": "Fusteria Serra",
+          "metres_cubics": 1.5,
+          "preu_euros": 125
+        },
+        {
+          "data": "2027-02-12",
+          "proveidor": "Llenyes Pirineu",
+          "metres_cubics": 2,
+          "preu_euros": 175
+        },
+        {
+          "data": "2027-02-24",
+          "proveidor": "Fusteria Serra",
+          "metres_cubics": 2.5,
+          "preu_euros": 200
+        },
+        {
+          "data": "2027-03-02",
+          "proveidor": "Llenyes Pirineu",
+          "metres_cubics": 2,
+          "preu_euros": 170
+        }
+      ]
+    },
+    "entregues_gasoil": {
+      "tool": "Llenya i gasoil de la casa de muntanya",
+      "description": "Retorna les entregues de gasoil, fetes i previstes, amb la data, els litres, el preu en euros i si ja s'ha pagat.",
+      "result": [
+        {
+          "data": "2027-01-20",
+          "litres": 400,
+          "preu_euros": 480,
+          "pagat": true
+        },
+        {
+          "data": "2027-02-02",
+          "litres": 300,
+          "preu_euros": 366,
+          "pagat": true
+        },
+        {
+          "data": "2027-02-16",
+          "litres": 500,
+          "preu_euros": 615,
+          "pagat": true
+        },
+        {
+          "data": "2027-02-23",
+          "litres": 350,
+          "preu_euros": 430.5,
+          "pagat": false
+        },
+        {
+          "data": "2027-03-06",
+          "litres": 450,
+          "preu_euros": 553.5,
+          "pagat": false
+        },
+        {
+          "data": "2027-03-15",
+          "litres": 300,
+          "preu_euros": 372,
+          "pagat": false
+        }
+      ]
+    },
+    "vestuari": {
+      "tool": "Vestuari i atrezzo de la companyia",
+      "description": "Retorna les peces de vestuari amb l'obra a què pertanyen, la talla i si estan netes.",
+      "result": [
+        {
+          "peca": "Capa de vellut",
+          "obra": "Macbeth",
+          "talla": "L",
+          "neta": true
+        },
+        {
+          "peca": "Corona daurada",
+          "obra": "Macbeth",
+          "talla": "única",
+          "neta": true
+        },
+        {
+          "peca": "Vestit de ballar",
+          "obra": "El Misantrop",
+          "talla": "M",
+          "neta": false
+        },
+        {
+          "peca": "Barret de copa",
+          "obra": "Els Fantasmes",
+          "talla": "S",
+          "neta": true
+        },
+        {
+          "peca": "Gavardina",
+          "obra": "Els Fantasmes",
+          "talla": "XL",
+          "neta": false
+        },
+        {
+          "peca": "Davantal",
+          "obra": "El Misantrop",
+          "talla": "M",
+          "neta": true
+        },
+        {
+          "peca": "Armadura de cartró",
+          "obra": "Macbeth",
+          "talla": "L",
+          "neta": false
+        },
+        {
+          "peca": "Mocador de seda",
+          "obra": "El Misantrop",
+          "talla": "única",
+          "neta": true
+        }
+      ]
+    },
+    "atrezzo": {
+      "tool": "Vestuari i atrezzo de la companyia",
+      "description": "Retorna els objectes d'atrezzo amb l'obra, la quantitat, la ubicació i els materials.",
+      "result": [
+        {
+          "objecte": "Espasa de fusta",
+          "obra": "Macbeth",
+          "quantitat": 6,
+          "ubicacio": "Magatzem A",
+          "materials": [
+            "fusta"
+          ]
+        },
+        {
+          "objecte": "Cadira plegable",
+          "obra": "El Misantrop",
+          "quantitat": 12,
+          "ubicacio": "Magatzem B",
+          "materials": [
+            "metall",
+            "plàstic"
+          ]
+        },
+        {
+          "objecte": "Llum de petroli",
+          "obra": "Els Fantasmes",
+          "quantitat": 4,
+          "ubicacio": "Magatzem A",
+          "materials": [
+            "vidre",
+            "metall"
+          ]
+        },
+        {
+          "objecte": "Telèfon antic",
+          "obra": "El Misantrop",
+          "quantitat": 1,
+          "ubicacio": "Armari 2",
+          "materials": [
+            "baquelita"
+          ]
+        },
+        {
+          "objecte": "Calavera de resina",
+          "obra": "Macbeth",
+          "quantitat": 2,
+          "ubicacio": "Armari 2",
+          "materials": [
+            "resina"
+          ]
+        },
+        {
+          "objecte": "Maleta de cuir",
+          "obra": "Els Fantasmes",
+          "quantitat": 3,
+          "ubicacio": "Magatzem B",
+          "materials": [
+            "cuir",
+            "metall"
+          ]
+        },
+        {
+          "objecte": "Copa de plàstic",
+          "obra": "Macbeth",
+          "quantitat": 20,
+          "ubicacio": "Magatzem A",
+          "materials": [
+            "plàstic"
+          ]
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "instruction": "Qui és el propietari de la hidronetejadora?",
+      "reads": [
+        "eines_barri"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "propietari": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "propietari"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "propietari": "Núria"
+      }
+    },
+    {
+      "instruction": "Quan he de tornar la podadora?",
+      "reads": [
+        "prestecs_actius"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data_retorn": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "data_retorn"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "data_retorn": "2027-02-21"
+      }
+    },
+    {
+      "instruction": "A quin hospital té visita el Pau per als ulls?",
+      "reads": [
+        "cites_medicques"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "centre": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "centre"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "centre": "Hospital Clínic"
+      }
+    },
+    {
+      "instruction": "Quantes pastilles al dia es pren l'avi Joan?",
+      "reads": [
+        "medicaments"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dosis": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dosis"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "dosis": 2
+      }
+    },
+    {
+      "instruction": "On vam jugar ahir?",
+      "reads": [
+        "sessions_club"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "lloc": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lloc"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "lloc": "Casa de l'Eva"
+      }
+    },
+    {
+      "instruction": "Qui té cita demà?",
+      "reads": [
+        "cites_medicques"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "persona": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "persona"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "persona": "Pau"
+      }
+    },
+    {
+      "instruction": "Quin proveïdor ens porta la llenya la setmana que ve?",
+      "reads": [
+        "entregues_llenya"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "proveidor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "proveidor"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "proveidor": "Fusteria Serra"
+      }
+    },
+    {
+      "instruction": "Quants litres de gasoil ens van portar el 2 de febrer?",
+      "reads": [
+        "entregues_gasoil"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "litres": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "litres"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "litres": 300
+      }
+    },
+    {
+      "instruction": "El mocador de seda, de quina obra és?",
+      "reads": [
+        "vestuari"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "obra": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "obra"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "obra": "El Misantrop"
+      }
+    },
+    {
+      "instruction": "On guardem les calaveres?",
+      "reads": [
+        "atrezzo"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ubicacio": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ubicacio"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "ubicacio": "Armari 2"
+      }
+    },
+    {
+      "instruction": "Quina talla és la gavardina?",
+      "reads": [
+        "vestuari"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "talla": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "talla"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "talla": "XL"
+      }
+    },
+    {
+      "instruction": "Qui s'ha endut la serra de calar?",
+      "reads": [
+        "prestecs_actius"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "persona": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "persona"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "persona": "Laia"
+      }
+    },
+    {
+      "instruction": "Quantes eines puc agafar ara mateix?",
+      "reads": [
+        "eines_barri"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "quantitat": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quantitat"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "quantitat": 2
+      }
+    },
+    {
+      "instruction": "Quantes cites hi ha apuntades en total?",
+      "reads": [
+        "cites_medicques"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "quantitat": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quantitat"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "quantitat": 8
+      }
+    },
+    {
+      "instruction": "De tot el vestuari, quantes peces cal rentar encara?",
+      "reads": [
+        "vestuari"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "quantitat": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quantitat"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "quantitat": 3
+      }
+    },
+    {
+      "instruction": "Quantes comandes de gasoil queden per pagar?",
+      "reads": [
+        "entregues_gasoil"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "quantitat": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quantitat"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "quantitat": 3
+      }
+    },
+    {
+      "instruction": "Quantes vegades hem jugat al Catan?",
+      "reads": [
+        "sessions_club"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "vegades": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "vegades"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "vegades": 2
+      }
+    },
+    {
+      "instruction": "Quantes eines s'han de tornar aquesta setmana?",
+      "reads": [
+        "prestecs_actius"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "quantitat": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quantitat"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "quantitat": 3
+      }
+    },
+    {
+      "instruction": "Quants metres cúbics de llenya toquen aquest mes en total?",
+      "reads": [
+        "entregues_llenya"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "metres_cubics": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "metres_cubics"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "metres_cubics": 6
+      }
+    },
+    {
+      "instruction": "Quants litres de gasoil toquen aquest mes entre tot?",
+      "reads": [
+        "entregues_gasoil"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "litres": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "litres"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "litres": 1150
+      }
+    },
+    {
+      "instruction": "Quant ens costa de mitjana cada entrega de llenya?",
+      "reads": [
+        "entregues_llenya"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana_euros": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mitjana_euros"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "mitjana_euros": 180.83
+      }
+    },
+    {
+      "instruction": "Quants minuts dura de mitjana una sessió del club?",
+      "reads": [
+        "sessions_club"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "minuts": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "minuts"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "minuts": 89
+      }
+    },
+    {
+      "instruction": "Entre tots, quantes caixes de medicament ens queden?",
+      "reads": [
+        "medicaments"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "caixes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "caixes"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "caixes": 16
+      }
+    },
+    {
+      "instruction": "Quantes unitats d'atrezzo té en total el Macbeth?",
+      "reads": [
+        "atrezzo"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "unitats": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unitats"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "unitats": 28
+      }
+    },
+    {
+      "instruction": "Quines eines hi ha lliures per endur-me?",
+      "reads": [
+        "eines_barri"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "eines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "eines"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "eines": [
+          "Trepant",
+          "Soldador"
+        ]
+      }
+    },
+    {
+      "instruction": "Quines visites té la Lia?",
+      "reads": [
+        "cites_medicques"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "especialitats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "especialitats"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "especialitats": [
+          "pediatria",
+          "vacuna"
+        ]
+      }
+    },
+    {
+      "instruction": "Quins jocs toquen aquesta setmana?",
+      "reads": [
+        "sessions_club"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "jocs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "jocs"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "jocs": [
+          "Wingspan",
+          "Ticket to Ride"
+        ]
+      }
+    },
+    {
+      "instruction": "Del Macbeth, què tenim net?",
+      "reads": [
+        "vestuari"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "peces": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "peces"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "peces": [
+          "Capa de vellut",
+          "Corona daurada"
+        ]
+      }
+    },
+    {
+      "instruction": "Què hi ha al magatzem A?",
+      "reads": [
+        "atrezzo"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "objectes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "objectes"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "objectes": [
+          "Espasa de fusta",
+          "Llum de petroli",
+          "Copa de plàstic"
+        ]
+      }
+    },
+    {
+      "instruction": "Quan és la propera visita del Pau?",
+      "reads": [
+        "cites_medicques"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "data": "2027-02-19"
+      }
+    },
+    {
+      "instruction": "Qui ha guanyat més partides al club?",
+      "reads": [
+        "classificacio"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "jugador": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "jugador"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "jugador": "Eva"
+      }
+    },
+    {
+      "instruction": "Quin proveïdor ens va portar la tirada de llenya més gran?",
+      "reads": [
+        "entregues_llenya"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "proveidor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "proveidor"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "proveidor": "Llenyes Pirineu"
+      }
+    },
+    {
+      "instruction": "Quina va ser la partida més llarga?",
+      "reads": [
+        "sessions_club"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "joc": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "joc"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "joc": "Terraforming Mars"
+      }
+    },
+    {
+      "instruction": "Quina eina es pot tenir menys dies?",
+      "reads": [
+        "eines_barri"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "eina": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eina"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "eina": "Hidronetejadora"
+      }
+    },
+    {
+      "instruction": "Qui té la polidora i quan l'ha de tornar?",
+      "reads": [
+        "prestecs_actius"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "persona": {
+            "type": "string"
+          },
+          "data_retorn": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "persona",
+          "data_retorn"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "persona": "Biel",
+        "data_retorn": "2027-02-26"
+      }
+    },
+    {
+      "instruction": "Qui va al davant del club i amb quants punts?",
+      "reads": [
+        "classificacio"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "jugador": {
+            "type": "string"
+          },
+          "punts": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jugador",
+          "punts"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "jugador": "Eva",
+        "punts": 405
+      }
+    },
+    {
+      "instruction": "Avui l'avi Joan va al metge: de què i a on?",
+      "reads": [
+        "cites_medicques"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "especialitat": {
+            "type": "string"
+          },
+          "centre": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "especialitat",
+          "centre"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "especialitat": "traumatologia",
+        "centre": "Hospital del Mar"
+      }
+    },
+    {
+      "instruction": "Quin temps farà aquest cap de setmana a la casa de muntanya?",
+      "reads": [],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "temps": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "temps"
+        ],
+        "additionalProperties": false
+      },
+      "expected": null
+    },
+    {
+      "instruction": "Quant em deu en Biel pel sopar de dimarts?",
+      "reads": [],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "euros": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "euros"
+        ],
+        "additionalProperties": false
+      },
+      "expected": null
+    },
+    {
+      "instruction": "Quina és la contrasenya del wifi del local?",
+      "reads": [],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "contrasenya": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contrasenya"
+        ],
+        "additionalProperties": false
+      },
+      "expected": null
+    }
+  ]
+}

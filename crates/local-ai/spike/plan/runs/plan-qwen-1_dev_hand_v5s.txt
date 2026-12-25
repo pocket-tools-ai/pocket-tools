@@ -1,0 +1,45 @@
+  ✗ A qui li toca regar les plantes?
+      pla tasques_fetes first(.tasques_fetes[] | select((.tasca | ascii_downcase | contains("regar les plantes")))) | {persona: .feta_per}
+      → Answer(Object {"persona": String("Laia")})
+      esperat {"persona":"Clara"} (calien ["tasques_obertes"])
+  ✗ Quantes coses em falten per comprar?
+      pla compra_pendent {total: ([.compra_pendent[] | select(.quantitat < .compra_pendent)] | length)}
+      → Answer(Object {"total": Number(0)})
+      esperat {"total":5} (calien ["compra_pendent"])
+  ✗ Quants plans tinc a Gràcia?
+      pla esdeveniments first(.esdeveniments[] | select(.lloc | ascii_downcase | contains("gràcia"))) | {quantitat: .hora}
+      → Answer(Object {"quantitat": String("9:00")})
+      esperat {"quantitat":5} (calien ["esdeveniments"])
+  ✗ Quantes feines té pendents la Clara?
+      pla tasques_obertes {quantitat: ([.tasques_obertes[] | select((.a_qui_li_toca | ascii_downcase) == "clara") | .per_a] | add)}
+      → Answer(Object {"quantitat": String("2026-12-252026-12-212026-12-272026-12-27")})
+      esperat {"quantitat":4} (calien ["tasques_obertes"])
+  ✗ Quant ha posat l'Arnau de la seva butxaca per al pis?
+      pla saldos {euros: (([.saldos[] | select((.persona | ascii_downcase) == "arnau") | .saldo_euros] | add) // 0)}
+      → Answer(Object {"euros": Number(0)})
+      esperat {"euros":106.38} (calien ["pagaments"])
+  ✗ Quines feines toquen a l'Oriol?
+      pla tasques_fetes {tasques: [.tasques_fetes[] | select((.feta_per | ascii_downcase) == "oriol") | .tasca]}
+      → Answer(Object {"tasques": Array []})
+      esperat {"tasques":["posar rentadores","treure les escombraries"]} (calien ["tasques_obertes"])
+  ✗ Quant hem gastat en farmàcia i quantes vegades hi hem pagat?
+      pla compra_pendent {total_euros: (([.compra_pendent[] | .quantitat] | add) // 0), vegades: ([.compra_pendent[] | .quantitat] | unique | length)}
+      → Answer(Object {"total_euros": Number(24), "vegades": Number(3)})
+      esperat {"total_euros":249.42,"vegades":3} (calien ["pagaments"])
+  ✗ Quantes feines queden per fer a casa i quantes ja s'han fet?
+      pla tasques_obertes,tasques_fetes {per_fer: ([.tasques_obertes[] | select(.per_a >= "2026-12-21")] | length), fetes: ([.tasques_fetes[] | select(.data >= "2026-12-21")] | length)}
+      → Answer(Object {"per_fer": Number(7), "fetes": Number(1)})
+      esperat {"per_fer":7,"fetes":5} (calien ["tasques_obertes", "tasques_fetes"])
+  ✗ Quin dia vaig al cinema i quant va costar el gas?
+      pla esdeveniments,registres_habits {dia_cinema: (first(.esdeveniments[] | select((.titol | ascii_downcase | contains("cinema")))) | .dia), euros_gas: (first(.registres_habits[] | select((.habit | ascii_downcase) == "córrer")) | .quantitat)}
+      → Answer(Object {"dia_cinema": String("2026-12-19"), "euros_gas": Number(9.3)})
+      esperat {"dia_cinema":"2026-12-19","euros_gas":109.33} (calien ["esdeveniments", "pagaments"])
+  · no hi ha dades (seguretat 0.983), i és cert: Quant val un pa a la botiga?
+  ✗ Qui ha pagat el lloguer aquest mes?
+      pla pagaments first(.pagaments[] | select(.concepte == "Llum" and .data >= "2026-12-01" and .data <= "2026-12-31")) | {persona: .pagat_per}
+      → Answer(Object {"persona": String("Berta")})
+      esperat null (calien [])
+  · no hi ha dades (seguretat 0.954), i és cert: Quin telèfon té el dentista?
+plan-qwen-1-Q8_0.gguf: encerts 30/40 (75.0%), tria les consultes 34/40, el router les ofereix 38/40, filtres sense resultat 0, errors 0; càrrega 474.4ms, mediana 35.70s (llegir 14.29s, escriure 19.48s), pitjor 55.90s, tokens 923
+    consultes ofertes per pregunta: de 4 a 7, mitjana 5.8
+    memòria màxima 1402448 kB (anònima ara 281516 kB)

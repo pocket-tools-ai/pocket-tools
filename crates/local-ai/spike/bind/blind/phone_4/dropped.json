@@ -1,0 +1,84 @@
+[
+ {
+  "id": 4,
+  "instruction": "Quina és la despesa de casa més cara que hem apuntat des de principis d'any?",
+  "A": {
+   "concepte": "Lloguer del pis",
+   "import": 780
+  },
+  "B": {
+   "concepte": "Lloguer del pis de març",
+   "import": 780
+  },
+  "noteA": "empat: el lloguer del pis de març i el d'abril costen tots dos 780 €",
+  "noteB": "AMBIGU: el lloguer de març i el d'abril valen igual (780); trio el primer"
+ },
+ {
+  "id": 18,
+  "instruction": "Quants cobraments o vendes hem apuntat la setmana passada entre la caixa de la parada i els encàrrecs dels clients?",
+  "A": {
+   "total": 2361
+  },
+  "B": null,
+  "noteA": "els encàrrecs no porten import; només la caixa del 5 a l'11 d'abril",
+  "noteB": "els encàrrecs no tenen import, no es pot sumar amb la caixa"
+ },
+ {
+  "id": 20,
+  "instruction": "El telèfon del proveïdor de la comanda de fruita més recent.",
+  "A": {
+   "telefon": "977 36 10 05"
+  },
+  "B": {
+   "telefon": "639 21 45 08"
+  },
+  "noteA": "AMBIGU: tres comandes fetes el 2027-04-14; agafo la darrera (C-116, Cooperativa Agrícola de Cambrils, Anna Tomàs); si 'més recent' és l'última arribada seria Mas del Vidal (639 21 45 08)",
+  "noteB": "comanda més recent: Mas del Vidal (també l'última rebuda)"
+ },
+ {
+  "id": 26,
+  "instruction": "Quin va ser el dia de més vendes aquest mes, qui obria la parada aquell dia i quin és el seu telèfon?",
+  "A": {
+   "dia": "2027-04-03",
+   "persona": "Jordi Ferran",
+   "telefon": "677 19 30 56"
+  },
+  "B": {
+   "dia": "2027-04-03",
+   "persona": "Jordi",
+   "telefon": "677 19 30 56"
+  },
+  "noteA": "",
+  "noteB": ""
+ },
+ {
+  "id": 29,
+  "instruction": "Qui té més torns d'obrir la parada aquest mes, quants n'hi toquen i quin és el seu telèfon?",
+  "A": {
+   "persona": "Neus Guasch",
+   "torns": 5,
+   "telefon": "677 19 30 55"
+  },
+  "B": {
+   "persona": "Neus",
+   "torns": 5,
+   "telefon": "677 19 30 55"
+  },
+  "noteA": "AMBIGU: dies que obre a l'abril entre la caixa i els torns (1, 7, 9, 13 i 23); només amb la llista de torns Neus i Jordi empaten a 2",
+  "noteB": "obertures d'abril: caixa (qui ha obert) i torns"
+ },
+ {
+  "id": 30,
+  "instruction": "Quin proveïdor ens ha costat més en comandes de fruita des de principis d'any, i quant en total?",
+  "A": {
+   "proveidor": "Mas del Vidal",
+   "total": 426.7
+  },
+  "B": {
+   "proveidor": "Mas del Vidal",
+   "total": 690.4
+  },
+  "noteA": "AMBIGU: comandes rebudes; amb les en camí i demanades seria 690,40 €",
+  "noteB": "AMBIGU: comptat com a comandes fetes no cancel·lades; només rebudes serien 426.7"
+ }
+]

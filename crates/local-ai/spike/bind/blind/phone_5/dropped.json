@@ -1,0 +1,112 @@
+[
+ {
+  "id": 6,
+  "instruction": "Quina és la darrera venda feta, quant va costar i quina feina del camp queda per fer més aviat?",
+  "A": {
+   "data_venda": "2027-04-13",
+   "import_venda": 19,
+   "feina_propera": "Reparar el tractor al Taller Gili"
+  },
+  "B": {
+   "data_venda": "2027-05-04",
+   "import_venda": 57,
+   "feina_propera": "Reparar el tractor al Taller Gili"
+  },
+  "noteA": "Venda feta = data fins avui; la feina pendent amb data més antiga (endarrerida).",
+  "noteB": "AMBIGU: venda amb data futura (05-04); l'última ja feta seria 2027-04-13, 19 EUR. La feina és la pendent de data més antiga (04-10, endarrerida)"
+ },
+ {
+  "id": 8,
+  "instruction": "Qui és el veí que té l'aniversari més a prop i quin és el seu telèfon?",
+  "A": {
+   "nom": "Ramon Bosch",
+   "telefon": "973 46 15 48",
+   "data": "1955-04-28"
+  },
+  "B": {
+   "nom": "Ramon Bosch",
+   "telefon": "973 46 15 48",
+   "data": "2027-04-28"
+  },
+  "noteA": "Data tal com la guarda contactes; el proper aniversari és el 2027-04-28.",
+  "noteB": ""
+ },
+ {
+  "id": 9,
+  "instruction": "Quin client deu més diners, quant deu i quina és la darrera vegada que li hem venut?",
+  "A": {
+   "client": "Cal Sala (Marc)",
+   "deute": 86,
+   "ultima_venda": "2027-04-12"
+  },
+  "B": {
+   "client": "Marc Sala",
+   "deute": 86,
+   "ultima_venda": "2027-05-04"
+  },
+  "noteA": "AMBIGU: s'exclou 'Parada Sant Jordi' (215 €) perquè no és un client; el deute inclou la venda no cobrada del 2027-05-04; última venda fins avui (12 abril), la del registre és 2027-05-04.",
+  "noteB": "AMBIGU: inclou venda futura 05-04; Parada Sant Jordi (215) no es compta com a client"
+ },
+ {
+  "id": 10,
+  "instruction": "Quants diners hem guanyat aquest mes de vendes menys el que hem gastat en compres de la finca?",
+  "A": {
+   "diferencia": -167.3
+  },
+  "B": {
+   "diferencia": 47.5
+  },
+  "noteA": "Vendes d'abril 521.5 − compres d'abril 688.8.",
+  "noteB": ""
+ },
+ {
+  "id": 15,
+  "instruction": "Quants diners s'han gastat aquest mes en total, comptant tant la llar com la finca?",
+  "A": {
+   "total": 1035.3
+  },
+  "B": {
+   "total": 820.5
+  },
+  "noteA": "AMBIGU: llar + compres de la finca d'abril; sense comptar els costos del veterinari.",
+  "noteB": ""
+ },
+ {
+  "id": 19,
+  "instruction": "Quants diners han entrat i sortit de la llar i de la finca aquest mes, tot sumat en despeses?",
+  "A": {
+   "despeses": 1035.3
+  },
+  "B": {
+   "despeses": 820.5
+  },
+  "noteA": "AMBIGU: llar + compres de la finca d'abril; sense comptar els costos del veterinari.",
+  "noteB": ""
+ },
+ {
+  "id": 20,
+  "instruction": "El telèfon de la persona a qui hem venut l'última vegada",
+  "A": {
+   "telefon": "973 31 20 55"
+  },
+  "B": {
+   "telefon": "973 46 11 70"
+  },
+  "noteA": "AMBIGU: última venda fins avui (Rosa Camats, 13 abril); el darrer registre (2027-05-04, Marc Sala) donaria 973 46 11 70.",
+  "noteB": "AMBIGU: última venda amb data futura (Cal Sala, 05-04); l'última ja feta és Rosa Camats 04-13"
+ },
+ {
+  "id": 30,
+  "instruction": "Quin client ens ha comprat més diners des de principis d'any i quants euros són?",
+  "A": {
+   "client": "Cal Sala (Marc)",
+   "total": 282.8
+  },
+  "B": {
+   "client": "Marc Sala",
+   "total": 282.8
+  },
+  "noteA": "Cal Sala (Marc) i Marc Sala són el mateix; les parades no es compten com a client.",
+  "noteB": ""
+ }
+]

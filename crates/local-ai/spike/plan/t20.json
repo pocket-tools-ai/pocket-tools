@@ -1,0 +1,4056 @@
+{
+ "date": "2027-04-06",
+ "tools": [
+  {
+   "name": "Trajectes en tren",
+   "queries": [
+    {
+     "name": "trajectes_tren",
+     "description": "Torna els trajectes de tren fets cada dia: data, qui el fa, estació d'origen i de destinació, hora de sortida, minuts de retard i preu del bitllet en euros.",
+     "records": [
+      {
+       "data": "2027-03-10",
+       "qui": "Jordi",
+       "origen": "Terrassa",
+       "desti": "Barcelona Sants",
+       "hora_sortida": "07:15",
+       "retard_minuts": 5,
+       "preu": 3.5
+      },
+      {
+       "data": "2027-03-18",
+       "qui": "Marta",
+       "origen": "Sabadell",
+       "desti": "Barcelona Sants",
+       "hora_sortida": "07:42",
+       "retard_minuts": 0,
+       "preu": 3.5
+      },
+      {
+       "data": "2027-03-22",
+       "qui": "Pau",
+       "origen": "Cerdanyola",
+       "desti": "Plaça Catalunya",
+       "hora_sortida": "08:30",
+       "retard_minuts": 9,
+       "preu": 2.5
+      },
+      {
+       "data": "2027-03-25",
+       "qui": "Jordi",
+       "origen": "Terrassa",
+       "desti": "Barcelona Sants",
+       "hora_sortida": "07:15",
+       "retard_minuts": 12,
+       "preu": 3.5
+      },
+      {
+       "data": "2027-03-31",
+       "qui": "Marta",
+       "origen": "Sabadell",
+       "desti": "Barcelona Sants",
+       "hora_sortida": "07:42",
+       "retard_minuts": 3,
+       "preu": 3.5
+      },
+      {
+       "data": "2027-04-01",
+       "qui": "Jordi",
+       "origen": "Terrassa",
+       "desti": "Barcelona Sants",
+       "hora_sortida": "07:15",
+       "retard_minuts": 0,
+       "preu": 3.5
+      },
+      {
+       "data": "2027-04-02",
+       "qui": "Marta",
+       "origen": "Sabadell",
+       "desti": "Plaça Catalunya",
+       "hora_sortida": "08:05",
+       "retard_minuts": 20,
+       "preu": 4.5
+      },
+      {
+       "data": "2027-04-05",
+       "qui": "Marta",
+       "origen": "Sabadell",
+       "desti": "Barcelona Sants",
+       "hora_sortida": "07:42",
+       "retard_minuts": 7,
+       "preu": 3.5
+      },
+      {
+       "data": "2027-04-05",
+       "qui": "Jordi",
+       "origen": "Terrassa",
+       "desti": "Barcelona Sants",
+       "hora_sortida": "07:15",
+       "retard_minuts": 0,
+       "preu": 3.5
+      },
+      {
+       "data": "2027-04-06",
+       "qui": "Marta",
+       "origen": "Sabadell",
+       "desti": "Barcelona Sants",
+       "hora_sortida": "07:42",
+       "retard_minuts": 0,
+       "preu": 3.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Gasolina del cotxe",
+   "queries": [
+    {
+     "name": "repostatges",
+     "description": "Torna els repostatges de combustible: data, cotxe (vehicle), qui ha omplert el dipòsit, estació de servei, litres posats i euros pagats.",
+     "records": [
+      {
+       "data": "2027-02-28",
+       "vehicle": "Ibiza",
+       "qui": "Anna",
+       "estacio": "Bonpreu Mataró",
+       "litres": 41,
+       "euros": 65
+      },
+      {
+       "data": "2027-03-04",
+       "vehicle": "Ibiza",
+       "qui": "Anna",
+       "estacio": "Repsol Mataró",
+       "litres": 38.5,
+       "euros": 62.5
+      },
+      {
+       "data": "2027-03-12",
+       "vehicle": "Kangoo",
+       "qui": "Ramon",
+       "estacio": "Cepsa Granollers",
+       "litres": 52,
+       "euros": 84
+      },
+      {
+       "data": "2027-03-16",
+       "vehicle": "Ibiza",
+       "qui": "Anna",
+       "estacio": "Bonpreu Mataró",
+       "litres": 35,
+       "euros": 54.5
+      },
+      {
+       "data": "2027-03-23",
+       "vehicle": "Kangoo",
+       "qui": "Ramon",
+       "estacio": "Repsol Mataró",
+       "litres": 48.5,
+       "euros": 80.5
+      },
+      {
+       "data": "2027-03-27",
+       "vehicle": "Ibiza",
+       "qui": "Anna",
+       "estacio": "Cepsa Granollers",
+       "litres": 40,
+       "euros": 66
+      },
+      {
+       "data": "2027-04-01",
+       "vehicle": "Ibiza",
+       "qui": "Anna",
+       "estacio": "Repsol Mataró",
+       "litres": 36.5,
+       "euros": 60.5
+      },
+      {
+       "data": "2027-04-03",
+       "vehicle": "Kangoo",
+       "qui": "Ramon",
+       "estacio": "Bonpreu Mataró",
+       "litres": 50,
+       "euros": 78.5
+      },
+      {
+       "data": "2027-04-05",
+       "vehicle": "Ibiza",
+       "qui": "Laia",
+       "estacio": "Cepsa Granollers",
+       "litres": 30,
+       "euros": 49
+      },
+      {
+       "data": "2027-04-06",
+       "vehicle": "Kangoo",
+       "qui": "Ramon",
+       "estacio": "Repsol Mataró",
+       "litres": 45.5,
+       "euros": 75.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Manteniment del cotxe",
+   "queries": [
+    {
+     "name": "manteniment_cotxe",
+     "description": "Torna les feines de manteniment dels cotxes, fetes i pendents: data, cotxe (vehicle), tipus de feina, taller, euros (cost o pressupost) i si ja està feta (fet, sí o no).",
+     "records": [
+      {
+       "data": "2027-02-27",
+       "vehicle": "Ibiza",
+       "tipus": "canvi d'oli",
+       "taller": "Taller Casals",
+       "euros": 85,
+       "fet": true
+      },
+      {
+       "data": "2027-03-09",
+       "vehicle": "Kangoo",
+       "tipus": "pastilles de fre",
+       "taller": "Taller Casals",
+       "euros": 140,
+       "fet": true
+      },
+      {
+       "data": "2027-03-20",
+       "vehicle": "Ibiza",
+       "tipus": "pneumàtics",
+       "taller": "Pneus Vallès",
+       "euros": 320,
+       "fet": true
+      },
+      {
+       "data": "2027-03-30",
+       "vehicle": "Kangoo",
+       "tipus": "ITV",
+       "taller": "ITV Granollers",
+       "euros": 40.5,
+       "fet": true
+      },
+      {
+       "data": "2027-04-02",
+       "vehicle": "Ibiza",
+       "tipus": "bateria",
+       "taller": "Taller Casals",
+       "euros": 110,
+       "fet": true
+      },
+      {
+       "data": "2027-04-08",
+       "vehicle": "Kangoo",
+       "tipus": "canvi d'oli",
+       "taller": "Taller Casals",
+       "euros": 95,
+       "fet": false
+      },
+      {
+       "data": "2027-04-14",
+       "vehicle": "Ibiza",
+       "tipus": "ITV",
+       "taller": "ITV Granollers",
+       "euros": 40.5,
+       "fet": false
+      },
+      {
+       "data": "2027-04-22",
+       "vehicle": "Ibiza",
+       "tipus": "frens",
+       "taller": "Taller Casals",
+       "euros": 180,
+       "fet": false
+      },
+      {
+       "data": "2027-05-05",
+       "vehicle": "Kangoo",
+       "tipus": "pneumàtics",
+       "taller": "Pneus Vallès",
+       "euros": 360,
+       "fet": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Patinet elèctric",
+   "queries": [
+    {
+     "name": "carregues_patinet",
+     "description": "Torna les càrregues del patinet elèctric: data, qui el carrega, lloc, minuts de càrrega i percentatge de bateria a l'inici i al final.",
+     "records": [
+      {
+       "data": "2027-03-02",
+       "qui": "Nil",
+       "lloc": "Rebost",
+       "minuts": 240,
+       "bateria_inici": 15,
+       "bateria_final": 100
+      },
+      {
+       "data": "2027-03-09",
+       "qui": "Aina",
+       "lloc": "Garatge",
+       "minuts": 150,
+       "bateria_inici": 30,
+       "bateria_final": 95
+      },
+      {
+       "data": "2027-03-15",
+       "qui": "Nil",
+       "lloc": "Rebost",
+       "minuts": 200,
+       "bateria_inici": 10,
+       "bateria_final": 100
+      },
+      {
+       "data": "2027-03-21",
+       "qui": "Aina",
+       "lloc": "Escola",
+       "minuts": 90,
+       "bateria_inici": 40,
+       "bateria_final": 80
+      },
+      {
+       "data": "2027-03-28",
+       "qui": "Nil",
+       "lloc": "Garatge",
+       "minuts": 180,
+       "bateria_inici": 25,
+       "bateria_final": 100
+      },
+      {
+       "data": "2027-03-30",
+       "qui": "Aina",
+       "lloc": "Rebost",
+       "minuts": 100,
+       "bateria_inici": 45,
+       "bateria_final": 85
+      },
+      {
+       "data": "2027-04-01",
+       "qui": "Aina",
+       "lloc": "Garatge",
+       "minuts": 120,
+       "bateria_inici": 35,
+       "bateria_final": 90
+      },
+      {
+       "data": "2027-04-03",
+       "qui": "Nil",
+       "lloc": "Rebost",
+       "minuts": 210,
+       "bateria_inici": 5,
+       "bateria_final": 100
+      },
+      {
+       "data": "2027-04-05",
+       "qui": "Aina",
+       "lloc": "Escola",
+       "minuts": 60,
+       "bateria_inici": 50,
+       "bateria_final": 75
+      },
+      {
+       "data": "2027-04-06",
+       "qui": "Nil",
+       "lloc": "Garatge",
+       "minuts": 150,
+       "bateria_inici": 30,
+       "bateria_final": 95
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Reserves de vols",
+   "queries": [
+    {
+     "name": "vols_reservats",
+     "description": "Torna les reserves de vols: data de sortida, ciutat de destinació, companyia, preu total en euros, llista de viatgers i si la reserva està confirmada (sí o no).",
+     "records": [
+      {
+       "data": "2027-02-27",
+       "desti": "París",
+       "companyia": "Vueling",
+       "preu": 92,
+       "viatgers": [
+        "Jordi"
+       ],
+       "confirmat": true
+      },
+      {
+       "data": "2027-03-12",
+       "desti": "Londres",
+       "companyia": "Vueling",
+       "preu": 157,
+       "viatgers": [
+        "Marta",
+        "Jordi"
+       ],
+       "confirmat": true
+      },
+      {
+       "data": "2027-03-26",
+       "desti": "Roma",
+       "companyia": "Ryanair",
+       "preu": 52,
+       "viatgers": [
+        "Pau"
+       ],
+       "confirmat": true
+      },
+      {
+       "data": "2027-04-02",
+       "desti": "Lisboa",
+       "companyia": "TAP",
+       "preu": 188.5,
+       "viatgers": [
+        "Marta",
+        "Jordi"
+       ],
+       "confirmat": true
+      },
+      {
+       "data": "2027-04-09",
+       "desti": "Palma",
+       "companyia": "Vueling",
+       "preu": 144,
+       "viatgers": [
+        "Marta",
+        "Jordi",
+        "Pau"
+       ],
+       "confirmat": true
+      },
+      {
+       "data": "2027-04-16",
+       "desti": "Berlín",
+       "companyia": "Ryanair",
+       "preu": 63.5,
+       "viatgers": [
+        "Clara"
+       ],
+       "confirmat": true
+      },
+      {
+       "data": "2027-04-24",
+       "desti": "Amsterdam",
+       "companyia": "Transavia",
+       "preu": 212,
+       "viatgers": [
+        "Marta",
+        "Jordi"
+       ],
+       "confirmat": false
+      },
+      {
+       "data": "2027-05-03",
+       "desti": "Sevilla",
+       "companyia": "Vueling",
+       "preu": 87.5,
+       "viatgers": [
+        "Pau"
+       ],
+       "confirmat": false
+      },
+      {
+       "data": "2027-05-14",
+       "desti": "Dublín",
+       "companyia": "Aer Lingus",
+       "preu": 176,
+       "viatgers": [
+        "Clara",
+        "Marta"
+       ],
+       "confirmat": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Llista de maleta",
+   "queries": [
+    {
+     "name": "llista_maleta",
+     "description": "Torna els articles de la llista de la maleta: nom de l'article, categoria, de qui és (per_a), quantitat d'unitats, si ja està a la maleta (posat, sí o no) i data límit per tenir-lo llest.",
+     "records": [
+      {
+       "article": "Passaport",
+       "categoria": "documents",
+       "per_a": "Marta",
+       "quantitat": 1,
+       "posat": true,
+       "data_limit": "2027-04-03"
+      },
+      {
+       "article": "Passaport",
+       "categoria": "documents",
+       "per_a": "Jordi",
+       "quantitat": 1,
+       "posat": true,
+       "data_limit": "2027-04-03"
+      },
+      {
+       "article": "Adaptador d'endoll",
+       "categoria": "electrònica",
+       "per_a": "Marta",
+       "quantitat": 1,
+       "posat": false,
+       "data_limit": "2027-04-07"
+      },
+      {
+       "article": "Banyador",
+       "categoria": "roba",
+       "per_a": "Pau",
+       "quantitat": 2,
+       "posat": false,
+       "data_limit": "2027-04-08"
+      },
+      {
+       "article": "Crema solar",
+       "categoria": "higiene",
+       "per_a": "Marta",
+       "quantitat": 1,
+       "posat": false,
+       "data_limit": "2027-04-07"
+      },
+      {
+       "article": "Samarretes",
+       "categoria": "roba",
+       "per_a": "Jordi",
+       "quantitat": 5,
+       "posat": false,
+       "data_limit": "2027-04-08"
+      },
+      {
+       "article": "Targeta d'embarcament",
+       "categoria": "documents",
+       "per_a": "Marta",
+       "quantitat": 1,
+       "posat": false,
+       "data_limit": "2027-04-09"
+      },
+      {
+       "article": "Carregador del mòbil",
+       "categoria": "electrònica",
+       "per_a": "Jordi",
+       "quantitat": 1,
+       "posat": true,
+       "data_limit": "2027-04-05"
+      },
+      {
+       "article": "Raspall de dents",
+       "categoria": "higiene",
+       "per_a": "Pau",
+       "quantitat": 1,
+       "posat": false,
+       "data_limit": "2027-04-08"
+      },
+      {
+       "article": "Jaqueta",
+       "categoria": "roba",
+       "per_a": "Marta",
+       "quantitat": 1,
+       "posat": true,
+       "data_limit": "2027-04-02"
+      },
+      {
+       "article": "Auriculars",
+       "categoria": "electrònica",
+       "per_a": "Pau",
+       "quantitat": 1,
+       "posat": true,
+       "data_limit": "2027-04-04"
+      },
+      {
+       "article": "Medicaments",
+       "categoria": "higiene",
+       "per_a": "Jordi",
+       "quantitat": 1,
+       "posat": false,
+       "data_limit": "2027-04-10"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "question": "A quina hora va sortir la Marta ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "hora"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "first(.trajectes_tren[] | select((.qui | ascii_downcase) == \"marta\" and .data == \"2027-04-05\")) | {hora: .hora_sortida}"
+  },
+  {
+   "question": "Quants minuts de retard portava el tren del 2 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "first(.trajectes_tren[] | select(.data == \"2027-04-02\")) | {minuts: .retard_minuts}"
+  },
+  {
+   "question": "Destinació del trajecte del Pau",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "desti": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "desti"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "first(.trajectes_tren[] | select((.qui | ascii_downcase) == \"pau\")) | {desti: .desti}"
+  },
+  {
+   "question": "Quant va costar el bitllet de la Marta del 2 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "first(.trajectes_tren[] | select((.qui | ascii_downcase) == \"marta\" and .data == \"2027-04-02\")) | {euros: .preu}"
+  },
+  {
+   "question": "Des de quina estació agafa el tren el Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "estacio": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "estacio"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "first(.trajectes_tren[] | select((.qui | ascii_downcase) == \"pau\")) | {estacio: .origen}"
+  },
+  {
+   "question": "Quin dia va tenir 12 minuts de retard el Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "first(.trajectes_tren[] | select((.qui | ascii_downcase) == \"jordi\" and .retard_minuts == 12)) | {dia: .data}"
+  },
+  {
+   "question": "Data del trajecte amb sortida a les 08:05",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "first(.trajectes_tren[] | select(.hora_sortida == \"08:05\")) | {dia: .data}"
+  },
+  {
+   "question": "Quantes vegades ha anat en tren el Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{total: ([.trajectes_tren[] | select((.qui | ascii_downcase) == \"jordi\")] | length)}"
+  },
+  {
+   "question": "Quants trajectes tenim apuntats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{total: (.trajectes_tren | length)}"
+  },
+  {
+   "question": "Quantes vegades ha arribat tard el tren de la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{total: ([.trajectes_tren[] | select((.qui | ascii_downcase) == \"marta\" and .retard_minuts > 0)] | length)}"
+  },
+  {
+   "question": "Nombre de trajectes amb destinació Plaça Catalunya",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{total: ([.trajectes_tren[] | select((.desti | ascii_downcase | contains(\"plaça catalunya\")))] | length)}"
+  },
+  {
+   "question": "Total d'euros pagats en bitllets per la Marta",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{euros: (([.trajectes_tren[] | select((.qui | ascii_downcase) == \"marta\") | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quants minuts de retard ha acumulat el Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{minuts: (([.trajectes_tren[] | select((.qui | ascii_downcase) == \"jordi\") | .retard_minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quin retard mitjà tenen els trens de la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{minuts: ([.trajectes_tren[] | select((.qui | ascii_downcase) == \"marta\") | .retard_minuts] | add / length)}"
+  },
+  {
+   "question": "Mitjana de minuts de retard de tots els trajectes",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{minuts: ([.trajectes_tren[] | .retard_minuts] | add / length)}"
+  },
+  {
+   "question": "Quins dies ha anat a Plaça Catalunya la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{dies: ([.trajectes_tren[] | select((.qui | ascii_downcase) == \"marta\" and (.desti | ascii_downcase | contains(\"plaça catalunya\"))) | .data])}"
+  },
+  {
+   "question": "Llista de dies amb un retard superior a 10 minuts",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{dies: ([.trajectes_tren[] | select(.retard_minuts > 10) | .data])}"
+  },
+  {
+   "question": "Qui ha arribat a Plaça Catalunya algun dia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{persones: ([.trajectes_tren[] | select((.desti | ascii_downcase | contains(\"plaça catalunya\"))) | .qui] | unique)}"
+  },
+  {
+   "question": "A quines hores surt el tren de la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{hores: ([.trajectes_tren[] | select((.qui | ascii_downcase) == \"marta\") | .hora_sortida] | unique)}"
+  },
+  {
+   "question": "Quin va ser el trajecte amb més retard?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "dia",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": ".trajectes_tren | max_by(.retard_minuts) | {dia: .data, minuts: .retard_minuts}"
+  },
+  {
+   "question": "Preu del bitllet més barat",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": ".trajectes_tren | min_by(.preu) | {euros: .preu}"
+  },
+  {
+   "question": "Quan va viatjar el Jordi per última vegada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "[.trajectes_tren[] | select((.qui | ascii_downcase) == \"jordi\" and .data <= \"2027-04-06\")] | max_by(.data) | {dia: .data}"
+  },
+  {
+   "question": "Quants trajectes s'han fet aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{total: ([.trajectes_tren[] | select(.data >= \"2027-04-05\" and .data <= \"2027-04-11\")] | length)}"
+  },
+  {
+   "question": "Total de minuts de retard de la setmana passada",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{minuts: (([.trajectes_tren[] | select(.data >= \"2027-03-29\" and .data <= \"2027-04-04\") | .retard_minuts] | add) // 0)}"
+  },
+  {
+   "question": "Qui ha agafat el tren avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{persones: ([.trajectes_tren[] | select(.data == \"2027-04-06\") | .qui])}"
+  },
+  {
+   "question": "Quants diners hem gastat en tren aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{euros: (([.trajectes_tren[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\") | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quants trajectes ha fet la Marta i quant ha gastat en bitllets?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "{total: ([.trajectes_tren[] | select((.qui | ascii_downcase) == \"marta\")] | length), euros: (([.trajectes_tren[] | select((.qui | ascii_downcase) == \"marta\") | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Hora i destinació del darrer trajecte del Pau",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hora": {
+      "type": "string"
+     },
+     "desti": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "hora",
+     "desti"
+    ]
+   },
+   "queries": [
+    "trajectes_tren"
+   ],
+   "filter": "[.trajectes_tren[] | select((.qui | ascii_downcase) == \"pau\" and .data <= \"2027-04-06\")] | max_by(.data) | {hora: .hora_sortida, desti: .desti}"
+  },
+  {
+   "question": "Quants euros hem gastat aquest mes entre tren i gasolina?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tren": {
+      "type": "number"
+     },
+     "gasolina": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "tren",
+     "gasolina"
+    ]
+   },
+   "queries": [
+    "trajectes_tren",
+    "repostatges"
+   ],
+   "filter": "{tren: (([.trajectes_tren[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\") | .preu] | add) // 0), gasolina: (([.repostatges[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quin temps farà demà a Sabadell?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "previsio": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "previsio"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quants litres vam posar ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "first(.repostatges[] | select(.data == \"2027-04-05\")) | {litres: .litres}"
+  },
+  {
+   "question": "Quant va costar el ple del 12 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "first(.repostatges[] | select(.data == \"2027-03-12\")) | {euros: .euros}"
+  },
+  {
+   "question": "Estació on va repostar la Laia",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "estacio": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "estacio"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "first(.repostatges[] | select((.qui | ascii_downcase) == \"laia\")) | {estacio: .estacio}"
+  },
+  {
+   "question": "Qui va omplir el dipòsit el 3 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "first(.repostatges[] | select(.data == \"2027-04-03\")) | {qui: .qui}"
+  },
+  {
+   "question": "Quin cotxe va repostar a Cepsa el 27 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cotxe": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "cotxe"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "first(.repostatges[] | select(.data == \"2027-03-27\" and (.estacio | ascii_downcase | contains(\"cepsa\")))) | {cotxe: .vehicle}"
+  },
+  {
+   "question": "Quin dia va pagar l'Anna 66 euros?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "first(.repostatges[] | select((.qui | ascii_downcase) == \"anna\" and .euros == 66)) | {dia: .data}"
+  },
+  {
+   "question": "Import del repostatge d'avui",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "first(.repostatges[] | select(.data == \"2027-04-06\")) | {euros: .euros}"
+  },
+  {
+   "question": "Quantes vegades ha omplert el dipòsit el Ramon?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{total: ([.repostatges[] | select((.qui | ascii_downcase) == \"ramon\")] | length)}"
+  },
+  {
+   "question": "Quants cops hem anat a Bonpreu?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{total: ([.repostatges[] | select((.estacio | ascii_downcase | contains(\"bonpreu\")))] | length)}"
+  },
+  {
+   "question": "Nombre total de repostatges registrats",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{total: (.repostatges | length)}"
+  },
+  {
+   "question": "Quants repostatges té l'Ibiza?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{total: ([.repostatges[] | select((.vehicle | ascii_downcase) == \"ibiza\")] | length)}"
+  },
+  {
+   "question": "Total de litres posats al Kangoo",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{litres: (([.repostatges[] | select((.vehicle | ascii_downcase) == \"kangoo\") | .litres] | add) // 0)}"
+  },
+  {
+   "question": "Quant ha gastat l'Anna en gasolina en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{euros: (([.repostatges[] | select((.qui | ascii_downcase) == \"anna\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant paga de mitjana el Ramon cada cop que omple?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{euros: ([.repostatges[] | select((.qui | ascii_downcase) == \"ramon\") | .euros] | add / length)}"
+  },
+  {
+   "question": "Quants litres entren de mitjana a l'Ibiza?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{litres: ([.repostatges[] | select((.vehicle | ascii_downcase) == \"ibiza\") | .litres] | add / length)}"
+  },
+  {
+   "question": "Llista d'estacions de servei utilitzades",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "estacions": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "estacions"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{estacions: ([.repostatges[] | .estacio] | unique)}"
+  },
+  {
+   "question": "Quins dies ha omplert el Kangoo?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{dies: ([.repostatges[] | select((.vehicle | ascii_downcase) == \"kangoo\") | .data])}"
+  },
+  {
+   "question": "Dies amb un import superior a 75 euros",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{dies: ([.repostatges[] | select(.euros > 75) | .data])}"
+  },
+  {
+   "question": "Qui ha repostat a Granollers?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{persones: ([.repostatges[] | select((.estacio | ascii_downcase | contains(\"granollers\"))) | .qui] | unique)}"
+  },
+  {
+   "question": "Quin ha estat el ple més car?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "dia",
+     "euros"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": ".repostatges | max_by(.euros) | {dia: .data, euros: .euros}"
+  },
+  {
+   "question": "Qui ha posat menys litres d'un sol cop i quants?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "qui",
+     "litres"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": ".repostatges | min_by(.litres) | {qui: .qui, litres: .litres}"
+  },
+  {
+   "question": "Quan va omplir per última vegada l'Anna?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "[.repostatges[] | select((.qui | ascii_downcase) == \"anna\" and .data <= \"2027-04-06\")] | max_by(.data) | {dia: .data}"
+  },
+  {
+   "question": "Quants diners hem gastat en gasolina aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{euros: (([.repostatges[] | select(.data >= \"2027-04-05\" and .data <= \"2027-04-11\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Total de litres de la setmana passada",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{litres: (([.repostatges[] | select(.data >= \"2027-03-29\" and .data <= \"2027-04-04\") | .litres] | add) // 0)}"
+  },
+  {
+   "question": "Qui va repostar ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "first(.repostatges[] | select(.data == \"2027-04-05\")) | {qui: .qui}"
+  },
+  {
+   "question": "Quantes vegades hem repostat aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{total: ([.repostatges[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\")] | length)}"
+  },
+  {
+   "question": "Quants litres i quants euros ha posat la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres",
+     "euros"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": "{litres: (([.repostatges[] | select((.qui | ascii_downcase) == \"laia\") | .litres] | add) // 0), euros: (([.repostatges[] | select((.qui | ascii_downcase) == \"laia\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quin és el ple més barat i quin dia va ser?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "dia",
+     "euros"
+    ]
+   },
+   "queries": [
+    "repostatges"
+   ],
+   "filter": ".repostatges | min_by(.euros) | {dia: .data, euros: .euros}"
+  },
+  {
+   "question": "Quant hem gastat aquest mes en gasolina i en feines del cotxe?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "gasolina": {
+      "type": "number"
+     },
+     "manteniment": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "gasolina",
+     "manteniment"
+    ]
+   },
+   "queries": [
+    "repostatges",
+    "manteniment_cotxe"
+   ],
+   "filter": "{gasolina: (([.repostatges[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\") | .euros] | add) // 0), manteniment: (([.manteniment_cotxe[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\" and .fet) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quin preu tindrà la gasolina la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "preu": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "preu"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "On van canviar l'oli de l'Ibiza?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "taller": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "taller"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "first(.manteniment_cotxe[] | select((.vehicle | ascii_downcase) == \"ibiza\" and (.tipus | ascii_downcase | contains(\"oli\")))) | {taller: .taller}"
+  },
+  {
+   "question": "Quant van costar els pneumàtics de l'Ibiza?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "first(.manteniment_cotxe[] | select((.vehicle | ascii_downcase) == \"ibiza\" and (.tipus | ascii_downcase | contains(\"pneum\")))) | {euros: .euros}"
+  },
+  {
+   "question": "Data de la ITV de l'Ibiza",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "first(.manteniment_cotxe[] | select((.vehicle | ascii_downcase) == \"ibiza\" and (.tipus | ascii_downcase | contains(\"itv\")))) | {dia: .data}"
+  },
+  {
+   "question": "Quant ens costarà el canvi de frens?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "first(.manteniment_cotxe[] | select((.tipus | ascii_downcase | contains(\"frens\")))) | {euros: .euros}"
+  },
+  {
+   "question": "Ja han canviat la bateria?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "fet": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "fet"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "first(.manteniment_cotxe[] | select((.tipus | ascii_downcase | contains(\"bateria\")))) | {fet: .fet}"
+  },
+  {
+   "question": "Taller on es passa la ITV",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "taller": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "taller"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "first(.manteniment_cotxe[] | select((.tipus | ascii_downcase | contains(\"itv\")))) | {taller: .taller}"
+  },
+  {
+   "question": "Quin dia van canviar les pastilles de fre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "first(.manteniment_cotxe[] | select((.tipus | ascii_downcase | contains(\"pastilles\")))) | {dia: .data}"
+  },
+  {
+   "question": "Quantes revisions ja estan fetes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{total: ([.manteniment_cotxe[] | select(.fet)] | length)}"
+  },
+  {
+   "question": "Nombre de feines pendents",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{total: ([.manteniment_cotxe[] | select(.fet | not)] | length)}"
+  },
+  {
+   "question": "Quantes feines té apuntades el Kangoo?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{total: ([.manteniment_cotxe[] | select((.vehicle | ascii_downcase) == \"kangoo\")] | length)}"
+  },
+  {
+   "question": "Quantes entrades hi ha a la llista de manteniment?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{total: (.manteniment_cotxe | length)}"
+  },
+  {
+   "question": "Total d'euros gastats en feines ja fetes",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{euros: (([.manteniment_cotxe[] | select(.fet) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant ens gastarem encara en el que queda pendent?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{euros: (([.manteniment_cotxe[] | select(.fet | not) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant costa de mitjana cada feina feta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{euros: ([.manteniment_cotxe[] | select(.fet) | .euros] | add / length)}"
+  },
+  {
+   "question": "Quant hem pagat en total al Taller Casals?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{euros: (([.manteniment_cotxe[] | select(.fet and (.taller | ascii_downcase | contains(\"casals\"))) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Què s'ha fet a l'Ibiza?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "feines"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{feines: ([.manteniment_cotxe[] | select((.vehicle | ascii_downcase) == \"ibiza\" and .fet) | .tipus])}"
+  },
+  {
+   "question": "Llista de feines pendents",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "feines"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{feines: ([.manteniment_cotxe[] | select(.fet | not) | .tipus])}"
+  },
+  {
+   "question": "Quins dies tenim feines pendents al Kangoo?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{dies: ([.manteniment_cotxe[] | select((.vehicle | ascii_downcase) == \"kangoo\" and (.fet | not)) | .data])}"
+  },
+  {
+   "question": "Quins tallers fem servir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tallers": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "tallers"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{tallers: ([.manteniment_cotxe[] | .taller] | unique)}"
+  },
+  {
+   "question": "Quina ha estat la feina més cara de les que ja estan fetes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feina": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "feina",
+     "euros"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "[.manteniment_cotxe[] | select(.fet)] | max_by(.euros) | {feina: .tipus, euros: .euros}"
+  },
+  {
+   "question": "Propera feina programada: tipus, cotxe i data",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feina": {
+      "type": "string"
+     },
+     "cotxe": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "feina",
+     "cotxe",
+     "dia"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "[.manteniment_cotxe[] | select(.data >= \"2027-04-06\")] | min_by(.data) | {feina: .tipus, cotxe: .vehicle, dia: .data}"
+  },
+  {
+   "question": "Què van fer l'última vegada al taller?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feina": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "feina"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "[.manteniment_cotxe[] | select(.data <= \"2027-04-06\")] | max_by(.data) | {feina: .tipus}"
+  },
+  {
+   "question": "Què toca fer aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "feines"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{feines: ([.manteniment_cotxe[] | select(.data >= \"2027-04-05\" and .data <= \"2027-04-11\") | .tipus])}"
+  },
+  {
+   "question": "Feines de la setmana passada",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "feines"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{feines: ([.manteniment_cotxe[] | select(.data >= \"2027-03-29\" and .data <= \"2027-04-04\") | .tipus])}"
+  },
+  {
+   "question": "Quant hem gastat aquest mes en el cotxe?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{euros: (([.manteniment_cotxe[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\" and .fet) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quantes feines hi ha la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{total: ([.manteniment_cotxe[] | select(.data >= \"2027-04-12\" and .data <= \"2027-04-18\")] | length)}"
+  },
+  {
+   "question": "Quantes feines queden i quant costaran en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "{total: ([.manteniment_cotxe[] | select(.fet | not)] | length), euros: (([.manteniment_cotxe[] | select(.fet | not) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Feina feta més barata: tipus i import",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feina": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "feina",
+     "euros"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe"
+   ],
+   "filter": "[.manteniment_cotxe[] | select(.fet)] | min_by(.euros) | {feina: .tipus, euros: .euros}"
+  },
+  {
+   "question": "Quantes feines pendents hi ha al cotxe i quantes càrregues del patinet hi ha hagut aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pendents": {
+      "type": "integer"
+     },
+     "carregues": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pendents",
+     "carregues"
+    ]
+   },
+   "queries": [
+    "manteniment_cotxe",
+    "carregues_patinet"
+   ],
+   "filter": "{pendents: ([.manteniment_cotxe[] | select(.fet | not)] | length), carregues: ([.carregues_patinet[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\")] | length)}"
+  },
+  {
+   "question": "Quants quilòmetres té el Kangoo?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilometres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilometres"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Fins a quin percentatge va carregar-se ahir el patinet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "percentatge": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "percentatge"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "first(.carregues_patinet[] | select(.data == \"2027-04-05\")) | {percentatge: .bateria_final}"
+  },
+  {
+   "question": "On va carregar l'Aina el 21 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "first(.carregues_patinet[] | select((.qui | ascii_downcase) == \"aina\" and .data == \"2027-03-21\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Durada de la càrrega d'avui en minuts",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "first(.carregues_patinet[] | select(.data == \"2027-04-06\")) | {minuts: .minuts}"
+  },
+  {
+   "question": "Qui va carregar el patinet el 3 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "first(.carregues_patinet[] | select(.data == \"2027-04-03\")) | {qui: .qui}"
+  },
+  {
+   "question": "Amb quanta bateria va començar el Nil el 15 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "percentatge": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "percentatge"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "first(.carregues_patinet[] | select((.qui | ascii_downcase) == \"nil\" and .data == \"2027-03-15\")) | {percentatge: .bateria_inici}"
+  },
+  {
+   "question": "Quin dia es va carregar una hora a l'escola?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "first(.carregues_patinet[] | select((.lloc | ascii_downcase | contains(\"escola\")) and .minuts == 60)) | {dia: .data}"
+  },
+  {
+   "question": "Minuts de càrrega de l'Aina el 30 de març",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "first(.carregues_patinet[] | select((.qui | ascii_downcase) == \"aina\" and .data == \"2027-03-30\")) | {minuts: .minuts}"
+  },
+  {
+   "question": "Quantes vegades ha carregat el patinet l'Aina?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{total: ([.carregues_patinet[] | select((.qui | ascii_downcase) == \"aina\")] | length)}"
+  },
+  {
+   "question": "Nombre de càrregues al garatge",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{total: ([.carregues_patinet[] | select((.lloc | ascii_downcase | contains(\"garatge\")))] | length)}"
+  },
+  {
+   "question": "Quantes càrregues hi ha apuntades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{total: (.carregues_patinet | length)}"
+  },
+  {
+   "question": "Quantes vegades ha arribat al cent per cent?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{total: ([.carregues_patinet[] | select(.bateria_final == 100)] | length)}"
+  },
+  {
+   "question": "Total de minuts de càrrega del Nil",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{minuts: (([.carregues_patinet[] | select((.qui | ascii_downcase) == \"nil\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quant carrega de mitjana l'Aina cada cop?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{minuts: ([.carregues_patinet[] | select((.qui | ascii_downcase) == \"aina\") | .minuts] | add / length)}"
+  },
+  {
+   "question": "Quants minuts ha carregat el patinet en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{minuts: ([.carregues_patinet[] | .minuts] | add)}"
+  },
+  {
+   "question": "Bateria inicial mitjana de les càrregues del Nil",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "percentatge": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "percentatge"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{percentatge: ([.carregues_patinet[] | select((.qui | ascii_downcase) == \"nil\") | .bateria_inici] | add / length)}"
+  },
+  {
+   "question": "Quins dies ha carregat el Nil?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{dies: ([.carregues_patinet[] | select((.qui | ascii_downcase) == \"nil\") | .data])}"
+  },
+  {
+   "question": "Dies en què la càrrega va començar per sota del 15%",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{dies: ([.carregues_patinet[] | select(.bateria_inici < 15) | .data])}"
+  },
+  {
+   "question": "On es carrega el patinet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "llocs"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{llocs: ([.carregues_patinet[] | .lloc] | unique)}"
+  },
+  {
+   "question": "Qui carrega a l'escola?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{persones: ([.carregues_patinet[] | select((.lloc | ascii_downcase | contains(\"escola\"))) | .qui] | unique)}"
+  },
+  {
+   "question": "Quina va ser la càrrega més llarga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "dia",
+     "qui"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": ".carregues_patinet | max_by(.minuts) | {dia: .data, qui: .qui}"
+  },
+  {
+   "question": "Càrrega que ha acabat amb menys bateria: dia i percentatge",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "percentatge": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "dia",
+     "percentatge"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": ".carregues_patinet | min_by(.bateria_final) | {dia: .data, percentatge: .bateria_final}"
+  },
+  {
+   "question": "Quan va carregar el patinet l'Aina per última vegada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "[.carregues_patinet[] | select((.qui | ascii_downcase) == \"aina\" and .data <= \"2027-04-06\")] | max_by(.data) | {dia: .data}"
+  },
+  {
+   "question": "Quantes vegades hem carregat el patinet aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{total: ([.carregues_patinet[] | select(.data >= \"2027-04-05\" and .data <= \"2027-04-11\")] | length)}"
+  },
+  {
+   "question": "Persones que han carregat el patinet la setmana passada",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{persones: ([.carregues_patinet[] | select(.data >= \"2027-03-29\" and .data <= \"2027-04-04\") | .qui] | unique)}"
+  },
+  {
+   "question": "Quants minuts hem carregat els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{minuts: (([.carregues_patinet[] | select(.data >= \"2027-03-31\" and .data <= \"2027-04-06\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quantes càrregues hi ha hagut aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{total: ([.carregues_patinet[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\")] | length)}"
+  },
+  {
+   "question": "Quantes càrregues ha fet el Nil i quants minuts en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": "{total: ([.carregues_patinet[] | select((.qui | ascii_downcase) == \"nil\")] | length), minuts: (([.carregues_patinet[] | select((.qui | ascii_downcase) == \"nil\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Càrrega més curta: qui i quants minuts",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "qui",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "carregues_patinet"
+   ],
+   "filter": ".carregues_patinet | min_by(.minuts) | {qui: .qui, minuts: .minuts}"
+  },
+  {
+   "question": "Quantes càrregues del patinet i quants trajectes en tren hi ha hagut aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "carregues": {
+      "type": "integer"
+     },
+     "trajectes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "carregues",
+     "trajectes"
+    ]
+   },
+   "queries": [
+    "trajectes_tren",
+    "carregues_patinet"
+   ],
+   "filter": "{carregues: ([.carregues_patinet[] | select(.data >= \"2027-04-05\" and .data <= \"2027-04-11\")] | length), trajectes: ([.trajectes_tren[] | select(.data >= \"2027-04-05\" and .data <= \"2027-04-11\")] | length)}"
+  },
+  {
+   "question": "Quants quilòmetres fa el patinet amb una càrrega?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quilometres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "quilometres"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "A on va la Clara el 16 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ciutat": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ciutat"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "first(.vols_reservats[] | select(.data == \"2027-04-16\" and any(.viatgers[]; ascii_downcase == \"clara\"))) | {ciutat: .desti}"
+  },
+  {
+   "question": "Quant val el vol de Sevilla?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "first(.vols_reservats[] | select((.desti | ascii_downcase | contains(\"sevilla\")))) | {euros: .preu}"
+  },
+  {
+   "question": "Companyia del vol a Amsterdam",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "companyia": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "companyia"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "first(.vols_reservats[] | select((.desti | ascii_downcase | contains(\"amsterdam\")))) | {companyia: .companyia}"
+  },
+  {
+   "question": "Quin dia vam anar a Lisboa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "first(.vols_reservats[] | select((.desti | ascii_downcase | contains(\"lisboa\")))) | {dia: .data}"
+  },
+  {
+   "question": "Ja està confirmat el vol de Sevilla?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "confirmat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "confirmat"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "first(.vols_reservats[] | select((.desti | ascii_downcase | contains(\"sevilla\")))) | {confirmat: .confirmat}"
+  },
+  {
+   "question": "Qui va a Palma?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "viatgers": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "viatgers"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "first(.vols_reservats[] | select((.desti | ascii_downcase | contains(\"palma\")))) | {viatgers: .viatgers}"
+  },
+  {
+   "question": "Preu pagat pel vol a Londres",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "first(.vols_reservats[] | select((.desti | ascii_downcase | contains(\"londres\")))) | {euros: .preu}"
+  },
+  {
+   "question": "Quants vols té la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{total: ([.vols_reservats[] | select(any(.viatgers[]; ascii_downcase == \"marta\"))] | length)}"
+  },
+  {
+   "question": "Nombre de vols sense confirmar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{total: ([.vols_reservats[] | select(.confirmat | not)] | length)}"
+  },
+  {
+   "question": "Quantes reserves de vol tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{total: (.vols_reservats | length)}"
+  },
+  {
+   "question": "Quants vols agafem amb Vueling?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{total: ([.vols_reservats[] | select((.companyia | ascii_downcase | contains(\"vueling\")))] | length)}"
+  },
+  {
+   "question": "Total d'euros gastats en vols",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{euros: ([.vols_reservats[] | .preu] | add)}"
+  },
+  {
+   "question": "Quant costa de mitjana un vol de Vueling?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{euros: ([.vols_reservats[] | select((.companyia | ascii_downcase | contains(\"vueling\"))) | .preu] | add / length)}"
+  },
+  {
+   "question": "Quants euros sumen els vols que encara no estan confirmats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{euros: (([.vols_reservats[] | select(.confirmat | not) | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Total d'euros dels vols amb el Jordi",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{euros: (([.vols_reservats[] | select(any(.viatgers[]; ascii_downcase == \"jordi\")) | .preu] | add) // 0)}"
+  },
+  {
+   "question": "A quines ciutats viatja el Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ciutats": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "ciutats"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{ciutats: ([.vols_reservats[] | select(any(.viatgers[]; ascii_downcase == \"pau\")) | .desti])}"
+  },
+  {
+   "question": "Ciutats dels vols sense confirmar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ciutats": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "ciutats"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{ciutats: ([.vols_reservats[] | select(.confirmat | not) | .desti])}"
+  },
+  {
+   "question": "Amb quines companyies volem?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "companyies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "companyies"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{companyies: ([.vols_reservats[] | .companyia] | unique)}"
+  },
+  {
+   "question": "Quins vols costen més de 150 euros?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ciutats": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "ciutats"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{ciutats: ([.vols_reservats[] | select(.preu > 150) | .desti])}"
+  },
+  {
+   "question": "Quin és el vol més car?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ciutat": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "ciutat",
+     "euros"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": ".vols_reservats | max_by(.preu) | {ciutat: .desti, euros: .preu}"
+  },
+  {
+   "question": "Proper vol: destinació i data",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ciutat": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "ciutat",
+     "dia"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "[.vols_reservats[] | select(.data >= \"2027-04-06\")] | min_by(.data) | {ciutat: .desti, dia: .data}"
+  },
+  {
+   "question": "On vam anar l'últim cop en avió?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ciutat": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ciutat"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "[.vols_reservats[] | select(.data <= \"2027-04-06\")] | max_by(.data) | {ciutat: .desti}"
+  },
+  {
+   "question": "Quants vols tenim aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{total: ([.vols_reservats[] | select(.data >= \"2027-04-05\" and .data <= \"2027-04-11\")] | length)}"
+  },
+  {
+   "question": "Destinació dels vols de la setmana que ve",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ciutats": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "ciutats"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{ciutats: ([.vols_reservats[] | select(.data >= \"2027-04-12\" and .data <= \"2027-04-18\") | .desti])}"
+  },
+  {
+   "question": "Quant vam pagar en vols la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{euros: (([.vols_reservats[] | select(.data >= \"2027-03-29\" and .data <= \"2027-04-04\") | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quants vols tenim aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{total: ([.vols_reservats[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\")] | length)}"
+  },
+  {
+   "question": "Quants vols té el Jordi i quant paguen entre tots?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": "{total: ([.vols_reservats[] | select(any(.viatgers[]; ascii_downcase == \"jordi\"))] | length), euros: (([.vols_reservats[] | select(any(.viatgers[]; ascii_downcase == \"jordi\")) | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Vol més barat: destinació i dia",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ciutat": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "ciutat",
+     "dia"
+    ]
+   },
+   "queries": [
+    "vols_reservats"
+   ],
+   "filter": ".vols_reservats | min_by(.preu) | {ciutat: .desti, dia: .data}"
+  },
+  {
+   "question": "Quants vols tenim aquesta setmana i quantes coses falten a la maleta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vols": {
+      "type": "integer"
+     },
+     "falten": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "vols",
+     "falten"
+    ]
+   },
+   "queries": [
+    "vols_reservats",
+    "llista_maleta"
+   ],
+   "filter": "{vols: ([.vols_reservats[] | select(.data >= \"2027-04-05\" and .data <= \"2027-04-11\")] | length), falten: ([.llista_maleta[] | select(.posat | not)] | length)}"
+  },
+  {
+   "question": "Quina porta d'embarcament tindrem a Palma?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "porta": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "porta"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quantes samarretes s'ha d'endur el Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quantitat": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "quantitat"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "first(.llista_maleta[] | select((.article | ascii_downcase | contains(\"samarretes\")) and (.per_a | ascii_downcase) == \"jordi\")) | {quantitat: .quantitat}"
+  },
+  {
+   "question": "Per quan ha d'estar preparada la crema solar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "first(.llista_maleta[] | select((.article | ascii_downcase | contains(\"crema solar\")))) | {dia: .data_limit}"
+  },
+  {
+   "question": "Ja ha posat el passaport la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "posat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "posat"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "first(.llista_maleta[] | select((.article | ascii_downcase | contains(\"passaport\")) and (.per_a | ascii_downcase) == \"marta\")) | {posat: .posat}"
+  },
+  {
+   "question": "Propietari del banyador",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "first(.llista_maleta[] | select((.article | ascii_downcase | contains(\"banyador\")))) | {persona: .per_a}"
+  },
+  {
+   "question": "A quina categoria pertany l'adaptador d'endoll?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "categoria": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "categoria"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "first(.llista_maleta[] | select((.article | ascii_downcase | contains(\"adaptador\")))) | {categoria: .categoria}"
+  },
+  {
+   "question": "Fins quan puc deixar els medicaments?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "first(.llista_maleta[] | select((.article | ascii_downcase | contains(\"medicaments\")))) | {dia: .data_limit}"
+  },
+  {
+   "question": "Unitats de banyadors del Pau",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "quantitat": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "quantitat"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "first(.llista_maleta[] | select((.article | ascii_downcase | contains(\"banyador\")) and (.per_a | ascii_downcase) == \"pau\")) | {quantitat: .quantitat}"
+  },
+  {
+   "question": "Quantes coses falten per posar a la maleta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{total: ([.llista_maleta[] | select(.posat | not)] | length)}"
+  },
+  {
+   "question": "Nombre d'articles de la llista",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{total: (.llista_maleta | length)}"
+  },
+  {
+   "question": "Quantes coses du la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{total: ([.llista_maleta[] | select((.per_a | ascii_downcase) == \"marta\")] | length)}"
+  },
+  {
+   "question": "Quants articles són de roba?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{total: ([.llista_maleta[] | select((.categoria | ascii_downcase) == \"roba\")] | length)}"
+  },
+  {
+   "question": "Total de peces de roba",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "unitats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "unitats"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{unitats: (([.llista_maleta[] | select((.categoria | ascii_downcase) == \"roba\") | .quantitat] | add) // 0)}"
+  },
+  {
+   "question": "Quantes unitats en total du el Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "unitats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "unitats"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{unitats: (([.llista_maleta[] | select((.per_a | ascii_downcase) == \"jordi\") | .quantitat] | add) // 0)}"
+  },
+  {
+   "question": "Quantes unitats té de mitjana cada article?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "unitats": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "unitats"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{unitats: ([.llista_maleta[] | .quantitat] | add / length)}"
+  },
+  {
+   "question": "Quantes unitats ja estan dins la maleta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "unitats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "unitats"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{unitats: (([.llista_maleta[] | select(.posat) | .quantitat] | add) // 0)}"
+  },
+  {
+   "question": "Què ha de portar el Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "articles": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "articles"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{articles: ([.llista_maleta[] | select((.per_a | ascii_downcase) == \"pau\") | .article])}"
+  },
+  {
+   "question": "Articles que falten per posar a la Marta",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "articles": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "articles"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{articles: ([.llista_maleta[] | select((.per_a | ascii_downcase) == \"marta\" and (.posat | not)) | .article])}"
+  },
+  {
+   "question": "Quins documents cal portar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "articles": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "articles"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{articles: ([.llista_maleta[] | select((.categoria | ascii_downcase) == \"documents\") | .article] | unique)}"
+  },
+  {
+   "question": "Què hi ha a la llista d'higiene?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "articles": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "articles"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{articles: ([.llista_maleta[] | select((.categoria | ascii_downcase) == \"higiene\") | .article])}"
+  },
+  {
+   "question": "De quin article se'n porten més unitats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "article": {
+      "type": "string"
+     },
+     "quantitat": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "article",
+     "quantitat"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": ".llista_maleta | max_by(.quantitat) | {article: .article, quantitat: .quantitat}"
+  },
+  {
+   "question": "Article amb la data límit més primerenca",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "article": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "article"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": ".llista_maleta | min_by(.data_limit) | {article: .article}"
+  },
+  {
+   "question": "Quina és l'última cosa que cal tenir llesta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "article": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "article"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": ".llista_maleta | max_by(.data_limit) | {article: .article}"
+  },
+  {
+   "question": "Què hem de tenir a punt demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "articles": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "articles"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{articles: ([.llista_maleta[] | select(.data_limit == \"2027-04-07\") | .article])}"
+  },
+  {
+   "question": "Nombre d'articles amb data límit aquesta setmana",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{total: ([.llista_maleta[] | select(.data_limit >= \"2027-04-05\" and .data_limit <= \"2027-04-11\")] | length)}"
+  },
+  {
+   "question": "Què havia d'estar llest ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "articles": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "articles"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{articles: ([.llista_maleta[] | select(.data_limit == \"2027-04-05\") | .article])}"
+  },
+  {
+   "question": "Què havia d'estar a punt la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "articles": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "articles"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{articles: ([.llista_maleta[] | select(.data_limit >= \"2027-03-29\" and .data_limit <= \"2027-04-04\") | .article] | unique)}"
+  },
+  {
+   "question": "Quantes coses falten i quantes unitats sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "unitats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "unitats"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{total: ([.llista_maleta[] | select(.posat | not)] | length), unitats: (([.llista_maleta[] | select(.posat | not) | .quantitat] | add) // 0)}"
+  },
+  {
+   "question": "Unitats de roba i nombre d'articles del Pau",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "unitats": {
+      "type": "integer"
+     },
+     "articles": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "unitats",
+     "articles"
+    ]
+   },
+   "queries": [
+    "llista_maleta"
+   ],
+   "filter": "{unitats: (([.llista_maleta[] | select((.per_a | ascii_downcase) == \"pau\" and (.categoria | ascii_downcase) == \"roba\") | .quantitat] | add) // 0), articles: ([.llista_maleta[] | select((.per_a | ascii_downcase) == \"pau\")] | length)}"
+  },
+  {
+   "question": "Quin és el proper vol i quantes coses falten per posar a la maleta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ciutat": {
+      "type": "string"
+     },
+     "falten": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ciutat",
+     "falten"
+    ]
+   },
+   "queries": [
+    "vols_reservats",
+    "llista_maleta"
+   ],
+   "filter": "{ciutat: ([.vols_reservats[] | select(.data >= \"2027-04-06\")] | min_by(.data) | .desti), falten: ([.llista_maleta[] | select(.posat | not)] | length)}"
+  },
+  {
+   "question": "Quant pesa la maleta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pes": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "pes"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  }
+ ]
+}

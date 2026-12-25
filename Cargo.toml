@@ -19,6 +19,7 @@ tool-relay = { path = "crates/tool-relay" }
 tool = { path = "crates/tool" }
 tool-fuzzer = { path = "crates/tool-fuzzer" }
 tool-editor = { path = "crates/tool-editor" }
+local-ai = { path = "crates/local-ai" }
 tool-frame = { path = "crates/tool-frame" }
 tool-viewer = { path = "crates/tool-viewer" }
 supabase-relay = { path = "supabase-engine/crates/supabase-relay" }

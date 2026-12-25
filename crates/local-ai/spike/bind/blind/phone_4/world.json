@@ -1,0 +1,1146 @@
+{
+ "today": "2027-04-14",
+ "tools": [
+  {
+   "name": "Contactes",
+   "queries": [
+    {
+     "name": "contactes",
+     "description": "Retorna la gent i els negocis que coneixem: nom, telèfon, aniversari, adreça, quina relació hi tenim i l'empresa.",
+     "records": [
+      {
+       "nom": "Pere Vidal",
+       "telefon": "639 21 45 08",
+       "aniversari": "1968-05-03",
+       "adreca": "Mas del Vidal, camí de Castellvell, Reus",
+       "relacio": "proveïdor d'hortalisses",
+       "empresa": "Mas del Vidal"
+      },
+      {
+       "nom": "Mohamed Benali",
+       "telefon": "622 71 03 94",
+       "aniversari": "1980-09-17",
+       "adreca": "Carrer de Sant Joan 14, Cambrils",
+       "relacio": "proveïdor de cítrics i fruita d'os",
+       "empresa": "Benali Fruits"
+      },
+      {
+       "nom": "Carme Roig",
+       "telefon": "977 31 20 66",
+       "aniversari": "1975-04-19",
+       "adreca": "Carrer de Monterols 21, Reus",
+       "relacio": "clienta, porta el restaurant",
+       "empresa": "Restaurant Cal Roig"
+      },
+      {
+       "nom": "Laia Sans",
+       "telefon": "655 08 12 47",
+       "aniversari": "2002-04-27",
+       "adreca": "Carrer de Vilaseca 8, 2n, Reus",
+       "relacio": "ajuda a la parada els dissabtes"
+      },
+      {
+       "nom": "Neus Guasch",
+       "telefon": "677 19 30 55",
+       "aniversari": "1986-11-02",
+       "adreca": "Carrer de Galanes 33, Reus",
+       "relacio": "jo mateixa"
+      },
+      {
+       "nom": "Jordi Ferran",
+       "telefon": "677 19 30 56",
+       "aniversari": "1984-06-25",
+       "adreca": "Carrer de Galanes 33, Reus",
+       "relacio": "la meva parella"
+      },
+      {
+       "nom": "Rosa Pallarès",
+       "telefon": "977 75 40 12",
+       "aniversari": "1951-03-22",
+       "adreca": "Plaça del Castell 3, Reus",
+       "relacio": "clienta de tota la vida"
+      },
+      {
+       "nom": "Anna Tomàs",
+       "telefon": "977 36 10 05",
+       "aniversari": "1979-12-08",
+       "adreca": "Polígon Les Comes, nau 6, Cambrils",
+       "relacio": "comercial de la cooperativa",
+       "empresa": "Cooperativa Agrícola de Cambrils"
+      },
+      {
+       "nom": "Marc Ferran",
+       "telefon": "644 52 90 17",
+       "aniversari": "1989-08-14",
+       "adreca": "Carrer del Carme 40, Salou",
+       "relacio": "germà del Jordi, ens deixa la furgoneta gran"
+      },
+      {
+       "nom": "Joan Gaudí",
+       "telefon": "977 85 02 33",
+       "aniversari": "1961-02-10",
+       "adreca": "Carretera de Montbrió km 3, Riudoms",
+       "relacio": "proveïdor de fruita seca i avellanes",
+       "empresa": "Avellanes Gaudí"
+      },
+      {
+       "nom": "Montse Gil",
+       "telefon": "977 31 77 41",
+       "aniversari": "1983-10-30",
+       "adreca": "Carrer de Sant Joan Baptista de la Salle 2, Reus",
+       "relacio": "clienta, cistells setmanals",
+       "empresa": "Escola Bressol Els Pardalets"
+      },
+      {
+       "nom": "Taller Rius",
+       "telefon": "977 32 18 90",
+       "adreca": "Carrer de l'Indústria 17, Reus",
+       "relacio": "mecànic de la furgoneta"
+      },
+      {
+       "nom": "Lluís Armengol",
+       "telefon": "977 12 45 60",
+       "aniversari": "1972-06-06",
+       "adreca": "Carrer de Llovera 12, Reus",
+       "relacio": "gestor, ens porta l'IVA",
+       "empresa": "Gestoria Armengol"
+      },
+      {
+       "nom": "Pau Mestres",
+       "telefon": "688 14 25 70",
+       "aniversari": "1990-05-21",
+       "adreca": "Carrer de Misericòrdia 9, Reus",
+       "relacio": "client habitual de bizum"
+      },
+      {
+       "nom": "Maria Cinta Ollé",
+       "telefon": "977 01 02 00",
+       "aniversari": "1966-03-12",
+       "adreca": "Mercat Municipal, Plaça de les Peixateries Velles, Reus",
+       "relacio": "gerent del mercat, parades i tassa"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Comandes de fruita",
+   "queries": [
+    {
+     "name": "comandes_proveidors",
+     "description": "Retorna les comandes fetes als proveïdors: producte, quilos, preu per quilo, estat de la comanda i dates de comanda i d'entrega.",
+     "records": [
+      {
+       "id": "C-101",
+       "proveidor": "Mas del Vidal",
+       "producte": "Tomàquet de penjar",
+       "quantitat_kg": 40,
+       "preu_kg": 2.9,
+       "estat": "rebuda",
+       "data_comanda": "2027-03-04",
+       "data_entrega": "2027-03-06"
+      },
+      {
+       "id": "C-102",
+       "proveidor": "Mas del Vidal",
+       "producte": "Carxofa del Prat",
+       "quantitat_kg": 30,
+       "preu_kg": 2.4,
+       "estat": "rebuda",
+       "data_comanda": "2027-03-04",
+       "data_entrega": "2027-03-06",
+       "nota": "la millor del mes"
+      },
+      {
+       "id": "C-103",
+       "proveidor": "Benali Fruits",
+       "producte": "Taronja de taula",
+       "quantitat_kg": 60,
+       "preu_kg": 0.95,
+       "estat": "rebuda",
+       "data_comanda": "2027-03-08",
+       "data_entrega": "2027-03-10"
+      },
+      {
+       "id": "C-104",
+       "proveidor": "Benali Fruits",
+       "producte": "Mandarina clementina",
+       "quantitat_kg": 50,
+       "preu_kg": 1.3,
+       "estat": "rebuda",
+       "data_comanda": "2027-03-08",
+       "data_entrega": "2027-03-10"
+      },
+      {
+       "id": "C-105",
+       "proveidor": "Avellanes Gaudí",
+       "producte": "Avellana torrada",
+       "quantitat_kg": 15,
+       "preu_kg": 11.5,
+       "estat": "rebuda",
+       "data_comanda": "2027-03-12",
+       "data_entrega": "2027-03-16",
+       "nota": "caixes de 5 kg"
+      },
+      {
+       "id": "C-106",
+       "proveidor": "Mas del Vidal",
+       "producte": "Enciam romà",
+       "quantitat_kg": 25,
+       "preu_kg": 1.1,
+       "estat": "rebuda",
+       "data_comanda": "2027-03-18",
+       "data_entrega": "2027-03-20"
+      },
+      {
+       "id": "C-107",
+       "proveidor": "Cooperativa Agrícola de Cambrils",
+       "producte": "Patata nova",
+       "quantitat_kg": 100,
+       "preu_kg": 0.72,
+       "estat": "rebuda",
+       "data_comanda": "2027-03-22",
+       "data_entrega": "2027-03-24"
+      },
+      {
+       "id": "C-108",
+       "proveidor": "Mas del Vidal",
+       "producte": "Espàrrecs verds",
+       "quantitat_kg": 12,
+       "preu_kg": 6.8,
+       "estat": "rebuda",
+       "data_comanda": "2027-03-29",
+       "data_entrega": "2027-03-31",
+       "nota": "per Setmana Santa"
+      },
+      {
+       "id": "C-109",
+       "proveidor": "Benali Fruits",
+       "producte": "Llimona",
+       "quantitat_kg": 30,
+       "preu_kg": 1.05,
+       "estat": "cancel·lada",
+       "data_comanda": "2027-04-01",
+       "data_entrega": "2027-04-03",
+       "nota": "massa petita, no la volem"
+      },
+      {
+       "id": "C-110",
+       "proveidor": "Cooperativa Agrícola de Cambrils",
+       "producte": "Ceba tendra",
+       "quantitat_kg": 40,
+       "preu_kg": 1.2,
+       "estat": "rebuda",
+       "data_comanda": "2027-04-05",
+       "data_entrega": "2027-04-07"
+      },
+      {
+       "id": "C-111",
+       "proveidor": "Mas del Vidal",
+       "producte": "Maduixa de Palos",
+       "quantitat_kg": 36,
+       "preu_kg": 3.6,
+       "estat": "rebuda",
+       "data_comanda": "2027-04-08",
+       "data_entrega": "2027-04-10"
+      },
+      {
+       "id": "C-112",
+       "proveidor": "Benali Fruits",
+       "producte": "Albercoc primerenc",
+       "quantitat_kg": 20,
+       "preu_kg": 4.2,
+       "estat": "en camí",
+       "data_comanda": "2027-04-12",
+       "data_entrega": "2027-04-15"
+      },
+      {
+       "id": "C-113",
+       "proveidor": "Mas del Vidal",
+       "producte": "Tomàquet de penjar",
+       "quantitat_kg": 45,
+       "preu_kg": 2.7,
+       "estat": "en camí",
+       "data_comanda": "2027-04-12",
+       "data_entrega": "2027-04-16"
+      },
+      {
+       "id": "C-114",
+       "proveidor": "Avellanes Gaudí",
+       "producte": "Ametlla marcona",
+       "quantitat_kg": 10,
+       "preu_kg": 13.8,
+       "estat": "demanada",
+       "data_comanda": "2027-04-14",
+       "data_entrega": "2027-04-20"
+      },
+      {
+       "id": "C-115",
+       "proveidor": "Mas del Vidal",
+       "producte": "Cirera (primeres)",
+       "quantitat_kg": 18,
+       "preu_kg": 7.9,
+       "estat": "demanada",
+       "data_comanda": "2027-04-14",
+       "data_entrega": "2027-05-04",
+       "nota": "si la pluja ho deixa"
+      },
+      {
+       "id": "C-116",
+       "proveidor": "Cooperativa Agrícola de Cambrils",
+       "producte": "Pèsol",
+       "quantitat_kg": 35,
+       "preu_kg": 2.3,
+       "estat": "demanada",
+       "data_comanda": "2027-04-14",
+       "data_entrega": "2027-04-22"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Encàrrecs dels clients",
+   "queries": [
+    {
+     "name": "encarrecs",
+     "description": "Retorna els encàrrecs que els clients han demanat per recollir a la parada: qui, què porta el cistell, quan el recull i si ja està pagat.",
+     "records": [
+      {
+       "client": "Carme Roig (Cal Roig)",
+       "cistell": [
+        "tomàquet de penjar 8 kg",
+        "enciam romà 4 kg",
+        "ceba 3 kg"
+       ],
+       "recollida": "2027-03-05",
+       "hora": "08:30",
+       "pagat": true
+      },
+      {
+       "client": "Rosa Pallarès",
+       "cistell": [
+        "taronges 3 kg",
+        "carxofes 1 kg"
+       ],
+       "recollida": "2027-03-06",
+       "hora": "11:00",
+       "pagat": true,
+       "comentari": "li ho porta la Laia"
+      },
+      {
+       "client": "Escola Bressol Els Pardalets",
+       "cistell": [
+        "mandarines 6 kg",
+        "plàtans 4 kg",
+        "pomes 5 kg"
+       ],
+       "recollida": "2027-03-09",
+       "hora": "09:00",
+       "pagat": true
+      },
+      {
+       "client": "Pau Mestres",
+       "cistell": [
+        "avellanes 1 kg"
+       ],
+       "recollida": "2027-03-13",
+       "hora": "12:15",
+       "pagat": true
+      },
+      {
+       "client": "Carme Roig (Cal Roig)",
+       "cistell": [
+        "carxofes 6 kg",
+        "patata 10 kg"
+       ],
+       "recollida": "2027-03-19",
+       "hora": "08:30",
+       "pagat": true
+      },
+      {
+       "client": "Montse Gil",
+       "cistell": [
+        "cistell de temporada gran"
+       ],
+       "recollida": "2027-03-23",
+       "hora": "09:15",
+       "pagat": true,
+       "comentari": "sense mandarines"
+      },
+      {
+       "client": "Rosa Pallarès",
+       "cistell": [
+        "espàrrecs 500 g",
+        "tomàquet 2 kg"
+       ],
+       "recollida": "2027-03-31",
+       "hora": "10:30",
+       "pagat": true
+      },
+      {
+       "client": "Carme Roig (Cal Roig)",
+       "cistell": [
+        "espàrrecs 3 kg",
+        "enciam 4 kg",
+        "llimones 2 kg"
+       ],
+       "recollida": "2027-04-02",
+       "hora": "08:30",
+       "pagat": true,
+       "comentari": "per al menú de Pasqua"
+      },
+      {
+       "client": "Escola Bressol Els Pardalets",
+       "cistell": [
+        "maduixes 5 kg",
+        "mandarines 6 kg"
+       ],
+       "recollida": "2027-04-06",
+       "hora": "09:00",
+       "pagat": true
+      },
+      {
+       "client": "Pau Mestres",
+       "cistell": [
+        "cistell de temporada petit"
+       ],
+       "recollida": "2027-04-10",
+       "hora": "12:00",
+       "pagat": false,
+       "comentari": "paga per bizum en recollir"
+      },
+      {
+       "client": "la Carme Roig",
+       "cistell": [
+        "maduixes 4 kg",
+        "enciam 3 kg",
+        "tomàquet 6 kg"
+       ],
+       "recollida": "2027-04-16",
+       "hora": "08:30",
+       "pagat": false
+      },
+      {
+       "client": "Montse Gil",
+       "cistell": [
+        "cistell de temporada gran",
+        "maduixes 1 kg"
+       ],
+       "recollida": "2027-04-20",
+       "hora": "09:15",
+       "pagat": false
+      },
+      {
+       "client": "Laia S. (per a la seva mare)",
+       "cistell": [
+        "albercocs 2 kg",
+        "taronges 2 kg"
+       ],
+       "recollida": "2027-04-23",
+       "hora": "13:00",
+       "pagat": false,
+       "comentari": "dia de Sant Jordi, recull a la parada"
+      },
+      {
+       "client": "Rosa Pallarès",
+       "cistell": [
+        "pèsols 1 kg",
+        "maduixes 1 kg"
+       ],
+       "recollida": "2027-04-24",
+       "hora": "11:00",
+       "pagat": false
+      },
+      {
+       "client": "Carme Roig (Cal Roig)",
+       "cistell": [
+        "cireres 5 kg",
+        "pèsols 4 kg",
+        "ceba tendra 3 kg"
+       ],
+       "recollida": "2027-05-07",
+       "hora": "08:30",
+       "pagat": false,
+       "comentari": "si han arribat les cireres"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Caixa de la parada",
+   "queries": [
+    {
+     "name": "caixa_dia",
+     "description": "Retorna el resum de cada dia de venda: qui ha obert, vendes en efectiu, targeta i bizum, i la fruita llençada.",
+     "records": [
+      {
+       "dia": "2027-03-03",
+       "obert_per": "Neus",
+       "venda_efectiu": 312.4,
+       "venda_targeta": 188.5,
+       "bizum": 42,
+       "merma_kg": 6.5
+      },
+      {
+       "dia": "2027-03-06",
+       "obert_per": "Jordi",
+       "venda_efectiu": 545.8,
+       "venda_targeta": 402.1,
+       "bizum": 76.5,
+       "merma_kg": 9,
+       "observacio": "dia de molta gent"
+      },
+      {
+       "dia": "2027-03-10",
+       "obert_per": "Neus",
+       "venda_efectiu": 298.7,
+       "venda_targeta": 171.9,
+       "bizum": 35,
+       "merma_kg": 5
+      },
+      {
+       "dia": "2027-03-13",
+       "obert_per": "Jordi",
+       "venda_efectiu": 510.2,
+       "venda_targeta": 389.6,
+       "bizum": 64,
+       "merma_kg": 8.2
+      },
+      {
+       "dia": "2027-03-17",
+       "obert_per": "Neus",
+       "venda_efectiu": 276.3,
+       "venda_targeta": 160.4,
+       "bizum": 28.5,
+       "merma_kg": 4.8,
+       "observacio": "plou tot el dia"
+      },
+      {
+       "dia": "2027-03-20",
+       "obert_per": "Jordi",
+       "venda_efectiu": 532.9,
+       "venda_targeta": 415.3,
+       "bizum": 71,
+       "merma_kg": 7.5
+      },
+      {
+       "dia": "2027-03-24",
+       "obert_per": "Neus",
+       "venda_efectiu": 341.1,
+       "venda_targeta": 205.8,
+       "bizum": 52,
+       "merma_kg": 6
+      },
+      {
+       "dia": "2027-03-27",
+       "obert_per": "Jordi",
+       "venda_efectiu": 688.4,
+       "venda_targeta": 512.7,
+       "bizum": 96,
+       "merma_kg": 11.3,
+       "observacio": "abans de Setmana Santa"
+      },
+      {
+       "dia": "2027-04-01",
+       "obert_per": "Neus",
+       "venda_efectiu": 402.6,
+       "venda_targeta": 246.2,
+       "bizum": 58.5,
+       "merma_kg": 7.1
+      },
+      {
+       "dia": "2027-04-03",
+       "obert_per": "Jordi",
+       "venda_efectiu": 610.5,
+       "venda_targeta": 478.9,
+       "bizum": 88,
+       "merma_kg": 10.4
+      },
+      {
+       "dia": "2027-04-07",
+       "obert_per": "Neus",
+       "venda_efectiu": 305.9,
+       "venda_targeta": 198.3,
+       "bizum": 39,
+       "merma_kg": 5.4
+      },
+      {
+       "dia": "2027-04-09",
+       "obert_per": "Neus",
+       "venda_efectiu": 398.2,
+       "venda_targeta": 276.4,
+       "bizum": 61.5,
+       "merma_kg": 6.9
+      },
+      {
+       "dia": "2027-04-10",
+       "obert_per": "Jordi",
+       "venda_efectiu": 571.7,
+       "venda_targeta": 431,
+       "bizum": 79,
+       "merma_kg": 8.8
+      },
+      {
+       "dia": "2027-04-13",
+       "obert_per": "Neus",
+       "venda_efectiu": 287.5,
+       "venda_targeta": 176.2,
+       "bizum": 33,
+       "merma_kg": 4.6
+      },
+      {
+       "dia": "2027-04-14",
+       "obert_per": "Laia",
+       "venda_efectiu": 164.3,
+       "venda_targeta": 92.7,
+       "bizum": 18,
+       "merma_kg": 2.1,
+       "observacio": "encara sense tancar"
+      }
+     ]
+    },
+    {
+     "name": "despeses_caixa",
+     "description": "Retorna els pagaments fets des de la caixa de la parada: data, concepte, euros i a qui s'ha pagat.",
+     "records": [
+      {
+       "data": "2027-03-03",
+       "concepte": "Bosses de paper i safates",
+       "euros": 34.5,
+       "a_qui": "Embalatges Reus",
+       "mitja": "efectiu"
+      },
+      {
+       "data": "2027-03-06",
+       "concepte": "Pagament comanda tomàquet i carxofa",
+       "euros": 188,
+       "a_qui": "Pere Vidal",
+       "mitja": "efectiu"
+      },
+      {
+       "data": "2027-03-10",
+       "concepte": "Pagament taronja i clementina",
+       "euros": 132.5,
+       "a_qui": "Mohamed Benali",
+       "mitja": "efectiu"
+      },
+      {
+       "data": "2027-03-12",
+       "concepte": "Tassa mensual de la parada",
+       "euros": 96.8,
+       "a_qui": "Mercat Municipal",
+       "mitja": "targeta"
+      },
+      {
+       "data": "2027-03-16",
+       "concepte": "Avellana torrada, 15 kg",
+       "euros": 172.5,
+       "a_qui": "Joan Gaudí",
+       "mitja": "targeta"
+      },
+      {
+       "data": "2027-03-20",
+       "concepte": "Benzina de la furgoneta",
+       "euros": 58.3,
+       "a_qui": "Repsol",
+       "mitja": "targeta"
+      },
+      {
+       "data": "2027-03-24",
+       "concepte": "Pagament patata nova",
+       "euros": 72,
+       "a_qui": "Cooperativa Cambrils",
+       "mitja": "efectiu"
+      },
+      {
+       "data": "2027-03-27",
+       "concepte": "Cartells de preus i retoladors",
+       "euros": 12.9,
+       "a_qui": "Papereria Marsal",
+       "mitja": "efectiu"
+      },
+      {
+       "data": "2027-03-31",
+       "concepte": "Espàrrecs verds",
+       "euros": 81.6,
+       "a_qui": "Pere Vidal",
+       "mitja": "efectiu"
+      },
+      {
+       "data": "2027-04-03",
+       "concepte": "Neteja de la parada",
+       "euros": 25,
+       "a_qui": "Laia Sans",
+       "mitja": "efectiu"
+      },
+      {
+       "data": "2027-04-07",
+       "concepte": "Pagament ceba tendra",
+       "euros": 48,
+       "a_qui": "Cooperativa Cambrils",
+       "mitja": "efectiu"
+      },
+      {
+       "data": "2027-04-10",
+       "concepte": "Maduixa de Palos, 36 kg",
+       "euros": 129.6,
+       "a_qui": "Pere Vidal",
+       "mitja": "targeta"
+      },
+      {
+       "data": "2027-04-10",
+       "concepte": "Benzina de la furgoneta",
+       "euros": 61.4,
+       "a_qui": "Repsol",
+       "mitja": "targeta"
+      },
+      {
+       "data": "2027-04-13",
+       "concepte": "Reparació bàscula",
+       "euros": 45.5,
+       "a_qui": "Balances Sorribes",
+       "mitja": "efectiu"
+      },
+      {
+       "data": "2027-04-14",
+       "concepte": "Torn extra d'ajuda",
+       "euros": 40,
+       "a_qui": "Mohamed Benali",
+       "mitja": "efectiu"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Torns",
+   "queries": [
+    {
+     "name": "torns_obertura",
+     "description": "Retorna els torns de qui obre i tanca la parada cada dia, amb les hores i el paper de cadascú.",
+     "records": [
+      {
+       "dia": "2027-03-03",
+       "qui": "Neus G.",
+       "hora_obertura": "06:30",
+       "hora_tancament": "14:30",
+       "rol": "obre i cobra"
+      },
+      {
+       "dia": "2027-03-06",
+       "qui": "Jordi F.",
+       "hora_obertura": "06:30",
+       "hora_tancament": "15:00",
+       "rol": "obre i descarrega"
+      },
+      {
+       "dia": "2027-03-06",
+       "qui": "Laia",
+       "hora_obertura": "08:00",
+       "hora_tancament": "15:00",
+       "rol": "ajuda"
+      },
+      {
+       "dia": "2027-03-13",
+       "qui": "Jordi F.",
+       "hora_obertura": "06:30",
+       "hora_tancament": "15:00",
+       "rol": "obre i descarrega"
+      },
+      {
+       "dia": "2027-03-13",
+       "qui": "Laia",
+       "hora_obertura": "08:00",
+       "hora_tancament": "15:00",
+       "rol": "ajuda"
+      },
+      {
+       "dia": "2027-03-20",
+       "qui": "Jordi F.",
+       "hora_obertura": "06:30",
+       "hora_tancament": "15:00",
+       "rol": "obre i descarrega"
+      },
+      {
+       "dia": "2027-03-24",
+       "qui": "Neus G.",
+       "hora_obertura": "06:30",
+       "hora_tancament": "14:30",
+       "rol": "obre i cobra"
+      },
+      {
+       "dia": "2027-04-03",
+       "qui": "Jordi F.",
+       "hora_obertura": "06:30",
+       "hora_tancament": "15:00",
+       "rol": "obre i descarrega"
+      },
+      {
+       "dia": "2027-04-07",
+       "qui": "Neus G.",
+       "hora_obertura": "06:30",
+       "hora_tancament": "14:30",
+       "rol": "obre i cobra"
+      },
+      {
+       "dia": "2027-04-10",
+       "qui": "Mohamed",
+       "hora_obertura": "06:00",
+       "hora_tancament": "09:00",
+       "rol": "descarrega cítrics"
+      },
+      {
+       "dia": "2027-04-14",
+       "qui": "Laia",
+       "hora_obertura": "07:00",
+       "hora_tancament": "14:30",
+       "rol": "obre amb la Neus"
+      },
+      {
+       "dia": "2027-04-17",
+       "qui": "Jordi F.",
+       "hora_obertura": "06:30",
+       "hora_tancament": "15:00",
+       "rol": "obre i descarrega"
+      },
+      {
+       "dia": "2027-04-23",
+       "qui": "Neus G.",
+       "hora_obertura": "06:00",
+       "hora_tancament": "19:00",
+       "rol": "obre, Sant Jordi"
+      },
+      {
+       "dia": "2027-04-23",
+       "qui": "Laia",
+       "hora_obertura": "08:00",
+       "hora_tancament": "19:00",
+       "rol": "ajuda"
+      },
+      {
+       "dia": "2027-05-01",
+       "qui": "Jordi F.",
+       "hora_obertura": "06:30",
+       "hora_tancament": "15:00",
+       "rol": "obre i descarrega"
+      },
+      {
+       "dia": "2027-05-08",
+       "qui": "Mohamed",
+       "hora_obertura": "06:00",
+       "hora_tancament": "09:00",
+       "rol": "descarrega cítrics"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Els nostres diners",
+   "queries": [
+    {
+     "name": "moviments",
+     "description": "Retorna els moviments de diners de casa nostra: quan, concepte, import, qui ho ha pagat i en quina categoria.",
+     "records": [
+      {
+       "quan": "2027-03-03",
+       "concepte": "Lloguer del pis de març",
+       "import": 780,
+       "qui": "Neus",
+       "categoria": "casa",
+       "pagat_amb": "transferència"
+      },
+      {
+       "quan": "2027-03-05",
+       "concepte": "Súper de la setmana",
+       "import": 63.4,
+       "qui": "Jordi",
+       "categoria": "menjar",
+       "pagat_amb": "targeta"
+      },
+      {
+       "quan": "2027-03-08",
+       "concepte": "Assegurança de la furgoneta, trimestre",
+       "import": 214.6,
+       "qui": "Jordi",
+       "categoria": "furgo",
+       "pagat_amb": "domiciliat"
+      },
+      {
+       "quan": "2027-03-12",
+       "concepte": "Llum i aigua",
+       "import": 98.15,
+       "qui": "Neus",
+       "categoria": "casa",
+       "pagat_amb": "domiciliat"
+      },
+      {
+       "quan": "2027-03-15",
+       "concepte": "Mel i ous del mas de Pere Vidal",
+       "import": 18.5,
+       "qui": "Neus",
+       "categoria": "menjar",
+       "pagat_amb": "efectiu"
+      },
+      {
+       "quan": "2027-03-19",
+       "concepte": "Dentista de la Neus",
+       "import": 65,
+       "qui": "Neus",
+       "categoria": "salut",
+       "pagat_amb": "targeta"
+      },
+      {
+       "quan": "2027-03-26",
+       "concepte": "Regal d'aniversari per a la Laia Sans",
+       "import": 32,
+       "qui": "Neus",
+       "categoria": "regals",
+       "pagat_amb": "targeta"
+      },
+      {
+       "quan": "2027-03-30",
+       "concepte": "Entrades al cinema",
+       "import": 19,
+       "qui": "Jordi",
+       "categoria": "oci",
+       "pagat_amb": "bizum"
+      },
+      {
+       "quan": "2027-04-01",
+       "concepte": "Lloguer del pis d'abril",
+       "import": 780,
+       "qui": "Neus",
+       "categoria": "casa",
+       "pagat_amb": "transferència"
+      },
+      {
+       "quan": "2027-04-02",
+       "concepte": "Dinar de Divendres Sant a Salou, a casa del Marc",
+       "import": 45.8,
+       "qui": "Jordi",
+       "categoria": "oci",
+       "pagat_amb": "targeta"
+      },
+      {
+       "quan": "2027-04-06",
+       "concepte": "Gestoria Armengol, trimestre",
+       "import": 121,
+       "qui": "Jordi",
+       "categoria": "feina",
+       "pagat_amb": "transferència"
+      },
+      {
+       "quan": "2027-04-09",
+       "concepte": "Revisió de frens de la furgoneta, Taller Rius",
+       "import": 138.4,
+       "qui": "Jordi",
+       "categoria": "furgo",
+       "pagat_amb": "targeta"
+      },
+      {
+       "quan": "2027-04-11",
+       "concepte": "Súper de la setmana",
+       "import": 71.9,
+       "qui": "Neus",
+       "categoria": "menjar",
+       "pagat_amb": "targeta"
+      },
+      {
+       "quan": "2027-04-13",
+       "concepte": "Flors per a la Carme Roig, aniversari",
+       "import": 24,
+       "qui": "Neus",
+       "categoria": "regals",
+       "pagat_amb": "efectiu"
+      },
+      {
+       "quan": "2027-04-20",
+       "concepte": "Quota de l'autònom, Jordi",
+       "import": 294,
+       "qui": "Jordi",
+       "categoria": "feina",
+       "pagat_amb": "domiciliat"
+      }
+     ]
+    },
+    {
+     "name": "agenda",
+     "description": "Retorna els plans amb data de la parella: dia, hora, títol, lloc i amb qui.",
+     "records": [
+      {
+       "dia": "2027-03-07",
+       "hora": "14:00",
+       "titol": "Dinar de diumenge",
+       "lloc": "Cal Marc, Salou",
+       "amb": [
+        "Jordi",
+        "Marc Ferran"
+       ],
+       "tipus": "família"
+      },
+      {
+       "dia": "2027-03-11",
+       "hora": "10:30",
+       "titol": "Parlar de preus de la temporada",
+       "lloc": "Mas del Vidal",
+       "amb": [
+        "Neus",
+        "Pere Vidal"
+       ],
+       "tipus": "feina"
+      },
+      {
+       "dia": "2027-03-19",
+       "hora": "18:00",
+       "titol": "Dentista",
+       "lloc": "Clínica Dental Reus",
+       "amb": [
+        "Neus"
+       ],
+       "tipus": "salut"
+      },
+      {
+       "dia": "2027-03-26",
+       "hora": "20:30",
+       "titol": "Sopar d'aniversari de la Laia",
+       "lloc": "Restaurant Cal Roig",
+       "amb": [
+        "Neus",
+        "Jordi",
+        "Laia Sans",
+        "Carme Roig"
+       ],
+       "tipus": "amics"
+      },
+      {
+       "dia": "2027-03-28",
+       "hora": "11:00",
+       "titol": "Diumenge de Rams, passeig",
+       "lloc": "Prades",
+       "amb": [
+        "Neus",
+        "Jordi"
+       ],
+       "tipus": "oci"
+      },
+      {
+       "dia": "2027-04-08",
+       "hora": "09:30",
+       "titol": "Reunió de paradistes",
+       "lloc": "Mercat Municipal",
+       "amb": [
+        "Jordi",
+        "Maria Cinta Ollé"
+       ],
+       "tipus": "feina"
+      },
+      {
+       "dia": "2027-04-12",
+       "hora": "10:00",
+       "titol": "Dilluns tancat: neteja a fons de la parada",
+       "lloc": "Mercat Municipal",
+       "amb": [
+        "Neus",
+        "Jordi"
+       ],
+       "tipus": "feina"
+      },
+      {
+       "dia": "2027-04-15",
+       "hora": "16:00",
+       "titol": "Recollir la fruita d'os del Mohamed",
+       "lloc": "Cambrils",
+       "amb": [
+        "Jordi",
+        "Mohamed Benali"
+       ],
+       "tipus": "feina"
+      },
+      {
+       "dia": "2027-04-19",
+       "hora": "21:00",
+       "titol": "Aniversari de la Carme (flors)",
+       "lloc": "Restaurant Cal Roig",
+       "amb": [
+        "Neus",
+        "Carme Roig"
+       ],
+       "tipus": "amics"
+      },
+      {
+       "dia": "2027-04-20",
+       "hora": "12:00",
+       "titol": "Presentar l'IVA del trimestre",
+       "lloc": "Gestoria Armengol",
+       "amb": [
+        "Neus",
+        "Lluís Armengol"
+       ],
+       "tipus": "feina"
+      },
+      {
+       "dia": "2027-04-21",
+       "hora": "08:00",
+       "titol": "ITV de la furgoneta",
+       "lloc": "Taller Rius",
+       "amb": [
+        "Jordi"
+       ],
+       "tipus": "furgo"
+      },
+      {
+       "dia": "2027-04-23",
+       "hora": "06:00",
+       "titol": "Dia de Sant Jordi: parada amb roses i cistells",
+       "lloc": "Mercat Municipal",
+       "amb": [
+        "Neus",
+        "Jordi",
+        "Laia Sans"
+       ],
+       "tipus": "feina"
+      },
+      {
+       "dia": "2027-04-27",
+       "hora": "20:00",
+       "titol": "Aniversari de la Laia, sopar a casa",
+       "lloc": "Carrer de Galanes 33",
+       "amb": [
+        "Neus",
+        "Jordi",
+        "Laia Sans"
+       ],
+       "tipus": "amics"
+      },
+      {
+       "dia": "2027-05-04",
+       "hora": "10:00",
+       "titol": "Veure les cireres al mas",
+       "lloc": "Mas del Vidal",
+       "amb": [
+        "Jordi",
+        "Pere Vidal"
+       ],
+       "tipus": "feina"
+      },
+      {
+       "dia": "2027-05-09",
+       "hora": "14:00",
+       "titol": "Dinar de la Festa Major del barri",
+       "lloc": "Plaça del Castell",
+       "amb": [
+        "Neus",
+        "Jordi",
+        "Rosa Pallarès"
+       ],
+       "tipus": "oci"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

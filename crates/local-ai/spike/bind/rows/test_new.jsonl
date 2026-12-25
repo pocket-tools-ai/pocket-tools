@@ -1,0 +1,806 @@
+{"a":"nom: Carta Forn Climent\nclient: Forn Climent\ncontacte: Laura Climent\nestat: en curs\ndata_entrega: 2027-04-20\npressupost: 780\nurgent: false","b":"el projecte està en marxa","label":"yes"}
+{"a":"nom: Cartell Falles Barri Russafa\nclient: Falla Russafa\ncontacte: Amparo Tormo\nestat: tancat\ndata_entrega: 2027-03-14\npressupost: 600\nurgent: false","b":"el projecte està en marxa","label":"no"}
+{"a":"nom: Cartells Festival Cabanyal\nclient: Associació Cabanyal Viu\ncontacte: Rosa Llorca\nestat: en curs\ndata_entrega: 2027-05-09\npressupost: 650\nurgent: true","b":"el projecte està en marxa","label":"yes"}
+{"a":"nom: Catàleg Ceràmica Roig\nclient: Ceràmica Roig\ncontacte: Vicent Roig\nestat: esperant feedback\ndata_entrega: 2027-04-16\npressupost: 2200\nurgent: true","b":"el projecte està en marxa","label":"yes"}
+{"a":"nom: Etiquetes Verdil 2027\nclient: Bodegues Soler\ncontacte: Jordi Soler\nestat: en curs\ndata_entrega: 2027-04-23\npressupost: 2400\nurgent: true","b":"el projecte està en marxa","label":"yes"}
+{"a":"nom: Fotos de producte Verdil\nclient: Bodegues Soler\ncontacte: Jordi Soler\nestat: en curs\ndata_entrega: 2027-04-30\npressupost: 950\nurgent: false","b":"el projecte està en marxa","label":"yes"}
+{"a":"nom: Identitat Forn Climent\nclient: Forn Climent\ncontacte: Laura Climent\nestat: entregat\ndata_entrega: 2027-03-12\npressupost: 1850\nurgent: false","b":"el projecte està en marxa","label":"no"}
+{"a":"nom: Invitacions boda Clara i Marc\nclient: particular\ncontacte: Clara Vidal\nestat: entregat\ndata_entrega: 2027-04-02\npressupost: 420\nurgent: false","b":"el projecte està en marxa","label":"no"}
+{"a":"nom: Logotip Clínica Dental Ruzafa\nclient: Clínica Dental Benlloch\ncontacte: Elena Benlloch\nestat: entregat\ndata_entrega: 2027-03-26\npressupost: 1200\nurgent: false","b":"el projecte està en marxa","label":"no"}
+{"a":"nom: Memòria anual Fundació Horta\nclient: Fundació Horta Viva\ncontacte: Mireia Sanchis\nestat: esperant feedback\ndata_entrega: 2027-04-28\npressupost: 1500\nurgent: false","b":"el projecte està en marxa","label":"yes"}
+{"a":"nom: Packaging Torró Artesà\nclient: Torrons Escrivà\ncontacte: Josep Escrivà\nestat: pressupost enviat\ndata_entrega: 2027-05-20\npressupost: 1700\nurgent: false","b":"el projecte està en marxa","label":"no"}
+{"a":"nom: Rediseny bossa Forn Climent\nclient: Forn Climent\ncontacte: Laura Climent\nestat: pressupost enviat\ndata_entrega: 2027-05-14\npressupost: 540\nurgent: false","b":"el projecte està en marxa","label":"no"}
+{"a":"nom: Senyalètica Cowork Ubik\nclient: Cowork Ubik\ncontacte: Toni Ferrando\nestat: pressupost enviat\ndata_entrega: 2027-06-04\npressupost: 3100\nurgent: false","b":"el projecte està en marxa","label":"no"}
+{"a":"nom: Tríptic Badenes obra Cabanyal\nclient: Badenes Arquitectes\ncontacte: Núria Badenes\nestat: tancat\ndata_entrega: 2027-03-05\npressupost: 480\nurgent: false","b":"el projecte està en marxa","label":"no"}
+{"a":"nom: Web Badenes Arquitectes\nclient: Badenes Arquitectes\ncontacte: Núria Badenes\nestat: en curs\ndata_entrega: 2027-05-07\npressupost: 3900\nurgent: false","b":"el projecte està en marxa","label":"yes"}
+{"a":"nom: Web Ceràmica Roig fase 2\nclient: Ceràmica Roig\ncontacte: Vicent Roig\nestat: pressupost enviat\ndata_entrega: 2027-06-18\npressupost: 2800\nurgent: false","b":"el projecte està en marxa","label":"no"}
+{"a":"data: 2027-03-03\nconcepte: Bosses de paper i safates\neuros: 34.5\na_qui: Embalatges Reus\nmitja: efectiu","b":"és el pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-03-06\nconcepte: Pagament comanda tomàquet i carxofa\neuros: 188\na_qui: Pere Vidal\nmitja: efectiu","b":"és el pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-03-10\nconcepte: Pagament taronja i clementina\neuros: 132.5\na_qui: Mohamed Benali\nmitja: efectiu","b":"és el pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-03-12\nconcepte: Tassa mensual de la parada\neuros: 96.8\na_qui: Mercat Municipal\nmitja: targeta","b":"és el pagament del lloguer de la parada","label":"yes"}
+{"a":"data: 2027-03-16\nconcepte: Avellana torrada, 15 kg\neuros: 172.5\na_qui: Joan Gaudí\nmitja: targeta","b":"és el pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-03-20\nconcepte: Benzina de la furgoneta\neuros: 58.3\na_qui: Repsol\nmitja: targeta","b":"és el pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-03-24\nconcepte: Pagament patata nova\neuros: 72\na_qui: Cooperativa Cambrils\nmitja: efectiu","b":"és el pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-03-27\nconcepte: Cartells de preus i retoladors\neuros: 12.9\na_qui: Papereria Marsal\nmitja: efectiu","b":"és el pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-03-31\nconcepte: Espàrrecs verds\neuros: 81.6\na_qui: Pere Vidal\nmitja: efectiu","b":"és el pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-04-03\nconcepte: Neteja de la parada\neuros: 25\na_qui: Laia Sans\nmitja: efectiu","b":"és el pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-04-07\nconcepte: Pagament ceba tendra\neuros: 48\na_qui: Cooperativa Cambrils\nmitja: efectiu","b":"és el pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-04-10\nconcepte: Benzina de la furgoneta\neuros: 61.4\na_qui: Repsol\nmitja: targeta","b":"és el pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-04-10\nconcepte: Maduixa de Palos, 36 kg\neuros: 129.6\na_qui: Pere Vidal\nmitja: targeta","b":"és el pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-04-13\nconcepte: Reparació bàscula\neuros: 45.5\na_qui: Balances Sorribes\nmitja: efectiu","b":"és el pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-04-14\nconcepte: Torn extra d'ajuda\neuros: 40\na_qui: Mohamed Benali\nmitja: efectiu","b":"és el pagament del lloguer de la parada","label":"no"}
+{"a":"paper: Bernat, el pare\ninterpret: Jordi Ferrer\nactes: 1-2\nestat: confirmat\nsap_text: true","b":"és el paper principal de l'obra","label":"no"}
+{"a":"paper: Cambrera\ninterpret: Montse Prat\nactes: 1-3\nestat: confirmat\nsap_text: true","b":"és el paper principal de l'obra","label":"no"}
+{"a":"paper: Cèlia\ninterpret: Laia Costa\nactes: 1-2-3\nestat: confirmat\nsap_text: true","b":"és el paper principal de l'obra","label":"yes"}
+{"a":"paper: Doctor Esteve (substitut)\ninterpret: Judit Font\nactes: 2\nestat: provisional\nsap_text: false","b":"és el paper principal de l'obra","label":"no"}
+{"a":"paper: Doctor Esteve\ninterpret: Quim Ribas\nactes: 2\nestat: renuncia\nsap_text: false","b":"és el paper principal de l'obra","label":"no"}
+{"a":"paper: Inspector Camps\ninterpret: Teo Vila\nactes: 3\nestat: confirmat\nsap_text: false","b":"és el paper principal de l'obra","label":"no"}
+{"a":"paper: Mingo, el criat\ninterpret: Pere Soler\nactes: 1-2-3\nestat: confirmat\nsap_text: true","b":"és el paper principal de l'obra","label":"no"}
+{"a":"paper: Narradora\ninterpret: Rosa Camps\nactes: 1-3\nestat: confirmat\nsap_text: true","b":"és el paper principal de l'obra","label":"no"}
+{"a":"paper: Notari Vilaseca\ninterpret: Oriol Mas\nactes: 1-2\nestat: confirmat\nsap_text: true","b":"és el paper principal de l'obra","label":"no"}
+{"a":"paper: Pau, el nòvio\ninterpret: Dani Gil\nactes: 2-3\nestat: provisional\nsap_text: false","b":"és el paper principal de l'obra","label":"no"}
+{"a":"paper: Remei, la mestressa\ninterpret: Núria Vidal\nactes: 1-2-3\nestat: confirmat\nsap_text: true","b":"és el paper principal de l'obra","label":"yes"}
+{"a":"paper: Rita, la veïna\ninterpret: Anna Roca\nactes: 1-3\nestat: provisional\nsap_text: true","b":"és el paper principal de l'obra","label":"no"}
+{"a":"paper: Senyor Fabra (veu en off)\ninterpret: Biel Roca\nactes: 1\nestat: a cobrir\nsap_text: false","b":"és el paper principal de l'obra","label":"no"}
+{"a":"paper: Sra. Dolors\ninterpret: Marta Puig\nactes: 2-3\nestat: confirmat\nsap_text: true","b":"és el paper principal de l'obra","label":"no"}
+{"a":"paper: Suplent de Remei\ninterpret: Elena Sala\nactes: 1-2-3\nestat: suplent\nsap_text: false","b":"és el paper principal de l'obra","label":"no"}
+{"a":"paper: Bernat, el pare\ninterpret: Jordi Ferrer\nactes: 1-2\nestat: confirmat\nsap_text: true","b":"és el personatge més important de l'obra","label":"no"}
+{"a":"paper: Cambrera\ninterpret: Montse Prat\nactes: 1-3\nestat: confirmat\nsap_text: true","b":"és el personatge més important de l'obra","label":"no"}
+{"a":"paper: Cèlia\ninterpret: Laia Costa\nactes: 1-2-3\nestat: confirmat\nsap_text: true","b":"és el personatge més important de l'obra","label":"yes"}
+{"a":"paper: Doctor Esteve (substitut)\ninterpret: Judit Font\nactes: 2\nestat: provisional\nsap_text: false","b":"és el personatge més important de l'obra","label":"no"}
+{"a":"paper: Doctor Esteve\ninterpret: Quim Ribas\nactes: 2\nestat: renuncia\nsap_text: false","b":"és el personatge més important de l'obra","label":"no"}
+{"a":"paper: Inspector Camps\ninterpret: Teo Vila\nactes: 3\nestat: confirmat\nsap_text: false","b":"és el personatge més important de l'obra","label":"no"}
+{"a":"paper: Mingo, el criat\ninterpret: Pere Soler\nactes: 1-2-3\nestat: confirmat\nsap_text: true","b":"és el personatge més important de l'obra","label":"no"}
+{"a":"paper: Narradora\ninterpret: Rosa Camps\nactes: 1-3\nestat: confirmat\nsap_text: true","b":"és el personatge més important de l'obra","label":"no"}
+{"a":"paper: Notari Vilaseca\ninterpret: Oriol Mas\nactes: 1-2\nestat: confirmat\nsap_text: true","b":"és el personatge més important de l'obra","label":"no"}
+{"a":"paper: Pau, el nòvio\ninterpret: Dani Gil\nactes: 2-3\nestat: provisional\nsap_text: false","b":"és el personatge més important de l'obra","label":"no"}
+{"a":"paper: Remei, la mestressa\ninterpret: Núria Vidal\nactes: 1-2-3\nestat: confirmat\nsap_text: true","b":"és el personatge més important de l'obra","label":"yes"}
+{"a":"paper: Rita, la veïna\ninterpret: Anna Roca\nactes: 1-3\nestat: provisional\nsap_text: true","b":"és el personatge més important de l'obra","label":"no"}
+{"a":"paper: Senyor Fabra (veu en off)\ninterpret: Biel Roca\nactes: 1\nestat: a cobrir\nsap_text: false","b":"és el personatge més important de l'obra","label":"no"}
+{"a":"paper: Sra. Dolors\ninterpret: Marta Puig\nactes: 2-3\nestat: confirmat\nsap_text: true","b":"és el personatge més important de l'obra","label":"no"}
+{"a":"paper: Suplent de Remei\ninterpret: Elena Sala\nactes: 1-2-3\nestat: suplent\nsap_text: false","b":"és el personatge més important de l'obra","label":"no"}
+{"a":"dia: 2027-04-03\nqui: Jordi F.\nhora_obertura: 06:30\nhora_tancament: 15:00\nrol: obre i descarrega","b":"és el torn de qui obre la parada","label":"yes"}
+{"a":"dia: 2027-04-07\nqui: Neus G.\nhora_obertura: 06:30\nhora_tancament: 14:30\nrol: obre i cobra","b":"és el torn de qui obre la parada","label":"yes"}
+{"a":"dia: 2027-04-10\nqui: Mohamed\nhora_obertura: 06:00\nhora_tancament: 09:00\nrol: descarrega cítrics","b":"és el torn de qui obre la parada","label":"no"}
+{"a":"dia: 2027-04-14\nqui: Laia\nhora_obertura: 07:00\nhora_tancament: 14:30\nrol: obre amb la Neus","b":"és el torn de qui obre la parada","label":"yes"}
+{"a":"dia: 2027-04-17\nqui: Jordi F.\nhora_obertura: 06:30\nhora_tancament: 15:00\nrol: obre i descarrega","b":"és el torn de qui obre la parada","label":"yes"}
+{"a":"dia: 2027-04-23\nqui: Laia\nhora_obertura: 08:00\nhora_tancament: 19:00\nrol: ajuda","b":"és el torn de qui obre la parada","label":"no"}
+{"a":"dia: 2027-04-23\nqui: Neus G.\nhora_obertura: 06:00\nhora_tancament: 19:00\nrol: obre, Sant Jordi","b":"és el torn de qui obre la parada","label":"yes"}
+{"a":"nom: Anna\ncognoms: Roca Bosch\nmòbil: 699 22 47 18\naniversari: 1974-12-12\nadreça: C/ de la Indústria 3, Sabadell\nrelació: cosidora i actriu\ncorreu: anna.roca@elnostreteatre.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"no"}
+{"a":"nom: Biel\ncognoms: Roca Bosch\nmòbil: 607 33 18 25\naniversari: 1996-07-19\nadreça: C/ de la Indústria 3, Sabadell\nrelació: llum i so (germà de l'Anna)\ncorreu: biel.roca@elnostreteatre.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"no"}
+{"a":"nom: Dani\ncognoms: Gil Font\nmòbil: 650 44 93 11\naniversari: 1993-04-22\nadreça: C/ de Calderón de la Barca 6, Barberà\nrelació: actor jove\ncorreu: dani.gil@elnostreteatre.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"no"}
+{"a":"nom: Elena\ncognoms: Sala Roig\nmòbil: 634 60 71 29\naniversari: 1999-03-16\nadreça: C/ de Francesc Macià 90, Sabadell\nrelació: maquillatge i suplent\ncorreu: elena.sala@elnostreteatre.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"no"}
+{"a":"nom: Joan\ncognoms: Marsà Gual\nmòbil: 937 26 11 40\naniversari: 1955-09-10\nadreça: Cal Joan, Pl. de la Mercè 1, Sabadell\nrelació: bar on fem els sopars\ncorreu: info@caljoan.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"no"}
+{"a":"nom: Jordi\ncognoms: Ferrer Vila\nmòbil: 633 71 20 48\naniversari: 1969-11-02\nadreça: Av. de Matadepera 112, Sabadell\nrelació: actor, secretari de l'agrupació\ncorreu: jordi.ferrer@elnostreteatre.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"no"}
+{"a":"nom: Judit\ncognoms: Font Prat\nmòbil: 619 87 05 63\naniversari: 1988-12-01\nadreça: C/ de Mossèn Cinto 18, Sabadell\nrelació: actriu suplent\ncorreu: judit.font@elnostreteatre.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"no"}
+{"a":"nom: Laia\ncognoms: Costa Pons\nmòbil: 688 19 36 70\naniversari: 2001-01-30\nadreça: Carrer de l'Illa 8, Terrassa\nrelació: actriu jove\ncorreu: laia.costa@elnostreteatre.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"no"}
+{"a":"nom: Marta\ncognoms: Puig Serra\nmòbil: 612 34 55 01\naniversari: 1978-06-21\nadreça: C/ de la Concòrdia 14, 3r 2a, Sabadell\nrelació: directora i presidenta\ncorreu: marta.puig@elnostreteatre.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"yes"}
+{"a":"nom: Montse\ncognoms: Prat Solà\nmòbil: 692 15 38 40\naniversari: 1962-05-27\nadreça: C/ de Pau Casals 22, Sabadell\nrelació: actriu\ncorreu: montse.prat@elnostreteatre.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"no"}
+{"a":"nom: Núria\ncognoms: Vidal Casas\nmòbil: 654 08 91 33\naniversari: 1985-03-09\nadreça: C/ de Sant Pau 27, 1r, Sabadell\nrelació: actriu i tresorera\ncorreu: nuria.vidal@elnostreteatre.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"no"}
+{"a":"nom: Oriol\ncognoms: Mas Camps\nmòbil: 611 90 38 52\naniversari: 1982-05-04\nadreça: C/ del Pintor Borrassà 9, Sabadell\nrelació: actor i escenografia\ncorreu: oriol.mas@elnostreteatre.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"no"}
+{"a":"nom: Pere\ncognoms: Soler Mas\nmòbil: 677 40 12 85\naniversari: 1990-09-17\nadreça: C/ de Gracia 55, 4t 1a, Sabadell\nrelació: actor\ncorreu: pere.soler@elnostreteatre.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"no"}
+{"a":"nom: Quim\ncognoms: Ribas Sala\nmòbil: 666 12 70 94\naniversari: 1958-10-08\nadreça: C/ de Sallarès i Pla 61, Sabadell\nrelació: apuntador\ncorreu: quim.ribas@elnostreteatre.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"no"}
+{"a":"nom: Rosa\ncognoms: Camps Ribas\nmòbil: 645 83 29 06\naniversari: 1971-02-14\nadreça: Pl. de Sant Roc 2, Sabadell\nrelació: narradora, programes de mà\ncorreu: rosa.camps@elnostreteatre.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"no"}
+{"a":"nom: Teo\ncognoms: Vila Prat\nmòbil: 622 51 04 77\naniversari: 1966-08-25\nadreça: C/ de Vallhonrat 40, Sabadell\nrelació: actor\ncorreu: teo.vila@elnostreteatre.example","b":"és la persona que dirigeix l'obra (director o directora)","label":"no"}
+{"a":"article: Bosses de cola\nquantitat: 100\npreu_unitat: 0.11\nproveidor: Distribucions Vila\nper_a: Sant Jordi\ndemanat_per: Carles M.\ndia_comanda: 2027-04-12\nrebut: false","b":"és menjar o beguda","label":"no"}
+{"a":"article: Cable i sensors Arduino\nquantitat: 6\npreu_unitat: 14.6\nproveidor: Electrònica Pla\nper_a: Robòtica\ndemanat_per: Ferran G.\ndia_comanda: 2027-03-24\nrebut: true","b":"és menjar o beguda","label":"no"}
+{"a":"article: Cadires plegables\nquantitat: 30\npreu_unitat: 12.45\nproveidor: Bricoestel\nper_a: Festa de final de curs\ndemanat_per: Jordi F.\ndia_comanda: 2027-04-10\nrebut: false","b":"és menjar o beguda","label":"no"}
+{"a":"article: Cartolina A3 blanca\nquantitat: 80\npreu_unitat: 0.32\nproveidor: Papereria Roig\nper_a: tallers\ndemanat_per: M. Puig\ndia_comanda: 2027-03-16\nrebut: true","b":"és menjar o beguda","label":"no"}
+{"a":"article: Cons d'entrenament (joc de 20)\nquantitat: 2\npreu_unitat: 9.5\nproveidor: Esports Maresme\nper_a: Futbol sala\ndemanat_per: Pere V.\ndia_comanda: 2027-03-09\nrebut: true","b":"és menjar o beguda","label":"no"}
+{"a":"article: Farmaciola de camp\nquantitat: 2\npreu_unitat: 23.9\nproveidor: Farmàcia Serra\nper_a: Sortida Céllecs\ndemanat_per: Laia R.\ndia_comanda: 2027-04-08\nrebut: true","b":"és menjar o beguda","label":"no"}
+{"a":"article: Globus de colors (paquet 50)\nquantitat: 6\npreu_unitat: 3.4\nproveidor: Bazar Mataró\nper_a: Carnestoltes\ndemanat_per: Núria S.\ndia_comanda: 2027-03-01\nrebut: true","b":"és menjar o beguda","label":"no"}
+{"a":"article: Pantalla de projecció\nquantitat: 1\npreu_unitat: 89\nproveidor: Electrònica Pla\nper_a: Cinema al pati\ndemanat_per: Marta P.\ndia_comanda: 2027-04-13\nrebut: false","b":"és menjar o beguda","label":"no"}
+{"a":"article: Pilotes de futbol sala\nquantitat: 6\npreu_unitat: 17.9\nproveidor: Esports Maresme\nper_a: Futbol sala\ndemanat_per: Pere V.\ndia_comanda: 2027-03-09\nrebut: true","b":"és menjar o beguda","label":"no"}
+{"a":"article: Pintura cara (set)\nquantitat: 5\npreu_unitat: 7.15\nproveidor: Bazar Mataró\nper_a: Carnestoltes\ndemanat_per: Laia R.\ndia_comanda: 2027-03-02\nrebut: true","b":"és menjar o beguda","label":"no"}
+{"a":"article: Retoladors gruixuts (caixa 12)\nquantitat: 10\npreu_unitat: 4.75\nproveidor: Papereria Roig\nper_a: tallers\ndemanat_per: M. Puig\ndia_comanda: 2027-03-16\nrebut: true","b":"és menjar o beguda","label":"no"}
+{"a":"article: Roses vermelles\nquantitat: 120\npreu_unitat: 1.65\nproveidor: Floristeria Carme\nper_a: Sant Jordi\ndemanat_per: Núria Soler\ndia_comanda: 2027-04-12\nrebut: false","b":"és menjar o beguda","label":"no"}
+{"a":"article: Samarretes grup (estampades)\nquantitat: 45\npreu_unitat: 6.2\nproveidor: Estampats Rubí\nper_a: Festa de final de curs\ndemanat_per: Núria S.\ndia_comanda: 2027-04-11\nrebut: false","b":"és menjar o beguda","label":"no"}
+{"a":"article: Tauler d'escacs\nquantitat: 8\npreu_unitat: 11.3\nproveidor: Jocs Cardona\nper_a: Escacs\ndemanat_per: Ferran G.\ndia_comanda: 2027-03-02\nrebut: true","b":"és menjar o beguda","label":"no"}
+{"a":"article: Taules plegables\nquantitat: 4\npreu_unitat: 38.9\nproveidor: Bricoestel\nper_a: Sant Jordi\ndemanat_per: Jordi F.\ndia_comanda: 2027-04-01\nrebut: true","b":"és menjar o beguda","label":"no"}
+{"a":"article: Vasos de cartró reciclat\nquantitat: 300\npreu_unitat: 0.06\nproveidor: Distribucions Vila\nper_a: Xocolatada\ndemanat_per: Carles M.\ndia_comanda: 2027-03-22\nrebut: true","b":"és menjar o beguda","label":"no"}
+{"a":"article: Xocolata a la tassa (kg)\nquantitat: 5\npreu_unitat: 6.8\nproveidor: Cacaolat Pro\nper_a: Xocolatada\ndemanat_per: Carles M.\ndia_comanda: 2027-03-22\nrebut: true","b":"és menjar o beguda","label":"yes"}
+{"a":"nom: Carta Forn Climent\nclient: Forn Climent\ncontacte: Laura Climent\nestat: en curs\ndata_entrega: 2027-04-20\npressupost: 780\nurgent: false","b":"és un projecte ja acabat o entregat","label":"no"}
+{"a":"nom: Cartell Falles Barri Russafa\nclient: Falla Russafa\ncontacte: Amparo Tormo\nestat: tancat\ndata_entrega: 2027-03-14\npressupost: 600\nurgent: false","b":"és un projecte ja acabat o entregat","label":"yes"}
+{"a":"nom: Cartells Festival Cabanyal\nclient: Associació Cabanyal Viu\ncontacte: Rosa Llorca\nestat: en curs\ndata_entrega: 2027-05-09\npressupost: 650\nurgent: true","b":"és un projecte ja acabat o entregat","label":"no"}
+{"a":"nom: Catàleg Ceràmica Roig\nclient: Ceràmica Roig\ncontacte: Vicent Roig\nestat: esperant feedback\ndata_entrega: 2027-04-16\npressupost: 2200\nurgent: true","b":"és un projecte ja acabat o entregat","label":"no"}
+{"a":"nom: Etiquetes Verdil 2027\nclient: Bodegues Soler\ncontacte: Jordi Soler\nestat: en curs\ndata_entrega: 2027-04-23\npressupost: 2400\nurgent: true","b":"és un projecte ja acabat o entregat","label":"no"}
+{"a":"nom: Fotos de producte Verdil\nclient: Bodegues Soler\ncontacte: Jordi Soler\nestat: en curs\ndata_entrega: 2027-04-30\npressupost: 950\nurgent: false","b":"és un projecte ja acabat o entregat","label":"no"}
+{"a":"nom: Identitat Forn Climent\nclient: Forn Climent\ncontacte: Laura Climent\nestat: entregat\ndata_entrega: 2027-03-12\npressupost: 1850\nurgent: false","b":"és un projecte ja acabat o entregat","label":"yes"}
+{"a":"nom: Invitacions boda Clara i Marc\nclient: particular\ncontacte: Clara Vidal\nestat: entregat\ndata_entrega: 2027-04-02\npressupost: 420\nurgent: false","b":"és un projecte ja acabat o entregat","label":"yes"}
+{"a":"nom: Logotip Clínica Dental Ruzafa\nclient: Clínica Dental Benlloch\ncontacte: Elena Benlloch\nestat: entregat\ndata_entrega: 2027-03-26\npressupost: 1200\nurgent: false","b":"és un projecte ja acabat o entregat","label":"yes"}
+{"a":"nom: Memòria anual Fundació Horta\nclient: Fundació Horta Viva\ncontacte: Mireia Sanchis\nestat: esperant feedback\ndata_entrega: 2027-04-28\npressupost: 1500\nurgent: false","b":"és un projecte ja acabat o entregat","label":"no"}
+{"a":"nom: Packaging Torró Artesà\nclient: Torrons Escrivà\ncontacte: Josep Escrivà\nestat: pressupost enviat\ndata_entrega: 2027-05-20\npressupost: 1700\nurgent: false","b":"és un projecte ja acabat o entregat","label":"no"}
+{"a":"nom: Rediseny bossa Forn Climent\nclient: Forn Climent\ncontacte: Laura Climent\nestat: pressupost enviat\ndata_entrega: 2027-05-14\npressupost: 540\nurgent: false","b":"és un projecte ja acabat o entregat","label":"no"}
+{"a":"nom: Senyalètica Cowork Ubik\nclient: Cowork Ubik\ncontacte: Toni Ferrando\nestat: pressupost enviat\ndata_entrega: 2027-06-04\npressupost: 3100\nurgent: false","b":"és un projecte ja acabat o entregat","label":"no"}
+{"a":"nom: Tríptic Badenes obra Cabanyal\nclient: Badenes Arquitectes\ncontacte: Núria Badenes\nestat: tancat\ndata_entrega: 2027-03-05\npressupost: 480\nurgent: false","b":"és un projecte ja acabat o entregat","label":"yes"}
+{"a":"nom: Web Badenes Arquitectes\nclient: Badenes Arquitectes\ncontacte: Núria Badenes\nestat: en curs\ndata_entrega: 2027-05-07\npressupost: 3900\nurgent: false","b":"és un projecte ja acabat o entregat","label":"no"}
+{"a":"nom: Web Ceràmica Roig fase 2\nclient: Ceràmica Roig\ncontacte: Vicent Roig\nestat: pressupost enviat\ndata_entrega: 2027-06-18\npressupost: 2800\nurgent: false","b":"és un projecte ja acabat o entregat","label":"no"}
+{"a":"nom: Berta Nogués\nmobil: 601 22 33 44\naniversari: 1995-03-18\nadreca: C/ Tetuan 17, Mataró\nrelacio: monitora de dansa\nfills: ","b":"és un proveïdor","label":"no"}
+{"a":"nom: Bricoestel\nmobil: 937 98 77 66\naniversari: \nadreca: Pol. Ind. Pla d'en Boet, Mataró\nrelacio: proveïdor\nfills: ","b":"és un proveïdor","label":"yes"}
+{"a":"nom: Carles Mas Pujol\nmobil: 678 55 44 33\naniversari: 1983-12-15\nadreca: C/ Argentona 21, Mataró\nrelacio: pare voluntari\nfills: Biel, Lia","b":"és un proveïdor","label":"no"}
+{"a":"nom: Direcció de l'escola\nmobil: 937 55 01 02\naniversari: \nadreca: Av. Gatassa s/n, Mataró\nrelacio: escola\nfills: ","b":"és un proveïdor","label":"no"}
+{"a":"nom: Eduard Camps\nmobil: 666 12 12 90\naniversari: 1980-04-30\nadreca: Camí Ral 90, Mataró\nrelacio: pare\nfills: Nil","b":"és un proveïdor","label":"no"}
+{"a":"nom: Ferran Gual\nmobil: 622 98 76 54\naniversari: 1988-10-05\nadreca: C/ Sant Benet 40, Mataró\nrelacio: monitor d'escacs i robòtica\nfills: ","b":"és un proveïdor","label":"no"}
+{"a":"nom: Floristeria Carme\nmobil: 937 96 14 25\naniversari: \nadreca: C/ Sant Josep 22, Mataró\nrelacio: proveïdora\nfills: ","b":"és un proveïdor","label":"yes"}
+{"a":"nom: Jordi Ferrer Illa\nmobil: 634 11 22 33\naniversari: 1981-11-03\nadreca: Av. Puig i Cadafalch 52, Mataró\nrelacio: president de l'AFA\nfills: Pau, Dani","b":"és un proveïdor","label":"no"}
+{"a":"nom: Laia Roca Mir\nmobil: 667 23 45 67\naniversari: 1990-02-09\nadreca: Rda. Alfons XII 31, Mataró\nrelacio: monitora de teatre i mare\nfills: Clàudia","b":"és un proveïdor","label":"no"}
+{"a":"nom: Marta Puig Serra\nmobil: 612 34 56 78\naniversari: 1984-06-12\nadreca: C/ Cuba 14, 3r 2a, Mataró\nrelacio: tresorera de l'AFA\nfills: Júlia","b":"és un proveïdor","label":"no"}
+{"a":"nom: Mireia Batlle\nmobil: 633 45 67 89\naniversari: 1985-05-22\nadreca: C/ Prat de la Riba 12, Mataró\nrelacio: mare\nfills: Oriol","b":"és un proveïdor","label":"no"}
+{"a":"nom: Núria Soler Bonet\nmobil: 645 90 12 34\naniversari: 1986-04-27\nadreca: C/ Sant Josep 8, Mataró\nrelacio: vocal de festes\nfills: Arnau","b":"és un proveïdor","label":"no"}
+{"a":"nom: Pere Vidal Torres\nmobil: 656 77 88 99\naniversari: 1979-09-21\nadreca: C/ Pare Fita 3, Mataró\nrelacio: pare i monitor de futbol sala\nfills: Mia","b":"és un proveïdor","label":"no"}
+{"a":"nom: Rosa Gómez\nmobil: 644 31 20 19\naniversari: 1982-01-14\nadreca: C/ Ave Maria 6, Mataró\nrelacio: mare\nfills: Aina","b":"és un proveïdor","label":"no"}
+{"a":"nom: Samira El Amrani\nmobil: 655 66 77 11\naniversari: 1987-08-08\nadreca: C/ Cuba 33, Mataró\nrelacio: mare\nfills: Sara","b":"és un proveïdor","label":"no"}
+{"a":"nom: Sarah Doyle\nmobil: 689 10 20 30\naniversari: 1992-07-30\nadreca: C/ Església 5, Mataró\nrelacio: monitora d'anglès\nfills: ","b":"és un proveïdor","label":"no"}
+{"a":"nom: Ajuntament de Ponts\ntelefon: 973 46 00 01\naniversari: \nadreca: Plaça de l'Ajuntament 1, Ponts\nrelacio: oficina","b":"és un veterinari","label":"no"}
+{"a":"nom: Anna Camats\ntelefon: 629 14 02 66\naniversari: 1979-04-19\nadreca: Carrer de la Font 5, Balaguer\nrelacio: cunyada","b":"és un veterinari","label":"no"}
+{"a":"nom: Arnau Camats\ntelefon: 622 41 87 30\naniversari: 2007-09-19\nadreca: Camí de la Serra 4, Ponts\nrelacio: fill","b":"és un veterinari","label":"no"}
+{"a":"nom: Assumpció Farré\ntelefon: 973 46 07 93\naniversari: 1949-12-09\nadreca: Carrer Major 17, Ponts\nrelacio: veïna","b":"és un veterinari","label":"no"}
+{"a":"nom: Carme Roca\ntelefon: 639 52 14 08\naniversari: 1969-02-14\nadreca: Carrer de Sant Isidre 8, Ponts\nrelacio: clienta de formatge","b":"és un veterinari","label":"no"}
+{"a":"nom: Cooperativa Agrícola de Ponts\ntelefon: 973 46 00 60\naniversari: \nadreca: Ctra. de Solsona km 2, Ponts\nrelacio: proveïdor de pinso","b":"és un veterinari","label":"no"}
+{"a":"nom: Dolors Vidal\ntelefon: 687 20 45 91\naniversari: 1982-07-22\nadreca: Carrer Nou 11, Ponts\nrelacio: clienta d'ous","b":"és un veterinari","label":"no"}
+{"a":"nom: Dr. Xavier Tarrés\ntelefon: 973 40 61 25\naniversari: 1971-06-30\nadreca: Clínica Veterinària Segre, Av. Catalunya 33, Artesa de Segre\nrelacio: veterinari","b":"és un veterinari","label":"yes"}
+{"a":"nom: Esteve Montané\ntelefon: 696 75 30 12\naniversari: 1961-05-27\nadreca: Camí de l'Estany, Ponts\nrelacio: veí del ramat","b":"és un veterinari","label":"no"}
+{"a":"nom: Ferreteria Cal Magí\ntelefon: 973 46 04 18\naniversari: \nadreca: Plaça del Mercat 3, Ponts\nrelacio: ferreteria","b":"és un veterinari","label":"no"}
+{"a":"nom: Joan Pujol\ntelefon: 973 46 00 62\naniversari: 1966-10-11\nadreca: Cooperativa Agrícola, Ctra. de Solsona km 2, Ponts\nrelacio: comercial de la cooperativa","b":"és un veterinari","label":"no"}
+{"a":"nom: Laia Camats\ntelefon: 655 09 31 72\naniversari: 2011-05-02\nadreca: Camí de la Serra 4, Ponts\nrelacio: filla","b":"és un veterinari","label":"no"}
+{"a":"nom: Marc Sala\ntelefon: 973 46 11 70\naniversari: 1980-01-05\nadreca: Restaurant Cal Sala, Plaça Major, Ponts\nrelacio: client restaurant","b":"és un veterinari","label":"no"}
+{"a":"nom: Montserrat Soldevila\ntelefon: 973 46 02 11\naniversari: 1978-11-03\nadreca: Camí de la Serra 4, Ponts\nrelacio: dona","b":"és un veterinari","label":"no"}
+{"a":"nom: Núria Solé\ntelefon: 610 33 76 19\naniversari: 1985-09-08\nadreca: Institut de Ponts\nrelacio: tutora de la Laia","b":"és un veterinari","label":"no"}
+{"a":"nom: Pere Camats\ntelefon: 973 46 02 11\naniversari: 1975-08-21\nadreca: Camí de la Serra 4, Ponts\nrelacio: jo","b":"és un veterinari","label":"no"}
+{"a":"nom: Queviures Cal Pau\ntelefon: 973 46 01 29\naniversari: \nadreca: Carrer Major 2, Ponts\nrelacio: botiga on venem ous","b":"és un veterinari","label":"no"}
+{"a":"nom: Ramon Bosch\ntelefon: 973 46 15 48\naniversari: 1955-04-28\nadreca: Mas Bosch, camí del Pont Vell, Ponts\nrelacio: veí de les terres","b":"és un veterinari","label":"no"}
+{"a":"nom: Rosa Camats\ntelefon: 973 31 20 55\naniversari: 1948-03-17\nadreca: Carrer del Pou 2, Cervera\nrelacio: tieta","b":"és un veterinari","label":"no"}
+{"a":"nom: Taller Gili\ntelefon: 973 46 05 36\naniversari: \nadreca: Polígon Els Plans, nau 6, Ponts\nrelacio: mecànic del tractor","b":"és un veterinari","label":"no"}
+{"a":"producte: Bala de palla\nbotiga: Ramon Bosch\nquantitat: 20\nunitat: bales\npreu_per_unitat: 4.5\npreu_total: 90\ndata_compra: 2027-03-07\ntipus: palla","b":"és una compra de pinso o menjar per als animals","label":"yes"}
+{"a":"producte: Bales de fenc\nbotiga: Ramon Bosch\nquantitat: 30\nunitat: bales\npreu_per_unitat: 5.2\npreu_total: 156\ndata_compra: 2027-04-02\ntipus: palla","b":"és una compra de pinso o menjar per als animals","label":"yes"}
+{"a":"producte: Caixes d'ous (200)\nbotiga: Embalatges Segre\nquantitat: 1\nunitat: paquet\npreu_per_unitat: 32.5\npreu_total: 32.5\ndata_compra: 2027-04-11\ntipus: embalatge","b":"és una compra de pinso o menjar per als animals","label":"no"}
+{"a":"producte: Filferro de tanca (rotlle 50 m)\nbotiga: Ferreteria Cal Magí\nquantitat: 2\nunitat: rotllos\npreu_per_unitat: 38.9\npreu_total: 77.8\ndata_compra: 2027-03-17\ntipus: material","b":"és una compra de pinso o menjar per als animals","label":"no"}
+{"a":"producte: Gasoil agrícola\nbotiga: Cooperativa\nquantitat: 120\nunitat: litres\npreu_per_unitat: 1.12\npreu_total: 134.4\ndata_compra: 2027-03-15\ntipus: carburant","b":"és una compra de pinso o menjar per als animals","label":"no"}
+{"a":"producte: Gra de sitja\nbotiga: Cooperativa\nquantitat: 1500\nunitat: kg\npreu_per_unitat: 0.31\npreu_total: 465\ndata_compra: 2027-05-06\ntipus: pinso","b":"és una compra de pinso o menjar per als animals","label":"yes"}
+{"a":"producte: Grapes i claus\nbotiga: Ferreteria Cal Magí\nquantitat: 1\nunitat: caixes\npreu_per_unitat: 9.75\npreu_total: 9.75\ndata_compra: 2027-03-17\ntipus: material","b":"és una compra de pinso o menjar per als animals","label":"no"}
+{"a":"producte: Llavors de pèsols\nbotiga: Cal Magí\nquantitat: 3\nunitat: sobres\npreu_per_unitat: 2.1\npreu_total: 6.3\ndata_compra: 2027-03-05\ntipus: llavors","b":"és una compra de pinso o menjar per als animals","label":"no"}
+{"a":"producte: Llet en pols per cries\nbotiga: Cooperativa (Pujol)\nquantitat: 3\nunitat: sacs\npreu_per_unitat: 42\npreu_total: 126\ndata_compra: 2027-04-18\ntipus: pinso","b":"és una compra de pinso o menjar per als animals","label":"yes"}
+{"a":"producte: Motlles de formatge\nbotiga: Distribuïdors Segre\nquantitat: 12\nunitat: unitats\npreu_per_unitat: 4.9\npreu_total: 58.8\ndata_compra: 2027-04-01\ntipus: formatge","b":"és una compra de pinso o menjar per als animals","label":"no"}
+{"a":"producte: Patata de sembra\nbotiga: Cooperativa\nquantitat: 40\nunitat: kg\npreu_per_unitat: 1.35\npreu_total: 54\ndata_compra: 2027-03-20\ntipus: llavors","b":"és una compra de pinso o menjar per als animals","label":"no"}
+{"a":"producte: Pinso de cabres (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 10\nunitat: sacs\npreu_per_unitat: 17.8\npreu_total: 178\ndata_compra: 2027-04-08\ntipus: pinso","b":"és una compra de pinso o menjar per als animals","label":"yes"}
+{"a":"producte: Pinso de cabres (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 12\nunitat: sacs\npreu_per_unitat: 17.8\npreu_total: 213.6\ndata_compra: 2027-03-04\ntipus: pinso","b":"és una compra de pinso o menjar per als animals","label":"yes"}
+{"a":"producte: Pinso de gallines (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 8\nunitat: sacs\npreu_per_unitat: 14.2\npreu_total: 113.6\ndata_compra: 2027-03-04\ntipus: pinso","b":"és una compra de pinso o menjar per als animals","label":"yes"}
+{"a":"producte: Pintura per al galliner\nbotiga: Ferreteria Cal Magí\nquantitat: 2\nunitat: litres\npreu_per_unitat: 11.8\npreu_total: 23.6\ndata_compra: 2027-04-14\ntipus: material","b":"és una compra de pinso o menjar per als animals","label":"no"}
+{"a":"producte: Plançons de tomàquet\nbotiga: Viver Ponts\nquantitat: 48\nunitat: unitats\npreu_per_unitat: 0.65\npreu_total: 31.2\ndata_compra: 2027-03-23\ntipus: llavors","b":"és una compra de pinso o menjar per als animals","label":"no"}
+{"a":"producte: Quall per formatge\nbotiga: Farmàcia Serra\nquantitat: 6\nunitat: flascons\npreu_per_unitat: 7.4\npreu_total: 44.4\ndata_compra: 2027-03-26\ntipus: formatge","b":"és una compra de pinso o menjar per als animals","label":"no"}
+{"a":"producte: Recanvi bomba d'aigua\nbotiga: Taller Gili\nquantitat: 1\nunitat: unitat\npreu_per_unitat: 86.3\npreu_total: 86.3\ndata_compra: 2027-04-10\ntipus: material","b":"és una compra de pinso o menjar per als animals","label":"no"}
+{"a":"producte: Sal per les cabres\nbotiga: Cooperativa\nquantitat: 4\nunitat: blocs\npreu_per_unitat: 6.9\npreu_total: 27.6\ndata_compra: 2027-04-13\ntipus: pinso","b":"és una compra de pinso o menjar per als animals","label":"yes"}
+{"a":"producte: Tallapeülles\nbotiga: Ferreteria Cal Magí\nquantitat: 1\nunitat: unitat\npreu_per_unitat: 24.9\npreu_total: 24.9\ndata_compra: 2027-05-10\ntipus: material","b":"és una compra de pinso o menjar per als animals","label":"no"}
+{"a":"producte: Bala de palla\nbotiga: Ramon Bosch\nquantitat: 20\nunitat: bales\npreu_per_unitat: 4.5\npreu_total: 90\ndata_compra: 2027-03-07\ntipus: palla","b":"és una compra de pinso","label":"no"}
+{"a":"producte: Bales de fenc\nbotiga: Ramon Bosch\nquantitat: 30\nunitat: bales\npreu_per_unitat: 5.2\npreu_total: 156\ndata_compra: 2027-04-02\ntipus: palla","b":"és una compra de pinso","label":"no"}
+{"a":"producte: Caixes d'ous (200)\nbotiga: Embalatges Segre\nquantitat: 1\nunitat: paquet\npreu_per_unitat: 32.5\npreu_total: 32.5\ndata_compra: 2027-04-11\ntipus: embalatge","b":"és una compra de pinso","label":"no"}
+{"a":"producte: Filferro de tanca (rotlle 50 m)\nbotiga: Ferreteria Cal Magí\nquantitat: 2\nunitat: rotllos\npreu_per_unitat: 38.9\npreu_total: 77.8\ndata_compra: 2027-03-17\ntipus: material","b":"és una compra de pinso","label":"no"}
+{"a":"producte: Gasoil agrícola\nbotiga: Cooperativa\nquantitat: 120\nunitat: litres\npreu_per_unitat: 1.12\npreu_total: 134.4\ndata_compra: 2027-03-15\ntipus: carburant","b":"és una compra de pinso","label":"no"}
+{"a":"producte: Gra de sitja\nbotiga: Cooperativa\nquantitat: 1500\nunitat: kg\npreu_per_unitat: 0.31\npreu_total: 465\ndata_compra: 2027-05-06\ntipus: pinso","b":"és una compra de pinso","label":"yes"}
+{"a":"producte: Grapes i claus\nbotiga: Ferreteria Cal Magí\nquantitat: 1\nunitat: caixes\npreu_per_unitat: 9.75\npreu_total: 9.75\ndata_compra: 2027-03-17\ntipus: material","b":"és una compra de pinso","label":"no"}
+{"a":"producte: Llavors de pèsols\nbotiga: Cal Magí\nquantitat: 3\nunitat: sobres\npreu_per_unitat: 2.1\npreu_total: 6.3\ndata_compra: 2027-03-05\ntipus: llavors","b":"és una compra de pinso","label":"no"}
+{"a":"producte: Llet en pols per cries\nbotiga: Cooperativa (Pujol)\nquantitat: 3\nunitat: sacs\npreu_per_unitat: 42\npreu_total: 126\ndata_compra: 2027-04-18\ntipus: pinso","b":"és una compra de pinso","label":"yes"}
+{"a":"producte: Motlles de formatge\nbotiga: Distribuïdors Segre\nquantitat: 12\nunitat: unitats\npreu_per_unitat: 4.9\npreu_total: 58.8\ndata_compra: 2027-04-01\ntipus: formatge","b":"és una compra de pinso","label":"no"}
+{"a":"producte: Patata de sembra\nbotiga: Cooperativa\nquantitat: 40\nunitat: kg\npreu_per_unitat: 1.35\npreu_total: 54\ndata_compra: 2027-03-20\ntipus: llavors","b":"és una compra de pinso","label":"no"}
+{"a":"producte: Pinso de cabres (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 10\nunitat: sacs\npreu_per_unitat: 17.8\npreu_total: 178\ndata_compra: 2027-04-08\ntipus: pinso","b":"és una compra de pinso","label":"yes"}
+{"a":"producte: Pinso de cabres (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 12\nunitat: sacs\npreu_per_unitat: 17.8\npreu_total: 213.6\ndata_compra: 2027-03-04\ntipus: pinso","b":"és una compra de pinso","label":"yes"}
+{"a":"producte: Pinso de gallines (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 8\nunitat: sacs\npreu_per_unitat: 14.2\npreu_total: 113.6\ndata_compra: 2027-03-04\ntipus: pinso","b":"és una compra de pinso","label":"yes"}
+{"a":"producte: Pintura per al galliner\nbotiga: Ferreteria Cal Magí\nquantitat: 2\nunitat: litres\npreu_per_unitat: 11.8\npreu_total: 23.6\ndata_compra: 2027-04-14\ntipus: material","b":"és una compra de pinso","label":"no"}
+{"a":"producte: Plançons de tomàquet\nbotiga: Viver Ponts\nquantitat: 48\nunitat: unitats\npreu_per_unitat: 0.65\npreu_total: 31.2\ndata_compra: 2027-03-23\ntipus: llavors","b":"és una compra de pinso","label":"no"}
+{"a":"producte: Quall per formatge\nbotiga: Farmàcia Serra\nquantitat: 6\nunitat: flascons\npreu_per_unitat: 7.4\npreu_total: 44.4\ndata_compra: 2027-03-26\ntipus: formatge","b":"és una compra de pinso","label":"no"}
+{"a":"producte: Recanvi bomba d'aigua\nbotiga: Taller Gili\nquantitat: 1\nunitat: unitat\npreu_per_unitat: 86.3\npreu_total: 86.3\ndata_compra: 2027-04-10\ntipus: material","b":"és una compra de pinso","label":"no"}
+{"a":"producte: Sal per les cabres\nbotiga: Cooperativa\nquantitat: 4\nunitat: blocs\npreu_per_unitat: 6.9\npreu_total: 27.6\ndata_compra: 2027-04-13\ntipus: pinso","b":"és una compra de pinso","label":"yes"}
+{"a":"producte: Tallapeülles\nbotiga: Ferreteria Cal Magí\nquantitat: 1\nunitat: unitat\npreu_per_unitat: 24.9\npreu_total: 24.9\ndata_compra: 2027-05-10\ntipus: material","b":"és una compra de pinso","label":"no"}
+{"a":"data: 2027-04-03\nconcepte: Neteja de la parada\neuros: 25\na_qui: Laia Sans\nmitja: efectiu","b":"és una despesa de menjar o beguda, com una compra de fruita o verdura","label":"no"}
+{"a":"data: 2027-04-07\nconcepte: Pagament ceba tendra\neuros: 48\na_qui: Cooperativa Cambrils\nmitja: efectiu","b":"és una despesa de menjar o beguda, com una compra de fruita o verdura","label":"yes"}
+{"a":"data: 2027-04-10\nconcepte: Benzina de la furgoneta\neuros: 61.4\na_qui: Repsol\nmitja: targeta","b":"és una despesa de menjar o beguda, com una compra de fruita o verdura","label":"no"}
+{"a":"data: 2027-04-10\nconcepte: Maduixa de Palos, 36 kg\neuros: 129.6\na_qui: Pere Vidal\nmitja: targeta","b":"és una despesa de menjar o beguda, com una compra de fruita o verdura","label":"yes"}
+{"a":"data: 2027-04-13\nconcepte: Reparació bàscula\neuros: 45.5\na_qui: Balances Sorribes\nmitja: efectiu","b":"és una despesa de menjar o beguda, com una compra de fruita o verdura","label":"no"}
+{"a":"data: 2027-04-14\nconcepte: Torn extra d'ajuda\neuros: 40\na_qui: Mohamed Benali\nmitja: efectiu","b":"és una despesa de menjar o beguda, com una compra de fruita o verdura","label":"no"}
+{"a":"concepte: Aigua i refrescos sortida Parc de Céllecs\nimport: 44.2\nqui: Carles\ndia: 2027-04-08\ncategoria: menjar","b":"és una despesa de menjar o beguda per a una festa","label":"no"}
+{"a":"concepte: Assegurança extraescolars trimestre\nimport: 340\nqui: AFA\ndia: 2027-03-10\ncategoria: assegurança","b":"és una despesa de menjar o beguda per a una festa","label":"no"}
+{"a":"concepte: Autocar sortida Parc de Céllecs\nimport: 420\nqui: AFA\ndia: 2027-04-09\ncategoria: transport","b":"és una despesa de menjar o beguda per a una festa","label":"no"}
+{"a":"concepte: Cartolina i retoladors tallers\nimport: 31.8\nqui: Núria S.\ndia: 2027-03-18\ncategoria: material","b":"és una despesa de menjar o beguda per a una festa","label":"no"}
+{"a":"concepte: Fotocòpies circulars\nimport: 24.6\nqui: Marta\ndia: 2027-03-15\ncategoria: oficina","b":"és una despesa de menjar o beguda per a una festa","label":"no"}
+{"a":"concepte: Gelats cloenda carnestoltes\nimport: 52.8\nqui: Pere V.\ndia: 2027-03-05\ncategoria: menjar","b":"és una despesa de menjar o beguda per a una festa","label":"yes"}
+{"a":"concepte: Impressió cartells festa final de curs\nimport: 39.5\nqui: Marta\ndia: 2027-04-13\ncategoria: oficina","b":"és una despesa de menjar o beguda per a una festa","label":"no"}
+{"a":"concepte: Lloguer megafonia Sant Jordi\nimport: 85.5\nqui: Núria S.\ndia: 2027-04-06\ncategoria: festes","b":"és una despesa de menjar o beguda per a una festa","label":"no"}
+{"a":"concepte: Material robòtica (cables i sensors)\nimport: 67.3\nqui: Ferran Gual\ndia: 2027-03-24\ncategoria: material","b":"és una despesa de menjar o beguda per a una festa","label":"no"}
+{"a":"concepte: Pa i embotits esmorzar solidari\nimport: 96.35\nqui: Jordi\ndia: 2027-03-20\ncategoria: menjar","b":"és una despesa de menjar o beguda per a una festa","label":"yes"}
+{"a":"concepte: Pintura cara per Carnestoltes\nimport: 18.9\nqui: Laia Roca\ndia: 2027-03-04\ncategoria: festes","b":"és una despesa de menjar o beguda per a una festa","label":"no"}
+{"a":"concepte: Quota Federació d'AMPA\nimport: 60\nqui: AFA\ndia: 2027-03-31\ncategoria: quotes","b":"és una despesa de menjar o beguda per a una festa","label":"no"}
+{"a":"concepte: Reparació de la fotocopiadora\nimport: 120\nqui: AFA\ndia: 2027-03-26\ncategoria: oficina","b":"és una despesa de menjar o beguda per a una festa","label":"no"}
+{"a":"concepte: Roses i llibres Sant Jordi (paradeta)\nimport: 212.4\nqui: Marta\ndia: 2027-04-12\ncategoria: festes","b":"és una despesa de menjar o beguda per a una festa","label":"no"}
+{"a":"quan: 2027-04-01\nconcepte: Lloguer del pis d'abril\nimport: 780\nqui: Neus\ncategoria: casa\npagat_amb: transferència","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"quan: 2027-04-02\nconcepte: Dinar de Divendres Sant a Salou, a casa del Marc\nimport: 45.8\nqui: Jordi\ncategoria: oci\npagat_amb: targeta","b":"és una despesa de menjar o beguda","label":"yes"}
+{"a":"quan: 2027-04-06\nconcepte: Gestoria Armengol, trimestre\nimport: 121\nqui: Jordi\ncategoria: feina\npagat_amb: transferència","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"quan: 2027-04-09\nconcepte: Revisió de frens de la furgoneta, Taller Rius\nimport: 138.4\nqui: Jordi\ncategoria: furgo\npagat_amb: targeta","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"quan: 2027-04-11\nconcepte: Súper de la setmana\nimport: 71.9\nqui: Neus\ncategoria: menjar\npagat_amb: targeta","b":"és una despesa de menjar o beguda","label":"yes"}
+{"a":"quan: 2027-04-13\nconcepte: Flors per a la Carme Roig, aniversari\nimport: 24\nqui: Neus\ncategoria: regals\npagat_amb: efectiu","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"quan: 2027-04-20\nconcepte: Quota de l'autònom, Jordi\nimport: 294\nqui: Jordi\ncategoria: feina\npagat_amb: domiciliat","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"concepte: Aigua i escombraries\nimport: 48.6\npagat_per: Pere\nquan: 2027-03-29\nbotiga: Ajuntament\ncategoria: casa","b":"és una despesa de menjar","label":"no"}
+{"a":"concepte: Butà\nimport: 23.5\npagat_per: Pere\nquan: 2027-04-13\nbotiga: Repsol\ncategoria: casa","b":"és una despesa de menjar","label":"no"}
+{"a":"concepte: Carn per Setmana Santa\nimport: 42.75\npagat_per: Montse\nquan: 2027-03-31\nbotiga: Carnisseria Cal Tomàs\ncategoria: menjar","b":"és una despesa de menjar","label":"yes"}
+{"a":"concepte: Compra setmanal\nimport: 78.33\npagat_per: Montse\nquan: 2027-03-26\nbotiga: Mercadona Balaguer\ncategoria: menjar","b":"és una despesa de menjar","label":"yes"}
+{"a":"concepte: Compra setmanal\nimport: 81.6\npagat_per: Montse\nquan: 2027-04-09\nbotiga: Mercadona Balaguer\ncategoria: menjar","b":"és una despesa de menjar","label":"yes"}
+{"a":"concepte: Compra setmanal\nimport: 86.45\npagat_per: Montse\nquan: 2027-03-04\nbotiga: Mercadona Balaguer\ncategoria: menjar","b":"és una despesa de menjar","label":"yes"}
+{"a":"concepte: Compra setmanal\nimport: 92.1\npagat_per: Montse\nquan: 2027-03-12\nbotiga: Mercadona Balaguer\ncategoria: menjar","b":"és una despesa de menjar","label":"yes"}
+{"a":"concepte: Dentista Arnau\nimport: 120\npagat_per: Pere\nquan: 2027-03-18\nbotiga: Clínica Dental Balaguer\ncategoria: salut","b":"és una despesa de menjar","label":"no"}
+{"a":"concepte: Farmàcia\nimport: 19.35\npagat_per: Montse\nquan: 2027-04-12\nbotiga: Farmàcia Serra\ncategoria: salut","b":"és una despesa de menjar","label":"no"}
+{"a":"concepte: Gasoil furgoneta\nimport: 65\npagat_per: Pere\nquan: 2027-03-15\nbotiga: Gasolinera Ponts\ncategoria: cotxe","b":"és una despesa de menjar","label":"no"}
+{"a":"concepte: ITV tractor\nimport: 58.4\npagat_per: Pere\nquan: 2027-04-08\nbotiga: ITV Lleida\ncategoria: cotxe","b":"és una despesa de menjar","label":"no"}
+{"a":"concepte: Llum febrer\nimport: 71.2\npagat_per: Pere\nquan: 2027-03-05\nbotiga: Endesa\ncategoria: casa","b":"és una despesa de menjar","label":"no"}
+{"a":"concepte: Llum març\nimport: 68.05\npagat_per: Pere\nquan: 2027-04-05\nbotiga: Endesa\ncategoria: casa","b":"és una despesa de menjar","label":"no"}
+{"a":"concepte: Material escolar Laia\nimport: 23.9\npagat_per: Montse\nquan: 2027-03-08\nbotiga: Papereria Ponts\ncategoria: escola","b":"és una despesa de menjar","label":"no"}
+{"a":"concepte: Matrícula examen de conduir\nimport: 47.8\npagat_per: Pere\nquan: 2027-04-10\nbotiga: Autoescola Segre\ncategoria: escola","b":"és una despesa de menjar","label":"no"}
+{"a":"concepte: Pa i pastisset\nimport: 11.8\npagat_per: Laia\nquan: 2027-04-02\nbotiga: Forn de Ponts\ncategoria: menjar","b":"és una despesa de menjar","label":"yes"}
+{"a":"concepte: Roses per Sant Jordi\nimport: 36\npagat_per: Montse\nquan: 2027-04-12\nbotiga: Floristeria Ponts\ncategoria: altres","b":"és una despesa de menjar","label":"no"}
+{"a":"concepte: Sabates de l'Arnau\nimport: 54.95\npagat_per: Montse\nquan: 2027-03-11\nbotiga: Calçats Roca\ncategoria: roba","b":"és una despesa de menjar","label":"no"}
+{"a":"comerc: Adobe\nconcepte: Creative Cloud, mensualitat\nimport: 60.49\ndia: 2027-03-03\ntipus: programari\ndeduible: true","b":"és una despesa de transport","label":"no"}
+{"a":"comerc: Amazon\nconcepte: Disc dur extern 2 TB\nimport: 74.99\ndia: 2027-03-07\ntipus: equip\ndeduible: true","b":"és una despesa de transport","label":"no"}
+{"a":"comerc: Carla Montesinos\nconcepte: Sessió de fotos per a Forn Climent\nimport: 280\ndia: 2027-03-19\ntipus: col·laboradors\ndeduible: true","b":"és una despesa de transport","label":"no"}
+{"a":"comerc: Cowork Ubik\nconcepte: Abonament de març\nimport: 120\ndia: 2027-03-04\ntipus: espai\ndeduible: true","b":"és una despesa de transport","label":"no"}
+{"a":"comerc: Figma\nconcepte: Pla professional\nimport: 15\ndia: 2027-03-24\ntipus: programari\ndeduible: true","b":"és una despesa de transport","label":"no"}
+{"a":"comerc: Gestoria Andreu Gil\nconcepte: Quota trimestral\nimport: 145.2\ndia: 2027-03-10\ntipus: gestoria\ndeduible: true","b":"és una despesa de transport","label":"no"}
+{"a":"comerc: Gràfiques Túria\nconcepte: Prova d'impressió etiquetes Verdil\nimport: 86.4\ndia: 2027-03-15\ntipus: impressió\ndeduible: true","b":"és una despesa de transport","label":"no"}
+{"a":"comerc: Papereria Alba\nconcepte: Mostres de paper Fedrigoni\nimport: 38.6\ndia: 2027-03-12\ntipus: material\ndeduible: true","b":"és una despesa de transport","label":"no"}
+{"a":"comerc: Restaurant La Pepica\nconcepte: Dinar amb la Laura Climent\nimport: 46.8\ndia: 2027-03-28\ntipus: dinar de client\ndeduible: false","b":"és una despesa de transport","label":"no"}
+{"a":"que: Aigua Emivasa\npreu: 31.8\nqui_ha_pagat: Pau\nquan: 2027-03-05\ncategoria: rebuts","b":"és una despesa de transport","label":"no"}
+{"a":"que: Aixeta de la cuina (Lluís Puig)\npreu: 85\nqui_ha_pagat: Pau\nquan: 2027-03-17\ncategoria: manteniment","b":"és una despesa de transport","label":"no"}
+{"a":"que: Compra Consum\npreu: 64.72\nqui_ha_pagat: Pau\nquan: 2027-03-14\ncategoria: menjar","b":"és una despesa de transport","label":"no"}
+{"a":"que: Compra Mercadona\npreu: 87.15\nqui_ha_pagat: Empar\nquan: 2027-03-03\ncategoria: menjar","b":"és una despesa de transport","label":"no"}
+{"a":"que: Compra Mercadona\npreu: 91.08\nqui_ha_pagat: Empar\nquan: 2027-03-23\ncategoria: menjar","b":"és una despesa de transport","label":"no"}
+{"a":"que: Fruita i verdura al Mercat de Russafa\npreu: 22.4\nqui_ha_pagat: Pau\nquan: 2027-03-08\ncategoria: menjar","b":"és una despesa de transport","label":"no"}
+{"a":"que: Internet Movistar\npreu: 49.9\nqui_ha_pagat: Empar\nquan: 2027-03-11\ncategoria: rebuts","b":"és una despesa de transport","label":"no"}
+{"a":"que: Lloguer d'abril\npreu: 920\nqui_ha_pagat: Pau\nquan: 2027-03-31\ncategoria: lloguer","b":"és una despesa de transport","label":"no"}
+{"a":"que: Prestatge d'IKEA\npreu: 39.99\nqui_ha_pagat: Pau\nquan: 2027-03-27\ncategoria: casa","b":"és una despesa de transport","label":"no"}
+{"a":"que: Sopar al Kiyoshi\npreu: 54.3\nqui_ha_pagat: Empar\nquan: 2027-03-20\ncategoria: oci","b":"és una despesa de transport","label":"no"}
+{"a":"feina: Fer formatge tendre (15 litres)\nlloc: Cuina\nqui: Montse\ndata_prevista: 2027-04-14\nfet: false\neines: cassola, quall, motlles","b":"és una feina de l'hort","label":"no"}
+{"a":"feina: Parts previstos de la Fosca\nlloc: Corral\nqui: Pere\ndata_prevista: 2027-04-19\nfet: false\neines: llum, tovalloles","b":"és una feina de l'hort","label":"no"}
+{"a":"feina: Pintar la porta del galliner\nlloc: Galliner\nqui: Arnau\ndata_prevista: 2027-04-28\nfet: false\neines: pinzell, pintura","b":"és una feina de l'hort","label":"no"}
+{"a":"feina: Plantar enciams i cols\nlloc: Hort de dalt\nqui: Laia\ndata_prevista: 2027-04-21\nfet: false\neines: aixada, plançons","b":"és una feina de l'hort","label":"yes"}
+{"a":"feina: Polvoritzar els arbres fruiters\nlloc: Camp dels Ametllers\nqui: Pere\ndata_prevista: 2027-04-24\nfet: false\neines: polvoritzador","b":"és una feina de l'hort","label":"yes"}
+{"a":"feina: Posar el gra nou al sitja\nlloc: Magatzem\nqui: Pere i Arnau\ndata_prevista: 2027-05-06\nfet: false\neines: sac, pala","b":"és una feina de l'hort","label":"no"}
+{"a":"feina: Posar ous a covar (12)\nlloc: Galliner\nqui: la Laia\ndata_prevista: 2027-05-01\nfet: false\neines: incubadora","b":"és una feina de l'hort","label":"no"}
+{"a":"feina: Rebaixar les peülles de les cabres\nlloc: Corral\nqui: Pere\ndata_prevista: 2027-05-11\nfet: false\neines: tallapeülles, guants","b":"és una feina de l'hort","label":"no"}
+{"a":"feina: Tallar el fenc\nlloc: Camp del Pont\nqui: Ramon i Pere\ndata_prevista: 2027-04-17\nfet: false\neines: tractor, segadora","b":"és una feina de l'hort","label":"no"}
+{"a":"nom: Assemblea general\ndata: 2027-04-21\nhora: 19:30\nlloc: Sala d'actes\nresponsable: Jordi (president)\nestat: pendent de data\nparticipants: famílies","b":"és una festa o una sortida","label":"no"}
+{"a":"nom: Carnestoltes\ndata: 2027-03-05\nhora: 15:30\nlloc: Pati gran\nresponsable: la Núria\nestat: fet\nparticipants: alumnat","b":"és una festa o una sortida","label":"yes"}
+{"a":"nom: Cinema al pati\ndata: 2027-05-14\nhora: 20:30\nlloc: Pati gran\nresponsable: Marta Puig\nestat: pendent de permís\nparticipants: famílies","b":"és una festa o una sortida","label":"yes"}
+{"a":"nom: Dia de la bicicleta\ndata: 2027-05-01\nhora: 10:00\nlloc: Passeig Marítim\nresponsable: Pere Vidal\nestat: planificat\nparticipants: famílies","b":"és una festa o una sortida","label":"yes"}
+{"a":"nom: Esmorzar solidari\ndata: 2027-03-20\nhora: 09:30\nlloc: Pati gran\nresponsable: Jordi Ferrer\nestat: fet\nparticipants: famílies, professorat","b":"és una festa o una sortida","label":"yes"}
+{"a":"nom: Festa de final de curs\ndata: 2027-05-11\nhora: 18:00\nlloc: Pati gran\nresponsable: Núria Soler\nestat: planificat\nparticipants: tota l'escola","b":"és una festa o una sortida","label":"yes"}
+{"a":"nom: Jornada de portes obertes\ndata: 2027-05-08\nhora: 11:00\nlloc: Escola\nresponsable: direcció\nestat: cancel·lat\nparticipants: ","b":"és una festa o una sortida","label":"no"}
+{"a":"nom: Mostra de teatre\ndata: 2027-05-06\nhora: 18:00\nlloc: Gimnàs\nresponsable: L. Roca\nestat: confirmat\nparticipants: Teatre, famílies","b":"és una festa o una sortida","label":"no"}
+{"a":"nom: Reunió de la junta\ndata: 2027-03-17\nhora: 19:00\nlloc: Sala d'actes\nresponsable: Marta Puig\nestat: fet\nparticipants: junta","b":"és una festa o una sortida","label":"no"}
+{"a":"nom: Sant Jordi: paradeta de llibres\ndata: 2027-04-23\nhora: 10:00\nlloc: Pati gran\nresponsable: Núria Soler\nestat: confirmat\nparticipants: famílies, voluntaris","b":"és una festa o una sortida","label":"yes"}
+{"a":"nom: Sortida al Parc de Céllecs\ndata: 2027-04-16\nhora: 09:00\nlloc: Parc de Céllecs\nresponsable: L. Roca\nestat: confirmat\nparticipants: 3r, 4t","b":"és una festa o una sortida","label":"yes"}
+{"a":"nom: Taller de cuina en família\ndata: 2027-04-29\nhora: 17:00\nlloc: Menjador\nresponsable: Carles Mas\nestat: pendent de permís\nparticipants: famílies","b":"és una festa o una sortida","label":"no"}
+{"a":"nom: Torneig de futbol sala\ndata: 2027-05-12\nhora: 16:30\nlloc: Pista poliesportiva\nresponsable: Pere Vidal\nestat: planificat\nparticipants: 5è, 6è","b":"és una festa o una sortida","label":"no"}
+{"a":"nom: Xocolatada de Pasqua\ndata: 2027-03-26\nhora: 16:30\nlloc: Menjador\nresponsable: la Núria\nestat: fet\nparticipants: alumnat, famílies","b":"és una festa o una sortida","label":"yes"}
+{"a":"nom: Assemblea general\ndata: 2027-04-21\nhora: 19:30\nlloc: Sala d'actes\nresponsable: Jordi (president)\nestat: pendent de data\nparticipants: famílies","b":"és una festa","label":"no"}
+{"a":"nom: Cinema al pati\ndata: 2027-05-14\nhora: 20:30\nlloc: Pati gran\nresponsable: Marta Puig\nestat: pendent de permís\nparticipants: famílies","b":"és una festa","label":"no"}
+{"a":"nom: Dia de la bicicleta\ndata: 2027-05-01\nhora: 10:00\nlloc: Passeig Marítim\nresponsable: Pere Vidal\nestat: planificat\nparticipants: famílies","b":"és una festa","label":"yes"}
+{"a":"nom: Festa de final de curs\ndata: 2027-05-11\nhora: 18:00\nlloc: Pati gran\nresponsable: Núria Soler\nestat: planificat\nparticipants: tota l'escola","b":"és una festa","label":"yes"}
+{"a":"nom: Jornada de portes obertes\ndata: 2027-05-08\nhora: 11:00\nlloc: Escola\nresponsable: direcció\nestat: cancel·lat\nparticipants: ","b":"és una festa","label":"no"}
+{"a":"nom: Mostra de teatre\ndata: 2027-05-06\nhora: 18:00\nlloc: Gimnàs\nresponsable: L. Roca\nestat: confirmat\nparticipants: Teatre, famílies","b":"és una festa","label":"no"}
+{"a":"nom: Sant Jordi: paradeta de llibres\ndata: 2027-04-23\nhora: 10:00\nlloc: Pati gran\nresponsable: Núria Soler\nestat: confirmat\nparticipants: famílies, voluntaris","b":"és una festa","label":"yes"}
+{"a":"nom: Sortida al Parc de Céllecs\ndata: 2027-04-16\nhora: 09:00\nlloc: Parc de Céllecs\nresponsable: L. Roca\nestat: confirmat\nparticipants: 3r, 4t","b":"és una festa","label":"no"}
+{"a":"nom: Taller de cuina en família\ndata: 2027-04-29\nhora: 17:00\nlloc: Menjador\nresponsable: Carles Mas\nestat: pendent de permís\nparticipants: famílies","b":"és una festa","label":"no"}
+{"a":"nom: Torneig de futbol sala\ndata: 2027-05-12\nhora: 16:30\nlloc: Pista poliesportiva\nresponsable: Pere Vidal\nestat: planificat\nparticipants: 5è, 6è","b":"és una festa","label":"no"}
+{"a":"nom: Ajuntament de Ponts\ntelefon: 973 46 00 01\naniversari: \nadreca: Plaça de l'Ajuntament 1, Ponts\nrelacio: oficina","b":"és una persona de la família","label":"no"}
+{"a":"nom: Anna Camats\ntelefon: 629 14 02 66\naniversari: 1979-04-19\nadreca: Carrer de la Font 5, Balaguer\nrelacio: cunyada","b":"és una persona de la família","label":"yes"}
+{"a":"nom: Arnau Camats\ntelefon: 622 41 87 30\naniversari: 2007-09-19\nadreca: Camí de la Serra 4, Ponts\nrelacio: fill","b":"és una persona de la família","label":"yes"}
+{"a":"nom: Assumpció Farré\ntelefon: 973 46 07 93\naniversari: 1949-12-09\nadreca: Carrer Major 17, Ponts\nrelacio: veïna","b":"és una persona de la família","label":"no"}
+{"a":"nom: Carme Roca\ntelefon: 639 52 14 08\naniversari: 1969-02-14\nadreca: Carrer de Sant Isidre 8, Ponts\nrelacio: clienta de formatge","b":"és una persona de la família","label":"no"}
+{"a":"nom: Cooperativa Agrícola de Ponts\ntelefon: 973 46 00 60\naniversari: \nadreca: Ctra. de Solsona km 2, Ponts\nrelacio: proveïdor de pinso","b":"és una persona de la família","label":"no"}
+{"a":"nom: Dolors Vidal\ntelefon: 687 20 45 91\naniversari: 1982-07-22\nadreca: Carrer Nou 11, Ponts\nrelacio: clienta d'ous","b":"és una persona de la família","label":"no"}
+{"a":"nom: Dr. Xavier Tarrés\ntelefon: 973 40 61 25\naniversari: 1971-06-30\nadreca: Clínica Veterinària Segre, Av. Catalunya 33, Artesa de Segre\nrelacio: veterinari","b":"és una persona de la família","label":"no"}
+{"a":"nom: Esteve Montané\ntelefon: 696 75 30 12\naniversari: 1961-05-27\nadreca: Camí de l'Estany, Ponts\nrelacio: veí del ramat","b":"és una persona de la família","label":"no"}
+{"a":"nom: Ferreteria Cal Magí\ntelefon: 973 46 04 18\naniversari: \nadreca: Plaça del Mercat 3, Ponts\nrelacio: ferreteria","b":"és una persona de la família","label":"no"}
+{"a":"nom: Joan Pujol\ntelefon: 973 46 00 62\naniversari: 1966-10-11\nadreca: Cooperativa Agrícola, Ctra. de Solsona km 2, Ponts\nrelacio: comercial de la cooperativa","b":"és una persona de la família","label":"no"}
+{"a":"nom: Laia Camats\ntelefon: 655 09 31 72\naniversari: 2011-05-02\nadreca: Camí de la Serra 4, Ponts\nrelacio: filla","b":"és una persona de la família","label":"yes"}
+{"a":"nom: Marc Sala\ntelefon: 973 46 11 70\naniversari: 1980-01-05\nadreca: Restaurant Cal Sala, Plaça Major, Ponts\nrelacio: client restaurant","b":"és una persona de la família","label":"no"}
+{"a":"nom: Montserrat Soldevila\ntelefon: 973 46 02 11\naniversari: 1978-11-03\nadreca: Camí de la Serra 4, Ponts\nrelacio: dona","b":"és una persona de la família","label":"yes"}
+{"a":"nom: Núria Solé\ntelefon: 610 33 76 19\naniversari: 1985-09-08\nadreca: Institut de Ponts\nrelacio: tutora de la Laia","b":"és una persona de la família","label":"no"}
+{"a":"nom: Pere Camats\ntelefon: 973 46 02 11\naniversari: 1975-08-21\nadreca: Camí de la Serra 4, Ponts\nrelacio: jo","b":"és una persona de la família","label":"yes"}
+{"a":"nom: Queviures Cal Pau\ntelefon: 973 46 01 29\naniversari: \nadreca: Carrer Major 2, Ponts\nrelacio: botiga on venem ous","b":"és una persona de la família","label":"no"}
+{"a":"nom: Ramon Bosch\ntelefon: 973 46 15 48\naniversari: 1955-04-28\nadreca: Mas Bosch, camí del Pont Vell, Ponts\nrelacio: veí de les terres","b":"és una persona de la família","label":"no"}
+{"a":"nom: Rosa Camats\ntelefon: 973 31 20 55\naniversari: 1948-03-17\nadreca: Carrer del Pou 2, Cervera\nrelacio: tieta","b":"és una persona de la família","label":"yes"}
+{"a":"nom: Taller Gili\ntelefon: 973 46 05 36\naniversari: \nadreca: Polígon Els Plans, nau 6, Ponts\nrelacio: mecànic del tractor","b":"és una persona de la família","label":"no"}
+{"a":"titol: Entrega memòria anual\ndata: 2027-04-29\nhora: 12:00\ndurada_min: 45\nlloc: Fundació Horta Viva\namb: Mireia Sanchis\nformat: presencial","b":"és una reunió amb un client","label":"yes"}
+{"a":"titol: Feedback del catàleg\ndata: 2027-04-15\nhora: 10:00\ndurada_min: 45\nlloc: \namb: Vicent Roig\nformat: videotrucada","b":"és una reunió amb un client","label":"yes"}
+{"a":"titol: IVA del primer trimestre\ndata: 2027-04-19\nhora: 09:00\ndurada_min: 30\nlloc: Gestoria Gil\namb: Andreu Gil\nformat: presencial","b":"és una reunió amb un client","label":"no"}
+{"a":"titol: Mockups del web\ndata: 2027-04-27\nhora: 11:00\ndurada_min: 75\nlloc: Cowork Ubik\namb: Núria Badenes\nformat: presencial","b":"és una reunió amb un client","label":"yes"}
+{"a":"titol: Proposta de bossa\ndata: 2027-05-11\nhora: 16:00\ndurada_min: 40\nlloc: \namb: Laura Climent\nformat: videotrucada","b":"és una reunió amb un client","label":"yes"}
+{"a":"titol: Revisió de la carta\ndata: 2027-04-20\nhora: 09:30\ndurada_min: 60\nlloc: Forn Climent, Sueca\namb: Laura Climent\nformat: presencial","b":"és una reunió amb un client","label":"yes"}
+{"a":"titol: Senyalètica del cowork\ndata: 2027-05-04\nhora: 10:30\ndurada_min: 60\nlloc: Cowork Ubik\namb: Toni Ferrando\nformat: presencial","b":"és una reunió amb un client","label":"yes"}
+{"a":"titol: Sessió de fotos Verdil\ndata: 2027-04-21\nhora: 08:30\ndurada_min: 300\nlloc: Bodegues Soler, Requena\namb: Jordi Soler, Carla Montesinos\nformat: presencial","b":"és una reunió amb un client","label":"yes"}
+{"a":"nom: Assemblea general\ndata: 2027-04-21\nhora: 19:30\nlloc: Sala d'actes\nresponsable: Jordi (president)\nestat: pendent de data\nparticipants: famílies","b":"és una sortida","label":"no"}
+{"a":"nom: Cinema al pati\ndata: 2027-05-14\nhora: 20:30\nlloc: Pati gran\nresponsable: Marta Puig\nestat: pendent de permís\nparticipants: famílies","b":"és una sortida","label":"no"}
+{"a":"nom: Dia de la bicicleta\ndata: 2027-05-01\nhora: 10:00\nlloc: Passeig Marítim\nresponsable: Pere Vidal\nestat: planificat\nparticipants: famílies","b":"és una sortida","label":"yes"}
+{"a":"nom: Festa de final de curs\ndata: 2027-05-11\nhora: 18:00\nlloc: Pati gran\nresponsable: Núria Soler\nestat: planificat\nparticipants: tota l'escola","b":"és una sortida","label":"no"}
+{"a":"nom: Jornada de portes obertes\ndata: 2027-05-08\nhora: 11:00\nlloc: Escola\nresponsable: direcció\nestat: cancel·lat\nparticipants: ","b":"és una sortida","label":"no"}
+{"a":"nom: Mostra de teatre\ndata: 2027-05-06\nhora: 18:00\nlloc: Gimnàs\nresponsable: L. Roca\nestat: confirmat\nparticipants: Teatre, famílies","b":"és una sortida","label":"no"}
+{"a":"nom: Sant Jordi: paradeta de llibres\ndata: 2027-04-23\nhora: 10:00\nlloc: Pati gran\nresponsable: Núria Soler\nestat: confirmat\nparticipants: famílies, voluntaris","b":"és una sortida","label":"no"}
+{"a":"nom: Sortida al Parc de Céllecs\ndata: 2027-04-16\nhora: 09:00\nlloc: Parc de Céllecs\nresponsable: L. Roca\nestat: confirmat\nparticipants: 3r, 4t","b":"és una sortida","label":"yes"}
+{"a":"nom: Taller de cuina en família\ndata: 2027-04-29\nhora: 17:00\nlloc: Menjador\nresponsable: Carles Mas\nestat: pendent de permís\nparticipants: famílies","b":"és una sortida","label":"no"}
+{"a":"nom: Torneig de futbol sala\ndata: 2027-05-12\nhora: 16:30\nlloc: Pista poliesportiva\nresponsable: Pere Vidal\nestat: planificat\nparticipants: 5è, 6è","b":"és una sortida","label":"no"}
+{"a":"tasca: Bugada de llençols\nqui: Empar\nestat: feta\nper_a_quan: 2027-03-07\nes_repeteix: true","b":"és una tasca pendent, encara no feta","label":"no"}
+{"a":"tasca: Canviar la bombeta del rebedor\nqui: Pau\nestat: feta\nper_a_quan: 2027-03-05\nes_repeteix: false","b":"és una tasca pendent, encara no feta","label":"no"}
+{"a":"tasca: Cita al veterinari per a la Mixeta\nqui: Empar\nestat: feta\nper_a_quan: 2027-04-09\nes_repeteix: false","b":"és una tasca pendent, encara no feta","label":"no"}
+{"a":"tasca: Comprar plantes per al balcó\nqui: Empar\nestat: en marxa\nper_a_quan: 2027-04-18\nes_repeteix: false","b":"és una tasca pendent, encara no feta","label":"yes"}
+{"a":"tasca: Muntar el prestatge d'IKEA\nqui: Pau\nestat: feta\nper_a_quan: 2027-03-30\nes_repeteix: false","b":"és una tasca pendent, encara no feta","label":"no"}
+{"a":"tasca: Netejar la nevera\nqui: Empar\nestat: pendent\nper_a_quan: 2027-04-16\nes_repeteix: true","b":"és una tasca pendent, encara no feta","label":"yes"}
+{"a":"tasca: Pagar el rebut de la comunitat\nqui: Pau\nestat: feta\nper_a_quan: 2027-03-10\nes_repeteix: true","b":"és una tasca pendent, encara no feta","label":"no"}
+{"a":"tasca: Passar la ITV del cotxe\nqui: Pau\nestat: pendent\nper_a_quan: 2027-04-22\nes_repeteix: false","b":"és una tasca pendent, encara no feta","label":"yes"}
+{"a":"tasca: Pintar l'habitació d'invitats\nqui: Pau\nestat: ajornada\nper_a_quan: 2027-05-10\nes_repeteix: false","b":"és una tasca pendent, encara no feta","label":"yes"}
+{"a":"tasca: Portar els vidres al contenidor\nqui: Pau\nestat: pendent\nper_a_quan: 2027-04-15\nes_repeteix: true","b":"és una tasca pendent, encara no feta","label":"yes"}
+{"a":"tasca: Renovar l'abonament de Metrovalencia\nqui: Empar\nestat: pendent\nper_a_quan: 2027-04-25\nes_repeteix: true","b":"és una tasca pendent, encara no feta","label":"yes"}
+{"a":"tasca: Renovar l'assegurança de la llar\nqui: Pau\nestat: en marxa\nper_a_quan: 2027-04-28\nes_repeteix: false","b":"és una tasca pendent, encara no feta","label":"yes"}
+{"a":"tasca: Reunir papers per a la renda\nqui: Empar\nestat: en marxa\nper_a_quan: 2027-05-05\nes_repeteix: false","b":"és una tasca pendent, encara no feta","label":"yes"}
+{"a":"tasca: Revisar la caldera\nqui: Pau\nestat: ajornada\nper_a_quan: 2027-04-30\nes_repeteix: false","b":"és una tasca pendent, encara no feta","label":"yes"}
+{"a":"tasca: Sorra nova per a la Mixeta\nqui: Pau\nestat: feta\nper_a_quan: 2027-04-01\nes_repeteix: false","b":"és una tasca pendent, encara no feta","label":"no"}
+{"a":"tasca: Treure la pols de l'estudi\nqui: Empar\nestat: pendent\nper_a_quan: 2027-04-17\nes_repeteix: true","b":"és una tasca pendent, encara no feta","label":"yes"}
+{"a":"tasca: Triar el regal per a la mare del Pau\nqui: Empar\nestat: pendent\nper_a_quan: 2027-04-24\nes_repeteix: false","b":"és una tasca pendent, encara no feta","label":"yes"}
+{"a":"nom: Blanca\nespecie: cabra\nnaixement: 2020-02-02\ncorral: Corral gran\npes_kg: 55\ngestant: false\nnotes: bona productora de llet, va tenir mastitis","b":"és una vaca","label":"no"}
+{"a":"nom: Boira\nespecie: boc\nnaixement: 2021-04-12\ncorral: Corral del boc\npes_kg: 78\ngestant: false\nnotes: el boc del ramat","b":"és una vaca","label":"no"}
+{"a":"nom: Estrella\nespecie: cabra\nnaixement: 2022-01-29\ncorral: Corral gran\npes_kg: 52\ngestant: false\nnotes: ","b":"és una vaca","label":"no"}
+{"a":"nom: Fosca\nespecie: cabra\nnaixement: 2021-03-14\ncorral: Corral gran\npes_kg: 58\ngestant: true\nnotes: mare de la Ratlla; part esperat a l'abril","b":"és una vaca","label":"no"}
+{"a":"nom: Gall Roig\nespecie: gall\nnaixement: 2024-02-10\ncorral: Galliner\npes_kg: \ngestant: false\nnotes: ","b":"és una vaca","label":"no"}
+{"a":"nom: Gallines ponedores\nespecie: gallina\nnaixement: 2025-09-01\ncorral: Galliner\npes_kg: \ngestant: false\nnotes: 18 gallines, ponen uns 14 ous al dia","b":"és una vaca","label":"no"}
+{"a":"nom: Gallines velles\nespecie: gallina\nnaixement: 2023-05-01\ncorral: Galliner\npes_kg: \ngestant: false\nnotes: 6 gallines que ponen poc","b":"és una vaca","label":"no"}
+{"a":"nom: Lluna\nespecie: cabra\nnaixement: 2023-12-01\ncorral: Corral gran\npes_kg: 51\ngestant: false\nnotes: ","b":"és una vaca","label":"no"}
+{"a":"nom: Moreneta\nespecie: cabra\nnaixement: 2019-04-20\ncorral: Corral gran\npes_kg: 61\ngestant: false\nnotes: coixeja una mica de la pota dreta","b":"és una vaca","label":"no"}
+{"a":"nom: Muntanya\nespecie: cabra\nnaixement: 2018-05-05\ncorral: Corral gran\npes_kg: 64\ngestant: false\nnotes: la més veterana","b":"és una vaca","label":"no"}
+{"a":"nom: Neu\nespecie: cabra\nnaixement: 2024-03-09\ncorral: Corral petit\npes_kg: 44\ngestant: false\nnotes: ","b":"és una vaca","label":"no"}
+{"a":"nom: Núvol\nespecie: cabra\nnaixement: 2022-03-11\ncorral: Corral gran\npes_kg: 50\ngestant: true\nnotes: primer part","b":"és una vaca","label":"no"}
+{"a":"nom: Pinta\nespecie: cabra\nnaixement: 2023-02-18\ncorral: Corral gran\npes_kg: 54\ngestant: false\nnotes: ","b":"és una vaca","label":"no"}
+{"a":"nom: Ratlla\nespecie: cabra\nnaixement: 2025-04-02\ncorral: Corral petit\npes_kg: 31\ngestant: false\nnotes: cria de la Fosca","b":"és una vaca","label":"no"}
+{"a":"nom: Ruc\nespecie: ase\nnaixement: 2012-06-01\ncorral: Prat de les cabres\npes_kg: 190\ngestant: false\nnotes: guarda el ramat","b":"és una vaca","label":"no"}
+{"a":"client: Cal Sala (Marc)\nproducte: formatge curat\nunitats: 4\npreu_unitat: 19\ntotal: 76\ndia: 2027-04-01\ncobrat: true","b":"és una venda feta en una parada","label":"no"}
+{"a":"client: Cal Sala (Marc)\nproducte: ous (dotzena)\nunitats: 10\npreu_unitat: 2.9\ntotal: 29\ndia: 2027-04-12\ncobrat: false","b":"és una venda feta en una parada","label":"no"}
+{"a":"client: Carme Roca\nproducte: formatge tendre\nunitats: 3\npreu_unitat: 14.5\ntotal: 43.5\ndia: 2027-04-09\ncobrat: true","b":"és una venda feta en una parada","label":"no"}
+{"a":"client: Carme Roca\nproducte: formatge tendre\nunitats: 4\npreu_unitat: 14.5\ntotal: 58\ndia: 2027-04-16\ncobrat: false","b":"és una venda feta en una parada","label":"no"}
+{"a":"client: Dolors Vidal\nproducte: ous (dotzena)\nunitats: 3\npreu_unitat: 3.2\ntotal: 9.6\ndia: 2027-04-06\ncobrat: true","b":"és una venda feta en una parada","label":"no"}
+{"a":"client: Núria Solé\nproducte: ous (dotzena)\nunitats: 2\npreu_unitat: 3.2\ntotal: 6.4\ndia: 2027-04-03\ncobrat: true","b":"és una venda feta en una parada","label":"no"}
+{"a":"client: Parada Sant Jordi\nproducte: formatge tendre\nunitats: 12\npreu_unitat: 15\ntotal: 180\ndia: 2027-04-23\ncobrat: false","b":"és una venda feta en una parada","label":"yes"}
+{"a":"client: Parada Sant Jordi\nproducte: ous (dotzena)\nunitats: 10\npreu_unitat: 3.5\ntotal: 35\ndia: 2027-04-23\ncobrat: false","b":"és una venda feta en una parada","label":"yes"}
+{"a":"client: Queviures Cal Pau\nproducte: formatge tendre\nunitats: 5\npreu_unitat: 13\ntotal: 65\ndia: 2027-04-08\ncobrat: false","b":"és una venda feta en una parada","label":"no"}
+{"a":"client: Rosa Camats\nproducte: formatge curat\nunitats: 1\npreu_unitat: 19\ntotal: 19\ndia: 2027-04-13\ncobrat: true","b":"és una venda feta en una parada","label":"no"}
+{"a":"numero: 2027-006\nclient: Torrons Escrivà\na_l_atencio: J. Escrivà\ndescripcio: Estudi previ de packaging\nbase_imposable: 300\ntotal_amb_iva: 363\nemesa: 2027-03-22\nvenciment: 2027-04-21\nestat: pendent","b":"la factura encara no s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-007\nclient: Cowork Ubik S.L.\na_l_atencio: T. Ferrando\ndescripcio: Disseny de targetes\nbase_imposable: 220\ntotal_amb_iva: 266.2\nemesa: 2027-03-10\nvenciment: 2027-04-09\nestat: reclamada","b":"la factura encara no s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-008\nclient: Fundació Horta Viva\na_l_atencio: M. Sanchis\ndescripcio: Cartell de la jornada\nbase_imposable: 380\ntotal_amb_iva: 459.8\nemesa: 2027-03-04\nvenciment: 2027-04-03\nestat: reclamada","b":"la factura encara no s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-009\nclient: Bodegues Soler\na_l_atencio: Jordi Soler\ndescripcio: Etiquetes Verdil, avançament 40%\nbase_imposable: 960\ntotal_amb_iva: 1161.6\nemesa: 2027-03-03\nvenciment: 2027-04-02\nestat: cobrada","b":"la factura encara no s'ha cobrat","label":"no"}
+{"a":"numero: 2027-010\nclient: Badenes Arquitectes S.L.P.\na_l_atencio: Núria Badenes\ndescripcio: Web, primer pagament 30%\nbase_imposable: 1170\ntotal_amb_iva: 1415.7\nemesa: 2027-03-05\nvenciment: 2027-04-04\nestat: cobrada","b":"la factura encara no s'ha cobrat","label":"no"}
+{"a":"numero: 2027-011\nclient: Falla Russafa\na_l_atencio: A. Tormo\ndescripcio: Cartell de falles\nbase_imposable: 600\ntotal_amb_iva: 726\nemesa: 2027-03-08\nvenciment: 2027-03-22\nestat: vençuda","b":"la factura encara no s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-012\nclient: Forn Climent\na_l_atencio: Laura\ndescripcio: Identitat, liquidació\nbase_imposable: 925\ntotal_amb_iva: 1119.25\nemesa: 2027-03-12\nvenciment: 2027-04-11\nestat: cobrada","b":"la factura encara no s'ha cobrat","label":"no"}
+{"a":"numero: 2027-013\nclient: Badenes Arquitectes S.L.P.\na_l_atencio: Núria Badenes\ndescripcio: Tríptic obra Cabanyal\nbase_imposable: 480\ntotal_amb_iva: 580.8\nemesa: 2027-03-15\nvenciment: 2027-04-14\nestat: pendent","b":"la factura encara no s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-014\nclient: Clínica Dental Benlloch\na_l_atencio: Dra. Benlloch\ndescripcio: Logotip\nbase_imposable: 1200\ntotal_amb_iva: 1452\nemesa: 2027-03-26\nvenciment: 2027-04-25\nestat: pendent","b":"la factura encara no s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-015\nclient: Ceràmica Roig S.A.\na_l_atencio: Vicent Roig\ndescripcio: Catàleg, avançament 50%\nbase_imposable: 1100\ntotal_amb_iva: 1331\nemesa: 2027-03-18\nvenciment: 2027-04-17\nestat: pendent","b":"la factura encara no s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-016\nclient: Clara Vidal\na_l_atencio: Clara\ndescripcio: Invitacions de boda\nbase_imposable: 420\ntotal_amb_iva: 508.2\nemesa: 2027-04-02\nvenciment: 2027-04-16\nestat: pendent","b":"la factura encara no s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-017\nclient: Bodegues Soler\na_l_atencio: Jordi Soler\ndescripcio: Fotos de producte, 50%\nbase_imposable: 475\ntotal_amb_iva: 574.75\nemesa: 2027-04-06\nvenciment: 2027-05-06\nestat: pendent","b":"la factura encara no s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-018\nclient: Fundació Horta Viva\na_l_atencio: M. Sanchis\ndescripcio: Memòria anual, avançament\nbase_imposable: 750\ntotal_amb_iva: 907.5\nemesa: 2027-04-08\nvenciment: 2027-05-08\nestat: pendent","b":"la factura encara no s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-019\nclient: Associació Cabanyal Viu\na_l_atencio: Rosa Llorca\ndescripcio: Cartells del festival, 50%\nbase_imposable: 325\ntotal_amb_iva: 393.25\nemesa: 2027-04-12\nvenciment: 2027-04-26\nestat: pendent","b":"la factura encara no s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-020\nclient: Forn Climent\na_l_atencio: Laura\ndescripcio: Carta, 50%\nbase_imposable: 390\ntotal_amb_iva: 471.9\nemesa: 2027-04-09\nvenciment: 2027-05-09\nestat: pendent","b":"la factura encara no s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-021\nclient: Badenes Arquitectes S.L.P.\na_l_atencio: Núria Badenes\ndescripcio: Web, segon pagament 30%\nbase_imposable: 1170\ntotal_amb_iva: 1415.7\nemesa: 2027-04-13\nvenciment: 2027-05-13\nestat: pendent","b":"la factura encara no s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-006\nclient: Torrons Escrivà\na_l_atencio: J. Escrivà\ndescripcio: Estudi previ de packaging\nbase_imposable: 300\ntotal_amb_iva: 363\nemesa: 2027-03-22\nvenciment: 2027-04-21\nestat: pendent","b":"la factura està cobrada","label":"no"}
+{"a":"numero: 2027-007\nclient: Cowork Ubik S.L.\na_l_atencio: T. Ferrando\ndescripcio: Disseny de targetes\nbase_imposable: 220\ntotal_amb_iva: 266.2\nemesa: 2027-03-10\nvenciment: 2027-04-09\nestat: reclamada","b":"la factura està cobrada","label":"no"}
+{"a":"numero: 2027-008\nclient: Fundació Horta Viva\na_l_atencio: M. Sanchis\ndescripcio: Cartell de la jornada\nbase_imposable: 380\ntotal_amb_iva: 459.8\nemesa: 2027-03-04\nvenciment: 2027-04-03\nestat: reclamada","b":"la factura està cobrada","label":"no"}
+{"a":"numero: 2027-009\nclient: Bodegues Soler\na_l_atencio: Jordi Soler\ndescripcio: Etiquetes Verdil, avançament 40%\nbase_imposable: 960\ntotal_amb_iva: 1161.6\nemesa: 2027-03-03\nvenciment: 2027-04-02\nestat: cobrada","b":"la factura està cobrada","label":"yes"}
+{"a":"numero: 2027-010\nclient: Badenes Arquitectes S.L.P.\na_l_atencio: Núria Badenes\ndescripcio: Web, primer pagament 30%\nbase_imposable: 1170\ntotal_amb_iva: 1415.7\nemesa: 2027-03-05\nvenciment: 2027-04-04\nestat: cobrada","b":"la factura està cobrada","label":"yes"}
+{"a":"numero: 2027-011\nclient: Falla Russafa\na_l_atencio: A. Tormo\ndescripcio: Cartell de falles\nbase_imposable: 600\ntotal_amb_iva: 726\nemesa: 2027-03-08\nvenciment: 2027-03-22\nestat: vençuda","b":"la factura està cobrada","label":"no"}
+{"a":"numero: 2027-012\nclient: Forn Climent\na_l_atencio: Laura\ndescripcio: Identitat, liquidació\nbase_imposable: 925\ntotal_amb_iva: 1119.25\nemesa: 2027-03-12\nvenciment: 2027-04-11\nestat: cobrada","b":"la factura està cobrada","label":"yes"}
+{"a":"numero: 2027-013\nclient: Badenes Arquitectes S.L.P.\na_l_atencio: Núria Badenes\ndescripcio: Tríptic obra Cabanyal\nbase_imposable: 480\ntotal_amb_iva: 580.8\nemesa: 2027-03-15\nvenciment: 2027-04-14\nestat: pendent","b":"la factura està cobrada","label":"no"}
+{"a":"numero: 2027-014\nclient: Clínica Dental Benlloch\na_l_atencio: Dra. Benlloch\ndescripcio: Logotip\nbase_imposable: 1200\ntotal_amb_iva: 1452\nemesa: 2027-03-26\nvenciment: 2027-04-25\nestat: pendent","b":"la factura està cobrada","label":"no"}
+{"a":"numero: 2027-015\nclient: Ceràmica Roig S.A.\na_l_atencio: Vicent Roig\ndescripcio: Catàleg, avançament 50%\nbase_imposable: 1100\ntotal_amb_iva: 1331\nemesa: 2027-03-18\nvenciment: 2027-04-17\nestat: pendent","b":"la factura està cobrada","label":"no"}
+{"a":"numero: 2027-016\nclient: Clara Vidal\na_l_atencio: Clara\ndescripcio: Invitacions de boda\nbase_imposable: 420\ntotal_amb_iva: 508.2\nemesa: 2027-04-02\nvenciment: 2027-04-16\nestat: pendent","b":"la factura està cobrada","label":"no"}
+{"a":"numero: 2027-017\nclient: Bodegues Soler\na_l_atencio: Jordi Soler\ndescripcio: Fotos de producte, 50%\nbase_imposable: 475\ntotal_amb_iva: 574.75\nemesa: 2027-04-06\nvenciment: 2027-05-06\nestat: pendent","b":"la factura està cobrada","label":"no"}
+{"a":"numero: 2027-018\nclient: Fundació Horta Viva\na_l_atencio: M. Sanchis\ndescripcio: Memòria anual, avançament\nbase_imposable: 750\ntotal_amb_iva: 907.5\nemesa: 2027-04-08\nvenciment: 2027-05-08\nestat: pendent","b":"la factura està cobrada","label":"no"}
+{"a":"numero: 2027-019\nclient: Associació Cabanyal Viu\na_l_atencio: Rosa Llorca\ndescripcio: Cartells del festival, 50%\nbase_imposable: 325\ntotal_amb_iva: 393.25\nemesa: 2027-04-12\nvenciment: 2027-04-26\nestat: pendent","b":"la factura està cobrada","label":"no"}
+{"a":"numero: 2027-020\nclient: Forn Climent\na_l_atencio: Laura\ndescripcio: Carta, 50%\nbase_imposable: 390\ntotal_amb_iva: 471.9\nemesa: 2027-04-09\nvenciment: 2027-05-09\nestat: pendent","b":"la factura està cobrada","label":"no"}
+{"a":"numero: 2027-021\nclient: Badenes Arquitectes S.L.P.\na_l_atencio: Núria Badenes\ndescripcio: Web, segon pagament 30%\nbase_imposable: 1170\ntotal_amb_iva: 1415.7\nemesa: 2027-04-13\nvenciment: 2027-05-13\nestat: pendent","b":"la factura està cobrada","label":"no"}
+{"a":"nen: Aina Gómez\ncurs: 6è B\nactivitat: Teatre\ndies: dimecres\nhora: 16:30\npreu_mes: 22\nestat: confirmada\ntutor: Rosa Gómez\ndata_alta: 2026-09-15","b":"la inscripció està activa","label":"yes"}
+{"a":"nen: Arnau Soler\ncurs: 1r A\nactivitat: Anglès\ndies: dilluns, dimecres\nhora: 16:30\npreu_mes: 34\nestat: confirmada\ntutor: Núria Soler\ndata_alta: 2026-09-16","b":"la inscripció està activa","label":"yes"}
+{"a":"nen: Biel Mas\ncurs: 5è A\nactivitat: Futbol sala\ndies: dimarts, dijous\nhora: 16:30\npreu_mes: 28.5\nestat: pendent de pagament\ntutor: Carles Mas\ndata_alta: 2027-03-08","b":"la inscripció està activa","label":"yes"}
+{"a":"nen: Clàudia Roca\ncurs: 3r B\nactivitat: Teatre\ndies: dimecres\nhora: 16:30\npreu_mes: 22\nestat: confirmada\ntutor: Laia Roca\ndata_alta: 2026-09-15","b":"la inscripció està activa","label":"yes"}
+{"a":"nen: Dani Ferrer\ncurs: P5\nactivitat: Psicomotricitat\ndies: dilluns\nhora: 16:30\npreu_mes: 18.75\nestat: confirmada\ntutor: Jordi Ferrer\ndata_alta: 2026-09-21","b":"la inscripció està activa","label":"yes"}
+{"a":"nen: Emma Bosch\ncurs: 5è B\nactivitat: Escacs\ndies: dimarts\nhora: 16:30\npreu_mes: 15\nestat: confirmada\ntutor: Cristina Bosch\ndata_alta: 2026-10-05","b":"la inscripció està activa","label":"yes"}
+{"a":"nen: Hugo Martínez\ncurs: 3r A\nactivitat: Anglès\ndies: dilluns, dimecres\nhora: 16:30\npreu_mes: 34\nestat: baixa\ntutor: Sergi Martínez\ndata_alta: 2026-09-16","b":"la inscripció està activa","label":"no"}
+{"a":"nen: Irene Pons\ncurs: 6è A\nactivitat: Futbol sala\ndies: dimarts, dijous\nhora: 16:30\npreu_mes: 28.5\nestat: llista d'espera\ntutor: Teresa Pons\ndata_alta: 2027-04-01","b":"la inscripció està activa","label":"no"}
+{"a":"nen: Júlia Puig\ncurs: 4t A\nactivitat: Teatre\ndies: dimecres\nhora: 16:30\npreu_mes: 22\nestat: confirmada\ntutor: Marta Puig\ndata_alta: 2026-09-15","b":"la inscripció està activa","label":"yes"}
+{"a":"nen: Lia Mas\ncurs: 4t A\nactivitat: Dansa\ndies: divendres\nhora: 16:30\npreu_mes: 20\nestat: baixa\ntutor: Carles Mas\ndata_alta: 2026-09-18","b":"la inscripció està activa","label":"no"}
+{"a":"nen: Marc Sala\ncurs: 2n B\nactivitat: Escacs\ndies: dimarts\nhora: 16:30\npreu_mes: 15\nestat: pendent de pagament\ntutor: Joan Sala\ndata_alta: 2027-02-26","b":"la inscripció està activa","label":"yes"}
+{"a":"nen: Mia Vidal\ncurs: 3r B\nactivitat: Dansa\ndies: divendres\nhora: 16:30\npreu_mes: 20\nestat: confirmada\ntutor: Pere Vidal\ndata_alta: 2026-09-18","b":"la inscripció està activa","label":"yes"}
+{"a":"nen: Nil Camps\ncurs: 1r B\nactivitat: Robòtica\ndies: dijous\nhora: 16:30\npreu_mes: 30\nestat: confirmada\ntutor: Eduard Camps\ndata_alta: 2026-09-20","b":"la inscripció està activa","label":"yes"}
+{"a":"nen: Oriol Batlle\ncurs: 2n A\nactivitat: Robòtica\ndies: dijous\nhora: 16:30\npreu_mes: 30\nestat: llista d'espera\ntutor: Mireia Batlle\ndata_alta: 2027-03-22","b":"la inscripció està activa","label":"no"}
+{"a":"nen: Pau Ferrer\ncurs: 2n B\nactivitat: Futbol sala\ndies: dimarts, dijous\nhora: 16:30\npreu_mes: 28.5\nestat: confirmada\ntutor: Jordi Ferrer\ndata_alta: 2026-09-14","b":"la inscripció està activa","label":"yes"}
+{"a":"nen: Sara El Amrani\ncurs: 4t B\nactivitat: Dansa\ndies: divendres\nhora: 16:30\npreu_mes: 20\nestat: confirmada\ntutor: Samira El Amrani\ndata_alta: 2026-10-02","b":"la inscripció està activa","label":"yes"}
+{"a":"nom: Carta Forn Climent\nclient: Forn Climent\ncontacte: Laura Climent\nestat: en curs\ndata_entrega: 2027-04-20\npressupost: 780\nurgent: false","b":"el projecte està acabat","label":"no"}
+{"a":"nom: Cartell Falles Barri Russafa\nclient: Falla Russafa\ncontacte: Amparo Tormo\nestat: tancat\ndata_entrega: 2027-03-14\npressupost: 600\nurgent: false","b":"el projecte està acabat","label":"yes"}
+{"a":"nom: Cartells Festival Cabanyal\nclient: Associació Cabanyal Viu\ncontacte: Rosa Llorca\nestat: en curs\ndata_entrega: 2027-05-09\npressupost: 650\nurgent: true","b":"el projecte està acabat","label":"no"}
+{"a":"nom: Catàleg Ceràmica Roig\nclient: Ceràmica Roig\ncontacte: Vicent Roig\nestat: esperant feedback\ndata_entrega: 2027-04-16\npressupost: 2200\nurgent: true","b":"el projecte està acabat","label":"no"}
+{"a":"nom: Etiquetes Verdil 2027\nclient: Bodegues Soler\ncontacte: Jordi Soler\nestat: en curs\ndata_entrega: 2027-04-23\npressupost: 2400\nurgent: true","b":"el projecte està acabat","label":"no"}
+{"a":"nom: Fotos de producte Verdil\nclient: Bodegues Soler\ncontacte: Jordi Soler\nestat: en curs\ndata_entrega: 2027-04-30\npressupost: 950\nurgent: false","b":"el projecte està acabat","label":"no"}
+{"a":"nom: Identitat Forn Climent\nclient: Forn Climent\ncontacte: Laura Climent\nestat: entregat\ndata_entrega: 2027-03-12\npressupost: 1850\nurgent: false","b":"el projecte està acabat","label":"yes"}
+{"a":"nom: Invitacions boda Clara i Marc\nclient: particular\ncontacte: Clara Vidal\nestat: entregat\ndata_entrega: 2027-04-02\npressupost: 420\nurgent: false","b":"el projecte està acabat","label":"yes"}
+{"a":"nom: Logotip Clínica Dental Ruzafa\nclient: Clínica Dental Benlloch\ncontacte: Elena Benlloch\nestat: entregat\ndata_entrega: 2027-03-26\npressupost: 1200\nurgent: false","b":"el projecte està acabat","label":"yes"}
+{"a":"nom: Memòria anual Fundació Horta\nclient: Fundació Horta Viva\ncontacte: Mireia Sanchis\nestat: esperant feedback\ndata_entrega: 2027-04-28\npressupost: 1500\nurgent: false","b":"el projecte està acabat","label":"no"}
+{"a":"nom: Packaging Torró Artesà\nclient: Torrons Escrivà\ncontacte: Josep Escrivà\nestat: pressupost enviat\ndata_entrega: 2027-05-20\npressupost: 1700\nurgent: false","b":"el projecte està acabat","label":"no"}
+{"a":"nom: Rediseny bossa Forn Climent\nclient: Forn Climent\ncontacte: Laura Climent\nestat: pressupost enviat\ndata_entrega: 2027-05-14\npressupost: 540\nurgent: false","b":"el projecte està acabat","label":"no"}
+{"a":"nom: Senyalètica Cowork Ubik\nclient: Cowork Ubik\ncontacte: Toni Ferrando\nestat: pressupost enviat\ndata_entrega: 2027-06-04\npressupost: 3100\nurgent: false","b":"el projecte està acabat","label":"no"}
+{"a":"nom: Tríptic Badenes obra Cabanyal\nclient: Badenes Arquitectes\ncontacte: Núria Badenes\nestat: tancat\ndata_entrega: 2027-03-05\npressupost: 480\nurgent: false","b":"el projecte està acabat","label":"yes"}
+{"a":"nom: Web Badenes Arquitectes\nclient: Badenes Arquitectes\ncontacte: Núria Badenes\nestat: en curs\ndata_entrega: 2027-05-07\npressupost: 3900\nurgent: false","b":"el projecte està acabat","label":"no"}
+{"a":"nom: Web Ceràmica Roig fase 2\nclient: Ceràmica Roig\ncontacte: Vicent Roig\nestat: pressupost enviat\ndata_entrega: 2027-06-18\npressupost: 2800\nurgent: false","b":"el projecte està acabat","label":"no"}
+{"a":"paper: Bernat, el pare\ninterpret: Jordi Ferrer\nactes: 1-2\nestat: confirmat\nsap_text: true","b":"és el paper del personatge principal de l'obra","label":"no"}
+{"a":"paper: Cambrera\ninterpret: Montse Prat\nactes: 1-3\nestat: confirmat\nsap_text: true","b":"és el paper del personatge principal de l'obra","label":"no"}
+{"a":"paper: Cèlia\ninterpret: Laia Costa\nactes: 1-2-3\nestat: confirmat\nsap_text: true","b":"és el paper del personatge principal de l'obra","label":"no"}
+{"a":"paper: Doctor Esteve (substitut)\ninterpret: Judit Font\nactes: 2\nestat: provisional\nsap_text: false","b":"és el paper del personatge principal de l'obra","label":"no"}
+{"a":"paper: Doctor Esteve\ninterpret: Quim Ribas\nactes: 2\nestat: renuncia\nsap_text: false","b":"és el paper del personatge principal de l'obra","label":"no"}
+{"a":"paper: Inspector Camps\ninterpret: Teo Vila\nactes: 3\nestat: confirmat\nsap_text: false","b":"és el paper del personatge principal de l'obra","label":"no"}
+{"a":"paper: Mingo, el criat\ninterpret: Pere Soler\nactes: 1-2-3\nestat: confirmat\nsap_text: true","b":"és el paper del personatge principal de l'obra","label":"no"}
+{"a":"paper: Narradora\ninterpret: Rosa Camps\nactes: 1-3\nestat: confirmat\nsap_text: true","b":"és el paper del personatge principal de l'obra","label":"no"}
+{"a":"paper: Notari Vilaseca\ninterpret: Oriol Mas\nactes: 1-2\nestat: confirmat\nsap_text: true","b":"és el paper del personatge principal de l'obra","label":"no"}
+{"a":"paper: Pau, el nòvio\ninterpret: Dani Gil\nactes: 2-3\nestat: provisional\nsap_text: false","b":"és el paper del personatge principal de l'obra","label":"no"}
+{"a":"paper: Remei, la mestressa\ninterpret: Núria Vidal\nactes: 1-2-3\nestat: confirmat\nsap_text: true","b":"és el paper del personatge principal de l'obra","label":"no"}
+{"a":"paper: Rita, la veïna\ninterpret: Anna Roca\nactes: 1-3\nestat: provisional\nsap_text: true","b":"és el paper del personatge principal de l'obra","label":"no"}
+{"a":"paper: Senyor Fabra (veu en off)\ninterpret: Biel Roca\nactes: 1\nestat: a cobrir\nsap_text: false","b":"és el paper del personatge principal de l'obra","label":"no"}
+{"a":"paper: Sra. Dolors\ninterpret: Marta Puig\nactes: 2-3\nestat: confirmat\nsap_text: true","b":"és el paper del personatge principal de l'obra","label":"no"}
+{"a":"paper: Suplent de Remei\ninterpret: Elena Sala\nactes: 1-2-3\nestat: suplent\nsap_text: false","b":"és el paper del personatge principal de l'obra","label":"no"}
+{"a":"nom: Ajuntament de Ponts\ntelefon: 973 46 00 01\naniversari: \nadreca: Plaça de l'Ajuntament 1, Ponts\nrelacio: oficina","b":"és el veterinari","label":"no"}
+{"a":"nom: Anna Camats\ntelefon: 629 14 02 66\naniversari: 1979-04-19\nadreca: Carrer de la Font 5, Balaguer\nrelacio: cunyada","b":"és el veterinari","label":"no"}
+{"a":"nom: Arnau Camats\ntelefon: 622 41 87 30\naniversari: 2007-09-19\nadreca: Camí de la Serra 4, Ponts\nrelacio: fill","b":"és el veterinari","label":"no"}
+{"a":"nom: Assumpció Farré\ntelefon: 973 46 07 93\naniversari: 1949-12-09\nadreca: Carrer Major 17, Ponts\nrelacio: veïna","b":"és el veterinari","label":"no"}
+{"a":"nom: Carme Roca\ntelefon: 639 52 14 08\naniversari: 1969-02-14\nadreca: Carrer de Sant Isidre 8, Ponts\nrelacio: clienta de formatge","b":"és el veterinari","label":"no"}
+{"a":"nom: Cooperativa Agrícola de Ponts\ntelefon: 973 46 00 60\naniversari: \nadreca: Ctra. de Solsona km 2, Ponts\nrelacio: proveïdor de pinso","b":"és el veterinari","label":"no"}
+{"a":"nom: Dolors Vidal\ntelefon: 687 20 45 91\naniversari: 1982-07-22\nadreca: Carrer Nou 11, Ponts\nrelacio: clienta d'ous","b":"és el veterinari","label":"no"}
+{"a":"nom: Dr. Xavier Tarrés\ntelefon: 973 40 61 25\naniversari: 1971-06-30\nadreca: Clínica Veterinària Segre, Av. Catalunya 33, Artesa de Segre\nrelacio: veterinari","b":"és el veterinari","label":"yes"}
+{"a":"nom: Esteve Montané\ntelefon: 696 75 30 12\naniversari: 1961-05-27\nadreca: Camí de l'Estany, Ponts\nrelacio: veí del ramat","b":"és el veterinari","label":"no"}
+{"a":"nom: Ferreteria Cal Magí\ntelefon: 973 46 04 18\naniversari: \nadreca: Plaça del Mercat 3, Ponts\nrelacio: ferreteria","b":"és el veterinari","label":"no"}
+{"a":"nom: Joan Pujol\ntelefon: 973 46 00 62\naniversari: 1966-10-11\nadreca: Cooperativa Agrícola, Ctra. de Solsona km 2, Ponts\nrelacio: comercial de la cooperativa","b":"és el veterinari","label":"no"}
+{"a":"nom: Laia Camats\ntelefon: 655 09 31 72\naniversari: 2011-05-02\nadreca: Camí de la Serra 4, Ponts\nrelacio: filla","b":"és el veterinari","label":"no"}
+{"a":"nom: Marc Sala\ntelefon: 973 46 11 70\naniversari: 1980-01-05\nadreca: Restaurant Cal Sala, Plaça Major, Ponts\nrelacio: client restaurant","b":"és el veterinari","label":"no"}
+{"a":"nom: Montserrat Soldevila\ntelefon: 973 46 02 11\naniversari: 1978-11-03\nadreca: Camí de la Serra 4, Ponts\nrelacio: dona","b":"és el veterinari","label":"no"}
+{"a":"nom: Núria Solé\ntelefon: 610 33 76 19\naniversari: 1985-09-08\nadreca: Institut de Ponts\nrelacio: tutora de la Laia","b":"és el veterinari","label":"no"}
+{"a":"nom: Pere Camats\ntelefon: 973 46 02 11\naniversari: 1975-08-21\nadreca: Camí de la Serra 4, Ponts\nrelacio: jo","b":"és el veterinari","label":"no"}
+{"a":"nom: Queviures Cal Pau\ntelefon: 973 46 01 29\naniversari: \nadreca: Carrer Major 2, Ponts\nrelacio: botiga on venem ous","b":"és el veterinari","label":"no"}
+{"a":"nom: Ramon Bosch\ntelefon: 973 46 15 48\naniversari: 1955-04-28\nadreca: Mas Bosch, camí del Pont Vell, Ponts\nrelacio: veí de les terres","b":"és el veterinari","label":"no"}
+{"a":"nom: Rosa Camats\ntelefon: 973 31 20 55\naniversari: 1948-03-17\nadreca: Carrer del Pou 2, Cervera\nrelacio: tieta","b":"és el veterinari","label":"no"}
+{"a":"nom: Taller Gili\ntelefon: 973 46 05 36\naniversari: \nadreca: Polígon Els Plans, nau 6, Ponts\nrelacio: mecànic del tractor","b":"és el veterinari","label":"no"}
+{"a":"nom: Anna\ncognoms: Roca Bosch\nmòbil: 699 22 47 18\naniversari: 1974-12-12\nadreça: C/ de la Indústria 3, Sabadell\nrelació: cosidora i actriu\ncorreu: anna.roca@elnostreteatre.example","b":"és la persona que dirigeix l'obra","label":"no"}
+{"a":"nom: Biel\ncognoms: Roca Bosch\nmòbil: 607 33 18 25\naniversari: 1996-07-19\nadreça: C/ de la Indústria 3, Sabadell\nrelació: llum i so (germà de l'Anna)\ncorreu: biel.roca@elnostreteatre.example","b":"és la persona que dirigeix l'obra","label":"no"}
+{"a":"nom: Dani\ncognoms: Gil Font\nmòbil: 650 44 93 11\naniversari: 1993-04-22\nadreça: C/ de Calderón de la Barca 6, Barberà\nrelació: actor jove\ncorreu: dani.gil@elnostreteatre.example","b":"és la persona que dirigeix l'obra","label":"no"}
+{"a":"nom: Elena\ncognoms: Sala Roig\nmòbil: 634 60 71 29\naniversari: 1999-03-16\nadreça: C/ de Francesc Macià 90, Sabadell\nrelació: maquillatge i suplent\ncorreu: elena.sala@elnostreteatre.example","b":"és la persona que dirigeix l'obra","label":"no"}
+{"a":"nom: Joan\ncognoms: Marsà Gual\nmòbil: 937 26 11 40\naniversari: 1955-09-10\nadreça: Cal Joan, Pl. de la Mercè 1, Sabadell\nrelació: bar on fem els sopars\ncorreu: info@caljoan.example","b":"és la persona que dirigeix l'obra","label":"no"}
+{"a":"nom: Jordi\ncognoms: Ferrer Vila\nmòbil: 633 71 20 48\naniversari: 1969-11-02\nadreça: Av. de Matadepera 112, Sabadell\nrelació: actor, secretari de l'agrupació\ncorreu: jordi.ferrer@elnostreteatre.example","b":"és la persona que dirigeix l'obra","label":"no"}
+{"a":"nom: Judit\ncognoms: Font Prat\nmòbil: 619 87 05 63\naniversari: 1988-12-01\nadreça: C/ de Mossèn Cinto 18, Sabadell\nrelació: actriu suplent\ncorreu: judit.font@elnostreteatre.example","b":"és la persona que dirigeix l'obra","label":"no"}
+{"a":"nom: Laia\ncognoms: Costa Pons\nmòbil: 688 19 36 70\naniversari: 2001-01-30\nadreça: Carrer de l'Illa 8, Terrassa\nrelació: actriu jove\ncorreu: laia.costa@elnostreteatre.example","b":"és la persona que dirigeix l'obra","label":"no"}
+{"a":"nom: Marta\ncognoms: Puig Serra\nmòbil: 612 34 55 01\naniversari: 1978-06-21\nadreça: C/ de la Concòrdia 14, 3r 2a, Sabadell\nrelació: directora i presidenta\ncorreu: marta.puig@elnostreteatre.example","b":"és la persona que dirigeix l'obra","label":"yes"}
+{"a":"nom: Montse\ncognoms: Prat Solà\nmòbil: 692 15 38 40\naniversari: 1962-05-27\nadreça: C/ de Pau Casals 22, Sabadell\nrelació: actriu\ncorreu: montse.prat@elnostreteatre.example","b":"és la persona que dirigeix l'obra","label":"no"}
+{"a":"nom: Núria\ncognoms: Vidal Casas\nmòbil: 654 08 91 33\naniversari: 1985-03-09\nadreça: C/ de Sant Pau 27, 1r, Sabadell\nrelació: actriu i tresorera\ncorreu: nuria.vidal@elnostreteatre.example","b":"és la persona que dirigeix l'obra","label":"no"}
+{"a":"nom: Oriol\ncognoms: Mas Camps\nmòbil: 611 90 38 52\naniversari: 1982-05-04\nadreça: C/ del Pintor Borrassà 9, Sabadell\nrelació: actor i escenografia\ncorreu: oriol.mas@elnostreteatre.example","b":"és la persona que dirigeix l'obra","label":"no"}
+{"a":"nom: Pere\ncognoms: Soler Mas\nmòbil: 677 40 12 85\naniversari: 1990-09-17\nadreça: C/ de Gracia 55, 4t 1a, Sabadell\nrelació: actor\ncorreu: pere.soler@elnostreteatre.example","b":"és la persona que dirigeix l'obra","label":"no"}
+{"a":"nom: Quim\ncognoms: Ribas Sala\nmòbil: 666 12 70 94\naniversari: 1958-10-08\nadreça: C/ de Sallarès i Pla 61, Sabadell\nrelació: apuntador\ncorreu: quim.ribas@elnostreteatre.example","b":"és la persona que dirigeix l'obra","label":"no"}
+{"a":"nom: Rosa\ncognoms: Camps Ribas\nmòbil: 645 83 29 06\naniversari: 1971-02-14\nadreça: Pl. de Sant Roc 2, Sabadell\nrelació: narradora, programes de mà\ncorreu: rosa.camps@elnostreteatre.example","b":"és la persona que dirigeix l'obra","label":"no"}
+{"a":"nom: Teo\ncognoms: Vila Prat\nmòbil: 622 51 04 77\naniversari: 1966-08-25\nadreça: C/ de Vallhonrat 40, Sabadell\nrelació: actor\ncorreu: teo.vila@elnostreteatre.example","b":"és la persona que dirigeix l'obra","label":"no"}
+{"a":"data: 2027-03-03\nconcepte: Bosses de paper i safates\neuros: 34.5\na_qui: Embalatges Reus\nmitja: efectiu","b":"és un pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-03-06\nconcepte: Pagament comanda tomàquet i carxofa\neuros: 188\na_qui: Pere Vidal\nmitja: efectiu","b":"és un pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-03-10\nconcepte: Pagament taronja i clementina\neuros: 132.5\na_qui: Mohamed Benali\nmitja: efectiu","b":"és un pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-03-12\nconcepte: Tassa mensual de la parada\neuros: 96.8\na_qui: Mercat Municipal\nmitja: targeta","b":"és un pagament del lloguer de la parada","label":"yes"}
+{"a":"data: 2027-03-16\nconcepte: Avellana torrada, 15 kg\neuros: 172.5\na_qui: Joan Gaudí\nmitja: targeta","b":"és un pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-03-20\nconcepte: Benzina de la furgoneta\neuros: 58.3\na_qui: Repsol\nmitja: targeta","b":"és un pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-03-24\nconcepte: Pagament patata nova\neuros: 72\na_qui: Cooperativa Cambrils\nmitja: efectiu","b":"és un pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-03-27\nconcepte: Cartells de preus i retoladors\neuros: 12.9\na_qui: Papereria Marsal\nmitja: efectiu","b":"és un pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-03-31\nconcepte: Espàrrecs verds\neuros: 81.6\na_qui: Pere Vidal\nmitja: efectiu","b":"és un pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-04-03\nconcepte: Neteja de la parada\neuros: 25\na_qui: Laia Sans\nmitja: efectiu","b":"és un pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-04-07\nconcepte: Pagament ceba tendra\neuros: 48\na_qui: Cooperativa Cambrils\nmitja: efectiu","b":"és un pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-04-10\nconcepte: Benzina de la furgoneta\neuros: 61.4\na_qui: Repsol\nmitja: targeta","b":"és un pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-04-10\nconcepte: Maduixa de Palos, 36 kg\neuros: 129.6\na_qui: Pere Vidal\nmitja: targeta","b":"és un pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-04-13\nconcepte: Reparació bàscula\neuros: 45.5\na_qui: Balances Sorribes\nmitja: efectiu","b":"és un pagament del lloguer de la parada","label":"no"}
+{"a":"data: 2027-04-14\nconcepte: Torn extra d'ajuda\neuros: 40\na_qui: Mohamed Benali\nmitja: efectiu","b":"és un pagament del lloguer de la parada","label":"no"}
+{"a":"id: C-101\nproveidor: Mas del Vidal\nproducte: Tomàquet de penjar\nquantitat_kg: 40\npreu_kg: 2.9\nestat: rebuda\ndata_comanda: 2027-03-04\ndata_entrega: 2027-03-06","b":"és una comanda de fruita","label":"no"}
+{"a":"id: C-102\nproveidor: Mas del Vidal\nproducte: Carxofa del Prat\nquantitat_kg: 30\npreu_kg: 2.4\nestat: rebuda\ndata_comanda: 2027-03-04\ndata_entrega: 2027-03-06\nnota: la millor del mes","b":"és una comanda de fruita","label":"no"}
+{"a":"id: C-103\nproveidor: Benali Fruits\nproducte: Taronja de taula\nquantitat_kg: 60\npreu_kg: 0.95\nestat: rebuda\ndata_comanda: 2027-03-08\ndata_entrega: 2027-03-10","b":"és una comanda de fruita","label":"yes"}
+{"a":"id: C-104\nproveidor: Benali Fruits\nproducte: Mandarina clementina\nquantitat_kg: 50\npreu_kg: 1.3\nestat: rebuda\ndata_comanda: 2027-03-08\ndata_entrega: 2027-03-10","b":"és una comanda de fruita","label":"yes"}
+{"a":"id: C-105\nproveidor: Avellanes Gaudí\nproducte: Avellana torrada\nquantitat_kg: 15\npreu_kg: 11.5\nestat: rebuda\ndata_comanda: 2027-03-12\ndata_entrega: 2027-03-16\nnota: caixes de 5 kg","b":"és una comanda de fruita","label":"no"}
+{"a":"id: C-106\nproveidor: Mas del Vidal\nproducte: Enciam romà\nquantitat_kg: 25\npreu_kg: 1.1\nestat: rebuda\ndata_comanda: 2027-03-18\ndata_entrega: 2027-03-20","b":"és una comanda de fruita","label":"no"}
+{"a":"id: C-107\nproveidor: Cooperativa Agrícola de Cambrils\nproducte: Patata nova\nquantitat_kg: 100\npreu_kg: 0.72\nestat: rebuda\ndata_comanda: 2027-03-22\ndata_entrega: 2027-03-24","b":"és una comanda de fruita","label":"no"}
+{"a":"id: C-108\nproveidor: Mas del Vidal\nproducte: Espàrrecs verds\nquantitat_kg: 12\npreu_kg: 6.8\nestat: rebuda\ndata_comanda: 2027-03-29\ndata_entrega: 2027-03-31\nnota: per Setmana Santa","b":"és una comanda de fruita","label":"no"}
+{"a":"id: C-109\nproveidor: Benali Fruits\nproducte: Llimona\nquantitat_kg: 30\npreu_kg: 1.05\nestat: cancel·lada\ndata_comanda: 2027-04-01\ndata_entrega: 2027-04-03\nnota: massa petita, no la volem","b":"és una comanda de fruita","label":"yes"}
+{"a":"id: C-110\nproveidor: Cooperativa Agrícola de Cambrils\nproducte: Ceba tendra\nquantitat_kg: 40\npreu_kg: 1.2\nestat: rebuda\ndata_comanda: 2027-04-05\ndata_entrega: 2027-04-07","b":"és una comanda de fruita","label":"no"}
+{"a":"id: C-111\nproveidor: Mas del Vidal\nproducte: Maduixa de Palos\nquantitat_kg: 36\npreu_kg: 3.6\nestat: rebuda\ndata_comanda: 2027-04-08\ndata_entrega: 2027-04-10","b":"és una comanda de fruita","label":"yes"}
+{"a":"id: C-112\nproveidor: Benali Fruits\nproducte: Albercoc primerenc\nquantitat_kg: 20\npreu_kg: 4.2\nestat: en camí\ndata_comanda: 2027-04-12\ndata_entrega: 2027-04-15","b":"és una comanda de fruita","label":"yes"}
+{"a":"id: C-113\nproveidor: Mas del Vidal\nproducte: Tomàquet de penjar\nquantitat_kg: 45\npreu_kg: 2.7\nestat: en camí\ndata_comanda: 2027-04-12\ndata_entrega: 2027-04-16","b":"és una comanda de fruita","label":"no"}
+{"a":"id: C-114\nproveidor: Avellanes Gaudí\nproducte: Ametlla marcona\nquantitat_kg: 10\npreu_kg: 13.8\nestat: demanada\ndata_comanda: 2027-04-14\ndata_entrega: 2027-04-20","b":"és una comanda de fruita","label":"no"}
+{"a":"id: C-115\nproveidor: Mas del Vidal\nproducte: Cirera (primeres)\nquantitat_kg: 18\npreu_kg: 7.9\nestat: demanada\ndata_comanda: 2027-04-14\ndata_entrega: 2027-05-04\nnota: si la pluja ho deixa","b":"és una comanda de fruita","label":"yes"}
+{"a":"id: C-116\nproveidor: Cooperativa Agrícola de Cambrils\nproducte: Pèsol\nquantitat_kg: 35\npreu_kg: 2.3\nestat: demanada\ndata_comanda: 2027-04-14\ndata_entrega: 2027-04-22","b":"és una comanda de fruita","label":"no"}
+{"a":"producte: Bala de palla\nbotiga: Ramon Bosch\nquantitat: 20\nunitat: bales\npreu_per_unitat: 4.5\npreu_total: 90\ndata_compra: 2027-03-07\ntipus: palla","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Bales de fenc\nbotiga: Ramon Bosch\nquantitat: 30\nunitat: bales\npreu_per_unitat: 5.2\npreu_total: 156\ndata_compra: 2027-04-02\ntipus: palla","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Caixes d'ous (200)\nbotiga: Embalatges Segre\nquantitat: 1\nunitat: paquet\npreu_per_unitat: 32.5\npreu_total: 32.5\ndata_compra: 2027-04-11\ntipus: embalatge","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Filferro de tanca (rotlle 50 m)\nbotiga: Ferreteria Cal Magí\nquantitat: 2\nunitat: rotllos\npreu_per_unitat: 38.9\npreu_total: 77.8\ndata_compra: 2027-03-17\ntipus: material","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Gasoil agrícola\nbotiga: Cooperativa\nquantitat: 120\nunitat: litres\npreu_per_unitat: 1.12\npreu_total: 134.4\ndata_compra: 2027-03-15\ntipus: carburant","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Gra de sitja\nbotiga: Cooperativa\nquantitat: 1500\nunitat: kg\npreu_per_unitat: 0.31\npreu_total: 465\ndata_compra: 2027-05-06\ntipus: pinso","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Grapes i claus\nbotiga: Ferreteria Cal Magí\nquantitat: 1\nunitat: caixes\npreu_per_unitat: 9.75\npreu_total: 9.75\ndata_compra: 2027-03-17\ntipus: material","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Llavors de pèsols\nbotiga: Cal Magí\nquantitat: 3\nunitat: sobres\npreu_per_unitat: 2.1\npreu_total: 6.3\ndata_compra: 2027-03-05\ntipus: llavors","b":"és una compra de llavors","label":"yes"}
+{"a":"producte: Llet en pols per cries\nbotiga: Cooperativa (Pujol)\nquantitat: 3\nunitat: sacs\npreu_per_unitat: 42\npreu_total: 126\ndata_compra: 2027-04-18\ntipus: pinso","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Motlles de formatge\nbotiga: Distribuïdors Segre\nquantitat: 12\nunitat: unitats\npreu_per_unitat: 4.9\npreu_total: 58.8\ndata_compra: 2027-04-01\ntipus: formatge","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Patata de sembra\nbotiga: Cooperativa\nquantitat: 40\nunitat: kg\npreu_per_unitat: 1.35\npreu_total: 54\ndata_compra: 2027-03-20\ntipus: llavors","b":"és una compra de llavors","label":"yes"}
+{"a":"producte: Pinso de cabres (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 10\nunitat: sacs\npreu_per_unitat: 17.8\npreu_total: 178\ndata_compra: 2027-04-08\ntipus: pinso","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Pinso de cabres (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 12\nunitat: sacs\npreu_per_unitat: 17.8\npreu_total: 213.6\ndata_compra: 2027-03-04\ntipus: pinso","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Pinso de gallines (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 8\nunitat: sacs\npreu_per_unitat: 14.2\npreu_total: 113.6\ndata_compra: 2027-03-04\ntipus: pinso","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Pintura per al galliner\nbotiga: Ferreteria Cal Magí\nquantitat: 2\nunitat: litres\npreu_per_unitat: 11.8\npreu_total: 23.6\ndata_compra: 2027-04-14\ntipus: material","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Plançons de tomàquet\nbotiga: Viver Ponts\nquantitat: 48\nunitat: unitats\npreu_per_unitat: 0.65\npreu_total: 31.2\ndata_compra: 2027-03-23\ntipus: llavors","b":"és una compra de llavors","label":"yes"}
+{"a":"producte: Quall per formatge\nbotiga: Farmàcia Serra\nquantitat: 6\nunitat: flascons\npreu_per_unitat: 7.4\npreu_total: 44.4\ndata_compra: 2027-03-26\ntipus: formatge","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Recanvi bomba d'aigua\nbotiga: Taller Gili\nquantitat: 1\nunitat: unitat\npreu_per_unitat: 86.3\npreu_total: 86.3\ndata_compra: 2027-04-10\ntipus: material","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Sal per les cabres\nbotiga: Cooperativa\nquantitat: 4\nunitat: blocs\npreu_per_unitat: 6.9\npreu_total: 27.6\ndata_compra: 2027-04-13\ntipus: pinso","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Tallapeülles\nbotiga: Ferreteria Cal Magí\nquantitat: 1\nunitat: unitat\npreu_per_unitat: 24.9\npreu_total: 24.9\ndata_compra: 2027-05-10\ntipus: material","b":"és una compra de llavors","label":"no"}
+{"a":"producte: Bala de palla\nbotiga: Ramon Bosch\nquantitat: 20\nunitat: bales\npreu_per_unitat: 4.5\npreu_total: 90\ndata_compra: 2027-03-07\ntipus: palla","b":"és una compra de material","label":"no"}
+{"a":"producte: Bales de fenc\nbotiga: Ramon Bosch\nquantitat: 30\nunitat: bales\npreu_per_unitat: 5.2\npreu_total: 156\ndata_compra: 2027-04-02\ntipus: palla","b":"és una compra de material","label":"no"}
+{"a":"producte: Caixes d'ous (200)\nbotiga: Embalatges Segre\nquantitat: 1\nunitat: paquet\npreu_per_unitat: 32.5\npreu_total: 32.5\ndata_compra: 2027-04-11\ntipus: embalatge","b":"és una compra de material","label":"no"}
+{"a":"producte: Filferro de tanca (rotlle 50 m)\nbotiga: Ferreteria Cal Magí\nquantitat: 2\nunitat: rotllos\npreu_per_unitat: 38.9\npreu_total: 77.8\ndata_compra: 2027-03-17\ntipus: material","b":"és una compra de material","label":"yes"}
+{"a":"producte: Gasoil agrícola\nbotiga: Cooperativa\nquantitat: 120\nunitat: litres\npreu_per_unitat: 1.12\npreu_total: 134.4\ndata_compra: 2027-03-15\ntipus: carburant","b":"és una compra de material","label":"no"}
+{"a":"producte: Gra de sitja\nbotiga: Cooperativa\nquantitat: 1500\nunitat: kg\npreu_per_unitat: 0.31\npreu_total: 465\ndata_compra: 2027-05-06\ntipus: pinso","b":"és una compra de material","label":"no"}
+{"a":"producte: Grapes i claus\nbotiga: Ferreteria Cal Magí\nquantitat: 1\nunitat: caixes\npreu_per_unitat: 9.75\npreu_total: 9.75\ndata_compra: 2027-03-17\ntipus: material","b":"és una compra de material","label":"yes"}
+{"a":"producte: Llavors de pèsols\nbotiga: Cal Magí\nquantitat: 3\nunitat: sobres\npreu_per_unitat: 2.1\npreu_total: 6.3\ndata_compra: 2027-03-05\ntipus: llavors","b":"és una compra de material","label":"no"}
+{"a":"producte: Llet en pols per cries\nbotiga: Cooperativa (Pujol)\nquantitat: 3\nunitat: sacs\npreu_per_unitat: 42\npreu_total: 126\ndata_compra: 2027-04-18\ntipus: pinso","b":"és una compra de material","label":"no"}
+{"a":"producte: Motlles de formatge\nbotiga: Distribuïdors Segre\nquantitat: 12\nunitat: unitats\npreu_per_unitat: 4.9\npreu_total: 58.8\ndata_compra: 2027-04-01\ntipus: formatge","b":"és una compra de material","label":"no"}
+{"a":"producte: Patata de sembra\nbotiga: Cooperativa\nquantitat: 40\nunitat: kg\npreu_per_unitat: 1.35\npreu_total: 54\ndata_compra: 2027-03-20\ntipus: llavors","b":"és una compra de material","label":"no"}
+{"a":"producte: Pinso de cabres (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 10\nunitat: sacs\npreu_per_unitat: 17.8\npreu_total: 178\ndata_compra: 2027-04-08\ntipus: pinso","b":"és una compra de material","label":"no"}
+{"a":"producte: Pinso de cabres (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 12\nunitat: sacs\npreu_per_unitat: 17.8\npreu_total: 213.6\ndata_compra: 2027-03-04\ntipus: pinso","b":"és una compra de material","label":"no"}
+{"a":"producte: Pinso de gallines (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 8\nunitat: sacs\npreu_per_unitat: 14.2\npreu_total: 113.6\ndata_compra: 2027-03-04\ntipus: pinso","b":"és una compra de material","label":"no"}
+{"a":"producte: Pintura per al galliner\nbotiga: Ferreteria Cal Magí\nquantitat: 2\nunitat: litres\npreu_per_unitat: 11.8\npreu_total: 23.6\ndata_compra: 2027-04-14\ntipus: material","b":"és una compra de material","label":"yes"}
+{"a":"producte: Plançons de tomàquet\nbotiga: Viver Ponts\nquantitat: 48\nunitat: unitats\npreu_per_unitat: 0.65\npreu_total: 31.2\ndata_compra: 2027-03-23\ntipus: llavors","b":"és una compra de material","label":"no"}
+{"a":"producte: Quall per formatge\nbotiga: Farmàcia Serra\nquantitat: 6\nunitat: flascons\npreu_per_unitat: 7.4\npreu_total: 44.4\ndata_compra: 2027-03-26\ntipus: formatge","b":"és una compra de material","label":"no"}
+{"a":"producte: Recanvi bomba d'aigua\nbotiga: Taller Gili\nquantitat: 1\nunitat: unitat\npreu_per_unitat: 86.3\npreu_total: 86.3\ndata_compra: 2027-04-10\ntipus: material","b":"és una compra de material","label":"yes"}
+{"a":"producte: Sal per les cabres\nbotiga: Cooperativa\nquantitat: 4\nunitat: blocs\npreu_per_unitat: 6.9\npreu_total: 27.6\ndata_compra: 2027-04-13\ntipus: pinso","b":"és una compra de material","label":"no"}
+{"a":"producte: Tallapeülles\nbotiga: Ferreteria Cal Magí\nquantitat: 1\nunitat: unitat\npreu_per_unitat: 24.9\npreu_total: 24.9\ndata_compra: 2027-05-10\ntipus: material","b":"és una compra de material","label":"yes"}
+{"a":"producte: Bala de palla\nbotiga: Ramon Bosch\nquantitat: 20\nunitat: bales\npreu_per_unitat: 4.5\npreu_total: 90\ndata_compra: 2027-03-07\ntipus: palla","b":"és una compra de palla","label":"yes"}
+{"a":"producte: Bales de fenc\nbotiga: Ramon Bosch\nquantitat: 30\nunitat: bales\npreu_per_unitat: 5.2\npreu_total: 156\ndata_compra: 2027-04-02\ntipus: palla","b":"és una compra de palla","label":"yes"}
+{"a":"producte: Caixes d'ous (200)\nbotiga: Embalatges Segre\nquantitat: 1\nunitat: paquet\npreu_per_unitat: 32.5\npreu_total: 32.5\ndata_compra: 2027-04-11\ntipus: embalatge","b":"és una compra de palla","label":"no"}
+{"a":"producte: Filferro de tanca (rotlle 50 m)\nbotiga: Ferreteria Cal Magí\nquantitat: 2\nunitat: rotllos\npreu_per_unitat: 38.9\npreu_total: 77.8\ndata_compra: 2027-03-17\ntipus: material","b":"és una compra de palla","label":"no"}
+{"a":"producte: Gasoil agrícola\nbotiga: Cooperativa\nquantitat: 120\nunitat: litres\npreu_per_unitat: 1.12\npreu_total: 134.4\ndata_compra: 2027-03-15\ntipus: carburant","b":"és una compra de palla","label":"no"}
+{"a":"producte: Gra de sitja\nbotiga: Cooperativa\nquantitat: 1500\nunitat: kg\npreu_per_unitat: 0.31\npreu_total: 465\ndata_compra: 2027-05-06\ntipus: pinso","b":"és una compra de palla","label":"no"}
+{"a":"producte: Grapes i claus\nbotiga: Ferreteria Cal Magí\nquantitat: 1\nunitat: caixes\npreu_per_unitat: 9.75\npreu_total: 9.75\ndata_compra: 2027-03-17\ntipus: material","b":"és una compra de palla","label":"no"}
+{"a":"producte: Llavors de pèsols\nbotiga: Cal Magí\nquantitat: 3\nunitat: sobres\npreu_per_unitat: 2.1\npreu_total: 6.3\ndata_compra: 2027-03-05\ntipus: llavors","b":"és una compra de palla","label":"no"}
+{"a":"producte: Llet en pols per cries\nbotiga: Cooperativa (Pujol)\nquantitat: 3\nunitat: sacs\npreu_per_unitat: 42\npreu_total: 126\ndata_compra: 2027-04-18\ntipus: pinso","b":"és una compra de palla","label":"no"}
+{"a":"producte: Motlles de formatge\nbotiga: Distribuïdors Segre\nquantitat: 12\nunitat: unitats\npreu_per_unitat: 4.9\npreu_total: 58.8\ndata_compra: 2027-04-01\ntipus: formatge","b":"és una compra de palla","label":"no"}
+{"a":"producte: Patata de sembra\nbotiga: Cooperativa\nquantitat: 40\nunitat: kg\npreu_per_unitat: 1.35\npreu_total: 54\ndata_compra: 2027-03-20\ntipus: llavors","b":"és una compra de palla","label":"no"}
+{"a":"producte: Pinso de cabres (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 10\nunitat: sacs\npreu_per_unitat: 17.8\npreu_total: 178\ndata_compra: 2027-04-08\ntipus: pinso","b":"és una compra de palla","label":"no"}
+{"a":"producte: Pinso de cabres (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 12\nunitat: sacs\npreu_per_unitat: 17.8\npreu_total: 213.6\ndata_compra: 2027-03-04\ntipus: pinso","b":"és una compra de palla","label":"no"}
+{"a":"producte: Pinso de gallines (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 8\nunitat: sacs\npreu_per_unitat: 14.2\npreu_total: 113.6\ndata_compra: 2027-03-04\ntipus: pinso","b":"és una compra de palla","label":"no"}
+{"a":"producte: Pintura per al galliner\nbotiga: Ferreteria Cal Magí\nquantitat: 2\nunitat: litres\npreu_per_unitat: 11.8\npreu_total: 23.6\ndata_compra: 2027-04-14\ntipus: material","b":"és una compra de palla","label":"no"}
+{"a":"producte: Plançons de tomàquet\nbotiga: Viver Ponts\nquantitat: 48\nunitat: unitats\npreu_per_unitat: 0.65\npreu_total: 31.2\ndata_compra: 2027-03-23\ntipus: llavors","b":"és una compra de palla","label":"no"}
+{"a":"producte: Quall per formatge\nbotiga: Farmàcia Serra\nquantitat: 6\nunitat: flascons\npreu_per_unitat: 7.4\npreu_total: 44.4\ndata_compra: 2027-03-26\ntipus: formatge","b":"és una compra de palla","label":"no"}
+{"a":"producte: Recanvi bomba d'aigua\nbotiga: Taller Gili\nquantitat: 1\nunitat: unitat\npreu_per_unitat: 86.3\npreu_total: 86.3\ndata_compra: 2027-04-10\ntipus: material","b":"és una compra de palla","label":"no"}
+{"a":"producte: Sal per les cabres\nbotiga: Cooperativa\nquantitat: 4\nunitat: blocs\npreu_per_unitat: 6.9\npreu_total: 27.6\ndata_compra: 2027-04-13\ntipus: pinso","b":"és una compra de palla","label":"no"}
+{"a":"producte: Tallapeülles\nbotiga: Ferreteria Cal Magí\nquantitat: 1\nunitat: unitat\npreu_per_unitat: 24.9\npreu_total: 24.9\ndata_compra: 2027-05-10\ntipus: material","b":"és una compra de palla","label":"no"}
+{"a":"concepte: Aigua i refrescos sortida Parc de Céllecs\nimport: 44.2\nqui: Carles\ndia: 2027-04-08\ncategoria: menjar","b":"és una despesa de menjar o beguda","label":"yes"}
+{"a":"concepte: Assegurança extraescolars trimestre\nimport: 340\nqui: AFA\ndia: 2027-03-10\ncategoria: assegurança","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"concepte: Autocar sortida Parc de Céllecs\nimport: 420\nqui: AFA\ndia: 2027-04-09\ncategoria: transport","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"concepte: Cartolina i retoladors tallers\nimport: 31.8\nqui: Núria S.\ndia: 2027-03-18\ncategoria: material","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"concepte: Fotocòpies circulars\nimport: 24.6\nqui: Marta\ndia: 2027-03-15\ncategoria: oficina","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"concepte: Gelats cloenda carnestoltes\nimport: 52.8\nqui: Pere V.\ndia: 2027-03-05\ncategoria: menjar","b":"és una despesa de menjar o beguda","label":"yes"}
+{"a":"concepte: Impressió cartells festa final de curs\nimport: 39.5\nqui: Marta\ndia: 2027-04-13\ncategoria: oficina","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"concepte: Lloguer megafonia Sant Jordi\nimport: 85.5\nqui: Núria S.\ndia: 2027-04-06\ncategoria: festes","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"concepte: Material robòtica (cables i sensors)\nimport: 67.3\nqui: Ferran Gual\ndia: 2027-03-24\ncategoria: material","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"concepte: Pa i embotits esmorzar solidari\nimport: 96.35\nqui: Jordi\ndia: 2027-03-20\ncategoria: menjar","b":"és una despesa de menjar o beguda","label":"yes"}
+{"a":"concepte: Pintura cara per Carnestoltes\nimport: 18.9\nqui: Laia Roca\ndia: 2027-03-04\ncategoria: festes","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"concepte: Quota Federació d'AMPA\nimport: 60\nqui: AFA\ndia: 2027-03-31\ncategoria: quotes","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"concepte: Reparació de la fotocopiadora\nimport: 120\nqui: AFA\ndia: 2027-03-26\ncategoria: oficina","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"concepte: Roses i llibres Sant Jordi (paradeta)\nimport: 212.4\nqui: Marta\ndia: 2027-04-12\ncategoria: festes","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"data: 2027-04-03\nconcepte: Neteja de la parada\neuros: 25\na_qui: Laia Sans\nmitja: efectiu","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"data: 2027-04-07\nconcepte: Pagament ceba tendra\neuros: 48\na_qui: Cooperativa Cambrils\nmitja: efectiu","b":"és una despesa de menjar o beguda","label":"yes"}
+{"a":"data: 2027-04-10\nconcepte: Benzina de la furgoneta\neuros: 61.4\na_qui: Repsol\nmitja: targeta","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"data: 2027-04-10\nconcepte: Maduixa de Palos, 36 kg\neuros: 129.6\na_qui: Pere Vidal\nmitja: targeta","b":"és una despesa de menjar o beguda","label":"yes"}
+{"a":"data: 2027-04-13\nconcepte: Reparació bàscula\neuros: 45.5\na_qui: Balances Sorribes\nmitja: efectiu","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"data: 2027-04-14\nconcepte: Torn extra d'ajuda\neuros: 40\na_qui: Mohamed Benali\nmitja: efectiu","b":"és una despesa de menjar o beguda","label":"no"}
+{"a":"concepte: Aigua i refrescos sortida Parc de Céllecs\nimport: 44.2\nqui: Carles\ndia: 2027-04-08\ncategoria: menjar","b":"és una despesa d'una festa","label":"no"}
+{"a":"concepte: Assegurança extraescolars trimestre\nimport: 340\nqui: AFA\ndia: 2027-03-10\ncategoria: assegurança","b":"és una despesa d'una festa","label":"no"}
+{"a":"concepte: Autocar sortida Parc de Céllecs\nimport: 420\nqui: AFA\ndia: 2027-04-09\ncategoria: transport","b":"és una despesa d'una festa","label":"no"}
+{"a":"concepte: Cartolina i retoladors tallers\nimport: 31.8\nqui: Núria S.\ndia: 2027-03-18\ncategoria: material","b":"és una despesa d'una festa","label":"no"}
+{"a":"concepte: Fotocòpies circulars\nimport: 24.6\nqui: Marta\ndia: 2027-03-15\ncategoria: oficina","b":"és una despesa d'una festa","label":"no"}
+{"a":"concepte: Gelats cloenda carnestoltes\nimport: 52.8\nqui: Pere V.\ndia: 2027-03-05\ncategoria: menjar","b":"és una despesa d'una festa","label":"yes"}
+{"a":"concepte: Impressió cartells festa final de curs\nimport: 39.5\nqui: Marta\ndia: 2027-04-13\ncategoria: oficina","b":"és una despesa d'una festa","label":"yes"}
+{"a":"concepte: Lloguer megafonia Sant Jordi\nimport: 85.5\nqui: Núria S.\ndia: 2027-04-06\ncategoria: festes","b":"és una despesa d'una festa","label":"yes"}
+{"a":"concepte: Material robòtica (cables i sensors)\nimport: 67.3\nqui: Ferran Gual\ndia: 2027-03-24\ncategoria: material","b":"és una despesa d'una festa","label":"no"}
+{"a":"concepte: Pa i embotits esmorzar solidari\nimport: 96.35\nqui: Jordi\ndia: 2027-03-20\ncategoria: menjar","b":"és una despesa d'una festa","label":"yes"}
+{"a":"concepte: Pintura cara per Carnestoltes\nimport: 18.9\nqui: Laia Roca\ndia: 2027-03-04\ncategoria: festes","b":"és una despesa d'una festa","label":"yes"}
+{"a":"concepte: Quota Federació d'AMPA\nimport: 60\nqui: AFA\ndia: 2027-03-31\ncategoria: quotes","b":"és una despesa d'una festa","label":"no"}
+{"a":"concepte: Reparació de la fotocopiadora\nimport: 120\nqui: AFA\ndia: 2027-03-26\ncategoria: oficina","b":"és una despesa d'una festa","label":"no"}
+{"a":"concepte: Roses i llibres Sant Jordi (paradeta)\nimport: 212.4\nqui: Marta\ndia: 2027-04-12\ncategoria: festes","b":"és una despesa d'una festa","label":"yes"}
+{"a":"nom: Berta Nogués\nmobil: 601 22 33 44\naniversari: 1995-03-18\nadreca: C/ Tetuan 17, Mataró\nrelacio: monitora de dansa\nfills: ","b":"és una família","label":"no"}
+{"a":"nom: Bricoestel\nmobil: 937 98 77 66\naniversari: \nadreca: Pol. Ind. Pla d'en Boet, Mataró\nrelacio: proveïdor\nfills: ","b":"és una família","label":"no"}
+{"a":"nom: Carles Mas Pujol\nmobil: 678 55 44 33\naniversari: 1983-12-15\nadreca: C/ Argentona 21, Mataró\nrelacio: pare voluntari\nfills: Biel, Lia","b":"és una família","label":"yes"}
+{"a":"nom: Direcció de l'escola\nmobil: 937 55 01 02\naniversari: \nadreca: Av. Gatassa s/n, Mataró\nrelacio: escola\nfills: ","b":"és una família","label":"no"}
+{"a":"nom: Eduard Camps\nmobil: 666 12 12 90\naniversari: 1980-04-30\nadreca: Camí Ral 90, Mataró\nrelacio: pare\nfills: Nil","b":"és una família","label":"yes"}
+{"a":"nom: Ferran Gual\nmobil: 622 98 76 54\naniversari: 1988-10-05\nadreca: C/ Sant Benet 40, Mataró\nrelacio: monitor d'escacs i robòtica\nfills: ","b":"és una família","label":"no"}
+{"a":"nom: Floristeria Carme\nmobil: 937 96 14 25\naniversari: \nadreca: C/ Sant Josep 22, Mataró\nrelacio: proveïdora\nfills: ","b":"és una família","label":"no"}
+{"a":"nom: Jordi Ferrer Illa\nmobil: 634 11 22 33\naniversari: 1981-11-03\nadreca: Av. Puig i Cadafalch 52, Mataró\nrelacio: president de l'AFA\nfills: Pau, Dani","b":"és una família","label":"yes"}
+{"a":"nom: Laia Roca Mir\nmobil: 667 23 45 67\naniversari: 1990-02-09\nadreca: Rda. Alfons XII 31, Mataró\nrelacio: monitora de teatre i mare\nfills: Clàudia","b":"és una família","label":"yes"}
+{"a":"nom: Marta Puig Serra\nmobil: 612 34 56 78\naniversari: 1984-06-12\nadreca: C/ Cuba 14, 3r 2a, Mataró\nrelacio: tresorera de l'AFA\nfills: Júlia","b":"és una família","label":"yes"}
+{"a":"nom: Mireia Batlle\nmobil: 633 45 67 89\naniversari: 1985-05-22\nadreca: C/ Prat de la Riba 12, Mataró\nrelacio: mare\nfills: Oriol","b":"és una família","label":"yes"}
+{"a":"nom: Núria Soler Bonet\nmobil: 645 90 12 34\naniversari: 1986-04-27\nadreca: C/ Sant Josep 8, Mataró\nrelacio: vocal de festes\nfills: Arnau","b":"és una família","label":"yes"}
+{"a":"nom: Pere Vidal Torres\nmobil: 656 77 88 99\naniversari: 1979-09-21\nadreca: C/ Pare Fita 3, Mataró\nrelacio: pare i monitor de futbol sala\nfills: Mia","b":"és una família","label":"yes"}
+{"a":"nom: Rosa Gómez\nmobil: 644 31 20 19\naniversari: 1982-01-14\nadreca: C/ Ave Maria 6, Mataró\nrelacio: mare\nfills: Aina","b":"és una família","label":"yes"}
+{"a":"nom: Samira El Amrani\nmobil: 655 66 77 11\naniversari: 1987-08-08\nadreca: C/ Cuba 33, Mataró\nrelacio: mare\nfills: Sara","b":"és una família","label":"yes"}
+{"a":"nom: Sarah Doyle\nmobil: 689 10 20 30\naniversari: 1992-07-30\nadreca: C/ Església 5, Mataró\nrelacio: monitora d'anglès\nfills: ","b":"és una família","label":"no"}
+{"a":"feina: Reparar el tractor al Taller Gili\nlloc: Taller Gili\nqui: Pere\ndata_prevista: 2027-04-10\nfet: false\neines: tractor","b":"és una feina de l'hort","label":"no"}
+{"a":"nom: Carnestoltes\ndata: 2027-03-05\nhora: 15:30\nlloc: Pati gran\nresponsable: la Núria\nestat: fet\nparticipants: alumnat","b":"és una sortida o una festa","label":"yes"}
+{"a":"nom: Esmorzar solidari\ndata: 2027-03-20\nhora: 09:30\nlloc: Pati gran\nresponsable: Jordi Ferrer\nestat: fet\nparticipants: famílies, professorat","b":"és una sortida o una festa","label":"yes"}
+{"a":"nom: Reunió de la junta\ndata: 2027-03-17\nhora: 19:00\nlloc: Sala d'actes\nresponsable: Marta Puig\nestat: fet\nparticipants: junta","b":"és una sortida o una festa","label":"no"}
+{"a":"nom: Xocolatada de Pasqua\ndata: 2027-03-26\nhora: 16:30\nlloc: Menjador\nresponsable: la Núria\nestat: fet\nparticipants: alumnat, famílies","b":"és una sortida o una festa","label":"yes"}
+{"a":"titol: Aniversari de la Laia\ndia: 2027-05-02\nhora: 20:30\nqui: tota la família\nlloc: casa","b":"és una visita del veterinari","label":"no"}
+{"a":"titol: Carme ve a buscar el formatge d'encàrrec\ndia: 2027-04-16\nhora: 17:30\nqui: Montse\nlloc: casa","b":"és una visita del veterinari","label":"no"}
+{"a":"titol: Cita metge de la Montse\ndia: 2027-04-15\nhora: 10:40\nqui: Montse\nlloc: CAP de Ponts","b":"és una visita del veterinari","label":"no"}
+{"a":"titol: Examen de conduir de l'Arnau\ndia: 2027-05-05\nhora: 09:00\nqui: Arnau\nlloc: Lleida","b":"és una visita del veterinari","label":"no"}
+{"a":"titol: Fira de Sant Isidre, Ponts\ndia: 2027-05-09\nhora: 10:00\nqui: tota la família\nlloc: Ponts","b":"és una visita del veterinari","label":"no"}
+{"a":"titol: Pagament de l'assegurança\ndia: 2027-05-10\nhora: \nqui: Pere\nlloc: banc","b":"és una visita del veterinari","label":"no"}
+{"a":"titol: Parts de les cabres: estar atents\ndia: 2027-04-19\nhora: \nqui: Pere i Arnau\nlloc: corral","b":"és una visita del veterinari","label":"no"}
+{"a":"titol: Quedar amb en Ramon per les terres\ndia: 2027-05-12\nhora: 18:00\nqui: Pere\nlloc: Mas Bosch","b":"és una visita del veterinari","label":"no"}
+{"a":"titol: Revisió del veterinari per la Fosca\ndia: 2027-04-26\nhora: 11:15\nqui: Pere\nlloc: corral","b":"és una visita del veterinari","label":"yes"}
+{"a":"titol: Sant Jordi: parada de roses i formatge\ndia: 2027-04-23\nhora: 09:00\nqui: Montse i Laia\nlloc: Plaça Major","b":"és una visita del veterinari","label":"no"}
+{"a":"numero: 2027-006\nclient: Torrons Escrivà\na_l_atencio: J. Escrivà\ndescripcio: Estudi previ de packaging\nbase_imposable: 300\ntotal_amb_iva: 363\nemesa: 2027-03-22\nvenciment: 2027-04-21\nestat: pendent","b":"la factura ja s'ha cobrat","label":"no"}
+{"a":"numero: 2027-007\nclient: Cowork Ubik S.L.\na_l_atencio: T. Ferrando\ndescripcio: Disseny de targetes\nbase_imposable: 220\ntotal_amb_iva: 266.2\nemesa: 2027-03-10\nvenciment: 2027-04-09\nestat: reclamada","b":"la factura ja s'ha cobrat","label":"no"}
+{"a":"numero: 2027-008\nclient: Fundació Horta Viva\na_l_atencio: M. Sanchis\ndescripcio: Cartell de la jornada\nbase_imposable: 380\ntotal_amb_iva: 459.8\nemesa: 2027-03-04\nvenciment: 2027-04-03\nestat: reclamada","b":"la factura ja s'ha cobrat","label":"no"}
+{"a":"numero: 2027-009\nclient: Bodegues Soler\na_l_atencio: Jordi Soler\ndescripcio: Etiquetes Verdil, avançament 40%\nbase_imposable: 960\ntotal_amb_iva: 1161.6\nemesa: 2027-03-03\nvenciment: 2027-04-02\nestat: cobrada","b":"la factura ja s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-010\nclient: Badenes Arquitectes S.L.P.\na_l_atencio: Núria Badenes\ndescripcio: Web, primer pagament 30%\nbase_imposable: 1170\ntotal_amb_iva: 1415.7\nemesa: 2027-03-05\nvenciment: 2027-04-04\nestat: cobrada","b":"la factura ja s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-011\nclient: Falla Russafa\na_l_atencio: A. Tormo\ndescripcio: Cartell de falles\nbase_imposable: 600\ntotal_amb_iva: 726\nemesa: 2027-03-08\nvenciment: 2027-03-22\nestat: vençuda","b":"la factura ja s'ha cobrat","label":"no"}
+{"a":"numero: 2027-012\nclient: Forn Climent\na_l_atencio: Laura\ndescripcio: Identitat, liquidació\nbase_imposable: 925\ntotal_amb_iva: 1119.25\nemesa: 2027-03-12\nvenciment: 2027-04-11\nestat: cobrada","b":"la factura ja s'ha cobrat","label":"yes"}
+{"a":"numero: 2027-013\nclient: Badenes Arquitectes S.L.P.\na_l_atencio: Núria Badenes\ndescripcio: Tríptic obra Cabanyal\nbase_imposable: 480\ntotal_amb_iva: 580.8\nemesa: 2027-03-15\nvenciment: 2027-04-14\nestat: pendent","b":"la factura ja s'ha cobrat","label":"no"}
+{"a":"numero: 2027-014\nclient: Clínica Dental Benlloch\na_l_atencio: Dra. Benlloch\ndescripcio: Logotip\nbase_imposable: 1200\ntotal_amb_iva: 1452\nemesa: 2027-03-26\nvenciment: 2027-04-25\nestat: pendent","b":"la factura ja s'ha cobrat","label":"no"}
+{"a":"numero: 2027-015\nclient: Ceràmica Roig S.A.\na_l_atencio: Vicent Roig\ndescripcio: Catàleg, avançament 50%\nbase_imposable: 1100\ntotal_amb_iva: 1331\nemesa: 2027-03-18\nvenciment: 2027-04-17\nestat: pendent","b":"la factura ja s'ha cobrat","label":"no"}
+{"a":"numero: 2027-016\nclient: Clara Vidal\na_l_atencio: Clara\ndescripcio: Invitacions de boda\nbase_imposable: 420\ntotal_amb_iva: 508.2\nemesa: 2027-04-02\nvenciment: 2027-04-16\nestat: pendent","b":"la factura ja s'ha cobrat","label":"no"}
+{"a":"numero: 2027-017\nclient: Bodegues Soler\na_l_atencio: Jordi Soler\ndescripcio: Fotos de producte, 50%\nbase_imposable: 475\ntotal_amb_iva: 574.75\nemesa: 2027-04-06\nvenciment: 2027-05-06\nestat: pendent","b":"la factura ja s'ha cobrat","label":"no"}
+{"a":"numero: 2027-018\nclient: Fundació Horta Viva\na_l_atencio: M. Sanchis\ndescripcio: Memòria anual, avançament\nbase_imposable: 750\ntotal_amb_iva: 907.5\nemesa: 2027-04-08\nvenciment: 2027-05-08\nestat: pendent","b":"la factura ja s'ha cobrat","label":"no"}
+{"a":"numero: 2027-019\nclient: Associació Cabanyal Viu\na_l_atencio: Rosa Llorca\ndescripcio: Cartells del festival, 50%\nbase_imposable: 325\ntotal_amb_iva: 393.25\nemesa: 2027-04-12\nvenciment: 2027-04-26\nestat: pendent","b":"la factura ja s'ha cobrat","label":"no"}
+{"a":"numero: 2027-020\nclient: Forn Climent\na_l_atencio: Laura\ndescripcio: Carta, 50%\nbase_imposable: 390\ntotal_amb_iva: 471.9\nemesa: 2027-04-09\nvenciment: 2027-05-09\nestat: pendent","b":"la factura ja s'ha cobrat","label":"no"}
+{"a":"numero: 2027-021\nclient: Badenes Arquitectes S.L.P.\na_l_atencio: Núria Badenes\ndescripcio: Web, segon pagament 30%\nbase_imposable: 1170\ntotal_amb_iva: 1415.7\nemesa: 2027-04-13\nvenciment: 2027-05-13\nestat: pendent","b":"la factura ja s'ha cobrat","label":"no"}
+{"a":"tasca: Bugada de llençols\nqui: Empar\nestat: feta\nper_a_quan: 2027-03-07\nes_repeteix: true","b":"la tasca encara està pendent de fer","label":"no"}
+{"a":"tasca: Canviar la bombeta del rebedor\nqui: Pau\nestat: feta\nper_a_quan: 2027-03-05\nes_repeteix: false","b":"la tasca encara està pendent de fer","label":"no"}
+{"a":"tasca: Cita al veterinari per a la Mixeta\nqui: Empar\nestat: feta\nper_a_quan: 2027-04-09\nes_repeteix: false","b":"la tasca encara està pendent de fer","label":"no"}
+{"a":"tasca: Comprar plantes per al balcó\nqui: Empar\nestat: en marxa\nper_a_quan: 2027-04-18\nes_repeteix: false","b":"la tasca encara està pendent de fer","label":"yes"}
+{"a":"tasca: Muntar el prestatge d'IKEA\nqui: Pau\nestat: feta\nper_a_quan: 2027-03-30\nes_repeteix: false","b":"la tasca encara està pendent de fer","label":"no"}
+{"a":"tasca: Netejar la nevera\nqui: Empar\nestat: pendent\nper_a_quan: 2027-04-16\nes_repeteix: true","b":"la tasca encara està pendent de fer","label":"yes"}
+{"a":"tasca: Pagar el rebut de la comunitat\nqui: Pau\nestat: feta\nper_a_quan: 2027-03-10\nes_repeteix: true","b":"la tasca encara està pendent de fer","label":"no"}
+{"a":"tasca: Passar la ITV del cotxe\nqui: Pau\nestat: pendent\nper_a_quan: 2027-04-22\nes_repeteix: false","b":"la tasca encara està pendent de fer","label":"yes"}
+{"a":"tasca: Pintar l'habitació d'invitats\nqui: Pau\nestat: ajornada\nper_a_quan: 2027-05-10\nes_repeteix: false","b":"la tasca encara està pendent de fer","label":"yes"}
+{"a":"tasca: Portar els vidres al contenidor\nqui: Pau\nestat: pendent\nper_a_quan: 2027-04-15\nes_repeteix: true","b":"la tasca encara està pendent de fer","label":"yes"}
+{"a":"tasca: Renovar l'abonament de Metrovalencia\nqui: Empar\nestat: pendent\nper_a_quan: 2027-04-25\nes_repeteix: true","b":"la tasca encara està pendent de fer","label":"yes"}
+{"a":"tasca: Renovar l'assegurança de la llar\nqui: Pau\nestat: en marxa\nper_a_quan: 2027-04-28\nes_repeteix: false","b":"la tasca encara està pendent de fer","label":"yes"}
+{"a":"tasca: Reunir papers per a la renda\nqui: Empar\nestat: en marxa\nper_a_quan: 2027-05-05\nes_repeteix: false","b":"la tasca encara està pendent de fer","label":"yes"}
+{"a":"tasca: Revisar la caldera\nqui: Pau\nestat: ajornada\nper_a_quan: 2027-04-30\nes_repeteix: false","b":"la tasca encara està pendent de fer","label":"yes"}
+{"a":"tasca: Sorra nova per a la Mixeta\nqui: Pau\nestat: feta\nper_a_quan: 2027-04-01\nes_repeteix: false","b":"la tasca encara està pendent de fer","label":"no"}
+{"a":"tasca: Treure la pols de l'estudi\nqui: Empar\nestat: pendent\nper_a_quan: 2027-04-17\nes_repeteix: true","b":"la tasca encara està pendent de fer","label":"yes"}
+{"a":"tasca: Triar el regal per a la mare del Pau\nqui: Empar\nestat: pendent\nper_a_quan: 2027-04-24\nes_repeteix: false","b":"la tasca encara està pendent de fer","label":"yes"}
+{"a":"nom: Assemblea general\ndata: 2027-04-21\nhora: 19:30\nlloc: Sala d'actes\nresponsable: Jordi (president)\nestat: pendent de data\nparticipants: famílies","b":"no està cancel·lada","label":"yes"}
+{"a":"nom: Cinema al pati\ndata: 2027-05-14\nhora: 20:30\nlloc: Pati gran\nresponsable: Marta Puig\nestat: pendent de permís\nparticipants: famílies","b":"no està cancel·lada","label":"yes"}
+{"a":"nom: Dia de la bicicleta\ndata: 2027-05-01\nhora: 10:00\nlloc: Passeig Marítim\nresponsable: Pere Vidal\nestat: planificat\nparticipants: famílies","b":"no està cancel·lada","label":"yes"}
+{"a":"nom: Festa de final de curs\ndata: 2027-05-11\nhora: 18:00\nlloc: Pati gran\nresponsable: Núria Soler\nestat: planificat\nparticipants: tota l'escola","b":"no està cancel·lada","label":"yes"}
+{"a":"nom: Jornada de portes obertes\ndata: 2027-05-08\nhora: 11:00\nlloc: Escola\nresponsable: direcció\nestat: cancel·lat\nparticipants: ","b":"no està cancel·lada","label":"no"}
+{"a":"nom: Mostra de teatre\ndata: 2027-05-06\nhora: 18:00\nlloc: Gimnàs\nresponsable: L. Roca\nestat: confirmat\nparticipants: Teatre, famílies","b":"no està cancel·lada","label":"yes"}
+{"a":"nom: Sant Jordi: paradeta de llibres\ndata: 2027-04-23\nhora: 10:00\nlloc: Pati gran\nresponsable: Núria Soler\nestat: confirmat\nparticipants: famílies, voluntaris","b":"no està cancel·lada","label":"yes"}
+{"a":"nom: Sortida al Parc de Céllecs\ndata: 2027-04-16\nhora: 09:00\nlloc: Parc de Céllecs\nresponsable: L. Roca\nestat: confirmat\nparticipants: 3r, 4t","b":"no està cancel·lada","label":"yes"}
+{"a":"nom: Taller de cuina en família\ndata: 2027-04-29\nhora: 17:00\nlloc: Menjador\nresponsable: Carles Mas\nestat: pendent de permís\nparticipants: famílies","b":"no està cancel·lada","label":"yes"}
+{"a":"nom: Torneig de futbol sala\ndata: 2027-05-12\nhora: 16:30\nlloc: Pista poliesportiva\nresponsable: Pere Vidal\nestat: planificat\nparticipants: 5è, 6è","b":"no està cancel·lada","label":"yes"}
+{"a":"nom: Carnestoltes\ndata: 2027-03-05\nhora: 15:30\nlloc: Pati gran\nresponsable: la Núria\nestat: fet\nparticipants: alumnat","b":"s'ha fet i no s'ha cancel·lat","label":"yes"}
+{"a":"nom: Esmorzar solidari\ndata: 2027-03-20\nhora: 09:30\nlloc: Pati gran\nresponsable: Jordi Ferrer\nestat: fet\nparticipants: famílies, professorat","b":"s'ha fet i no s'ha cancel·lat","label":"yes"}
+{"a":"nom: Reunió de la junta\ndata: 2027-03-17\nhora: 19:00\nlloc: Sala d'actes\nresponsable: Marta Puig\nestat: fet\nparticipants: junta","b":"s'ha fet i no s'ha cancel·lat","label":"yes"}
+{"a":"nom: Xocolatada de Pasqua\ndata: 2027-03-26\nhora: 16:30\nlloc: Menjador\nresponsable: la Núria\nestat: fet\nparticipants: alumnat, famílies","b":"s'ha fet i no s'ha cancel·lat","label":"yes"}
+{"a":"data: 2027-04-03\nconcepte: Neteja de la parada\neuros: 25\na_qui: Laia Sans\nmitja: efectiu","b":"és el pagament de menjar, fruita o verdura","label":"no"}
+{"a":"data: 2027-04-07\nconcepte: Pagament ceba tendra\neuros: 48\na_qui: Cooperativa Cambrils\nmitja: efectiu","b":"és el pagament de menjar, fruita o verdura","label":"yes"}
+{"a":"data: 2027-04-10\nconcepte: Benzina de la furgoneta\neuros: 61.4\na_qui: Repsol\nmitja: targeta","b":"és el pagament de menjar, fruita o verdura","label":"no"}
+{"a":"data: 2027-04-10\nconcepte: Maduixa de Palos, 36 kg\neuros: 129.6\na_qui: Pere Vidal\nmitja: targeta","b":"és el pagament de menjar, fruita o verdura","label":"yes"}
+{"a":"data: 2027-04-13\nconcepte: Reparació bàscula\neuros: 45.5\na_qui: Balances Sorribes\nmitja: efectiu","b":"és el pagament de menjar, fruita o verdura","label":"no"}
+{"a":"data: 2027-04-14\nconcepte: Torn extra d'ajuda\neuros: 40\na_qui: Mohamed Benali\nmitja: efectiu","b":"és el pagament de menjar, fruita o verdura","label":"no"}
+{"a":"que: Aigua Emivasa\npreu: 31.8\nqui_ha_pagat: Pau\nquan: 2027-03-05\ncategoria: rebuts","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Aixeta de la cuina (Lluís Puig)\npreu: 85\nqui_ha_pagat: Pau\nquan: 2027-03-17\ncategoria: manteniment","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Bombona de butà\npreu: 22.5\nqui_ha_pagat: Pau\nquan: 2027-04-14\ncategoria: casa","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Compra Consum\npreu: 64.72\nqui_ha_pagat: Pau\nquan: 2027-03-14\ncategoria: menjar","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Compra Mercadona\npreu: 78.34\nqui_ha_pagat: Pau\nquan: 2027-04-11\ncategoria: menjar","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Compra Mercadona\npreu: 87.15\nqui_ha_pagat: Empar\nquan: 2027-03-03\ncategoria: menjar","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Compra Mercadona\npreu: 91.08\nqui_ha_pagat: Empar\nquan: 2027-03-23\ncategoria: menjar","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Farmàcia\npreu: 12.85\nqui_ha_pagat: Empar\nquan: 2027-04-13\ncategoria: salut","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Fruita i verdura al Mercat de Russafa\npreu: 22.4\nqui_ha_pagat: Pau\nquan: 2027-03-08\ncategoria: menjar","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Internet Movistar\npreu: 49.9\nqui_ha_pagat: Empar\nquan: 2027-03-11\ncategoria: rebuts","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Lloguer d'abril\npreu: 920\nqui_ha_pagat: Pau\nquan: 2027-03-31\ncategoria: lloguer","b":"és el pagament mensual del lloguer del pis","label":"yes"}
+{"a":"que: Llum Iberdrola\npreu: 61.27\nqui_ha_pagat: Pau\nquan: 2027-04-04\ncategoria: rebuts","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Prestatge d'IKEA\npreu: 39.99\nqui_ha_pagat: Pau\nquan: 2027-03-27\ncategoria: casa","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Regal d'aniversari de la Carla\npreu: 35\nqui_ha_pagat: Empar\nquan: 2027-04-02\ncategoria: regals","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Sopar al Kiyoshi\npreu: 54.3\nqui_ha_pagat: Empar\nquan: 2027-03-20\ncategoria: oci","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Sorra per a la Mixeta\npreu: 14.95\nqui_ha_pagat: Pau\nquan: 2027-04-01\ncategoria: mascota","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Vacunes de la Mixeta\npreu: 46\nqui_ha_pagat: Empar\nquan: 2027-04-09\ncategoria: mascota","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"que: Verdura al Mercat de Russafa\npreu: 28.6\nqui_ha_pagat: Empar\nquan: 2027-04-06\ncategoria: menjar","b":"és el pagament mensual del lloguer del pis","label":"no"}
+{"a":"paper: Bernat, el pare\ninterpret: Jordi Ferrer\nactes: 1-2\nestat: confirmat\nsap_text: true","b":"és el paper del personatge més important de l'obra","label":"no"}
+{"a":"paper: Cambrera\ninterpret: Montse Prat\nactes: 1-3\nestat: confirmat\nsap_text: true","b":"és el paper del personatge més important de l'obra","label":"no"}
+{"a":"paper: Cèlia\ninterpret: Laia Costa\nactes: 1-2-3\nestat: confirmat\nsap_text: true","b":"és el paper del personatge més important de l'obra","label":"no"}
+{"a":"paper: Doctor Esteve (substitut)\ninterpret: Judit Font\nactes: 2\nestat: provisional\nsap_text: false","b":"és el paper del personatge més important de l'obra","label":"no"}
+{"a":"paper: Inspector Camps\ninterpret: Teo Vila\nactes: 3\nestat: confirmat\nsap_text: false","b":"és el paper del personatge més important de l'obra","label":"no"}
+{"a":"paper: Mingo, el criat\ninterpret: Pere Soler\nactes: 1-2-3\nestat: confirmat\nsap_text: true","b":"és el paper del personatge més important de l'obra","label":"no"}
+{"a":"paper: Narradora\ninterpret: Rosa Camps\nactes: 1-3\nestat: confirmat\nsap_text: true","b":"és el paper del personatge més important de l'obra","label":"no"}
+{"a":"paper: Notari Vilaseca\ninterpret: Oriol Mas\nactes: 1-2\nestat: confirmat\nsap_text: true","b":"és el paper del personatge més important de l'obra","label":"no"}
+{"a":"paper: Pau, el nòvio\ninterpret: Dani Gil\nactes: 2-3\nestat: provisional\nsap_text: false","b":"és el paper del personatge més important de l'obra","label":"no"}
+{"a":"paper: Remei, la mestressa\ninterpret: Núria Vidal\nactes: 1-2-3\nestat: confirmat\nsap_text: true","b":"és el paper del personatge més important de l'obra","label":"no"}
+{"a":"paper: Rita, la veïna\ninterpret: Anna Roca\nactes: 1-3\nestat: provisional\nsap_text: true","b":"és el paper del personatge més important de l'obra","label":"no"}
+{"a":"paper: Sra. Dolors\ninterpret: Marta Puig\nactes: 2-3\nestat: confirmat\nsap_text: true","b":"és el paper del personatge més important de l'obra","label":"no"}
+{"a":"nom: Amparo Tormo\nmobil: 96 337 25 61\naniversari: 1962-03-17\nadreca: Carrer de Ruzafa 41, 46004 València\nrelacio: falla\netiquetes: falles, veïnat","b":"és un client o una clienta","label":"no"}
+{"a":"nom: Andreu Gil\nmobil: 963 52 71 18\naniversari: 1969-11-20\nadreca: Carrer de Cuba 31, 46006 València\nrelacio: gestor\netiquetes: impostos, gestoria","b":"és un client o una clienta","label":"no"}
+{"a":"nom: Carla Montesinos\nmobil: 699 15 63 02\naniversari: 1988-04-19\nadreca: Carrer del Doctor Sumsi 9, 46005 València\nrelacio: fotògrafa i amiga\netiquetes: fotografia, amics","b":"és un client o una clienta","label":"no"}
+{"a":"nom: Clara Vidal\nmobil: 603 71 28 09\naniversari: 1992-07-23\nadreca: Carrer d'Alboraia 12, 46010 València\nrelacio: clienta particular\netiquetes: boda","b":"és un client o una clienta","label":"yes"}
+{"a":"nom: Elena Benlloch\nmobil: 961 12 80 77\naniversari: 1978-09-30\nadreca: Gran Via Ramon i Cajal 20, 46007 València\nrelacio: clienta\netiquetes: salut, client","b":"és un client o una clienta","label":"yes"}
+{"a":"nom: Inés Gómez\nmobil: \naniversari: 1994-12-02\nadreca: Carrer de Literat Azorín 18, 3a, 46006 València\nrelacio: veïna\netiquetes: veïnat","b":"és un client o una clienta","label":"no"}
+{"a":"nom: Jordi Soler\nmobil: 655 21 07 93\naniversari: 1975-09-02\nadreca: Camí de la Vega 5, Requena\nrelacio: client\netiquetes: vi, client","b":"és un client o una clienta","label":"yes"}
+{"a":"nom: Josep Escrivà\nmobil: 96 291 40 05\naniversari: 1966-12-12\nadreca: Carrer Major 3, Xixona\nrelacio: possible client\netiquetes: torró","b":"és un client o una clienta","label":"no"}
+{"a":"nom: Laura Climent\nmobil: 612 40 18 25\naniversari: 1981-06-14\nadreca: Carrer de Sueca 22, 46006 València\nrelacio: clienta\netiquetes: forn, client fix","b":"és un client o una clienta","label":"yes"}
+{"a":"nom: Lluís Puig\nmobil: 666 90 31 28\naniversari: 1971-01-08\nadreca: Carrer de Cuba 12, 46006 València\nrelacio: fontaner\netiquetes: manteniment","b":"és un client o una clienta","label":"no"}
+{"a":"nom: Mireia Sanchis\nmobil: 647 30 91 58\naniversari: 1990-10-05\nadreca: Carrer de Guillem de Castro 70, 46008 València\nrelacio: clienta\netiquetes: fundació","b":"és un client o una clienta","label":"yes"}
+{"a":"nom: Núria Badenes\nmobil: 634 88 12 40\naniversari: 1984-01-29\nadreca: Carrer de Colom 14, 46004 València\nrelacio: clienta\netiquetes: arquitectura, client","b":"és un client o una clienta","label":"yes"}
+{"a":"nom: Pau Ferrer\nmobil: 622 77 30 14\naniversari: 1986-08-07\nadreca: Carrer de Literat Azorín 18, 46006 València\nrelacio: parella\netiquetes: casa","b":"és un client o una clienta","label":"no"}
+{"a":"nom: Pilar Ferrer\nmobil: 650 44 12 96\naniversari: 1958-04-24\nadreca: Carrer Major 17, Burjassot\nrelacio: sogra\netiquetes: família","b":"és un client o una clienta","label":"no"}
+{"a":"nom: Rosa Llorca\nmobil: 686 19 53 70\naniversari: 1979-03-31\nadreca: Carrer de la Reina 88, 46011 València\nrelacio: clienta\netiquetes: associació, cabanyal","b":"és un client o una clienta","label":"yes"}
+{"a":"nom: Toni Ferrando\nmobil: 671 02 44 86\naniversari: 1983-05-26\nadreca: Carrer de Cádiz 45, 46006 València\nrelacio: cowork\netiquetes: espai de treball","b":"és un client o una clienta","label":"no"}
+{"a":"nom: Vicent Roig\nmobil: 961 54 22 36\naniversari: 1972-02-11\nadreca: Polígon Industrial Els Pous, Manises\nrelacio: client\netiquetes: ceràmica, client","b":"és un client o una clienta","label":"yes"}
+{"a":"nom: Gallines ponedores\nespecie: gallina\nnaixement: 2025-09-01\ncorral: Galliner\npes_kg: \ngestant: false\nnotes: 18 gallines, ponen uns 14 ous al dia","b":"és un grup d'animals amb el nombre d'animals escrit a les notes","label":"yes"}
+{"a":"nom: Gallines velles\nespecie: gallina\nnaixement: 2023-05-01\ncorral: Galliner\npes_kg: \ngestant: false\nnotes: 6 gallines que ponen poc","b":"és un grup d'animals amb el nombre d'animals escrit a les notes","label":"yes"}
+{"a":"producte: Bala de palla\nbotiga: Ramon Bosch\nquantitat: 20\nunitat: bales\npreu_per_unitat: 4.5\npreu_total: 90\ndata_compra: 2027-03-07\ntipus: palla","b":"és una compra de pinso o de menjar per als animals","label":"no"}
+{"a":"producte: Bales de fenc\nbotiga: Ramon Bosch\nquantitat: 30\nunitat: bales\npreu_per_unitat: 5.2\npreu_total: 156\ndata_compra: 2027-04-02\ntipus: palla","b":"és una compra de pinso o de menjar per als animals","label":"yes"}
+{"a":"producte: Caixes d'ous (200)\nbotiga: Embalatges Segre\nquantitat: 1\nunitat: paquet\npreu_per_unitat: 32.5\npreu_total: 32.5\ndata_compra: 2027-04-11\ntipus: embalatge","b":"és una compra de pinso o de menjar per als animals","label":"no"}
+{"a":"producte: Filferro de tanca (rotlle 50 m)\nbotiga: Ferreteria Cal Magí\nquantitat: 2\nunitat: rotllos\npreu_per_unitat: 38.9\npreu_total: 77.8\ndata_compra: 2027-03-17\ntipus: material","b":"és una compra de pinso o de menjar per als animals","label":"no"}
+{"a":"producte: Gasoil agrícola\nbotiga: Cooperativa\nquantitat: 120\nunitat: litres\npreu_per_unitat: 1.12\npreu_total: 134.4\ndata_compra: 2027-03-15\ntipus: carburant","b":"és una compra de pinso o de menjar per als animals","label":"no"}
+{"a":"producte: Gra de sitja\nbotiga: Cooperativa\nquantitat: 1500\nunitat: kg\npreu_per_unitat: 0.31\npreu_total: 465\ndata_compra: 2027-05-06\ntipus: pinso","b":"és una compra de pinso o de menjar per als animals","label":"yes"}
+{"a":"producte: Grapes i claus\nbotiga: Ferreteria Cal Magí\nquantitat: 1\nunitat: caixes\npreu_per_unitat: 9.75\npreu_total: 9.75\ndata_compra: 2027-03-17\ntipus: material","b":"és una compra de pinso o de menjar per als animals","label":"no"}
+{"a":"producte: Llavors de pèsols\nbotiga: Cal Magí\nquantitat: 3\nunitat: sobres\npreu_per_unitat: 2.1\npreu_total: 6.3\ndata_compra: 2027-03-05\ntipus: llavors","b":"és una compra de pinso o de menjar per als animals","label":"no"}
+{"a":"producte: Llet en pols per cries\nbotiga: Cooperativa (Pujol)\nquantitat: 3\nunitat: sacs\npreu_per_unitat: 42\npreu_total: 126\ndata_compra: 2027-04-18\ntipus: pinso","b":"és una compra de pinso o de menjar per als animals","label":"yes"}
+{"a":"producte: Motlles de formatge\nbotiga: Distribuïdors Segre\nquantitat: 12\nunitat: unitats\npreu_per_unitat: 4.9\npreu_total: 58.8\ndata_compra: 2027-04-01\ntipus: formatge","b":"és una compra de pinso o de menjar per als animals","label":"no"}
+{"a":"producte: Patata de sembra\nbotiga: Cooperativa\nquantitat: 40\nunitat: kg\npreu_per_unitat: 1.35\npreu_total: 54\ndata_compra: 2027-03-20\ntipus: llavors","b":"és una compra de pinso o de menjar per als animals","label":"no"}
+{"a":"producte: Pinso de cabres (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 10\nunitat: sacs\npreu_per_unitat: 17.8\npreu_total: 178\ndata_compra: 2027-04-08\ntipus: pinso","b":"és una compra de pinso o de menjar per als animals","label":"yes"}
+{"a":"producte: Pinso de cabres (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 12\nunitat: sacs\npreu_per_unitat: 17.8\npreu_total: 213.6\ndata_compra: 2027-03-04\ntipus: pinso","b":"és una compra de pinso o de menjar per als animals","label":"yes"}
+{"a":"producte: Pinso de gallines (sac 25 kg)\nbotiga: Cooperativa (Pujol)\nquantitat: 8\nunitat: sacs\npreu_per_unitat: 14.2\npreu_total: 113.6\ndata_compra: 2027-03-04\ntipus: pinso","b":"és una compra de pinso o de menjar per als animals","label":"yes"}
+{"a":"producte: Pintura per al galliner\nbotiga: Ferreteria Cal Magí\nquantitat: 2\nunitat: litres\npreu_per_unitat: 11.8\npreu_total: 23.6\ndata_compra: 2027-04-14\ntipus: material","b":"és una compra de pinso o de menjar per als animals","label":"no"}
+{"a":"producte: Plançons de tomàquet\nbotiga: Viver Ponts\nquantitat: 48\nunitat: unitats\npreu_per_unitat: 0.65\npreu_total: 31.2\ndata_compra: 2027-03-23\ntipus: llavors","b":"és una compra de pinso o de menjar per als animals","label":"no"}
+{"a":"producte: Quall per formatge\nbotiga: Farmàcia Serra\nquantitat: 6\nunitat: flascons\npreu_per_unitat: 7.4\npreu_total: 44.4\ndata_compra: 2027-03-26\ntipus: formatge","b":"és una compra de pinso o de menjar per als animals","label":"no"}
+{"a":"producte: Recanvi bomba d'aigua\nbotiga: Taller Gili\nquantitat: 1\nunitat: unitat\npreu_per_unitat: 86.3\npreu_total: 86.3\ndata_compra: 2027-04-10\ntipus: material","b":"és una compra de pinso o de menjar per als animals","label":"no"}
+{"a":"producte: Sal per les cabres\nbotiga: Cooperativa\nquantitat: 4\nunitat: blocs\npreu_per_unitat: 6.9\npreu_total: 27.6\ndata_compra: 2027-04-13\ntipus: pinso","b":"és una compra de pinso o de menjar per als animals","label":"yes"}
+{"a":"producte: Tallapeülles\nbotiga: Ferreteria Cal Magí\nquantitat: 1\nunitat: unitat\npreu_per_unitat: 24.9\npreu_total: 24.9\ndata_compra: 2027-05-10\ntipus: material","b":"és una compra de pinso o de menjar per als animals","label":"no"}
+{"a":"concepte: Cables i regleta\nimport: 42.3\npagat_per: Biel\ndata: 2027-04-07\ncategoria: so i llum\nté_rebut: true","b":"és una compra d'un objecte o material","label":"yes"}
+{"a":"concepte: Drets d'autor SGAE\nimport: 168.4\npagat_per: Marta P.\ndata: 2027-04-09\ncategoria: drets\nté_rebut: true","b":"és una compra d'un objecte o material","label":"no"}
+{"a":"concepte: Lloguer de projectors de llum, 2 caps de setmana\nimport: 385\npagat_per: Biel\ndata: 2027-04-05\ncategoria: so i llum\nté_rebut: true","b":"és una compra d'un objecte o material","label":"no"}
+{"a":"concepte: Lloguer del local de Can Marcet, abril\nimport: 180\npagat_per: Marta P.\ndata: 2027-04-03\ncategoria: lloguer sala\nté_rebut: true","b":"és una compra d'un objecte o material","label":"no"}
+{"a":"concepte: Material de maquillatge\nimport: 47.85\npagat_per: Elena S.\ndata: 2027-04-06\ncategoria: maquillatge\nté_rebut: true","b":"és una compra d'un objecte o material","label":"yes"}
+{"a":"concepte: Pa i embotits per a l'assaig general\nimport: 54.2\npagat_per: Teo\ndata: 2027-04-12\ncategoria: dietes\nté_rebut: false","b":"és una compra d'un objecte o material","label":"no"}
+{"a":"concepte: Programes de mà (150 unitats)\nimport: 63.9\npagat_per: Rosa\ndata: 2027-04-11\ncategoria: publicitat\nté_rebut: true","b":"és una compra d'un objecte o material","label":"yes"}
+{"a":"concepte: Sopar de col·laboradors a Cal Joan\nimport: 212.6\npagat_per: Núria V.\ndata: 2027-04-04\ncategoria: dietes\nté_rebut: true","b":"és una compra d'un objecte o material","label":"no"}
+{"a":"nom: Berta Nogués\nmobil: 601 22 33 44\naniversari: 1995-03-18\nadreca: C/ Tetuan 17, Mataró\nrelacio: monitora de dansa\nfills: ","b":"és una família, un monitor o un proveïdor","label":"yes"}
+{"a":"nom: Bricoestel\nmobil: 937 98 77 66\naniversari: \nadreca: Pol. Ind. Pla d'en Boet, Mataró\nrelacio: proveïdor\nfills: ","b":"és una família, un monitor o un proveïdor","label":"yes"}
+{"a":"nom: Carles Mas Pujol\nmobil: 678 55 44 33\naniversari: 1983-12-15\nadreca: C/ Argentona 21, Mataró\nrelacio: pare voluntari\nfills: Biel, Lia","b":"és una família, un monitor o un proveïdor","label":"yes"}
+{"a":"nom: Direcció de l'escola\nmobil: 937 55 01 02\naniversari: \nadreca: Av. Gatassa s/n, Mataró\nrelacio: escola\nfills: ","b":"és una família, un monitor o un proveïdor","label":"no"}
+{"a":"nom: Eduard Camps\nmobil: 666 12 12 90\naniversari: 1980-04-30\nadreca: Camí Ral 90, Mataró\nrelacio: pare\nfills: Nil","b":"és una família, un monitor o un proveïdor","label":"yes"}
+{"a":"nom: Ferran Gual\nmobil: 622 98 76 54\naniversari: 1988-10-05\nadreca: C/ Sant Benet 40, Mataró\nrelacio: monitor d'escacs i robòtica\nfills: ","b":"és una família, un monitor o un proveïdor","label":"yes"}
+{"a":"nom: Floristeria Carme\nmobil: 937 96 14 25\naniversari: \nadreca: C/ Sant Josep 22, Mataró\nrelacio: proveïdora\nfills: ","b":"és una família, un monitor o un proveïdor","label":"yes"}
+{"a":"nom: Jordi Ferrer Illa\nmobil: 634 11 22 33\naniversari: 1981-11-03\nadreca: Av. Puig i Cadafalch 52, Mataró\nrelacio: president de l'AFA\nfills: Pau, Dani","b":"és una família, un monitor o un proveïdor","label":"yes"}
+{"a":"nom: Laia Roca Mir\nmobil: 667 23 45 67\naniversari: 1990-02-09\nadreca: Rda. Alfons XII 31, Mataró\nrelacio: monitora de teatre i mare\nfills: Clàudia","b":"és una família, un monitor o un proveïdor","label":"yes"}
+{"a":"nom: Marta Puig Serra\nmobil: 612 34 56 78\naniversari: 1984-06-12\nadreca: C/ Cuba 14, 3r 2a, Mataró\nrelacio: tresorera de l'AFA\nfills: Júlia","b":"és una família, un monitor o un proveïdor","label":"yes"}
+{"a":"nom: Mireia Batlle\nmobil: 633 45 67 89\naniversari: 1985-05-22\nadreca: C/ Prat de la Riba 12, Mataró\nrelacio: mare\nfills: Oriol","b":"és una família, un monitor o un proveïdor","label":"yes"}
+{"a":"nom: Núria Soler Bonet\nmobil: 645 90 12 34\naniversari: 1986-04-27\nadreca: C/ Sant Josep 8, Mataró\nrelacio: vocal de festes\nfills: Arnau","b":"és una família, un monitor o un proveïdor","label":"yes"}
+{"a":"nom: Pere Vidal Torres\nmobil: 656 77 88 99\naniversari: 1979-09-21\nadreca: C/ Pare Fita 3, Mataró\nrelacio: pare i monitor de futbol sala\nfills: Mia","b":"és una família, un monitor o un proveïdor","label":"yes"}
+{"a":"nom: Rosa Gómez\nmobil: 644 31 20 19\naniversari: 1982-01-14\nadreca: C/ Ave Maria 6, Mataró\nrelacio: mare\nfills: Aina","b":"és una família, un monitor o un proveïdor","label":"yes"}
+{"a":"nom: Samira El Amrani\nmobil: 655 66 77 11\naniversari: 1987-08-08\nadreca: C/ Cuba 33, Mataró\nrelacio: mare\nfills: Sara","b":"és una família, un monitor o un proveïdor","label":"yes"}
+{"a":"nom: Sarah Doyle\nmobil: 689 10 20 30\naniversari: 1992-07-30\nadreca: C/ Església 5, Mataró\nrelacio: monitora d'anglès\nfills: ","b":"és una família, un monitor o un proveïdor","label":"yes"}
+{"a":"nom: Cinema al pati\ndata: 2027-05-14\nhora: 20:30\nlloc: Pati gran\nresponsable: Marta Puig\nestat: pendent de permís\nparticipants: famílies","b":"és una festa o una sortida, no una reunió","label":"yes"}
+{"a":"nom: Dia de la bicicleta\ndata: 2027-05-01\nhora: 10:00\nlloc: Passeig Marítim\nresponsable: Pere Vidal\nestat: planificat\nparticipants: famílies","b":"és una festa o una sortida, no una reunió","label":"yes"}
+{"a":"nom: Festa de final de curs\ndata: 2027-05-11\nhora: 18:00\nlloc: Pati gran\nresponsable: Núria Soler\nestat: planificat\nparticipants: tota l'escola","b":"és una festa o una sortida, no una reunió","label":"yes"}
+{"a":"nom: Mostra de teatre\ndata: 2027-05-06\nhora: 18:00\nlloc: Gimnàs\nresponsable: L. Roca\nestat: confirmat\nparticipants: Teatre, famílies","b":"és una festa o una sortida, no una reunió","label":"yes"}
+{"a":"nom: Sant Jordi: paradeta de llibres\ndata: 2027-04-23\nhora: 10:00\nlloc: Pati gran\nresponsable: Núria Soler\nestat: confirmat\nparticipants: famílies, voluntaris","b":"és una festa o una sortida, no una reunió","label":"yes"}
+{"a":"nom: Sortida al Parc de Céllecs\ndata: 2027-04-16\nhora: 09:00\nlloc: Parc de Céllecs\nresponsable: L. Roca\nestat: confirmat\nparticipants: 3r, 4t","b":"és una festa o una sortida, no una reunió","label":"yes"}
+{"a":"nom: Taller de cuina en família\ndata: 2027-04-29\nhora: 17:00\nlloc: Menjador\nresponsable: Carles Mas\nestat: pendent de permís\nparticipants: famílies","b":"és una festa o una sortida, no una reunió","label":"yes"}
+{"a":"nom: Torneig de futbol sala\ndata: 2027-05-12\nhora: 16:30\nlloc: Pista poliesportiva\nresponsable: Pere Vidal\nestat: planificat\nparticipants: 5è, 6è","b":"és una festa o una sortida, no una reunió","label":"yes"}
+{"a":"nom: Carnestoltes\ndata: 2027-03-05\nhora: 15:30\nlloc: Pati gran\nresponsable: la Núria\nestat: fet\nparticipants: alumnat","b":"és una sortida","label":"no"}
+{"a":"nom: Esmorzar solidari\ndata: 2027-03-20\nhora: 09:30\nlloc: Pati gran\nresponsable: Jordi Ferrer\nestat: fet\nparticipants: famílies, professorat","b":"és una sortida","label":"no"}
+{"a":"nom: Reunió de la junta\ndata: 2027-03-17\nhora: 19:00\nlloc: Sala d'actes\nresponsable: Marta Puig\nestat: fet\nparticipants: junta","b":"és una sortida","label":"no"}
+{"a":"nom: Xocolatada de Pasqua\ndata: 2027-03-26\nhora: 16:30\nlloc: Menjador\nresponsable: la Núria\nestat: fet\nparticipants: alumnat, famílies","b":"és una sortida","label":"no"}
+{"a":"dia: 2027-04-03\nqui: Jordi F.\nhora_obertura: 06:30\nhora_tancament: 15:00\nrol: obre i descarrega","b":"obre la parada en aquest torn","label":"yes"}
+{"a":"dia: 2027-04-07\nqui: Neus G.\nhora_obertura: 06:30\nhora_tancament: 14:30\nrol: obre i cobra","b":"obre la parada en aquest torn","label":"yes"}
+{"a":"dia: 2027-04-10\nqui: Mohamed\nhora_obertura: 06:00\nhora_tancament: 09:00\nrol: descarrega cítrics","b":"obre la parada en aquest torn","label":"no"}
+{"a":"dia: 2027-04-14\nqui: Laia\nhora_obertura: 07:00\nhora_tancament: 14:30\nrol: obre amb la Neus","b":"obre la parada en aquest torn","label":"yes"}
+{"a":"dia: 2027-04-17\nqui: Jordi F.\nhora_obertura: 06:30\nhora_tancament: 15:00\nrol: obre i descarrega","b":"obre la parada en aquest torn","label":"yes"}
+{"a":"dia: 2027-04-23\nqui: Laia\nhora_obertura: 08:00\nhora_tancament: 19:00\nrol: ajuda","b":"obre la parada en aquest torn","label":"no"}
+{"a":"dia: 2027-04-23\nqui: Neus G.\nhora_obertura: 06:00\nhora_tancament: 19:00\nrol: obre, Sant Jordi","b":"obre la parada en aquest torn","label":"yes"}

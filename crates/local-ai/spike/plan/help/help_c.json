@@ -1,0 +1,128 @@
+{
+  "sortides": {
+    "unit": "Cada registre és una sortida del grup escolta; apuntats diu quants nens hi van.",
+    "fields": {
+      "lloc": "Nom del lloc on es fa la sortida.",
+      "data": "Dia de la sortida (any-mes-dia).",
+      "preu_euros": "Preu en euros d'aquella sortida (mesura; se suma per saber el total).",
+      "apuntats": "Quantitat de persones apuntades a la sortida (quants són, se suma).",
+      "cal_tenda": "true vol dir que s'ha de portar tenda de campanya."
+    },
+    "when": "Excursions, acampades, colònies i activitats del grup; què costen, on anem, quanta gent ve i quan.",
+    "asks": [
+      {"q": "Quantes sortides hi ha?", "do": "comptar registres"},
+      {"q": "Quanta gent s'ha apuntat en total a les sortides?", "do": "sumar apuntats"},
+      {"q": "Quines sortides necessiten tenda?", "do": "registres amb cal_tenda cert"}
+    ]
+  },
+  "material": {
+    "unit": "Cada registre és un article del local; quantitat diu quantes unitats n'hi ha.",
+    "fields": {
+      "article": "Nom de l'article o estri guardat.",
+      "quantitat": "Quantes unitats d'aquest article hi ha (se suma per saber el total).",
+      "ubicacio": "On es guarda l'article: magatzem o local.",
+      "cal_revisar": "true vol dir que s'ha de mirar si està en bon estat."
+    },
+    "when": "Inventari, estris i equipament guardats, on són i què cal repassar; no parla de dates ni de preus de sortides.",
+    "asks": [
+      {"q": "Quants articles diferents tenim?", "do": "comptar registres"},
+      {"q": "Quantes unitats de material tenim en total?", "do": "sumar quantitat"},
+      {"q": "Què s'ha de revisar?", "do": "registres amb cal_revisar cert"}
+    ]
+  },
+  "tandes": {
+    "unit": "Cada registre és una tanda de cervesa casolana; litres diu quants litres va sortir.",
+    "fields": {
+      "nom": "Nom que li hem posat a la tanda.",
+      "estil": "Tipus de cervesa (pale ale, stout, IPA...).",
+      "data_embotellat": "Dia en què es va embotellar (any-mes-dia).",
+      "litres": "Litres que va fer aquella tanda (mesura; se suma per saber el total).",
+      "graus_alcohol": "Percentatge d'alcohol de la tanda (no se suma).",
+      "llesta": "true vol dir que ja es pot beure; false, encara madura."
+    },
+    "when": "Elaboració de cervesa, brassades, embotellades, quanta se n'ha fet i quina ja es pot beure.",
+    "asks": [
+      {"q": "Quantes tandes he fet?", "do": "comptar registres"},
+      {"q": "Quants litres de cervesa he fet en total?", "do": "sumar litres"},
+      {"q": "Quines tandes encara no es poden beure?", "do": "registres amb llesta fals"}
+    ]
+  },
+  "observacions": {
+    "unit": "Cada registre és una observació d'una espècie; quantitat diu quants ocells es van veure.",
+    "fields": {
+      "especie": "Nom de l'ocell observat.",
+      "data": "Dia que es va veure (any-mes-dia).",
+      "lloc": "On es va veure l'ocell.",
+      "quantitat": "Quants ocells es van veure en aquella observació (se suma per saber el total).",
+      "fotografiat": "true vol dir que n'he fet fotos."
+    },
+    "when": "Ocells vistos, avistaments, sortides d'observació; on, quan i quants, i quins tenim fotografiats.",
+    "asks": [
+      {"q": "Quantes observacions he apuntat?", "do": "comptar registres"},
+      {"q": "Quants ocells he vist en total?", "do": "sumar quantitat"},
+      {"q": "Quines espècies no he fotografiat?", "do": "registres amb fotografiat fals"}
+    ]
+  },
+  "recarregues": {
+    "unit": "Cada registre és una recàrrega de la targeta de bus feta per una persona.",
+    "fields": {
+      "persona": "Qui va fer la recàrrega.",
+      "data": "Dia de la recàrrega (any-mes-dia).",
+      "import_euros": "Euros carregats en aquella recàrrega (mesura; se suma per saber el total).",
+      "punt_recarrega": "On es va fer: estanc, app, màquina, estació."
+    },
+    "when": "Diners posats a la targeta, quant s'ha gastat en transport i on es recarrega; no el saldo actual.",
+    "asks": [
+      {"q": "Quantes vegades s'ha recarregat la targeta?", "do": "comptar registres"},
+      {"q": "Quants diners hem carregat en total?", "do": "sumar import_euros"},
+      {"q": "Quina és l'última recàrrega?", "do": "el registre amb la data més gran"}
+    ]
+  },
+  "abonaments": {
+    "unit": "Cada registre és l'abonament d'una persona; saldo_euros és el que li queda.",
+    "fields": {
+      "persona": "Qui té l'abonament.",
+      "zona": "Zona de transport de l'abonament.",
+      "caduca": "Dia que caduca l'abonament (any-mes-dia).",
+      "saldo_euros": "Euros que li queden ara a l'abonament (mesura; se suma per saber el total)."
+    },
+    "when": "Quant saldo queda, quan caduquen els abonaments i de quina zona; no les recàrregues fetes.",
+    "asks": [
+      {"q": "Quants abonaments hi ha?", "do": "comptar registres"},
+      {"q": "Quin saldo hi ha entre tots els abonaments?", "do": "sumar saldo_euros"},
+      {"q": "Quin abonament caduca primer?", "do": "el registre amb la data de caducitat més petita"}
+    ]
+  },
+  "prestecs": {
+    "unit": "Cada registre és el préstec d'un instrument a un estudiant.",
+    "fields": {
+      "instrument": "Instrument prestat.",
+      "estudiant": "Nom de l'estudiant que se l'ha emportat.",
+      "data_retorn": "Dia en què s'ha de tornar (any-mes-dia).",
+      "fianca_euros": "Euros de fiança deixats per aquell préstec (mesura; se suma per saber el total).",
+      "retornat": "true vol dir que ja s'ha tornat; false, encara el té l'estudiant."
+    },
+    "when": "Instruments deixats a alumnes, qui encara no els ha tornat, fiances i terminis; no arranjaments al taller.",
+    "asks": [
+      {"q": "Quants instruments tenim prestats?", "do": "comptar registres amb retornat fals"},
+      {"q": "Quant hem cobrat de fiança en total?", "do": "sumar fianca_euros"},
+      {"q": "Qui encara no ha tornat l'instrument?", "do": "registres amb retornat fals"}
+    ]
+  },
+  "revisions": {
+    "unit": "Cada registre és una revisió d'un instrument al taller.",
+    "fields": {
+      "instrument": "Instrument que s'ha revisat.",
+      "data_revisio": "Dia de la revisió (any-mes-dia).",
+      "taller": "Taller o lutier que l'ha arreglat.",
+      "cost_euros": "Euros que va costar aquella revisió (mesura; se suma per saber el total).",
+      "peces_canviades": "Llista de peces que s'han canviat."
+    },
+    "when": "Arranjaments, reparacions i manteniment d'instruments, què han costat i quines peces s'han canviat; no préstecs.",
+    "asks": [
+      {"q": "Quantes revisions s'han fet?", "do": "comptar registres"},
+      {"q": "Quant hem gastat en revisions?", "do": "sumar cost_euros"},
+      {"q": "Quina és la revisió més recent?", "do": "el registre amb la data més gran"}
+    ]
+  }
+}

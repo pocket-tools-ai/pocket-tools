@@ -1,0 +1,882 @@
+[
+  {
+    "instruction": "Quant val anar a Cardona?",
+    "reads": [
+      "sortides"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "preu_euros": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "preu_euros"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "preu_euros": 15
+    }
+  },
+  {
+    "instruction": "Quanta gent s'ha apuntat a Prades?",
+    "reads": [
+      "sortides"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "apuntats": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "apuntats"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "apuntats": 20
+    }
+  },
+  {
+    "instruction": "On vam anar diumenge passat?",
+    "reads": [
+      "sortides"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "lloc": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "lloc"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "lloc": "Sant Llorenç del Munt"
+    }
+  },
+  {
+    "instruction": "On deixem els fogons?",
+    "reads": [
+      "material"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "ubicacio": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ubicacio"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "ubicacio": "Magatzem B"
+    }
+  },
+  {
+    "instruction": "Quants litres vam fer de la Mel i romer?",
+    "reads": [
+      "tandes"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "litres": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "litres"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "litres": 10
+    }
+  },
+  {
+    "instruction": "Quin estil és la Trapense?",
+    "reads": [
+      "tandes"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "estil": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "estil"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "estil": "Dubbel"
+    }
+  },
+  {
+    "instruction": "On vaig veure l'òliba?",
+    "reads": [
+      "observacions"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "lloc": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "lloc"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "lloc": "Collserola"
+    }
+  },
+  {
+    "instruction": "Quants flamencs vaig comptar al final?",
+    "reads": [
+      "observacions"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "quantitat": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "quantitat"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "quantitat": 40
+    }
+  },
+  {
+    "instruction": "I ahir, quant va carregar el Pau al bus?",
+    "reads": [
+      "recarregues"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "import_euros": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "import_euros"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "import_euros": 20
+    }
+  },
+  {
+    "instruction": "Quin dia caduca l'abonament de la Laia?",
+    "reads": [
+      "abonaments"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "data_caducitat": {
+          "type": "string",
+          "description": "AAAA-MM-DD"
+        }
+      },
+      "required": [
+        "data_caducitat"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "data_caducitat": "2027-05-25"
+    }
+  },
+  {
+    "instruction": "Qui s'ha endut el violoncel?",
+    "reads": [
+      "prestecs"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "estudiant": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "estudiant"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "estudiant": "Pol Vidal"
+    }
+  },
+  {
+    "instruction": "A quin taller anirà la viola?",
+    "reads": [
+      "revisions"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "taller": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "taller"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "taller": "Taller Roig"
+    }
+  },
+  {
+    "instruction": "Quantes sortides valen més de 15 euros?",
+    "reads": [
+      "sortides"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "quantes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "quantes"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "quantes": 4
+    }
+  },
+  {
+    "instruction": "Quantes tandes de cervesa tinc anotades?",
+    "reads": [
+      "tandes"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "total": 9
+    }
+  },
+  {
+    "instruction": "Quantes espècies diferents he apuntat aquesta setmana?",
+    "reads": [
+      "observacions"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "especies": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "especies"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "especies": 3
+    }
+  },
+  {
+    "instruction": "Quantes vegades ha recarregat la Marta?",
+    "reads": [
+      "recarregues"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "recarregues": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "recarregues"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "recarregues": 4
+    }
+  },
+  {
+    "instruction": "Quants instruments no han tornat encara?",
+    "reads": [
+      "prestecs"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "pendents": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pendents"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "pendents": 6
+    }
+  },
+  {
+    "instruction": "Quants abonaments caduquen aquest mes?",
+    "reads": [
+      "abonaments"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "abonaments": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "abonaments"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "abonaments": 2
+    }
+  },
+  {
+    "instruction": "Quant s'ha gastat el Pau en recàrregues?",
+    "reads": [
+      "recarregues"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "total_euros": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "total_euros"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "total_euros": 57.5
+    }
+  },
+  {
+    "instruction": "Quants euros s'han carregat aquesta setmana?",
+    "reads": [
+      "recarregues"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "total_euros": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "total_euros"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "total_euros": 35
+    }
+  },
+  {
+    "instruction": "Quanta gent sumen les sortides de juny?",
+    "reads": [
+      "sortides"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "total_apuntats": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total_apuntats"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "total_apuntats": 26
+    }
+  },
+  {
+    "instruction": "Quin és el preu mitjà de les sortides?",
+    "reads": [
+      "sortides"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "preu_mitja": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "preu_mitja"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "preu_mitja": 17.5
+    }
+  },
+  {
+    "instruction": "Quin grau de mitjana tenen les cerveses que ja estan llestes?",
+    "reads": [
+      "tandes"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "graus_mitjans": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "graus_mitjans"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "graus_mitjans": 5.63
+    }
+  },
+  {
+    "instruction": "Quant ens costen les revisions d'aquest mes?",
+    "reads": [
+      "revisions"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "total_euros": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "total_euros"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "total_euros": 450
+    }
+  },
+  {
+    "instruction": "A quins llocs hem de portar tenda?",
+    "reads": [
+      "sortides"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "llocs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "llocs"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "llocs": [
+        "Montseny",
+        "Prades",
+        "Cap de Creus",
+        "Delta de l'Ebre"
+      ]
+    }
+  },
+  {
+    "instruction": "Quins ocells he aconseguit fotografiar?",
+    "reads": [
+      "observacions"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "especies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "especies"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "especies": [
+        "Flamenc",
+        "Ànec collverd",
+        "Puput",
+        "Cigonya blanca",
+        "Pit-roig"
+      ]
+    }
+  },
+  {
+    "instruction": "Quins instruments s'han de tornar la setmana que ve?",
+    "reads": [
+      "prestecs"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "instruments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "instruments"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "instruments": [
+        "Trompeta"
+      ]
+    }
+  },
+  {
+    "instruction": "Quines cerveses passen dels 6 graus?",
+    "reads": [
+      "tandes"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "noms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "noms"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "noms": [
+        "Negra de Nadal",
+        "Ipa del Garraf",
+        "Mel i romer",
+        "Trapense"
+      ]
+    }
+  },
+  {
+    "instruction": "Quins dies s'ha recarregat des de l'app?",
+    "reads": [
+      "recarregues"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "dates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "dates"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "dates": [
+        "2027-05-10",
+        "2027-05-17"
+      ]
+    }
+  },
+  {
+    "instruction": "Quina sortida és la més cara?",
+    "reads": [
+      "sortides"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "lloc": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "lloc"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "lloc": "Cap de Creus"
+    }
+  },
+  {
+    "instruction": "De quin ocell en vaig veure més exemplars?",
+    "reads": [
+      "observacions"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "especie": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "especie"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "especie": "Flamenc"
+    }
+  },
+  {
+    "instruction": "Quina és la propera sortida?",
+    "reads": [
+      "sortides"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "lloc": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "lloc"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "lloc": "Prades"
+    }
+  },
+  {
+    "instruction": "Quin abonament està més buit?",
+    "reads": [
+      "abonaments"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "persona": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "persona"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "persona": "Jordi"
+    }
+  },
+  {
+    "instruction": "Quin va ser l'últim ocell que vaig veure?",
+    "reads": [
+      "observacions"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "especie": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "especie"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "especie": "Òliba"
+    }
+  },
+  {
+    "instruction": "On hi ha més gent apuntada i quants són?",
+    "reads": [
+      "sortides"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "lloc": {
+          "type": "string"
+        },
+        "apuntats": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "lloc",
+        "apuntats"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "lloc": "Sant Llorenç del Munt",
+      "apuntats": 31
+    }
+  },
+  {
+    "instruction": "Quin instrument té la fiança més cara i quant és?",
+    "reads": [
+      "prestecs"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "instrument": {
+          "type": "string"
+        },
+        "fianca_euros": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "instrument",
+        "fianca_euros"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "instrument": "Contrabaix",
+      "fianca_euros": 300
+    }
+  },
+  {
+    "instruction": "Quina és la tanda més gran i quants litres té?",
+    "reads": [
+      "tandes"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "nom": {
+          "type": "string"
+        },
+        "litres": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "nom",
+        "litres"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "nom": "Lager lleugera",
+      "litres": 30
+    }
+  },
+  {
+    "instruction": "Quin és el telèfon de la Clara?",
+    "reads": [],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "telefon": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "telefon"
+      ],
+      "additionalProperties": false
+    },
+    "expected": null
+  },
+  {
+    "instruction": "Quant val un bitllet senzill?",
+    "reads": [],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "preu_euros": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "preu_euros"
+      ],
+      "additionalProperties": false
+    },
+    "expected": null
+  },
+  {
+    "instruction": "Quin temps farà dissabte a Prades?",
+    "reads": [],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "previsio": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "previsio"
+      ],
+      "additionalProperties": false
+    },
+    "expected": null
+  }
+]

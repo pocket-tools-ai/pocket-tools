@@ -1,0 +1,169 @@
+Qui cuina aquest divendres?  ->  {"amfitrio":"Núria"}
+De què era el sopar de la Sílvia?  ->  {"tema":"Cuina índia"}
+Quanta gent va seure a taula amb l'arròs de muntanya?  ->  {"comensals":9}
+Quant va sortir la calçotada?  ->  {"euros":140}
+Quants sopars tenim apuntats?  ->  {"total":10}
+Quants sopars van sense carn?  ->  {"total":3}
+Quants sopars no són vegetarians?  ->  {"total":7}
+Quanta gent haurà passat per taula aquest mes?  ->  {"total":50}
+Quants sopars hi ha aquest mes?  ->  {"total":6}
+Quants diners ha posat en Pau als sopars?  ->  {"euros":212}
+Quant costa de mitjana un sopar?  ->  {"euros":101.4}
+Quins sopars van sense carn?  ->  {"temes":["Verdures de temporada","Cuina índia","Menú vegà"]}
+Qui cuinarà la setmana que ve?  ->  {"amfitrions":["Marta"]}
+Quin és el sopar que més val i de quant?  ->  {"tema":"Sopar japonès","euros":150}
+Qui fa el sopar més barat i quant val?  ->  {"amfitrio":"Mercè","euros":63}
+Quin va ser l'últim sopar que ja hem fet?  ->  {"tema":"Tapes de bar","data":"2027-04-20"}
+Quin és el proper sopar i qui el fa?  ->  {"data":"2027-04-23","amfitrio":"Núria"}
+Fins quan tenim sopars programats?  ->  {"data":"2027-05-14"}
+De què era el sopar d'ahir?  ->  {"tema":"Tapes de bar"}
+Quants sopars vam fer la setmana passada?  ->  {"total":1}
+Quant costen els sopars d'aquesta setmana?  ->  {"euros":192}
+Quants sopars sense carn hi ha i quanta gent hi vindrà entre tots?  ->  {"sopars":3,"comensals":25}
+Quant es tarda a fer les croquetes?  ->  {"minuts":90}
+Qui prepara el sushi?  ->  {"cuiner":"Marta"}
+Quants minuts de fogons sumen els plats d'aquest mes?  ->  {"total":545}
+Quants entrants tenim?  ->  {"total":4}
+Quants plats que no són entrants hi ha?  ->  {"total":6}
+Quanta gent vindrà divendres i quin plat principal farem?  ->  {"comensals":8,"plat":"Lluç al forn"}
+Què menja en Oriol?  ->  {"dieta":"celíac"}
+Quin dia ve la Mireia?  ->  {"sopar":"2027-04-23"}
+Quant ha de pagar en Roger?  ->  {"euros":14}
+Quants acompanyants porta en Biel?  ->  {"acompanyants":3}
+Ha pagat la Laia?  ->  {"ha_pagat":true}
+Quina quota paga la Júlia?  ->  {"euros":14}
+Quants convidats tenim apuntats?  ->  {"total":11}
+Quants convidats no han pagat?  ->  {"total":4}
+Quant hem cobrat fins ara?  ->  {"euros":96}
+Quant ens falta cobrar?  ->  {"euros":67}
+Qui deu diners encara?  ->  {"noms":["Oriol","Jordi","Biel","Roger"]}
+Quants acompanyants venen en total?  ->  {"total":11}
+Quants acompanyants venen el 30 d'abril?  ->  {"total":4}
+Quants convidats vénen el 30 d'abril?  ->  {"total":3}
+Qui no menja carn?  ->  {"noms":["Montserrat","Laia","Anna"]}
+Quants convidats tenen algun règim especial?  ->  {"total":7}
+Quants no segueixen cap dieta?  ->  {"total":4}
+Quants celíacs vindran?  ->  {"total":2}
+Hi ha algú al·lèrgic als fruits secs?  ->  {"hi_ha":true}
+Qui ve acompanyat de més gent i quants en porta?  ->  {"nom":"Biel","acompanyants":3}
+Qui paga la quota més alta i quant?  ->  {"nom":"Biel","euros":20}
+Fins a quin dia hi ha gent apuntada?  ->  {"data":"2027-05-07"}
+Quan toca el proper sopar amb algun celíac?  ->  {"data":"2027-04-23"}
+Qui va venir ahir?  ->  {"noms":["Montserrat","Sílvia"]}
+Quants convidats vénen aquesta setmana?  ->  {"total":5}
+Quant ingressarem aquesta setmana si paguen tots?  ->  {"euros":69}
+Quants van venir els últims 7 dies?  ->  {"total":3}
+Quants vegetarians hi ha i quant paguen entre tots?  ->  {"total":2,"euros":27}
+Quin sopar tenim divendres i quants convidats hi vénen?  ->  {"tema":"Peix al forn","convidats":3}
+On vam comprar els bolets?  ->  {"botiga":"Mercat de la Llibertat"}
+Quant va costar el lluç?  ->  {"euros":48}
+Qui va portar la carbassa?  ->  {"qui":"Mercè"}
+Quants quilos de patates hi havia?  ->  {"quilos":5}
+Quantes compres tenim apuntades?  ->  {"total":10}
+Quant s'ha gastat en total?  ->  {"euros":187.9}
+Quants quilos hem carregat en total?  ->  {"quilos":29.5}
+Quant ha posat en Pau?  ->  {"euros":36.7}
+Quant hem deixat al Bonpreu?  ->  {"euros":19.4}
+Quantes compres no són del Bonpreu?  ->  {"total":7}
+Quant hem gastat fora del Bonpreu?  ->  {"euros":168.5}
+Quant val de mitjana un tiquet?  ->  {"euros":18.79}
+Quin és el tiquet més car i què era?  ->  {"ingredient":"Lluç","euros":48}
+Què és el més barat que hem comprat?  ->  {"ingredient":"Patates","euros":5.2}
+Quina compra pesava més i quant?  ->  {"ingredient":"Calçots","quilos":6}
+Quina va ser l'última compra i qui la va fer?  ->  {"ingredient":"Lluç","qui":"Núria"}
+Quan es va fer la primera compra?  ->  {"data":"2027-03-24"}
+Què vam comprar ahir?  ->  {"ingredients":["Gambes"]}
+Quant hem gastat aquesta setmana?  ->  {"euros":87.2}
+Quantes compres hem fet aquesta setmana?  ->  {"total":3}
+Quant vam gastar el mes passat?  ->  {"euros":31.5}
+Quants quilos vam comprar els últims 7 dies?  ->  {"quilos":13}
+Qui ha avançat diners?  ->  {"noms":["Joan","Mercè","Núria","Pau","Sílvia"]}
+Quant devem encara?  ->  {"euros":148.6}
+Quantes bestretes encara no s'han tornat?  ->  {"total":5}
+Quant se li deu a la Núria?  ->  {"euros":82}
+Quant ja s'ha tornat i quant queda per tornar?  ->  {"tornat":39.3,"pendent":148.6}
+Quin ingredient ha costat més i quant queda per tornar?  ->  {"ingredient":"Lluç","pendent":148.6}
+De quin any és el Trepat?  ->  {"any":2025}
+Quant val el Clos Petit?  ->  {"preu":24}
+Quantes ampolles de brut nature en queden?  ->  {"unitats":14}
+Quin tipus de vi és l'Alella?  ->  {"tipus":"rosat"}
+Quantes ampolles tenim al celler?  ->  {"total":73}
+Quants vins diferents hi ha?  ->  {"total":10}
+Quants vins són negres?  ->  {"total":4}
+Quantes ampolles de negre tenim?  ->  {"total":24}
+Quants vins no són negres?  ->  {"total":6}
+Quantes ampolles no són de negre?  ->  {"total":49}
+Quant ens costaria comprar una ampolla de cada?  ->  {"euros":159}
+Quant val de mitjana una ampolla?  ->  {"euros":15.9}
+Quantes ampolles de bombolles tenim?  ->  {"total":19}
+Quins vins vam comprar aquesta setmana?  ->  {"noms":["Ribera d'Ebre Negre Jove","Conca de Barberà Trepat"]}
+Quantes ampolles hem comprat aquest mes?  ->  {"total":45}
+Quants vins vam comprar el mes passat?  ->  {"total":3}
+Quin és el vi més antic i de quin any és?  ->  {"nom":"Priorat Gran Reserva","any":2015}
+Quin és el vi més jove?  ->  {"nom":"Conca de Barberà Trepat","any":2025}
+Quin vi és el més car i quant val?  ->  {"nom":"Priorat Gran Reserva","preu":45}
+Quin és el més barat?  ->  {"nom":"Ribera d'Ebre Negre Jove","preu":7.5}
+Quin va ser l'últim que vam comprar?  ->  {"nom":"Conca de Barberà Trepat"}
+De quin en queden més ampolles?  ->  {"nom":"Penedès Brut Nature","unitats":14}
+Quins vins són d'abans del 2020?  ->  {"noms":["Priorat Clos Petit","Montsant Vinyes Velles","Priorat Gran Reserva"]}
+Quins vins no són ni negres ni blancs?  ->  {"noms":["Penedès Brut Nature","Alella Rosat de Verema","Cava Reserva Familiar","Conca de Barberà Trepat"]}
+Quin rosat és el més barat?  ->  {"nom":"Alella Rosat de Verema"}
+Quants blancs hi ha i quantes ampolles sumen?  ->  {"vins":2,"ampolles":14}
+Quants sopars farem aquest mes i quantes ampolles hem comprat?  ->  {"sopars":6,"ampolles":45}
+Quina nota va posar la Sílvia a les croquetes?  ->  {"nota":10}
+Repetiria en Joan l'escalivada?  ->  {"repetiria":false}
+Quant va esperar en Pau les samoses?  ->  {"minuts":15}
+Quantes valoracions tenim?  ->  {"total":12}
+Quantes valoracions ha fet en Pau?  ->  {"total":2}
+Quantes notes són d'un 7 o més?  ->  {"total":8}
+Quantes no arriben al 7?  ->  {"total":4}
+Quants no repetirien?  ->  {"total":4}
+Quants repetirien?  ->  {"total":8}
+Quins plats ha deixat algú que no repetiria?  ->  {"plats":["Croquetes","Dal de llenties","Escalivada"]}
+Quina nota treuen de mitjana les samoses?  ->  {"mitjana":8.5}
+Quina és la nota mitjana de tot?  ->  {"mitjana":7.333333333333333}
+Quants minuts hem perdut esperant en total?  ->  {"minuts":220}
+Quina ha estat la millor nota i de qui?  ->  {"plat":"Croquetes","qui":"Sílvia","nota":10}
+Qui ha puntuat més baix i què?  ->  {"qui":"Joan","plat":"Escalivada"}
+Quina és la darrera valoració que ha entrat?  ->  {"qui":"Marta","plat":"Croquetes"}
+Quina va ser la primera valoració?  ->  {"qui":"Sílvia","plat":"Calçots"}
+Quin plat ha fet esperar més i quants minuts?  ->  {"plat":"Escalivada","minuts":35}
+Quin es fa esperar menys i quant?  ->  {"plat":"Dal de llenties","minuts":5}
+Quantes valoracions van arribar ahir?  ->  {"total":2}
+Quantes valoracions hi ha aquesta setmana?  ->  {"total":3}
+Quants punts sumen les notes d'aquesta setmana?  ->  {"total":22}
+Quantes notes es van posar la setmana passada?  ->  {"total":3}
+Quantes valoracions vam rebre el mes passat?  ->  {"total":2}
+Qui ha posat un 9 o més?  ->  {"noms":["Núria","Pau","Sílvia"]}
+Què ha valorat la Núria?  ->  {"plats":["Arròs de muntanya","Patates braves"]}
+Quantes valoracions té l'arròs i quina nota mitjana?  ->  {"total":2,"mitjana":8}
+Quanta estona porta fer les croquetes i quina nota mitjana tenen?  ->  {"minuts":90,"mitjana":7.5}
+En quin estat és la batedora?  ->  {"estat":"s'ha de reparar"}
+Quantes olles tenim?  ->  {"quantitat":4}
+Quant val el forn?  ->  {"euros":450}
+Quan s'ha de revisar la planxa?  ->  {"data":"2027-05-20"}
+Quantes peces tenim apuntades?  ->  {"total":10}
+Quantes unitats hi ha entre totes les peces?  ->  {"total":22}
+Quant val tot l'equip?  ->  {"euros":982}
+Quant val de mitjana una peça?  ->  {"euros":98.2}
+Quantes peces estan en bon estat?  ->  {"total":7}
+Quantes peces no estan bé?  ->  {"total":3}
+Què hem deixat a algú?  ->  {"noms":["Paelles","Termòmetre de cuina","Brasa portàtil"]}
+Quant val el que tenim deixat?  ->  {"euros":210}
+Què em queda per fer?  ->  {"peces":["Batedora","Mandolina","Brasa portàtil","Planxa de gas"]}
+Quant sumen les reparacions que falten?  ->  {"euros":142}
+Quant sumen els urgents?  ->  {"euros":75}
+Quants n'hi ha d'urgents?  ->  {"total":2}
+Quines reparacions no són d'en Ferrer?  ->  {"peces":["Paelles","Termòmetre de cuina","Mandolina"]}
+Quant ens costen les reparacions de la ferreteria?  ->  {"euros":36}
+Quina és la propera reparació?  ->  {"peca":"Batedora","dia":"2027-04-22"}
+Quina reparació és la més llunyana?  ->  {"peca":"Planxa de gas","dia":"2027-05-04"}
+Quina reparació és la més cara i de quin taller?  ->  {"peca":"Forn de convecció","taller":"Tallers Ferrer"}
+Quina és la reparació més barata i quant val?  ->  {"peca":"Termòmetre de cuina","euros":6}
+Què es porta al taller aquesta setmana?  ->  {"peces":["Batedora","Mandolina"]}
+Quant costaran les reparacions d'aquesta setmana?  ->  {"euros":47}
+Quantes reparacions hi ha la setmana que ve?  ->  {"total":1}
+Quant vam gastar en reparacions el mes passat?  ->  {"euros":108}
+Quantes peces s'han de revisar aquesta setmana?  ->  {"total":4}
+Quina revisió toca primer a partir d'avui?  ->  {"nom":"Brasa portàtil","data":"2027-04-21"}
+Quantes peces estan malmeses i quant costaran les reparacions pendents?  ->  {"malmeses":1,"euros":142}

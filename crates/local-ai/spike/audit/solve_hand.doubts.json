@@ -1,0 +1,19 @@
+[
+{"instruction":"Qui va treure les escombraries?","doubt":"The done list says Pol did it, but the open list still assigns the same chore to Oriol, so the intended answer could be Oriol."},
+{"instruction":"A qui li toca regar les plantes?","doubt":"The open task is Clara's, but Laia already did the same chore in the done list."},
+{"instruction":"Quants plans tinc a Gràcia?","doubt":"Some of the five Gràcia events (e.g. 2026-12-18 and 2026-12-19) are before the date, so counting only upcoming ones would give 3."},
+{"instruction":"Quanta gent fa anys aquest desembre?","doubt":"Counting all December dates gives 4, but only those from today on would give 3 (l'avi's is 2026-12-08)."},
+{"instruction":"Quantes coses em falten per comprar?","doubt":"Could be 5 products or 24 units."},
+{"instruction":"Quants pagaments ha fet la Mireia?","doubt":"Three payments counted, but 'ha fet' could be restricted to December or exclude the internet payment of November (then 2)."},
+{"instruction":"Quant s'ha pagat avui entre tot?","doubt":"Depends on 'avui' being the file's date 2026-12-21 rather than the stated today."},
+{"instruction":"Quant ha posat l'Arnau de la seva butxaca per al pis?","doubt":"Could mean only what he paid (106.38) or his net balance after shares."},
+{"instruction":"Quant hem pagat en total d'internet?","doubt":"Includes the November payment; limiting to December would give 156.18."},
+{"instruction":"Qui fa anys aquesta setmana?","doubt":"Week boundaries (Monday 2026-12-21 to Sunday 2026-12-27) and the output order are open to interpretation."},
+{"instruction":"Què tinc a l'agenda aquesta setmana?","doubt":"Week boundaries and whether to list titles in date order or source order."},
+{"instruction":"Quin és el proper esdeveniment que tinc?","doubt":"Depends on today being 2026-12-21; with the other stated date the next event differs."},
+{"instruction":"De qui és el següent aniversari?","doubt":"Depends on today being 2026-12-21; same-day or past dates change the answer."},
+{"instruction":"Quin ha estat el pagament més gran i de quant era?","doubt":"Gas 109.33 is the largest, but an unclear scope (e.g. per-person share) could change it."},
+{"instruction":"Quines tasques de la llista de fetes ha fet la Laia?","doubt":"Order of the two tasks (source order vs date order) is not specified."},
+{"instruction":"Quin dia vaig al cinema i quant va costar el gas?","doubt":"Cinema date is in the past relative to today's date, though still the only cinema event."},
+{"instruction":"Quants km he fet corrent i en quantes sortides?","doubt":"Plain duplicate-style total, but sums of floating values may be rounded to 13.4."}
+]

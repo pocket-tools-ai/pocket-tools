@@ -1,0 +1,34 @@
+[
+  {
+    "instruction": "On vam anar diumenge passat?",
+    "doubt": "Last Sunday is taken as 2027-05-16, the only outing that day."
+  },
+  {
+    "instruction": "Quants flamencs vaig comptar al final?",
+    "doubt": "Only one flamingo observation exists (40), so final is read as that one."
+  },
+  {
+    "instruction": "A quin taller anirà la viola?",
+    "doubt": "The viola revision on 2027-05-27 is in the future and is taken as the upcoming one."
+  },
+  {
+    "instruction": "Quant ens costen les revisions d'aquest mes?",
+    "doubt": "Includes the 2027-05-27 revision which has not happened yet."
+  },
+  {
+    "instruction": "Quins instruments s'han de tornar la setmana que ve?",
+    "doubt": "The viola (due 05-22) is this week, so only the trumpet falls next week; clarinet is already overdue."
+  },
+  {
+    "instruction": "Quines cerveses passen dels 6 graus?",
+    "doubt": "Mel i romer is a mead (11 degrees), not a beer, and IPA at 6.5 also exceeds 6."
+  },
+  {
+    "instruction": "Quina és la propera sortida?",
+    "doubt": "Prades on 2027-05-22 is tomorrow, taken as the next outing."
+  },
+  {
+    "instruction": "Quin abonament està més buit?",
+    "doubt": "Emptiest read as lowest balance (Jordi, 0)."
+  }
+]

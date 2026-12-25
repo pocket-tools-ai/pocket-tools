@@ -1,0 +1,24 @@
+  ✗ Quantes coses ens falten encara per comprar?
+      pla compra_pendent {quantitat: (([.compra_pendent[] | .quantitat] | add) // 0)}
+      → Answer(Object {"quantitat": Number(16)})
+      esperat {"quantitat":4} (calien ["compra_pendent"])
+  · no hi ha dades (seguretat 0.987), i no és cert: Qui va avançar els diners de la farmàcia?
+  ✗ Qui va avançar els diners de la farmàcia?
+      pla  null
+      → NotEnoughData
+      esperat {"persona":"Roger"} (calien ["pagaments"])
+  · no hi ha dades (seguretat 0.998), i no és cert: Qui va regar les plantes?
+  ✗ Qui va regar les plantes?
+      pla  null
+      → NotEnoughData
+      esperat {"persona":"Roger"} (calien ["tasques_fetes"])
+  ✗ Quant haurem de pagar pel que ens arriba el 18 de desembre?
+      pla compra_pendent {total_euros: (([.compra_pendent[] | select(.producte | ascii_downcase | contains("escombrar")) | .quantitat] | add) // 0)}
+      → Answer(Object {"total_euros": Number(0)})
+      esperat {"total_euros":112.2} (calien ["comandes"])
+  · no hi ha dades (seguretat 0.998), i és cert: Quin temps farà demà?
+  · no hi ha dades (seguretat 0.997), i és cert: Em pots dir el telèfon del lampista?
+  · no hi ha dades (seguretat 0.997), i és cert: Qui va guanyar el partit d'ahir?
+plan-qwen-3-Q8_0.gguf: encerts 36/40 (90.0%), tria les consultes 37/40, el router les ofereix 37/40, filtres sense resultat 0, errors 0; càrrega 440.6ms, mediana 16.73s (llegir 13.29s, dels quals abans de la pregunta 11.77s; escriure 2.99s), pitjor 20.13s, tokens 965
+    consultes ofertes per pregunta: de 4 a 7, mitjana 5.8
+    memòria màxima 1158968 kB (anònima ara 229628 kB)

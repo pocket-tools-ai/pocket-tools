@@ -1,0 +1,362 @@
+{
+  "inscripcions": {
+    "title": "Inscripció a una extraescolar",
+    "description": "Una inscripció d'un sol infant a una sola activitat extraescolar, amb el seu horari setmanal i el preu mensual. Un tutor amb diversos fills o un infant amb diverses activitats surt en diversos registres. No conté pagaments rebuts, telèfon ni adreça de la família.",
+    "type": "object",
+    "properties": {
+      "nen": {
+        "type": "string",
+        "description": "nom i cognom de l'infant inscrit (una sola persona); és el nom de pila de l'infant que altres eines poden tenir com a fill d'un contacte",
+        "examples": ["Anna Vila", "Joel Ribas", "Maria El Idrissi"]
+      },
+      "curs": {
+        "type": "string",
+        "description": "curs i grup de classe de l'infant, escrit en text lliure curt (nivell més lletra de grup, o P3, P4, P5 a infantil)",
+        "examples": ["1r C", "5è A", "P4"]
+      },
+      "activitat": {
+        "type": "string",
+        "description": "nom de l'activitat extraescolar, en text lliure; un sol nom d'activitat",
+        "examples": ["Judo", "Música", "Ioga"]
+      },
+      "dies": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "dies de la setmana en què es fa l'activitat (un o més), en minúscules i en català; és un horari que es repeteix cada setmana, no dates concretes",
+        "examples": [["dilluns", "dimecres"], ["divendres"]]
+      },
+      "hora": {
+        "type": "string",
+        "format": "time",
+        "description": "hora d'inici de l'activitat els dies indicats a 'dies' (format HH:MM); és una hora del dia que es repeteix, no un instant concret"
+      },
+      "preu_mes": {
+        "type": "number",
+        "description": "preu per mes d'aquesta activitat per a aquest infant, en euros (import mensual, no total del curs); no indica si ja s'ha pagat ni si inclou IVA"
+      },
+      "estat": {
+        "type": "string",
+        "enum": ["confirmada", "pendent de pagament", "llista d'espera", "baixa"],
+        "description": "estat de la inscripció: 'confirmada' = plaça assegurada; 'pendent de pagament' = reservada però encara no pagada; 'llista d'espera' = sense plaça de moment; 'baixa' = l'infant ja no hi participa"
+      },
+      "tutor": {
+        "type": "string",
+        "description": "nom i cognom del pare, mare o tutor legal responsable de la inscripció (la persona adulta de contacte; pot ser també un contacte d'altres eines, que hi pot tenir un segon cognom)",
+        "examples": ["Josep Ribas", "Carme Vila", "Hassan El Idrissi"]
+      },
+      "data_alta": {
+        "type": "string",
+        "format": "date",
+        "description": "dia en què es va registrar la inscripció (alta); pot ser una data futura si la inscripció s'ha fet amb antelació"
+      }
+    },
+    "required": ["nen", "curs", "activitat", "dies", "hora", "preu_mes", "estat", "tutor", "data_alta"]
+  },
+  "sessions_fetes": {
+    "title": "Sessió d'extraescolar",
+    "description": "Una sessió d'una activitat extraescolar en un dia concret, feta o cancel·lada, amb el monitor i el nombre d'infants presents. Una sessió és del grup sencer, no d'un infant; no conté la llista de qui hi va assistir ni preus.",
+    "type": "object",
+    "properties": {
+      "quan": {
+        "type": "string",
+        "format": "date",
+        "description": "dia en què es va fer (o havia de fer-se, si s'ha cancel·lat) la sessió; es refereix al dia de la sessió, no a quan es va registrar"
+      },
+      "activitat": {
+        "type": "string",
+        "description": "nom de l'activitat extraescolar de la sessió, text lliure; el mateix nom que es fa servir a les inscripcions",
+        "examples": ["Judo", "Música", "Ioga"]
+      },
+      "monitor": {
+        "type": "string",
+        "description": "nom i cognom de la persona que va dirigir la sessió (monitor o monitora); és una persona que pot ser també un contacte d'altres eines",
+        "examples": ["Anna Ribas", "Toni Camps", "Lluïsa Ferrer"]
+      },
+      "nens_presents": {
+        "type": "integer",
+        "description": "nombre d'infants que van assistir a la sessió (recompte total del grup); és 0 si la sessió s'ha cancel·lat"
+      },
+      "cancelada": {
+        "type": "boolean",
+        "description": "true si la sessió s'ha cancel·lat i no s'ha fet; false si s'ha fet amb normalitat"
+      },
+      "motiu": {
+        "type": "string",
+        "description": "motiu de la cancel·lació en text lliure curt; cadena buida si la sessió no s'ha cancel·lat",
+        "examples": ["Vaga de professorat", "Pati en obres", "Festiu local"]
+      }
+    },
+    "required": ["quan", "activitat", "monitor", "nens_presents", "cancelada", "motiu"]
+  },
+  "quotes": {
+    "title": "Quota de sòcia d'una família",
+    "description": "La quota anual de sòcia de l'AFA d'una família sencera (un registre per família, que pot cobrir diversos fills; el camp 'fills' diu quants). Inclou tant les quotes ja pagades com les que encara es deuen; el camp 'pagat' ho distingeix.",
+    "type": "object",
+    "properties": {
+      "familia": {
+        "type": "string",
+        "description": "només el cognom de la família (no un nom complet ni el nom d'una persona); pot ser un cognom compost amb partícula",
+        "examples": ["Ribas", "Camps", "El Idrissi"]
+      },
+      "import": {
+        "type": "number",
+        "description": "import total de la quota de tota la família, en euros (suma de tots els fills, no per fill); és la quantitat que s'ha de pagar o ja s'ha pagat segons 'pagat'"
+      },
+      "pagat": {
+        "type": "boolean",
+        "description": "true si la família ja ha pagat la quota; false si encara la deu"
+      },
+      "data_pagament": {
+        "type": "string",
+        "format": "date",
+        "description": "dia en què es va cobrar la quota; cadena buida si encara no s'ha pagat (pagat = false)"
+      },
+      "fills": {
+        "type": "integer",
+        "description": "nombre de fills de la família coberts per aquesta quota (recompte)"
+      }
+    },
+    "required": ["familia", "import", "pagat", "data_pagament", "fills"]
+  },
+  "despeses": {
+    "title": "Despesa de l'AFA",
+    "description": "Una despesa ja feta de l'AFA, amb el seu import total i qui n'ha avançat els diners. No indica si a qui ho ha avançat ja se li han retornat els diners ni inclou factura.",
+    "type": "object",
+    "properties": {
+      "concepte": {
+        "type": "string",
+        "description": "descripció lliure del que s'ha comprat o pagat, sovint amb l'esdeveniment al qual va destinat; pot barrejar article i motiu en un sol text",
+        "examples": ["Impressió de diplomes final de curs", "Llet i galetes per a la xocolatada", "Lloguer de carpa per a la festa"]
+      },
+      "import": {
+        "type": "number",
+        "description": "import total pagat per aquesta despesa, en euros (no per unitat); és diners ja gastats, no una previsió"
+      },
+      "qui": {
+        "type": "string",
+        "description": "qui ha avançat o pagat la despesa: pot ser un nom de pila, un nom amb inicial, un nom complet, o 'AFA' quan s'ha pagat directament del compte de l'associació; és una persona que pot ser també un contacte d'altres eines",
+        "examples": ["Anna", "Toni R.", "Lluïsa Ferrer"]
+      },
+      "dia": {
+        "type": "string",
+        "format": "date",
+        "description": "dia en què es va fer la despesa (pagament), no el de l'esdeveniment al qual va destinada"
+      },
+      "categoria": {
+        "type": "string",
+        "description": "categoria de la despesa en una sola paraula, triada lliurement per la persona que la registra (no és una llista tancada)",
+        "examples": ["festes", "material", "transport"]
+      }
+    },
+    "required": ["concepte", "import", "qui", "dia", "categoria"]
+  },
+  "esdeveniments": {
+    "title": "Esdeveniment de l'AFA",
+    "description": "Un esdeveniment, festa, sortida o reunió de l'AFA, amb la data, el lloc, qui n'és el responsable i a qui va adreçat. Inclou esdeveniments passats, confirmats, planificats i cancel·lats; no conté pressupost, despeses ni inscripcions individuals.",
+    "type": "object",
+    "properties": {
+      "nom": {
+        "type": "string",
+        "description": "nom de l'esdeveniment en text lliure, a vegades amb una explicació després de dos punts",
+        "examples": ["Calçotada de les famílies", "Sortida a la platja", "Reunió de delegats"]
+      },
+      "data": {
+        "type": "string",
+        "format": "date",
+        "description": "dia en què té lloc (o va tenir lloc) l'esdeveniment; pot ser futur. Si l'estat és 'pendent de data' és només una data provisional"
+      },
+      "hora": {
+        "type": "string",
+        "format": "time",
+        "description": "hora d'inici de l'esdeveniment (format HH:MM) el dia indicat a 'data'"
+      },
+      "lloc": {
+        "type": "string",
+        "description": "espai on es fa l'esdeveniment, text lliure (una sala de l'escola o un lloc fora); pot coincidir amb l'espai demanat a les reserves",
+        "examples": ["Biblioteca", "Aula 3", "Parc municipal"]
+      },
+      "responsable": {
+        "type": "string",
+        "description": "persona o departament encarregat de l'esdeveniment, escrit de maneres diverses (nom complet, nom de pila amb article, inicial amb cognom, nom amb el càrrec entre parèntesis, o un servei com 'direcció'); és una persona que pot ser també un contacte o un voluntari d'altres eines",
+        "examples": ["Anna Ribas", "el Toni", "Lluïsa (secretària)"]
+      },
+      "estat": {
+        "type": "string",
+        "enum": ["fet", "confirmat", "planificat", "pendent de data", "pendent de permís", "cancel·lat"],
+        "description": "estat de l'esdeveniment: 'fet' = ja s'ha celebrat; 'confirmat' = tot acordat; 'planificat' = previst però encara no tancat; 'pendent de data' = falta decidir el dia; 'pendent de permís' = falta autorització de l'escola; 'cancel·lat' = no es farà"
+      },
+      "participants": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "col·lectius als quals s'adreça l'esdeveniment (grups com famílies, cursos, activitats o 'junta'), no persones concretes; buit si no n'hi ha cap",
+        "examples": [["famílies"], ["2n", "3r"], ["junta", "voluntaris"]]
+      }
+    },
+    "required": ["nom", "data", "hora", "lloc", "responsable", "estat", "participants"]
+  },
+  "reserves_espais": {
+    "title": "Petició d'espai de l'escola",
+    "description": "Una petició de reserva d'un espai de l'escola per a una franja horària d'un dia, amb la resposta rebuda. Inclou peticions encara sense resposta i les denegades; no diu qui ha fet la petició.",
+    "type": "object",
+    "properties": {
+      "espai": {
+        "type": "string",
+        "description": "nom de l'espai de l'escola que es demana (una sola sala o zona), text lliure; pot coincidir amb el lloc d'un esdeveniment",
+        "examples": ["Biblioteca", "Aula 3", "Sala de professors"]
+      },
+      "dia": {
+        "type": "string",
+        "format": "date",
+        "description": "dia per al qual es demana l'espai; pot ser futur"
+      },
+      "de": {
+        "type": "string",
+        "format": "time",
+        "description": "hora d'inici de la reserva (format HH:MM); inclou sovint el temps de preparació, per tant pot ser anterior a l'hora de l'esdeveniment"
+      },
+      "fins": {
+        "type": "string",
+        "format": "time",
+        "description": "hora de finalització de la reserva (format HH:MM) el mateix dia"
+      },
+      "per_a": {
+        "type": "string",
+        "description": "per a què es demana l'espai: normalment el nom d'un esdeveniment o activitat, a vegades abreujat o amb un prefix com 'assaig de'; text lliure, no sempre idèntic al nom de l'esdeveniment",
+        "examples": ["Calçotada", "assaig de Música", "Reunió de delegats"]
+      },
+      "resposta": {
+        "type": "string",
+        "enum": ["sol·licitada", "aprovada", "denegada"],
+        "description": "estat de la petició: 'sol·licitada' = demanada, encara sense resposta de l'escola; 'aprovada' = l'escola ha dit que sí; 'denegada' = l'escola ha dit que no"
+      }
+    },
+    "required": ["espai", "dia", "de", "fins", "per_a", "resposta"]
+  },
+  "comandes": {
+    "title": "Línia de comanda de material",
+    "description": "Una línia d'una comanda de material: un article amb la quantitat demanada a un proveïdor (diverses unitats d'un mateix article en un sol registre; el camp 'quantitat' diu quantes). Conté el preu per unitat, no el total, i no diu si s'ha pagat.",
+    "type": "object",
+    "properties": {
+      "article": {
+        "type": "string",
+        "description": "nom de l'article en text lliure, sovint amb entre parèntesis el format de l'embalatge o el pes (p. ex. un paquet o una caixa de diverses peces); en aquest cas cada unitat de 'quantitat' és un paquet o una caixa sencers",
+        "examples": ["Bolígrafs blaus (caixa 50)", "Paper de cuina (kg)", "Taula plegable"]
+      },
+      "quantitat": {
+        "type": "integer",
+        "description": "nombre d'unitats demanades de l'article (recompte, en la unitat que descriu 'article')"
+      },
+      "preu_unitat": {
+        "type": "number",
+        "description": "preu d'una unitat de l'article, en euros (no el total de la línia; el total és quantitat per preu_unitat); no indica si inclou IVA"
+      },
+      "proveidor": {
+        "type": "string",
+        "description": "nom del negoci o empresa a qui es compra; és un proveïdor que pot ser també un contacte d'altres eines",
+        "examples": ["Papereria Lluna", "Ferreteria Soler", "Distribucions Pla"]
+      },
+      "per_a": {
+        "type": "string",
+        "description": "activitat, esdeveniment o ús al qual va destinat el material, en text lliure (a vegades abreujat respecte del nom de l'esdeveniment)",
+        "examples": ["Calçotada", "Música", "tallers"]
+      },
+      "demanat_per": {
+        "type": "string",
+        "description": "persona de l'AFA que ha fet la comanda, escrita de maneres diverses (nom complet, nom amb inicial del cognom o amb inicial); és una persona que pot ser també un contacte d'altres eines",
+        "examples": ["Anna Ribas", "Toni C.", "Lluïsa F."]
+      },
+      "dia_comanda": {
+        "type": "string",
+        "format": "date",
+        "description": "dia en què es va fer la comanda al proveïdor (no el de lliurament ni el de pagament)"
+      },
+      "rebut": {
+        "type": "boolean",
+        "description": "true si el material ja ha arribat i s'ha rebut; false si encara s'espera el lliurament"
+      }
+    },
+    "required": ["article", "quantitat", "preu_unitat", "proveidor", "per_a", "demanat_per", "dia_comanda", "rebut"]
+  },
+  "torns": {
+    "title": "Torn de voluntariat",
+    "description": "Un torn de voluntariat: una tasca concreta en un dia i lloc, amb diverses places i la llista de voluntaris que s'hi han apuntat (un registre pot agrupar diverses persones; 'places' diu la capacitat total). Inclou torns passats i futurs, plens i buits.",
+    "type": "object",
+    "properties": {
+      "quan": {
+        "type": "string",
+        "format": "date",
+        "description": "dia en què es fa el torn; pot ser futur. Només hi ha el dia, no l'hora"
+      },
+      "tasca": {
+        "type": "string",
+        "description": "què han de fer els voluntaris, descripció lliure curta",
+        "examples": ["Preparar les taules", "Control d'entrada", "Netejar el pati"]
+      },
+      "lloc": {
+        "type": "string",
+        "description": "lloc de l'escola o de fora on es fa la tasca, text lliure; pot coincidir amb el lloc d'un esdeveniment",
+        "examples": ["Biblioteca", "Pati petit", "Entrada principal"]
+      },
+      "voluntaris": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "description": "una persona apuntada al torn, escrita com es vulgui (nom complet, només nom de pila, nom amb inicial, o amb article); pot ser també un contacte d'altres eines"
+        },
+        "description": "persones apuntades al torn, una per element; buit si encara no s'hi ha apuntat ningú",
+        "examples": [["Anna Ribas", "Toni C."], ["la Lluïsa"]]
+      },
+      "places": {
+        "type": "integer",
+        "description": "nombre total de places de voluntari que té el torn (capacitat, no les que queden lliures); pot ser superior al nombre de voluntaris apuntats"
+      },
+      "confirmat": {
+        "type": "boolean",
+        "description": "true si el torn està confirmat i es farà; false si encara és provisional"
+      }
+    },
+    "required": ["quan", "tasca", "lloc", "voluntaris", "places", "confirmat"]
+  },
+  "contactes": {
+    "title": "Contacte de l'AFA",
+    "description": "Un contacte de la llibreta de l'AFA: una persona (família, monitor) o un negoci o servei (proveïdor, escola). Un registre és un sol contacte; els fills hi surten només per nom de pila. No conté pagaments ni inscripcions.",
+    "type": "object",
+    "properties": {
+      "nom": {
+        "type": "string",
+        "description": "nom del contacte: per a persones, el nom amb un o dos cognoms; per a negocis i serveis, el nom comercial o del servei. Les persones poden aparèixer en altres eines amb el nom més curt, amb inicial o només de pila",
+        "examples": ["Anna Ribas Camps", "Toni Soler", "Papereria Lluna"]
+      },
+      "mobil": {
+        "type": "string",
+        "description": "número de telèfon escrit en text amb espais entre grups de xifres; tot i el nom del camp, en negocis i serveis pot ser un telèfon fix",
+        "examples": ["611 22 33 44", "933 12 45 67"]
+      },
+      "aniversari": {
+        "type": "string",
+        "format": "date",
+        "description": "data de naixement de la persona (any inclòs); cadena buida per a negocis i serveis"
+      },
+      "adreca": {
+        "type": "string",
+        "description": "adreça postal en text lliure d'una sola línia (carrer, número, pis i població); pot ser un polígon o sense número",
+        "examples": ["C/ Major 12, 2n 1a, Mataró", "Av. del Mar s/n, Mataró"]
+      },
+      "relacio": {
+        "type": "string",
+        "description": "relació del contacte amb l'AFA o l'escola, en text lliure curt; pot ajuntar diversos rols en un sol text (p. ex. càrrec i funció de monitor)",
+        "examples": ["secretària de l'AFA", "mare voluntària", "monitor de judo i pare"]
+      },
+      "fills": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "description": "nom de pila d'un fill o filla"
+        },
+        "description": "fills del contacte a l'escola, només amb el nom de pila (sense cognoms), que coincideix amb el nom de pila d'infants d'altres eines; buit si no en té o si no és una família",
+        "examples": [["Pau", "Anna"], ["Nil"]]
+      }
+    },
+    "required": ["nom", "mobil", "aniversari", "adreca", "relacio", "fills"]
+  }
+}

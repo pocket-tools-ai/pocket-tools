@@ -1,0 +1,56 @@
+  ✗ Quantes coses ens falten encara per comprar?
+      pla compra_pendent {quantitat: (([.compra_pendent[] | select(.quantitat < .compra_pendent) | .quantitat] | add) // 0)}
+      → Answer(Object {"quantitat": Number(0)})
+      esperat {"quantitat":4} (calien ["compra_pendent"])
+  ✗ Què és el darrer que s'ha comprat a casa?
+      pla compra_feta [.compra_feta[] | select(.comprat_per == "Júlia" and .data <= "2026-12-17")] | max_by(.data) | {producte: .producte}
+      → Answer(Object {"producte": String("ous")})
+      esperat {"producte":"cafè"} (calien ["compra_feta"])
+  · no hi ha dades (seguretat 1.000), i no és cert: Qui va avançar els diners de la farmàcia?
+  ✗ Qui va avançar els diners de la farmàcia?
+      pla  null
+      → NotEnoughData
+      esperat {"persona":"Roger"} (calien ["pagaments"])
+  ✗ En quantes despeses compartides hi entro jo?
+      pla pagaments {despeses: ([.pagaments[] | select((.pagat_per | ascii_downcase) == "jo")] | add)}
+      → Answer(Object {"despeses": Object {"concepte": String("Sopar"), "euros": Number(77.99), "pagat_per": String("jo"), "data": String("2026-12-01"), "entre": Array [String("Roger"), String("jo"), String("Marta"), String("Mireia")]}})
+      esperat {"despeses":3} (calien ["pagaments"])
+  ✗ Què puc cuinar si tinc pasta a la nevera? Dona'm els plats que en porten.
+      pla compra_pendent {plats: ([.compra_pendent[] | select(.producte | ascii_downcase | contains("pasta")) | .producte] | unique)}
+      → Answer(Object {"plats": Array [String("pasta")]})
+      esperat {"plats":["canelons","escalivada"]} (calien ["receptes"])
+  · no hi ha dades (seguretat 1.000), i no és cert: A qui li toca aspirar?
+  ✗ A qui li toca aspirar?
+      pla  null
+      → NotEnoughData
+      esperat {"persona":"Anna"} (calien ["tasques_obertes"])
+  ✗ Quina feina és la que corre més pressa, i per quin dia l'hem de tenir feta?
+      pla tasques_fetes .tasques_fetes | min_by(.data) | {tasca: .tasca, dia: .data}
+      → Answer(Object {"tasca": String("regar les plantes"), "dia": String("2026-12-12")})
+      esperat {"tasca":"treure les escombraries","dia":"2026-12-19"} (calien ["tasques_obertes"])
+  ✗ Qui va regar les plantes?
+      pla tasques_fetes first(.tasques_fetes[] | select(.tasca | ascii_downcase | contains("regar"))) | {persona: .feta_per}
+      → Answer(Object {"persona": String("Pau")})
+      esperat {"persona":"Roger"} (calien ["tasques_fetes"])
+  ✗ Què es va fer el dissabte passat per casa?
+      pla tasques_fetes {tasques: [.tasques_fetes[] | select(.data == "2026-12-15") | .tasca]}
+      → Answer(Object {"tasques": Array [String("fregar els plats")]})
+      esperat {"tasques":["regar les plantes","escombrar","posar rentadores","treure les escombraries"]} (calien ["tasques_fetes"])
+  ✗ Quants minuts en total ha tocat l'Èlia?
+      pla sessions_practica {minuts: (([.sessions_practica[] | select((.alumne | ascii_downcase) == "èlia") | .minuts] | add) // 0)}
+      → Answer(Object {"minuts": Number(0)})
+      esperat {"minuts":95} (calien ["sessions_practica"])
+  ✗ Quant haurem de pagar pel que ens arriba el 18 de desembre?
+      pla comandes {total_euros: (([.comandes[] | select(.entrega == "2026-12-18") | .preu] | add) // 0)}
+      → Answer(Object {"total_euros": Number(9.9)})
+      esperat {"total_euros":112.2} (calien ["comandes"])
+  ✗ Quantes coses de la cooperativa ens arriben aquesta setmana?
+      pla comandes {productes: ([.comandes[] | select(.entrega >= "2026-12-14" and .entrega <= "2026-12-20") | .quantitat] | add)}
+      → Answer(Object {"productes": Number(29)})
+      esperat {"productes":2} (calien ["comandes"])
+  · no hi ha dades (seguretat 1.000), i és cert: Quin temps farà demà?
+  · no hi ha dades (seguretat 1.000), i és cert: Em pots dir el telèfon del lampista?
+  · no hi ha dades (seguretat 1.000), i és cert: Qui va guanyar el partit d'ahir?
+plan-qwen-1-Q8_0.gguf: encerts 28/40 (70.0%), tria les consultes 36/40, el router les ofereix 39/40, filtres sense resultat 0, errors 0; càrrega 475.9ms, mediana 33.75s (llegir 15.20s, escriure 16.88s), pitjor 48.89s, tokens 980
+    consultes ofertes per pregunta: de 5 a 7, mitjana 6.0
+    memòria màxima 1365012 kB (anònima ara 247044 kB)

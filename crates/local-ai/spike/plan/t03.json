@@ -1,0 +1,4066 @@
+{
+ "date": "2026-10-09",
+ "tools": [
+  {
+   "name": "Cor",
+   "queries": [
+    {
+     "name": "assajos_cor",
+     "description": "Llista els assajos del cor amb la data, l'hora, el lloc, la peça que es treballa, qui dirigeix i quanta gent ha vingut o ha confirmat.",
+     "records": [
+      {
+       "data": "2026-09-15",
+       "hora": "19:30",
+       "lloc": "Local de l'Ateneu",
+       "peca": "Locus iste",
+       "qui_dirigeix": "Marta Puig",
+       "confirmats": 24
+      },
+      {
+       "data": "2026-09-22",
+       "hora": "19:30",
+       "lloc": "Local de l'Ateneu",
+       "peca": "Ave verum",
+       "qui_dirigeix": "Marta Puig",
+       "confirmats": 21
+      },
+      {
+       "data": "2026-09-29",
+       "hora": "20:00",
+       "lloc": "Església de Sant Esteve",
+       "peca": "Locus iste",
+       "qui_dirigeix": "Jordi Camps",
+       "confirmats": 27
+      },
+      {
+       "data": "2026-10-02",
+       "hora": "19:00",
+       "lloc": "Casal de Gràcia",
+       "peca": "El cant dels ocells",
+       "qui_dirigeix": "Marta Puig",
+       "confirmats": 19
+      },
+      {
+       "data": "2026-10-06",
+       "hora": "19:30",
+       "lloc": "Local de l'Ateneu",
+       "peca": "Ave verum",
+       "qui_dirigeix": "Marta Puig",
+       "confirmats": 23
+      },
+      {
+       "data": "2026-10-08",
+       "hora": "20:00",
+       "lloc": "Església de Sant Esteve",
+       "peca": "Virolai",
+       "qui_dirigeix": "Jordi Camps",
+       "confirmats": 26
+      },
+      {
+       "data": "2026-10-13",
+       "hora": "19:30",
+       "lloc": "Local de l'Ateneu",
+       "peca": "El cant dels ocells",
+       "qui_dirigeix": "Marta Puig",
+       "confirmats": 22
+      },
+      {
+       "data": "2026-10-15",
+       "hora": "20:00",
+       "lloc": "Església de Sant Esteve",
+       "peca": "Virolai",
+       "qui_dirigeix": "Jordi Camps",
+       "confirmats": 18
+      },
+      {
+       "data": "2026-10-20",
+       "hora": "19:30",
+       "lloc": "Casal de Gràcia",
+       "peca": "Locus iste",
+       "qui_dirigeix": "Marta Puig",
+       "confirmats": 12
+      },
+      {
+       "data": "2026-10-27",
+       "hora": "19:30",
+       "lloc": "Local de l'Ateneu",
+       "peca": "Ave verum",
+       "qui_dirigeix": "Núria Vidal",
+       "confirmats": 9
+      },
+      {
+       "data": "2026-11-03",
+       "hora": "19:30",
+       "lloc": "Local de l'Ateneu",
+       "peca": "Virolai",
+       "qui_dirigeix": "Marta Puig",
+       "confirmats": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Banda",
+   "queries": [
+    {
+     "name": "repertori_banda",
+     "description": "Llista les cançons de la banda amb el títol, l'estil, els minuts que duren, qui les canta i la data del concert on es toquen.",
+     "records": [
+      {
+       "titol": "Ai, ai, ai",
+       "estil": "rumba",
+       "minuts": 4,
+       "qui_canta": "Pol",
+       "data_concert": "2026-09-19"
+      },
+      {
+       "titol": "Mediterràneo",
+       "estil": "pop",
+       "minuts": 5,
+       "qui_canta": "Laia",
+       "data_concert": "2026-09-19"
+      },
+      {
+       "titol": "Boig per tu",
+       "estil": "rock",
+       "minuts": 4,
+       "qui_canta": "Pol",
+       "data_concert": "2026-10-10"
+      },
+      {
+       "titol": "Una nit al Born",
+       "estil": "rumba",
+       "minuts": 6,
+       "qui_canta": "Laia",
+       "data_concert": "2026-10-10"
+      },
+      {
+       "titol": "Camins de ferro",
+       "estil": "folk",
+       "minuts": 5,
+       "qui_canta": "Biel",
+       "data_concert": "2026-10-10"
+      },
+      {
+       "titol": "Tramuntana",
+       "estil": "rock",
+       "minuts": 7,
+       "qui_canta": "Biel",
+       "data_concert": "2026-10-24"
+      },
+      {
+       "titol": "Sense claus",
+       "estil": "pop",
+       "minuts": 3,
+       "qui_canta": "Laia",
+       "data_concert": "2026-10-24"
+      },
+      {
+       "titol": "Pluja d'estiu",
+       "estil": "folk",
+       "minuts": 4,
+       "qui_canta": "Pol",
+       "data_concert": "2026-10-24"
+      },
+      {
+       "titol": "El meu poble",
+       "estil": "rock",
+       "minuts": 5,
+       "qui_canta": "Pol",
+       "data_concert": "2026-11-07"
+      },
+      {
+       "titol": "Mar de fons",
+       "estil": "pop",
+       "minuts": 6,
+       "qui_canta": "Laia",
+       "data_concert": "2026-11-07"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Grup de teatre",
+   "queries": [
+    {
+     "name": "papers_obra",
+     "description": "Llista els personatges de l'obra de teatre amb qui els fa, quantes frases tenen, amb quins actors surten, si ja tenen vestit i la data del seu proper assaig.",
+     "records": [
+      {
+       "personatge": "Mercè",
+       "qui_el_fa": "Anna Roca",
+       "frases": 120,
+       "amb_qui_surt": [
+        "Pere Soler",
+        "Lola Martí"
+       ],
+       "ja_te_vestit": true,
+       "proper_assaig": "2026-10-12"
+      },
+      {
+       "personatge": "Pare Anselm",
+       "qui_el_fa": "Josep Bosch",
+       "frases": 85,
+       "amb_qui_surt": [
+        "Anna Roca",
+        "Teresa Font"
+       ],
+       "ja_te_vestit": true,
+       "proper_assaig": "2026-10-12"
+      },
+      {
+       "personatge": "El Notari",
+       "qui_el_fa": "Pere Soler",
+       "frases": 60,
+       "amb_qui_surt": [
+        "Anna Roca",
+        "Josep Bosch"
+       ],
+       "ja_te_vestit": false,
+       "proper_assaig": "2026-10-14"
+      },
+      {
+       "personatge": "La Vídua",
+       "qui_el_fa": "Teresa Font",
+       "frases": 95,
+       "amb_qui_surt": [
+        "Josep Bosch",
+        "Lola Martí"
+       ],
+       "ja_te_vestit": false,
+       "proper_assaig": "2026-10-14"
+      },
+      {
+       "personatge": "El Marquès",
+       "qui_el_fa": "Marc Ribes",
+       "frases": 40,
+       "amb_qui_surt": [
+        "Lola Martí"
+       ],
+       "ja_te_vestit": false,
+       "proper_assaig": "2026-10-10"
+      },
+      {
+       "personatge": "La Cambrera",
+       "qui_el_fa": "Lola Martí",
+       "frases": 55,
+       "amb_qui_surt": [
+        "Anna Roca",
+        "Marc Ribes",
+        "Pere Soler"
+       ],
+       "ja_te_vestit": true,
+       "proper_assaig": "2026-10-16"
+      },
+      {
+       "personatge": "Jove Pere",
+       "qui_el_fa": "Oriol Casas",
+       "frases": 70,
+       "amb_qui_surt": [
+        "Anna Roca",
+        "Teresa Font"
+       ],
+       "ja_te_vestit": true,
+       "proper_assaig": "2026-10-09"
+      },
+      {
+       "personatge": "Tia Roser",
+       "qui_el_fa": "Montse Gil",
+       "frases": 30,
+       "amb_qui_surt": [
+        "Teresa Font"
+       ],
+       "ja_te_vestit": false,
+       "proper_assaig": "2026-10-19"
+      },
+      {
+       "personatge": "L'Inspector",
+       "qui_el_fa": "Quim Serra",
+       "frases": 45,
+       "amb_qui_surt": [
+        "Pere Soler",
+        "Montse Gil"
+       ],
+       "ja_te_vestit": false,
+       "proper_assaig": "2026-10-19"
+      },
+      {
+       "personatge": "La Nena",
+       "qui_el_fa": "Júlia Pons",
+       "frases": 15,
+       "amb_qui_surt": [
+        "Anna Roca",
+        "Teresa Font"
+       ],
+       "ja_te_vestit": true,
+       "proper_assaig": "2026-10-12"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Cineclub",
+   "queries": [
+    {
+     "name": "pelis_cineclub",
+     "description": "Llista les pel·lícules del cineclub amb el títol, qui les dirigeix, el dia de la projecció, qui les proposa, els minuts que duren i si ja s'han vist.",
+     "records": [
+      {
+       "titol": "Pa negre",
+       "direccio": "Agustí Villaronga",
+       "dia": "2026-09-11",
+       "qui_la_proposa": "Carme",
+       "minuts": 108,
+       "ja_vista": true
+      },
+      {
+       "titol": "Estiu 1993",
+       "direccio": "Carla Simón",
+       "dia": "2026-09-18",
+       "qui_la_proposa": "Ramon",
+       "minuts": 97,
+       "ja_vista": true
+      },
+      {
+       "titol": "Alcarràs",
+       "direccio": "Carla Simón",
+       "dia": "2026-09-25",
+       "qui_la_proposa": "Carme",
+       "minuts": 120,
+       "ja_vista": true
+      },
+      {
+       "titol": "Tres dies amb la família",
+       "direccio": "Mar Coll",
+       "dia": "2026-10-02",
+       "qui_la_proposa": "Joana",
+       "minuts": 100,
+       "ja_vista": true
+      },
+      {
+       "titol": "Incerta glòria",
+       "direccio": "Agustí Villaronga",
+       "dia": "2026-10-09",
+       "qui_la_proposa": "Ramon",
+       "minuts": 115,
+       "ja_vista": false
+      },
+      {
+       "titol": "El cosmonauta",
+       "direccio": "Nicolás Alcalá",
+       "dia": "2026-10-16",
+       "qui_la_proposa": "Joana",
+       "minuts": 110,
+       "ja_vista": false
+      },
+      {
+       "titol": "Dies d'agost",
+       "direccio": "Marc Recha",
+       "dia": "2026-10-23",
+       "qui_la_proposa": "Carme",
+       "minuts": 90,
+       "ja_vista": false
+      },
+      {
+       "titol": "Tots volem el millor per a ella",
+       "direccio": "Mar Coll",
+       "dia": "2026-10-30",
+       "qui_la_proposa": "Ramon",
+       "minuts": 95,
+       "ja_vista": false
+      },
+      {
+       "titol": "Bicicleta, cullera, poma",
+       "direccio": "Carles Bosch",
+       "dia": "2026-11-06",
+       "qui_la_proposa": "Joana",
+       "minuts": 100,
+       "ja_vista": false
+      },
+      {
+       "titol": "Sis dies corrents",
+       "direccio": "Neus Ballús",
+       "dia": "2026-11-13",
+       "qui_la_proposa": "Carme",
+       "minuts": 87,
+       "ja_vista": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Club de lectura",
+   "queries": [
+    {
+     "name": "llibres_club",
+     "description": "Llista els llibres del club de lectura amb el títol, l'autoria, les pàgines, el dia de la trobada, qui el proposa i qui l'ha acabat de llegir.",
+     "records": [
+      {
+       "titol": "Mirall trencat",
+       "autoria": "Mercè Rodoreda",
+       "pagines": 408,
+       "data_trobada": "2026-09-04",
+       "qui_el_proposa": "Elisenda",
+       "qui_l_ha_acabat": [
+        "Elisenda",
+        "Pau",
+        "Roser",
+        "Jaume"
+       ]
+      },
+      {
+       "titol": "Laura a la ciutat dels sants",
+       "autoria": "Miquel Llor",
+       "pagines": 330,
+       "data_trobada": "2026-09-11",
+       "qui_el_proposa": "Roser",
+       "qui_l_ha_acabat": [
+        "Roser",
+        "Pau",
+        "Jaume",
+        "Elisenda"
+       ]
+      },
+      {
+       "titol": "Solitud",
+       "autoria": "Víctor Català",
+       "pagines": 272,
+       "data_trobada": "2026-09-18",
+       "qui_el_proposa": "Pau",
+       "qui_l_ha_acabat": [
+        "Elisenda",
+        "Pau",
+        "Roser"
+       ]
+      },
+      {
+       "titol": "Antologia poètica",
+       "autoria": "Miquel Martí i Pol",
+       "pagines": 120,
+       "data_trobada": "2026-09-25",
+       "qui_el_proposa": "Jaume",
+       "qui_l_ha_acabat": [
+        "Jaume",
+        "Pau",
+        "Roser"
+       ]
+      },
+      {
+       "titol": "Les veus del Pamano",
+       "autoria": "Jaume Cabré",
+       "pagines": 640,
+       "data_trobada": "2026-10-02",
+       "qui_el_proposa": "Roser",
+       "qui_l_ha_acabat": [
+        "Roser",
+        "Pau",
+        "Jaume"
+       ]
+      },
+      {
+       "titol": "Pedra de tartera",
+       "autoria": "Maria Barbal",
+       "pagines": 160,
+       "data_trobada": "2026-10-16",
+       "qui_el_proposa": "Jaume",
+       "qui_l_ha_acabat": [
+        "Jaume",
+        "Elisenda"
+       ]
+      },
+      {
+       "titol": "Mecanoscrit del segon origen",
+       "autoria": "Manuel de Pedrolo",
+       "pagines": 250,
+       "data_trobada": "2026-10-23",
+       "qui_el_proposa": "Pau",
+       "qui_l_ha_acabat": [
+        "Pau"
+       ]
+      },
+      {
+       "titol": "Canto jo i la muntanya balla",
+       "autoria": "Irene Solà",
+       "pagines": 232,
+       "data_trobada": "2026-10-30",
+       "qui_el_proposa": "Elisenda",
+       "qui_l_ha_acabat": [
+        "Elisenda"
+       ]
+      },
+      {
+       "titol": "Terra baixa",
+       "autoria": "Àngel Guimerà",
+       "pagines": 110,
+       "data_trobada": "2026-11-13",
+       "qui_el_proposa": "Roser",
+       "qui_l_ha_acabat": [
+        "Roser"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Concurs de fotos",
+   "queries": [
+    {
+     "name": "fotos_concurs",
+     "description": "Llista les fotos presentades al concurs amb el títol, qui l'ha feta, la categoria, els vots, la data d'enviament i si és finalista.",
+     "records": [
+      {
+       "titol": "Boira a Montserrat",
+       "qui_l_ha_feta": "Laia Serra",
+       "categoria": "paisatge",
+       "vots": 34,
+       "data_enviament": "2026-09-22",
+       "es_finalista": true
+      },
+      {
+       "titol": "El mercat de Vic",
+       "qui_l_ha_feta": "Joan Pla",
+       "categoria": "carrer",
+       "vots": 21,
+       "data_enviament": "2026-09-25",
+       "es_finalista": false
+      },
+      {
+       "titol": "Mans de ceramista",
+       "qui_l_ha_feta": "Neus Bosch",
+       "categoria": "retrat",
+       "vots": 41,
+       "data_enviament": "2026-09-29",
+       "es_finalista": true
+      },
+      {
+       "titol": "Capvespre al delta",
+       "qui_l_ha_feta": "Laia Serra",
+       "categoria": "paisatge",
+       "vots": 28,
+       "data_enviament": "2026-10-01",
+       "es_finalista": false
+      },
+      {
+       "titol": "Castellers a Valls",
+       "qui_l_ha_feta": "Pere Mas",
+       "categoria": "carrer",
+       "vots": 52,
+       "data_enviament": "2026-10-03",
+       "es_finalista": true
+      },
+      {
+       "titol": "La iaia Pepa",
+       "qui_l_ha_feta": "Neus Bosch",
+       "categoria": "retrat",
+       "vots": 37,
+       "data_enviament": "2026-10-05",
+       "es_finalista": false
+      },
+      {
+       "titol": "Pluja a Gràcia",
+       "qui_l_ha_feta": "Joan Pla",
+       "categoria": "carrer",
+       "vots": 15,
+       "data_enviament": "2026-10-06",
+       "es_finalista": false
+      },
+      {
+       "titol": "Neu al Pedraforca",
+       "qui_l_ha_feta": "Joan Pla",
+       "categoria": "paisatge",
+       "vots": 19,
+       "data_enviament": "2026-10-07",
+       "es_finalista": false
+      },
+      {
+       "titol": "Ball de bastons",
+       "qui_l_ha_feta": "Pere Mas",
+       "categoria": "carrer",
+       "vots": 25,
+       "data_enviament": "2026-10-08",
+       "es_finalista": false
+      },
+      {
+       "titol": "Ulls de nen",
+       "qui_l_ha_feta": "Laia Serra",
+       "categoria": "retrat",
+       "vots": 30,
+       "data_enviament": "2026-10-09",
+       "es_finalista": false
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "question": "Qui dirigeix l'assaig del 20 d'octubre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "director": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "director"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "first(.assajos_cor[] | select(.data == \"2026-10-20\")) | {director: .qui_dirigeix}"
+  },
+  {
+   "question": "A quina hora quedem el 3 de novembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "hora"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "first(.assajos_cor[] | select(.data == \"2026-11-03\")) | {hora: .hora}"
+  },
+  {
+   "question": "On assagem el 27 d'octubre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "first(.assajos_cor[] | select(.data == \"2026-10-27\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quanta gent va venir el 29 de setembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "first(.assajos_cor[] | select(.data == \"2026-09-29\")) | {persones: .confirmats}"
+  },
+  {
+   "question": "Quina peça fèiem el 22 de setembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peca": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "peca"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "first(.assajos_cor[] | select(.data == \"2026-09-22\")) | {peca: .peca}"
+  },
+  {
+   "question": "Qui va portar l'assaig del 15 de setembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "director": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "director"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "first(.assajos_cor[] | select(.data == \"2026-09-15\")) | {director: .qui_dirigeix}"
+  },
+  {
+   "question": "On cantarem el 15 d'octubre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "first(.assajos_cor[] | select(.data == \"2026-10-15\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quants assajos tenim a Sant Esteve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{total: ([.assajos_cor[] | select(.lloc | ascii_downcase | contains(\"sant esteve\"))] | length)}"
+  },
+  {
+   "question": "Quants assajos hi ha apuntats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{total: (.assajos_cor | length)}"
+  },
+  {
+   "question": "Quants assajos dirigeix la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{total: ([.assajos_cor[] | select(.qui_dirigeix | ascii_downcase | contains(\"marta\"))] | length)}"
+  },
+  {
+   "question": "Quantes vegades assagem l'Ave verum?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{total: ([.assajos_cor[] | select((.peca | ascii_downcase) == \"ave verum\")] | length)}"
+  },
+  {
+   "question": "Quants cantaires hem sumat en total a Sant Esteve fins avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{persones: (([.assajos_cor[] | select((.lloc | ascii_downcase | contains(\"sant esteve\")) and .data <= \"2026-10-09\") | .confirmats] | add) // 0)}"
+  },
+  {
+   "question": "Quanta gent ve de mitjana als assajos del local de l'Ateneu fins ara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{persones: ([.assajos_cor[] | select((.lloc | ascii_downcase | contains(\"ateneu\")) and .data <= \"2026-10-09\") | .confirmats] | add / length)}"
+  },
+  {
+   "question": "Quants confirmats hi ha en total per a l'octubre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{persones: (([.assajos_cor[] | select(.data >= \"2026-10-01\" and .data <= \"2026-10-31\") | .confirmats] | add) // 0)}"
+  },
+  {
+   "question": "Quanta gent ha vingut de mitjana als assajos de la Marta fins ara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{persones: ([.assajos_cor[] | select((.qui_dirigeix | ascii_downcase | contains(\"marta\")) and .data <= \"2026-10-09\") | .confirmats] | add / length)}"
+  },
+  {
+   "question": "Quines peces ha dirigit en Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peces": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "peces"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{peces: ([.assajos_cor[] | select(.qui_dirigeix | ascii_downcase | contains(\"jordi\")) | .peca] | unique)}"
+  },
+  {
+   "question": "Quins dies assagem al Casal de Gràcia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{dies: [.assajos_cor[] | select(.lloc | ascii_downcase | contains(\"gràcia\")) | .data]}"
+  },
+  {
+   "question": "En quins assajos som més de 25?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{dies: [.assajos_cor[] | select(.confirmats > 25) | .data]}"
+  },
+  {
+   "question": "Quins assajos comencen a les vuit del vespre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{dies: [.assajos_cor[] | select(.hora == \"20:00\") | .data]}"
+  },
+  {
+   "question": "Quin assaig ha tingut més gent fins ara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "data",
+     "persones"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "[.assajos_cor[] | select(.data <= \"2026-10-09\")] | max_by(.confirmats) | {data: .data, persones: .confirmats}"
+  },
+  {
+   "question": "Quan és el següent assaig?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "hora"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "[.assajos_cor[] | select(.data >= \"2026-10-09\")] | min_by(.data) | {data: .data, hora: .hora}"
+  },
+  {
+   "question": "Quina peça vam fer l'últim dia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peca": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "peca"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "[.assajos_cor[] | select(.data <= \"2026-10-09\")] | max_by(.data) | {peca: .peca}"
+  },
+  {
+   "question": "Què vam cantar ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "peca": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "peca"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "first(.assajos_cor[] | select(.data == \"2026-10-08\")) | {peca: .peca}"
+  },
+  {
+   "question": "Quants assajos tenim aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{total: ([.assajos_cor[] | select(.data >= \"2026-10-05\" and .data <= \"2026-10-11\")] | length)}"
+  },
+  {
+   "question": "Quanta gent ha confirmat per la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{persones: (([.assajos_cor[] | select(.data >= \"2026-10-12\" and .data <= \"2026-10-18\") | .confirmats] | add) // 0)}"
+  },
+  {
+   "question": "Quins dies assagem aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{dies: [.assajos_cor[] | select(.data >= \"2026-10-01\" and .data <= \"2026-10-31\") | .data]}"
+  },
+  {
+   "question": "On i a quina hora és l'assaig del 13 d'octubre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     },
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc",
+     "hora"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "first(.assajos_cor[] | select(.data == \"2026-10-13\")) | {lloc: .lloc, hora: .hora}"
+  },
+  {
+   "question": "Quants assajos porta en Jordi i quants la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "jordi": {
+      "type": "integer"
+     },
+     "marta": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "jordi",
+     "marta"
+    ]
+   },
+   "queries": [
+    "assajos_cor"
+   ],
+   "filter": "{jordi: ([.assajos_cor[] | select(.qui_dirigeix | ascii_downcase | contains(\"jordi\"))] | length), marta: ([.assajos_cor[] | select(.qui_dirigeix | ascii_downcase | contains(\"marta\"))] | length)}"
+  },
+  {
+   "question": "Quants assajos té el cor aquest mes i quantes cançons té la banda?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assajos": {
+      "type": "integer"
+     },
+     "cancons": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "assajos",
+     "cancons"
+    ]
+   },
+   "queries": [
+    "assajos_cor",
+    "repertori_banda"
+   ],
+   "filter": "{assajos: ([.assajos_cor[] | select(.data >= \"2026-10-01\" and .data <= \"2026-10-31\")] | length), cancons: (.repertori_banda | length)}"
+  },
+  {
+   "question": "Quant val la quota del cor?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Qui canta Tramuntana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "first(.repertori_banda[] | select((.titol | ascii_downcase) == \"tramuntana\")) | {qui: .qui_canta}"
+  },
+  {
+   "question": "Quant dura Una nit al Born?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "first(.repertori_banda[] | select((.titol | ascii_downcase) == \"una nit al born\")) | {minuts: .minuts}"
+  },
+  {
+   "question": "Quin estil és Pluja d'estiu?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "estil": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "estil"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "first(.repertori_banda[] | select((.titol | ascii_downcase) == \"pluja d'estiu\")) | {estil: .estil}"
+  },
+  {
+   "question": "Quan toquem El meu poble?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "first(.repertori_banda[] | select((.titol | ascii_downcase) == \"el meu poble\")) | {data: .data_concert}"
+  },
+  {
+   "question": "Qui s'encarrega de cantar Camins de ferro?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "first(.repertori_banda[] | select((.titol | ascii_downcase) == \"camins de ferro\")) | {qui: .qui_canta}"
+  },
+  {
+   "question": "Quina és la cançó de set minuts?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "first(.repertori_banda[] | select(.minuts == 7)) | {titol: .titol}"
+  },
+  {
+   "question": "Quin dia vam tocar Mediterràneo?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "first(.repertori_banda[] | select((.titol | ascii_downcase) == \"mediterràneo\")) | {data: .data_concert}"
+  },
+  {
+   "question": "Quantes cançons tenim al repertori?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{total: (.repertori_banda | length)}"
+  },
+  {
+   "question": "Quantes rumbes portem?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{total: ([.repertori_banda[] | select((.estil | ascii_downcase) == \"rumba\")] | length)}"
+  },
+  {
+   "question": "Quantes cançons canta la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{total: ([.repertori_banda[] | select((.qui_canta | ascii_downcase) == \"laia\")] | length)}"
+  },
+  {
+   "question": "Quantes cançons toquem el 24 d'octubre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{total: ([.repertori_banda[] | select(.data_concert == \"2026-10-24\")] | length)}"
+  },
+  {
+   "question": "Quants minuts de música tenim en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{minuts: (([.repertori_banda[] | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quant dura el concert del 10 d'octubre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{minuts: (([.repertori_banda[] | select(.data_concert == \"2026-10-10\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quants minuts dura de mitjana una cançó de rock?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{minuts: ([.repertori_banda[] | select((.estil | ascii_downcase) == \"rock\") | .minuts] | add / length)}"
+  },
+  {
+   "question": "Quants minuts canta en Pol en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{minuts: (([.repertori_banda[] | select((.qui_canta | ascii_downcase) == \"pol\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quines cançons són de folk?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{titols: [.repertori_banda[] | select((.estil | ascii_downcase) == \"folk\") | .titol]}"
+  },
+  {
+   "question": "Quines cançons canta en Biel?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{titols: [.repertori_banda[] | select((.qui_canta | ascii_downcase) == \"biel\") | .titol]}"
+  },
+  {
+   "question": "Quines cançons duren menys de cinc minuts?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{titols: [.repertori_banda[] | select(.minuts < 5) | .titol]}"
+  },
+  {
+   "question": "Quins estils toquem?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "estils": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "estils"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{estils: ([.repertori_banda[] | .estil] | unique)}"
+  },
+  {
+   "question": "Quina és la cançó més llarga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": ".repertori_banda | max_by(.minuts) | {titol: .titol, minuts: .minuts}"
+  },
+  {
+   "question": "Quina cançó és la més curta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": ".repertori_banda | min_by(.minuts) | {titol: .titol, minuts: .minuts}"
+  },
+  {
+   "question": "Quan és el pròxim concert?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "[.repertori_banda[] | select(.data_concert >= \"2026-10-09\")] | min_by(.data_concert) | {data: .data_concert}"
+  },
+  {
+   "question": "Què toquem demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{titols: [.repertori_banda[] | select(.data_concert == \"2026-10-10\") | .titol]}"
+  },
+  {
+   "question": "Quantes cançons toquem aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{total: ([.repertori_banda[] | select(.data_concert >= \"2026-10-05\" and .data_concert <= \"2026-10-11\")] | length)}"
+  },
+  {
+   "question": "Quants minuts de música tenim aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{minuts: (([.repertori_banda[] | select(.data_concert >= \"2026-10-01\" and .data_concert <= \"2026-10-31\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Qui canta demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cantants": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "cantants"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{cantants: ([.repertori_banda[] | select(.data_concert == \"2026-10-10\") | .qui_canta] | unique)}"
+  },
+  {
+   "question": "Quina és la cançó més llarga i qui la canta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol",
+     "qui"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": ".repertori_banda | max_by(.minuts) | {titol: .titol, qui: .qui_canta}"
+  },
+  {
+   "question": "Quantes cançons toquem el 7 de novembre i quant duren juntes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "repertori_banda"
+   ],
+   "filter": "{total: ([.repertori_banda[] | select(.data_concert == \"2026-11-07\")] | length), minuts: (([.repertori_banda[] | select(.data_concert == \"2026-11-07\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quantes cançons té la banda i quants personatges té l'obra de teatre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cancons": {
+      "type": "integer"
+     },
+     "personatges": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cancons",
+     "personatges"
+    ]
+   },
+   "queries": [
+    "repertori_banda",
+    "papers_obra"
+   ],
+   "filter": "{cancons: (.repertori_banda | length), personatges: (.papers_obra | length)}"
+  },
+  {
+   "question": "Quant cobrem per concert?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Qui fa de Mercè?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "actor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "actor"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "first(.papers_obra[] | select((.personatge | ascii_downcase) == \"mercè\")) | {actor: .qui_el_fa}"
+  },
+  {
+   "question": "Quantes frases té el Notari?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "frases": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "frases"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "first(.papers_obra[] | select((.personatge | ascii_downcase) == \"el notari\")) | {frases: .frases}"
+  },
+  {
+   "question": "Quan assaja la Cambrera?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "first(.papers_obra[] | select((.personatge | ascii_downcase) == \"la cambrera\")) | {data: .proper_assaig}"
+  },
+  {
+   "question": "Ja té vestit el Marquès?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "te_vestit": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "te_vestit"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "first(.papers_obra[] | select((.personatge | ascii_downcase) == \"el marquès\")) | {te_vestit: .ja_te_vestit}"
+  },
+  {
+   "question": "Amb qui surt la Tia Roser?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "amb_qui": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "amb_qui"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "first(.papers_obra[] | select((.personatge | ascii_downcase) == \"tia roser\")) | {amb_qui: .amb_qui_surt}"
+  },
+  {
+   "question": "Qui fa de Jove Pere?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "actor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "actor"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "first(.papers_obra[] | select((.personatge | ascii_downcase) == \"jove pere\")) | {actor: .qui_el_fa}"
+  },
+  {
+   "question": "Quin personatge fa la Teresa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "personatge": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "personatge"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "first(.papers_obra[] | select(.qui_el_fa | ascii_downcase | contains(\"teresa\"))) | {personatge: .personatge}"
+  },
+  {
+   "question": "Quants personatges té l'obra?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "{total: (.papers_obra | length)}"
+  },
+  {
+   "question": "Quanta gent ja té el vestit?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "{total: ([.papers_obra[] | select(.ja_te_vestit == true)] | length)}"
+  },
+  {
+   "question": "Quants personatges comparteixen escena amb l'Anna Roca?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "{total: ([.papers_obra[] | select(any(.amb_qui_surt[]; ascii_downcase == \"anna roca\"))] | length)}"
+  },
+  {
+   "question": "Quants personatges assagen el 12 d'octubre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "{total: ([.papers_obra[] | select(.proper_assaig == \"2026-10-12\")] | length)}"
+  },
+  {
+   "question": "Quantes frases hi ha en total a l'obra?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "frases": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "frases"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "{frases: (([.papers_obra[] | .frases] | add) // 0)}"
+  },
+  {
+   "question": "Quantes frases té de mitjana cada personatge?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "frases": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "frases"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "{frases: ([.papers_obra[] | .frases] | add / length)}"
+  },
+  {
+   "question": "Quantes frases sumen els personatges que ja tenen vestit?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "frases": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "frases"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "{frases: (([.papers_obra[] | select(.ja_te_vestit == true) | .frases] | add) // 0)}"
+  },
+  {
+   "question": "Quantes frases s'assagen el 14 d'octubre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "frases": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "frases"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "{frases: (([.papers_obra[] | select(.proper_assaig == \"2026-10-14\") | .frases] | add) // 0)}"
+  },
+  {
+   "question": "Qui encara no té vestit?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "actors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "actors"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "{actors: [.papers_obra[] | select(.ja_te_vestit == false) | .qui_el_fa]}"
+  },
+  {
+   "question": "Quins personatges surten amb la Lola Martí?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "personatges": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "personatges"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "{personatges: [.papers_obra[] | select(any(.amb_qui_surt[]; ascii_downcase == \"lola martí\")) | .personatge]}"
+  },
+  {
+   "question": "Quins personatges tenen més de 80 frases?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "personatges": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "personatges"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "{personatges: [.papers_obra[] | select(.frases > 80) | .personatge]}"
+  },
+  {
+   "question": "Qui assaja el 19 d'octubre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "actors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "actors"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "{actors: [.papers_obra[] | select(.proper_assaig == \"2026-10-19\") | .qui_el_fa]}"
+  },
+  {
+   "question": "Qui té més frases?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "frases": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "qui",
+     "frases"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": ".papers_obra | max_by(.frases) | {qui: .qui_el_fa, frases: .frases}"
+  },
+  {
+   "question": "Quin personatge té menys frases?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "personatge": {
+      "type": "string"
+     },
+     "frases": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "personatge",
+     "frases"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": ".papers_obra | min_by(.frases) | {personatge: .personatge, frases: .frases}"
+  },
+  {
+   "question": "Quan s'acaben els assajos?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": ".papers_obra | max_by(.proper_assaig) | {data: .proper_assaig}"
+  },
+  {
+   "question": "Qui assaja avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "first(.papers_obra[] | select(.proper_assaig == \"2026-10-09\")) | {qui: .qui_el_fa}"
+  },
+  {
+   "question": "Quin personatge assaja demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "personatge": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "personatge"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "first(.papers_obra[] | select(.proper_assaig == \"2026-10-10\")) | {personatge: .personatge}"
+  },
+  {
+   "question": "Quants personatges assagen la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "{total: ([.papers_obra[] | select(.proper_assaig >= \"2026-10-12\" and .proper_assaig <= \"2026-10-18\")] | length)}"
+  },
+  {
+   "question": "Quantes frases s'assagen aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "frases": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "frases"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "{frases: (([.papers_obra[] | select(.proper_assaig >= \"2026-10-05\" and .proper_assaig <= \"2026-10-11\") | .frases] | add) // 0)}"
+  },
+  {
+   "question": "Qui fa de Mercè i quantes frases ha de dir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "actor": {
+      "type": "string"
+     },
+     "frases": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "actor",
+     "frases"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "first(.papers_obra[] | select((.personatge | ascii_downcase) == \"mercè\")) | {actor: .qui_el_fa, frases: .frases}"
+  },
+  {
+   "question": "Quants personatges tenen vestit i quants no?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "amb_vestit": {
+      "type": "integer"
+     },
+     "sense_vestit": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "amb_vestit",
+     "sense_vestit"
+    ]
+   },
+   "queries": [
+    "papers_obra"
+   ],
+   "filter": "{amb_vestit: ([.papers_obra[] | select(.ja_te_vestit == true)] | length), sense_vestit: ([.papers_obra[] | select(.ja_te_vestit == false)] | length)}"
+  },
+  {
+   "question": "Quants personatges té l'obra i quantes pelis hi ha al cineclub?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "personatges": {
+      "type": "integer"
+     },
+     "pelis": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "personatges",
+     "pelis"
+    ]
+   },
+   "queries": [
+    "papers_obra",
+    "pelis_cineclub"
+   ],
+   "filter": "{personatges: (.papers_obra | length), pelis: (.pelis_cineclub | length)}"
+  },
+  {
+   "question": "On és l'estrena de l'obra?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Qui va dirigir Dies d'agost?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "director": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "director"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "first(.pelis_cineclub[] | select((.titol | ascii_downcase) == \"dies d'agost\")) | {director: .direccio}"
+  },
+  {
+   "question": "Quan fem Sis dies corrents?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "first(.pelis_cineclub[] | select((.titol | ascii_downcase) == \"sis dies corrents\")) | {data: .dia}"
+  },
+  {
+   "question": "Quant dura Alcarràs?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "first(.pelis_cineclub[] | select((.titol | ascii_downcase) == \"alcarràs\")) | {minuts: .minuts}"
+  },
+  {
+   "question": "Qui proposa El cosmonauta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "first(.pelis_cineclub[] | select((.titol | ascii_downcase) == \"el cosmonauta\")) | {qui: .qui_la_proposa}"
+  },
+  {
+   "question": "Quina peli veiem el 30 d'octubre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "first(.pelis_cineclub[] | select(.dia == \"2026-10-30\")) | {titol: .titol}"
+  },
+  {
+   "question": "Ja hem vist Pa negre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vista": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "vista"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "first(.pelis_cineclub[] | select((.titol | ascii_downcase) == \"pa negre\")) | {vista: .ja_vista}"
+  },
+  {
+   "question": "Qui va proposar Estiu 1993?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "first(.pelis_cineclub[] | select((.titol | ascii_downcase) == \"estiu 1993\")) | {qui: .qui_la_proposa}"
+  },
+  {
+   "question": "Quantes pelis de la Carla Simón hem vist?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "{total: ([.pelis_cineclub[] | select((.direccio | ascii_downcase | contains(\"carla\")) and .ja_vista == true)] | length)}"
+  },
+  {
+   "question": "Quantes pelis ens queden per veure?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "{total: ([.pelis_cineclub[] | select(.ja_vista == false)] | length)}"
+  },
+  {
+   "question": "Quantes pelis ha proposat la Carme?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "{total: ([.pelis_cineclub[] | select((.qui_la_proposa | ascii_downcase) == \"carme\")] | length)}"
+  },
+  {
+   "question": "Quantes pelis hi ha a la llista?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "{total: (.pelis_cineclub | length)}"
+  },
+  {
+   "question": "Quants minuts de cinema hem fet fins ara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "{minuts: (([.pelis_cineclub[] | select(.ja_vista == true) | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quant dura de mitjana una peli?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "{minuts: ([.pelis_cineclub[] | .minuts] | add / length)}"
+  },
+  {
+   "question": "Quants minuts sumen les pelis que ha triat la Joana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "{minuts: (([.pelis_cineclub[] | select((.qui_la_proposa | ascii_downcase) == \"joana\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quant dura de mitjana una peli de la Mar Coll?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "{minuts: ([.pelis_cineclub[] | select(.direccio | ascii_downcase | contains(\"mar coll\")) | .minuts] | add / length)}"
+  },
+  {
+   "question": "Quines pelis ha dirigit la Carla Simón?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "{titols: [.pelis_cineclub[] | select(.direccio | ascii_downcase | contains(\"carla simón\")) | .titol]}"
+  },
+  {
+   "question": "Quines pelis duren menys de cent minuts?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "{titols: [.pelis_cineclub[] | select(.minuts < 100) | .titol]}"
+  },
+  {
+   "question": "Quines pelis encara no hem vist?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "{titols: [.pelis_cineclub[] | select(.ja_vista == false) | .titol]}"
+  },
+  {
+   "question": "Quins directors tenim al cicle?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "directors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "directors"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "{directors: ([.pelis_cineclub[] | .direccio] | unique)}"
+  },
+  {
+   "question": "Quina és la peli més llarga?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": ".pelis_cineclub | max_by(.minuts) | {titol: .titol, minuts: .minuts}"
+  },
+  {
+   "question": "Quina és la peli més curta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": ".pelis_cineclub | min_by(.minuts) | {titol: .titol, minuts: .minuts}"
+  },
+  {
+   "question": "Quina va ser l'última peli que vam veure?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "titol",
+     "dia"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "[.pelis_cineclub[] | select(.ja_vista == true)] | max_by(.dia) | {titol: .titol, dia: .dia}"
+  },
+  {
+   "question": "Quina peli veiem avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "first(.pelis_cineclub[] | select(.dia == \"2026-10-09\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quines pelis veiem aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "{titols: [.pelis_cineclub[] | select(.dia >= \"2026-10-01\" and .dia <= \"2026-10-31\") | .titol]}"
+  },
+  {
+   "question": "Quantes pelis veiem la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "{total: ([.pelis_cineclub[] | select(.dia >= \"2026-10-12\" and .dia <= \"2026-10-18\")] | length)}"
+  },
+  {
+   "question": "Quina peli vam veure la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "first(.pelis_cineclub[] | select(.dia >= \"2026-09-28\" and .dia <= \"2026-10-04\")) | {titol: .titol}"
+  },
+  {
+   "question": "Qui dirigeix Alcarràs i quant dura?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "director": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "director",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "first(.pelis_cineclub[] | select((.titol | ascii_downcase) == \"alcarràs\")) | {director: .direccio, minuts: .minuts}"
+  },
+  {
+   "question": "Quantes pelis hem vist ja i quantes en falten?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vistes": {
+      "type": "integer"
+     },
+     "per_veure": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "vistes",
+     "per_veure"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub"
+   ],
+   "filter": "{vistes: ([.pelis_cineclub[] | select(.ja_vista == true)] | length), per_veure: ([.pelis_cineclub[] | select(.ja_vista == false)] | length)}"
+  },
+  {
+   "question": "Quantes pelis hi ha al cineclub i quants llibres al club de lectura?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pelis": {
+      "type": "integer"
+     },
+     "llibres": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pelis",
+     "llibres"
+    ]
+   },
+   "queries": [
+    "pelis_cineclub",
+    "llibres_club"
+   ],
+   "filter": "{pelis: (.pelis_cineclub | length), llibres: (.llibres_club | length)}"
+  },
+  {
+   "question": "Quina nota li ha posat la gent a Alcarràs?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nota": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "nota"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quantes pàgines té Solitud?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "first(.llibres_club[] | select((.titol | ascii_downcase) == \"solitud\")) | {pagines: .pagines}"
+  },
+  {
+   "question": "Qui va proposar Pedra de tartera?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "first(.llibres_club[] | select((.titol | ascii_downcase) == \"pedra de tartera\")) | {qui: .qui_el_proposa}"
+  },
+  {
+   "question": "Qui ha escrit Canto jo i la muntanya balla?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "autora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "autora"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "first(.llibres_club[] | select((.titol | ascii_downcase) == \"canto jo i la muntanya balla\")) | {autora: .autoria}"
+  },
+  {
+   "question": "Quin dia parlem de Terra baixa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "first(.llibres_club[] | select((.titol | ascii_downcase) == \"terra baixa\")) | {data: .data_trobada}"
+  },
+  {
+   "question": "Qui ha acabat el Mecanoscrit del segon origen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lectors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "lectors"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "first(.llibres_club[] | select((.titol | ascii_downcase) == \"mecanoscrit del segon origen\")) | {lectors: .qui_l_ha_acabat}"
+  },
+  {
+   "question": "Quin llibre comentem el 25 de setembre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "first(.llibres_club[] | select(.data_trobada == \"2026-09-25\")) | {titol: .titol}"
+  },
+  {
+   "question": "Qui va escriure Mirall trencat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "autora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "autora"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "first(.llibres_club[] | select((.titol | ascii_downcase) == \"mirall trencat\")) | {autora: .autoria}"
+  },
+  {
+   "question": "Quants llibres tenim a la llista?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "{total: (.llibres_club | length)}"
+  },
+  {
+   "question": "Quants llibres ha proposat la Roser?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "{total: ([.llibres_club[] | select((.qui_el_proposa | ascii_downcase) == \"roser\")] | length)}"
+  },
+  {
+   "question": "Quants llibres tenen més de 300 pàgines?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "{total: ([.llibres_club[] | select(.pagines > 300)] | length)}"
+  },
+  {
+   "question": "Quants llibres ha acabat el Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "{total: ([.llibres_club[] | select(any(.qui_l_ha_acabat[]; ascii_downcase == \"pau\"))] | length)}"
+  },
+  {
+   "question": "Quantes pàgines hem comentat en total fins avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "{pagines: (([.llibres_club[] | select(.data_trobada <= \"2026-10-09\") | .pagines] | add) // 0)}"
+  },
+  {
+   "question": "Quantes pàgines té de mitjana un llibre del club?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "{pagines: ([.llibres_club[] | .pagines] | add / length)}"
+  },
+  {
+   "question": "Quantes pàgines sumen els llibres que ha triat l'Elisenda?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "{pagines: (([.llibres_club[] | select((.qui_el_proposa | ascii_downcase) == \"elisenda\") | .pagines] | add) // 0)}"
+  },
+  {
+   "question": "Quantes pàgines tenen de mitjana els llibres de la Roser?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "{pagines: ([.llibres_club[] | select((.qui_el_proposa | ascii_downcase) == \"roser\") | .pagines] | add / length)}"
+  },
+  {
+   "question": "Quins llibres ha acabat l'Elisenda?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "{titols: [.llibres_club[] | select(any(.qui_l_ha_acabat[]; ascii_downcase == \"elisenda\")) | .titol]}"
+  },
+  {
+   "question": "Quins llibres tenen menys de 200 pàgines?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "{titols: [.llibres_club[] | select(.pagines < 200) | .titol]}"
+  },
+  {
+   "question": "Qui ha proposat llibres?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "{persones: ([.llibres_club[] | .qui_el_proposa] | unique)}"
+  },
+  {
+   "question": "Quins llibres ens queden per comentar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "{titols: [.llibres_club[] | select(.data_trobada > \"2026-10-09\") | .titol]}"
+  },
+  {
+   "question": "Quin és el llibre més gruixut?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "pagines"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": ".llibres_club | max_by(.pagines) | {titol: .titol, pagines: .pagines}"
+  },
+  {
+   "question": "Quin és el proper llibre a comentar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "titol",
+     "data"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "[.llibres_club[] | select(.data_trobada >= \"2026-10-09\")] | min_by(.data_trobada) | {titol: .titol, data: .data_trobada}"
+  },
+  {
+   "question": "Quin va ser l'últim llibre que vam comentar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "[.llibres_club[] | select(.data_trobada <= \"2026-10-09\")] | max_by(.data_trobada) | {titol: .titol}"
+  },
+  {
+   "question": "Quin llibre comentem la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "first(.llibres_club[] | select(.data_trobada >= \"2026-10-12\" and .data_trobada <= \"2026-10-18\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quantes trobades tenim aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "{total: ([.llibres_club[] | select(.data_trobada >= \"2026-10-01\" and .data_trobada <= \"2026-10-31\")] | length)}"
+  },
+  {
+   "question": "De quin llibre vam parlar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "first(.llibres_club[] | select(.data_trobada >= \"2026-09-28\" and .data_trobada <= \"2026-10-04\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quantes pàgines sumen els llibres d'aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "{pagines: (([.llibres_club[] | select(.data_trobada >= \"2026-10-01\" and .data_trobada <= \"2026-10-31\") | .pagines] | add) // 0)}"
+  },
+  {
+   "question": "Qui va escriure Solitud i quantes pàgines té?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "autor": {
+      "type": "string"
+     },
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "autor",
+     "pagines"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "first(.llibres_club[] | select((.titol | ascii_downcase) == \"solitud\")) | {autor: .autoria, pagines: .pagines}"
+  },
+  {
+   "question": "Quants llibres ha triat la Roser i quants l'Elisenda?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "roser": {
+      "type": "integer"
+     },
+     "elisenda": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "roser",
+     "elisenda"
+    ]
+   },
+   "queries": [
+    "llibres_club"
+   ],
+   "filter": "{roser: ([.llibres_club[] | select((.qui_el_proposa | ascii_downcase) == \"roser\")] | length), elisenda: ([.llibres_club[] | select((.qui_el_proposa | ascii_downcase) == \"elisenda\")] | length)}"
+  },
+  {
+   "question": "Quants llibres tenim al club i quantes fotos s'han presentat al concurs?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llibres": {
+      "type": "integer"
+     },
+     "fotos": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "llibres",
+     "fotos"
+    ]
+   },
+   "queries": [
+    "llibres_club",
+    "fotos_concurs"
+   ],
+   "filter": "{llibres: (.llibres_club | length), fotos: (.fotos_concurs | length)}"
+  },
+  {
+   "question": "Quant costa comprar el proper llibre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quants vots té Castellers a Valls?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "vots"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "first(.fotos_concurs[] | select((.titol | ascii_downcase) == \"castellers a valls\")) | {vots: .vots}"
+  },
+  {
+   "question": "Qui ha fet La iaia Pepa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "first(.fotos_concurs[] | select((.titol | ascii_downcase) == \"la iaia pepa\")) | {qui: .qui_l_ha_feta}"
+  },
+  {
+   "question": "De quina categoria és Neu al Pedraforca?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "categoria": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "categoria"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "first(.fotos_concurs[] | select((.titol | ascii_downcase) == \"neu al pedraforca\")) | {categoria: .categoria}"
+  },
+  {
+   "question": "Quan es va enviar Mans de ceramista?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "first(.fotos_concurs[] | select((.titol | ascii_downcase) == \"mans de ceramista\")) | {data: .data_enviament}"
+  },
+  {
+   "question": "És finalista Capvespre al delta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "finalista": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "finalista"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "first(.fotos_concurs[] | select((.titol | ascii_downcase) == \"capvespre al delta\")) | {finalista: .es_finalista}"
+  },
+  {
+   "question": "Quina foto es va enviar el 8 d'octubre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "first(.fotos_concurs[] | select(.data_enviament == \"2026-10-08\")) | {titol: .titol}"
+  },
+  {
+   "question": "Qui és l'autor de Pluja a Gràcia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "first(.fotos_concurs[] | select((.titol | ascii_downcase) == \"pluja a gràcia\")) | {qui: .qui_l_ha_feta}"
+  },
+  {
+   "question": "Quantes fotos s'han presentat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{total: (.fotos_concurs | length)}"
+  },
+  {
+   "question": "Quantes fotos ha enviat la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{total: ([.fotos_concurs[] | select((.qui_l_ha_feta | ascii_downcase) | contains(\"laia\"))] | length)}"
+  },
+  {
+   "question": "Quantes fotos hi ha de retrat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{total: ([.fotos_concurs[] | select((.categoria | ascii_downcase) == \"retrat\")] | length)}"
+  },
+  {
+   "question": "Quantes fotos són finalistes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{total: ([.fotos_concurs[] | select(.es_finalista == true)] | length)}"
+  },
+  {
+   "question": "Quants vots té en Joan en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "vots"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{vots: (([.fotos_concurs[] | select(.qui_l_ha_feta | ascii_downcase | contains(\"joan\")) | .vots] | add) // 0)}"
+  },
+  {
+   "question": "Quants vots tenen de mitjana les fotos de carrer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vots": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "vots"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{vots: ([.fotos_concurs[] | select((.categoria | ascii_downcase) == \"carrer\") | .vots] | add / length)}"
+  },
+  {
+   "question": "Quants vots sumen les fotos de paisatge?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "vots"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{vots: (([.fotos_concurs[] | select((.categoria | ascii_downcase) == \"paisatge\") | .vots] | add) // 0)}"
+  },
+  {
+   "question": "Quants vots hi ha en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "vots"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{vots: (([.fotos_concurs[] | .vots] | add) // 0)}"
+  },
+  {
+   "question": "Quines fotos són finalistes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{titols: [.fotos_concurs[] | select(.es_finalista == true) | .titol]}"
+  },
+  {
+   "question": "Quines fotos ha fet la Neus?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{titols: [.fotos_concurs[] | select(.qui_l_ha_feta | ascii_downcase | contains(\"neus\")) | .titol]}"
+  },
+  {
+   "question": "Quines fotos tenen més de 35 vots?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{titols: [.fotos_concurs[] | select(.vots > 35) | .titol]}"
+  },
+  {
+   "question": "Quines categories hi ha al concurs?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "categories": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "categories"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{categories: ([.fotos_concurs[] | .categoria] | unique)}"
+  },
+  {
+   "question": "Quina foto guanya ara mateix?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "vots"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": ".fotos_concurs | max_by(.vots) | {titol: .titol, vots: .vots}"
+  },
+  {
+   "question": "Quina foto té menys vots?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "vots"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": ".fotos_concurs | min_by(.vots) | {titol: .titol, vots: .vots}"
+  },
+  {
+   "question": "Quina és l'última foto que ha arribat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "[.fotos_concurs[] | select(.data_enviament <= \"2026-10-09\")] | max_by(.data_enviament) | {titol: .titol}"
+  },
+  {
+   "question": "Quantes fotos han arribat avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{total: ([.fotos_concurs[] | select(.data_enviament == \"2026-10-09\")] | length)}"
+  },
+  {
+   "question": "Quines fotos han arribat aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{titols: [.fotos_concurs[] | select(.data_enviament >= \"2026-10-05\" and .data_enviament <= \"2026-10-11\") | .titol]}"
+  },
+  {
+   "question": "Quantes fotos es van enviar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{total: ([.fotos_concurs[] | select(.data_enviament >= \"2026-09-28\" and .data_enviament <= \"2026-10-04\")] | length)}"
+  },
+  {
+   "question": "Quants vots tenen les fotos enviades els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "vots"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{vots: (([.fotos_concurs[] | select(.data_enviament >= \"2026-10-03\" and .data_enviament <= \"2026-10-09\") | .vots] | add) // 0)}"
+  },
+  {
+   "question": "Qui ha fet Castellers a Valls i quants vots té?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "qui",
+     "vots"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "first(.fotos_concurs[] | select((.titol | ascii_downcase) == \"castellers a valls\")) | {qui: .qui_l_ha_feta, vots: .vots}"
+  },
+  {
+   "question": "Quantes fotos de paisatge hi ha i quants vots sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "vots": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "vots"
+    ]
+   },
+   "queries": [
+    "fotos_concurs"
+   ],
+   "filter": "{total: ([.fotos_concurs[] | select((.categoria | ascii_downcase) == \"paisatge\")] | length), vots: (([.fotos_concurs[] | select((.categoria | ascii_downcase) == \"paisatge\") | .vots] | add) // 0)}"
+  },
+  {
+   "question": "Quantes fotos s'han presentat al concurs i quants assajos té el cor?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "fotos": {
+      "type": "integer"
+     },
+     "assajos": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "fotos",
+     "assajos"
+    ]
+   },
+   "queries": [
+    "fotos_concurs",
+    "assajos_cor"
+   ],
+   "filter": "{fotos: (.fotos_concurs | length), assajos: (.assajos_cor | length)}"
+  },
+  {
+   "question": "Qui és al jurat del concurs?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nom": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nom"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  }
+ ]
+}

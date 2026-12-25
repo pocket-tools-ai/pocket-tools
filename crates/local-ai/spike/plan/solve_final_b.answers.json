@@ -1,0 +1,135 @@
+{
+  "Qui treu el Toby demà?": {
+    "passejador": "Núria"
+  },
+  "Quant pesa la Kyra?": {
+    "pes_kg": 34
+  },
+  "En Fènix de quina raça és?": {
+    "raca": "Teckel"
+  },
+  "Quant demanen pel Canigó?": {
+    "preu_euros": 3
+  },
+  "Qui va escriure Solitud?": {
+    "autor": "Víctor Català"
+  },
+  "Qui fa la classe d'ashtanga d'aquest dijous?": {
+    "professor": "Ona"
+  },
+  "Hi ha lloc per al ioga prenatal? Quants llocs queden?": {
+    "places": 8
+  },
+  "On van pintar el grafit?": {
+    "carrer": "carrer Nou"
+  },
+  "Quanta gent va sentir el soroll de la plaça Major?": {
+    "testimonis": 4
+  },
+  "Quan cou l'Eva?": {
+    "data_cuita": "2026-10-28"
+  },
+  "Qui té el forn demà passat?": {
+    "ceramista": "Anna"
+  },
+  "Quants minuts va caminar la Bruna ahir?": {
+    "minuts": 25
+  },
+  "Quants passejos hi ha aquesta setmana?": {
+    "passejos": 5
+  },
+  "Quants llibres s'han venut ja?": {
+    "llibres": 3
+  },
+  "Quantes classes dona la Clara?": {
+    "classes": 3
+  },
+  "Quants avisos hi ha hagut al carrer de Girona?": {
+    "avisos": 3
+  },
+  "Quants gossos no tenen les vacunes?": {
+    "gossos": 2
+  },
+  "Quantes reserves de forn hi ha en total?": {
+    "reserves": 8
+  },
+  "Quants diners s'han fet amb els llibres que ja s'han venut?": {
+    "euros": 22.5
+  },
+  "Quants minuts de passeig té apuntats el Toby en total?": {
+    "minuts": 170
+  },
+  "Quin pes mitjà tenen els gossos?": {
+    "pes_mitja_kg": 21.29
+  },
+  "Quantes hores de forn té reservades l'Anna entre totes les cuites?": {
+    "hores": 20
+  },
+  "Quants llocs lliures hi ha en total a les classes d'aquesta setmana?": {
+    "places": 16
+  },
+  "De mitjana, quanta gent ha vist cada avís d'aquest mes?": {
+    "testimonis_mitjana": 2
+  },
+  "Quins llibres que encara no s'han venut costen menys de 5 euros?": {
+    "titols": [
+      "Solitud",
+      "Canigó"
+    ]
+  },
+  "Quins dies hi ha hatha suau?": {
+    "dates": [
+      "2026-10-13",
+      "2026-10-17"
+    ]
+  },
+  "Què hi ha pendent de resoldre al carrer del Pi?": {
+    "incidents": [
+      "Bicicleta robada",
+      "Porta forçada"
+    ]
+  },
+  "Quins gossos tenen més de 5 anys?": {
+    "gossos": [
+      "Kyra",
+      "Fènix",
+      "Roc"
+    ]
+  },
+  "Qui ha reservat el forn la setmana que ve?": {
+    "ceramistes": [
+      "Dídac",
+      "Biel"
+    ]
+  },
+  "Quin és el llibre més car?": {
+    "titol": "Tirant lo Blanc"
+  },
+  "Qui cuirà a la temperatura més alta?": {
+    "ceramista": "Anna"
+  },
+  "Quin és el gos més jove?": {
+    "nom": "Lluna"
+  },
+  "Quina és l'última classe del calendari?": {
+    "nom_classe": "Ioga prenatal"
+  },
+  "Quin avís té més testimonis?": {
+    "tipus": "Persona sospitosa"
+  },
+  "Quin gos pesa més i quants quilos fa?": {
+    "nom": "Kyra",
+    "pes_kg": 34
+  },
+  "Quin és el llibre més barat i qui l'ha escrit?": {
+    "titol": "Canigó",
+    "autor": "Jacint Verdaguer"
+  },
+  "Quin dia de yin queden més llocs i quants?": {
+    "data": "2026-10-22",
+    "places": 7
+  },
+  "Quin és el telèfon de la Marta?": null,
+  "Quant costa una classe solta de ioga?": null,
+  "Quin temps farà dissabte?": null
+}

@@ -1,0 +1,48 @@
+{
+  "today": "dilluns 21 de desembre de 2026",
+  "date": "2026-12-21",
+  "reads": {
+    "entrades_diari": {"tool": "Diari personal", "description": "Entrades del diari: data, estat d'ànim i el text del que vaig fer i sentir.", "result": [
+      {"data": "2026-12-08", "anim": "content", "text": "Excursió al Montseny amb la Marta. Hem pujat al Turó de l'Home i hem dinat a Santa Fe."},
+      {"data": "2026-12-10", "anim": "trist", "text": "Mal dia a la feina, el projecte s'ha endarrerit. No he sortit de casa."},
+      {"data": "2026-12-12", "anim": "content", "text": "Sopar d'aniversari de la Marta a La Cova. Hem rigut molt."},
+      {"data": "2026-12-14", "anim": "cansat", "text": "He dormit poc. Reunió llarga i després a córrer 5 km."},
+      {"data": "2026-12-16", "anim": "trist", "text": "Trucada amb l'àvia, està malalta. Em preocupa."},
+      {"data": "2026-12-18", "anim": "tranquil", "text": "Tarda de lectura al parc. He acabat el llibre de la Rodoreda."},
+      {"data": "2026-12-20", "anim": "content", "text": "Mercat de Nadal amb el Pau. Hem comprat torrons."}
+    ]},
+    "pagaments": {"tool": "Despeses del pis", "description": "Pagaments fets: concepte, import en euros, qui ha pagat, data i entre qui es reparteix.", "result": [
+      {"concepte": "Súper", "euros": 62.40, "pagat_per": "Pau", "data": "2026-12-02", "entre": ["jo", "Pau", "Marta"]},
+      {"concepte": "Llum", "euros": 91.00, "pagat_per": "jo", "data": "2026-12-05", "entre": ["jo", "Pau", "Marta"]},
+      {"concepte": "Sopar La Cova", "euros": 84.50, "pagat_per": "Pau", "data": "2026-12-12", "entre": ["jo", "Pau"]},
+      {"concepte": "Internet", "euros": 35.00, "pagat_per": "Marta", "data": "2026-12-15", "entre": ["jo", "Pau", "Marta"]},
+      {"concepte": "Súper", "euros": 47.10, "pagat_per": "Pau", "data": "2026-12-19", "entre": ["jo", "Pau", "Marta"]},
+      {"concepte": "Torrons", "euros": 18.00, "pagat_per": "jo", "data": "2026-12-20", "entre": ["jo", "Pau"]}
+    ]},
+    "saldos": {"tool": "Despeses del pis", "description": "Quant deu o li deuen a cada persona del pis ara mateix.", "result": [
+      {"persona": "jo", "saldo_euros": -21.42},
+      {"persona": "Pau", "saldo_euros": 56.30},
+      {"persona": "Marta", "saldo_euros": -34.88}
+    ]}
+  },
+  "cases": [
+    {"instruction": "Quant ha pagat en Pau aquest mes i en quants pagaments?", "reads": ["pagaments"],
+     "schema": {"type": "object", "properties": {"total_euros": {"type": "number"}, "nombre_pagaments": {"type": "integer"}}, "required": ["total_euros", "nombre_pagaments"]},
+     "expected": {"total_euros": 194.0, "nombre_pagaments": 3}},
+    {"instruction": "A qui li deuen més diners al pis i quant?", "reads": ["saldos"],
+     "schema": {"type": "object", "properties": {"persona": {"type": "string"}, "euros": {"type": "number"}}, "required": ["persona", "euros"]},
+     "expected": {"persona": "Pau", "euros": 56.30}},
+    {"instruction": "Quins dies em vaig sentir trist?", "reads": ["entrades_diari"],
+     "schema": {"type": "object", "properties": {"dies": {"type": "array", "items": {"type": "string", "description": "Data AAAA-MM-DD"}}}, "required": ["dies"]},
+     "expected": {"dies": ["2026-12-10", "2026-12-16"]}},
+    {"instruction": "On vaig anar d'excursió i amb qui?", "reads": ["entrades_diari"],
+     "schema": {"type": "object", "properties": {"lloc": {"type": "string"}, "amb": {"type": "string"}, "data": {"type": "string", "description": "AAAA-MM-DD"}}, "required": ["lloc", "amb", "data"]},
+     "expected": {"lloc": "Montseny", "amb": "Marta", "data": "2026-12-08"}},
+    {"instruction": "El dia del sopar d'aniversari de la Marta, qui va pagar el sopar i quant va costar?", "reads": ["entrades_diari", "pagaments"],
+     "schema": {"type": "object", "properties": {"data": {"type": "string", "description": "AAAA-MM-DD"}, "qui_va_pagar": {"type": "string"}, "euros": {"type": "number"}}, "required": ["data", "qui_va_pagar", "euros"]},
+     "expected": {"data": "2026-12-12", "qui_va_pagar": "Pau", "euros": 84.50}},
+    {"instruction": "Quina nota vaig treure a l'examen de conduir?", "reads": ["entrades_diari", "pagaments"],
+     "schema": {"type": "object", "properties": {"nota": {"type": "number"}}, "required": ["nota"]},
+     "expected": null}
+  ]
+}

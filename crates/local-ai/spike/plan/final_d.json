@@ -1,0 +1,1400 @@
+{
+  "today": "dimecres 16 de juny de 2027",
+  "date": "2027-06-16",
+  "reads": {
+    "revisions_ruscs": {
+      "tool": "Ruscs d'abelles",
+      "description": "Retorna les revisions dels ruscs: nom del rusc, data de la revisió, quilos de mel, si s'ha vist la reina i una observació.",
+      "result": [
+        {
+          "rusc": "Farigola",
+          "data": "2027-05-28",
+          "kg_mel": 12.5,
+          "reina_vista": true,
+          "observacio": "molta activitat"
+        },
+        {
+          "rusc": "Romaní",
+          "data": "2027-06-03",
+          "kg_mel": 8,
+          "reina_vista": true,
+          "observacio": "cria sana"
+        },
+        {
+          "rusc": "Bruc",
+          "data": "2027-06-08",
+          "kg_mel": 15.2,
+          "reina_vista": false,
+          "observacio": "no s'ha vist la reina"
+        },
+        {
+          "rusc": "Til·ler",
+          "data": "2027-06-09",
+          "kg_mel": 11,
+          "reina_vista": true,
+          "observacio": "molta activitat"
+        },
+        {
+          "rusc": "Ginesta",
+          "data": "2027-06-10",
+          "kg_mel": 6.4,
+          "reina_vista": true,
+          "observacio": "risc d'eixam"
+        },
+        {
+          "rusc": "Estepa",
+          "data": "2027-06-12",
+          "kg_mel": 9.8,
+          "reina_vista": true,
+          "observacio": "bona posta"
+        },
+        {
+          "rusc": "Romaní",
+          "data": "2027-06-13",
+          "kg_mel": 8.9,
+          "reina_vista": true,
+          "observacio": "cria sana"
+        },
+        {
+          "rusc": "Llorer",
+          "data": "2027-06-14",
+          "kg_mel": 4.1,
+          "reina_vista": false,
+          "observacio": "colònia fluixa"
+        },
+        {
+          "rusc": "Farigola",
+          "data": "2027-06-15",
+          "kg_mel": 13.7,
+          "reina_vista": true,
+          "observacio": "caixes plenes"
+        },
+        {
+          "rusc": "Bruc",
+          "data": "2027-06-15",
+          "kg_mel": 16,
+          "reina_vista": true,
+          "observacio": "reina vista"
+        }
+      ]
+    },
+    "tractaments_ruscs": {
+      "tool": "Ruscs d'abelles",
+      "description": "Retorna els tractaments dels ruscs: nom del rusc, producte aplicat, data d'inici i durada en dies.",
+      "result": [
+        {
+          "rusc": "Bruc",
+          "producte": "àcid oxàlic",
+          "data_inici": "2027-06-01",
+          "durada_dies": 7
+        },
+        {
+          "rusc": "Llorer",
+          "producte": "timol",
+          "data_inici": "2027-06-05",
+          "durada_dies": 21
+        },
+        {
+          "rusc": "Ginesta",
+          "producte": "àcid oxàlic",
+          "data_inici": "2027-06-11",
+          "durada_dies": 7
+        },
+        {
+          "rusc": "Romaní",
+          "producte": "àcid fòrmic",
+          "data_inici": "2027-05-20",
+          "durada_dies": 14
+        },
+        {
+          "rusc": "Estepa",
+          "producte": "timol",
+          "data_inici": "2027-06-13",
+          "durada_dies": 21
+        },
+        {
+          "rusc": "Til·ler",
+          "producte": "àcid fòrmic",
+          "data_inici": "2027-06-14",
+          "durada_dies": 14
+        }
+      ]
+    },
+    "manteniment_aquaris": {
+      "tool": "Cura de l'aquari",
+      "description": "Retorna les tasques de manteniment fetes als aquaris: nom de l'aquari, data, tasca, litres d'aigua canviats i pH mesurat.",
+      "result": [
+        {
+          "aquari": "Aquari gran",
+          "data": "2027-06-01",
+          "tasca": "canvi d'aigua",
+          "litres_canviats": 40,
+          "ph": 7.2
+        },
+        {
+          "aquari": "Aquari petit",
+          "data": "2027-06-04",
+          "tasca": "neteja del filtre",
+          "litres_canviats": 0,
+          "ph": 7.0
+        },
+        {
+          "aquari": "Aquari gran",
+          "data": "2027-06-08",
+          "tasca": "canvi d'aigua",
+          "litres_canviats": 35,
+          "ph": 7.4
+        },
+        {
+          "aquari": "Aquari de gambes",
+          "data": "2027-06-10",
+          "tasca": "canvi d'aigua",
+          "litres_canviats": 5,
+          "ph": 6.8
+        },
+        {
+          "aquari": "Aquari petit",
+          "data": "2027-06-12",
+          "tasca": "canvi d'aigua",
+          "litres_canviats": 10,
+          "ph": 7.1
+        },
+        {
+          "aquari": "Aquari petit",
+          "data": "2027-06-14",
+          "tasca": "canvi d'aigua",
+          "litres_canviats": 12,
+          "ph": 7.2
+        },
+        {
+          "aquari": "Aquari gran",
+          "data": "2027-06-15",
+          "tasca": "neteja del filtre",
+          "litres_canviats": 0,
+          "ph": 7.3
+        },
+        {
+          "aquari": "Aquari de gambes",
+          "data": "2027-06-15",
+          "tasca": "mesura de nitrats",
+          "litres_canviats": 0,
+          "ph": 6.9
+        }
+      ]
+    },
+    "habitants_aquaris": {
+      "tool": "Cura de l'aquari",
+      "description": "Retorna els animals dels aquaris: espècie, aquari on viuen, quantitat d'exemplars i data d'entrada.",
+      "result": [
+        {
+          "especie": "Neó cardenal",
+          "aquari": "Aquari gran",
+          "quantitat": 12,
+          "data_entrada": "2027-05-20"
+        },
+        {
+          "especie": "Corydoras",
+          "aquari": "Aquari gran",
+          "quantitat": 6,
+          "data_entrada": "2027-05-25"
+        },
+        {
+          "especie": "Betta",
+          "aquari": "Aquari petit",
+          "quantitat": 1,
+          "data_entrada": "2027-06-02"
+        },
+        {
+          "especie": "Guppy",
+          "aquari": "Aquari petit",
+          "quantitat": 8,
+          "data_entrada": "2027-06-06"
+        },
+        {
+          "especie": "Gamba cirera",
+          "aquari": "Aquari de gambes",
+          "quantitat": 20,
+          "data_entrada": "2027-06-09"
+        },
+        {
+          "especie": "Ancistrus",
+          "aquari": "Aquari gran",
+          "quantitat": 2,
+          "data_entrada": "2027-06-11"
+        },
+        {
+          "especie": "Caragol poma",
+          "aquari": "Aquari de gambes",
+          "quantitat": 3,
+          "data_entrada": "2027-06-13"
+        },
+        {
+          "especie": "Escalar",
+          "aquari": "Aquari gran",
+          "quantitat": 4,
+          "data_entrada": "2027-05-12"
+        }
+      ]
+    },
+    "lots_cervesa": {
+      "tool": "Cervesa casolana",
+      "description": "Retorna els lots de cervesa casolana: nom, estil, litres fets, graus d'alcohol, data d'embotellat i aromes.",
+      "result": [
+        {
+          "nom": "Rossa d'estiu",
+          "estil": "Pale ale",
+          "litres": 20,
+          "alcohol": 5.2,
+          "data_embotellat": "2027-05-14",
+          "aromes": [
+            "cítric",
+            "pa torrat"
+          ]
+        },
+        {
+          "nom": "Negra del Pirineu",
+          "estil": "Stout",
+          "litres": 18,
+          "alcohol": 6.8,
+          "data_embotellat": "2027-05-22",
+          "aromes": [
+            "cafè",
+            "xocolata"
+          ]
+        },
+        {
+          "nom": "Trigo fresca",
+          "estil": "Weissbier",
+          "litres": 20,
+          "alcohol": 4.9,
+          "data_embotellat": "2027-05-30",
+          "aromes": [
+            "plàtan",
+            "clau d'olor"
+          ]
+        },
+        {
+          "nom": "Llúpol Torrat",
+          "estil": "IPA",
+          "litres": 15,
+          "alcohol": 6.5,
+          "data_embotellat": "2027-06-05",
+          "aromes": [
+            "pi",
+            "pomelo",
+            "resina"
+          ]
+        },
+        {
+          "nom": "Ambre de casa",
+          "estil": "Amber ale",
+          "litres": 22,
+          "alcohol": 5.5,
+          "data_embotellat": "2027-06-09",
+          "aromes": [
+            "caramel"
+          ]
+        },
+        {
+          "nom": "Saison del Vallès",
+          "estil": "Saison",
+          "litres": 20,
+          "alcohol": 6.1,
+          "data_embotellat": "2027-06-12",
+          "aromes": [
+            "pebre",
+            "llimona"
+          ]
+        },
+        {
+          "nom": "Rossa curta",
+          "estil": "Lager",
+          "litres": 25,
+          "alcohol": 4.6,
+          "data_embotellat": "2027-06-15",
+          "aromes": [
+            "cereal"
+          ]
+        },
+        {
+          "nom": "Porter de prova",
+          "estil": "Porter",
+          "litres": 10,
+          "alcohol": 5.8,
+          "data_embotellat": "2027-06-02",
+          "aromes": [
+            "torrat",
+            "pruna"
+          ]
+        }
+      ]
+    },
+    "nits_observacio": {
+      "tool": "Nits d'estrelles",
+      "description": "Retorna les nits d'observació astronòmica: data, lloc, objectes observats, si el cel estava clar i hores d'observació.",
+      "result": [
+        {
+          "data": "2027-06-01",
+          "lloc": "Pla de Beret",
+          "objectes": [
+            "Antares",
+            "M4"
+          ],
+          "cel_clar": true,
+          "durada_hores": 3
+        },
+        {
+          "data": "2027-05-29",
+          "lloc": "Montsec",
+          "objectes": [
+            "Saturn",
+            "Júpiter"
+          ],
+          "cel_clar": true,
+          "durada_hores": 4
+        },
+        {
+          "data": "2027-06-02",
+          "lloc": "terrat de casa",
+          "objectes": [
+            "Lluna"
+          ],
+          "cel_clar": false,
+          "durada_hores": 1
+        },
+        {
+          "data": "2027-06-05",
+          "lloc": "Montsec",
+          "objectes": [
+            "Via Làctia",
+            "M13"
+          ],
+          "cel_clar": true,
+          "durada_hores": 5.5
+        },
+        {
+          "data": "2027-06-08",
+          "lloc": "camp del poble",
+          "objectes": [
+            "Mart"
+          ],
+          "cel_clar": true,
+          "durada_hores": 2
+        },
+        {
+          "data": "2027-06-10",
+          "lloc": "terrat de casa",
+          "objectes": [
+            "Venus",
+            "Lluna"
+          ],
+          "cel_clar": true,
+          "durada_hores": 1.5
+        },
+        {
+          "data": "2027-06-12",
+          "lloc": "Montsec",
+          "objectes": [
+            "M31",
+            "M57",
+            "Via Làctia"
+          ],
+          "cel_clar": true,
+          "durada_hores": 6
+        },
+        {
+          "data": "2027-06-14",
+          "lloc": "camp del poble",
+          "objectes": [
+            "Saturn"
+          ],
+          "cel_clar": false,
+          "durada_hores": 0.5
+        },
+        {
+          "data": "2027-06-15",
+          "lloc": "terrat de casa",
+          "objectes": [
+            "Venus"
+          ],
+          "cel_clar": true,
+          "durada_hores": 1
+        }
+      ]
+    },
+    "torns_passeig": {
+      "tool": "Passejos de gossos",
+      "description": "Retorna el quadrant de passejos: data, gos, persona que el passeja, minuts de passeig i si ja s'ha fet.",
+      "result": [
+        {
+          "data": "2027-06-14",
+          "gos": "Boira",
+          "passejador": "Marta",
+          "minuts": 30,
+          "fet": true
+        },
+        {
+          "data": "2027-06-14",
+          "gos": "Neu",
+          "passejador": "Pau",
+          "minuts": 45,
+          "fet": true
+        },
+        {
+          "data": "2027-06-15",
+          "gos": "Tuna",
+          "passejador": "Jana",
+          "minuts": 60,
+          "fet": true
+        },
+        {
+          "data": "2027-06-15",
+          "gos": "Boira",
+          "passejador": "Pau",
+          "minuts": 30,
+          "fet": true
+        },
+        {
+          "data": "2027-06-17",
+          "gos": "Neu",
+          "passejador": "Marta",
+          "minuts": 45,
+          "fet": false
+        },
+        {
+          "data": "2027-06-18",
+          "gos": "Tuna",
+          "passejador": "Pau",
+          "minuts": 60,
+          "fet": false
+        },
+        {
+          "data": "2027-06-19",
+          "gos": "Boira",
+          "passejador": "Jana",
+          "minuts": 30,
+          "fet": false
+        },
+        {
+          "data": "2027-06-20",
+          "gos": "Moka",
+          "passejador": "Marta",
+          "minuts": 40,
+          "fet": false
+        },
+        {
+          "data": "2027-06-22",
+          "gos": "Neu",
+          "passejador": "Jana",
+          "minuts": 45,
+          "fet": false
+        },
+        {
+          "data": "2027-06-23",
+          "gos": "Tuna",
+          "passejador": "Marta",
+          "minuts": 60,
+          "fet": false
+        }
+      ]
+    },
+    "gossos": {
+      "tool": "Passejos de gossos",
+      "description": "Retorna els gossos de la casa: nom, raça, edat en anys, pes en quilos i si estan vacunats enguany.",
+      "result": [
+        {
+          "nom": "Boira",
+          "raca": "Border collie",
+          "edat_anys": 4,
+          "pes_kg": 18.5,
+          "vacunat": true
+        },
+        {
+          "nom": "Neu",
+          "raca": "Husky",
+          "edat_anys": 6,
+          "pes_kg": 24,
+          "vacunat": true
+        },
+        {
+          "nom": "Tuna",
+          "raca": "Labrador",
+          "edat_anys": 9,
+          "pes_kg": 31.2,
+          "vacunat": false
+        },
+        {
+          "nom": "Moka",
+          "raca": "Teckel",
+          "edat_anys": 3,
+          "pes_kg": 7.4,
+          "vacunat": true
+        },
+        {
+          "nom": "Nuc",
+          "raca": "Gos d'aigua",
+          "edat_anys": 2,
+          "pes_kg": 16.8,
+          "vacunat": false
+        },
+        {
+          "nom": "Pipa",
+          "raca": "Bulldog francès",
+          "edat_anys": 5,
+          "pes_kg": 12.6,
+          "vacunat": true
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "instruction": "Què va donar de mel el Til·ler?",
+      "reads": [
+        "revisions_ruscs"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "kg_mel": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kg_mel"
+        ]
+      },
+      "expected": {
+        "kg_mel": 11
+      }
+    },
+    {
+      "instruction": "Amb què van tractar el Llorer?",
+      "reads": [
+        "tractaments_ruscs"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "producte": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "producte"
+        ]
+      },
+      "expected": {
+        "producte": "timol"
+      }
+    },
+    {
+      "instruction": "Quants dies s'ha de tenir el tractament a la Ginesta?",
+      "reads": [
+        "tractaments_ruscs"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dies": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dies"
+        ]
+      },
+      "expected": {
+        "dies": 7
+      }
+    },
+    {
+      "instruction": "Com anava de pH l'aquari de les gambes ahir?",
+      "reads": [
+        "manteniment_aquaris"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ph": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ph"
+        ]
+      },
+      "expected": {
+        "ph": 6.9
+      }
+    },
+    {
+      "instruction": "On viuen els corydoras?",
+      "reads": [
+        "habitants_aquaris"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "aquari": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "aquari"
+        ]
+      },
+      "expected": {
+        "aquari": "Aquari gran"
+      }
+    },
+    {
+      "instruction": "Quin estil és la Llúpol Torrat?",
+      "reads": [
+        "lots_cervesa"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "estil": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "estil"
+        ]
+      },
+      "expected": {
+        "estil": "IPA"
+      }
+    },
+    {
+      "instruction": "Quants graus fa la negra del Pirineu?",
+      "reads": [
+        "lots_cervesa"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "graus": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "graus"
+        ]
+      },
+      "expected": {
+        "graus": 6.8
+      }
+    },
+    {
+      "instruction": "Què se li nota a la Saison del Vallès?",
+      "reads": [
+        "lots_cervesa"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "aromes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "aromes"
+        ]
+      },
+      "expected": {
+        "aromes": [
+          "pebre",
+          "llimona"
+        ]
+      }
+    },
+    {
+      "instruction": "On vaig anar a mirar estrelles el 12 de juny?",
+      "reads": [
+        "nits_observacio"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "lloc": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lloc"
+        ]
+      },
+      "expected": {
+        "lloc": "Montsec"
+      }
+    },
+    {
+      "instruction": "Quantes hores vaig estar mirant el cel l'1 de juny?",
+      "reads": [
+        "nits_observacio"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "hores": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "hores"
+        ]
+      },
+      "expected": {
+        "hores": 3
+      }
+    },
+    {
+      "instruction": "Qui treu la Neu a passejar la setmana que ve?",
+      "reads": [
+        "torns_passeig"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "passejador": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "passejador"
+        ]
+      },
+      "expected": {
+        "passejador": "Jana"
+      }
+    },
+    {
+      "instruction": "Quant pesa la Moka?",
+      "reads": [
+        "gossos"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "pes_kg": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "pes_kg"
+        ]
+      },
+      "expected": {
+        "pes_kg": 7.4
+      }
+    },
+    {
+      "instruction": "Quantes vegades no vaig veure la reina en una revisió?",
+      "reads": [
+        "revisions_ruscs"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "quantitat": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quantitat"
+        ]
+      },
+      "expected": {
+        "quantitat": 2
+      }
+    },
+    {
+      "instruction": "Quantes cerveses hem fet fins ara?",
+      "reads": [
+        "lots_cervesa"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "quantitat": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quantitat"
+        ]
+      },
+      "expected": {
+        "quantitat": 8
+      }
+    },
+    {
+      "instruction": "Aquest mes, quantes nits he tingut el cel tapat?",
+      "reads": [
+        "nits_observacio"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "quantitat": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quantitat"
+        ]
+      },
+      "expected": {
+        "quantitat": 2
+      }
+    },
+    {
+      "instruction": "Quants passejos falten per fer?",
+      "reads": [
+        "torns_passeig"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "quantitat": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quantitat"
+        ]
+      },
+      "expected": {
+        "quantitat": 6
+      }
+    },
+    {
+      "instruction": "Quants gossos encara no tenen les vacunes d'aquest any?",
+      "reads": [
+        "gossos"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "quantitat": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quantitat"
+        ]
+      },
+      "expected": {
+        "quantitat": 2
+      }
+    },
+    {
+      "instruction": "Quantes vegades hem canviat l'aigua de l'aquari gran?",
+      "reads": [
+        "manteniment_aquaris"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "quantitat": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quantitat"
+        ]
+      },
+      "expected": {
+        "quantitat": 2
+      }
+    },
+    {
+      "instruction": "Quanta mel he tret en total de totes les revisions?",
+      "reads": [
+        "revisions_ruscs"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total_kg": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total_kg"
+        ]
+      },
+      "expected": {
+        "total_kg": 105.6
+      }
+    },
+    {
+      "instruction": "Quants litres de cervesa he fet entre tots els lots?",
+      "reads": [
+        "lots_cervesa"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total_litres": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total_litres"
+        ]
+      },
+      "expected": {
+        "total_litres": 150
+      }
+    },
+    {
+      "instruction": "Quin és el pH mitjà de l'aquari gran?",
+      "reads": [
+        "manteniment_aquaris"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ph_mitja": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ph_mitja"
+        ]
+      },
+      "expected": {
+        "ph_mitja": 7.3
+      }
+    },
+    {
+      "instruction": "Quants peixos i bestioles hi ha a l'aquari gran?",
+      "reads": [
+        "habitants_aquaris"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "expected": {
+        "total": 24
+      }
+    },
+    {
+      "instruction": "Quants minuts de passeig té la Marta aquesta setmana?",
+      "reads": [
+        "torns_passeig"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "minuts": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "minuts"
+        ]
+      },
+      "expected": {
+        "minuts": 115
+      }
+    },
+    {
+      "instruction": "Quants anys tenen de mitjana els gossos?",
+      "reads": [
+        "gossos"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "edat_mitjana": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "edat_mitjana"
+        ]
+      },
+      "expected": {
+        "edat_mitjana": 4.83
+      }
+    },
+    {
+      "instruction": "Quins ruscs vaig mirar ahir?",
+      "reads": [
+        "revisions_ruscs"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ruscs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ruscs"
+        ]
+      },
+      "expected": {
+        "ruscs": [
+          "Farigola",
+          "Bruc"
+        ]
+      }
+    },
+    {
+      "instruction": "Quines cerveses passen dels sis graus?",
+      "reads": [
+        "lots_cervesa"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "cerveses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "cerveses"
+        ]
+      },
+      "expected": {
+        "cerveses": [
+          "Negra del Pirineu",
+          "Llúpol Torrat",
+          "Saison del Vallès"
+        ]
+      }
+    },
+    {
+      "instruction": "Quins gossos em falta per treure aquesta setmana?",
+      "reads": [
+        "torns_passeig"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "gossos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "gossos"
+        ]
+      },
+      "expected": {
+        "gossos": [
+          "Neu",
+          "Tuna",
+          "Boira",
+          "Moka"
+        ]
+      }
+    },
+    {
+      "instruction": "Quins dies d'aquest mes he vist Venus?",
+      "reads": [
+        "nits_observacio"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "llista de dates AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "dates"
+        ]
+      },
+      "expected": {
+        "dates": [
+          "2027-06-10",
+          "2027-06-15"
+        ]
+      }
+    },
+    {
+      "instruction": "Quins ruscs han començat un tractament aquest mes?",
+      "reads": [
+        "tractaments_ruscs"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ruscs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ruscs"
+        ]
+      },
+      "expected": {
+        "ruscs": [
+          "Bruc",
+          "Llorer",
+          "Ginesta",
+          "Estepa",
+          "Til·ler"
+        ]
+      }
+    },
+    {
+      "instruction": "Quin rusc ha fet més mel?",
+      "reads": [
+        "revisions_ruscs"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "rusc": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rusc"
+        ]
+      },
+      "expected": {
+        "rusc": "Bruc"
+      }
+    },
+    {
+      "instruction": "Quin ha estat l'últim animal que he posat als aquaris?",
+      "reads": [
+        "habitants_aquaris"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "especie": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "especie"
+        ]
+      },
+      "expected": {
+        "especie": "Caragol poma"
+      }
+    },
+    {
+      "instruction": "Quina cervesa és la més fluixeta d'alcohol?",
+      "reads": [
+        "lots_cervesa"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "nom": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nom"
+        ]
+      },
+      "expected": {
+        "nom": "Rossa curta"
+      }
+    },
+    {
+      "instruction": "Quin dia toca passejar la Tuna la propera vegada?",
+      "reads": [
+        "torns_passeig"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "expected": {
+        "data": "2027-06-18"
+      }
+    },
+    {
+      "instruction": "Quina nit he gaudit més estona del cel?",
+      "reads": [
+        "nits_observacio"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "expected": {
+        "data": "2027-06-12"
+      }
+    },
+    {
+      "instruction": "Quin rusc dona més mel i quants quilos en va treure?",
+      "reads": [
+        "revisions_ruscs"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "rusc": {
+            "type": "string"
+          },
+          "kg_mel": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "rusc",
+          "kg_mel"
+        ]
+      },
+      "expected": {
+        "rusc": "Bruc",
+        "kg_mel": 16
+      }
+    },
+    {
+      "instruction": "Quants litres de cervesa porto fets i quina és la que té més alcohol?",
+      "reads": [
+        "lots_cervesa"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total_litres": {
+            "type": "number"
+          },
+          "cervesa": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "total_litres",
+          "cervesa"
+        ]
+      },
+      "expected": {
+        "total_litres": 150,
+        "cervesa": "Negra del Pirineu"
+      }
+    },
+    {
+      "instruction": "Quants gossos tinc i quin és el més pesat?",
+      "reads": [
+        "gossos"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "quantitat": {
+            "type": "integer"
+          },
+          "gos": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "quantitat",
+          "gos"
+        ]
+      },
+      "expected": {
+        "quantitat": 6,
+        "gos": "Tuna"
+      }
+    },
+    {
+      "instruction": "Quant m'ha costat el llúpol de l'última cervesa?",
+      "reads": [],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "preu": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "preu"
+        ]
+      },
+      "expected": null
+    },
+    {
+      "instruction": "Quin temps farà demà a la nit per mirar estrelles?",
+      "reads": [],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "previsio": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "previsio"
+        ]
+      },
+      "expected": null
+    },
+    {
+      "instruction": "Quantes abelles té la Farigola?",
+      "reads": [],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "abelles": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "abelles"
+        ]
+      },
+      "expected": null
+    }
+  ]
+}

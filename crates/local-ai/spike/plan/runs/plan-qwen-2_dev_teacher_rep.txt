@@ -1,0 +1,62 @@
+  ✗ A quantes sessions ha vingut la Laia?
+      pla sessions_estudi {total: ([.sessions_estudi[] | select((.qui_porta_apunts | ascii_downcase) == "laia")] | length)}
+      → Answer(Object {"total": Number(2)})
+      esperat {"total":7} (calien ["sessions_estudi"])
+  ✗ Quins dies de gener vam quedar per estudiar?
+      pla sessions_estudi {dies: [.sessions_estudi[] | select(.dia >= "2027-01-29" and .dia <= "2027-01-31") | .dia]}
+      → Answer(Object {"dies": Array []})
+      esperat {"dies":["2027-01-19","2027-01-22","2027-01-28"]} (calien ["sessions_estudi"])
+  · no hi ha dades (seguretat 1.000), i és cert: Quin és el wifi de la biblioteca?
+  ✗ Quantes vegades he canviat el títol de la tesi?
+      pla capitols_tesi {total: ([.capitols_tesi[] | select(.capitol | ascii_downcase | contains("títol"))] | length)}
+      → Answer(Object {"total": Number(0)})
+      esperat null (calien [])
+  ✗ Quina xerrada fa en Marc Ribes a la sala C?
+      pla xerrades_congres first(.xerrades_congres[] | select(.ponent | ascii_downcase | contains("ribes"))) | {titol: .titol}
+      → Answer(Object {"titol": String("Aprenentatge automàtic al camp")})
+      esperat {"titol":"Agricultura de precisió"} (calien ["xerrades_congres"])
+  ✗ Qui fa la xerrada d'avui i qui té la centrífuga reservada?
+      pla xerrades_congres,reserves_laboratori {ponent: (first(.xerrades_congres[] | select(.dia == "2027-02-25")) | .ponent), reserva: (first(.reserves_laboratori[] | select(.equip | ascii_downcase | contains("centrífuga"))) | .qui)}
+      → Answer(Object {"ponent": String("Carme Vila"), "reserva": String("Oriol")})
+      esperat {"ponent":"Carme Vila","reserva":"Roser"} (calien ["xerrades_congres", "reserves_laboratori"])
+  · no hi ha dades (seguretat 1.000), i és cert: Es pot seguir la xerrada en línia?
+  · no hi ha dades (seguretat 1.000), i és cert: Quant costa llogar el microscopi?
+  ✗ Quins llibres sense acabar tinc amb termini abans de març?
+      pla lectures_pendents {titols: [.lectures_pendents[] | select(.data_limit < "2027-03-01") | .titol]}
+      → Answer(Object {"titols": Array [String("Mètodes de camp"), String("Ecologia del paisatge"), String("Estadística per a biòlegs"), String("Escriure una tesi")]})
+      esperat {"titols":["Estadística per a biòlegs"]} (calien ["lectures_pendents"])
+  ✗ Quin és el proper llibre que he d'acabar?
+      pla lectures_pendents [.lectures_pendents[] | select(.estat == "pendent" and .data_limit >= "2027-02-25")] | min_by(.data_limit) | {titol: .titol, data: .data_limit}
+      → Answer(Object {"titol": String("Sistemes d'informació geogràfica"), "data": String("2027-03-10")})
+      esperat {"titol":"Estadística per a biòlegs","data":"2027-02-26"} (calien ["lectures_pendents"])
+  ✗ Quin és el llibre més curt que encara no he llegit?
+      pla lectures_pendents .lectures_pendents | min_by(.pagines) | {titol: .titol, pagines: .pagines}
+      → Answer(Object {"titol": String("Escriure una tesi"), "pagines": Number(180)})
+      esperat {"titol":"Cartografia digital","pagines":210} (calien ["lectures_pendents"])
+  ✗ Quants llibres de la llista hi ha a la biblioteca?
+      pla xerrades_congres {total: (.xerrades_congres | length)}
+      → Answer(Object {"total": Number(10)})
+      esperat null (calien [])
+  ✗ Vaig aprovar l'examen parcial de física?
+      pla notes_assignatures first(.notes_assignatures[] | select((.assignatura | ascii_downcase) == "física" and (.prova | ascii_downcase) == "examen parcial")) | {aprovat: (.nota >= 4.5)}
+      → Answer(Object {"aprovat": Bool(true)})
+      esperat {"aprovat":false} (calien ["notes_assignatures"])
+  ✗ Quantes proves he aprovat?
+      pla notes_assignatures {total: ([.notes_assignatures[] | select(.nota >= 4.5)] | length)}
+      → Answer(Object {"total": Number(10)})
+      esperat {"total":9} (calien ["notes_assignatures"])
+  ✗ Quines assignatures tenen alguna prova suspesa?
+      pla notes_assignatures {assignatures: ([.notes_assignatures[] | select(.dia >= "2027-02-25") | .assignatura] | unique)}
+      → Answer(Object {"assignatures": Array [String("Càlcul")]})
+      esperat {"assignatures":["Física"]} (calien ["notes_assignatures"])
+parse: error parsing grammar: expecting newline or end at ::= [^"\\\x00-\x1F] | "\\" ["\\/bfnrt]
+
+
+root ::= "{\"consultes\":[" (query ("," query)? "],\"filtre\":\"" char* "\"" | "],\"filtre\":null") "}"
+query ::= 
+char ::= [^"\\\x00-\x1F] | "\\" ["\\/bfnrt]
+
+  ✗ Quan surten les notes de l'examen final?: the grammar is refused: NullGrammar
+plan-qwen-2-Q8_0.gguf: encerts 167/180 (92.8%), tria les consultes 177/180, el router les ofereix 180/180, filtres sense resultat 0, errors 1; càrrega 674.5ms, mediana 12.69s (llegir 8.28s, escriure 3.66s), pitjor 54.22s, tokens 661
+    consultes ofertes per pregunta: de 0 a 4, mitjana 2.3
+    memòria màxima 1155736 kB (anònima ara 211812 kB)

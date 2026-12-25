@@ -1,0 +1,25 @@
+  ✗ Quants plans tinc a Gràcia?
+      pla esdeveniments {quantitat: (([.esdeveniments[] | select((.lloc | ascii_downcase) == "gràcia") | .amb[] | length] | add) // 0)}
+      → Answer(Object {"quantitat": Number(34)})
+      esperat {"quantitat":5} (calien ["esdeveniments"])
+  ✗ Quanta gent fa anys aquest desembre?
+      pla esdeveniments {quantitat: (([.esdeveniments[] | select(.dia >= "2026-12-01" and .dia <= "2026-12-31") | (.amb | length)] | add) // 0)}
+      → Answer(Object {"quantitat": Number(11)})
+      esperat {"quantitat":4} (calien ["aniversaris"])
+  ✗ Quant ha posat l'Arnau de la seva butxaca per al pis?
+      pla pagaments {euros: (([.pagaments[] | select(any(.entre[]; ascii_downcase == "arnau")) | .euros] | add) // 0)}
+      → Answer(Object {"euros": Number(349.05)})
+      esperat {"euros":106.38} (calien ["pagaments"])
+  ✗ Quant hem gastat en farmàcia i quantes vegades hi hem pagat?
+      pla compra_feta {total_euros: (([.compra_feta[] | .data] | map(.data) | add) // 0), vegades: ([.compra_feta[] | .data] | unique | length)}  [sense resultat]
+      → NotEnoughData
+      esperat {"total_euros":249.42,"vegades":3} (calien ["pagaments"])
+  ✗ Quin dia vaig al cinema i quant va costar el gas?
+      pla esdeveniments first(.esdeveniments[] | select(.titol | ascii_downcase | contains("cinema"))) | {dia_cinema: .dia, euros_gas: (first(.esdeveniments[] | select(.titol | ascii_downcase | contains("cinema"))) | .esdeveniments)}  [sense resultat]
+      → NotEnoughData
+      esperat {"dia_cinema":"2026-12-19","euros_gas":109.33} (calien ["esdeveniments", "pagaments"])
+  · no hi ha dades (seguretat 0.995), i és cert: Quant val un pa a la botiga?
+  · no hi ha dades (seguretat 0.996), i és cert: Quin telèfon té el dentista?
+plan-qwen-5-Q8_0.gguf: encerts 35/40 (87.5%), tria les consultes 36/40, el router les ofereix 38/40, filtres sense resultat 2, errors 0; càrrega 515.0ms, mediana 19.79s (llegir 15.67s, dels quals abans de la pregunta 13.95s; escriure 4.08s), pitjor 40.41s, tokens 958
+    consultes ofertes per pregunta: de 4 a 7, mitjana 5.7
+    memòria màxima 1243820 kB (anònima ara 299316 kB)

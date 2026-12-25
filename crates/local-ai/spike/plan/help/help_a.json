@@ -1,0 +1,158 @@
+{
+  "arranjaments": {
+    "unit": "Cada registre és un arranjament de roba d'un client.",
+    "fields": {
+      "client": "nom de la persona que porta la roba",
+      "peca": "tipus de peça de roba",
+      "arranjament": "què cal fer a la peça",
+      "preu": "euros que costa aquest arranjament (se suma per saber el total)",
+      "data_entrega": "dia en què s'ha d'entregar la peça",
+      "urgent": "true vol dir que corre pressa; false vol dir que no"
+    },
+    "when": "feina pendent a la botiga, encàrrecs, cosir, reparar roba, qui ve a buscar què i quan; no parla de teles.",
+    "asks": [
+      {"q": "Quants arranjaments tenim?", "do": "comptar registres"},
+      {"q": "Quant cobraré en total?", "do": "sumar preu"},
+      {"q": "Quins són urgents?", "do": "registres amb urgent cert"}
+    ]
+  },
+  "teles": {
+    "unit": "Cada registre és una tela de l'estoc.",
+    "fields": {
+      "nom": "tipus de tela",
+      "color": "color de la tela",
+      "metres": "metres que en queden d'aquesta tela (se suma per saber el total)",
+      "preu_metre": "euros que costa un metre d'aquesta tela"
+    },
+    "when": "material per cosir, rotllos, què hi ha al magatzem, quina tela costa més; no parla d'encàrrecs de clients.",
+    "asks": [
+      {"q": "Quantes teles diferents hi ha?", "do": "comptar registres"},
+      {"q": "Quants metres de tela tenim en total?", "do": "sumar metres"},
+      {"q": "Quina tela és la més cara?", "do": "el registre amb preu_metre més gran"}
+    ]
+  },
+  "prestecs": {
+    "unit": "Cada registre és un préstec d'un objecte a una persona.",
+    "fields": {
+      "objecte": "material que s'ha deixat",
+      "persona": "qui s'ha endut l'objecte",
+      "data_devolucio": "dia en què s'ha de tornar l'objecte",
+      "retornat": "true vol dir que ja ho han tornat; false que encara el tenen",
+      "fianca": "euros de fiança d'aquest préstec (se suma per saber el total)"
+    },
+    "when": "qui té material deixat, què falta tornar, retards, diners de garantia; no diu quantes unitats hi ha al magatzem.",
+    "asks": [
+      {"q": "Quants objectes encara no han tornat?", "do": "comptar registres amb retornat fals"},
+      {"q": "Quanta fiança hem cobrat?", "do": "sumar fianca"},
+      {"q": "Qui ho ha de tornar primer?", "do": "el registre amb data_devolucio més petita"}
+    ]
+  },
+  "inventari": {
+    "unit": "Cada registre és un tipus d'objecte; quantitat diu quantes unitats en tenim.",
+    "fields": {
+      "objecte": "nom del tipus de material",
+      "quantitat": "quantes unitats d'aquest objecte hi ha (no és un import)",
+      "estat": "com està l'objecte: nou, bo o gastat",
+      "pes_kg": "quilos que pesa una sola unitat"
+    },
+    "when": "què hi ha al magatzem, existències, quantes peces queden, pes de la càrrega; no parla de qui ho té prestat.",
+    "asks": [
+      {"q": "Quants tipus d'objecte tenim?", "do": "comptar registres"},
+      {"q": "Quantes unitats tenim en total?", "do": "sumar quantitat"},
+      {"q": "Què està gastat?", "do": "registres amb estat gastat"}
+    ]
+  },
+  "classes": {
+    "unit": "Cada registre és una classe de surf feta a un alumne.",
+    "fields": {
+      "data": "dia de la classe",
+      "alumne": "nom de la persona que fa la classe",
+      "nivell": "nivell de l'alumne: inicial, mitjà o avançat",
+      "durada_minuts": "minuts que dura aquesta classe (se suma per saber el total)",
+      "preu": "euros que costa aquesta classe (se suma per saber el total)"
+    },
+    "when": "sessions a l'aigua, lliçons, ingressos, hores d'ensenyament, qui ha vingut; no parla dels monitors.",
+    "asks": [
+      {"q": "Quantes classes hem fet?", "do": "comptar registres"},
+      {"q": "Quants diners hem ingressat?", "do": "sumar preu"},
+      {"q": "Quina ha estat l'última classe?", "do": "el registre amb la data més gran"}
+    ]
+  },
+  "monitors": {
+    "unit": "Cada registre és un monitor de surf.",
+    "fields": {
+      "nom": "nom del monitor",
+      "anys_experiencia": "anys que fa que ensenya (se suma per saber el total)",
+      "idiomes": "llista d'idiomes que parla",
+      "disponible_dissabte": "true vol dir que pot treballar dissabte; false que no"
+    },
+    "when": "qui ensenya, professors, equip, quin parla anglès o altres llengües, qui té més rodatge; no parla de classes fetes.",
+    "asks": [
+      {"q": "Quants monitors hi ha?", "do": "comptar registres"},
+      {"q": "Qui pot venir dissabte?", "do": "registres amb disponible_dissabte cert"},
+      {"q": "Qui parla anglès?", "do": "registres amb anglès a idiomes"}
+    ]
+  },
+  "vetllades": {
+    "unit": "Cada registre és una vetllada de receptes; comensals diu quanta gent hi va venir.",
+    "fields": {
+      "data": "dia de la vetllada",
+      "plat": "plat que es va cuinar",
+      "cuiner": "qui va fer el plat",
+      "comensals": "quantes persones van menjar (se suma per saber el total de gent)",
+      "vegetaria": "true vol dir que el plat no porta carn ni peix; false que sí"
+    },
+    "when": "sopars, trobades, àpats compartits, assistència, qui va cuinar què i quan; no explica ingredients ni temps.",
+    "asks": [
+      {"q": "Quantes vetllades hi ha hagut?", "do": "comptar registres"},
+      {"q": "Quanta gent ha vingut en total?", "do": "sumar comensals"},
+      {"q": "Quins plats eren vegetarians?", "do": "registres amb vegetaria cert"}
+    ]
+  },
+  "receptes": {
+    "unit": "Cada registre és una recepta compartida.",
+    "fields": {
+      "nom": "nom de la recepta",
+      "autor": "qui l'ha compartida",
+      "temps_minuts": "minuts que costa fer-la (se suma per saber el total)",
+      "ingredients": "llista del que cal per fer-la"
+    },
+    "when": "com es fa un plat, què cal comprar, cuina, durada de preparar, quina és ràpida; no parla de dates de trobades.",
+    "asks": [
+      {"q": "Quantes receptes tenim?", "do": "comptar registres"},
+      {"q": "Quin plat és el més ràpid?", "do": "el registre amb temps_minuts més petit"},
+      {"q": "Quines porten oli?", "do": "registres amb oli als ingredients"}
+    ]
+  },
+  "monedes": {
+    "unit": "Cada registre és una moneda de la col·lecció.",
+    "fields": {
+      "nom": "nom de la moneda",
+      "any": "any en què es va fer la moneda",
+      "valor_estimat": "euros que val aproximadament (se suma per saber el total)",
+      "estat": "conservació: regular, bo o excel·lent",
+      "data_adquisicio": "dia en què va entrar a la col·lecció"
+    },
+    "when": "peces ja comprades, el que posseïm, valor de la col·lecció, antiguitat, últimes incorporacions; no són subhastes futures.",
+    "asks": [
+      {"q": "Quantes monedes tenim?", "do": "comptar registres"},
+      {"q": "Quant val tota la col·lecció?", "do": "sumar valor_estimat"},
+      {"q": "Quina és l'última que hem comprat?", "do": "el registre amb data_adquisicio més gran"}
+    ]
+  },
+  "subhastes": {
+    "unit": "Cada registre és una subhasta d'una moneda que vigilem.",
+    "fields": {
+      "moneda": "nom de la moneda que es ven",
+      "preu_sortida": "euros de preu inicial de la subhasta (se suma per saber el total)",
+      "data_final": "dia en què acaba la subhasta",
+      "interessa": "true vol dir que la volem comprar; false que no"
+    },
+    "when": "licitacions, ofertes obertes, què podem pujar a comprar, quan acaben; no són monedes que ja tenim.",
+    "asks": [
+      {"q": "Quantes subhastes ens interessen?", "do": "comptar registres amb interessa cert"},
+      {"q": "Quina acaba abans?", "do": "el registre amb data_final més petita"},
+      {"q": "Quant costen en total els preus de sortida?", "do": "sumar preu_sortida"}
+    ]
+  }
+}

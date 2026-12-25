@@ -1,0 +1,117 @@
+  ✗ [] Qui s'encarrega de portar els ous?
+      crides ["compra_pendent\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"compra_pendent\",\"filtre\":\"[.[] | select(.producte == \\\"ous\\\")] | select(.qui_ho_porta == \\\"Marc\\\") | .persona\"}}", "falten_dades\", \"arguments\": {}}"] (calien ["compra_pendent"])
+      → NotEnoughData
+      esperat {"persona":"Marc"}
+  ✗ [] A quina hora tinc el dentista?
+      crides ["esdeveniments\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"esdeveniments\",\"filtre\":\"[.[] | select(.titol == \\\"Dentista\\\")] | .hora\"}}", "falten_dades\", \"arguments\": {}}"] (calien ["esdeveniments"])
+      → NotEnoughData
+      esperat {"hora":"19:00"}
+  ✗ [] On era el concert?
+      crides ["esdeveniments\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"esdeveniments\",\"filtre\":\"[.[] | select(.titol == \\\"Concert\\\")] | select(.lloc) | respon\"}}", "falten_dades\", \"arguments\": {}}"] (calien ["esdeveniments"])
+      → NotEnoughData
+      esperat {"lloc":"el centre cívic"}
+  ✗ [] Quin dia va comprar l'Oriol l'oli?
+      crides ["compra_feta\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"compra_feta\",\"filtre\":\"[.[] | select(.comprat_per == \\\"Oriol\\\")] | select(.producte == \\\"oli\\\") | .data\"}}", "falten_dades\", \"arguments\": {}}"] (calien ["compra_feta"])
+      → NotEnoughData
+      esperat {"data":"2026-12-15"}
+  ✗ [] Com em sentia el 12 de desembre?
+      crides ["entrades_diari\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"entrades_diari\",\"filtre\":\"[.[] | select(.data == \\\"2026-12-12\\\")] | select(.anim == \\\"trist\\\") | .text\"}}", "falten_dades\", \"arguments\": {}}"] (calien ["entrades_diari"])
+      → NotEnoughData
+      esperat {"anim":"trist"}
+  ✗ [] Què li puc regalar a l'Arnau pel seu aniversari?
+      crides ["aniversaris\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"aniversaris\",\"filtre\":\"[.[] | select(.persona == \\\"Arnau\\\")] | select(.idea_regal == \\\"entrades de teatre\\\") | .idea_regal\"}}", "falten_dades\", \"arguments\": {}}"] (calien ["aniversaris"])
+      → NotEnoughData
+      esperat {"regal":"entrades de teatre"}
+  ✗ [] A qui li toca regar les plantes?
+      crides ["tasques_obertes\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"tasques_obertes\",\"filtre\":\"[.[] | select(.tasca == \\\"regar les plantes\\\")] | select(.persona == \\\"Clara\\\") | .persona\"}}", "falten_dades\", \"arguments\": {}}"] (calien ["tasques_obertes"])
+      → NotEnoughData
+      esperat {"persona":"Clara"}
+  ✗ [] Amb qui anava al partit de bàsquet?
+      crides ["esdeveniments\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"esdeveniments\",\"filtre\":\"[.[] | select(.titol == \\\"Partit de bàsquet\\\")] | length\"}}", "respon\", \"arguments\": {\"companyia\":[\"Partit de bàsquet\"]}}"] (calien ["esdeveniments"])
+      → Answer(Object {"companyia": Array [String("Partit de bàsquet")]})
+      esperat {"companyia":["Pau","Clara"]}
+  ✗ [] Quants diners té la Marta al compte del pis?
+      crides ["pagaments\", \"arguments\": {}}", "falten_dades\", \"arguments\": {}}"] (calien ["saldos"])
+      → NotEnoughData
+      esperat {"saldo":58.85}
+  ✗ [] Qui va treure les escombraries?
+      crides ["falten_dades\", \"arguments\": {}}"] (calien ["tasques_fetes"])
+      → NotEnoughData
+      esperat {"persona":"Pol"}
+  ✗ [] Quantes coses em falten per comprar?
+      crides ["compra_feta\", \"arguments\": {}}", "compra_pendent\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"compra_pendent\",\"filtre\":\"[.[] | select(.producte == \\\"arròs\\\")] | length\"}}", "respon\", \"arguments\": {\"total\":1}}"] (calien ["compra_pendent"])
+      → Answer(Object {"total": Number(1)})
+      esperat {"total":5}
+  ✗ [] Quants plans tinc a Gràcia?
+      crides ["falten_dades\", \"arguments\": {}}"] (calien ["esdeveniments"])
+      → NotEnoughData
+      esperat {"quantitat":5}
+  ✗ [] Quantes feines té pendents la Clara?
+      crides ["tasques_fetes\", \"arguments\": {}}", "falten_dades\", \"arguments\": {}}"] (calien ["tasques_obertes"])
+      → NotEnoughData
+      esperat {"quantitat":4}
+  ✗ [] Quanta gent fa anys aquest desembre?
+      crides ["aniversaris\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"aniversaris\",\"filtre\":\"[.[] | select(.data == \\\"2026-12-21\\\") | .persona] | length\"}}", "respon\", \"arguments\": {\"quantitat\":0}}"] (calien ["aniversaris"])
+      → Answer(Object {"quantitat": Number(0)})
+      esperat {"quantitat":4}
+  ✗ [] Quants gots d'aigua he begut en total?
+      crides ["falten_dades\", \"arguments\": {}}"] (calien ["registres_habits"])
+      → NotEnoughData
+      esperat {"gots":9}
+  ✗ [] Quant ha posat l'Arnau de la seva butxaca per al pis?
+      crides ["tasques_fetes\", \"arguments\": {}}", "falten_dades\", \"arguments\": {}}"] (calien ["pagaments"])
+      → NotEnoughData
+      esperat {"euros":106.38}
+  ✗ [] Quantes unitats en total ha de portar en Marc?
+      crides ["falten_dades\", \"arguments\": {}}"] (calien ["compra_pendent"])
+      → NotEnoughData
+      esperat {"unitats":13}
+  ✗ [] Quines feines toquen a l'Oriol?
+      crides ["tasques_obertes\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"tasques_obertes\",\"filtre\":\"[.[] | select(.a_qui_li_toca == \\\"Oriol\\\") | .tasca] | join(\\\" \\\", \\\"\\\")\"}}", "respon\", \"arguments\": {\"tasques\":[\"posar rentadores treure les escombraries\"]}}"] (calien ["tasques_obertes"])
+      → Answer(Object {"tasques": Array [String("posar rentadores treure les escombraries")]})
+      esperat {"tasques":["posar rentadores","treure les escombraries"]}
+  ✗ [] Què ha comprat la Clara?
+      crides ["compra_feta\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"compra_feta\",\"filtre\":\"[.[] | select(.comprat_per == \\\"Clara\\\") | .producte] | add * 100 | round / 100\"}}", "falten_dades\", \"arguments\": {}}"] (calien ["compra_feta"])
+      → NotEnoughData
+      esperat {"productes":["pa","cafè"]}
+  ✗ [] Qui fa anys aquesta setmana?
+      crides ["aniversaris\", \"arguments\": {}}", "esdeveniments\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"aniversaris\",\"filtre\":\"[.[] | select(.data == \\\"2026-12-29\\\") | .persona] | add * 100 | round / 100\"}}", "falten_dades\", \"arguments\": {}}"] (calien ["aniversaris"])
+      → NotEnoughData
+      esperat {"persones":["Júlia","Arnau"]}
+  ✗ [] Què tinc a l'agenda aquesta setmana?
+      crides ["esdeveniments\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"esdeveniments\",\"filtre\":\"[.[] | select(.dia == \\\"2026-12-21\\\") | .titol] | add * 100 | round / 100\"}}", "falten_dades\", \"arguments\": {}}"] (calien ["esdeveniments"])
+      → NotEnoughData
+      esperat {"esdeveniments":["Classe de ioga","Sopar amb l'Anna","Assaig de teatre"]}
+  ✗ [] Quin ha estat el pagament més gran i de quant era?
+      crides ["pagaments\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"pagaments\",\"filtre\":\"[.[]] | max_by(.euros) | .pagat_per | respon\"}}", "jq\", \"arguments\": {\"consulta\":\"pagaments\",\"filtre\":\"[.[]] | max_by(.euros) | .pagat_per | respon\"}}", "falten_dades\", \"arguments\": {}}"] (calien ["pagaments"])
+      → NotEnoughData
+      esperat {"concepte":"Gas","euros":109.33}
+  ✗ [] Quan va ser l'última vegada que vaig beure aigua?
+      crides ["falten_dades\", \"arguments\": {}}"] (calien ["registres_habits"])
+      → NotEnoughData
+      esperat {"data":"2026-12-19"}
+  ✗ [] Quant hem gastat en farmàcia i quantes vegades hi hem pagat?
+      crides ["falten_dades\", \"arguments\": {}}"] (calien ["pagaments"])
+      → NotEnoughData
+      esperat {"total_euros":249.42,"vegades":3}
+  ✗ [] Quants km he fet corrent i en quantes sortides?
+      crides ["registres_habits\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"registres_habits\",\"filtre\":\"[.[] | select(.habit == \\\"córrer\\\")] | length\"}}", "respon\", \"arguments\": {\"km\":9.3,\"sortides\":2}}"] (calien ["registres_habits"])
+      → Answer(Object {"km": Number(9.3), "sortides": Number(2)})
+      esperat {"km":13.4,"sortides":2}
+  ✗ [] Quants productes falten a la llista i quantes unitats són en total?
+      crides ["compra_feta\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"compra_feta\",\"filtre\":\"[.[] | select(.comprat_per == \\\"Oriol\\\") | .producte] | add * 100 | round / 100\"}}", "jq\", \"arguments\": {\"consulta\":\"compra_feta\",\"filtre\":\"[.[] | select(.comprat_per == \\\"Oriol\\\")] | length\"}}", "respon\", \"arguments\": {\"productes\":3,\"unitats\":3}}"] (calien ["compra_pendent"])
+      → Answer(Object {"productes": Number(3), "unitats": Number(3)})
+      esperat {"productes":5,"unitats":24}
+  ✗ [] Quantes feines queden per fer a casa i quantes ja s'han fet?
+      crides ["tasques_fetes\", \"arguments\": {}}", "jq\", \"arguments\": {\"consulta\":\"tasques_fetes\",\"filtre\":\"[.[] | select(.data <= \\\"2026-12-21\\\")] | length\"}}", "jq\", \"arguments\": {\"consulta\":\"tasques_fetes\",\"filtre\":\"[.[] | select(.data <= \\\"2026-12-21\\\")] | length\"}}", "respon\", \"arguments\": {\"per_fer\":5,\"fetes\":5}}"] (calien ["tasques_obertes", "tasques_fetes"])
+      → Answer(Object {"per_fer": Number(5), "fetes": Number(5)})
+      esperat {"per_fer":7,"fetes":5}
+  ✗ [] Quin dia vaig al cinema i quant va costar el gas?
+      crides ["falten_dades\", \"arguments\": {}}"] (calien ["esdeveniments", "pagaments"])
+      → NotEnoughData
+      esperat {"dia_cinema":"2026-12-19","euros_gas":109.33}
+qwen-short-masked-Q8_0.gguf: camps correctes 15/47 (31.9%), casos sencers 12/40 (30.0%), consultes necessàries cridades 28/40, errors 0; càrrega 605.836264ms, mediana 13.731955594s, pitjor 26.434595214s, tokens mediana 749 (8 fils, Jq, Gbnf)
+    part fixa: la primera 1.262137813s, mediana 1.234665ms
+    mediana llegint el prompt 9.840216522s, escrivint 3.762375736s
+    memòria màxima del procés 1585508 kB (ara: anònima 353680 kB, de fitxers 751916 kB)
+    el router ofereix les consultes necessàries 38/40

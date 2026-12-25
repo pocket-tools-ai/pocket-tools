@@ -1,0 +1,312 @@
+{
+  "contactes": {
+    "title": "Contacte",
+    "description": "Una persona o una entitat (botiga, taller, cooperativa, ajuntament) que coneix la família, amb la seva fitxa de contacte; un registre és una sola persona o entitat. No guarda cap import, ni historial de trobades, ni correu electrònic.",
+    "type": "object",
+    "properties": {
+      "nom": {
+        "type": "string",
+        "description": "nom del contacte tal com la família l'escriu: nom i cognom d'una persona (de vegades amb un tractament com «Dr.») o el nom d'un negoci o entitat. Pot ser una persona, un client, un proveïdor o un lloc que altres eines també poden tenir.",
+        "examples": ["Teresa Puig", "Dr. Jaume Ferrer", "Fusteria Cal Ton"]
+      },
+      "telefon": {
+        "type": "string",
+        "description": "número de telèfon escrit com a text amb espais, fix o mòbil; diversos contactes poden compartir el mateix número (la mateixa llar).",
+        "examples": ["973 12 34 56", "611 22 33 44"]
+      },
+      "aniversari": {
+        "type": "string",
+        "format": "date",
+        "description": "data de naixement de la persona (dia d'aniversari, sempre en el passat); és un text buit quan no s'aplica, per exemple en negocis i entitats."
+      },
+      "adreca": {
+        "type": "string",
+        "description": "adreça postal en text lliure, de vegades precedida del nom del negoci o de l'establiment on es troba el contacte, i acabada amb el poble.",
+        "examples": ["Carrer del Molí 9, Tàrrega", "Cooperativa Nova, Ctra. de Vic km 3, Manresa"]
+      },
+      "relacio": {
+        "type": "string",
+        "description": "text lliure que diu quina relació té el contacte amb la família: parentiu (que és respecte de qui escriu, i «jo» és el mateix propietari), veïnatge o paper de negoci (client, proveïdor, professional).",
+        "examples": ["cosí", "client de mel", "proveïdor de llavors"]
+      }
+    },
+    "required": ["nom", "telefon", "aniversari", "adreca", "relacio"]
+  },
+  "agenda_familiar": {
+    "title": "Cita de l'agenda familiar",
+    "description": "Una cita o un pla de la família, en un dia concret; un registre és una sola cita, però pot afectar diverses persones alhora. Totes són cites previstes en el futur o properes; no guarda cap import, ni recordatoris, ni si s'ha fet.",
+    "type": "object",
+    "properties": {
+      "titol": {
+        "type": "string",
+        "description": "títol curt de la cita en text lliure; de vegades inclou noms de persones implicades o un motiu afegit després de dos punts.",
+        "examples": ["Revisió del cotxe", "Dinar amb els cosins", "Visita al notari"]
+      },
+      "dia": {
+        "type": "string",
+        "format": "date",
+        "description": "dia en què té lloc la cita (data prevista, pot ser futura)."
+      },
+      "hora": {
+        "type": "string",
+        "format": "time",
+        "description": "hora d'inici de la cita, en format HH:MM; és un text buit quan la cita no té hora fixada (activitat de tot el dia o sense horari)."
+      },
+      "qui": {
+        "type": "string",
+        "description": "qui hi va o en qui recau la cita, en text lliure: un nom de pila, diversos noms units amb «i», o «tota la família». Pot empaquetar-hi diverses persones, que poden ser les mateixes que surten en altres eines.",
+        "examples": ["Anna", "Joan i Pau", "tota la família"]
+      },
+      "lloc": {
+        "type": "string",
+        "description": "lloc on es fa la cita, en text lliure: un poble, un establiment, una part de la finca o «casa».",
+        "examples": ["casa", "Plaça Major", "Centre de salut"]
+      }
+    },
+    "required": ["titol", "dia", "hora", "qui", "lloc"]
+  },
+  "despeses_llar": {
+    "title": "Despesa de la llar",
+    "description": "Una despesa de casa ja pagada (menjar, subministraments, escola, roba...); un registre és una sola compra o factura, amb una única persona que ha pagat. L'import és el total pagat i no hi ha cap camp de pagament pendent ni de desglossament d'IVA.",
+    "type": "object",
+    "properties": {
+      "concepte": {
+        "type": "string",
+        "description": "què s'ha pagat, en text lliure; de vegades porta el mes de la factura o el destinatari de la compra. El mateix concepte es pot repetir en dates diferents.",
+        "examples": ["Compra setmanal", "Gas de març", "Llibres del Pau"]
+      },
+      "import": {
+        "type": "number",
+        "description": "import total pagat, en euros, per tota la despesa (no per unitat)."
+      },
+      "pagat_per": {
+        "type": "string",
+        "description": "nom de pila del membre de la família que ha posat els diners; és una sola persona, que pot ser la mateixa que surt en altres eines.",
+        "examples": ["Anna", "Joan"]
+      },
+      "quan": {
+        "type": "string",
+        "format": "date",
+        "description": "dia en què es va pagar la despesa (no la data de la factura); no es posa en el futur."
+      },
+      "botiga": {
+        "type": "string",
+        "description": "botiga, empresa o organisme a qui s'ha pagat (el proveïdor), sovint amb el poble o la marca; pot ser un negoci que altres eines també tenen.",
+        "examples": ["Supermercat Vila", "Ferreteria del Carrer Nou"]
+      },
+      "categoria": {
+        "type": "string",
+        "description": "categoria en què la família classifica la despesa, escrita en una sola paraula lliure.",
+        "examples": ["menjar", "transport", "oci"]
+      }
+    },
+    "required": ["concepte", "import", "pagat_per", "quan", "botiga", "categoria"]
+  },
+  "feines_camp": {
+    "title": "Feina del camp",
+    "description": "Una feina de l'hort, dels camps o del corral, amb la data prevista i si ja s'ha fet; un registre és una sola feina, que pot estar assignada a diverses persones alhora. No guarda hores dedicades ni cost.",
+    "type": "object",
+    "properties": {
+      "feina": {
+        "type": "string",
+        "description": "descripció de la feina en text lliure; de vegades porta entre parèntesis una quantitat (litres, ous...) que només hi és escrita en el text.",
+        "examples": ["Collir les mongetes", "Rentar els bidons de llet (6)", "Arreglar la porta del magatzem"]
+      },
+      "lloc": {
+        "type": "string",
+        "description": "lloc de la finca on es fa la feina (un camp, l'hort, el corral, una dependència); pot coincidir amb llocs que altres eines també tenen.",
+        "examples": ["Camp del Roure", "Hort", "Magatzem"]
+      },
+      "qui": {
+        "type": "string",
+        "description": "qui s'encarrega de la feina, en text lliure: un nom de pila, de vegades amb article («la Maria»), o diverses persones unides amb «i». Poden ser persones de la família o veïns.",
+        "examples": ["Jordi", "la Marta", "Pau i Jordi"]
+      },
+      "data_prevista": {
+        "type": "string",
+        "format": "date",
+        "description": "dia en què estava previst fer la feina (data planificada, no la d'execució); pot ser passada si la feina ja s'ha fet o s'ha endarrerit, o futura."
+      },
+      "fet": {
+        "type": "boolean",
+        "description": "true si la feina ja s'ha fet; false si encara està pendent."
+      },
+      "eines": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "description": "nom d'una eina, màquina o material necessari per a la feina, en minúscules."
+        },
+        "description": "llista d'eines i materials que cal per a la feina; pot ser buida si no cal res."
+      }
+    },
+    "required": ["feina", "lloc", "qui", "data_prevista", "fet", "eines"]
+  },
+  "visites_veterinari": {
+    "title": "Visita del veterinari",
+    "description": "Una visita del veterinari a la finca, ja feta o encara per fer; un registre és una sola visita, que pot ser per a un sol animal o per a un grup sencer (tot el ramat, el galliner). No guarda el diagnòstic ni la medicació, només el motiu i el cost.",
+    "type": "object",
+    "properties": {
+      "animal": {
+        "type": "string",
+        "description": "nom de l'animal visitat, o bé una expressió que designa un grup sencer (el ramat, el galliner); en aquest cas la visita val per a tots els animals del grup. L'animal pot ser el mateix que surt a l'inventari d'animals d'una altra eina.",
+        "examples": ["Maia", "tot el ramat", "galliner"]
+      },
+      "motiu": {
+        "type": "string",
+        "description": "motiu de la visita en text lliure (revisió, vacuna, malaltia, anàlisi).",
+        "examples": ["Revisió de gestació", "Vacuna de la ràbia", "Control de ferida"]
+      },
+      "data": {
+        "type": "string",
+        "format": "date",
+        "description": "dia de la visita; és passat per a les visites fetes i futur per a les programades."
+      },
+      "hora": {
+        "type": "string",
+        "format": "time",
+        "description": "hora a què comença la visita, en format HH:MM."
+      },
+      "veterinari": {
+        "type": "string",
+        "description": "nom del veterinari que fa la visita, escrit de formes diferents (només el cognom, amb o sense «Dr.», amb el nom de pila); és una persona que també pot aparèixer en una llista de contactes.",
+        "examples": ["Dra. Roig", "Josep Vila", "Vila"]
+      },
+      "estat": {
+        "type": "string",
+        "enum": ["feta", "pendent de resultats", "cancel·lada", "programada"],
+        "description": "estat de la visita: «feta» és que ja s'ha fet i està tancada; «pendent de resultats» és que s'ha fet però falta rebre'n el resultat; «cancel·lada» és que no es farà; «programada» és que encara està per fer."
+      },
+      "import": {
+        "type": "number",
+        "description": "cost de la visita en euros, total i no per animal; és el que s'ha pagat o es deu en les visites fetes, un cost previst en les programades i zero si s'ha cancel·lat. No hi ha cap camp que digui si s'ha pagat."
+      }
+    },
+    "required": ["animal", "motiu", "data", "hora", "veterinari", "estat", "import"]
+  },
+  "animals_finca": {
+    "title": "Animal o grup d'animals de la finca",
+    "description": "Un animal de la finca, o bé un grup d'animals que s'anota com un sol registre (per exemple un galliner de gallines), amb el nombre exacte només escrit a les notes. No guarda historial mèdic ni producció.",
+    "type": "object",
+    "properties": {
+      "nom": {
+        "type": "string",
+        "description": "nom propi de l'animal, o bé el nom descriptiu d'un grup d'animals (en aquest cas el registre en representa diversos). Pot ser el mateix animal que surt a les visites del veterinari d'una altra eina.",
+        "examples": ["Mimosa", "Gallines de postura", "Tro"]
+      },
+      "especie": {
+        "type": "string",
+        "description": "espècie o tipus d'animal en una paraula, en minúscula (la persona l'escriu lliurement).",
+        "examples": ["ovella", "porc", "cavall"]
+      },
+      "naixement": {
+        "type": "string",
+        "format": "date",
+        "description": "data de naixement de l'animal, en el passat; en un grup és una data aproximada de quan va néixer o arribar el grup."
+      },
+      "corral": {
+        "type": "string",
+        "description": "corral, quadra o prat on viu l'animal o el grup, en text lliure.",
+        "examples": ["Quadra gran", "Pati del darrere"]
+      },
+      "pes_kg": {
+        "type": ["number", "null"],
+        "description": "pes de l'animal en quilograms, per un sol animal; és null quan no s'ha pesat, per exemple en un grup."
+      },
+      "gestant": {
+        "type": "boolean",
+        "description": "true si la femella està gestant ara; false si no ho està o si no s'aplica."
+      },
+      "notes": {
+        "type": "string",
+        "description": "notes lliures sobre l'animal: parentiu, estat de salut, caràcter o, en un grup, quants animals hi ha i quina producció tenen; pot ser un text buit.",
+        "examples": ["bona mare, va tenir una infecció", "12 animals que mengen poc"]
+      }
+    },
+    "required": ["nom", "especie", "naixement", "corral", "pes_kg", "gestant", "notes"]
+  },
+  "vendes_botiga": {
+    "title": "Venda d'ous o formatge",
+    "description": "Una venda d'un sol producte (ous o formatge) a un client en un dia, amb la quantitat d'unitats; un registre és una línia amb una quantitat, no una unitat. Les vendes poden ser cobrades o pendents de cobrar, segons el camp cobrat.",
+    "type": "object",
+    "properties": {
+      "client": {
+        "type": "string",
+        "description": "client que compra, escrit de formes diferents: nom complet d'una persona, amb inicial, el nom d'un negoci amb el contacte entre parèntesis, o un lloc de venda com una parada. Pot ser una persona o un negoci que altres eines també tenen.",
+        "examples": ["Maria Serra", "Bar Cal Ton (Pere)", "Parada fira"]
+      },
+      "producte": {
+        "type": "string",
+        "description": "producte venut amb la seva unitat de venda entre parèntesis quan en té (per exemple una dotzena); la unitat de les unitats ve d'aquí.",
+        "examples": ["formatge semicurat", "ous (dotzena)"]
+      },
+      "unitats": {
+        "type": "number",
+        "description": "nombre d'unitats venudes del producte (peces de formatge o dotzenes d'ous, segons el producte), no pas el nombre d'ous."
+      },
+      "preu_unitat": {
+        "type": "number",
+        "description": "preu per unitat, en euros, sense desglossar IVA; pot variar segons el client."
+      },
+      "total": {
+        "type": "number",
+        "description": "import total de la venda, en euros: les unitats multiplicades pel preu per unitat."
+      },
+      "dia": {
+        "type": "string",
+        "format": "date",
+        "description": "dia en què es va fer la venda i es va lliurar el producte; pot ser un dia ja passat o proper, i no és la data de cobrament."
+      },
+      "cobrat": {
+        "type": "boolean",
+        "description": "true si el client ja ha pagat el total; false si encara es deu."
+      }
+    },
+    "required": ["client", "producte", "unitats", "preu_unitat", "total", "dia", "cobrat"]
+  },
+  "compres_finca": {
+    "title": "Compra per a la finca",
+    "description": "Una línia de compra de pinso, palla, llavors, carburant o material per a la finca, amb una quantitat d'un producte; un registre és una línia amb diverses unitats, no una sola unitat. No hi ha cap camp que digui si s'ha pagat, només la despesa feta.",
+    "type": "object",
+    "properties": {
+      "producte": {
+        "type": "string",
+        "description": "producte comprat en text lliure; sovint porta entre parèntesis la mida o el pes de cada unitat (un sac, un rotlle), que no és la quantitat comprada.",
+        "examples": ["Pinso d'ovelles (sac 20 kg)", "Cordill de jardí", "Llavors de carbassa"]
+      },
+      "botiga": {
+        "type": "string",
+        "description": "proveïdor a qui es compra, escrit de formes diferents: un negoci, una persona, o un negoci amb el nom del venedor entre parèntesis. Pot ser una persona o un negoci que altres eines també tenen.",
+        "examples": ["Cooperativa Nova (Marc)", "Ferreteria del Pla", "Jaume Soler"]
+      },
+      "quantitat": {
+        "type": "number",
+        "description": "quantitat comprada, comptada en la unitat que diu el camp unitat."
+      },
+      "unitat": {
+        "type": "string",
+        "description": "unitat en què es compta la quantitat, escrita en text lliure, de vegades en plural (sacs, bales, kg, litres, unitats).",
+        "examples": ["sacs", "litres", "caixes"]
+      },
+      "preu_per_unitat": {
+        "type": "number",
+        "description": "preu d'una unitat, en euros, sense desglossar IVA."
+      },
+      "preu_total": {
+        "type": "number",
+        "description": "import total de la línia, en euros: la quantitat per el preu per unitat."
+      },
+      "data_compra": {
+        "type": "string",
+        "format": "date",
+        "description": "dia en què es va fer la compra; no és ni la data de pagament ni la d'entrega."
+      },
+      "tipus": {
+        "type": "string",
+        "description": "categoria en què la persona classifica la compra, en una paraula lliure.",
+        "examples": ["pinso", "material", "llavors"]
+      }
+    },
+    "required": ["producte", "botiga", "quantitat", "unitat", "preu_per_unitat", "preu_total", "data_compra", "tipus"]
+  }
+}

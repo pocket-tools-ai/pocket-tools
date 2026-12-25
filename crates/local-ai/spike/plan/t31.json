@@ -1,0 +1,4069 @@
+{
+ "date": "2026-10-01",
+ "tools": [
+  {
+   "name": "Visites de pisos",
+   "queries": [
+    {
+     "name": "visites_pisos",
+     "description": "Torna els pisos de lloguer que es visiten: adreça, data de la visita, lloguer mensual en euros, nombre d'habitacions, qui hi va i si té ascensor.",
+     "records": [
+      {
+       "adreca": "Carrer de Verdi 45, Gràcia",
+       "data": "2026-09-12",
+       "lloguer": 1150,
+       "habitacions": 2,
+       "qui_hi_va": [
+        "Marta",
+        "Pau"
+       ],
+       "ascensor": true
+      },
+      {
+       "adreca": "Carrer del Torrent de l'Olla 12, Gràcia",
+       "data": "2026-09-19",
+       "lloguer": 980,
+       "habitacions": 2,
+       "qui_hi_va": [
+        "Marta"
+       ],
+       "ascensor": false
+      },
+      {
+       "adreca": "Avinguda Meridiana 210, Sant Andreu",
+       "data": "2026-09-24",
+       "lloguer": 1050,
+       "habitacions": 3,
+       "qui_hi_va": [
+        "Pau",
+        "Laia"
+       ],
+       "ascensor": true
+      },
+      {
+       "adreca": "Carrer de Sants 88, Sants",
+       "data": "2026-09-30",
+       "lloguer": 1200,
+       "habitacions": 3,
+       "qui_hi_va": [
+        "Marta",
+        "Pau",
+        "Laia"
+       ],
+       "ascensor": true
+      },
+      {
+       "adreca": "Carrer de Pere IV 130, Poblenou",
+       "data": "2026-10-02",
+       "lloguer": 1300,
+       "habitacions": 2,
+       "qui_hi_va": [
+        "Laia"
+       ],
+       "ascensor": true
+      },
+      {
+       "adreca": "Carrer de Provença 275, Eixample",
+       "data": "2026-10-03",
+       "lloguer": 1400,
+       "habitacions": 3,
+       "qui_hi_va": [
+        "Marta",
+        "Pau"
+       ],
+       "ascensor": true
+      },
+      {
+       "adreca": "Carrer de la Riera Alta 7, Raval",
+       "data": "2026-10-06",
+       "lloguer": 900,
+       "habitacions": 1,
+       "qui_hi_va": [
+        "Pau"
+       ],
+       "ascensor": false
+      },
+      {
+       "adreca": "Passeig de Maragall 56, Guinardó",
+       "data": "2026-10-08",
+       "lloguer": 1100,
+       "habitacions": 2,
+       "qui_hi_va": [
+        "Marta",
+        "Laia"
+       ],
+       "ascensor": false
+      },
+      {
+       "adreca": "Carrer de Lepant 99, Sagrada Família",
+       "data": "2026-10-14",
+       "lloguer": 1250,
+       "habitacions": 3,
+       "qui_hi_va": [
+        "Pau",
+        "Marta"
+       ],
+       "ascensor": true
+      },
+      {
+       "adreca": "Carrer d'Aragó 30, Sant Antoni",
+       "data": "2026-10-20",
+       "lloguer": 1350,
+       "habitacions": 2,
+       "qui_hi_va": [
+        "Laia",
+        "Pau"
+       ],
+       "ascensor": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Pintura i bricolatge",
+   "queries": [
+    {
+     "name": "feines_bricolatge",
+     "description": "Torna les feines de pintura i bricolatge de casa: la feina, l'habitació, qui s'hi dedica, la data límit, si ja està feta i el cost del material en euros.",
+     "records": [
+      {
+       "feina": "Pintar el menjador",
+       "habitacio": "menjador",
+       "qui_ho_fa": "Jordi",
+       "data_limit": "2026-09-20",
+       "fet": true,
+       "cost_material": 85
+      },
+      {
+       "feina": "Canviar l'aixeta de la cuina",
+       "habitacio": "cuina",
+       "qui_ho_fa": "Marta",
+       "data_limit": "2026-09-25",
+       "fet": true,
+       "cost_material": 32
+      },
+      {
+       "feina": "Tapar els forats de la paret",
+       "habitacio": "habitació petita",
+       "qui_ho_fa": "Jordi",
+       "data_limit": "2026-09-28",
+       "fet": true,
+       "cost_material": 12
+      },
+      {
+       "feina": "Pintar el rebedor",
+       "habitacio": "rebedor",
+       "qui_ho_fa": "Núria",
+       "data_limit": "2026-10-02",
+       "fet": false,
+       "cost_material": 60
+      },
+      {
+       "feina": "Muntar l'estanteria del traster",
+       "habitacio": "traster",
+       "qui_ho_fa": "Jordi",
+       "data_limit": "2026-10-04",
+       "fet": false,
+       "cost_material": 45
+      },
+      {
+       "feina": "Segellar la banyera",
+       "habitacio": "bany",
+       "qui_ho_fa": "Marta",
+       "data_limit": "2026-10-05",
+       "fet": false,
+       "cost_material": 9
+      },
+      {
+       "feina": "Pintar la porta d'entrada",
+       "habitacio": "rebedor",
+       "qui_ho_fa": "Núria",
+       "data_limit": "2026-10-10",
+       "fet": false,
+       "cost_material": 28
+      },
+      {
+       "feina": "Canviar els endolls del passadís",
+       "habitacio": "passadís",
+       "qui_ho_fa": "Jordi",
+       "data_limit": "2026-10-15",
+       "fet": false,
+       "cost_material": 40
+      },
+      {
+       "feina": "Enganxar el paper de paret",
+       "habitacio": "habitació petita",
+       "qui_ho_fa": "Núria",
+       "data_limit": "2026-10-22",
+       "fet": false,
+       "cost_material": 75
+      },
+      {
+       "feina": "Pintar el sostre del bany",
+       "habitacio": "bany",
+       "qui_ho_fa": "Marta",
+       "data_limit": "2026-10-30",
+       "fet": false,
+       "cost_material": 38
+      },
+      {
+       "feina": "Arreglar la persiana",
+       "habitacio": "menjador",
+       "qui_ho_fa": "Jordi",
+       "data_limit": "2026-09-10",
+       "fet": true,
+       "cost_material": 55
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Compres d'eines",
+   "queries": [
+    {
+     "name": "compres_eines",
+     "description": "Torna les eines comprades: nom de l'eina, botiga, euros pagats, data de la compra i qui la va comprar.",
+     "records": [
+      {
+       "eina": "Trepant sense fil",
+       "botiga": "Bauhaus",
+       "euros": 89.9,
+       "data": "2026-09-05",
+       "comprador": "Jordi"
+      },
+      {
+       "eina": "Joc de tornavisos",
+       "botiga": "Brico Depot",
+       "euros": 14.5,
+       "data": "2026-09-12",
+       "comprador": "Marta"
+      },
+      {
+       "eina": "Escala plegable",
+       "botiga": "Leroy Merlin",
+       "euros": 64,
+       "data": "2026-09-18",
+       "comprador": "Núria"
+      },
+      {
+       "eina": "Maleta d'eines",
+       "botiga": "Bauhaus",
+       "euros": 39.95,
+       "data": "2026-09-22",
+       "comprador": "Jordi"
+      },
+      {
+       "eina": "Nivell làser",
+       "botiga": "Amazon",
+       "euros": 27.5,
+       "data": "2026-09-26",
+       "comprador": "Marta"
+      },
+      {
+       "eina": "Serra de mà",
+       "botiga": "Ferreteria Soler",
+       "euros": 12,
+       "data": "2026-09-29",
+       "comprador": "Jordi"
+      },
+      {
+       "eina": "Rodets de pintar",
+       "botiga": "Leroy Merlin",
+       "euros": 18.7,
+       "data": "2026-09-30",
+       "comprador": "Núria"
+      },
+      {
+       "eina": "Pistola de silicona",
+       "botiga": "Brico Depot",
+       "euros": 9.9,
+       "data": "2026-10-01",
+       "comprador": "Marta"
+      },
+      {
+       "eina": "Alicates",
+       "botiga": "Ferreteria Soler",
+       "euros": 8.8,
+       "data": "2026-08-28",
+       "comprador": "Núria"
+      },
+      {
+       "eina": "Caixa de cargols",
+       "botiga": "Bauhaus",
+       "euros": 11.2,
+       "data": "2026-09-08",
+       "comprador": "Jordi"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Testos de plantes",
+   "queries": [
+    {
+     "name": "testos",
+     "description": "Torna els testos de plantes: la planta, on és, la mida del test en centímetres, l'últim dia que es va regar, el dia del proper trasplantament i qui la cuida.",
+     "records": [
+      {
+       "planta": "Monstera",
+       "ubicacio": "menjador",
+       "mida_cm": 30,
+       "ultim_rec": "2026-09-27",
+       "proper_trasplantament": "2026-10-15",
+       "cuidador": "Laia"
+      },
+      {
+       "planta": "Pothos",
+       "ubicacio": "cuina",
+       "mida_cm": 18,
+       "ultim_rec": "2026-09-29",
+       "proper_trasplantament": "2026-11-02",
+       "cuidador": "Laia"
+      },
+      {
+       "planta": "Ficus",
+       "ubicacio": "menjador",
+       "mida_cm": 35,
+       "ultim_rec": "2026-09-24",
+       "proper_trasplantament": "2026-10-08",
+       "cuidador": "Pere"
+      },
+      {
+       "planta": "Alfàbrega",
+       "ubicacio": "balcó",
+       "mida_cm": 15,
+       "ultim_rec": "2026-09-30",
+       "proper_trasplantament": "2026-10-20",
+       "cuidador": "Pere"
+      },
+      {
+       "planta": "Cactus",
+       "ubicacio": "habitació",
+       "mida_cm": 12,
+       "ultim_rec": "2026-09-10",
+       "proper_trasplantament": "2026-11-05",
+       "cuidador": "Laia"
+      },
+      {
+       "planta": "Aloe vera",
+       "ubicacio": "balcó",
+       "mida_cm": 20,
+       "ultim_rec": "2026-09-18",
+       "proper_trasplantament": "2026-10-03",
+       "cuidador": "Carme"
+      },
+      {
+       "planta": "Gerani",
+       "ubicacio": "balcó",
+       "mida_cm": 25,
+       "ultim_rec": "2026-10-01",
+       "proper_trasplantament": "2026-10-25",
+       "cuidador": "Carme"
+      },
+      {
+       "planta": "Orquídia",
+       "ubicacio": "bany",
+       "mida_cm": 14,
+       "ultim_rec": "2026-09-26",
+       "proper_trasplantament": "2026-10-12",
+       "cuidador": "Carme"
+      },
+      {
+       "planta": "Romaní",
+       "ubicacio": "balcó",
+       "mida_cm": 22,
+       "ultim_rec": "2026-09-28",
+       "proper_trasplantament": "2026-11-08",
+       "cuidador": "Pere"
+      },
+      {
+       "planta": "Falgueres",
+       "ubicacio": "bany",
+       "mida_cm": 28,
+       "ultim_rec": "2026-09-21",
+       "proper_trasplantament": "2026-10-05",
+       "cuidador": "Laia"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Productes de neteja",
+   "queries": [
+    {
+     "name": "estoc_neteja",
+     "description": "Torna els productes de neteja: nom, unitats que en queden, on es guarden, preu per unitat en euros, data de l'última compra i si cal comprar-ne.",
+     "records": [
+      {
+       "producte": "Lleixiu",
+       "unitats": 2,
+       "on_es_guarda": "balcó",
+       "preu_unitat": 1.2,
+       "ultima_compra": "2026-09-14",
+       "cal_comprar": false
+      },
+      {
+       "producte": "Rentavaixelles",
+       "unitats": 1,
+       "on_es_guarda": "cuina",
+       "preu_unitat": 2.1,
+       "ultima_compra": "2026-09-20",
+       "cal_comprar": true
+      },
+      {
+       "producte": "Detergent de roba",
+       "unitats": 3,
+       "on_es_guarda": "bany",
+       "preu_unitat": 7.5,
+       "ultima_compra": "2026-09-02",
+       "cal_comprar": false
+      },
+      {
+       "producte": "Netejavidres",
+       "unitats": 0,
+       "on_es_guarda": "traster",
+       "preu_unitat": 2.8,
+       "ultima_compra": "2026-08-25",
+       "cal_comprar": true
+      },
+      {
+       "producte": "Fregasòls",
+       "unitats": 2,
+       "on_es_guarda": "balcó",
+       "preu_unitat": 3.2,
+       "ultima_compra": "2026-09-27",
+       "cal_comprar": false
+      },
+      {
+       "producte": "Desengreixant",
+       "unitats": 1,
+       "on_es_guarda": "cuina",
+       "preu_unitat": 3.9,
+       "ultima_compra": "2026-09-29",
+       "cal_comprar": false
+      },
+      {
+       "producte": "Suavitzant",
+       "unitats": 0,
+       "on_es_guarda": "bany",
+       "preu_unitat": 2.5,
+       "ultima_compra": "2026-09-05",
+       "cal_comprar": true
+      },
+      {
+       "producte": "Pastilles rentaplats",
+       "unitats": 4,
+       "on_es_guarda": "cuina",
+       "preu_unitat": 5.9,
+       "ultima_compra": "2026-09-30",
+       "cal_comprar": false
+      },
+      {
+       "producte": "Salfumant",
+       "unitats": 1,
+       "on_es_guarda": "traster",
+       "preu_unitat": 1.6,
+       "ultima_compra": "2026-08-30",
+       "cal_comprar": false
+      },
+      {
+       "producte": "Esponges",
+       "unitats": 5,
+       "on_es_guarda": "cuina",
+       "preu_unitat": 1.9,
+       "ultima_compra": "2026-09-25",
+       "cal_comprar": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Còpies de claus",
+   "queries": [
+    {
+     "name": "copies_claus",
+     "description": "Torna les claus que s'han copiat: quina clau, qui en té còpia, nombre de còpies, data de la còpia, euros pagats i on es van fer.",
+     "records": [
+      {
+       "clau": "Portal",
+       "qui_les_te": [
+        "Marta",
+        "Pau"
+       ],
+       "copies": 2,
+       "data_copia": "2026-09-03",
+       "euros": 7,
+       "lloc": "Clau Express"
+      },
+      {
+       "clau": "Pis de dalt",
+       "qui_les_te": [
+        "Laia"
+       ],
+       "copies": 1,
+       "data_copia": "2026-09-10",
+       "euros": 3.5,
+       "lloc": "Ferreteria Soler"
+      },
+      {
+       "clau": "Traster",
+       "qui_les_te": [
+        "Marta",
+        "Pau",
+        "Laia"
+       ],
+       "copies": 3,
+       "data_copia": "2026-09-15",
+       "euros": 10.5,
+       "lloc": "Clau Express"
+      },
+      {
+       "clau": "Cotxe",
+       "qui_les_te": [
+        "Pau"
+       ],
+       "copies": 1,
+       "data_copia": "2026-09-20",
+       "euros": 85,
+       "lloc": "Concessionari Ribas"
+      },
+      {
+       "clau": "Casa del poble",
+       "qui_les_te": [
+        "Laia",
+        "Marta"
+       ],
+       "copies": 2,
+       "data_copia": "2026-09-26",
+       "euros": 9,
+       "lloc": "Ferreteria Soler"
+      },
+      {
+       "clau": "Bústia",
+       "qui_les_te": [
+        "Pau",
+        "Laia",
+        "Marta"
+       ],
+       "copies": 3,
+       "data_copia": "2026-09-29",
+       "euros": 4.5,
+       "lloc": "Clau Express"
+      },
+      {
+       "clau": "Garatge",
+       "qui_les_te": [
+        "Pau"
+       ],
+       "copies": 1,
+       "data_copia": "2026-10-01",
+       "euros": 6,
+       "lloc": "Ferreteria Soler"
+      },
+      {
+       "clau": "Bicicletes",
+       "qui_les_te": [
+        "Laia"
+       ],
+       "copies": 2,
+       "data_copia": "2026-08-28",
+       "euros": 8,
+       "lloc": "Clau Express"
+      },
+      {
+       "clau": "Casa de la platja",
+       "qui_les_te": [
+        "Marta",
+        "Pau"
+       ],
+       "copies": 2,
+       "data_copia": "2026-09-08",
+       "euros": 12,
+       "lloc": "Clau Express"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "question": "Quant costa el pis de Provença?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloguer": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "lloguer"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "first(.visites_pisos[] | select(.adreca | ascii_downcase | contains(\"provença\"))) | {lloguer: .lloguer}"
+  },
+  {
+   "question": "Quantes habitacions té el pis de Sants?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "habitacions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "habitacions"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "first(.visites_pisos[] | select(.adreca | ascii_downcase | contains(\"sants\"))) | {habitacions: .habitacions}"
+  },
+  {
+   "question": "I el pis del Raval, té ascensor?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "te_ascensor": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "te_ascensor"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "first(.visites_pisos[] | select(.adreca | ascii_downcase | contains(\"raval\"))) | {te_ascensor: .ascensor}"
+  },
+  {
+   "question": "Quin dia anem a veure el del Poblenou?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "first(.visites_pisos[] | select(.adreca | ascii_downcase | contains(\"poblenou\"))) | {dia: .data}"
+  },
+  {
+   "question": "Persones que visiten el pis de l'avinguda Meridiana",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "first(.visites_pisos[] | select(.adreca | ascii_downcase | contains(\"meridiana\"))) | {persones: .qui_hi_va}"
+  },
+  {
+   "question": "Quan anem al pis del Guinardó?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "first(.visites_pisos[] | select(.adreca | ascii_downcase | contains(\"guinardó\"))) | {dia: .data}"
+  },
+  {
+   "question": "Lloguer mensual del pis del carrer Lepant",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "first(.visites_pisos[] | select(.adreca | ascii_downcase | contains(\"lepant\"))) | {euros: .lloguer}"
+  },
+  {
+   "question": "Quants pisos tenim a la llista?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{total: (.visites_pisos | length)}"
+  },
+  {
+   "question": "Nombre de pisos amb ascensor",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{total: ([.visites_pisos[] | select((.ascensor == true))] | length)}"
+  },
+  {
+   "question": "Quants pisos de tres habitacions hem mirat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{total: ([.visites_pisos[] | select(.habitacions == 3)] | length)}"
+  },
+  {
+   "question": "Nombre de pisos on va la Marta",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{total: ([.visites_pisos[] | select(any(.qui_hi_va[]; ascii_downcase == \"marta\"))] | length)}"
+  },
+  {
+   "question": "Quin lloguer mitjà tenen els pisos que mirem?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloguer_mitja": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "lloguer_mitja"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{lloguer_mitja: ([.visites_pisos[] | .lloguer] | add / length)}"
+  },
+  {
+   "question": "Suma dels lloguers dels pisos amb ascensor",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{euros: (([.visites_pisos[] | select(.ascensor == true) | .lloguer] | add) // 0)}"
+  },
+  {
+   "question": "De mitjana, quant costen els de tres habitacions?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloguer_mitja": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "lloguer_mitja"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{lloguer_mitja: ([.visites_pisos[] | select(.habitacions == 3) | .lloguer] | add / length)}"
+  },
+  {
+   "question": "Lloguer total dels pisos on va el Pau",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{euros: (([.visites_pisos[] | select(any(.qui_hi_va[]; ascii_downcase == \"pau\")) | .lloguer] | add) // 0)}"
+  },
+  {
+   "question": "Quins pisos no tenen ascensor?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "adreces": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "adreces"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{adreces: [.visites_pisos[] | select(.ascensor == false) | .adreca]}"
+  },
+  {
+   "question": "Llista dels pisos de menys de 1100 euros",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "adreces": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "adreces"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{adreces: [.visites_pisos[] | select(.lloguer < 1100) | .adreca]}"
+  },
+  {
+   "question": "Quins pisos vol veure la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "adreces": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "adreces"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{adreces: [.visites_pisos[] | select(any(.qui_hi_va[]; ascii_downcase == \"laia\")) | .adreca]}"
+  },
+  {
+   "question": "Adreces dels pisos de dues habitacions amb ascensor",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "adreces": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "adreces"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{adreces: [.visites_pisos[] | select(.habitacions == 2 and .ascensor == true) | .adreca]}"
+  },
+  {
+   "question": "Quin és el pis més car?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "adreca": {
+      "type": "string"
+     },
+     "lloguer": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "adreca",
+     "lloguer"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": ".visites_pisos | max_by(.lloguer) | {adreca: .adreca, lloguer: .lloguer}"
+  },
+  {
+   "question": "Quin va ser l'últim pis que vam veure?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "adreca": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "adreca"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "[.visites_pisos[] | select(.data <= \"2026-10-01\")] | max_by(.data) | {adreca: .adreca}"
+  },
+  {
+   "question": "Propera visita a un pis",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "adreca": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "adreca",
+     "dia"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "[.visites_pisos[] | select(.data >= \"2026-10-01\")] | min_by(.data) | {adreca: .adreca, dia: .data}"
+  },
+  {
+   "question": "Què visitem demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "adreca": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "adreca"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "first(.visites_pisos[] | select(.data == \"2026-10-02\")) | {adreca: .adreca}"
+  },
+  {
+   "question": "Quants pisos veiem aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{total: ([.visites_pisos[] | select(.data >= \"2026-09-28\" and .data <= \"2026-10-04\")] | length)}"
+  },
+  {
+   "question": "Pisos visitats la setmana passada",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "adreces": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "adreces"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{adreces: [.visites_pisos[] | select(.data >= \"2026-09-21\" and .data <= \"2026-09-27\") | .adreca]}"
+  },
+  {
+   "question": "Total de lloguers dels pisos de la setmana que ve",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{euros: (([.visites_pisos[] | select(.data >= \"2026-10-05\" and .data <= \"2026-10-11\") | .lloguer] | add) // 0)}"
+  },
+  {
+   "question": "Quants pisos tenim i a quant surten de mitjana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "lloguer_mitja": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "lloguer_mitja"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": "{total: (.visites_pisos | length), lloguer_mitja: ([.visites_pisos[] | .lloguer] | add / length)}"
+  },
+  {
+   "question": "Quin és el pis més barat i qui hi va?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "adreca": {
+      "type": "string"
+     },
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "adreca",
+     "persones"
+    ]
+   },
+   "queries": [
+    "visites_pisos"
+   ],
+   "filter": ".visites_pisos | min_by(.lloguer) | {adreca: .adreca, persones: .qui_hi_va}"
+  },
+  {
+   "question": "Quants pisos veu la Marta i quantes claus té?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pisos": {
+      "type": "integer"
+     },
+     "claus": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pisos",
+     "claus"
+    ]
+   },
+   "queries": [
+    "visites_pisos",
+    "copies_claus"
+   ],
+   "filter": "{pisos: ([.visites_pisos[] | select(any(.qui_hi_va[]; ascii_downcase == \"marta\"))] | length), claus: ([.copies_claus[] | select(any(.qui_les_te[]; ascii_downcase == \"marta\"))] | length)}"
+  },
+  {
+   "question": "Quin pis té la comunitat més cara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "adreca": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "adreca"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Qui s'encarrega de segellar la banyera?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "first(.feines_bricolatge[] | select(.feina | ascii_downcase | contains(\"banyera\"))) | {qui: .qui_ho_fa}"
+  },
+  {
+   "question": "Per quan hem de tenir pintat el rebedor?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "first(.feines_bricolatge[] | select(.feina | ascii_downcase | contains(\"pintar el rebedor\"))) | {dia: .data_limit}"
+  },
+  {
+   "question": "Cost del material per canviar l'aixeta",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "first(.feines_bricolatge[] | select(.feina | ascii_downcase | contains(\"aixeta\"))) | {euros: .cost_material}"
+  },
+  {
+   "question": "Ja està arreglada la persiana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feta": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "feta"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "first(.feines_bricolatge[] | select(.feina | ascii_downcase | contains(\"persiana\"))) | {feta: .fet}"
+  },
+  {
+   "question": "A quina habitació va el paper de paret?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "habitacio": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "habitacio"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "first(.feines_bricolatge[] | select(.feina | ascii_downcase | contains(\"paper de paret\"))) | {habitacio: .habitacio}"
+  },
+  {
+   "question": "Responsable de muntar l'estanteria",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "first(.feines_bricolatge[] | select(.feina | ascii_downcase | contains(\"estanteria\"))) | {qui: .qui_ho_fa}"
+  },
+  {
+   "question": "Quant ens costarà el material per pintar el sostre del bany?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "first(.feines_bricolatge[] | select(.feina | ascii_downcase | contains(\"sostre\"))) | {euros: .cost_material}"
+  },
+  {
+   "question": "Quantes feines tenim apuntades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{total: (.feines_bricolatge | length)}"
+  },
+  {
+   "question": "Nombre de feines pendents",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{total: ([.feines_bricolatge[] | select(.fet == false)] | length)}"
+  },
+  {
+   "question": "Quantes feines té el Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{total: ([.feines_bricolatge[] | select((.qui_ho_fa | ascii_downcase) == \"jordi\")] | length)}"
+  },
+  {
+   "question": "Quantes tasques són de pintar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{total: ([.feines_bricolatge[] | select(.feina | ascii_downcase | contains(\"pintar\"))] | length)}"
+  },
+  {
+   "question": "Quant hem gastat en material de les feines ja fetes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{euros: (([.feines_bricolatge[] | select(.fet == true) | .cost_material] | add) // 0)}"
+  },
+  {
+   "question": "Cost total del material de les feines pendents",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{euros: (([.feines_bricolatge[] | select(.fet == false) | .cost_material] | add) // 0)}"
+  },
+  {
+   "question": "Quant gasta de mitjana la Marta en material?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros_mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros_mitjana"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{euros_mitjana: ([.feines_bricolatge[] | select((.qui_ho_fa | ascii_downcase) == \"marta\") | .cost_material] | add / length)}"
+  },
+  {
+   "question": "Quant material necessitem pel bany?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{euros: (([.feines_bricolatge[] | select((.habitacio | ascii_downcase) == \"bany\") | .cost_material] | add) // 0)}"
+  },
+  {
+   "question": "Quines feines queden per fer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "feines"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{feines: [.feines_bricolatge[] | select(.fet == false) | .feina]}"
+  },
+  {
+   "question": "Feines assignades a la Núria",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "feines"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{feines: [.feines_bricolatge[] | select((.qui_ho_fa | ascii_downcase) == \"núria\") | .feina]}"
+  },
+  {
+   "question": "Què hem de fer al rebedor?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "feines"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{feines: [.feines_bricolatge[] | select((.habitacio | ascii_downcase) == \"rebedor\") | .feina]}"
+  },
+  {
+   "question": "Feines amb menys de 30 euros de material",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "feines"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{feines: [.feines_bricolatge[] | select(.cost_material < 30) | .feina]}"
+  },
+  {
+   "question": "Quina és la feina que més material gasta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feina": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "feina",
+     "euros"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": ".feines_bricolatge | max_by(.cost_material) | {feina: .feina, euros: .cost_material}"
+  },
+  {
+   "question": "Feina pendent amb la data límit més propera",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feina": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "feina",
+     "dia"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "[.feines_bricolatge[] | select(.fet == false and .data_limit >= \"2026-10-01\")] | min_by(.data_limit) | {feina: .feina, dia: .data_limit}"
+  },
+  {
+   "question": "I la feina més barata de material, quina és?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feina": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "feina"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": ".feines_bricolatge | min_by(.cost_material) | {feina: .feina}"
+  },
+  {
+   "question": "Què s'ha de fer demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feina": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "feina"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "first(.feines_bricolatge[] | select(.data_limit == \"2026-10-02\")) | {feina: .feina}"
+  },
+  {
+   "question": "Quantes feines tenim aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{total: ([.feines_bricolatge[] | select(.data_limit >= \"2026-09-28\" and .data_limit <= \"2026-10-04\")] | length)}"
+  },
+  {
+   "question": "Feines per a la setmana que ve",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "feines"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{feines: [.feines_bricolatge[] | select(.data_limit >= \"2026-10-05\" and .data_limit <= \"2026-10-11\") | .feina]}"
+  },
+  {
+   "question": "Cost del material de les feines amb data límit dels últims 7 dies",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{euros: (([.feines_bricolatge[] | select(.data_limit >= \"2026-09-25\" and .data_limit <= \"2026-10-01\") | .cost_material] | add) // 0)}"
+  },
+  {
+   "question": "Quantes feines queden i quant material ens cal?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pendents": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "pendents",
+     "euros"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "{pendents: ([.feines_bricolatge[] | select(.fet == false)] | length), euros: (([.feines_bricolatge[] | select(.fet == false) | .cost_material] | add) // 0)}"
+  },
+  {
+   "question": "Qui ha de pintar el sostre del bany i per quan?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "qui",
+     "dia"
+    ]
+   },
+   "queries": [
+    "feines_bricolatge"
+   ],
+   "filter": "first(.feines_bricolatge[] | select(.feina | ascii_downcase | contains(\"sostre\"))) | {qui: .qui_ho_fa, dia: .data_limit}"
+  },
+  {
+   "question": "Quant ha pagat el Jordi en eines i quant material necessiten les seves feines?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros_eines": {
+      "type": "number"
+     },
+     "euros_material": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros_eines",
+     "euros_material"
+    ]
+   },
+   "queries": [
+    "compres_eines",
+    "feines_bricolatge"
+   ],
+   "filter": "{euros_eines: (([.compres_eines[] | select((.comprador | ascii_downcase) == \"jordi\") | .euros] | add) // 0), euros_material: (([.feines_bricolatge[] | select((.qui_ho_fa | ascii_downcase) == \"jordi\") | .cost_material] | add) // 0)}"
+  },
+  {
+   "question": "Quantes hores trigarem a pintar el rebedor?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quant va costar el trepant?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "first(.compres_eines[] | select(.eina | ascii_downcase | contains(\"trepant\"))) | {euros: .euros}"
+  },
+  {
+   "question": "On vam comprar l'escala?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "botiga": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "botiga"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "first(.compres_eines[] | select(.eina | ascii_downcase | contains(\"escala\"))) | {botiga: .botiga}"
+  },
+  {
+   "question": "Qui va comprar el nivell làser",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "first(.compres_eines[] | select(.eina | ascii_downcase | contains(\"nivell\"))) | {qui: .comprador}"
+  },
+  {
+   "question": "Quin dia vam comprar la serra?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "first(.compres_eines[] | select(.eina | ascii_downcase | contains(\"serra\"))) | {dia: .data}"
+  },
+  {
+   "question": "Preu de l'eina anomenada alicates",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "first(.compres_eines[] | select(.eina | ascii_downcase | contains(\"alicates\"))) | {euros: .euros}"
+  },
+  {
+   "question": "A quina botiga va anar el Jordi a buscar els cargols?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "botiga": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "botiga"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "first(.compres_eines[] | select(.eina | ascii_downcase | contains(\"cargols\"))) | {botiga: .botiga}"
+  },
+  {
+   "question": "Quant ens va costar la maleta d'eines?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "first(.compres_eines[] | select(.eina | ascii_downcase | contains(\"maleta\"))) | {euros: .euros}"
+  },
+  {
+   "question": "Quantes eines hem comprat en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{total: (.compres_eines | length)}"
+  },
+  {
+   "question": "Nombre de compres fetes al Bauhaus",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{total: ([.compres_eines[] | select((.botiga | ascii_downcase) == \"bauhaus\")] | length)}"
+  },
+  {
+   "question": "Quantes coses ha comprat la Núria?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{total: ([.compres_eines[] | select((.comprador | ascii_downcase) == \"núria\")] | length)}"
+  },
+  {
+   "question": "Nombre de compres de més de 20 euros",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{total: ([.compres_eines[] | select(.euros > 20)] | length)}"
+  },
+  {
+   "question": "Total d'euros pagats per la Marta",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{euros: (([.compres_eines[] | select((.comprador | ascii_downcase) == \"marta\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant hem gastat entre tots en eines?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{euros: (([.compres_eines[] | .euros] | add) // 0)}"
+  },
+  {
+   "question": "De mitjana, quant costa cada compra del Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros_mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros_mitjana"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{euros_mitjana: ([.compres_eines[] | select((.comprador | ascii_downcase) == \"jordi\") | .euros] | add / length)}"
+  },
+  {
+   "question": "Quant hem deixat a Leroy Merlin?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{euros: (([.compres_eines[] | select((.botiga | ascii_downcase) == \"leroy merlin\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Què ha comprat el Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "eines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "eines"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{eines: [.compres_eines[] | select((.comprador | ascii_downcase) == \"jordi\") | .eina]}"
+  },
+  {
+   "question": "Eines comprades per menys de 15 euros",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "eines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "eines"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{eines: [.compres_eines[] | select(.euros < 15) | .eina]}"
+  },
+  {
+   "question": "Quines eines vam agafar a la ferreteria Soler?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "eines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "eines"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{eines: [.compres_eines[] | select(.botiga | ascii_downcase | contains(\"soler\")) | .eina]}"
+  },
+  {
+   "question": "Botigues on ha comprat la Marta",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "botigues": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "botigues"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{botigues: ([.compres_eines[] | select((.comprador | ascii_downcase) == \"marta\") | .botiga] | unique)}"
+  },
+  {
+   "question": "Quina és l'eina més cara que tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "eina": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "eina",
+     "euros"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": ".compres_eines | max_by(.euros) | {eina: .eina, euros: .euros}"
+  },
+  {
+   "question": "Què és el més barat que hem comprat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "eina": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "eina"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": ".compres_eines | min_by(.euros) | {eina: .eina}"
+  },
+  {
+   "question": "Última compra registrada",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "eina": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "eina",
+     "dia"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "[.compres_eines[] | select(.data <= \"2026-10-01\")] | max_by(.data) | {eina: .eina, dia: .data}"
+  },
+  {
+   "question": "Què vam comprar ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "eina": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "eina"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "first(.compres_eines[] | select(.data == \"2026-09-30\")) | {eina: .eina}"
+  },
+  {
+   "question": "Total d'euros gastats aquesta setmana",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{euros: (([.compres_eines[] | select(.data >= \"2026-09-28\" and .data <= \"2026-10-04\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quantes compres vam fer la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{total: ([.compres_eines[] | select(.data >= \"2026-09-21\" and .data <= \"2026-09-27\")] | length)}"
+  },
+  {
+   "question": "Eines comprades els últims 7 dies",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "eines": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "eines"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{eines: [.compres_eines[] | select(.data >= \"2026-09-25\" and .data <= \"2026-10-01\") | .eina]}"
+  },
+  {
+   "question": "Quina és l'eina més cara i qui la va comprar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "eina": {
+      "type": "string"
+     },
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "eina",
+     "qui"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": ".compres_eines | max_by(.euros) | {eina: .eina, qui: .comprador}"
+  },
+  {
+   "question": "Quantes compres hi ha i quant s'ha pagat en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "compres_eines"
+   ],
+   "filter": "{total: (.compres_eines | length), euros: ([.compres_eines[] | .euros] | add)}"
+  },
+  {
+   "question": "Quantes eines ha comprat la Núria i quantes feines té assignades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "eines_comprades": {
+      "type": "integer"
+     },
+     "feines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "eines_comprades",
+     "feines"
+    ]
+   },
+   "queries": [
+    "compres_eines",
+    "feines_bricolatge"
+   ],
+   "filter": "{eines_comprades: ([.compres_eines[] | select((.comprador | ascii_downcase) == \"núria\")] | length), feines: ([.feines_bricolatge[] | select((.qui_ho_fa | ascii_downcase) == \"núria\")] | length)}"
+  },
+  {
+   "question": "Quines eines ens ha donat més problemes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "eina": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "eina"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quan es va regar el ficus per última vegada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "first(.testos[] | select(.planta | ascii_downcase | contains(\"ficus\"))) | {dia: .ultim_rec}"
+  },
+  {
+   "question": "On és el cactus?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "first(.testos[] | select(.planta | ascii_downcase | contains(\"cactus\"))) | {lloc: .ubicacio}"
+  },
+  {
+   "question": "Mida del test de la monstera",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "centimetres": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "centimetres"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "first(.testos[] | select(.planta | ascii_downcase | contains(\"monstera\"))) | {centimetres: .mida_cm}"
+  },
+  {
+   "question": "Qui té cura del romaní?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "first(.testos[] | select(.planta | ascii_downcase | contains(\"romaní\"))) | {qui: .cuidador}"
+  },
+  {
+   "question": "Quan trasplantem l'aloe vera?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "first(.testos[] | select(.planta | ascii_downcase | contains(\"aloe\"))) | {dia: .proper_trasplantament}"
+  },
+  {
+   "question": "On tenim les falgueres?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "first(.testos[] | select(.planta | ascii_downcase | contains(\"falguer\"))) | {lloc: .ubicacio}"
+  },
+  {
+   "question": "De quina mida és el test de l'alfàbrega?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "centimetres": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "centimetres"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "first(.testos[] | select(.planta | ascii_downcase | contains(\"alfàbrega\"))) | {centimetres: .mida_cm}"
+  },
+  {
+   "question": "Quants testos tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{total: (.testos | length)}"
+  },
+  {
+   "question": "Nombre de plantes al balcó",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{total: ([.testos[] | select((.ubicacio | ascii_downcase) == \"balcó\")] | length)}"
+  },
+  {
+   "question": "Quantes plantes cuida la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{total: ([.testos[] | select((.cuidador | ascii_downcase) == \"laia\")] | length)}"
+  },
+  {
+   "question": "Testos de més de 25 cm, quants hi ha?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{total: ([.testos[] | select(.mida_cm > 25)] | length)}"
+  },
+  {
+   "question": "Quina és la mida mitjana dels testos?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "centimetres_mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "centimetres_mitjana"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{centimetres_mitjana: ([.testos[] | .mida_cm] | add / length)}"
+  },
+  {
+   "question": "Suma dels centímetres dels testos del menjador",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "centimetres": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "centimetres"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{centimetres: (([.testos[] | select((.ubicacio | ascii_downcase) == \"menjador\") | .mida_cm] | add) // 0)}"
+  },
+  {
+   "question": "Quina mida mitjana tenen els testos de la Carme?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "centimetres_mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "centimetres_mitjana"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{centimetres_mitjana: ([.testos[] | select((.cuidador | ascii_downcase) == \"carme\") | .mida_cm] | add / length)}"
+  },
+  {
+   "question": "Quants centímetres fan en total els testos del Pere?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "centimetres": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "centimetres"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{centimetres: (([.testos[] | select((.cuidador | ascii_downcase) == \"pere\") | .mida_cm] | add) // 0)}"
+  },
+  {
+   "question": "Quines plantes hi ha al bany?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plantes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "plantes"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{plantes: [.testos[] | select((.ubicacio | ascii_downcase) == \"bany\") | .planta]}"
+  },
+  {
+   "question": "Plantes cuidades pel Pere",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plantes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "plantes"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{plantes: [.testos[] | select((.cuidador | ascii_downcase) == \"pere\") | .planta]}"
+  },
+  {
+   "question": "Quines plantes hem de trasplantar a l'octubre?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plantes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "plantes"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{plantes: [.testos[] | select(.proper_trasplantament >= \"2026-10-01\" and .proper_trasplantament <= \"2026-10-31\") | .planta]}"
+  },
+  {
+   "question": "Plantes amb el test de menys de 20 cm",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plantes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "plantes"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{plantes: [.testos[] | select(.mida_cm < 20) | .planta]}"
+  },
+  {
+   "question": "Quina és la planta amb el test més gran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "planta": {
+      "type": "string"
+     },
+     "centimetres": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "planta",
+     "centimetres"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": ".testos | max_by(.mida_cm) | {planta: .planta, centimetres: .mida_cm}"
+  },
+  {
+   "question": "Propera planta a trasplantar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "planta": {
+      "type": "string"
+     },
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "planta",
+     "dia"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "[.testos[] | select(.proper_trasplantament >= \"2026-10-01\")] | min_by(.proper_trasplantament) | {planta: .planta, dia: .proper_trasplantament}"
+  },
+  {
+   "question": "Quina planta fa més temps que no es rega?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "planta": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "planta"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": ".testos | min_by(.ultim_rec) | {planta: .planta}"
+  },
+  {
+   "question": "Què s'ha regat avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "planta": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "planta"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "first(.testos[] | select(.ultim_rec == \"2026-10-01\")) | {planta: .planta}"
+  },
+  {
+   "question": "Quines plantes es van regar ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plantes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "plantes"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{plantes: [.testos[] | select(.ultim_rec == \"2026-09-30\") | .planta]}"
+  },
+  {
+   "question": "Plantes per trasplantar aquesta setmana",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plantes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "plantes"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{plantes: [.testos[] | select(.proper_trasplantament >= \"2026-09-28\" and .proper_trasplantament <= \"2026-10-04\") | .planta]}"
+  },
+  {
+   "question": "Nombre de plantes regades els últims 7 dies",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{total: ([.testos[] | select(.ultim_rec >= \"2026-09-25\" and .ultim_rec <= \"2026-10-01\")] | length)}"
+  },
+  {
+   "question": "Quina planta és la més gran i qui la cuida?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "planta": {
+      "type": "string"
+     },
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "planta",
+     "qui"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": ".testos | max_by(.mida_cm) | {planta: .planta, qui: .cuidador}"
+  },
+  {
+   "question": "Quantes plantes hi ha al balcó i quant fa la més gran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "centimetres": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "centimetres"
+    ]
+   },
+   "queries": [
+    "testos"
+   ],
+   "filter": "{total: ([.testos[] | select((.ubicacio | ascii_downcase) == \"balcó\")] | length), centimetres: ([.testos[] | select((.ubicacio | ascii_downcase) == \"balcó\")] | max_by(.mida_cm) | .mida_cm)}"
+  },
+  {
+   "question": "Quantes plantes hi ha al balcó i quants productes de neteja hi guardem?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plantes": {
+      "type": "integer"
+     },
+     "productes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "plantes",
+     "productes"
+    ]
+   },
+   "queries": [
+    "testos",
+    "estoc_neteja"
+   ],
+   "filter": "{plantes: ([.testos[] | select((.ubicacio | ascii_downcase) == \"balcó\")] | length), productes: ([.estoc_neteja[] | select((.on_es_guarda | ascii_downcase) == \"balcó\")] | length)}"
+  },
+  {
+   "question": "Quanta aigua necessita la monstera cada setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "litres": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "litres"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quantes unitats de lleixiu ens queden?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "unitats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "unitats"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "first(.estoc_neteja[] | select(.producte | ascii_downcase | contains(\"lleixiu\"))) | {unitats: .unitats}"
+  },
+  {
+   "question": "On guardem el netejavidres?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "first(.estoc_neteja[] | select(.producte | ascii_downcase | contains(\"netejavidres\"))) | {lloc: .on_es_guarda}"
+  },
+  {
+   "question": "Preu del suavitzant",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "first(.estoc_neteja[] | select(.producte | ascii_downcase | contains(\"suavitzant\"))) | {euros: .preu_unitat}"
+  },
+  {
+   "question": "Quan vam comprar l'últim detergent?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "first(.estoc_neteja[] | select(.producte | ascii_downcase | contains(\"detergent\"))) | {dia: .ultima_compra}"
+  },
+  {
+   "question": "Cal comprar rentavaixelles?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cal_comprar": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "cal_comprar"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "first(.estoc_neteja[] | select(.producte | ascii_downcase | contains(\"rentavaixelles\"))) | {cal_comprar: .cal_comprar}"
+  },
+  {
+   "question": "Lloc on hi ha el salfumant",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "first(.estoc_neteja[] | select(.producte | ascii_downcase | contains(\"salfumant\"))) | {lloc: .on_es_guarda}"
+  },
+  {
+   "question": "Quant val un paquet d'esponges?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "first(.estoc_neteja[] | select(.producte | ascii_downcase | contains(\"esponges\"))) | {euros: .preu_unitat}"
+  },
+  {
+   "question": "Quants productes diferents tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{total: (.estoc_neteja | length)}"
+  },
+  {
+   "question": "Nombre de productes que cal comprar",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{total: ([.estoc_neteja[] | select(.cal_comprar == true)] | length)}"
+  },
+  {
+   "question": "Quants productes hi ha a la cuina?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{total: ([.estoc_neteja[] | select((.on_es_guarda | ascii_downcase) == \"cuina\")] | length)}"
+  },
+  {
+   "question": "Nombre de productes sense cap unitat",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{total: ([.estoc_neteja[] | select(.unitats == 0)] | length)}"
+  },
+  {
+   "question": "Quantes unitats hi ha en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "unitats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "unitats"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{unitats: (([.estoc_neteja[] | .unitats] | add) // 0)}"
+  },
+  {
+   "question": "Unitats guardades al balcó",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "unitats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "unitats"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{unitats: (([.estoc_neteja[] | select((.on_es_guarda | ascii_downcase) == \"balcó\") | .unitats] | add) // 0)}"
+  },
+  {
+   "question": "Quin és el preu mitjà dels productes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros_mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros_mitjana"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{euros_mitjana: ([.estoc_neteja[] | .preu_unitat] | add / length)}"
+  },
+  {
+   "question": "Quantes unitats tenim a la cuina?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "unitats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "unitats"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{unitats: (([.estoc_neteja[] | select((.on_es_guarda | ascii_downcase) == \"cuina\") | .unitats] | add) // 0)}"
+  },
+  {
+   "question": "Què hem de comprar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "productes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "productes"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{productes: [.estoc_neteja[] | select(.cal_comprar == true) | .producte]}"
+  },
+  {
+   "question": "Productes guardats al traster",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "productes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "productes"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{productes: [.estoc_neteja[] | select((.on_es_guarda | ascii_downcase) == \"traster\") | .producte]}"
+  },
+  {
+   "question": "Quins productes valen més de 3 euros?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "productes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "productes"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{productes: [.estoc_neteja[] | select(.preu_unitat > 3) | .producte]}"
+  },
+  {
+   "question": "Productes de què només queda una unitat",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "productes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "productes"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{productes: [.estoc_neteja[] | select(.unitats == 1) | .producte]}"
+  },
+  {
+   "question": "De què tenim més unitats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "producte": {
+      "type": "string"
+     },
+     "unitats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "producte",
+     "unitats"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": ".estoc_neteja | max_by(.unitats) | {producte: .producte, unitats: .unitats}"
+  },
+  {
+   "question": "Producte més car",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "producte": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "producte",
+     "euros"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": ".estoc_neteja | max_by(.preu_unitat) | {producte: .producte, euros: .preu_unitat}"
+  },
+  {
+   "question": "Què vam comprar per última vegada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "producte": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "producte"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "[.estoc_neteja[] | select(.ultima_compra <= \"2026-10-01\")] | max_by(.ultima_compra) | {producte: .producte}"
+  },
+  {
+   "question": "Què vam comprar ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "producte": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "producte"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "first(.estoc_neteja[] | select(.ultima_compra == \"2026-09-30\")) | {producte: .producte}"
+  },
+  {
+   "question": "Productes comprats aquesta setmana",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "productes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "productes"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{productes: [.estoc_neteja[] | select(.ultima_compra >= \"2026-09-28\" and .ultima_compra <= \"2026-10-04\") | .producte]}"
+  },
+  {
+   "question": "Quantes coses vam comprar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{total: ([.estoc_neteja[] | select(.ultima_compra >= \"2026-09-21\" and .ultima_compra <= \"2026-09-27\")] | length)}"
+  },
+  {
+   "question": "Productes comprats els últims 7 dies",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "productes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "productes"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{productes: [.estoc_neteja[] | select(.ultima_compra >= \"2026-09-25\" and .ultima_compra <= \"2026-10-01\") | .producte]}"
+  },
+  {
+   "question": "Quants productes hi ha al bany i quantes unitats sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "productes": {
+      "type": "integer"
+     },
+     "unitats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "productes",
+     "unitats"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": "{productes: ([.estoc_neteja[] | select((.on_es_guarda | ascii_downcase) == \"bany\")] | length), unitats: (([.estoc_neteja[] | select((.on_es_guarda | ascii_downcase) == \"bany\") | .unitats] | add) // 0)}"
+  },
+  {
+   "question": "Quin és el producte més barat i on és?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "producte": {
+      "type": "string"
+     },
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "producte",
+     "lloc"
+    ]
+   },
+   "queries": [
+    "estoc_neteja"
+   ],
+   "filter": ".estoc_neteja | min_by(.preu_unitat) | {producte: .producte, lloc: .on_es_guarda}"
+  },
+  {
+   "question": "Quants productes hi ha a la cuina i quantes plantes hi ha a la cuina?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "productes": {
+      "type": "integer"
+     },
+     "plantes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "productes",
+     "plantes"
+    ]
+   },
+   "queries": [
+    "estoc_neteja",
+    "testos"
+   ],
+   "filter": "{productes: ([.estoc_neteja[] | select((.on_es_guarda | ascii_downcase) == \"cuina\")] | length), plantes: ([.testos[] | select((.ubicacio | ascii_downcase) == \"cuina\")] | length)}"
+  },
+  {
+   "question": "Quan caduca el suavitzant?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quant va costar copiar la clau del traster?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "first(.copies_claus[] | select(.clau | ascii_downcase | contains(\"traster\"))) | {euros: .euros}"
+  },
+  {
+   "question": "Qui té la clau del garatge?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "first(.copies_claus[] | select(.clau | ascii_downcase | contains(\"garatge\"))) | {persones: .qui_les_te}"
+  },
+  {
+   "question": "Quantes còpies es van fer de la clau del portal",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "copies": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "copies"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "first(.copies_claus[] | select(.clau | ascii_downcase | contains(\"portal\"))) | {copies: .copies}"
+  },
+  {
+   "question": "On vam fer la clau de la bústia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "first(.copies_claus[] | select(.clau | ascii_downcase | contains(\"bústia\"))) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quin dia vam copiar la del cotxe?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dia": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "dia"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "first(.copies_claus[] | select(.clau | ascii_downcase | contains(\"cotxe\"))) | {dia: .data_copia}"
+  },
+  {
+   "question": "Botiga on es va copiar la clau de la casa del poble",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "first(.copies_claus[] | select(.clau | ascii_downcase | contains(\"poble\"))) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quant va costar la clau de la casa de la platja?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "first(.copies_claus[] | select(.clau | ascii_downcase | contains(\"platja\"))) | {euros: .euros}"
+  },
+  {
+   "question": "Quantes claus hem copiat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{total: (.copies_claus | length)}"
+  },
+  {
+   "question": "Nombre de claus que té la Laia",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{total: ([.copies_claus[] | select(any(.qui_les_te[]; ascii_downcase == \"laia\"))] | length)}"
+  },
+  {
+   "question": "Quantes claus hem fet a Clau Express?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{total: ([.copies_claus[] | select((.lloc | ascii_downcase) == \"clau express\")] | length)}"
+  },
+  {
+   "question": "Nombre de claus que només té una persona",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{total: ([.copies_claus[] | select((.qui_les_te | length) == 1)] | length)}"
+  },
+  {
+   "question": "Quantes còpies hem fet en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "copies": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "copies"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{copies: (([.copies_claus[] | .copies] | add) // 0)}"
+  },
+  {
+   "question": "Total d'euros gastats en còpies a Ferreteria Soler",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{euros: (([.copies_claus[] | select((.lloc | ascii_downcase) == \"ferreteria soler\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant ens ha costat de mitjana cada clau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros_mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros_mitjana"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{euros_mitjana: ([.copies_claus[] | .euros] | add / length)}"
+  },
+  {
+   "question": "Quant hem gastat en les claus que té el Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{euros: (([.copies_claus[] | select(any(.qui_les_te[]; ascii_downcase == \"pau\")) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quines claus té la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "claus": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "claus"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{claus: [.copies_claus[] | select(any(.qui_les_te[]; ascii_downcase == \"marta\")) | .clau]}"
+  },
+  {
+   "question": "Claus copiades a Ferreteria Soler",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "claus": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "claus"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{claus: [.copies_claus[] | select((.lloc | ascii_downcase) == \"ferreteria soler\") | .clau]}"
+  },
+  {
+   "question": "Quines claus tenim en més de dues còpies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "claus": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "claus"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{claus: [.copies_claus[] | select(.copies > 2) | .clau]}"
+  },
+  {
+   "question": "Claus que han costat més de 8 euros",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "claus": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "claus"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{claus: [.copies_claus[] | select(.euros > 8) | .clau]}"
+  },
+  {
+   "question": "Quina clau ens va costar més?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "clau": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "clau",
+     "euros"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": ".copies_claus | max_by(.euros) | {clau: .clau, euros: .euros}"
+  },
+  {
+   "question": "Última còpia feta",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "clau": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "clau"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "[.copies_claus[] | select(.data_copia <= \"2026-10-01\")] | max_by(.data_copia) | {clau: .clau}"
+  },
+  {
+   "question": "Quina és la clau més barata?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "clau": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "clau",
+     "euros"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": ".copies_claus | min_by(.euros) | {clau: .clau, euros: .euros}"
+  },
+  {
+   "question": "Quina clau vam copiar avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "clau": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "clau"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "first(.copies_claus[] | select(.data_copia == \"2026-10-01\")) | {clau: .clau}"
+  },
+  {
+   "question": "Quantes claus vam fer aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{total: ([.copies_claus[] | select(.data_copia >= \"2026-09-28\" and .data_copia <= \"2026-10-04\")] | length)}"
+  },
+  {
+   "question": "Euros pagats en còpies els últims 7 dies",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{euros: (([.copies_claus[] | select(.data_copia >= \"2026-09-25\" and .data_copia <= \"2026-10-01\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quines claus vam copiar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "claus": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "claus"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{claus: [.copies_claus[] | select(.data_copia >= \"2026-09-21\" and .data_copia <= \"2026-09-27\") | .clau]}"
+  },
+  {
+   "question": "Quina clau ens va costar més i on la vam fer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "clau": {
+      "type": "string"
+     },
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "clau",
+     "lloc"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": ".copies_claus | max_by(.euros) | {clau: .clau, lloc: .lloc}"
+  },
+  {
+   "question": "Quantes claus té el Pau i quantes còpies sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "claus": {
+      "type": "integer"
+     },
+     "copies": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "claus",
+     "copies"
+    ]
+   },
+   "queries": [
+    "copies_claus"
+   ],
+   "filter": "{claus: ([.copies_claus[] | select(any(.qui_les_te[]; ascii_downcase == \"pau\"))] | length), copies: (([.copies_claus[] | select(any(.qui_les_te[]; ascii_downcase == \"pau\")) | .copies] | add) // 0)}"
+  },
+  {
+   "question": "Quantes claus té el Pau i a quants pisos va a veure?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "claus": {
+      "type": "integer"
+     },
+     "pisos": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "claus",
+     "pisos"
+    ]
+   },
+   "queries": [
+    "copies_claus",
+    "visites_pisos"
+   ],
+   "filter": "{claus: ([.copies_claus[] | select(any(.qui_les_te[]; ascii_downcase == \"pau\"))] | length), pisos: ([.visites_pisos[] | select(any(.qui_hi_va[]; ascii_downcase == \"pau\"))] | length)}"
+  },
+  {
+   "question": "Qui va perdre la clau del cotxe?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  }
+ ]
+}

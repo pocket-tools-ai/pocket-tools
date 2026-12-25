@@ -1,0 +1,557 @@
+{
+ "Contactes": {
+  "tools": [
+   {
+    "name": "contactes",
+    "title": "Contacte",
+    "description": "Retorna la gent i els negocis que coneixem: nom, telèfon, aniversari, adreça, quina relació hi tenim i l'empresa.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Contacte",
+        "description": "Una persona o un negoci que coneixem, amb les dades per localitzar-lo i la relació que hi tenim.",
+        "type": "object",
+        "properties": {
+         "nom": {
+          "type": "string",
+          "description": "nom de la persona"
+         },
+         "telefon": {
+          "type": "string",
+          "description": "número de telèfon"
+         },
+         "aniversari": {
+          "type": "string",
+          "format": "date",
+          "description": "data de naixement de la persona"
+         },
+         "adreca": {
+          "type": "string",
+          "description": "adreça postal o lloc on trobar-la"
+         },
+         "relacio": {
+          "type": "string",
+          "description": "quina relació hi tenim, en text lliure"
+         },
+         "empresa": {
+          "type": "string",
+          "description": "nom de l'empresa o negoci amb què té relació; pot faltar"
+         }
+        },
+        "required": [
+         "nom",
+         "telefon",
+         "aniversari",
+         "adreca",
+         "relacio"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Comandes de fruita": {
+  "tools": [
+   {
+    "name": "comandes_proveidors",
+    "title": "Comanda a un proveïdor",
+    "description": "Retorna les comandes fetes als proveïdors: producte, quilos, preu per quilo, estat de la comanda i dates de comanda i d'entrega.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Comanda a un proveïdor",
+        "description": "Una comanda de fruita o verdura feta a un proveïdor i que ja s'ha rebut.",
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string",
+          "description": "identificador de la comanda"
+         },
+         "proveidor": {
+          "type": "string",
+          "description": "nom del proveïdor a qui es va fer la comanda"
+         },
+         "producte": {
+          "type": "string",
+          "description": "producte comanat"
+         },
+         "quantitat_kg": {
+          "type": "number",
+          "description": "quilos comanats en total"
+         },
+         "preu_kg": {
+          "type": "number",
+          "description": "preu per quilo, en euros"
+         },
+         "estat": {
+          "type": "string",
+          "description": "estat de la comanda"
+         },
+         "data_comanda": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què es va fer la comanda"
+         },
+         "data_entrega": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què es va entregar la comanda"
+         },
+         "nota": {
+          "type": "string",
+          "description": "comentari lliure sobre la comanda; pot faltar"
+         }
+        },
+        "required": [
+         "id",
+         "proveidor",
+         "producte",
+         "quantitat_kg",
+         "preu_kg",
+         "estat",
+         "data_comanda",
+         "data_entrega"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Encàrrecs dels clients": {
+  "tools": [
+   {
+    "name": "encarrecs",
+    "title": "Encàrrec de client",
+    "description": "Retorna els encàrrecs que els clients han demanat per recollir a la parada: qui, què porta el cistell, quan el recull i si ja està pagat.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Encàrrec de client",
+        "description": "Un encàrrec d'un client per recollir a la parada, que ja està pagat.",
+        "type": "object",
+        "properties": {
+         "client": {
+          "type": "string",
+          "description": "nom del client que fa l'encàrrec"
+         },
+         "cistell": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "description": "producte i quantitat en quilos d'una línia de l'encàrrec"
+          },
+          "description": "llista de productes que porta el cistell, una línia per producte"
+         },
+         "recollida": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què el client ho recull"
+         },
+         "hora": {
+          "type": "string",
+          "format": "time",
+          "description": "hora de recollida"
+         },
+         "pagat": {
+          "type": "boolean",
+          "description": "true si l'encàrrec ja està pagat"
+         },
+         "comentari": {
+          "type": "string",
+          "description": "nota lliure sobre l'encàrrec; pot faltar"
+         }
+        },
+        "required": [
+         "client",
+         "cistell",
+         "recollida",
+         "hora",
+         "pagat"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Caixa de la parada": {
+  "tools": [
+   {
+    "name": "caixa_dia",
+    "title": "Resum de caixa del dia",
+    "description": "Retorna el resum de cada dia de venda: qui ha obert, vendes en efectiu, targeta i bizum, i la fruita llençada.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Resum de caixa del dia",
+        "description": "El resum d'un dia de venda a la parada: qui ha obert, el que s'ha cobrat per cada mitjà i la fruita llençada.",
+        "type": "object",
+        "properties": {
+         "dia": {
+          "type": "string",
+          "format": "date",
+          "description": "dia de venda"
+         },
+         "obert_per": {
+          "type": "string",
+          "description": "nom de qui ha obert la parada"
+         },
+         "venda_efectiu": {
+          "type": "number",
+          "description": "import total cobrat en efectiu aquell dia, en euros"
+         },
+         "venda_targeta": {
+          "type": "number",
+          "description": "import total cobrat amb targeta aquell dia, en euros"
+         },
+         "bizum": {
+          "type": "number",
+          "description": "import total cobrat per bizum aquell dia, en euros"
+         },
+         "merma_kg": {
+          "type": "number",
+          "description": "quilos de fruita llençada en total aquell dia"
+         },
+         "observacio": {
+          "type": "string",
+          "description": "comentari lliure sobre el dia; pot faltar"
+         }
+        },
+        "required": [
+         "dia",
+         "obert_per",
+         "venda_efectiu",
+         "venda_targeta",
+         "bizum",
+         "merma_kg"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   },
+   {
+    "name": "despeses_caixa",
+    "title": "Pagament de la caixa",
+    "description": "Retorna els pagaments fets des de la caixa de la parada: data, concepte, euros i a qui s'ha pagat.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Pagament de la caixa",
+        "description": "Un pagament fet des de la caixa de la parada.",
+        "type": "object",
+        "properties": {
+         "data": {
+          "type": "string",
+          "format": "date",
+          "description": "dia del pagament"
+         },
+         "concepte": {
+          "type": "string",
+          "description": "motiu del pagament"
+         },
+         "euros": {
+          "type": "number",
+          "description": "import total pagat, en euros"
+         },
+         "a_qui": {
+          "type": "string",
+          "description": "persona o entitat que ha cobrat el pagament"
+         },
+         "mitja": {
+          "type": "string",
+          "description": "mitjà de pagament utilitzat"
+         }
+        },
+        "required": [
+         "data",
+         "concepte",
+         "euros",
+         "a_qui",
+         "mitja"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Torns": {
+  "tools": [
+   {
+    "name": "torns_obertura",
+    "title": "Torn de la parada",
+    "description": "Retorna els torns de qui obre i tanca la parada cada dia, amb les hores i el paper de cadascú.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Torn de la parada",
+        "description": "Un torn d'una persona obrint i tancant la parada un dia, amb el seu paper.",
+        "type": "object",
+        "properties": {
+         "dia": {
+          "type": "string",
+          "format": "date",
+          "description": "dia del torn"
+         },
+         "qui": {
+          "type": "string",
+          "description": "nom de la persona que fa el torn"
+         },
+         "hora_obertura": {
+          "type": "string",
+          "format": "time",
+          "description": "hora en què comença el torn"
+         },
+         "hora_tancament": {
+          "type": "string",
+          "format": "time",
+          "description": "hora en què acaba el torn"
+         },
+         "rol": {
+          "type": "string",
+          "description": "paper que fa la persona durant el torn"
+         }
+        },
+        "required": [
+         "dia",
+         "qui",
+         "hora_obertura",
+         "hora_tancament",
+         "rol"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Els nostres diners": {
+  "tools": [
+   {
+    "name": "moviments",
+    "title": "Moviment de diners",
+    "description": "Retorna els moviments de diners de casa nostra: quan, concepte, import, qui ho ha pagat i en quina categoria.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Moviment de diners",
+        "description": "Un pagament dels diners de casa, amb qui l'ha fet i en quina categoria es compta.",
+        "type": "object",
+        "properties": {
+         "quan": {
+          "type": "string",
+          "format": "date",
+          "description": "dia del moviment"
+         },
+         "concepte": {
+          "type": "string",
+          "description": "motiu del pagament"
+         },
+         "import": {
+          "type": "number",
+          "description": "import total pagat, en euros"
+         },
+         "qui": {
+          "type": "string",
+          "description": "persona que ha fet el pagament"
+         },
+         "categoria": {
+          "type": "string",
+          "description": "categoria de despesa en què es compta"
+         },
+         "pagat_amb": {
+          "type": "string",
+          "description": "mitjà de pagament utilitzat"
+         }
+        },
+        "required": [
+         "quan",
+         "concepte",
+         "import",
+         "qui",
+         "categoria",
+         "pagat_amb"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   },
+   {
+    "name": "agenda",
+    "title": "Pla de l'agenda",
+    "description": "Retorna els plans amb data de la parella: dia, hora, títol, lloc i amb qui.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Pla de l'agenda",
+        "description": "Un pla amb dia i hora a l'agenda de la parella.",
+        "type": "object",
+        "properties": {
+         "dia": {
+          "type": "string",
+          "format": "date",
+          "description": "dia del pla"
+         },
+         "hora": {
+          "type": "string",
+          "format": "time",
+          "description": "hora d'inici del pla"
+         },
+         "titol": {
+          "type": "string",
+          "description": "títol del pla"
+         },
+         "lloc": {
+          "type": "string",
+          "description": "lloc on es fa el pla"
+         },
+         "amb": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "description": "nom d'una persona que hi participa"
+          },
+          "description": "persones que participen en el pla"
+         },
+         "tipus": {
+          "type": "string",
+          "description": "tipus de pla, en una paraula"
+         }
+        },
+        "required": [
+         "dia",
+         "hora",
+         "titol",
+         "lloc",
+         "amb",
+         "tipus"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ }
+}

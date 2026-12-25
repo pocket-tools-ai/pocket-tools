@@ -1,0 +1,360 @@
+{"kind":"about","a":"sopar","b":"Sopar d'aniversari de la Laia","label":"yes","relation":"same"}
+{"kind":"about","a":"llum","b":"Factura de la llum - gener","label":"yes","relation":"same"}
+{"kind":"about","a":"metge","b":"Visita al metge de capçalera","label":"yes","relation":"same"}
+{"kind":"about","a":"gimnàs","b":"Quota gimnàs","label":"yes","relation":"same"}
+{"kind":"about","a":"lloguer","b":"Lloguer pis Gràcia","label":"yes","relation":"same"}
+{"kind":"about","a":"farmàcia","b":"Farmàcia (ibuprofèn i tiretes)","label":"yes","relation":"same"}
+{"kind":"about","a":"pàdel","b":"Pàdel amb en Jordi","label":"yes","relation":"same"}
+{"kind":"about","a":"excursió","b":"Excursió a Montserrat","label":"yes","relation":"same"}
+{"kind":"about","a":"escola","b":"Material escola","label":"yes","relation":"same"}
+{"kind":"about","a":"mercat","b":"Compra al mercat de Sant Antoni","label":"yes","relation":"same"}
+{"kind":"about","a":"assegurança","b":"Assegurança de la moto","label":"yes","relation":"same"}
+{"kind":"about","a":"dentista","b":"Dentista - revisió anual","label":"yes","relation":"same"}
+{"kind":"about","a":"bugada","b":"Bugada blanca","label":"yes","relation":"same"}
+{"kind":"about","a":"piscina","b":"Entrada piscina municipal","label":"yes","relation":"same"}
+{"kind":"about","a":"regal","b":"Regal per la mare","label":"yes","relation":"same"}
+{"kind":"about","a":"benzina","b":"Benzina A-2","label":"yes","relation":"same"}
+{"kind":"about","a":"hotel","b":"Hotel a Girona, 2 nits","label":"yes","relation":"same"}
+{"kind":"about","a":"tren","b":"Bitllet de tren a Lleida","label":"yes","relation":"same"}
+{"kind":"about","a":"assemblea","b":"Assemblea general de socis","label":"yes","relation":"same"}
+{"kind":"about","a":"quota","b":"Quota anual associació","label":"yes","relation":"same"}
+{"kind":"about","a":"Marta","b":"Marta","label":"yes","relation":"same"}
+{"kind":"about","a":"Barcelona","b":"Viatge a Barcelona","label":"yes","relation":"same"}
+{"kind":"about","a":"aigua","b":"Rebut de l'aigua","label":"yes","relation":"same"}
+{"kind":"about","a":"internet","b":"Internet + mòbil","label":"yes","relation":"same"}
+{"kind":"about","a":"dutxa","b":"Arreglar la dutxa","label":"yes","relation":"same"}
+{"kind":"about","a":"llibre","b":"Llibre de text de mates","label":"yes","relation":"same"}
+{"kind":"about","a":"cinema","b":"Cinema amb la colla","label":"yes","relation":"same"}
+{"kind":"about","a":"vacances","b":"Vacances d'estiu","label":"yes","relation":"same"}
+{"kind":"about","a":"pizza","b":"Pizza divendres","label":"yes","relation":"same"}
+{"kind":"about","a":"vacuna","b":"Vacuna de la grip","label":"yes","relation":"same"}
+{"kind":"about","a":"extraescolars","b":"Extraescolars: robòtica","label":"yes","relation":"same"}
+{"kind":"about","a":"natació","b":"Classe de natació","label":"yes","relation":"same"}
+{"kind":"about","a":"jardí","b":"Regar el jardí","label":"yes","relation":"same"}
+{"kind":"about","a":"cotxe","b":"ITV del cotxe","label":"yes","relation":"same"}
+{"kind":"about","a":"forn","b":"Forn de pa Can Pujol","label":"yes","relation":"same"}
+{"kind":"about","a":"reunió","b":"Reunió de junta","label":"yes","relation":"same"}
+{"kind":"about","a":"festa","b":"Festa major del poble","label":"yes","relation":"same"}
+{"kind":"about","a":"bicicleta","b":"Revisió bicicleta","label":"yes","relation":"same"}
+{"kind":"about","a":"supermercat","b":"SUPERMERCAT BONPREU","label":"yes","relation":"same"}
+{"kind":"about","a":"Nadal","b":"Dinar de Nadal a cal tiet","label":"yes","relation":"same"}
+{"kind":"about","a":"sopar","b":"sopars de feina","label":"yes","relation":"inflection"}
+{"kind":"about","a":"dinar","b":"Dinem a casa els avis","label":"yes","relation":"inflection"}
+{"kind":"about","a":"compra","b":"Comprem el regal de la Núria","label":"yes","relation":"inflection"}
+{"kind":"about","a":"netejar","b":"Neteja de la cuina","label":"yes","relation":"inflection"}
+{"kind":"about","a":"rebut","b":"Rebuts del gas","label":"yes","relation":"inflection"}
+{"kind":"about","a":"nen","b":"Nens a natació","label":"yes","relation":"inflection"}
+{"kind":"about","a":"gat","b":"Gateta: veterinari","label":"yes","relation":"inflection"}
+{"kind":"about","a":"cafè","b":"Cafetó amb la Rosa","label":"yes","relation":"inflection"}
+{"kind":"about","a":"entrenament","b":"Entrenaments dimarts i dijous","label":"yes","relation":"inflection"}
+{"kind":"about","a":"classe","b":"classes de piano","label":"yes","relation":"inflection"}
+{"kind":"about","a":"viatge","b":"Viatjar a Itàlia a l'agost","label":"yes","relation":"inflection"}
+{"kind":"about","a":"multa","b":"Multes de trànsit","label":"yes","relation":"inflection"}
+{"kind":"about","a":"mòbil","b":"Mobil nou","label":"yes","relation":"inflection"}
+{"kind":"about","a":"reparació","b":"Reparar la rentadora","label":"yes","relation":"inflection"}
+{"kind":"about","a":"caminar","b":"Caminada pel Montseny","label":"yes","relation":"inflection"}
+{"kind":"about","a":"cosí","b":"Cosina Anna","label":"yes","relation":"inflection"}
+{"kind":"about","a":"vi","b":"Vins per la festa","label":"yes","relation":"inflection"}
+{"kind":"about","a":"pa","b":"Panets per l'esmorzar","label":"yes","relation":"inflection"}
+{"kind":"about","a":"carn","b":"Carns a la brasa","label":"yes","relation":"inflection"}
+{"kind":"about","a":"fruita","b":"Fruites i verdures","label":"yes","relation":"inflection"}
+{"kind":"about","a":"deure","b":"Deures de català","label":"yes","relation":"inflection"}
+{"kind":"about","a":"examen","b":"Exàmens finals","label":"yes","relation":"inflection"}
+{"kind":"about","a":"partit","b":"Partits de futbol sala","label":"yes","relation":"inflection"}
+{"kind":"about","a":"taxi","b":"taxis a l'aeroport","label":"yes","relation":"inflection"}
+{"kind":"about","a":"museu","b":"Museus de Girona","label":"yes","relation":"inflection"}
+{"kind":"about","a":"pagament","b":"Pagar la comunitat","label":"yes","relation":"inflection"}
+{"kind":"about","a":"cangur","b":"Cangurs per dissabte nit","label":"yes","relation":"inflection"}
+{"kind":"about","a":"tallar","b":"Tall de cabells","label":"yes","relation":"inflection"}
+{"kind":"about","a":"cuinar","b":"Cuinem canelons","label":"yes","relation":"inflection"}
+{"kind":"about","a":"llegir","b":"Llegim al club de lectura","label":"yes","relation":"inflection"}
+{"kind":"about","a":"infermera","b":"Infermer del CAP","label":"yes","relation":"inflection"}
+{"kind":"about","a":"professor","b":"Professora de música","label":"yes","relation":"inflection"}
+{"kind":"about","a":"veí","b":"Veïns de l'escala","label":"yes","relation":"inflection"}
+{"kind":"about","a":"amic","b":"Amigues de l'institut","label":"yes","relation":"inflection"}
+{"kind":"about","a":"gos","b":"Gossos: pinso","label":"yes","relation":"inflection"}
+{"kind":"about","a":"factura","b":"Factures pendents","label":"yes","relation":"inflection"}
+{"kind":"about","a":"esmorzar","b":"Esmorzem al bar","label":"yes","relation":"inflection"}
+{"kind":"about","a":"celebrar","b":"Celebració dels 50 de l'Anna","label":"yes","relation":"inflection"}
+{"kind":"about","a":"col·legi","b":"Excursio colegi","label":"yes","relation":"inflection"}
+{"kind":"about","a":"bitllet","b":"Bitllets d'avió","label":"yes","relation":"inflection"}
+{"kind":"about","a":"metge","b":"Doctor Ferrer","label":"yes","relation":"synonym"}
+{"kind":"about","a":"cotxe","b":"Automòbil","label":"yes","relation":"synonym"}
+{"kind":"about","a":"feina","b":"Treball (horari)","label":"yes","relation":"synonym"}
+{"kind":"about","a":"diners","b":"Calés per la loteria","label":"yes","relation":"synonym"}
+{"kind":"about","a":"nens","b":"Criatures del casal","label":"yes","relation":"synonym"}
+{"kind":"about","a":"botiga","b":"Comerç del barri","label":"yes","relation":"synonym"}
+{"kind":"about","a":"pis","b":"Apartament de la platja","label":"yes","relation":"synonym"}
+{"kind":"about","a":"sabates","b":"Calçat esportiu","label":"yes","relation":"synonym"}
+{"kind":"about","a":"ordinador","b":"PC portàtil","label":"yes","relation":"synonym"}
+{"kind":"about","a":"televisió","b":"Tele del menjador","label":"yes","relation":"synonym"}
+{"kind":"about","a":"nevera","b":"Frigorífic nou","label":"yes","relation":"synonym"}
+{"kind":"about","a":"rentadora","b":"Màquina de rentar","label":"yes","relation":"synonym"}
+{"kind":"about","a":"cotxet","b":"Carretó del nadó","label":"yes","relation":"synonym"}
+{"kind":"about","a":"mestre","b":"Professor de 3r","label":"yes","relation":"synonym"}
+{"kind":"about","a":"advocat","b":"Lletrada Mas","label":"yes","relation":"synonym"}
+{"kind":"about","a":"vacances","b":"Festes d'agost","label":"yes","relation":"synonym"}
+{"kind":"about","a":"parella","b":"Promès","label":"yes","relation":"synonym"}
+{"kind":"about","a":"despesa","b":"Cost del càmping","label":"yes","relation":"synonym"}
+{"kind":"about","a":"sou","b":"Nòmina de març","label":"yes","relation":"synonym"}
+{"kind":"about","a":"lloguer","b":"Arrendament del local","label":"yes","relation":"synonym"}
+{"kind":"about","a":"rebut","b":"Comprovant de pagament","label":"yes","relation":"synonym"}
+{"kind":"about","a":"bicicleta","b":"Bici de muntanya","label":"yes","relation":"synonym"}
+{"kind":"about","a":"bany","b":"Lavabo de dalt","label":"yes","relation":"synonym"}
+{"kind":"about","a":"menjar","b":"Teca per l'excursió","label":"yes","relation":"synonym"}
+{"kind":"about","a":"trucada","b":"Telefonada a la iaia","label":"yes","relation":"synonym"}
+{"kind":"about","a":"cita","b":"Hora al CAP","label":"yes","relation":"synonym"}
+{"kind":"about","a":"autobús","b":"Bus 47","label":"yes","relation":"synonym"}
+{"kind":"about","a":"casament","b":"Boda del Pere","label":"yes","relation":"synonym"}
+{"kind":"about","a":"pressupost","b":"Previsió de despeses","label":"yes","relation":"synonym"}
+{"kind":"about","a":"associació","b":"Entitat (Casal Jove)","label":"yes","relation":"synonym"}
+{"kind":"about","a":"soci","b":"Membre núm. 112","label":"yes","relation":"synonym"}
+{"kind":"about","a":"festa","b":"Sarau a cal Joan","label":"yes","relation":"synonym"}
+{"kind":"about","a":"verdura","b":"Hortalisses","label":"yes","relation":"synonym"}
+{"kind":"about","a":"avi","b":"Iaio Josep","label":"yes","relation":"synonym"}
+{"kind":"about","a":"àvia","b":"Iaia Pepa","label":"yes","relation":"synonym"}
+{"kind":"about","a":"dolor","b":"Mal d'esquena","label":"yes","relation":"synonym"}
+{"kind":"about","a":"ajuntament","b":"Consistori","label":"yes","relation":"synonym"}
+{"kind":"about","a":"voluntari","b":"Col·laborador del banc d'aliments","label":"yes","relation":"synonym"}
+{"kind":"about","a":"maleta","b":"Valisa","label":"yes","relation":"synonym"}
+{"kind":"about","a":"joguina","b":"Joguet de Reis","label":"yes","relation":"synonym"}
+{"kind":"about","a":"sopar","b":"Àpat fora amb la colla","label":"yes","relation":"broader"}
+{"kind":"about","a":"llum","b":"Subministraments","label":"yes","relation":"broader"}
+{"kind":"about","a":"pàdel","b":"Esport","label":"yes","relation":"broader"}
+{"kind":"about","a":"gimnàs","b":"Salut i benestar","label":"yes","relation":"broader"}
+{"kind":"about","a":"benzina","b":"Transport","label":"yes","relation":"broader"}
+{"kind":"about","a":"hotel","b":"Allotjament","label":"yes","relation":"broader"}
+{"kind":"about","a":"tren","b":"Transport públic","label":"yes","relation":"broader"}
+{"kind":"about","a":"lloguer","b":"Habitatge","label":"yes","relation":"broader"}
+{"kind":"about","a":"dentista","b":"Salut","label":"yes","relation":"broader"}
+{"kind":"about","a":"pizza","b":"Menjar per emportar","label":"yes","relation":"broader"}
+{"kind":"about","a":"cinema","b":"Oci","label":"yes","relation":"broader"}
+{"kind":"about","a":"llibre","b":"Material escolar","label":"yes","relation":"broader"}
+{"kind":"about","a":"vacuna","b":"Despeses mèdiques","label":"yes","relation":"broader"}
+{"kind":"about","a":"natació","b":"Activitats esportives nens","label":"yes","relation":"broader"}
+{"kind":"about","a":"regal","b":"Compres personals","label":"yes","relation":"broader"}
+{"kind":"about","a":"tomàquet","b":"Verdura","label":"yes","relation":"broader"}
+{"kind":"about","a":"poma","b":"Fruita","label":"yes","relation":"broader"}
+{"kind":"about","a":"pernil","b":"Embotits","label":"yes","relation":"broader"}
+{"kind":"about","a":"rentaplats","b":"Electrodomèstics","label":"yes","relation":"broader"}
+{"kind":"about","a":"escombrar","b":"Tasques de la llar","label":"yes","relation":"broader"}
+{"kind":"about","a":"planxar","b":"Feines de casa","label":"yes","relation":"broader"}
+{"kind":"about","a":"matemàtiques","b":"Deures","label":"yes","relation":"broader"}
+{"kind":"about","a":"agost","b":"Estiu","label":"yes","relation":"broader"}
+{"kind":"about","a":"gos","b":"Mascotes","label":"yes","relation":"broader"}
+{"kind":"about","a":"gat","b":"Animals de companyia","label":"yes","relation":"broader"}
+{"kind":"about","a":"Girona","b":"Catalunya","label":"yes","relation":"broader"}
+{"kind":"about","a":"París","b":"Viatges a l'estranger","label":"yes","relation":"broader"}
+{"kind":"about","a":"mòbil","b":"Telefonia","label":"yes","relation":"broader"}
+{"kind":"about","a":"Netflix","b":"Subscripcions","label":"yes","relation":"broader"}
+{"kind":"about","a":"samarreta","b":"Roba","label":"yes","relation":"broader"}
+{"kind":"about","a":"futbol","b":"Esports d'equip","label":"yes","relation":"broader"}
+{"kind":"about","a":"guitarra","b":"Música","label":"yes","relation":"broader"}
+{"kind":"about","a":"ibuprofèn","b":"Farmaciola","label":"yes","relation":"broader"}
+{"kind":"about","a":"quota","b":"Ingressos associació","label":"yes","relation":"broader"}
+{"kind":"about","a":"loteria","b":"Jocs d'atzar","label":"yes","relation":"broader"}
+{"kind":"about","a":"taxi","b":"Desplaçaments","label":"yes","relation":"broader"}
+{"kind":"about","a":"esmorzar","b":"Alimentació","label":"yes","relation":"broader"}
+{"kind":"about","a":"cosí","b":"Família","label":"yes","relation":"broader"}
+{"kind":"about","a":"pediatre","b":"Especialistes mèdics","label":"yes","relation":"broader"}
+{"kind":"about","a":"IBI","b":"Impostos","label":"yes","relation":"broader"}
+{"kind":"about","a":"esport","b":"Partit de pàdel","label":"yes","relation":"narrower"}
+{"kind":"about","a":"àpat","b":"Berenar a la plaça","label":"yes","relation":"narrower"}
+{"kind":"about","a":"fruita","b":"Maduixes del mercat","label":"yes","relation":"narrower"}
+{"kind":"about","a":"transport","b":"T-casual","label":"yes","relation":"narrower"}
+{"kind":"about","a":"salut","b":"Fisioteràpia genoll","label":"yes","relation":"narrower"}
+{"kind":"about","a":"roba","b":"Jaqueta d'hivern","label":"yes","relation":"narrower"}
+{"kind":"about","a":"família","b":"Tieta Montse","label":"yes","relation":"narrower"}
+{"kind":"about","a":"oci","b":"Concert al Palau","label":"yes","relation":"narrower"}
+{"kind":"about","a":"habitatge","b":"Hipoteca","label":"yes","relation":"narrower"}
+{"kind":"about","a":"impostos","b":"IRPF","label":"yes","relation":"narrower"}
+{"kind":"about","a":"escola","b":"Sortida de colònies","label":"yes","relation":"narrower"}
+{"kind":"about","a":"mascota","b":"Periquito","label":"yes","relation":"narrower"}
+{"kind":"about","a":"tasques","b":"Treure les escombraries","label":"yes","relation":"narrower"}
+{"kind":"about","a":"compres","b":"Detergent i suavitzant","label":"yes","relation":"narrower"}
+{"kind":"about","a":"begudes","b":"Cerveses i refrescos","label":"yes","relation":"narrower"}
+{"kind":"about","a":"música","b":"Classe de violí","label":"yes","relation":"narrower"}
+{"kind":"about","a":"viatge","b":"Escapada a Cadaqués","label":"yes","relation":"narrower"}
+{"kind":"about","a":"animals","b":"Gat de la veïna","label":"yes","relation":"narrower"}
+{"kind":"about","a":"electrodomèstic","b":"Microones nou","label":"yes","relation":"narrower"}
+{"kind":"about","a":"postres","b":"Crema catalana","label":"yes","relation":"narrower"}
+{"kind":"about","a":"verdura","b":"Carbassó","label":"yes","relation":"narrower"}
+{"kind":"about","a":"subministraments","b":"Gas natural","label":"yes","relation":"narrower"}
+{"kind":"about","a":"vehicle","b":"Furgoneta","label":"yes","relation":"narrower"}
+{"kind":"about","a":"joc","b":"Escacs amb l'avi","label":"yes","relation":"narrower"}
+{"kind":"about","a":"activitat","b":"Taller de ceràmica","label":"yes","relation":"narrower"}
+{"kind":"about","a":"festa","b":"Revetlla de Sant Joan","label":"yes","relation":"narrower"}
+{"kind":"about","a":"estudis","b":"Màster en infermeria","label":"yes","relation":"narrower"}
+{"kind":"about","a":"assegurança","b":"Pòlissa llar","label":"yes","relation":"narrower"}
+{"kind":"about","a":"medicament","b":"Paracetamol 1g","label":"yes","relation":"narrower"}
+{"kind":"about","a":"peix","b":"Lluç a la planxa","label":"yes","relation":"narrower"}
+{"kind":"about","a":"carn","b":"Pit de pollastre","label":"yes","relation":"narrower"}
+{"kind":"about","a":"festiu","b":"Onze de setembre","label":"yes","relation":"narrower"}
+{"kind":"about","a":"reparacions","b":"Fontaner per l'aixeta","label":"yes","relation":"narrower"}
+{"kind":"about","a":"mobles","b":"Sofà Ikea","label":"yes","relation":"narrower"}
+{"kind":"about","a":"calçat","b":"Botes de muntanya","label":"yes","relation":"narrower"}
+{"kind":"about","a":"lectura","b":"Novel·la de la Rodoreda","label":"yes","relation":"narrower"}
+{"kind":"about","a":"voluntariat","b":"Recollida d'aliments","label":"yes","relation":"narrower"}
+{"kind":"about","a":"joguina","b":"Puzle de 500 peces","label":"yes","relation":"narrower"}
+{"kind":"about","a":"targeta","b":"VISA acabada en 4421","label":"yes","relation":"narrower"}
+{"kind":"about","a":"excursió","b":"Ruta pel Montseny","label":"yes","relation":"narrower"}
+{"kind":"about","a":"dinar","b":"Sopar amb els cosins","label":"no","relation":"sibling"}
+{"kind":"about","a":"llum","b":"Gas","label":"no","relation":"sibling"}
+{"kind":"about","a":"dilluns","b":"Dimarts","label":"no","relation":"sibling"}
+{"kind":"about","a":"pàdel","b":"Tennis","label":"no","relation":"sibling"}
+{"kind":"about","a":"dentista","b":"Oculista","label":"no","relation":"sibling"}
+{"kind":"about","a":"cotxe","b":"Moto","label":"no","relation":"sibling"}
+{"kind":"about","a":"tren","b":"Autobús","label":"no","relation":"sibling"}
+{"kind":"about","a":"poma","b":"Pera","label":"no","relation":"sibling"}
+{"kind":"about","a":"gat","b":"Gos de la Carla","label":"no","relation":"sibling"}
+{"kind":"about","a":"gener","b":"Febrer","label":"no","relation":"sibling"}
+{"kind":"about","a":"matemàtiques","b":"Història","label":"no","relation":"sibling"}
+{"kind":"about","a":"futbol","b":"Bàsquet","label":"no","relation":"sibling"}
+{"kind":"about","a":"guitarra","b":"Piano","label":"no","relation":"sibling"}
+{"kind":"about","a":"esmorzar","b":"Berenar","label":"no","relation":"sibling"}
+{"kind":"about","a":"hotel","b":"Càmping","label":"no","relation":"sibling"}
+{"kind":"about","a":"aigua","b":"Electricitat","label":"no","relation":"sibling"}
+{"kind":"about","a":"vi","b":"Cervesa","label":"no","relation":"sibling"}
+{"kind":"about","a":"Girona","b":"Tarragona","label":"no","relation":"sibling"}
+{"kind":"about","a":"natació","b":"Atletisme","label":"no","relation":"sibling"}
+{"kind":"about","a":"escombrar","b":"Fregar","label":"no","relation":"sibling"}
+{"kind":"about","a":"planxar","b":"Rentar plats","label":"no","relation":"sibling"}
+{"kind":"about","a":"tomàquet","b":"Enciam","label":"no","relation":"sibling"}
+{"kind":"about","a":"pernil","b":"Formatge","label":"no","relation":"sibling"}
+{"kind":"about","a":"IBI","b":"Taxa d'escombraries","label":"no","relation":"sibling"}
+{"kind":"about","a":"Netflix","b":"Spotify","label":"no","relation":"sibling"}
+{"kind":"about","a":"samarreta","b":"Pantalons","label":"no","relation":"sibling"}
+{"kind":"about","a":"cinema","b":"Teatre","label":"no","relation":"sibling"}
+{"kind":"about","a":"pizza","b":"Hamburguesa","label":"no","relation":"sibling"}
+{"kind":"about","a":"nebot","b":"Fillol","label":"no","relation":"sibling"}
+{"kind":"about","a":"pa","b":"Galetes","label":"no","relation":"sibling"}
+{"kind":"about","a":"cafè","b":"Te verd","label":"no","relation":"sibling"}
+{"kind":"about","a":"primavera","b":"Tardor","label":"no","relation":"sibling"}
+{"kind":"about","a":"matí","b":"Tarda","label":"no","relation":"sibling"}
+{"kind":"about","a":"sabates","b":"Mitjons","label":"no","relation":"sibling"}
+{"kind":"about","a":"farmàcia","b":"Ferreteria","label":"no","relation":"sibling"}
+{"kind":"about","a":"llet","b":"Iogurts","label":"no","relation":"sibling"}
+{"kind":"about","a":"germà","b":"Cunyat Pere","label":"no","relation":"sibling"}
+{"kind":"about","a":"ioga","b":"Pilates","label":"no","relation":"sibling"}
+{"kind":"about","a":"Cadaqués","b":"Roses","label":"no","relation":"sibling"}
+{"kind":"about","a":"violí","b":"Violoncel","label":"no","relation":"sibling"}
+{"kind":"about","a":"dinar","b":"Restaurant Can Roca","label":"maybe","relation":"related"}
+{"kind":"about","a":"metge","b":"Farmàcia del Centre","label":"maybe","relation":"related"}
+{"kind":"about","a":"benzina","b":"Gasolinera Repsol","label":"maybe","relation":"related"}
+{"kind":"about","a":"gimnàs","b":"Proteïna en pols","label":"maybe","relation":"related"}
+{"kind":"about","a":"escola","b":"AMPA","label":"maybe","relation":"related"}
+{"kind":"about","a":"platja","b":"Para-sol i tovalloles","label":"maybe","relation":"related"}
+{"kind":"about","a":"vacuna","b":"CAP Sant Andreu","label":"maybe","relation":"related"}
+{"kind":"about","a":"bugada","b":"Suavitzant","label":"maybe","relation":"related"}
+{"kind":"about","a":"piscina","b":"Banyador nou","label":"maybe","relation":"related"}
+{"kind":"about","a":"regal","b":"Paper d'embolicar","label":"maybe","relation":"related"}
+{"kind":"about","a":"avió","b":"Aeroport del Prat","label":"maybe","relation":"related"}
+{"kind":"about","a":"vacances","b":"Maleta gran","label":"maybe","relation":"related"}
+{"kind":"about","a":"futbol","b":"Botes de tacs","label":"maybe","relation":"related"}
+{"kind":"about","a":"guitarra","b":"Cordes i pues","label":"maybe","relation":"related"}
+{"kind":"about","a":"cafè","b":"Cafetera italiana","label":"maybe","relation":"related"}
+{"kind":"about","a":"llibre","b":"Llibreria Ona","label":"maybe","relation":"related"}
+{"kind":"about","a":"casament","b":"Vestit per a la boda","label":"maybe","relation":"related"}
+{"kind":"about","a":"assemblea","b":"Acta de la reunió","label":"maybe","relation":"related"}
+{"kind":"about","a":"quota","b":"Domiciliació bancària","label":"maybe","relation":"related"}
+{"kind":"about","a":"pa","b":"Forn de la cantonada","label":"maybe","relation":"related"}
+{"kind":"about","a":"internet","b":"Router","label":"maybe","relation":"related"}
+{"kind":"about","a":"dutxa","b":"Gel de bany","label":"maybe","relation":"related"}
+{"kind":"about","a":"jardí","b":"Tisores de podar","label":"maybe","relation":"related"}
+{"kind":"about","a":"bicicleta","b":"Casc","label":"maybe","relation":"related"}
+{"kind":"about","a":"excursió","b":"Motxilla i cantimplora","label":"maybe","relation":"related"}
+{"kind":"about","a":"Nadal","b":"Torró","label":"maybe","relation":"related"}
+{"kind":"about","a":"aniversari","b":"Pastís de xocolata","label":"maybe","relation":"related"}
+{"kind":"about","a":"examen","b":"Calculadora","label":"maybe","relation":"related"}
+{"kind":"about","a":"deure","b":"Agenda escolar","label":"maybe","relation":"related"}
+{"kind":"about","a":"gos","b":"Veterinari","label":"maybe","relation":"related"}
+{"kind":"about","a":"dolor","b":"Fisioterapeuta","label":"maybe","relation":"related"}
+{"kind":"about","a":"sou","b":"Banc Sabadell","label":"maybe","relation":"related"}
+{"kind":"about","a":"cangur","b":"Sortida dissabte nit","label":"maybe","relation":"related"}
+{"kind":"about","a":"neu","b":"Forfait La Molina","label":"maybe","relation":"related"}
+{"kind":"about","a":"pluja","b":"Paraigua","label":"maybe","relation":"related"}
+{"kind":"about","a":"febre","b":"Termòmetre","label":"maybe","relation":"related"}
+{"kind":"about","a":"mudança","b":"Caixes de cartró","label":"maybe","relation":"related"}
+{"kind":"about","a":"hort","b":"Llavors de tomàquet","label":"maybe","relation":"related"}
+{"kind":"about","a":"cuinar","b":"Llibre de receptes","label":"maybe","relation":"related"}
+{"kind":"about","a":"trucada","b":"Mòbil de la feina","label":"maybe","relation":"related"}
+{"kind":"about","a":"casa","b":"Casament de la Laia","label":"no","relation":"unrelated"}
+{"kind":"about","a":"mar","b":"Marc de fotos","label":"no","relation":"unrelated"}
+{"kind":"about","a":"pis","b":"Piscina municipal","label":"no","relation":"unrelated"}
+{"kind":"about","a":"sal","b":"Saló de bellesa","label":"no","relation":"unrelated"}
+{"kind":"about","a":"col","b":"Col·legi Montserrat","label":"no","relation":"unrelated"}
+{"kind":"about","a":"gel","b":"Gelida (Penedès)","label":"no","relation":"unrelated"}
+{"kind":"about","a":"vi","b":"Visita a l'oculista","label":"no","relation":"unrelated"}
+{"kind":"about","a":"te","b":"Teatre Lliure","label":"no","relation":"unrelated"}
+{"kind":"about","a":"carta","b":"Cartera de mà","label":"no","relation":"unrelated"}
+{"kind":"about","a":"roba","b":"Robot aspirador","label":"no","relation":"unrelated"}
+{"kind":"about","a":"mel","b":"Melodia per a la funció","label":"no","relation":"unrelated"}
+{"kind":"about","a":"pera","b":"Peralada (festival)","label":"no","relation":"unrelated"}
+{"kind":"about","a":"llet","b":"Lletra de la cançó","label":"no","relation":"unrelated"}
+{"kind":"about","a":"porta","b":"Portàtil","label":"no","relation":"unrelated"}
+{"kind":"about","a":"ou","b":"Ourense (viatge)","label":"no","relation":"unrelated"}
+{"kind":"about","a":"arròs","b":"Factura del dentista","label":"no","relation":"unrelated"}
+{"kind":"about","a":"jardí","b":"Quota del gimnàs","label":"no","relation":"unrelated"}
+{"kind":"about","a":"piscina","b":"Renovació DNI","label":"no","relation":"unrelated"}
+{"kind":"about","a":"internet","b":"Pomes i peres","label":"no","relation":"unrelated"}
+{"kind":"about","a":"gener","b":"Generador elèctric","label":"no","relation":"unrelated"}
+{"kind":"about","a":"mestre","b":"Mestral (vent)","label":"no","relation":"unrelated"}
+{"kind":"about","a":"mona","b":"Monedes de col·lecció","label":"no","relation":"unrelated"}
+{"kind":"about","a":"cor","b":"Correus: paquet","label":"no","relation":"unrelated"}
+{"kind":"about","a":"ram","b":"Rampa del garatge","label":"no","relation":"unrelated"}
+{"kind":"about","a":"pastís","b":"Pastilles per la tos","label":"no","relation":"unrelated"}
+{"kind":"about","a":"got","b":"Gòtic: ruta guiada","label":"no","relation":"unrelated"}
+{"kind":"about","a":"avi","b":"Avió a Roma","label":"no","relation":"unrelated"}
+{"kind":"about","a":"cap","b":"Capítol 3 de la sèrie","label":"no","relation":"unrelated"}
+{"kind":"about","a":"pala","b":"Palau de la Música","label":"no","relation":"unrelated"}
+{"kind":"about","a":"rellotge","b":"Lloguer trasters","label":"no","relation":"unrelated"}
+{"kind":"about","a":"dilluns","b":"Compra de bolquers","label":"no","relation":"unrelated"}
+{"kind":"about","a":"tennis","b":"Farmàcia de guàrdia","label":"no","relation":"unrelated"}
+{"kind":"about","a":"Barcelona","b":"Barca de lloguer (Empuriabrava)","label":"no","relation":"unrelated"}
+{"kind":"about","a":"foc","b":"Foca de l'aquàrium","label":"no","relation":"unrelated"}
+{"kind":"about","a":"sol","b":"Soldadura de la reixa","label":"no","relation":"unrelated"}
+{"kind":"about","a":"matí","b":"Matalàs nou","label":"no","relation":"unrelated"}
+{"kind":"about","a":"nen","b":"Nenúfar de l'estany","label":"no","relation":"unrelated"}
+{"kind":"about","a":"costa","b":"Costelles de xai","label":"no","relation":"unrelated"}
+{"kind":"about","a":"pi","b":"Pis de la platja","label":"no","relation":"unrelated"}
+{"kind":"about","a":"museu","b":"Rebut del mòbil","label":"no","relation":"unrelated"}
+{"kind":"refers","a":"Marta","b":"M. Puig Soler","label":"yes","relation":"name"}
+{"kind":"refers","a":"Montse","b":"Montserrat Roca","label":"yes","relation":"name"}
+{"kind":"refers","a":"Jordi","b":"J. Vilaró","label":"yes","relation":"name"}
+{"kind":"refers","a":"Pep","b":"Josep Maria Font","label":"yes","relation":"name"}
+{"kind":"refers","a":"Quim","b":"Joaquim Serra","label":"yes","relation":"name"}
+{"kind":"refers","a":"Xavi","b":"Xavier Bosch","label":"yes","relation":"name"}
+{"kind":"refers","a":"Txell","b":"Meritxell Garcia","label":"yes","relation":"name"}
+{"kind":"refers","a":"Cesc","b":"Francesc Pons","label":"yes","relation":"name"}
+{"kind":"refers","a":"Rosa","b":"Rosa M. Badia","label":"yes","relation":"name"}
+{"kind":"refers","a":"Toni","b":"Antoni Ribas","label":"yes","relation":"name"}
+{"kind":"refers","a":"Lluïsa","b":"LLUISA MARTI","label":"yes","relation":"name"}
+{"kind":"refers","a":"Núria","b":"Nuria Casals","label":"yes","relation":"name"}
+{"kind":"refers","a":"Laia","b":"Laia F.","label":"yes","relation":"name"}
+{"kind":"refers","a":"Sant Cugat","b":"St. Cugat del Vallès","label":"yes","relation":"name"}
+{"kind":"refers","a":"l'Hospitalet","b":"L'Hospitalet de Llobregat","label":"yes","relation":"name"}
+{"kind":"refers","a":"Vilanova","b":"Vilanova i la Geltrú","label":"yes","relation":"name"}
+{"kind":"refers","a":"Pere","b":"Sr. Pere Camps","label":"yes","relation":"name"}
+{"kind":"refers","a":"Anna","b":"ANNA SALA","label":"yes","relation":"name"}
+{"kind":"refers","a":"Biel","b":"Gabriel Mir","label":"yes","relation":"name"}
+{"kind":"refers","a":"Ció","b":"Concepció Roig","label":"yes","relation":"name"}
+{"kind":"refers","a":"Marta","b":"Martí Vidal","label":"no","relation":"name"}
+{"kind":"refers","a":"Pau","b":"Paula Rius","label":"no","relation":"name"}
+{"kind":"refers","a":"Joan","b":"Joana Pujol","label":"no","relation":"name"}
+{"kind":"refers","a":"Marc","b":"Marcel Soler","label":"no","relation":"name"}
+{"kind":"refers","a":"Jordi","b":"Jordina Mas","label":"no","relation":"name"}
+{"kind":"refers","a":"Laura","b":"Laia Ferrer","label":"no","relation":"name"}
+{"kind":"refers","a":"Albert","b":"Robert Sanz","label":"no","relation":"name"}
+{"kind":"refers","a":"Clara","b":"Clàudia Mir","label":"no","relation":"name"}
+{"kind":"refers","a":"Toni","b":"Antònia Ribas","label":"no","relation":"name"}
+{"kind":"refers","a":"Vilanova","b":"Vilafranca del Penedès","label":"no","relation":"name"}
+{"kind":"refers","a":"Rosa","b":"Roser Puig","label":"no","relation":"name"}
+{"kind":"refers","a":"Sant Cugat","b":"Sant Celoni","label":"no","relation":"name"}
+{"kind":"refers","a":"Ester","b":"Esteve Bosch","label":"no","relation":"name"}
+{"kind":"refers","a":"Mònica","b":"Montse Roca","label":"no","relation":"name"}
+{"kind":"refers","a":"Pere","b":"Pepa Vidal","label":"no","relation":"name"}
+{"kind":"refers","a":"Ramon","b":"Raimon Pla","label":"no","relation":"name"}
+{"kind":"refers","a":"Gemma","b":"Gerard Font","label":"no","relation":"name"}
+{"kind":"refers","a":"Sílvia","b":"Olívia Roca","label":"no","relation":"name"}
+{"kind":"refers","a":"Lleida","b":"Lloret de Mar","label":"no","relation":"name"}
+{"kind":"refers","a":"Carles","b":"Carla Pons","label":"no","relation":"name"}

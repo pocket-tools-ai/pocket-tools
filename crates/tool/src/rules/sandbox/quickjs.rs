@@ -377,3 +377,19 @@ fn thrown_message(ctx: &Ctx<'_>, error: Error) -> String {
         _ => "an unprintable value".to_string(),
     }
 }
+
+/// The string the module exports as `name`, if it exports one.
+pub(super) fn exported_text(
+    bytecode: &[u8],
+    name: &str,
+    limits: Limits,
+) -> Result<Option<String>, SandboxError> {
+    in_fresh_runtime(limits, &Stopped::default(), |ctx| {
+        let module = evaluate(ctx, bytecode)?;
+        let exported = module.get::<_, rquickjs::Value>(name)?;
+        Ok(exported
+            .as_string()
+            .map(|text| text.to_string())
+            .transpose()?)
+    })
+}

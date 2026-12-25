@@ -1,0 +1,22 @@
+[
+  {
+    "instruction": "Quan cou l'Eva?",
+    "doubt": "Eva has a single future booking, taken as the firing date."
+  },
+  {
+    "instruction": "Hi ha lloc per al ioga prenatal? Quants llocs queden?",
+    "doubt": "The only prenatal class is on 2026-11-03, outside this week, but it is still the one asked about."
+  },
+  {
+    "instruction": "De mitjana, quanta gent ha vist cada avís d'aquest mes?",
+    "doubt": "This month is read as October, covering all 8 notices from 2026-10-04."
+  },
+  {
+    "instruction": "Quins llibres que encara no s'han venut costen menys de 5 euros?",
+    "doubt": "A price of exactly 5 (Pedra de tartera) is excluded as not below 5."
+  },
+  {
+    "instruction": "Quina és l'última classe del calendari?",
+    "doubt": "Last class by date is Ioga prenatal on 2026-11-03."
+  }
+]

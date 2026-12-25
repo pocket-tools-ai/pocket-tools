@@ -1,0 +1,37 @@
+  ✗ Quants plans tinc a Gràcia?
+      pla esdeveniments first(.esdeveniments[] | select(.lloc | ascii_downcase | contains("gràcia"))) | {quantitat: .hora}
+      → Answer(Object {"quantitat": String("9:00")})
+      esperat {"quantitat":5} (calien ["esdeveniments"])
+  ✗ Quantes feines té pendents la Clara?
+      pla tasques_obertes {quantitat: ([.tasques_obertes[] | select((.a_qui_li_toca | ascii_downcase) == "clara" and .per_a < "2026-12-21")] | length)}
+      → Answer(Object {"quantitat": Number(0)})
+      esperat {"quantitat":4} (calien ["tasques_obertes"])
+  · no hi ha dades (seguretat 1.000), i no és cert: Quanta gent fa anys aquest desembre?
+  ✗ Quanta gent fa anys aquest desembre?
+      pla  null
+      → NotEnoughData
+      esperat {"quantitat":4} (calien ["aniversaris"])
+  · no hi ha dades (seguretat 1.000), i no és cert: Quant hem gastat en farmàcia i quantes vegades hi hem pagat?
+  ✗ Quant hem gastat en farmàcia i quantes vegades hi hem pagat?
+      pla  null
+      → NotEnoughData
+      esperat {"total_euros":249.42,"vegades":3} (calien ["pagaments"])
+  ✗ Quants productes falten a la llista i quantes unitats són en total?
+      pla compra_pendent {productes: ([.compra_pendent[] | select(.quantitat < .compra_pendent)] | length), unitats: (([.compra_pendent[] | select(.quantitat < .compra_pendent) | .quantitat] | add) // 0)}
+      → Answer(Object {"productes": Number(0), "unitats": Number(0)})
+      esperat {"productes":5,"unitats":24} (calien ["compra_pendent"])
+  ✗ Quantes feines queden per fer a casa i quantes ja s'han fet?
+      pla tasques_obertes,tasques_fetes {per_fer: ([.tasques_obertes[] | select(.feta_per == "fet" and .a_qui_li_toca == "Clara")] | length), fetes: ([.tasques_fetes[] | select(.feta_per == "fet" and .data >= "2026-12-21")] | length)}
+      → Answer(Object {"per_fer": Number(0), "fetes": Number(0)})
+      esperat {"per_fer":7,"fetes":5} (calien ["tasques_obertes", "tasques_fetes"])
+  · no hi ha dades (seguretat 1.000), i no és cert: Quin dia vaig al cinema i quant va costar el gas?
+  ✗ Quin dia vaig al cinema i quant va costar el gas?
+      pla  null
+      → NotEnoughData
+      esperat {"dia_cinema":"2026-12-19","euros_gas":109.33} (calien ["esdeveniments", "pagaments"])
+  · no hi ha dades (seguretat 1.000), i és cert: Quant val un pa a la botiga?
+  · no hi ha dades (seguretat 1.000), i és cert: Qui ha pagat el lloguer aquest mes?
+  · no hi ha dades (seguretat 1.000), i és cert: Quin telèfon té el dentista?
+plan-qwen-1-Q8_0.gguf: encerts 33/40 (82.5%), tria les consultes 37/40, el router les ofereix 38/40, filtres sense resultat 0, errors 0; càrrega 422.3ms, mediana 10.98s (llegir 7.96s, escriure 2.66s), pitjor 14.74s, tokens 958
+    consultes ofertes per pregunta: de 4 a 7, mitjana 5.7
+    memòria màxima 1268792 kB (anònima ara 267472 kB)

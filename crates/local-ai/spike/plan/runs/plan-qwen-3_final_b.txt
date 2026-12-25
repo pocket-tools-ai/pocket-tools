@@ -1,0 +1,22 @@
+  ✗ Qui té el forn demà passat?
+      pla reserves_forn first(.reserves_forn[] | select(.data == "2026-10-18")) | {ceramista: .ceramista}  [sense resultat]
+      → NotEnoughData
+      esperat {"ceramista":"Anna"} (calien ["reserves_forn"])
+  ✗ Quins llibres que encara no s'han venut costen menys de 5 euros?
+      pla llibres_en_venda {titols: [.llibres_en_venda[] | select(.venut | not) and .preu_euros < 5] | unique}
+      → Answer(Object {"titols": Array [Bool(false), Bool(true)]})
+      esperat {"titols":["Solitud","Canigó"]} (calien ["llibres_en_venda"])
+  ✗ Quina és l'última classe del calendari?
+      pla classes_ioga [.classes_ioga[] | select(.data <= "2026-10-14")] | max_by(.data) | {nom_classe: .nom_classe}
+      → Answer(Object {"nom_classe": String("Yin")})
+      esperat {"nom_classe":"Ioga prenatal"} (calien ["classes_ioga"])
+  ✗ Quin dia de yin queden més llocs i quants?
+      pla classes_ioga first(.classes_ioga[] | select((.nom_classe | ascii_downcase) == "yin")) | {data: .data, places: .places_lliures}
+      → Answer(Object {"data": String("2026-10-14"), "places": Number(5)})
+      esperat {"data":"2026-10-22","places":7} (calien ["classes_ioga"])
+  · no hi ha dades (seguretat 0.996), i és cert: Quin és el telèfon de la Marta?
+  · no hi ha dades (seguretat 0.980), i és cert: Quant costa una classe solta de ioga?
+  · no hi ha dades (seguretat 0.976), i és cert: Quin temps farà dissabte?
+plan-qwen-3-Q8_0.gguf: encerts 36/40 (90.0%), tria les consultes 40/40, el router les ofereix 40/40, filtres sense resultat 1, errors 0; càrrega 407.5ms, mediana 14.46s (llegir 10.85s, dels quals abans de la pregunta 9.68s; escriure 3.36s), pitjor 44.46s, tokens 1059
+    consultes ofertes per pregunta: de 4 a 5, mitjana 4.9
+    memòria màxima 1188176 kB (anònima ara 226868 kB)

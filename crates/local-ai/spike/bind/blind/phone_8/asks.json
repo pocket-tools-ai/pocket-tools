@@ -1,0 +1,778 @@
+[
+ {
+  "id": 0,
+  "kind": "single",
+  "instruction": "Quantes criatures estan apuntades a alguna activitat de la tarda ara mateix?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total": {
+     "type": "integer",
+     "description": "Nombre de criatures apuntades"
+    }
+   },
+   "required": [
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 1,
+  "kind": "single",
+  "instruction": "Quin és el total de quotes de famílies cobrades des de principis d'any?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total_eur": {
+     "type": "number",
+     "description": "Import total en euros"
+    }
+   },
+   "required": [
+    "total_eur"
+   ]
+  }
+ },
+ {
+  "id": 2,
+  "kind": "single",
+  "instruction": "Quina és la propera festa o sortida que ve, i quin dia és?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "nom": {
+     "type": "string",
+     "description": "Nom de la festa o sortida"
+    },
+    "data": {
+     "type": "string",
+     "description": "Data en format YYYY-MM-DD"
+    }
+   },
+   "required": [
+    "nom",
+    "data"
+   ]
+  }
+ },
+ {
+  "id": 3,
+  "kind": "single",
+  "instruction": "Quantes coses de material encara no han arribat?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "pendents": {
+     "type": "integer",
+     "description": "Nombre de compres de material pendents d'arribar"
+    }
+   },
+   "required": [
+    "pendents"
+   ]
+  }
+ },
+ {
+  "id": 4,
+  "kind": "single",
+  "instruction": "Quantes tasques de voluntariat queden per fer d'aquí a final de mes?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "tasques": {
+     "type": "integer",
+     "description": "Nombre de tasques pendents fins a final de mes"
+    }
+   },
+   "required": [
+    "tasques"
+   ]
+  }
+ },
+ {
+  "id": 5,
+  "kind": "parts",
+  "instruction": "Dóna'm la quota més alta que ha pagat una família aquest curs, el nom del monitor d'una activitat de la tarda i el material més car que s'ha comprat aquest mes.",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "quota_maxima_eur": {
+     "type": "number",
+     "description": "Quota més alta en euros"
+    },
+    "monitor": {
+     "type": "string",
+     "description": "Nom del monitor"
+    },
+    "material_mes_car": {
+     "type": "string",
+     "description": "Descripció del material més car"
+    }
+   },
+   "required": [
+    "quota_maxima_eur",
+    "monitor",
+    "material_mes_car"
+   ]
+  }
+ },
+ {
+  "id": 6,
+  "kind": "parts",
+  "instruction": "Quina és la propera sortida, quantes famílies s'han apuntat com a voluntàries per aquell dia i quantes criatures hi ha apuntades a extraescolars?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "sortida": {
+     "type": "string",
+     "description": "Nom de la propera sortida"
+    },
+    "voluntaris": {
+     "type": "integer",
+     "description": "Nombre de voluntaris d'aquell dia"
+    },
+    "criatures": {
+     "type": "integer",
+     "description": "Nombre de criatures apuntades a extraescolars"
+    }
+   },
+   "required": [
+    "sortida",
+    "voluntaris",
+    "criatures"
+   ]
+  }
+ },
+ {
+  "id": 7,
+  "kind": "parts",
+  "instruction": "Digues-me l'última despesa de l'associació (en euros), l'últim material que ha arribat i el proper torn de voluntaris.",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "despesa_eur": {
+     "type": "number",
+     "description": "Import de l'última despesa en euros"
+    },
+    "material": {
+     "type": "string",
+     "description": "Últim material arribat"
+    },
+    "torn": {
+     "type": "string",
+     "description": "Data del proper torn en format YYYY-MM-DD"
+    }
+   },
+   "required": [
+    "despesa_eur",
+    "material",
+    "torn"
+   ]
+  }
+ },
+ {
+  "id": 8,
+  "kind": "parts",
+  "instruction": "Necessito el telèfon d'un proveïdor, la data de la darrera sessió d'extraescolars feta i el nom de la propera festa.",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon_proveidor": {
+     "type": "string",
+     "description": "Telèfon del proveïdor"
+    },
+    "darrera_sessio": {
+     "type": "string",
+     "description": "Data en format YYYY-MM-DD"
+    },
+    "propera_festa": {
+     "type": "string",
+     "description": "Nom de la propera festa"
+    }
+   },
+   "required": [
+    "telefon_proveidor",
+    "darrera_sessio",
+    "propera_festa"
+   ]
+  }
+ },
+ {
+  "id": 9,
+  "kind": "parts",
+  "instruction": "Quantes famílies han pagat la quota aquest mes, quantes compres de material s'han fet aquest mes i quantes sortides hi ha planificades?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "families_pagat": {
+     "type": "integer",
+     "description": "Nombre de famílies que han pagat"
+    },
+    "compres": {
+     "type": "integer",
+     "description": "Nombre de compres aquest mes"
+    },
+    "sortides": {
+     "type": "integer",
+     "description": "Nombre de sortides planificades"
+    }
+   },
+   "required": [
+    "families_pagat",
+    "compres",
+    "sortides"
+   ]
+  }
+ },
+ {
+  "id": 10,
+  "kind": "arithmetic",
+  "instruction": "Quina diferència hi ha entre el que s'ha cobrat en quotes aquest curs i el que s'ha gastat en material?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "diferencia_eur": {
+     "type": "number",
+     "description": "Quotes menys material, en euros"
+    }
+   },
+   "required": [
+    "diferencia_eur"
+   ]
+  }
+ },
+ {
+  "id": 11,
+  "kind": "arithmetic",
+  "instruction": "Quin percentatge de les despeses d'aquest any són compres de material?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "percentatge": {
+     "type": "number",
+     "description": "Percentatge entre 0 i 100"
+    }
+   },
+   "required": [
+    "percentatge"
+   ]
+  }
+ },
+ {
+  "id": 12,
+  "kind": "arithmetic",
+  "instruction": "Quants voluntaris hi ha de mitjana per cada sortida o festa feta des de principis d'any?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "mitjana": {
+     "type": "number",
+     "description": "Voluntaris per sortida, amb decimals"
+    }
+   },
+   "required": [
+    "mitjana"
+   ]
+  }
+ },
+ {
+  "id": 13,
+  "kind": "arithmetic",
+  "instruction": "Quant s'ha gastat de mitjana en material per cada criatura apuntada a extraescolars?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "eur_per_criatura": {
+     "type": "number",
+     "description": "Euros per criatura"
+    }
+   },
+   "required": [
+    "eur_per_criatura"
+   ]
+  }
+ },
+ {
+  "id": 14,
+  "kind": "arithmetic",
+  "instruction": "Quants euros de quotes falten per cobrar si cada criatura apuntada a extraescolars ha de pagar la quota més habitual?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "pendent_eur": {
+     "type": "number",
+     "description": "Euros que falten per cobrar"
+    }
+   },
+   "required": [
+    "pendent_eur"
+   ]
+  }
+ },
+ {
+  "id": 15,
+  "kind": "same_kind",
+  "instruction": "Quants diners s'han gastat aquest mes en total, comptant despeses de l'associació i compres de material?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total_eur": {
+     "type": "number",
+     "description": "Total en euros"
+    }
+   },
+   "required": [
+    "total_eur"
+   ]
+  }
+ },
+ {
+  "id": 16,
+  "kind": "same_kind",
+  "instruction": "Quantes persones diferents tinc a la llista, sumant famílies, monitors i proveïdors?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "persones": {
+     "type": "integer",
+     "description": "Nombre total de persones"
+    }
+   },
+   "required": [
+    "persones"
+   ]
+  }
+ },
+ {
+  "id": 17,
+  "kind": "same_kind",
+  "instruction": "Quantes coses hi ha planificades per fer a partir d'avui, entre festes, sortides i torns de voluntaris?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total": {
+     "type": "integer",
+     "description": "Nombre d'esdeveniments futurs"
+    }
+   },
+   "required": [
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 18,
+  "kind": "same_kind",
+  "instruction": "Quins dies d'aquest mes hi ha alguna activitat, sigui extraescolar, festa o sortida?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "dies": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Dates en format YYYY-MM-DD"
+    }
+   },
+   "required": [
+    "dies"
+   ]
+  }
+ },
+ {
+  "id": 19,
+  "kind": "same_kind",
+  "instruction": "Quant s'ha gastat des de principis d'any en menjar, tant en compres com en despeses de festes?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total_eur": {
+     "type": "number",
+     "description": "Total en euros"
+    }
+   },
+   "required": [
+    "total_eur"
+   ]
+  }
+ },
+ {
+  "id": 20,
+  "kind": "lookup",
+  "instruction": "El telèfon de la família que té el proper torn de voluntari",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon de contacte"
+    }
+   },
+   "required": [
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 21,
+  "kind": "lookup",
+  "instruction": "El correu del monitor de l'activitat que té més criatures apuntades",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "correu": {
+     "type": "string",
+     "description": "Correu electrònic del monitor"
+    }
+   },
+   "required": [
+    "correu"
+   ]
+  }
+ },
+ {
+  "id": 22,
+  "kind": "lookup",
+  "instruction": "L'adreça de l'espai on se celebra la propera festa",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "adreca": {
+     "type": "string",
+     "description": "Adreça de l'espai"
+    }
+   },
+   "required": [
+    "adreca"
+   ]
+  }
+ },
+ {
+  "id": 23,
+  "kind": "lookup",
+  "instruction": "El telèfon del proveïdor a qui es va comprar l'últim material",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon del proveïdor"
+    }
+   },
+   "required": [
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 24,
+  "kind": "lookup",
+  "instruction": "El nom de la família que va pagar l'última quota i el seu telèfon",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "familia": {
+     "type": "string",
+     "description": "Nom de la família"
+    },
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon"
+    }
+   },
+   "required": [
+    "familia",
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 25,
+  "kind": "chain",
+  "instruction": "El telèfon de la persona que ha fet més torns de voluntariat des de principis d'any",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon de contacte"
+    }
+   },
+   "required": [
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 26,
+  "kind": "chain",
+  "instruction": "El correu del proveïdor del material més car comprat aquest curs",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "correu": {
+     "type": "string",
+     "description": "Correu del proveïdor"
+    }
+   },
+   "required": [
+    "correu"
+   ]
+  }
+ },
+ {
+  "id": 27,
+  "kind": "chain",
+  "instruction": "L'adreça de l'espai de la sortida on hi ha més voluntaris apuntats",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "adreca": {
+     "type": "string",
+     "description": "Adreça de l'espai"
+    }
+   },
+   "required": [
+    "adreca"
+   ]
+  }
+ },
+ {
+  "id": 28,
+  "kind": "chain",
+  "instruction": "El nom del monitor de l'activitat amb més sessions fetes aquest trimestre i el seu telèfon",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "monitor": {
+     "type": "string",
+     "description": "Nom del monitor"
+    },
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon"
+    }
+   },
+   "required": [
+    "monitor",
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 29,
+  "kind": "chain",
+  "instruction": "Quant ha pagat en quotes la família que té més criatures apuntades a extraescolars?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total_eur": {
+     "type": "number",
+     "description": "Total pagat en euros"
+    }
+   },
+   "required": [
+    "total_eur"
+   ]
+  }
+ },
+ {
+  "id": 30,
+  "kind": "group",
+  "instruction": "Quina activitat de la tarda té més criatures apuntades i quantes són?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "activitat": {
+     "type": "string",
+     "description": "Nom de l'activitat"
+    },
+    "criatures": {
+     "type": "integer",
+     "description": "Nombre de criatures"
+    }
+   },
+   "required": [
+    "activitat",
+    "criatures"
+   ]
+  }
+ },
+ {
+  "id": 31,
+  "kind": "group",
+  "instruction": "Quina família ha fet menys torns de voluntariat aquest curs?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "familia": {
+     "type": "string",
+     "description": "Nom de la família"
+    },
+    "torns": {
+     "type": "integer",
+     "description": "Nombre de torns"
+    }
+   },
+   "required": [
+    "familia",
+    "torns"
+   ]
+  }
+ },
+ {
+  "id": 32,
+  "kind": "group",
+  "instruction": "Quina categoria de despesa ha pesat més des de principis d'any, comptant despeses i compres, i quant?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "categoria": {
+     "type": "string",
+     "description": "Categoria"
+    },
+    "total_eur": {
+     "type": "number",
+     "description": "Total en euros"
+    }
+   },
+   "required": [
+    "categoria",
+    "total_eur"
+   ]
+  }
+ },
+ {
+  "id": 33,
+  "kind": "group",
+  "instruction": "En quin mes d'aquest any s'ha gastat més en material?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "mes": {
+     "type": "string",
+     "description": "Mes en format YYYY-MM"
+    },
+    "total_eur": {
+     "type": "number",
+     "description": "Total en euros"
+    }
+   },
+   "required": [
+    "mes",
+    "total_eur"
+   ]
+  }
+ },
+ {
+  "id": 34,
+  "kind": "group",
+  "instruction": "Quin proveïdor ha cobrat menys en total aquest curs?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "proveidor": {
+     "type": "string",
+     "description": "Nom del proveïdor"
+    },
+    "total_eur": {
+     "type": "number",
+     "description": "Total en euros"
+    }
+   },
+   "required": [
+    "proveidor",
+    "total_eur"
+   ]
+  }
+ },
+ {
+  "id": 35,
+  "kind": "none",
+  "instruction": "Quin és el pressupost que la junta ha aprovat per al curs que ve?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "pressupost_eur": {
+     "type": "number",
+     "description": "Pressupost en euros"
+    }
+   },
+   "required": [
+    "pressupost_eur"
+   ]
+  }
+ },
+ {
+  "id": 36,
+  "kind": "none",
+  "instruction": "Quina nota mitjana han tret les criatures d'extraescolars aquest trimestre?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "nota": {
+     "type": "number",
+     "description": "Nota mitjana"
+    }
+   },
+   "required": [
+    "nota"
+   ]
+  }
+ },
+ {
+  "id": 37,
+  "kind": "none",
+  "instruction": "Quin temps farà el dia de la propera sortida?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "previsio": {
+     "type": "string",
+     "description": "Previsió del temps"
+    }
+   },
+   "required": [
+    "previsio"
+   ]
+  }
+ },
+ {
+  "id": 38,
+  "kind": "none",
+  "instruction": "Quants alumnes té l'escola en total?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "alumnes": {
+     "type": "integer",
+     "description": "Nombre d'alumnes"
+    }
+   },
+   "required": [
+    "alumnes"
+   ]
+  }
+ },
+ {
+  "id": 39,
+  "kind": "none",
+  "instruction": "Quina és la dieta o les al·lèrgies de cada criatura que va a la propera festa?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "al_lergies": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Llista d'al·lèrgies"
+    }
+   },
+   "required": [
+    "al_lergies"
+   ]
+  }
+ }
+]

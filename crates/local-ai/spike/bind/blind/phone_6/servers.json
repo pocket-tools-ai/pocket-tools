@@ -1,0 +1,577 @@
+{
+ "Calendari d'assajos": {
+  "tools": [
+   {
+    "name": "assajos",
+    "title": "Assaig",
+    "description": "Retorna els assajos de l'obra: dia, hora d'inici i de fi, sala, escena que es treballa, qui està convocat i notes.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Assaig",
+        "description": "Un assaig de l'obra en un dia i una sala concrets. Indica l'escena que es treballa i qui hi està convocat.",
+        "type": "object",
+        "properties": {
+         "dia": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què es fa l'assaig"
+         },
+         "hora_inici": {
+          "type": "string",
+          "format": "time",
+          "description": "hora d'inici de l'assaig"
+         },
+         "hora_fi": {
+          "type": "string",
+          "format": "time",
+          "description": "hora de finalització de l'assaig"
+         },
+         "sala": {
+          "type": "string",
+          "description": "local o sala on es fa l'assaig"
+         },
+         "escena": {
+          "type": "string",
+          "description": "escena o part de l'obra que es treballa"
+         },
+         "convocats": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "description": "nom d'una persona convocada, o una indicació com ara tothom"
+          },
+          "description": "persones convocades a l'assaig"
+         },
+         "notes": {
+          "type": "string",
+          "description": "indicacions lliures per a l'assaig; pot ser buit"
+         }
+        },
+        "required": [
+         "dia",
+         "hora_inici",
+         "hora_fi",
+         "sala",
+         "escena",
+         "convocats",
+         "notes"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Repartiment": {
+  "tools": [
+   {
+    "name": "repartiment",
+    "title": "Paper del repartiment",
+    "description": "Retorna els papers de l'obra amb qui els interpreta, en quins actes surt, si el repartiment és ferm i si ja sap el text.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Paper del repartiment",
+        "description": "Un paper de l'obra amb la persona que l'interpreta. Indica en quins actes surt i si ja sap el text.",
+        "type": "object",
+        "properties": {
+         "paper": {
+          "type": "string",
+          "description": "personatge de l'obra"
+         },
+         "interpret": {
+          "type": "string",
+          "description": "nom de la persona que interpreta el paper"
+         },
+         "actes": {
+          "type": "string",
+          "description": "actes en què surt el personatge, separats per guions"
+         },
+         "estat": {
+          "type": "string",
+          "description": "situació del repartiment d'aquest paper, per exemple si és ferm"
+         },
+         "sap_text": {
+          "type": "boolean",
+          "description": "true si l'intèrpret ja sap el text del paper"
+         }
+        },
+        "required": [
+         "paper",
+         "interpret",
+         "actes",
+         "estat",
+         "sap_text"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Vestuari i attrezzo": {
+  "tools": [
+   {
+    "name": "peces_vestuari",
+    "title": "Peça de vestuari",
+    "description": "Retorna les peces de vestuari: peça, per a quin personatge, qui la porta, talla, estat, si és neta i de què és feta.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Peça de vestuari",
+        "description": "Una peça de vestuari de l'obra, assignada a un personatge i a la persona que la porta.",
+        "type": "object",
+        "properties": {
+         "peça": {
+          "type": "string",
+          "description": "descripció de la peça de roba"
+         },
+         "per_a": {
+          "type": "string",
+          "description": "personatge per al qual és la peça"
+         },
+         "qui_la_porta": {
+          "type": "string",
+          "description": "persona que porta la peça"
+         },
+         "talla": {
+          "type": "string",
+          "description": "talla de la peça, numèrica o amb lletres"
+         },
+         "estat": {
+          "type": "string",
+          "description": "situació de la peça, per exemple si està a punt o cal arreglar-la"
+         },
+         "neta": {
+          "type": "boolean",
+          "description": "true si la peça està neta"
+         },
+         "materials": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "description": "material del teixit"
+          },
+          "description": "materials de què és feta la peça"
+         }
+        },
+        "required": [
+         "peça",
+         "per_a",
+         "qui_la_porta",
+         "talla",
+         "estat",
+         "neta",
+         "materials"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   },
+   {
+    "name": "compres_attrezzo",
+    "title": "Compra d'attrezzo",
+    "description": "Retorna les compres d'attrezzo: article, unitats, preu per unitat, botiga, qui ho ha comprat, quan i en quines escenes es fa servir.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Compra d'attrezzo",
+        "description": "Una compra d'un article d'attrezzo per a l'obra, feta per una persona en una botiga.",
+        "type": "object",
+        "properties": {
+         "article": {
+          "type": "string",
+          "description": "article d'attrezzo comprat"
+         },
+         "unitats": {
+          "type": "number",
+          "description": "nombre d'unitats comprades"
+         },
+         "preu_unitat": {
+          "type": "number",
+          "description": "preu per unitat, en euros"
+         },
+         "botiga": {
+          "type": "string",
+          "description": "botiga o lloc on s'ha comprat"
+         },
+         "comprat_per": {
+          "type": "string",
+          "description": "persona que ha fet la compra"
+         },
+         "quan": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què s'ha fet la compra"
+         },
+         "escenes": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "description": "acte o escena de l'obra"
+          },
+          "description": "escenes en què es fa servir l'article"
+         }
+        },
+        "required": [
+         "article",
+         "unitats",
+         "preu_unitat",
+         "botiga",
+         "comprat_per",
+         "quan",
+         "escenes"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Funcions i entrades": {
+  "tools": [
+   {
+    "name": "funcions",
+    "title": "Funció",
+    "description": "Retorna les funcions programades i fetes: quan, hora, lloc, població, aforament, situació i obra.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Funció",
+        "description": "Una funció de l'obra, ja feta o programada, en un lloc i un dia concrets.",
+        "type": "object",
+        "properties": {
+         "quan": {
+          "type": "string",
+          "format": "date",
+          "description": "dia de la funció"
+         },
+         "hora": {
+          "type": "string",
+          "format": "time",
+          "description": "hora d'inici de la funció"
+         },
+         "lloc": {
+          "type": "string",
+          "description": "nom del local on es fa la funció"
+         },
+         "població": {
+          "type": "string",
+          "description": "població on es troba el local"
+         },
+         "aforament": {
+          "type": "number",
+          "description": "nombre màxim d'espectadors que caben al local"
+         },
+         "situació": {
+          "type": "string",
+          "description": "si la funció ja s'ha fet o encara està programada"
+         },
+         "obra": {
+          "type": "string",
+          "description": "títol de l'obra que es representa"
+         }
+        },
+        "required": [
+         "quan",
+         "hora",
+         "lloc",
+         "població",
+         "aforament",
+         "situació",
+         "obra"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   },
+   {
+    "name": "venda_entrades",
+    "title": "Venda d'entrades",
+    "description": "Retorna les vendes d'entrades: dia de la venda, funció, comprador, nombre d'entrades, preu per entrada, canal i qui les ha venut.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Venda d'entrades",
+        "description": "Una venda d'entrades a un comprador per a una funció concreta.",
+        "type": "object",
+        "properties": {
+         "dia_venda": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què s'ha fet la venda"
+         },
+         "funcio": {
+          "type": "string",
+          "format": "date",
+          "description": "dia de la funció per a la qual són les entrades"
+         },
+         "comprador": {
+          "type": "string",
+          "description": "persona o entitat que ha comprat les entrades"
+         },
+         "entrades": {
+          "type": "number",
+          "description": "nombre d'entrades venudes en aquesta venda"
+         },
+         "preu_entrada": {
+          "type": "number",
+          "description": "preu per entrada, en euros"
+         },
+         "canal": {
+          "type": "string",
+          "description": "via per la qual s'ha fet la venda"
+         },
+         "venedor": {
+          "type": "string",
+          "description": "persona del grup que ha venut les entrades"
+         }
+        },
+        "required": [
+         "dia_venda",
+         "funcio",
+         "comprador",
+         "entrades",
+         "preu_entrada",
+         "canal",
+         "venedor"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Caixa de la producció": {
+  "tools": [
+   {
+    "name": "despeses",
+    "title": "Despesa",
+    "description": "Retorna les despeses de la producció: concepte, import en euros, qui ha pagat, data, categoria i si hi ha rebut.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Despesa",
+        "description": "Una despesa de la producció pagada per una persona del grup.",
+        "type": "object",
+        "properties": {
+         "concepte": {
+          "type": "string",
+          "description": "descripció de què s'ha pagat"
+         },
+         "import": {
+          "type": "number",
+          "description": "import total pagat, en euros"
+         },
+         "pagat_per": {
+          "type": "string",
+          "description": "persona que ha pagat la despesa"
+         },
+         "data": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què s'ha fet la despesa"
+         },
+         "categoria": {
+          "type": "string",
+          "description": "categoria a la qual pertany la despesa"
+         },
+         "té_rebut": {
+          "type": "boolean",
+          "description": "true si es té el rebut o justificant de la despesa"
+         }
+        },
+        "required": [
+         "concepte",
+         "import",
+         "pagat_per",
+         "data",
+         "categoria",
+         "té_rebut"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Llibreta de membres": {
+  "tools": [
+   {
+    "name": "contactes",
+    "title": "Membre o col·laborador",
+    "description": "Retorna els membres i col·laboradors del grup: nom, cognoms, mòbil, aniversari, adreça, relació amb el grup i correu.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Membre o col·laborador",
+        "description": "Un membre o col·laborador del grup de teatre, amb les seves dades de contacte.",
+        "type": "object",
+        "properties": {
+         "nom": {
+          "type": "string",
+          "description": "nom de pila de la persona"
+         },
+         "cognoms": {
+          "type": "string",
+          "description": "cognoms de la persona"
+         },
+         "mòbil": {
+          "type": "string",
+          "description": "número de telèfon mòbil"
+         },
+         "aniversari": {
+          "type": "string",
+          "format": "date",
+          "description": "data de naixement de la persona"
+         },
+         "adreça": {
+          "type": "string",
+          "description": "adreça postal de la persona"
+         },
+         "relació": {
+          "type": "string",
+          "description": "càrrec o relació de la persona amb el grup"
+         },
+         "correu": {
+          "type": "string",
+          "description": "adreça de correu electrònic"
+         }
+        },
+        "required": [
+         "nom",
+         "cognoms",
+         "mòbil",
+         "aniversari",
+         "adreça",
+         "relació",
+         "correu"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ }
+}

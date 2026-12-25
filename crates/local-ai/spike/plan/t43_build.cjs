@@ -1,0 +1,427 @@
+const fs = require('fs');
+const { execFileSync } = require('child_process');
+const OUT = '/home/guillem/projects/einesdebutxaca/crates/local-ai/spike/plan/t43.json';
+const TYPES = { s: { type: 'string' }, n: { type: 'number' }, i: { type: 'integer' }, b: { type: 'boolean' }, a: { type: 'array', items: { type: 'string' } }, d: { type: 'string', description: 'AAAA-MM-DD' } };
+const schema = (p) => {
+  const props = {}; const req = [];
+  for (const x of p.split(',')) { const [k, t] = x.trim().split(':'); props[k] = TYPES[t]; req.push(k); }
+  return { type: 'object', properties: props, required: req };
+};
+const W = '.data >= "2026-11-23" and .data <= "2026-11-29"';
+const NW = '.data >= "2026-11-30" and .data <= "2026-12-06"';
+const LW = '.data >= "2026-11-16" and .data <= "2026-11-22"';
+const L7 = '.data >= "2026-11-21" and .data <= "2026-11-27"';
+const MONTH = '.data >= "2026-11-01" and .data <= "2026-11-30"';
+const tools = [];
+const examples = [];
+function tool(name, qA, qB, rA, rB, list) {
+  tools.push({ name, queries: [{ name: qA[0], description: qA[1], records: rA }, { name: qB[0], description: qB[1], records: rB }] });
+  const sub = (f) => f.replace(/@A/g, '.' + qA[0]).replace(/@B/g, '.' + qB[0]);
+  for (const [question, props, qs, filter] of list) {
+    const queries = filter === null ? [] : qs === 'A' ? [qA[0]] : qs === 'B' ? [qB[0]] : [qA[0], qB[0]];
+    examples.push({ question, schema: schema(props), queries, filter: filter === null ? null : sub(filter) });
+  }
+}
+
+// ---------- 1. Baby log
+const bib = '(.que | ascii_downcase) == "biberó"';
+tool('Registre del nadó',
+  ['menjars_previstos', 'Torna els menjars que encara s\'han de donar al nadó, amb la data, l\'hora, què és i qui el prepara.'],
+  ['menjars_donats', 'Torna els menjars que ja s\'han donat al nadó, amb la data, l\'hora, què era, els mil·lilitres que va prendre i qui els hi va donar.'],
+  [
+    { data: '2026-11-27', hora: '18:30', que: 'paparra de cereals', qui_ho_prepara: 'Núria' },
+    { data: '2026-11-27', hora: '21:00', que: 'biberó', qui_ho_prepara: 'Àngel' },
+    { data: '2026-11-28', hora: '08:00', que: 'biberó', qui_ho_prepara: 'Núria' },
+    { data: '2026-11-28', hora: '12:30', que: 'puré de verdures', qui_ho_prepara: 'Àngel' },
+    { data: '2026-11-29', hora: '12:30', que: 'puré de pollastre', qui_ho_prepara: 'Núria' },
+    { data: '2026-11-30', hora: '09:30', que: 'fruita', qui_ho_prepara: 'Èlia' },
+    { data: '2026-12-01', hora: '12:30', que: 'puré de verdures', qui_ho_prepara: 'Èlia' },
+    { data: '2026-12-03', hora: '08:00', que: 'biberó', qui_ho_prepara: 'Àngel' },
+    { data: '2026-12-04', hora: '18:30', que: 'paparra de cereals', qui_ho_prepara: 'Núria' },
+  ],
+  [
+    { data: '2026-10-30', hora: '08:00', que: 'biberó', ml: 170, qui_l_ha_donat: 'Àngel' },
+    { data: '2026-11-18', hora: '08:00', que: 'biberó', ml: 180, qui_l_ha_donat: 'Núria' },
+    { data: '2026-11-20', hora: '12:30', que: 'puré de verdures', ml: 150, qui_l_ha_donat: 'Àngel' },
+    { data: '2026-11-21', hora: '08:00', que: 'biberó', ml: 210, qui_l_ha_donat: 'Èlia' },
+    { data: '2026-11-21', hora: '18:30', que: 'paparra de cereals', ml: 120, qui_l_ha_donat: 'Núria' },
+    { data: '2026-11-23', hora: '08:15', que: 'biberó', ml: 200, qui_l_ha_donat: 'Àngel' },
+    { data: '2026-11-25', hora: '12:30', que: 'puré de pollastre', ml: 160, qui_l_ha_donat: 'Èlia' },
+    { data: '2026-11-25', hora: '21:00', que: 'biberó', ml: 190, qui_l_ha_donat: 'Núria' },
+    { data: '2026-11-26', hora: '08:00', que: 'biberó', ml: 220, qui_l_ha_donat: 'Àngel' },
+    { data: '2026-11-26', hora: '12:30', que: 'fruita', ml: 90, qui_l_ha_donat: 'Èlia' },
+    { data: '2026-11-27', hora: '08:00', que: 'biberó', ml: 200, qui_l_ha_donat: 'Núria' },
+  ],
+  [
+    ['Qui ha donat el biberó d\'aquest matí?', 'qui:s', 'B', `first(@B[] | select(.data == "2026-11-27" and .hora < "12:00" and ${bib})) | {qui: .qui_l_ha_donat}`],
+    ['A quina hora toca el biberó de demà?', 'hora:s', 'A', `first(@A[] | select(.data == "2026-11-28" and ${bib})) | {hora: .hora}`],
+    ['Què li toca menjar demà al migdia?', 'menjar:s', 'A', 'first(@A[] | select(.data == "2026-11-28" and .hora == "12:30")) | {menjar: .que}'],
+    ['Quants ml va fer el biberó de dilluns passat?', 'ml:n', 'B', `first(@B[] | select(.data == "2026-11-23" and ${bib})) | {ml: .ml}`],
+    ['Qui es fa càrrec de la fruita del dia 30?', 'qui:s', 'A', 'first(@A[] | select(.data == "2026-11-30" and (.que | ascii_downcase | contains("fruita")))) | {qui: .qui_ho_prepara}'],
+    ['Què va menjar abans-d\'ahir a la nit?', 'menjar:s', 'B', 'first(@B[] | select(.data == "2026-11-25" and .hora >= "20:00")) | {menjar: .que}'],
+    ['S\'ha donat fruita aquesta setmana?', 's_ha_donat:b', 'B', `{s_ha_donat: (([@B[] | select(${W} and (.que | ascii_downcase | contains("fruita")))] | length) > 0)}`],
+    ['Quants ml va prendre dissabte passat al matí?', 'ml:n', 'B', 'first(@B[] | select(.data == "2026-11-21" and .hora < "12:00")) | {ml: .ml}'],
+    ['Quantes preses queden previstes?', 'total:i', 'A', '{total: (@A | length)}'],
+    ['Quantes vegades ha menjat des de dilluns?', 'total:i', 'B', '{total: ([@B[] | select(.data >= "2026-11-23" and .data <= "2026-11-27")] | length)}'],
+    ['Quants biberons hem de preparar encara?', 'total:i', 'A', `{total: ([@A[] | select(${bib})] | length)}`],
+    ['Quantes vegades s\'ha donat de menjar en total?', 'total:i', 'B', '{total: (@B | length)}'],
+    ['Quants ml ha menjat aquesta setmana?', 'ml:n', 'B', `{ml: (([@B[] | select(${W}) | .ml] | add) // 0)}`],
+    ['Quants ml va menjar ahir en total?', 'ml:n', 'B', '{ml: (([@B[] | select(.data == "2026-11-26") | .ml] | add) // 0)}'],
+    ['Quants ml pren de mitjana en un biberó?', 'ml:n', 'B', `{ml: ([@B[] | select(${bib}) | .ml] | add / length)}`],
+    ['Quant va menjar en total del 18 al 21?', 'ml:n', 'B', '{ml: (([@B[] | select(.data >= "2026-11-18" and .data <= "2026-11-21") | .ml] | add) // 0)}'],
+    ['Què toca menjar la setmana que ve?', 'menjars:a', 'A', `{menjars: [@A[] | select(${NW}) | .que]}`],
+    ['Quins dies menjarà puré de verdures?', 'dies:a', 'A', '{dies: [@A[] | select(.que | ascii_downcase | contains("puré de verdures")) | .data]}'],
+    ['Qui li ha donat el biberó aquesta setmana?', 'noms:a', 'B', `{noms: ([@B[] | select(${W} and ${bib}) | .qui_l_ha_donat] | unique)}`],
+    ['Quines hores té previstes demà?', 'hores:a', 'A', '{hores: [@A[] | select(.data == "2026-11-28") | .hora]}'],
+    ['Quin ha estat el biberó més gran?', 'ml:n, data:d', 'B', `[@B[] | select(${bib})] | max_by(.ml) | {ml: .ml, data: .data}`],
+    ['Quina és la propera paparra de cereals?', 'data:d, hora:s', 'A', '[@A[] | select(.data >= "2026-11-27" and (.que | ascii_downcase | contains("paparra")))] | min_by(.data) | {data: .data, hora: .hora}'],
+    ['Quan va ser l\'última vegada que va menjar fruita?', 'data:d', 'B', '[@B[] | select(.data <= "2026-11-27" and (.que | ascii_downcase | contains("fruita")))] | max_by(.data) | {data: .data}'],
+    ['Què té previst per avui?', 'menjars:a', 'A', '{menjars: [@A[] | select(.data == "2026-11-27") | .que]}'],
+    ['Què va prendre abans-d\'ahir?', 'menjars:a', 'B', '{menjars: [@B[] | select(.data == "2026-11-25") | .que]}'],
+    ['Quant va menjar dissabte passat en total?', 'ml:n', 'B', '{ml: (([@B[] | select(.data == "2026-11-21") | .ml] | add) // 0)}'],
+    ['Quantes preses hi ha previstes d\'aquí a tres dies?', 'total:i', 'A', '{total: ([@A[] | select(.data == "2026-11-30")] | length)}'],
+    ['Quants biberons ha pres aquesta setmana i quants ml en total?', 'biberons:i, ml:n', 'B', `{biberons: ([@B[] | select(${W} and ${bib})] | length), ml: (([@B[] | select(${W} and ${bib}) | .ml] | add) // 0)}`],
+    ['Quan va ser el primer biberó del mes i qui el va donar?', 'data:d, qui:s', 'B', `[@B[] | select(${MONTH} and ${bib})] | min_by(.data) | {data: .data, qui: .qui_l_ha_donat}`],
+    ['Quantes preses queden per fer i quantes n\'hem fet aquesta setmana?', 'pendents:i, fetes:i', 'AB', `{pendents: (@A | length), fetes: ([@B[] | select(${W})] | length)}`],
+    ['Què toca menjar divendres que ve?', 'menjar:s', 'A', 'first(@A[] | select(.data == "2026-12-04")) | {menjar: .que}'],
+    ['Quantes preses ha donat l\'Èlia?', 'total:i', 'B', '{total: ([@B[] | select((.qui_l_ha_donat | ascii_downcase) == "èlia")] | length)}'],
+    ['Quants bolquers ha embrutit ahir?', 'total:i', '', null],
+    ['Quant pesa ara el nadó?', 'kg:n', '', null],
+  ]);
+
+// ---------- 2. Kids activities
+tool('Activitats dels nens',
+  ['activitats_apuntades', 'Torna les activitats a què els nens estan apuntats i encara no han fet, amb el nen, l\'activitat, la data, el preu en euros i el lloc.'],
+  ['activitats_fetes', 'Torna les activitats a què els nens ja han assistit, amb el nen, l\'activitat, la data, el lloc i com ha anat.'],
+  [
+    { nen: 'Òscar', activitat: 'natació', data: '2026-11-28', euros: 12, lloc: 'Piscina Municipal' },
+    { nen: 'Úrsula', activitat: 'teatre', data: '2026-11-28', euros: 8, lloc: 'Casal de Cultura' },
+    { nen: 'Laia', activitat: 'escacs', data: '2026-11-30', euros: 5, lloc: 'Biblioteca' },
+    { nen: 'Òscar', activitat: 'escacs', data: '2026-12-01', euros: 5, lloc: 'Biblioteca' },
+    { nen: 'Úrsula', activitat: 'natació', data: '2026-12-02', euros: 12, lloc: 'Piscina Municipal' },
+    { nen: 'Laia', activitat: 'ceràmica', data: '2026-12-04', euros: 15, lloc: 'Taller de la Roca' },
+    { nen: 'Òscar', activitat: 'teatre', data: '2026-12-05', euros: 8, lloc: 'Casal de Cultura' },
+    { nen: 'Laia', activitat: 'natació', data: '2026-12-09', euros: 12, lloc: 'Piscina Municipal' },
+    { nen: 'Úrsula', activitat: 'ceràmica', data: '2026-12-12', euros: 15, lloc: 'Taller de la Roca' },
+  ],
+  [
+    { nen: 'Òscar', activitat: 'natació', data: '2026-10-31', lloc: 'Piscina Municipal', com_ha_anat: 'molt bé' },
+    { nen: 'Úrsula', activitat: 'teatre', data: '2026-11-07', lloc: 'Casal de Cultura', com_ha_anat: 'bé' },
+    { nen: 'Laia', activitat: 'escacs', data: '2026-11-09', lloc: 'Biblioteca', com_ha_anat: 'regular' },
+    { nen: 'Òscar', activitat: 'escacs', data: '2026-11-16', lloc: 'Biblioteca', com_ha_anat: 'molt bé' },
+    { nen: 'Laia', activitat: 'ceràmica', data: '2026-11-18', lloc: 'Taller de la Roca', com_ha_anat: 'bé' },
+    { nen: 'Úrsula', activitat: 'natació', data: '2026-11-19', lloc: 'Piscina Municipal', com_ha_anat: 'regular' },
+    { nen: 'Òscar', activitat: 'natació', data: '2026-11-21', lloc: 'Piscina Municipal', com_ha_anat: 'bé' },
+    { nen: 'Úrsula', activitat: 'teatre', data: '2026-11-21', lloc: 'Casal de Cultura', com_ha_anat: 'molt bé' },
+    { nen: 'Laia', activitat: 'escacs', data: '2026-11-23', lloc: 'Biblioteca', com_ha_anat: 'bé' },
+    { nen: 'Òscar', activitat: 'escacs', data: '2026-11-25', lloc: 'Biblioteca', com_ha_anat: 'molt bé' },
+    { nen: 'Laia', activitat: 'ceràmica', data: '2026-11-26', lloc: 'Taller de la Roca', com_ha_anat: 'molt bé' },
+  ],
+  [
+    ['Quant val el teatre de l\'Úrsula?', 'euros:n', 'A', 'first(@A[] | select((.nen | ascii_downcase) == "úrsula" and .activitat == "teatre")) | {euros: .euros}'],
+    ['On fa ceràmica la Laia?', 'lloc:s', 'A', 'first(@A[] | select((.nen | ascii_downcase) == "laia" and .activitat == "ceràmica")) | {lloc: .lloc}'],
+    ['Quan toca natació a l\'Òscar?', 'data:d', 'A', 'first(@A[] | select((.nen | ascii_downcase) == "òscar" and .activitat == "natació")) | {data: .data}'],
+    ['Com li va anar a la Laia dilluns passat?', 'resultat:s', 'B', 'first(@B[] | select((.nen | ascii_downcase) == "laia" and .data == "2026-11-23")) | {resultat: .com_ha_anat}'],
+    ['A quin lloc va anar l\'Òscar dissabte passat?', 'lloc:s', 'B', 'first(@B[] | select((.nen | ascii_downcase) == "òscar" and .data == "2026-11-21")) | {lloc: .lloc}'],
+    ['Va anar molt bé l\'escacs de l\'Òscar d\'abans-d\'ahir?', 'molt_be:b', 'B', 'first(@B[] | select((.nen | ascii_downcase) == "òscar" and .data == "2026-11-25" and .activitat == "escacs")) | {molt_be: (.com_ha_anat == "molt bé")}'],
+    ['Encara està apuntada la Laia a escacs?', 'apuntada:b', 'A', '{apuntada: (([@A[] | select((.nen | ascii_downcase) == "laia" and .activitat == "escacs")] | length) > 0)}'],
+    ['Quin dia és el teatre de l\'Òscar?', 'data:d', 'A', 'first(@A[] | select((.nen | ascii_downcase) == "òscar" and .activitat == "teatre")) | {data: .data}'],
+    ['Què hi ha d\'aquí a tres dies?', 'activitat:s', 'A', 'first(@A[] | select(.data == "2026-11-30")) | {activitat: .activitat}'],
+    ['Què hi ha apuntat en total?', 'total:i', 'A', '{total: (@A | length)}'],
+    ['Quantes n\'ha fet l\'Úrsula?', 'total:i', 'B', '{total: ([@B[] | select((.nen | ascii_downcase) == "úrsula")] | length)}'],
+    ['Quantes classes de natació queden?', 'total:i', 'A', '{total: ([@A[] | select(.activitat == "natació")] | length)}'],
+    ['Quantes sessions s\'han fet en total?', 'total:i', 'B', '{total: (@B | length)}'],
+    ['Quant ens costarà tot el que hi ha apuntat?', 'euros:n', 'A', '{euros: ((@A | map(.euros) | add) // 0)}'],
+    ['Quant pagarem per l\'Òscar?', 'euros:n', 'A', '{euros: (([@A[] | select((.nen | ascii_downcase) == "òscar") | .euros] | add) // 0)}'],
+    ['Quin és el preu mitjà de les activitats de la Laia?', 'euros:n', 'A', '{euros: ([@A[] | select((.nen | ascii_downcase) == "laia") | .euros] | add / length)}'],
+    ['Quant val tot el que fan la setmana que ve?', 'euros:n', 'A', `{euros: (([@A[] | select(${NW}) | .euros] | add) // 0)}`],
+    ['A què està apuntada l\'Úrsula?', 'activitats:a', 'A', '{activitats: [@A[] | select((.nen | ascii_downcase) == "úrsula") | .activitat]}'],
+    ['Quins dies hi ha natació?', 'dies:a', 'A', '{dies: [@A[] | select(.activitat == "natació") | .data]}'],
+    ['Qui ha anat a escacs aquest mes?', 'noms:a', 'B', `{noms: ([@B[] | select(${MONTH} and .activitat == "escacs") | .nen] | unique)}`],
+    ['Quines activitats han anat regular?', 'activitats:a', 'B', '{activitats: [@B[] | select(.com_ha_anat == "regular") | .activitat]}'],
+    ['Quina és l\'activitat més cara de l\'Òscar?', 'activitat:s, euros:n', 'A', '[@A[] | select((.nen | ascii_downcase) == "òscar")] | max_by(.euros) | {activitat: .activitat, euros: .euros}'],
+    ['Quan té la propera activitat l\'Úrsula?', 'data:d, activitat:s', 'A', '[@A[] | select((.nen | ascii_downcase) == "úrsula" and .data >= "2026-11-27")] | min_by(.data) | {data: .data, activitat: .activitat}'],
+    ['Quina va ser l\'última activitat de la Laia?', 'activitat:s, data:d', 'B', '[@B[] | select((.nen | ascii_downcase) == "laia" and .data <= "2026-11-27")] | max_by(.data) | {activitat: .activitat, data: .data}'],
+    ['Quan va anar l\'Òscar a natació per última vegada?', 'data:d', 'B', '[@B[] | select((.nen | ascii_downcase) == "òscar" and .activitat == "natació" and .data <= "2026-11-27")] | max_by(.data) | {data: .data}'],
+    ['Què hi ha demà?', 'activitats:a', 'A', '{activitats: [@A[] | select(.data == "2026-11-28") | .activitat]}'],
+    ['Qui té activitat divendres que ve?', 'noms:a', 'A', '{noms: [@A[] | select(.data == "2026-12-04") | .nen]}'],
+    ['Què van fer ahir?', 'activitats:a', 'B', '{activitats: [@B[] | select(.data == "2026-11-26") | .activitat]}'],
+    ['Quantes activitats hi ha aquesta setmana?', 'total:i', 'A', `{total: ([@A[] | select(${W})] | length)}`],
+    ['Quantes n\'hi va haver la setmana passada?', 'total:i', 'B', `{total: ([@B[] | select(${LW})] | length)}`],
+    ['Quant val el teatre de l\'Òscar i quan és?', 'euros:n, data:d', 'A', 'first(@A[] | select((.nen | ascii_downcase) == "òscar" and .activitat == "teatre")) | {euros: .euros, data: .data}'],
+    ['Quantes n\'ha fet l\'Òscar aquest mes i quantes en té d\'apuntades?', 'fetes:i, apuntades:i', 'AB', `{fetes: ([@B[] | select((.nen | ascii_downcase) == "òscar" and ${MONTH})] | length), apuntades: ([@A[] | select((.nen | ascii_downcase) == "òscar")] | length)}`],
+    ['Quin professor porta el teatre?', 'nom:s', '', null],
+    ['Quant s\'ha pagat de matrícula?', 'euros:n', '', null],
+  ]);
+
+// ---------- 3. Pocket money
+tool('Paga dels nens',
+  ['pagues_donades', 'Torna els diners que s\'han donat als nens, amb el nen, els euros, la data i el motiu.'],
+  ['pagues_gastades', 'Torna els diners que els nens s\'han gastat, amb el nen, els euros, la data i en què.'],
+  [
+    { nen: 'Íngrid', euros: 5, data: '2026-10-30', motiu: 'paga setmanal' },
+    { nen: 'Òscar', euros: 3, data: '2026-10-30', motiu: 'paga setmanal' },
+    { nen: 'Íngrid', euros: 5, data: '2026-11-06', motiu: 'paga setmanal' },
+    { nen: 'Òscar', euros: 3, data: '2026-11-06', motiu: 'paga setmanal' },
+    { nen: 'Íngrid', euros: 10, data: '2026-11-12', motiu: 'aniversari' },
+    { nen: 'Íngrid', euros: 5, data: '2026-11-13', motiu: 'paga setmanal' },
+    { nen: 'Òscar', euros: 3, data: '2026-11-13', motiu: 'paga setmanal' },
+    { nen: 'Òscar', euros: 4, data: '2026-11-17', motiu: 'ajuda a casa' },
+    { nen: 'Íngrid', euros: 5, data: '2026-11-20', motiu: 'paga setmanal' },
+    { nen: 'Òscar', euros: 3, data: '2026-11-20', motiu: 'paga setmanal' },
+    { nen: 'Íngrid', euros: 5, data: '2026-11-27', motiu: 'paga setmanal' },
+    { nen: 'Òscar', euros: 3, data: '2026-11-27', motiu: 'paga setmanal' },
+  ],
+  [
+    { nen: 'Íngrid', euros: 2.5, data: '2026-11-02', en_que: 'cromos' },
+    { nen: 'Òscar', euros: 1.5, data: '2026-11-03', en_que: 'llaminadures' },
+    { nen: 'Íngrid', euros: 4, data: '2026-11-08', en_que: 'cinema' },
+    { nen: 'Òscar', euros: 3, data: '2026-11-09', en_que: 'cromos' },
+    { nen: 'Íngrid', euros: 6, data: '2026-11-14', en_que: 'llibre' },
+    { nen: 'Òscar', euros: 2, data: '2026-11-15', en_que: 'llaminadures' },
+    { nen: 'Íngrid', euros: 1.5, data: '2026-11-21', en_que: 'llaminadures' },
+    { nen: 'Òscar', euros: 3, data: '2026-11-22', en_que: 'cromos' },
+    { nen: 'Íngrid', euros: 3.5, data: '2026-11-25', en_que: 'cromos' },
+    { nen: 'Òscar', euros: 1, data: '2026-11-26', en_que: 'llaminadures' },
+  ],
+  [
+    ['Quant vam donar a l\'Íngrid pel seu aniversari?', 'euros:n', 'A', 'first(@A[] | select((.nen | ascii_downcase) == "íngrid" and (.motiu | ascii_downcase | contains("aniversari")))) | {euros: .euros}'],
+    ['En què es va gastar els diners l\'Òscar ahir?', 'cosa:s', 'B', 'first(@B[] | select((.nen | ascii_downcase) == "òscar" and .data == "2026-11-26")) | {cosa: .en_que}'],
+    ['Quant va gastar l\'Íngrid dimecres passat?', 'euros:n', 'B', 'first(@B[] | select((.nen | ascii_downcase) == "íngrid" and .data == "2026-11-25")) | {euros: .euros}'],
+    ['Per què vam donar quatre euros a l\'Òscar?', 'motiu:s', 'A', 'first(@A[] | select((.nen | ascii_downcase) == "òscar" and .euros == 4)) | {motiu: .motiu}'],
+    ['Què va comprar l\'Íngrid dissabte passat?', 'cosa:s', 'B', 'first(@B[] | select((.nen | ascii_downcase) == "íngrid" and .data == "2026-11-21")) | {cosa: .en_que}'],
+    ['Quan va comprar el llibre?', 'data:d', 'B', 'first(@B[] | select(.en_que | ascii_downcase | contains("llibre"))) | {data: .data}'],
+    ['L\'Òscar s\'ha gastat res aquesta setmana?', 's_ha_gastat:b', 'B', `{s_ha_gastat: (([@B[] | select((.nen | ascii_downcase) == "òscar" and ${W})] | length) > 0)}`],
+    ['Ha rebut la paga l\'Òscar avui?', 'ha_rebut:b', 'A', '{ha_rebut: (([@A[] | select((.nen | ascii_downcase) == "òscar" and .data == "2026-11-27")] | length) > 0)}'],
+    ['Quantes vegades els hem donat diners?', 'total:i', 'A', '{total: (@A | length)}'],
+    ['Quantes compres han fet?', 'total:i', 'B', '{total: (@B | length)}'],
+    ['Quantes vegades han comprat cromos?', 'total:i', 'B', '{total: ([@B[] | select(.en_que | ascii_downcase | contains("cromos"))] | length)}'],
+    ['Quantes pagues setmanals ha rebut l\'Íngrid?', 'total:i', 'A', '{total: ([@A[] | select((.nen | ascii_downcase) == "íngrid" and (.motiu | ascii_downcase | contains("setmanal")))] | length)}'],
+    ['Quant ha rebut en total l\'Íngrid?', 'euros:n', 'A', '{euros: (([@A[] | select((.nen | ascii_downcase) == "íngrid") | .euros] | add) // 0)}'],
+    ['Quant han gastat entre els dos aquest mes?', 'euros:n', 'B', `{euros: (([@B[] | select(${MONTH}) | .euros] | add) // 0)}`],
+    ['Quant gasta de mitjana l\'Òscar per compra?', 'euros:n', 'B', '{euros: ([@B[] | select((.nen | ascii_downcase) == "òscar") | .euros] | add / length)}'],
+    ['Quant es va gastar l\'Íngrid la setmana passada?', 'euros:n', 'B', `{euros: (([@B[] | select((.nen | ascii_downcase) == "íngrid" and ${LW}) | .euros] | add) // 0)}`],
+    ['En què s\'ha gastat els diners l\'Òscar?', 'coses:a', 'B', '{coses: ([@B[] | select((.nen | ascii_downcase) == "òscar") | .en_que] | unique)}'],
+    ['Quins dies ha rebut diners l\'Òscar aquest mes?', 'dies:a', 'A', `{dies: [@A[] | select((.nen | ascii_downcase) == "òscar" and ${MONTH}) | .data]}`],
+    ['Quins tipus de coses han comprat els últims 7 dies?', 'coses:a', 'B', `{coses: ([@B[] | select(${L7}) | .en_que] | unique)}`],
+    ['Qui ha comprat llaminadures?', 'noms:a', 'B', '{noms: ([@B[] | select(.en_que | ascii_downcase | contains("llaminadures")) | .nen] | unique)}'],
+    ['Quina ha estat la compra més cara?', 'nen:s, euros:n, cosa:s', 'B', '@B | max_by(.euros) | {nen: .nen, euros: .euros, cosa: .en_que}'],
+    ['Quan va gastar diners l\'Íngrid per última vegada?', 'data:d', 'B', '[@B[] | select((.nen | ascii_downcase) == "íngrid" and .data <= "2026-11-27")] | max_by(.data) | {data: .data}'],
+    ['Quina és la compra més petita de l\'Òscar?', 'cosa:s, euros:n', 'B', '[@B[] | select((.nen | ascii_downcase) == "òscar")] | min_by(.euros) | {cosa: .en_que, euros: .euros}'],
+    ['Quant han gastat avui?', 'euros:n', 'B', '{euros: (([@B[] | select(.data == "2026-11-27") | .euros] | add) // 0)}'],
+    ['Quant van gastar abans-d\'ahir?', 'euros:n', 'B', '{euros: (([@B[] | select(.data == "2026-11-25") | .euros] | add) // 0)}'],
+    ['Quants diners han rebut aquesta setmana?', 'euros:n', 'A', `{euros: (([@A[] | select(${W}) | .euros] | add) // 0)}`],
+    ['Quant van gastar dissabte passat?', 'euros:n', 'B', '{euros: (([@B[] | select(.data == "2026-11-21") | .euros] | add) // 0)}'],
+    ['Quants diners es van gastar la setmana passada?', 'euros:n', 'B', `{euros: (([@B[] | select(${LW}) | .euros] | add) // 0)}`],
+    ['Quant ha rebut l\'Òscar i quant s\'ha gastat?', 'rebut:n, gastat:n', 'AB', '{rebut: (([@A[] | select((.nen | ascii_downcase) == "òscar") | .euros] | add) // 0), gastat: (([@B[] | select((.nen | ascii_downcase) == "òscar") | .euros] | add) // 0)}'],
+    ['Quant va gastar l\'Íngrid el 14 i en què?', 'euros:n, cosa:s', 'B', 'first(@B[] | select((.nen | ascii_downcase) == "íngrid" and .data == "2026-11-14")) | {euros: .euros, cosa: .en_que}'],
+    ['Quants diners té estalviats a la guardiola?', 'euros:n', '', null],
+    ['Quina paga setmanal li tocaria pujar?', 'euros:n', '', null],
+  ]);
+
+// ---------- 4. School notes
+tool('Notes de l\'escola',
+  ['notes_per_signar', 'Torna els papers de l\'escola que encara s\'han de signar, amb el tema, el nen, la data límit, el tipus de paper i els euros que cal pagar.'],
+  ['notes_signades', 'Torna els papers de l\'escola que ja s\'han signat, amb el tema, el nen, la data en què es van signar, el tipus, els euros que van costar i qui els va signar.'],
+  [
+    { tema: 'sortida al Museu d\'Història', nen: 'Jan', data_limit: '2026-11-30', tipus: 'autorització', euros: 6 },
+    { tema: 'quota de l\'AMPA', nen: 'Mireia', data_limit: '2026-12-04', tipus: 'pagament', euros: 25 },
+    { tema: 'reunió de pares de P5', nen: 'Èlia', data_limit: '2026-12-03', tipus: 'reunió', euros: 0 },
+    { tema: 'colònies de primavera', nen: 'Jan', data_limit: '2026-12-10', tipus: 'pagament', euros: 140 },
+    { tema: 'excursió al bosc', nen: 'Èlia', data_limit: '2026-11-30', tipus: 'autorització', euros: 8 },
+    { tema: 'fotos de classe', nen: 'Mireia', data_limit: '2026-11-28', tipus: 'pagament', euros: 12 },
+    { tema: 'calendari de Nadal', nen: 'Jan', data_limit: '2026-12-14', tipus: 'informació', euros: 0 },
+    { tema: 'festa de Nadal', nen: 'Èlia', data_limit: '2026-12-15', tipus: 'informació', euros: 0 },
+    { tema: 'revisió dental', nen: 'Mireia', data_limit: '2026-11-24', tipus: 'autorització', euros: 0 },
+  ],
+  [
+    { tema: 'disfressa de castanyada', nen: 'Jan', data_signada: '2026-10-28', tipus: 'informació', euros: 0, qui_ha_signat: 'Núria' },
+    { tema: 'sortida al teatre', nen: 'Èlia', data_signada: '2026-11-04', tipus: 'autorització', euros: 5, qui_ha_signat: 'Àngel' },
+    { tema: 'quota de material', nen: 'Mireia', data_signada: '2026-11-05', tipus: 'pagament', euros: 15, qui_ha_signat: 'Núria' },
+    { tema: 'reunió de tutoria', nen: 'Èlia', data_signada: '2026-11-10', tipus: 'reunió', euros: 0, qui_ha_signat: 'Núria' },
+    { tema: 'sortida a la biblioteca', nen: 'Jan', data_signada: '2026-11-12', tipus: 'autorització', euros: 0, qui_ha_signat: 'Àngel' },
+    { tema: 'menjador del desembre', nen: 'Mireia', data_signada: '2026-11-16', tipus: 'pagament', euros: 62, qui_ha_signat: 'Núria' },
+    { tema: 'vacunació', nen: 'Jan', data_signada: '2026-11-18', tipus: 'autorització', euros: 0, qui_ha_signat: 'Àngel' },
+    { tema: 'informe de notes', nen: 'Mireia', data_signada: '2026-11-20', tipus: 'informació', euros: 0, qui_ha_signat: 'Núria' },
+    { tema: 'excursió a la granja', nen: 'Èlia', data_signada: '2026-11-23', tipus: 'autorització', euros: 9, qui_ha_signat: 'Íngrid' },
+    { tema: 'assegurança escolar', nen: 'Jan', data_signada: '2026-11-25', tipus: 'pagament', euros: 18, qui_ha_signat: 'Àngel' },
+  ],
+  [
+    ['Fins quan puc signar la sortida al museu?', 'data:d', 'A', 'first(@A[] | select(.tema | ascii_downcase | contains("museu"))) | {data: .data_limit}'],
+    ['De quin nen és la quota de l\'AMPA?', 'nen:s', 'A', 'first(@A[] | select(.tema | ascii_downcase | contains("ampa"))) | {nen: .nen}'],
+    ['Qui va signar el de la vacunació?', 'qui:s', 'B', 'first(@B[] | select(.tema | ascii_downcase | contains("vacunació"))) | {qui: .qui_ha_signat}'],
+    ['Quan vam signar l\'assegurança?', 'data:d', 'B', 'first(@B[] | select(.tema | ascii_downcase | contains("assegurança"))) | {data: .data_signada}'],
+    ['De quin tipus és el paper de les colònies?', 'tipus:s', 'A', 'first(@A[] | select(.tema | ascii_downcase | contains("colònies"))) | {tipus: .tipus}'],
+    ['Ja està signada la festa de Nadal?', 'signada:b', 'B', '{signada: (([@B[] | select(.tema | ascii_downcase | contains("festa de nadal"))] | length) > 0)}'],
+    ['Encara falta signar el calendari de Nadal?', 'falta:b', 'A', '{falta: (([@A[] | select(.tema | ascii_downcase | contains("calendari de nadal"))] | length) > 0)}'],
+    ['Qui va signar el de l\'Èlia dilluns passat?', 'qui:s', 'B', 'first(@B[] | select((.nen | ascii_downcase) == "èlia" and .data_signada == "2026-11-23")) | {qui: .qui_ha_signat}'],
+    ['Quants papers queden per signar?', 'total:i', 'A', '{total: (@A | length)}'],
+    ['Quants n\'hem signat?', 'total:i', 'B', '{total: (@B | length)}'],
+    ['Quants n\'hi ha de pagament pendents?', 'total:i', 'A', '{total: ([@A[] | select(.tipus == "pagament")] | length)}'],
+    ['Quants n\'ha signat l\'Àngel?', 'total:i', 'B', '{total: ([@B[] | select((.qui_ha_signat | ascii_downcase) == "àngel")] | length)}'],
+    ['Quant hem de pagar en total?', 'euros:n', 'A', '{euros: ((@A | map(.euros) | add) // 0)}'],
+    ['Quant hem pagat ja aquest mes?', 'euros:n', 'B', '{euros: (([@B[] | select(.data_signada >= "2026-11-01" and .data_signada <= "2026-11-30") | .euros] | add) // 0)}'],
+    ['Quant costa de mitjana el que falta per signar de l\'Èlia?', 'euros:n', 'A', '{euros: ([@A[] | select((.nen | ascii_downcase) == "èlia") | .euros] | add / length)}'],
+    ['Quant costa el que s\'ha de signar de la Mireia?', 'euros:n', 'A', '{euros: (([@A[] | select((.nen | ascii_downcase) == "mireia") | .euros] | add) // 0)}'],
+    ['Què té pendent el Jan?', 'temes:a', 'A', '{temes: [@A[] | select((.nen | ascii_downcase) == "jan") | .tema]}'],
+    ['Quines coses ha signat la Núria?', 'temes:a', 'B', '{temes: [@B[] | select((.qui_ha_signat | ascii_downcase) == "núria") | .tema]}'],
+    ['Quines autoritzacions falten?', 'temes:a', 'A', '{temes: [@A[] | select(.tipus == "autorització") | .tema]}'],
+    ['Quins nens tenen coses per signar?', 'nens:a', 'A', '{nens: ([@A[] | .nen] | unique)}'],
+    ['Quin és el paper més car que falta?', 'tema:s, euros:n', 'A', '@A | max_by(.euros) | {tema: .tema, euros: .euros}'],
+    ['Quin és el primer que caduca?', 'tema:s, data:d', 'A', '[@A[] | select(.data_limit >= "2026-11-27")] | min_by(.data_limit) | {tema: .tema, data: .data_limit}'],
+    ['Quin va ser l\'últim que vam signar?', 'tema:s', 'B', '[@B[] | select(.data_signada <= "2026-11-27")] | max_by(.data_signada) | {tema: .tema}'],
+    ['Què caduca demà?', 'temes:a', 'A', '{temes: [@A[] | select(.data_limit == "2026-11-28") | .tema]}'],
+    ['Què s\'ha de signar la setmana que ve?', 'temes:a', 'A', '{temes: [@A[] | select(.data_limit >= "2026-11-30" and .data_limit <= "2026-12-06") | .tema]}'],
+    ['Quants vam signar la setmana passada?', 'total:i', 'B', '{total: ([@B[] | select(.data_signada >= "2026-11-16" and .data_signada <= "2026-11-22")] | length)}'],
+    ['Què vam signar abans-d\'ahir?', 'temes:a', 'B', '{temes: [@B[] | select(.data_signada == "2026-11-25") | .tema]}'],
+    ['Què s\'ha de signar d\'aquí a tres dies?', 'temes:a', 'A', '{temes: [@A[] | select(.data_limit == "2026-11-30") | .tema]}'],
+    ['Quin dia caduca el de la festa de Nadal i de quin nen és?', 'data:d, nen:s', 'A', 'first(@A[] | select(.tema | ascii_downcase | contains("festa de nadal"))) | {data: .data_limit, nen: .nen}'],
+    ['Quants n\'hem signat i quants en falten?', 'signats:i, per_signar:i', 'AB', '{signats: (@B | length), per_signar: (@A | length)}'],
+    ['Qui és la tutora del Jan?', 'nom:s', '', null],
+    ['Quin dia és la reunió de pares de la Mireia?', 'data:d', '', null],
+  ]);
+
+// ---------- 5. Playdates
+tool('Quedades de joc',
+  ['quedades_proposades', 'Torna les quedades de joc que algú ha proposat i encara no estan acordades, amb el nen amb qui es quedaria, la data, el lloc i qui ho proposa.'],
+  ['quedades_acordades', 'Torna les quedades de joc ja acordades, amb el nen amb qui es queda, la data, l\'hora, el lloc, els adults que hi van i quants nens hi seran.'],
+  [
+    { amb_qui: 'Aina', data: '2026-11-28', lloc: 'Parc de la Closa', qui_ho_proposa: 'Núria' },
+    { amb_qui: 'Marc', data: '2026-11-29', lloc: 'casa del Marc', qui_ho_proposa: 'Àngel' },
+    { amb_qui: 'Júlia', data: '2026-12-02', lloc: 'Biblioteca', qui_ho_proposa: 'Íngrid' },
+    { amb_qui: 'Pol', data: '2026-12-05', lloc: 'Piscina Municipal', qui_ho_proposa: 'Àngel' },
+    { amb_qui: 'Èlia', data: '2026-12-06', lloc: 'casa nostra', qui_ho_proposa: 'Núria' },
+    { amb_qui: 'Aina', data: '2026-12-09', lloc: 'Ludoteca', qui_ho_proposa: 'Núria' },
+    { amb_qui: 'Marc', data: '2026-12-12', lloc: 'Parc de la Closa', qui_ho_proposa: 'Àngel' },
+    { amb_qui: 'Pol', data: '2026-12-19', lloc: 'Ludoteca', qui_ho_proposa: 'Íngrid' },
+  ],
+  [
+    { amb_qui: 'Pol', data: '2026-10-31', hora: '17:00', lloc: 'Parc de la Closa', adults: ['Àngel', 'Íngrid'], nens: 2 },
+    { amb_qui: 'Aina', data: '2026-11-07', hora: '11:00', lloc: 'Ludoteca', adults: ['Núria'], nens: 3 },
+    { amb_qui: 'Marc', data: '2026-11-14', hora: '16:30', lloc: 'casa del Marc', adults: ['Àngel'], nens: 2 },
+    { amb_qui: 'Júlia', data: '2026-11-15', hora: '10:30', lloc: 'Biblioteca', adults: ['Núria', 'Íngrid'], nens: 4 },
+    { amb_qui: 'Èlia', data: '2026-11-21', hora: '17:00', lloc: 'casa nostra', adults: ['Núria'], nens: 2 },
+    { amb_qui: 'Pol', data: '2026-11-22', hora: '11:30', lloc: 'Piscina Municipal', adults: ['Àngel'], nens: 3 },
+    { amb_qui: 'Aina', data: '2026-11-27', hora: '17:30', lloc: 'Parc de la Closa', adults: ['Núria', 'Íngrid'], nens: 3 },
+    { amb_qui: 'Èlia', data: '2026-12-01', hora: '17:00', lloc: 'Ludoteca', adults: ['Núria'], nens: 2 },
+    { amb_qui: 'Pol', data: '2026-12-04', hora: '17:00', lloc: 'Parc de la Closa', adults: ['Àngel', 'Íngrid'], nens: 4 },
+  ],
+  [
+    ['A quina hora quedem avui amb l\'Aina?', 'hora:s', 'B', 'first(@B[] | select((.amb_qui | ascii_downcase) == "aina" and .data == "2026-11-27")) | {hora: .hora}'],
+    ['On quedem amb en Pol divendres que ve?', 'lloc:s', 'B', 'first(@B[] | select((.amb_qui | ascii_downcase) == "pol" and .data == "2026-12-04")) | {lloc: .lloc}'],
+    ['Qui proposa la quedada amb la Júlia?', 'qui:s', 'A', 'first(@A[] | select((.amb_qui | ascii_downcase) == "júlia")) | {qui: .qui_ho_proposa}'],
+    ['Quan ens ha proposat de veure\'ns l\'Èlia?', 'data:d', 'A', 'first(@A[] | select((.amb_qui | ascii_downcase) == "èlia")) | {data: .data}'],
+    ['Qui va acompanyar els nens a casa d\'en Marc?', 'adults:a', 'B', 'first(@B[] | select((.amb_qui | ascii_downcase) == "marc")) | {adults: .adults}'],
+    ['Ja hem acordat alguna quedada amb en Marc a partir d\'avui?', 'acordada:b', 'B', '{acordada: (([@B[] | select((.amb_qui | ascii_downcase) == "marc" and .data >= "2026-11-27")] | length) > 0)}'],
+    ['Qui proposa la del 9 de desembre?', 'qui:s', 'A', 'first(@A[] | select(.data == "2026-12-09")) | {qui: .qui_ho_proposa}'],
+    ['On vam quedar amb l\'Èlia dissabte passat?', 'lloc:s', 'B', 'first(@B[] | select((.amb_qui | ascii_downcase) == "èlia" and .data == "2026-11-21")) | {lloc: .lloc}'],
+    ['Quantes propostes tenim?', 'total:i', 'A', '{total: (@A | length)}'],
+    ['Quantes en tenim d\'acordades?', 'total:i', 'B', '{total: (@B | length)}'],
+    ['Quantes quedades hi ha amb en Pol?', 'total:i', 'B', '{total: ([@B[] | select((.amb_qui | ascii_downcase) == "pol")] | length)}'],
+    ['Quantes en proposa l\'Àngel?', 'total:i', 'A', '{total: ([@A[] | select((.qui_ho_proposa | ascii_downcase) == "àngel")] | length)}'],
+    ['Quants nens han estat amb en Pol en total?', 'nens:i', 'B', '{nens: (([@B[] | select((.amb_qui | ascii_downcase) == "pol") | .nens] | add) // 0)}'],
+    ['Quants nens hi ha de mitjana a les quedades?', 'nens:n', 'B', '{nens: (@B | map(.nens) | add / length)}'],
+    ['Quants nens han vingut aquest mes?', 'nens:i', 'B', '{nens: (([@B[] | select(.data >= "2026-11-01" and .data <= "2026-11-27") | .nens] | add) // 0)}'],
+    ['Quants nens hi haurà la setmana que ve?', 'nens:i', 'B', `{nens: (([@B[] | select(${NW}) | .nens] | add) // 0)}`],
+    ['Amb qui quedem a casa nostra?', 'noms:a', 'B', '{noms: ([@B[] | select(.lloc | ascii_downcase | contains("casa nostra")) | .amb_qui] | unique)}'],
+    ['Quins dies ens han proposat el parc?', 'dies:a', 'A', '{dies: [@A[] | select(.lloc | ascii_downcase | contains("parc")) | .data]}'],
+    ['Qui ens proposa quedades?', 'noms:a', 'A', '{noms: ([@A[] | .qui_ho_proposa] | unique)}'],
+    ['Quins llocs hem fet servir aquest mes?', 'llocs:a', 'B', '{llocs: ([@B[] | select(.data >= "2026-11-01" and .data <= "2026-11-27") | .lloc] | unique)}'],
+    ['Quina és la propera quedada acordada després d\'avui?', 'amb_qui:s, data:d, hora:s', 'B', '[@B[] | select(.data > "2026-11-27")] | min_by(.data) | {amb_qui: .amb_qui, data: .data, hora: .hora}'],
+    ['Quan va ser l\'última quedada amb en Pol?', 'data:d, lloc:s', 'B', '[@B[] | select((.amb_qui | ascii_downcase) == "pol" and .data <= "2026-11-27")] | max_by(.data) | {data: .data, lloc: .lloc}'],
+    ['Quina va ser la quedada amb més nens fins avui?', 'amb_qui:s, nens:i', 'B', '[@B[] | select(.data <= "2026-11-27")] | max_by(.nens) | {amb_qui: .amb_qui, nens: .nens}'],
+    ['Amb qui ens han proposat quedar demà?', 'noms:a', 'A', '{noms: [@A[] | select(.data == "2026-11-28") | .amb_qui]}'],
+    ['Amb qui vam quedar la setmana passada?', 'noms:a', 'B', `{noms: [@B[] | select(${LW}) | .amb_qui]}`],
+    ['Quantes quedades acordades hi ha aquesta setmana?', 'total:i', 'B', `{total: ([@B[] | select(${W})] | length)}`],
+    ['Quantes propostes hi ha per la setmana que ve?', 'total:i', 'A', `{total: ([@A[] | select(${NW})] | length)}`],
+    ['Hi ha alguna proposta per aquest cap de setmana?', 'n_hi_ha:b', 'A', '{n_hi_ha: (([@A[] | select(.data >= "2026-11-28" and .data <= "2026-11-29")] | length) > 0)}'],
+    ['A quina hora i on quedem avui?', 'hora:s, lloc:s', 'B', 'first(@B[] | select(.data == "2026-11-27")) | {hora: .hora, lloc: .lloc}'],
+    ['Quantes propostes i quantes quedades acordades hi ha?', 'propostes:i, acordades:i', 'AB', '{propostes: (@A | length), acordades: (@B | length)}'],
+    ['Quin telèfon té la mare de la Júlia?', 'telefon:s', '', null],
+    ['Quanta estona va durar la quedada de la Piscina?', 'minuts:n', '', null],
+  ]);
+
+// ---------- 6. Clothes
+tool('Roba dels nens',
+  ['roba_necessaria', 'Torna la roba que encara cal comprar, amb la peça, per a quin nen, la talla, si és urgent i el preu aproximat en euros.'],
+  ['roba_comprada', 'Torna la roba que ja s\'ha comprat, amb la peça, per a quin nen, la data, els euros que ha costat i la botiga.'],
+  [
+    { peca: 'botes de pluja', per_a_qui: 'Jan', talla: '34', urgent: true, euros_estimats: 20 },
+    { peca: 'abric', per_a_qui: 'Èlia', talla: '6 anys', urgent: true, euros_estimats: 45 },
+    { peca: 'pantalons llargs', per_a_qui: 'Jan', talla: '9 anys', urgent: false, euros_estimats: 25 },
+    { peca: 'bufanda', per_a_qui: 'Mireia', talla: 'única', urgent: false, euros_estimats: 10 },
+    { peca: 'pijama', per_a_qui: 'Èlia', talla: '6 anys', urgent: false, euros_estimats: 18 },
+    { peca: 'guants', per_a_qui: 'Mireia', talla: 'M', urgent: true, euros_estimats: 8 },
+    { peca: 'sabates de festa', per_a_qui: 'Mireia', talla: '36', urgent: false, euros_estimats: 35 },
+    { peca: 'jersei de llana', per_a_qui: 'Jan', talla: '9 anys', urgent: true, euros_estimats: 22 },
+  ],
+  [
+    { peca: 'samarreta', per_a_qui: 'Jan', data: '2026-10-25', euros: 9, botiga: 'Mercat de Vic' },
+    { peca: 'xandall', per_a_qui: 'Èlia', data: '2026-11-02', euros: 28, botiga: 'Decathlon' },
+    { peca: 'sabatilles', per_a_qui: 'Mireia', data: '2026-11-07', euros: 40, botiga: 'Decathlon' },
+    { peca: 'gorra', per_a_qui: 'Jan', data: '2026-11-10', euros: 7, botiga: 'Mercat de Vic' },
+    { peca: 'jaqueta', per_a_qui: 'Mireia', data: '2026-11-14', euros: 55, botiga: 'Botiga del Raval' },
+    { peca: 'mitjons', per_a_qui: 'Èlia', data: '2026-11-18', euros: 6, botiga: 'Mercat de Vic' },
+    { peca: 'samarreta tèrmica', per_a_qui: 'Jan', data: '2026-11-21', euros: 12, botiga: 'Decathlon' },
+    { peca: 'mitjons', per_a_qui: 'Mireia', data: '2026-11-23', euros: 8, botiga: 'Mercat de Vic' },
+    { peca: 'gorro', per_a_qui: 'Èlia', data: '2026-11-25', euros: 11, botiga: 'Botiga del Raval' },
+    { peca: 'vestit', per_a_qui: 'Èlia', data: '2026-11-26', euros: 30, botiga: 'Botiga del Raval' },
+  ],
+  [
+    ['De quina talla és l\'abric de l\'Èlia?', 'talla:s', 'A', 'first(@A[] | select(.peca | ascii_downcase | contains("abric"))) | {talla: .talla}'],
+    ['Quant va costar la jaqueta de la Mireia?', 'euros:n', 'B', 'first(@B[] | select(.peca | ascii_downcase | contains("jaqueta"))) | {euros: .euros}'],
+    ['On vam comprar el vestit?', 'botiga:s', 'B', 'first(@B[] | select(.peca | ascii_downcase | contains("vestit"))) | {botiga: .botiga}'],
+    ['Per a qui són les botes de pluja?', 'nen:s', 'A', 'first(@A[] | select(.peca | ascii_downcase | contains("botes"))) | {nen: .per_a_qui}'],
+    ['Quan vam comprar les sabatilles?', 'data:d', 'B', 'first(@B[] | select(.peca | ascii_downcase | contains("sabatilles"))) | {data: .data}'],
+    ['És urgent el pijama?', 'urgent:b', 'A', 'first(@A[] | select(.peca | ascii_downcase | contains("pijama"))) | {urgent: .urgent}'],
+    ['Hem comprat alguna cosa per a la Mireia aquesta setmana?', 'n_hi_ha:b', 'B', `{n_hi_ha: (([@B[] | select((.per_a_qui | ascii_downcase) == "mireia" and ${W})] | length) > 0)}`],
+    ['Què va comprar l\'Èlia dimecres passat?', 'peca:s', 'B', 'first(@B[] | select((.per_a_qui | ascii_downcase) == "èlia" and .data == "2026-11-25")) | {peca: .peca}'],
+    ['Quantes coses ens falten?', 'total:i', 'A', '{total: (@A | length)}'],
+    ['Quantes peces hem comprat?', 'total:i', 'B', '{total: (@B | length)}'],
+    ['Quantes coses urgents queden?', 'total:i', 'A', '{total: ([@A[] | select(.urgent == true)] | length)}'],
+    ['Quantes coses hem comprat per a l\'Èlia?', 'total:i', 'B', '{total: ([@B[] | select((.per_a_qui | ascii_downcase) == "èlia")] | length)}'],
+    ['Quant costaria tot el que falta?', 'euros:n', 'A', '{euros: ((@A | map(.euros_estimats) | add) // 0)}'],
+    ['Quant ens hem gastat en roba aquest mes?', 'euros:n', 'B', `{euros: (([@B[] | select(${MONTH}) | .euros] | add) // 0)}`],
+    ['Quant ens ha costat de mitjana el que hem comprat a Decathlon?', 'euros:n', 'B', '{euros: ([@B[] | select((.botiga | ascii_downcase) == "decathlon") | .euros] | add / length)}'],
+    ['Quant ens vam gastar la setmana passada?', 'euros:n', 'B', `{euros: (([@B[] | select(${LW}) | .euros] | add) // 0)}`],
+    ['Què hem de comprar al Jan?', 'peces:a', 'A', '{peces: [@A[] | select((.per_a_qui | ascii_downcase) == "jan") | .peca]}'],
+    ['Quines coses urgents falten?', 'peces:a', 'A', '{peces: [@A[] | select(.urgent == true) | .peca]}'],
+    ['On hem comprat roba?', 'botigues:a', 'B', '{botigues: ([@B[] | .botiga] | unique)}'],
+    ['Què hem comprat els últims 7 dies?', 'peces:a', 'B', `{peces: [@B[] | select(${L7}) | .peca]}`],
+    ['Quina és la peça més cara que hem comprat?', 'peca:s, euros:n', 'B', '@B | max_by(.euros) | {peca: .peca, euros: .euros}'],
+    ['Quan vam comprar l\'última cosa per al Jan?', 'data:d', 'B', '[@B[] | select((.per_a_qui | ascii_downcase) == "jan" and .data <= "2026-11-27")] | max_by(.data) | {data: .data}'],
+    ['Quina cosa que falta és la més cara?', 'peca:s, nen:s', 'A', '@A | max_by(.euros_estimats) | {peca: .peca, nen: .per_a_qui}'],
+    ['Què vam comprar ahir?', 'peces:a', 'B', '{peces: [@B[] | select(.data == "2026-11-26") | .peca]}'],
+    ['Quant vam gastar abans-d\'ahir?', 'euros:n', 'B', '{euros: (([@B[] | select(.data == "2026-11-25") | .euros] | add) // 0)}'],
+    ['Quantes peces vam comprar dissabte passat?', 'total:i', 'B', '{total: ([@B[] | select(.data == "2026-11-21")] | length)}'],
+    ['Quantes coses vam comprar a l\'octubre?', 'total:i', 'B', '{total: ([@B[] | select(.data >= "2026-10-01" and .data <= "2026-10-31")] | length)}'],
+    ['Quant hem gastat des de dilluns?', 'euros:n', 'B', '{euros: (([@B[] | select(.data >= "2026-11-23" and .data <= "2026-11-27") | .euros] | add) // 0)}'],
+    ['Quant s\'ha gastat a finals de mes?', 'euros:n', 'B', '{euros: (([@B[] | select(.data >= "2026-11-25" and .data <= "2026-11-30") | .euros] | add) // 0)}'],
+    ['Quina és la peça més cara de l\'Èlia i quant val?', 'peca:s, euros:n', 'B', '[@B[] | select((.per_a_qui | ascii_downcase) == "èlia")] | max_by(.euros) | {peca: .peca, euros: .euros}'],
+    ['Quantes coses falten i quant ens hem gastat aquest mes?', 'falten:i, gastat:n', 'AB', `{falten: (@A | length), gastat: (([@B[] | select(${MONTH}) | .euros] | add) // 0)}`],
+    ['Quina marca són les botes que cal comprar?', 'marca:s', '', null],
+    ['De quin color volia el jersei el Jan?', 'color:s', '', null],
+  ]);
+
+fs.writeFileSync(OUT, JSON.stringify({ date: '2026-11-27', tools, examples }, null, 1));
+
+// ---------- verify
+const prelude = 'def ascii_downcase: explode | map(if (. >= 65 and . <= 90) or (. >= 192 and . <= 222 and . != 215) then . + 32 else . end) | implode; ';
+const recs = {};
+for (const t of tools) for (const q of t.queries) recs[q.name] = q.records;
+let kept = 0, dropped = 0; const keep = [];
+for (const ex of examples) {
+  if (ex.filter === null) { keep.push(ex); kept++; console.log('NULL  ' + ex.question); continue; }
+  const input = {}; for (const q of ex.queries) input[q] = recs[q];
+  let out;
+  try {
+    out = execFileSync('jq', ['-c', prelude + ex.filter], { input: JSON.stringify(input) }).toString().trim();
+    const o = JSON.parse(out);
+    const want = Object.keys(ex.schema.properties).sort().join();
+    if (typeof o !== 'object' || o === null || Object.keys(o).sort().join() !== want || Object.values(o).some((v) => v === null)) throw new Error('bad shape ' + out);
+    keep.push(ex); kept++;
+    console.log(ex.question + '  =>  ' + out);
+  } catch (e) { dropped++; console.log('DROP ' + ex.question + ' ' + e.message.slice(0, 200)); }
+}
+fs.writeFileSync(OUT, JSON.stringify({ date: '2026-11-27', tools, examples: keep }, null, 1));
+console.log('kept', kept, 'dropped', dropped);

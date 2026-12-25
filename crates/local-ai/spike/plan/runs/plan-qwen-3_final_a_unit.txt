@@ -1,0 +1,57 @@
+  ✗ Quants anys fa que la Sílvia es dedica a això?
+      pla subhastes first(.subhastes[] | select(.moneda | ascii_downcase | contains("sílvia"))) | {anys: .data_final}  [sense resultat]
+      → NotEnoughData
+      esperat {"anys":5} (calien ["monitors"])
+  ✗ Quantes peces hi ha ara a la cua de reparacions?
+      pla arranjaments {quantitat: (([.arranjaments[] | select(.arranjament | ascii_downcase | contains("reparacions")) | .preu] | add) // 0)}
+      → Answer(Object {"quantitat": Number(0)})
+      esperat {"quantitat":9} (calien ["arranjaments"])
+  ✗ Quants monitors em poden cobrir dissabte?
+      pla monitors {quantitat: (([.monitors[] | select(.disponible_dissabte == true) | .anys_experiencia] | add) // 0)}
+      → Answer(Object {"quantitat": Number(21)})
+      esperat {"quantitat":3} (calien ["monitors"])
+  ✗ Quantes vetllades hi ha aquest mes?
+      pla receptes {quantitat: ([.receptes[] | select(.temps_minuts >= 5 and .temps_minuts <= 120 and .temps_minuts >= 2027-03-01 and .temps_minuts <= 2027-03-31)] | length)}
+      → Answer(Object {"quantitat": Number(0)})
+      esperat {"quantitat":6} (calien ["vetllades"])
+  ✗ Quantes monedes he afegit aquest mes a la col·lecció?
+      pla monedes {quantitat: (([.monedes[] | select(.data_adquisicio >= "2027-03-01" and .data_adquisicio <= "2027-03-31") | .valor_estimat] | add) // 0)}
+      → Answer(Object {"quantitat": Number(8)})
+      esperat {"quantitat":4} (calien ["monedes"])
+  ✗ Quant sumen els arranjaments que són urgents?
+      pla arranjaments {total: ([.arranjaments[] | select(.urgent == true)] | length)}
+      → Answer(Object {"total": Number(3)})
+      esperat {"total":24} (calien ["arranjaments"])
+  ✗ Quants diners entraran amb les classes de la setmana que ve?
+      pla classes {total: ([.classes[] | select(.data >= "2027-03-08" and .data <= "2027-03-14")] | length)}
+      → Answer(Object {"total": Number(2)})
+      esperat {"total":85} (calien ["classes"])
+  ✗ Quanta fiança tenim ara mateix en joc, de coses que són fora?
+      pla prestecs {total: ([.prestecs[] | select(.retornat | not)] | length)}
+      → Answer(Object {"total": Number(6)})
+      esperat {"total":70} (calien ["prestecs"])
+  ✗ Quins plats de les vetllades són sense carn ni peix?
+      pla vetllades {plats: [.vetllades[] | select(.vegetaria | not) | .plat]}
+      → Answer(Object {"plats": Array [String("mongetes amb botifarra"), String("escudella"), String("arròs negre"), String("fricandó")]})
+      esperat {"plats":["canelons de carabassa","coca de recapte","crema catalana","bunyols"]} (calien ["vetllades"])
+  ✗ Quina és la moneda que he comprat més recentment?
+      pla subhastes .subhastes | max_by(.data_final) | {moneda: .moneda}
+      → Answer(Object {"moneda": String("florí holandès")})
+      esperat {"moneda":"cèntim d'euro"} (calien ["monedes"])
+  ✗ Quina subhasta s'acaba abans?
+      pla subhastes [.subhastes[] | select(.data_final < "2027-03-04")] | min_by(.data_final) | {moneda: .moneda}  [sense resultat]
+      → NotEnoughData
+      esperat {"moneda":"corona danesa"} (calien ["subhastes"])
+  ✗ Quin alumne té la classe més llunyana de tot el calendari?
+      pla classes .classes | max_by(.durada_minuts) | {alumne: .alumne}
+      → Answer(Object {"alumne": String("Xavi")})
+      esperat {"alumne":"Marc"} (calien ["classes"])
+  ✗ Demà farà bon dia per anar a surfejar?
+      pla classes {bon_dia: (([.classes[] | select(.data == "2027-03-05")] | length) > 0)}
+      → Answer(Object {"bon_dia": Bool(false)})
+      esperat null (calien [])
+  · no hi ha dades (seguretat 0.997), i és cert: Quin és el telèfon de la Marta?
+  · no hi ha dades (seguretat 0.994), i és cert: Quantes calories té la crema catalana?
+plan-qwen-3-Q8_0.gguf: encerts 27/40 (67.5%), tria les consultes 36/40, el router les ofereix 39/40, filtres sense resultat 2, errors 0; càrrega 524.2ms, mediana 82.24s (llegir 71.45s, dels quals abans de la pregunta 66.06s; escriure 9.38s), pitjor 115.37s, tokens 1776
+    consultes ofertes per pregunta: de 8 a 8, mitjana 8.0
+    memòria màxima 1265500 kB (anònima ara 262196 kB)

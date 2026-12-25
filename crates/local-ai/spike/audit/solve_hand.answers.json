@@ -1,0 +1,142 @@
+{
+  "Qui s'encarrega de portar els ous?": {
+    "persona": "Marc"
+  },
+  "A quina hora tinc el dentista?": {
+    "hora": "19:00"
+  },
+  "On era el concert?": {
+    "lloc": "el centre cívic"
+  },
+  "Quin dia va comprar l'Oriol l'oli?": {
+    "data": "2026-12-15"
+  },
+  "Com em sentia el 12 de desembre?": {
+    "anim": "trist"
+  },
+  "Què li puc regalar a l'Arnau pel seu aniversari?": {
+    "regal": "entrades de teatre"
+  },
+  "A qui li toca regar les plantes?": {
+    "persona": "Clara"
+  },
+  "Amb qui anava al partit de bàsquet?": {
+    "companyia": [
+      "Pau",
+      "Clara"
+    ]
+  },
+  "Quants diners té la Marta al compte del pis?": {
+    "saldo": 58.85
+  },
+  "Qui va treure les escombraries?": {
+    "persona": "Pol"
+  },
+  "Quantes coses em falten per comprar?": {
+    "total": 5
+  },
+  "Quants plans tinc a Gràcia?": {
+    "quantitat": 5
+  },
+  "Quantes vegades he escrit al diari que estava content?": {
+    "vegades": 2
+  },
+  "Quantes feines té pendents la Clara?": {
+    "quantitat": 4
+  },
+  "Quanta gent fa anys aquest desembre?": {
+    "quantitat": 4
+  },
+  "Quants pagaments ha fet la Mireia?": {
+    "pagaments": 3
+  },
+  "Quants quilòmetres he corregut en total?": {
+    "km": 13.4
+  },
+  "Quants gots d'aigua he begut en total?": {
+    "gots": 9
+  },
+  "Quant ha posat l'Arnau de la seva butxaca per al pis?": {
+    "euros": 106.38
+  },
+  "Quant s'ha pagat avui entre tot?": {
+    "total_euros": 216.83
+  },
+  "Quantes unitats en total ha de portar en Marc?": {
+    "unitats": 13
+  },
+  "Quant hem pagat en total d'internet?": {
+    "euros": 236.32
+  },
+  "Quines feines toquen a l'Oriol?": {
+    "tasques": [
+      "posar rentadores",
+      "treure les escombraries"
+    ]
+  },
+  "Què ha comprat la Clara?": {
+    "productes": [
+      "pa",
+      "cafè"
+    ]
+  },
+  "Qui fa anys aquesta setmana?": {
+    "persones": [
+      "Arnau",
+      "Júlia"
+    ]
+  },
+  "Què tinc a l'agenda aquesta setmana?": {
+    "esdeveniments": [
+      "Sopar amb l'Anna",
+      "Classe de ioga",
+      "Assaig de teatre"
+    ]
+  },
+  "Quines tasques de la llista de fetes ha fet la Laia?": {
+    "tasques": [
+      "regar les plantes",
+      "fregar els plats"
+    ]
+  },
+  "Quin és el proper esdeveniment que tinc?": {
+    "titol": "Sopar amb l'Anna"
+  },
+  "Quin ha estat el pagament més gran i de quant era?": {
+    "concepte": "Gas",
+    "euros": 109.33
+  },
+  "Quan va ser l'última vegada que vaig beure aigua?": {
+    "data": "2026-12-19"
+  },
+  "De qui és el següent aniversari?": {
+    "persona": "Arnau"
+  },
+  "Quant hem gastat en farmàcia i quantes vegades hi hem pagat?": {
+    "total_euros": 249.42,
+    "vegades": 3
+  },
+  "Quants km he fet corrent i en quantes sortides?": {
+    "km": 13.4,
+    "sortides": 2
+  },
+  "Quants productes falten a la llista i quantes unitats són en total?": {
+    "productes": 5,
+    "unitats": 24
+  },
+  "Quantes feines queden per fer a casa i quantes ja s'han fet?": {
+    "per_fer": 7,
+    "fetes": 5
+  },
+  "Quin dia vaig al cinema i quant va costar el gas?": {
+    "dia_cinema": "2026-12-19",
+    "euros_gas": 109.33
+  },
+  "Quants km vaig córrer el 9 de desembre i què vaig apuntar al diari aquell dia?": {
+    "km": 9.3,
+    "text_diari": "Visita a l'àvia"
+  },
+  "Quant val un pa a la botiga?": null,
+  "Qui ha pagat el lloguer aquest mes?": null,
+  "Quin telèfon té el dentista?": null
+}

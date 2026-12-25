@@ -1,0 +1,116 @@
+{
+  "contactes": {
+    "title": "Contacte",
+    "description": "Una persona o un negoci amb qui tractem (proveïdors, clients, ajuda, família, serveis), una sola entitat per registre. No guarda correu electrònic, saldos ni historial de compres; només dades de contacte i la relació que hi tenim.",
+    "type": "object",
+    "properties": {
+      "nom": { "type": "string", "description": "nom de la persona (nom i cognom) o nom del negoci quan el contacte és un taller o similar; el mateix nom es pot trobar en altres eines com a client, proveïdor o convidat", "examples": ["Teresa Puig", "Fusteria Costa", "Ramon Soler"] },
+      "telefon": { "type": "string", "description": "número de telèfon escrit amb espais, com un text lliure", "examples": ["600 11 22 33", "977 10 20 30"] },
+      "aniversari": { "type": "string", "format": "date", "description": "data de naixement de la persona (dia i any), sempre en el passat; pot faltar en negocis" },
+      "adreca": { "type": "string", "description": "adreça postal en un sol text: carrer i número, de vegades pis o polígon, i població al final", "examples": ["Carrer Major 5, Valls", "Polígon Nord, nau 2, Tarragona"] },
+      "relacio": { "type": "string", "description": "text lliure, escrit des del punt de vista de qui porta la parada, que diu quin paper té el contacte (proveïdor de què, clienta, ajuda, família, servei) i de vegades un detall afegit; pot barrejar diverses coses en una frase", "examples": ["proveïdor d'ous i mel", "clienta, compra els dijous", "veí, ens guarda les caixes"] },
+      "empresa": { "type": "string", "description": "nom del negoci o organització a què pertany o que dirigeix el contacte; només hi és si en té; és el nom amb què altres eines poden citar el proveïdor o client", "examples": ["Forn Els Arcs", "Cooperativa del Camp"] }
+    },
+    "required": ["nom", "telefon", "adreca", "relacio"]
+  },
+  "comandes_proveidors": {
+    "title": "Comanda a un proveïdor",
+    "description": "Una línia de comanda feta a un proveïdor: un sol producte amb la seva quantitat en quilos (una comanda amb dos productes són dos registres amb el mateix proveïdor i dia). No guarda l'import total ni si s'ha pagat; el cost és quantitat_kg per preu_kg.",
+    "type": "object",
+    "properties": {
+      "id": { "type": "string", "description": "codi de la comanda, lletra i número correlatiu", "examples": ["C-201", "C-202"] },
+      "proveidor": { "type": "string", "description": "nom del negoci proveïdor (el mateix nom d'empresa que pot tenir un contacte d'altres eines)", "examples": ["Hort del Camí", "Fruits Serra"] },
+      "producte": { "type": "string", "description": "nom del producte demanat, en text lliure, sovint amb la varietat i de vegades una precisió entre parèntesis", "examples": ["Pera conference", "Pebrot vermell", "Bròquil (primers)"] },
+      "quantitat_kg": { "type": "number", "description": "quilos totals demanats d'aquest producte en aquesta línia" },
+      "preu_kg": { "type": "number", "description": "preu en euros per quilo pactat amb el proveïdor (preu per unitat, no el total de la línia)" },
+      "estat": { "type": "string", "enum": ["demanada", "en camí", "rebuda", "cancel·lada"], "description": "on és la comanda: demanada = feta però el proveïdor encara no l'ha enviada; en camí = enviada, encara no ha arribat; rebuda = ja entregada a la parada; cancel·lada = anul·lada i no arribarà" },
+      "data_comanda": { "type": "string", "format": "date", "description": "dia en què es va fer la comanda al proveïdor" },
+      "data_entrega": { "type": "string", "format": "date", "description": "dia d'entrega: el dia real si l'estat és rebuda, el previst si encara és demanada o en camí (pot ser futur); en cancel·lades és el dia que s'havia previst" },
+      "nota": { "type": "string", "description": "comentari lliure sobre la comanda, com el format de les caixes o el motiu d'una cancel·lació; només hi és de vegades", "examples": ["caixes de 10 kg", "només si fa bon temps"] }
+    },
+    "required": ["id", "proveidor", "producte", "quantitat_kg", "preu_kg", "estat", "data_comanda", "data_entrega"]
+  },
+  "encarrecs": {
+    "title": "Encàrrec de client",
+    "description": "Un encàrrec d'un client per recollir a la parada: un únic cistell amb diversos productes alhora, per a un dia i una hora de recollida. No guarda preus ni l'import a pagar; només si ja està pagat.",
+    "type": "object",
+    "properties": {
+      "client": { "type": "string", "description": "qui fa l'encàrrec i el recull, escrit com es diu a la parada: nom i cognom, o nom del negoci, de vegades amb el negoci entre parèntesis, amb article ('la ...'), amb la inicial del cognom o amb una explicació de per a qui és; la mateixa persona pot aparèixer escrita de maneres diferents, i pot ser un contacte d'altres eines", "examples": ["Anna Serra (Bar Central)", "la Dolors Vila", "Pere M. (per al seu pare)"] },
+      "cistell": { "type": "array", "items": { "type": "string", "description": "un producte amb la quantitat que se'n vol, escrit com a text lliure (producte i pes), o be el nom d'un cistell preparat (de temporada, petit o gran)" }, "description": "llista del que porta l'encàrrec; cada element és un producte amb el seu pes o un cistell preparat, de manera que un sol registre agrupa diversos productes", "examples": [["pera 3 kg", "ceba 2 kg"], ["cistell de temporada petit"]] },
+      "recollida": { "type": "string", "format": "date", "description": "dia en què el client ha de passar a recollir l'encàrrec a la parada; pot ser futur" },
+      "hora": { "type": "string", "format": "time", "description": "hora prevista de recollida aquell dia" },
+      "pagat": { "type": "boolean", "description": "true si el client ja ha pagat l'encàrrec; false si encara ha de pagar (normalment en recollir)" },
+      "comentari": { "type": "string", "description": "nota lliure sobre l'encàrrec: preferències, qui el recull o per a què és; només hi és de vegades", "examples": ["sense plàtans", "el recull la filla"] }
+    },
+    "required": ["client", "cistell", "recollida", "hora", "pagat"]
+  },
+  "caixa_dia": {
+    "title": "Resum de caixa d'un dia",
+    "description": "El resum de vendes d'un dia a la parada: un registre per dia, amb les vendes ja cobrades per cada mitjà de pagament i la fruita llençada. No guarda tiquets individuals ni les despeses; el dia que encara no s'ha tancat les xifres poden ser parcials.",
+    "type": "object",
+    "properties": {
+      "dia": { "type": "string", "format": "date", "description": "dia de venda al qual correspon el resum" },
+      "obert_per": { "type": "string", "description": "nom de pila de qui ha obert la parada aquell dia (és una de les persones de la casa o de l'ajuda; pot coincidir amb noms d'altres eines)", "examples": ["Marta", "Pol"] },
+      "venda_efectiu": { "type": "number", "description": "total en euros cobrat en efectiu durant el dia (vendes ja cobrades, no despeses)" },
+      "venda_targeta": { "type": "number", "description": "total en euros cobrat amb targeta durant el dia" },
+      "bizum": { "type": "number", "description": "total en euros cobrat per bizum durant el dia; la venda total del dia és la suma dels tres mitjans" },
+      "merma_kg": { "type": "number", "description": "quilos totals de fruita i verdura llençats aquell dia perquè no es podien vendre" },
+      "observacio": { "type": "string", "description": "nota lliure sobre com ha anat el dia; només hi és de vegades", "examples": ["molta calor", "dia de mercat extra"] }
+    },
+    "required": ["dia", "obert_per", "venda_efectiu", "venda_targeta", "bizum", "merma_kg"]
+  },
+  "despeses_caixa": {
+    "title": "Pagament de caixa",
+    "description": "Un pagament ja fet des de la caixa de la parada (compra a proveïdors, subministraments, serveis, ajuda), un registre per pagament. No són vendes ni cobraments, i un mateix pagament pot cobrir diverses comandes.",
+    "type": "object",
+    "properties": {
+      "data": { "type": "string", "format": "date", "description": "dia en què es va fer el pagament" },
+      "concepte": { "type": "string", "description": "text lliure que diu per què s'ha pagat; de vegades inclou el producte i els quilos, o diverses coses ('comanda de X i Y')", "examples": ["Caixes de fusta noves", "Pagament de les peres i pomes", "Pera conference, 20 kg"] },
+      "euros": { "type": "number", "description": "import total pagat en euros pel concepte, en el mateix pagament" },
+      "a_qui": { "type": "string", "description": "qui ha cobrat: una persona (nom i cognom) o un negoci o organisme, de vegades amb el nom abreujat respecte al nom d'empresa d'un contacte o proveïdor d'altres eines", "examples": ["Paco Roca", "Ferreteria Nova", "Cooperativa del Camp"] },
+      "mitja": { "type": "string", "description": "mitjà amb què s'ha pagat, en text curt (per exemple efectiu o targeta)", "examples": ["efectiu", "targeta"] }
+    },
+    "required": ["data", "concepte", "euros", "a_qui", "mitja"]
+  },
+  "torns_obertura": {
+    "title": "Torn d'una persona",
+    "description": "El torn d'una sola persona un dia a la parada, amb hora d'entrada i de sortida i el seu paper; un mateix dia pot tenir diversos registres, un per persona. No guarda la paga ni les hores totals, i les hores són les de la persona, no les d'obertura de la parada.",
+    "type": "object",
+    "properties": {
+      "dia": { "type": "string", "format": "date", "description": "dia del torn; pot ser futur si encara no s'ha fet" },
+      "qui": { "type": "string", "description": "qui fa el torn: nom de pila, de vegades amb la inicial del cognom; pot coincidir amb una persona d'altres eines", "examples": ["Marta R.", "Pol", "Àngel"] },
+      "hora_obertura": { "type": "string", "format": "time", "description": "hora en què aquesta persona comença el torn (no necessàriament l'hora d'obrir la parada)" },
+      "hora_tancament": { "type": "string", "format": "time", "description": "hora en què aquesta persona acaba el torn" },
+      "rol": { "type": "string", "description": "text lliure sobre què fa en aquest torn (obrir, cobrar, descarregar, ajudar...), de vegades amb un motiu especial del dia", "examples": ["obre i cobra", "ajuda", "descarrega camions"] }
+    },
+    "required": ["dia", "qui", "hora_obertura", "hora_tancament", "rol"]
+  },
+  "moviments": {
+    "title": "Moviment de diners de casa",
+    "description": "Una despesa ja feta de les finances de la parella (no de la parada): un registre per pagament, amb qui l'ha pagat i en quina categoria. No guarda ingressos, saldos ni pressupostos.",
+    "type": "object",
+    "properties": {
+      "quan": { "type": "string", "format": "date", "description": "dia en què es va fer el pagament" },
+      "concepte": { "type": "string", "description": "text lliure que diu què s'ha pagat; sovint cita una persona, un negoci o un esdeveniment (de vegades diversos) que poden ser contactes d'altres eines", "examples": ["Compra de la setmana", "Pa i formatge del forn d'en Pere", "Regal per a la Marta"] },
+      "import": { "type": "number", "description": "import total pagat en euros, ja sencer (no per unitat)" },
+      "qui": { "type": "string", "description": "nom de pila de la persona de la parella que ha pagat" , "examples": ["Anna", "Joan"] },
+      "categoria": { "type": "string", "description": "categoria que la parella assigna a la despesa, en una paraula (casa, menjar, salut...); la fan servir ells, la llista pot créixer", "examples": ["casa", "oci", "transport"] },
+      "pagat_amb": { "type": "string", "description": "mitjà de pagament, en text curt (efectiu, targeta, bizum, transferència, domiciliat...)", "examples": ["targeta", "domiciliat"] }
+    },
+    "required": ["quan", "concepte", "import", "qui", "categoria", "pagat_amb"]
+  },
+  "agenda": {
+    "title": "Pla de l'agenda",
+    "description": "Un pla amb data i hora de la parella (cita, reunió, sopar, feina), un registre per pla, amb la gent que hi va. No guarda durada ni recordatoris; molts plans són en el futur.",
+    "type": "object",
+    "properties": {
+      "dia": { "type": "string", "format": "date", "description": "dia en què té lloc el pla; pot ser futur" },
+      "hora": { "type": "string", "format": "time", "description": "hora d'inici del pla" },
+      "titol": { "type": "string", "description": "títol lliure del pla, escrit com una frase curta que de vegades cita persones o llocs i un motiu", "examples": ["Visita al veterinari", "Sopar amb els veïns", "Reunió amb el gestor"] },
+      "lloc": { "type": "string", "description": "lloc on es fa, en text lliure: nom d'un local o negoci, adreça o població, de vegades amb la població després d'una coma; pot coincidir amb llocs o empreses d'altres eines", "examples": ["Bar Els Arcs, Reus", "Carrer Nou 4", "Cambrils"] },
+      "amb": { "type": "array", "items": { "type": "string", "description": "una persona que hi participa, escrita amb nom de pila o nom i cognom; inclou les persones de la parella i pot coincidir amb contactes d'altres eines" }, "description": "llista de totes les persones que participen en el pla, incloent-hi les de la parella que hi van", "examples": [["Marta", "Pol"], ["Anna", "Joan Mas"]] },
+      "tipus": { "type": "string", "description": "classe de pla en una paraula (família, feina, amics, oci, salut...); la fa servir la parella, la llista pot créixer", "examples": ["amics", "feina"] }
+    },
+    "required": ["dia", "hora", "titol", "lloc", "amb", "tipus"]
+  }
+}

@@ -1,0 +1,3985 @@
+{
+  "date": "2026-10-27",
+  "tools": [
+    {
+      "name": "Menjars del nadó",
+      "queries": [
+        {
+          "name": "preses_bebe",
+          "description": "Torna cada àpat que ha fet el nadó, amb la data, l'hora, el tipus de menjar, els mil·lilitres i qui li ho ha donat.",
+          "records": [
+            {
+              "data": "2026-10-14",
+              "hora": "19:00",
+              "tipus": "biberó",
+              "ml": 130,
+              "qui_ho_dona": "Jordi"
+            },
+            {
+              "data": "2026-10-20",
+              "hora": "08:15",
+              "tipus": "biberó",
+              "ml": 120,
+              "qui_ho_dona": "Marta"
+            },
+            {
+              "data": "2026-10-22",
+              "hora": "13:00",
+              "tipus": "paparra",
+              "ml": 90,
+              "qui_ho_dona": "Jordi"
+            },
+            {
+              "data": "2026-10-24",
+              "hora": "07:50",
+              "tipus": "biberó",
+              "ml": 150,
+              "qui_ho_dona": "Marta"
+            },
+            {
+              "data": "2026-10-25",
+              "hora": "12:30",
+              "tipus": "fruita",
+              "ml": 60,
+              "qui_ho_dona": "Pere"
+            },
+            {
+              "data": "2026-10-26",
+              "hora": "08:00",
+              "tipus": "biberó",
+              "ml": 140,
+              "qui_ho_dona": "Marta"
+            },
+            {
+              "data": "2026-10-26",
+              "hora": "13:10",
+              "tipus": "paparra",
+              "ml": 100,
+              "qui_ho_dona": "Jordi"
+            },
+            {
+              "data": "2026-10-26",
+              "hora": "19:20",
+              "tipus": "biberó",
+              "ml": 160,
+              "qui_ho_dona": "Jordi"
+            },
+            {
+              "data": "2026-10-27",
+              "hora": "07:45",
+              "tipus": "biberó",
+              "ml": 150,
+              "qui_ho_dona": "Marta"
+            },
+            {
+              "data": "2026-10-27",
+              "hora": "12:40",
+              "tipus": "fruita",
+              "ml": 70,
+              "qui_ho_dona": "Pere"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Registre de son",
+      "queries": [
+        {
+          "name": "nits_son",
+          "description": "Torna cada nit de son del nadó, amb la data en què es desperta, les hores dormides, els despertars, el lloc on dorm i qui l'ha adormit.",
+          "records": [
+            {
+              "data": "2026-10-13",
+              "hores": 8,
+              "despertars": 3,
+              "lloc": "bressol",
+              "qui_l_adorm": "Marta"
+            },
+            {
+              "data": "2026-10-18",
+              "hores": 9.5,
+              "despertars": 2,
+              "lloc": "bressol",
+              "qui_l_adorm": "Marta"
+            },
+            {
+              "data": "2026-10-20",
+              "hores": 8.5,
+              "despertars": 3,
+              "lloc": "bressol",
+              "qui_l_adorm": "Jordi"
+            },
+            {
+              "data": "2026-10-22",
+              "hores": 10,
+              "despertars": 1,
+              "lloc": "bressol",
+              "qui_l_adorm": "Marta"
+            },
+            {
+              "data": "2026-10-23",
+              "hores": 7,
+              "despertars": 4,
+              "lloc": "llit dels pares",
+              "qui_l_adorm": "Jordi"
+            },
+            {
+              "data": "2026-10-24",
+              "hores": 9,
+              "despertars": 2,
+              "lloc": "bressol",
+              "qui_l_adorm": "Marta"
+            },
+            {
+              "data": "2026-10-25",
+              "hores": 8,
+              "despertars": 3,
+              "lloc": "llit dels pares",
+              "qui_l_adorm": "Jordi"
+            },
+            {
+              "data": "2026-10-26",
+              "hores": 10.5,
+              "despertars": 1,
+              "lloc": "bressol",
+              "qui_l_adorm": "Marta"
+            },
+            {
+              "data": "2026-10-27",
+              "hores": 9,
+              "despertars": 2,
+              "lloc": "bressol",
+              "qui_l_adorm": "Jordi"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Diari d'humor",
+      "queries": [
+        {
+          "name": "estats_anim",
+          "description": "Torna cada anotació d'humor, amb la data, la persona, com es sentia, una puntuació d'1 a 10 i una nota.",
+          "records": [
+            {
+              "data": "2026-10-15",
+              "persona": "Laia",
+              "humor": "content",
+              "puntuacio": 8,
+              "nota": "Dia tranquil"
+            },
+            {
+              "data": "2026-10-18",
+              "persona": "Laia",
+              "humor": "cansada",
+              "puntuacio": 4,
+              "nota": "Poc son"
+            },
+            {
+              "data": "2026-10-20",
+              "persona": "Jordi",
+              "humor": "nerviós",
+              "puntuacio": 5,
+              "nota": "Molta feina"
+            },
+            {
+              "data": "2026-10-22",
+              "persona": "Laia",
+              "humor": "trista",
+              "puntuacio": 3,
+              "nota": "Enyorança de la mare"
+            },
+            {
+              "data": "2026-10-24",
+              "persona": "Jordi",
+              "humor": "content",
+              "puntuacio": 8,
+              "nota": "Passeig pel parc"
+            },
+            {
+              "data": "2026-10-25",
+              "persona": "Laia",
+              "humor": "tranquil·la",
+              "puntuacio": 7,
+              "nota": "Migdiada llarga"
+            },
+            {
+              "data": "2026-10-26",
+              "persona": "Jordi",
+              "humor": "cansat",
+              "puntuacio": 4,
+              "nota": "Nit difícil"
+            },
+            {
+              "data": "2026-10-26",
+              "persona": "Laia",
+              "humor": "cansada",
+              "puntuacio": 5,
+              "nota": "Visita dels sogres"
+            },
+            {
+              "data": "2026-10-27",
+              "persona": "Laia",
+              "humor": "content",
+              "puntuacio": 7,
+              "nota": "Sol al balcó"
+            },
+            {
+              "data": "2026-10-27",
+              "persona": "Jordi",
+              "humor": "nerviós",
+              "puntuacio": 6,
+              "nota": "Reunió a la feina"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Diari de símptomes",
+      "queries": [
+        {
+          "name": "simptomes",
+          "description": "Torna cada símptoma apuntat, amb la data, la persona, el símptoma, la temperatura en graus i el medicament que ha près.",
+          "records": [
+            {
+              "data": "2026-10-16",
+              "persona": "Arnau",
+              "simptoma": "tos",
+              "temperatura": 36.8,
+              "medicament": "cap"
+            },
+            {
+              "data": "2026-10-19",
+              "persona": "Arnau",
+              "simptoma": "febre",
+              "temperatura": 38.5,
+              "medicament": "paracetamol"
+            },
+            {
+              "data": "2026-10-20",
+              "persona": "Arnau",
+              "simptoma": "febre",
+              "temperatura": 38.1,
+              "medicament": "paracetamol"
+            },
+            {
+              "data": "2026-10-21",
+              "persona": "Laia",
+              "simptoma": "mal de cap",
+              "temperatura": 36.6,
+              "medicament": "ibuprofè"
+            },
+            {
+              "data": "2026-10-23",
+              "persona": "Arnau",
+              "simptoma": "mocs",
+              "temperatura": 37.0,
+              "medicament": "sèrum fisiològic"
+            },
+            {
+              "data": "2026-10-24",
+              "persona": "Jordi",
+              "simptoma": "mal de coll",
+              "temperatura": 37.2,
+              "medicament": "cap"
+            },
+            {
+              "data": "2026-10-25",
+              "persona": "Arnau",
+              "simptoma": "tos",
+              "temperatura": 36.9,
+              "medicament": "xarop"
+            },
+            {
+              "data": "2026-10-26",
+              "persona": "Laia",
+              "simptoma": "mal de cap",
+              "temperatura": 36.7,
+              "medicament": "paracetamol"
+            },
+            {
+              "data": "2026-10-27",
+              "persona": "Arnau",
+              "simptoma": "mocs",
+              "temperatura": 36.8,
+              "medicament": "sèrum fisiològic"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Visites al metge",
+      "queries": [
+        {
+          "name": "visites_metge",
+          "description": "Torna cada visita mèdica, amb la data, l'hora, l'especialista, el centre, les persones que hi van i els euros que costa.",
+          "records": [
+            {
+              "data": "2026-10-09",
+              "hora": "10:00",
+              "especialista": "pediatra",
+              "centre": "CAP Sants",
+              "qui_hi_va": [
+                "Laia",
+                "Arnau"
+              ],
+              "euros": 0
+            },
+            {
+              "data": "2026-10-15",
+              "hora": "16:30",
+              "especialista": "ginecòloga",
+              "centre": "Hospital Clínic",
+              "qui_hi_va": [
+                "Laia"
+              ],
+              "euros": 0
+            },
+            {
+              "data": "2026-10-21",
+              "hora": "09:15",
+              "especialista": "pediatra",
+              "centre": "CAP Sants",
+              "qui_hi_va": [
+                "Laia",
+                "Jordi",
+                "Arnau"
+              ],
+              "euros": 0
+            },
+            {
+              "data": "2026-10-27",
+              "hora": "11:00",
+              "especialista": "dentista",
+              "centre": "Clínica Dental Gràcia",
+              "qui_hi_va": [
+                "Jordi"
+              ],
+              "euros": 55
+            },
+            {
+              "data": "2026-10-29",
+              "hora": "17:00",
+              "especialista": "fisioterapeuta",
+              "centre": "Centre de Salut Poblenou",
+              "qui_hi_va": [
+                "Laia"
+              ],
+              "euros": 35
+            },
+            {
+              "data": "2026-11-03",
+              "hora": "10:30",
+              "especialista": "pediatra",
+              "centre": "CAP Sants",
+              "qui_hi_va": [
+                "Laia",
+                "Arnau"
+              ],
+              "euros": 0
+            },
+            {
+              "data": "2026-11-05",
+              "hora": "12:00",
+              "especialista": "dermatòleg",
+              "centre": "Hospital Sant Pau",
+              "qui_hi_va": [
+                "Arnau"
+              ],
+              "euros": 80
+            },
+            {
+              "data": "2026-11-12",
+              "hora": "08:45",
+              "especialista": "oculista",
+              "centre": "Clínica Barraquer",
+              "qui_hi_va": [
+                "Jordi"
+              ],
+              "euros": 45
+            },
+            {
+              "data": "2026-11-20",
+              "hora": "15:00",
+              "especialista": "ginecòloga",
+              "centre": "Clínica Dexeus",
+              "qui_hi_va": [
+                "Laia"
+              ],
+              "euros": 70
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Vacunes de la família",
+      "queries": [
+        {
+          "name": "vacunes",
+          "description": "Torna cada vacuna, amb el nom, la persona, la data, el número de dosi, si ja s'ha posat i on.",
+          "records": [
+            {
+              "vacuna": "hexavalent",
+              "persona": "Arnau",
+              "data": "2026-09-29",
+              "dosi": 2,
+              "posada": true,
+              "lloc": "CAP Sants"
+            },
+            {
+              "vacuna": "pneumococ",
+              "persona": "Arnau",
+              "data": "2026-09-29",
+              "dosi": 2,
+              "posada": true,
+              "lloc": "CAP Sants"
+            },
+            {
+              "vacuna": "grip",
+              "persona": "Laia",
+              "data": "2026-10-14",
+              "dosi": 1,
+              "posada": true,
+              "lloc": "Farmàcia Roca"
+            },
+            {
+              "vacuna": "grip",
+              "persona": "Jordi",
+              "data": "2026-10-14",
+              "dosi": 1,
+              "posada": true,
+              "lloc": "Farmàcia Roca"
+            },
+            {
+              "vacuna": "rotavirus",
+              "persona": "Arnau",
+              "data": "2026-10-21",
+              "dosi": 2,
+              "posada": true,
+              "lloc": "CAP Sants"
+            },
+            {
+              "vacuna": "meningococ B",
+              "persona": "Arnau",
+              "data": "2026-10-29",
+              "dosi": 1,
+              "posada": false,
+              "lloc": "CAP Sants"
+            },
+            {
+              "vacuna": "tos ferina",
+              "persona": "Jordi",
+              "data": "2026-11-04",
+              "dosi": 1,
+              "posada": false,
+              "lloc": "CAP Sants"
+            },
+            {
+              "vacuna": "covid",
+              "persona": "Laia",
+              "data": "2026-11-10",
+              "dosi": 3,
+              "posada": false,
+              "lloc": "Hospital Clínic"
+            },
+            {
+              "vacuna": "hexavalent",
+              "persona": "Arnau",
+              "data": "2026-11-17",
+              "dosi": 3,
+              "posada": false,
+              "lloc": "CAP Sants"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "question": "A quina hora li va donar el biberó la Marta ahir al matí?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "hora": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hora"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "first(.preses_bebe[] | select(.data == \"2026-10-26\" and (.qui_ho_dona | ascii_downcase) == \"marta\")) | {hora: .hora}"
+    },
+    {
+      "question": "Què va menjar el Pere el dia 25?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "menjar": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "menjar"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "first(.preses_bebe[] | select((.qui_ho_dona | ascii_downcase) == \"pere\" and .data == \"2026-10-25\")) | {menjar: .tipus}"
+    },
+    {
+      "question": "Quanta paparra va menjar la setmana passada?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ml": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ml"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "first(.preses_bebe[] | select((.tipus | ascii_downcase) == \"paparra\" and .data >= \"2026-10-19\" and .data <= \"2026-10-25\")) | {ml: .ml}"
+    },
+    {
+      "question": "Qui li va donar el que va prendre a les 19:20?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "qui": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "qui"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "first(.preses_bebe[] | select(.hora == \"19:20\")) | {qui: .qui_ho_dona}"
+    },
+    {
+      "question": "Què li va donar el Jordi el dia 14?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "menjar": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "menjar"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "first(.preses_bebe[] | select((.qui_ho_dona | ascii_downcase) == \"jordi\" and .data == \"2026-10-14\")) | {menjar: .tipus}"
+    },
+    {
+      "question": "Qui li va fer menjar la fruita el 27?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "qui": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "qui"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "first(.preses_bebe[] | select((.tipus | ascii_downcase) == \"fruita\" and .data == \"2026-10-27\")) | {qui: .qui_ho_dona}"
+    },
+    {
+      "question": "Quant va menjar avui a les 7:45?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "quantitat": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "quantitat"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "first(.preses_bebe[] | select(.data == \"2026-10-27\" and .hora == \"07:45\")) | {quantitat: .ml}"
+    },
+    {
+      "question": "Quantes vegades ha menjat en total?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{total: (.preses_bebe | length)}"
+    },
+    {
+      "question": "Quants biberons ha pres des del dia 20?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "biberons": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "biberons"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{biberons: ([.preses_bebe[] | select((.tipus | ascii_downcase) == \"biberó\" and .data >= \"2026-10-20\")] | length)}"
+    },
+    {
+      "question": "Quants cops l'ha alimentat la Marta?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{total: ([.preses_bebe[] | select((.qui_ho_dona | ascii_downcase) == \"marta\")] | length)}"
+    },
+    {
+      "question": "Quantes paparres s'ha menjat?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "paparres": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "paparres"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{paparres: ([.preses_bebe[] | select((.tipus | ascii_downcase) == \"paparra\")] | length)}"
+    },
+    {
+      "question": "Quants ml de biberó ha pres en total?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ml": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ml"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{ml: (([.preses_bebe[] | select((.tipus | ascii_downcase) == \"biberó\") | .ml] | add) // 0)}"
+    },
+    {
+      "question": "De mitjana, quants ml pren per biberó?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana_ml": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mitjana_ml"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{mitjana_ml: ([.preses_bebe[] | select((.tipus | ascii_downcase) == \"biberó\") | .ml] | add / length)}"
+    },
+    {
+      "question": "Quant va menjar ahir entre tot?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ml": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ml"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{ml: (([.preses_bebe[] | select(.data == \"2026-10-26\") | .ml] | add) // 0)}"
+    },
+    {
+      "question": "Quant li ha donat el Jordi en total?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ml": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ml"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{ml: (([.preses_bebe[] | select((.qui_ho_dona | ascii_downcase) == \"jordi\") | .ml] | add) // 0)}"
+    },
+    {
+      "question": "A quines hores va menjar ahir?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "hores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "hores"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{hores: [.preses_bebe[] | select(.data == \"2026-10-26\") | .hora]}"
+    },
+    {
+      "question": "Quins dies li ha donat el biberó la Marta?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dies"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{dies: ([.preses_bebe[] | select((.qui_ho_dona | ascii_downcase) == \"marta\" and (.tipus | ascii_downcase) == \"biberó\") | .data] | unique)}"
+    },
+    {
+      "question": "Qui li ha donat paparra?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "persones": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "persones"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{persones: ([.preses_bebe[] | select((.tipus | ascii_downcase) == \"paparra\") | .qui_ho_dona] | unique)}"
+    },
+    {
+      "question": "A quines hores ha menjat més de 140 ml?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "hores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "hores"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{hores: [.preses_bebe[] | select(.ml > 140) | .hora]}"
+    },
+    {
+      "question": "Quin ha estat l'àpat més gran?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ml": {
+            "type": "number"
+          },
+          "qui": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ml",
+          "qui"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": ".preses_bebe | max_by(.ml) | {ml: .ml, qui: .qui_ho_dona}"
+    },
+    {
+      "question": "Quan va menjar paparra l'última vegada?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          },
+          "hora": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "hora"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "[.preses_bebe[] | select((.tipus | ascii_downcase) == \"paparra\" and .data <= \"2026-10-27\")] | max_by(.data) | {data: .data, hora: .hora}"
+    },
+    {
+      "question": "I l'àpat més petit, què va ser?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "menjar": {
+            "type": "string"
+          },
+          "ml": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "menjar",
+          "ml"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": ".preses_bebe | min_by(.ml) | {menjar: .tipus, ml: .ml}"
+    },
+    {
+      "question": "Quants cops va menjar ahir?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{total: ([.preses_bebe[] | select(.data == \"2026-10-26\")] | length)}"
+    },
+    {
+      "question": "Quants ml de biberó ha pres aquesta setmana?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ml": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ml"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{ml: (([.preses_bebe[] | select((.tipus | ascii_downcase) == \"biberó\" and .data >= \"2026-10-26\" and .data <= \"2026-11-01\") | .ml] | add) // 0)}"
+    },
+    {
+      "question": "Què ha menjat avui?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "menjars": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "menjars"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{menjars: [.preses_bebe[] | select(.data == \"2026-10-27\") | .tipus]}"
+    },
+    {
+      "question": "Quants àpats va fer la setmana passada?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{total: ([.preses_bebe[] | select(.data >= \"2026-10-19\" and .data <= \"2026-10-25\")] | length)}"
+    },
+    {
+      "question": "Ahir, quants biberons va prendre i quants ml van ser?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "biberons": {
+            "type": "integer"
+          },
+          "ml": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "biberons",
+          "ml"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{biberons: ([.preses_bebe[] | select((.tipus | ascii_downcase) == \"biberó\" and .data == \"2026-10-26\")] | length), ml: (([.preses_bebe[] | select((.tipus | ascii_downcase) == \"biberó\" and .data == \"2026-10-26\") | .ml] | add) // 0)}"
+    },
+    {
+      "question": "Quants àpats hi ha apuntats i quants ml sumen?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "ml": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "ml"
+        ]
+      },
+      "queries": [
+        "preses_bebe"
+      ],
+      "filter": "{total: (.preses_bebe | length), ml: ([.preses_bebe[] | .ml] | add)}"
+    },
+    {
+      "question": "Quant biberó va prendre ahir i quantes hores va dormir aquella nit?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ml": {
+            "type": "number"
+          },
+          "hores": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ml",
+          "hores"
+        ]
+      },
+      "queries": [
+        "preses_bebe",
+        "nits_son"
+      ],
+      "filter": "{ml: (([.preses_bebe[] | select((.tipus | ascii_downcase) == \"biberó\" and .data == \"2026-10-26\") | .ml] | add) // 0), hores: (first(.nits_son[] | select(.data == \"2026-10-26\")) | .hores)}"
+    },
+    {
+      "question": "Quina marca de llet en pols li donem?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "marca": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "marca"
+        ]
+      },
+      "queries": [],
+      "filter": null
+    },
+    {
+      "question": "Quantes hores va dormir la nit del 23?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "hores": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "hores"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "first(.nits_son[] | select(.data == \"2026-10-23\")) | {hores: .hores}"
+    },
+    {
+      "question": "Quants cops es va despertar el dia 22?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "despertars": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "despertars"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "first(.nits_son[] | select(.data == \"2026-10-22\")) | {despertars: .despertars}"
+    },
+    {
+      "question": "On va dormir el 25?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "lloc": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lloc"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "first(.nits_son[] | select(.data == \"2026-10-25\")) | {lloc: .lloc}"
+    },
+    {
+      "question": "Qui el va ficar al llit el dia 20?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "qui": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "qui"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "first(.nits_son[] | select(.data == \"2026-10-20\")) | {qui: .qui_l_adorm}"
+    },
+    {
+      "question": "El 23 va dormir al bressol?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "al_bressol": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "al_bressol"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "first(.nits_son[] | select(.data == \"2026-10-23\")) | {al_bressol: ((.lloc | ascii_downcase) == \"bressol\")}"
+    },
+    {
+      "question": "Quantes hores ha dormit avui?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "hores": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "hores"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "first(.nits_son[] | select(.data == \"2026-10-27\")) | {hores: .hores}"
+    },
+    {
+      "question": "Qui l'adormia el dia 13?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "qui": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "qui"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "first(.nits_son[] | select(.data == \"2026-10-13\")) | {qui: .qui_l_adorm}"
+    },
+    {
+      "question": "Quantes nits tenim apuntades?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{total: (.nits_son | length)}"
+    },
+    {
+      "question": "Quantes nits ha dormit al llit dels pares?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "nits": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nits"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{nits: ([.nits_son[] | select((.lloc | ascii_downcase) == \"llit dels pares\")] | length)}"
+    },
+    {
+      "question": "Quantes nits s'ha despertat més de dues vegades?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "nits": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nits"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{nits: ([.nits_son[] | select(.despertars > 2)] | length)}"
+    },
+    {
+      "question": "Quantes nits l'ha adormit el Jordi?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "nits": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nits"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{nits: ([.nits_son[] | select((.qui_l_adorm | ascii_downcase) == \"jordi\")] | length)}"
+    },
+    {
+      "question": "Quantes hores ha dormit entre totes les nits?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "hores": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "hores"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{hores: ([.nits_son[] | .hores] | add)}"
+    },
+    {
+      "question": "Quantes hores dorm de mitjana?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana_hores": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mitjana_hores"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{mitjana_hores: ([.nits_son[] | .hores] | add / length)}"
+    },
+    {
+      "question": "Quants despertars ha fet al bressol en total?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "despertars": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "despertars"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{despertars: (([.nits_son[] | select((.lloc | ascii_downcase) == \"bressol\") | .despertars] | add) // 0)}"
+    },
+    {
+      "question": "Quantes hores dorm de mitjana quan l'adorm la Marta?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana_hores": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mitjana_hores"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{mitjana_hores: ([.nits_son[] | select((.qui_l_adorm | ascii_downcase) == \"marta\") | .hores] | add / length)}"
+    },
+    {
+      "question": "Quines nits ha dormit més de 9 hores?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dies"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{dies: [.nits_son[] | select(.hores > 9) | .data]}"
+    },
+    {
+      "question": "On ha dormit, en general?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "llocs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "llocs"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{llocs: ([.nits_son[] | .lloc] | unique)}"
+    },
+    {
+      "question": "Quines nits només es va despertar un cop?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dies"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{dies: [.nits_son[] | select(.despertars == 1) | .data]}"
+    },
+    {
+      "question": "Quins dies l'ha adormit el Jordi?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dies"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{dies: [.nits_son[] | select((.qui_l_adorm | ascii_downcase) == \"jordi\") | .data]}"
+    },
+    {
+      "question": "Quina nit va dormir més?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          },
+          "hores": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "hores"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": ".nits_son | max_by(.hores) | {data: .data, hores: .hores}"
+    },
+    {
+      "question": "I quin dia va dormir menys?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          },
+          "hores": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "hores"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": ".nits_son | min_by(.hores) | {data: .data, hores: .hores}"
+    },
+    {
+      "question": "Quan va ser l'última nit al llit dels pares?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "[.nits_son[] | select((.lloc | ascii_downcase) == \"llit dels pares\" and .data <= \"2026-10-27\")] | max_by(.data) | {data: .data}"
+    },
+    {
+      "question": "Quantes hores va dormir ahir?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "hores": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "hores"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "first(.nits_son[] | select(.data == \"2026-10-26\")) | {hores: .hores}"
+    },
+    {
+      "question": "Quantes hores ha dormit aquesta setmana?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "hores": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "hores"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{hores: (([.nits_son[] | select(.data >= \"2026-10-26\" and .data <= \"2026-11-01\") | .hores] | add) // 0)}"
+    },
+    {
+      "question": "La setmana passada, quantes nits es va despertar tres cops o més?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "nits": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nits"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{nits: ([.nits_son[] | select(.data >= \"2026-10-19\" and .data <= \"2026-10-25\" and .despertars >= 3)] | length)}"
+    },
+    {
+      "question": "Quants despertars ha fet els últims 7 dies?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "despertars": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "despertars"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{despertars: (([.nits_son[] | select(.data >= \"2026-10-21\" and .data <= \"2026-10-27\") | .despertars] | add) // 0)}"
+    },
+    {
+      "question": "Aquest mes, quantes hores dorm de mitjana i quantes nits són?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana_hores": {
+            "type": "number"
+          },
+          "nits": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mitjana_hores",
+          "nits"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": "{mitjana_hores: ([.nits_son[] | select(.data >= \"2026-10-01\" and .data <= \"2026-10-31\") | .hores] | add / length), nits: ([.nits_son[] | select(.data >= \"2026-10-01\" and .data <= \"2026-10-31\")] | length)}"
+    },
+    {
+      "question": "Quina ha estat la nit més llarga i quants despertars hi va haver?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          },
+          "despertars": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "despertars"
+        ]
+      },
+      "queries": [
+        "nits_son"
+      ],
+      "filter": ".nits_son | max_by(.hores) | {data: .data, despertars: .despertars}"
+    },
+    {
+      "question": "Quantes hores ha dormit avui i quin va ser el primer que va menjar?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "hores": {
+            "type": "number"
+          },
+          "menjar": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hores",
+          "menjar"
+        ]
+      },
+      "queries": [
+        "nits_son",
+        "preses_bebe"
+      ],
+      "filter": "{hores: (first(.nits_son[] | select(.data == \"2026-10-27\")) | .hores), menjar: ([.preses_bebe[] | select(.data == \"2026-10-27\")] | min_by(.hora) | .tipus)}"
+    },
+    {
+      "question": "De quin color és el pijama que porta per dormir?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "color"
+        ]
+      },
+      "queries": [],
+      "filter": null
+    },
+    {
+      "question": "Com es sentia la Laia el dia 22?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "humor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "humor"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "first(.estats_anim[] | select((.persona | ascii_downcase) == \"laia\" and .data == \"2026-10-22\")) | {humor: .humor}"
+    },
+    {
+      "question": "Què va escriure el Jordi el 24?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "nota": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nota"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "first(.estats_anim[] | select((.persona | ascii_downcase) == \"jordi\" and .data == \"2026-10-24\")) | {nota: .nota}"
+    },
+    {
+      "question": "Quina puntuació es va posar la Laia el dia 25?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "puntuacio": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "puntuacio"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "first(.estats_anim[] | select((.persona | ascii_downcase) == \"laia\" and .data == \"2026-10-25\")) | {puntuacio: .puntuacio}"
+    },
+    {
+      "question": "Per què estava cansada la Laia ahir?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "motiu": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "motiu"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "first(.estats_anim[] | select((.persona | ascii_downcase) == \"laia\" and .data == \"2026-10-26\")) | {motiu: .nota}"
+    },
+    {
+      "question": "Com estava el Jordi el dia 20?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "humor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "humor"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "first(.estats_anim[] | select((.persona | ascii_downcase) == \"jordi\" and .data == \"2026-10-20\")) | {humor: .humor}"
+    },
+    {
+      "question": "Quin dia va estar trista la Laia?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dia": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "dia"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "first(.estats_anim[] | select((.persona | ascii_downcase) == \"laia\" and (.humor | ascii_downcase) == \"trista\")) | {dia: .data}"
+    },
+    {
+      "question": "Com se sentia el dia 15?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "humor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "humor"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "first(.estats_anim[] | select(.data == \"2026-10-15\")) | {humor: .humor}"
+    },
+    {
+      "question": "Quants registres hi ha?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{total: (.estats_anim | length)}"
+    },
+    {
+      "question": "Quantes vegades ha apuntat com se sentia la Laia?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{total: ([.estats_anim[] | select((.persona | ascii_downcase) == \"laia\")] | length)}"
+    },
+    {
+      "question": "Quants cops algú ha estat content?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{total: ([.estats_anim[] | select((.humor | ascii_downcase) == \"content\")] | length)}"
+    },
+    {
+      "question": "Quantes vegades el Jordi s'ha posat menys d'un 5?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{total: ([.estats_anim[] | select((.persona | ascii_downcase) == \"jordi\" and .puntuacio < 5)] | length)}"
+    },
+    {
+      "question": "Quina nota de mitjana es posa la Laia?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mitjana"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{mitjana: ([.estats_anim[] | select((.persona | ascii_downcase) == \"laia\") | .puntuacio] | add / length)}"
+    },
+    {
+      "question": "I el Jordi, quina mitjana té?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mitjana"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{mitjana: ([.estats_anim[] | select((.persona | ascii_downcase) == \"jordi\") | .puntuacio] | add / length)}"
+    },
+    {
+      "question": "Quina és la mitjana de tothom?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mitjana"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{mitjana: ([.estats_anim[] | .puntuacio] | add / length)}"
+    },
+    {
+      "question": "Aquest mes, quants punts ha sumat la Laia?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "punts": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "punts"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{punts: (([.estats_anim[] | select((.persona | ascii_downcase) == \"laia\" and .data >= \"2026-10-01\" and .data <= \"2026-10-31\") | .puntuacio] | add) // 0)}"
+    },
+    {
+      "question": "Quins dies ha estat cansada la Laia?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dies"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{dies: [.estats_anim[] | select((.persona | ascii_downcase) == \"laia\" and (.humor | ascii_downcase) == \"cansada\") | .data]}"
+    },
+    {
+      "question": "Què ha escrit el Jordi?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "notes"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{notes: [.estats_anim[] | select((.persona | ascii_downcase) == \"jordi\") | .nota]}"
+    },
+    {
+      "question": "Qui s'ha sentit nerviós?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "persones": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "persones"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{persones: ([.estats_anim[] | select((.humor | ascii_downcase) == \"nerviós\") | .persona] | unique)}"
+    },
+    {
+      "question": "Quins dies han estat de 7 o més?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dies"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{dies: ([.estats_anim[] | select(.puntuacio >= 7) | .data] | unique)}"
+    },
+    {
+      "question": "Quin va ser el pitjor dia de la Laia?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dia": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          },
+          "puntuacio": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dia",
+          "puntuacio"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "[.estats_anim[] | select((.persona | ascii_downcase) == \"laia\")] | min_by(.puntuacio) | {dia: .data, puntuacio: .puntuacio}"
+    },
+    {
+      "question": "I el millor del Jordi?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dia": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "dia"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "[.estats_anim[] | select((.persona | ascii_downcase) == \"jordi\")] | max_by(.puntuacio) | {dia: .data}"
+    },
+    {
+      "question": "Com estava la Laia l'última vegada que ho va apuntar?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "humor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "humor"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "[.estats_anim[] | select((.persona | ascii_downcase) == \"laia\" and .data <= \"2026-10-27\")] | max_by(.data) | {humor: .humor}"
+    },
+    {
+      "question": "Com estava la Laia ahir?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "humor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "humor"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "first(.estats_anim[] | select((.persona | ascii_downcase) == \"laia\" and .data == \"2026-10-26\")) | {humor: .humor}"
+    },
+    {
+      "question": "Quants registres hi ha d'avui?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{total: ([.estats_anim[] | select(.data == \"2026-10-27\")] | length)}"
+    },
+    {
+      "question": "Quina puntuació de mitjana hi ha aquesta setmana?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mitjana"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{mitjana: ([.estats_anim[] | select(.data >= \"2026-10-26\" and .data <= \"2026-11-01\") | .puntuacio] | add / length)}"
+    },
+    {
+      "question": "Com es van sentir la setmana passada?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "humors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "humors"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{humors: [.estats_anim[] | select(.data >= \"2026-10-19\" and .data <= \"2026-10-25\") | .humor]}"
+    },
+    {
+      "question": "Com està el Jordi avui i quina nota té?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "humor": {
+            "type": "string"
+          },
+          "puntuacio": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "humor",
+          "puntuacio"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "first(.estats_anim[] | select((.persona | ascii_downcase) == \"jordi\" and .data == \"2026-10-27\")) | {humor: .humor, puntuacio: .puntuacio}"
+    },
+    {
+      "question": "Quantes vegades ho ha apuntat la Laia i amb quina mitjana?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "mitjana": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "mitjana"
+        ]
+      },
+      "queries": [
+        "estats_anim"
+      ],
+      "filter": "{total: ([.estats_anim[] | select((.persona | ascii_downcase) == \"laia\")] | length), mitjana: ([.estats_anim[] | select((.persona | ascii_downcase) == \"laia\") | .puntuacio] | add / length)}"
+    },
+    {
+      "question": "Com estava la Laia el 22 i quina temperatura tenia l'Arnau el 23?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "humor": {
+            "type": "string"
+          },
+          "temperatura": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "humor",
+          "temperatura"
+        ]
+      },
+      "queries": [
+        "estats_anim",
+        "simptomes"
+      ],
+      "filter": "{humor: (first(.estats_anim[] | select((.persona | ascii_downcase) == \"laia\" and .data == \"2026-10-22\")) | .humor), temperatura: (first(.simptomes[] | select((.persona | ascii_downcase) == \"arnau\" and .data == \"2026-10-23\")) | .temperatura)}"
+    },
+    {
+      "question": "Quantes hores va plorar la Laia?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "hores": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "hores"
+        ]
+      },
+      "queries": [],
+      "filter": null
+    },
+    {
+      "question": "Quina temperatura tenia l'Arnau el dia 19?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "temperatura": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "temperatura"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "first(.simptomes[] | select((.persona | ascii_downcase) == \"arnau\" and .data == \"2026-10-19\")) | {temperatura: .temperatura}"
+    },
+    {
+      "question": "Què li va donar a l'Arnau el 25?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "medicament": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "medicament"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "first(.simptomes[] | select((.persona | ascii_downcase) == \"arnau\" and .data == \"2026-10-25\")) | {medicament: .medicament}"
+    },
+    {
+      "question": "Què va tenir el Jordi?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "simptoma": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "simptoma"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "first(.simptomes[] | select((.persona | ascii_downcase) == \"jordi\")) | {simptoma: .simptoma}"
+    },
+    {
+      "question": "Què li feia mal a la Laia el dia 21?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "simptoma": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "simptoma"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "first(.simptomes[] | select((.persona | ascii_downcase) == \"laia\" and .data == \"2026-10-21\")) | {simptoma: .simptoma}"
+    },
+    {
+      "question": "El Jordi va prendre alguna cosa?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ha_pres_medicament": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ha_pres_medicament"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "first(.simptomes[] | select((.persona | ascii_downcase) == \"jordi\")) | {ha_pres_medicament: ((.medicament | ascii_downcase) != \"cap\")}"
+    },
+    {
+      "question": "Quina temperatura tenia l'Arnau avui?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "temperatura": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "temperatura"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "first(.simptomes[] | select((.persona | ascii_downcase) == \"arnau\" and .data == \"2026-10-27\")) | {temperatura: .temperatura}"
+    },
+    {
+      "question": "Què li va passar a l'Arnau el 16?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "simptoma": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "simptoma"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "first(.simptomes[] | select((.persona | ascii_downcase) == \"arnau\" and .data == \"2026-10-16\")) | {simptoma: .simptoma}"
+    },
+    {
+      "question": "Quants símptomes hi ha apuntats?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{total: (.simptomes | length)}"
+    },
+    {
+      "question": "Quantes vegades ha tingut febre l'Arnau?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{total: ([.simptomes[] | select((.persona | ascii_downcase) == \"arnau\" and (.simptoma | ascii_downcase) == \"febre\")] | length)}"
+    },
+    {
+      "question": "Quantes vegades hem donat paracetamol?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{total: ([.simptomes[] | select((.medicament | ascii_downcase) == \"paracetamol\")] | length)}"
+    },
+    {
+      "question": "Quants cops ha tingut mal de cap la Laia?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{total: ([.simptomes[] | select((.persona | ascii_downcase) == \"laia\" and (.simptoma | ascii_downcase | contains(\"mal de cap\")))] | length)}"
+    },
+    {
+      "question": "Quina temperatura mitjana ha tingut l'Arnau?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mitjana"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{mitjana: ([.simptomes[] | select((.persona | ascii_downcase) == \"arnau\") | .temperatura] | add / length)}"
+    },
+    {
+      "question": "Quina temperatura mitjana hi ha quan hi ha febre?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mitjana"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{mitjana: ([.simptomes[] | select((.simptoma | ascii_downcase) == \"febre\") | .temperatura] | add / length)}"
+    },
+    {
+      "question": "I la mitjana de temperatura de la Laia?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mitjana"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{mitjana: ([.simptomes[] | select((.persona | ascii_downcase) == \"laia\") | .temperatura] | add / length)}"
+    },
+    {
+      "question": "Aquest mes, quina temperatura mitjana hi ha hagut entre tots?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mitjana"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{mitjana: ([.simptomes[] | select(.data >= \"2026-10-01\" and .data <= \"2026-10-31\") | .temperatura] | add / length)}"
+    },
+    {
+      "question": "Quins medicaments ha près l'Arnau?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "medicaments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "medicaments"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{medicaments: ([.simptomes[] | select((.persona | ascii_downcase) == \"arnau\" and (.medicament | ascii_downcase) != \"cap\") | .medicament] | unique)}"
+    },
+    {
+      "question": "Quins dies ha tingut mal de cap la Laia?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dies"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{dies: [.simptomes[] | select((.persona | ascii_downcase) == \"laia\" and (.simptoma | ascii_downcase | contains(\"mal de cap\"))) | .data]}"
+    },
+    {
+      "question": "Quins dies ha passat de 37 graus?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dies"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{dies: [.simptomes[] | select(.temperatura > 37) | .data]}"
+    },
+    {
+      "question": "Qui ha tingut tos?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "persones": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "persones"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{persones: ([.simptomes[] | select((.simptoma | ascii_downcase) == \"tos\") | .persona] | unique)}"
+    },
+    {
+      "question": "Quan va tenir més febre?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": ".simptomes | max_by(.temperatura) | {data: .data}"
+    },
+    {
+      "question": "Quina va ser la temperatura més baixa i de qui?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "temperatura": {
+            "type": "number"
+          },
+          "persona": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "temperatura",
+          "persona"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": ".simptomes | min_by(.temperatura) | {temperatura: .temperatura, persona: .persona}"
+    },
+    {
+      "question": "Quan va ser l'última vegada que l'Arnau va tenir febre?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "[.simptomes[] | select((.persona | ascii_downcase) == \"arnau\" and (.simptoma | ascii_downcase) == \"febre\" and .data <= \"2026-10-27\")] | max_by(.data) | {data: .data}"
+    },
+    {
+      "question": "Qui està malalt avui?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "persones": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "persones"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{persones: [.simptomes[] | select(.data == \"2026-10-27\") | .persona]}"
+    },
+    {
+      "question": "Quants símptomes hi ha hagut aquesta setmana?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{total: ([.simptomes[] | select(.data >= \"2026-10-26\" and .data <= \"2026-11-01\")] | length)}"
+    },
+    {
+      "question": "Què va tenir l'Arnau la setmana passada?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "simptomes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "simptomes"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{simptomes: ([.simptomes[] | select((.persona | ascii_downcase) == \"arnau\" and .data >= \"2026-10-19\" and .data <= \"2026-10-25\") | .simptoma] | unique)}"
+    },
+    {
+      "question": "Quants cops s'ha trobat malament algú aquests últims 7 dies?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{total: ([.simptomes[] | select(.data >= \"2026-10-21\" and .data <= \"2026-10-27\")] | length)}"
+    },
+    {
+      "question": "Quina és la febre més alta i qui la va tenir?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "temperatura": {
+            "type": "number"
+          },
+          "persona": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "temperatura",
+          "persona"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": ".simptomes | max_by(.temperatura) | {temperatura: .temperatura, persona: .persona}"
+    },
+    {
+      "question": "Quants símptomes ha tingut l'Arnau i quina temperatura de mitjana?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "mitjana": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "mitjana"
+        ]
+      },
+      "queries": [
+        "simptomes"
+      ],
+      "filter": "{total: ([.simptomes[] | select((.persona | ascii_downcase) == \"arnau\")] | length), mitjana: ([.simptomes[] | select((.persona | ascii_downcase) == \"arnau\") | .temperatura] | add / length)}"
+    },
+    {
+      "question": "Quants dies ha estat cansada la Laia i quantes vegades l'Arnau ha tingut mocs?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dies_cansada": {
+            "type": "integer"
+          },
+          "vegades_mocs": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dies_cansada",
+          "vegades_mocs"
+        ]
+      },
+      "queries": [
+        "estats_anim",
+        "simptomes"
+      ],
+      "filter": "{dies_cansada: ([.estats_anim[] | select((.persona | ascii_downcase) == \"laia\" and (.humor | ascii_downcase) == \"cansada\")] | length), vegades_mocs: ([.simptomes[] | select((.persona | ascii_downcase) == \"arnau\" and (.simptoma | ascii_downcase) == \"mocs\")] | length)}"
+    },
+    {
+      "question": "Quant pesa l'Arnau?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "pes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "pes"
+        ]
+      },
+      "queries": [],
+      "filter": null
+    },
+    {
+      "question": "A quina hora és el dentista?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "hora": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hora"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "first(.visites_metge[] | select((.especialista | ascii_downcase) == \"dentista\")) | {hora: .hora}"
+    },
+    {
+      "question": "On anem al dermatòleg?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "centre": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "centre"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "first(.visites_metge[] | select((.especialista | ascii_downcase) == \"dermatòleg\")) | {centre: .centre}"
+    },
+    {
+      "question": "Qui va anar al pediatre el 21?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "persones": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "persones"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "first(.visites_metge[] | select((.especialista | ascii_downcase) == \"pediatra\" and .data == \"2026-10-21\")) | {persones: .qui_hi_va}"
+    },
+    {
+      "question": "On va el Jordi a l'oculista?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "centre": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "centre"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "first(.visites_metge[] | select((.especialista | ascii_downcase) == \"oculista\")) | {centre: .centre}"
+    },
+    {
+      "question": "Quant val la cita de la fisio?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "euros": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "euros"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "first(.visites_metge[] | select((.especialista | ascii_downcase) == \"fisioterapeuta\")) | {euros: .euros}"
+    },
+    {
+      "question": "A quina hora era la ginecòloga el 15?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "hora": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hora"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "first(.visites_metge[] | select((.especialista | ascii_downcase) == \"ginecòloga\" and .data == \"2026-10-15\")) | {hora: .hora}"
+    },
+    {
+      "question": "Quin dia toca el dermatòleg?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dia": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "dia"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "first(.visites_metge[] | select((.especialista | ascii_downcase) == \"dermatòleg\")) | {dia: .data}"
+    },
+    {
+      "question": "Quantes visites hi ha apuntades?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{total: (.visites_metge | length)}"
+    },
+    {
+      "question": "A quantes visites va l'Arnau?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{total: ([.visites_metge[] | select(any(.qui_hi_va[]; ascii_downcase == \"arnau\"))] | length)}"
+    },
+    {
+      "question": "Quantes visites són de pagament?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{total: ([.visites_metge[] | select(.euros > 0)] | length)}"
+    },
+    {
+      "question": "Quantes vegades toca pediatre?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{total: ([.visites_metge[] | select((.especialista | ascii_downcase) == \"pediatra\")] | length)}"
+    },
+    {
+      "question": "Quants euros costen totes les visites?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "euros": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "euros"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{euros: ([.visites_metge[] | .euros] | add)}"
+    },
+    {
+      "question": "Quant costa de mitjana una visita de pagament?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana_euros": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mitjana_euros"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{mitjana_euros: ([.visites_metge[] | select(.euros > 0) | .euros] | add / length)}"
+    },
+    {
+      "question": "Quant ens costen les visites del Jordi?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "euros": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "euros"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{euros: (([.visites_metge[] | select(any(.qui_hi_va[]; ascii_downcase == \"jordi\")) | .euros] | add) // 0)}"
+    },
+    {
+      "question": "Quant paguem per les visites de la Laia?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "euros": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "euros"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{euros: (([.visites_metge[] | select(any(.qui_hi_va[]; ascii_downcase == \"laia\")) | .euros] | add) // 0)}"
+    },
+    {
+      "question": "Quins especialistes ens queden per veure des de demà?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "especialistes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "especialistes"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{especialistes: ([.visites_metge[] | select(.data >= \"2026-10-28\") | .especialista] | unique)}"
+    },
+    {
+      "question": "Quins dies va la Laia al pediatre?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dies"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{dies: [.visites_metge[] | select((.especialista | ascii_downcase) == \"pediatra\" and any(.qui_hi_va[]; ascii_downcase == \"laia\")) | .data]}"
+    },
+    {
+      "question": "A quins llocs ha d'anar l'Arnau?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "centres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "centres"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{centres: ([.visites_metge[] | select(any(.qui_hi_va[]; ascii_downcase == \"arnau\")) | .centre] | unique)}"
+    },
+    {
+      "question": "Quines visites costen més de 50 euros?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "especialistes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "especialistes"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{especialistes: [.visites_metge[] | select(.euros > 50) | .especialista]}"
+    },
+    {
+      "question": "Quina és la propera visita?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          },
+          "especialista": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "especialista"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "[.visites_metge[] | select(.data >= \"2026-10-27\")] | min_by(.data) | {data: .data, especialista: .especialista}"
+    },
+    {
+      "question": "Quan va ser l'última visita al pediatre?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          },
+          "hora": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "hora"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "[.visites_metge[] | select((.especialista | ascii_downcase) == \"pediatra\" and .data <= \"2026-10-27\")] | max_by(.data) | {data: .data, hora: .hora}"
+    },
+    {
+      "question": "Quina visita és la més cara?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "especialista": {
+            "type": "string"
+          },
+          "euros": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "especialista",
+          "euros"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": ".visites_metge | max_by(.euros) | {especialista: .especialista, euros: .euros}"
+    },
+    {
+      "question": "Què tenim avui?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "especialista": {
+            "type": "string"
+          },
+          "hora": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "especialista",
+          "hora"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "first(.visites_metge[] | select(.data == \"2026-10-27\")) | {especialista: .especialista, hora: .hora}"
+    },
+    {
+      "question": "Quantes visites hi ha aquesta setmana?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{total: ([.visites_metge[] | select(.data >= \"2026-10-26\" and .data <= \"2026-11-01\")] | length)}"
+    },
+    {
+      "question": "Quines visites tenim la setmana que ve?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "especialistes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "especialistes"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{especialistes: [.visites_metge[] | select(.data >= \"2026-11-02\" and .data <= \"2026-11-08\") | .especialista]}"
+    },
+    {
+      "question": "Quants diners ens gastem en metges aquest mes?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "euros": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "euros"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{euros: (([.visites_metge[] | select(.data >= \"2026-10-01\" and .data <= \"2026-10-31\") | .euros] | add) // 0)}"
+    },
+    {
+      "question": "Quan és el proper pediatre i a quina hora?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          },
+          "hora": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "hora"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "[.visites_metge[] | select((.especialista | ascii_downcase) == \"pediatra\" and .data >= \"2026-10-27\")] | min_by(.data) | {data: .data, hora: .hora}"
+    },
+    {
+      "question": "Quantes visites hi ha i quant costen en total?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "euros": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "euros"
+        ]
+      },
+      "queries": [
+        "visites_metge"
+      ],
+      "filter": "{total: (.visites_metge | length), euros: ([.visites_metge[] | .euros] | add)}"
+    },
+    {
+      "question": "Quan és la propera visita al pediatre i quan toca la propera vacuna de l'Arnau?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "visita": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          },
+          "vacuna": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "visita",
+          "vacuna"
+        ]
+      },
+      "queries": [
+        "visites_metge",
+        "vacunes"
+      ],
+      "filter": "{visita: ([.visites_metge[] | select((.especialista | ascii_downcase) == \"pediatra\" and .data >= \"2026-10-27\")] | min_by(.data) | .data), vacuna: ([.vacunes[] | select((.persona | ascii_downcase) == \"arnau\" and .posada == false and .data >= \"2026-10-27\")] | min_by(.data) | .data)}"
+    },
+    {
+      "question": "Com es diu la pediatra de l'Arnau?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "nom": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nom"
+        ]
+      },
+      "queries": [],
+      "filter": null
+    },
+    {
+      "question": "Quan es posa la vacuna del meningococ?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "first(.vacunes[] | select((.vacuna | ascii_downcase) == \"meningococ b\")) | {data: .data}"
+    },
+    {
+      "question": "On es vacuna el Jordi de la tos ferina?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "lloc": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lloc"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "first(.vacunes[] | select((.persona | ascii_downcase) == \"jordi\" and (.vacuna | ascii_downcase) == \"tos ferina\")) | {lloc: .lloc}"
+    },
+    {
+      "question": "Ja s'ha posat la del rotavirus?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "posada": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "posada"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "first(.vacunes[] | select((.vacuna | ascii_downcase) == \"rotavirus\")) | {posada: .posada}"
+    },
+    {
+      "question": "Quina dosi de l'hexavalent toca el 17 de novembre?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dosi": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dosi"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "first(.vacunes[] | select((.vacuna | ascii_downcase) == \"hexavalent\" and .data == \"2026-11-17\")) | {dosi: .dosi}"
+    },
+    {
+      "question": "Què es posa la Laia el dia 10 de novembre?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "vacuna": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "vacuna"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "first(.vacunes[] | select((.persona | ascii_downcase) == \"laia\" and .data == \"2026-11-10\")) | {vacuna: .vacuna}"
+    },
+    {
+      "question": "Quin dia es va posar la grip el Jordi?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dia": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "dia"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "first(.vacunes[] | select((.persona | ascii_downcase) == \"jordi\" and (.vacuna | ascii_downcase) == \"grip\")) | {dia: .data}"
+    },
+    {
+      "question": "On es posa la de la covid?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "lloc": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lloc"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "first(.vacunes[] | select((.vacuna | ascii_downcase) == \"covid\")) | {lloc: .lloc}"
+    },
+    {
+      "question": "Quantes vacunes hi ha apuntades?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{total: (.vacunes | length)}"
+    },
+    {
+      "question": "Quantes vacunes falten per posar?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{total: ([.vacunes[] | select(.posada | not)] | length)}"
+    },
+    {
+      "question": "Quantes vacunes s'ha posat l'Arnau?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{total: ([.vacunes[] | select((.persona | ascii_downcase) == \"arnau\" and .posada)] | length)}"
+    },
+    {
+      "question": "Quantes vacunes es posen al CAP Sants?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{total: ([.vacunes[] | select(.lloc | ascii_downcase | contains(\"cap sants\"))] | length)}"
+    },
+    {
+      "question": "Quantes dosis s'han posat en total?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dosis": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dosis"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{dosis: (([.vacunes[] | select(.posada) | .dosi] | add) // 0)}"
+    },
+    {
+      "question": "Quina és la dosi mitjana de les vacunes de l'Arnau?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana_dosi": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mitjana_dosi"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{mitjana_dosi: ([.vacunes[] | select((.persona | ascii_downcase) == \"arnau\") | .dosi] | add / length)}"
+    },
+    {
+      "question": "Quantes dosis ha posat la Laia ja?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dosis": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dosis"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{dosis: (([.vacunes[] | select((.persona | ascii_downcase) == \"laia\" and .posada) | .dosi] | add) // 0)}"
+    },
+    {
+      "question": "Quina dosi mitjana tenen les vacunes pendents?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mitjana_dosi": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mitjana_dosi"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{mitjana_dosi: ([.vacunes[] | select(.posada | not) | .dosi] | add / length)}"
+    },
+    {
+      "question": "Quines vacunes s'ha posat l'Arnau?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "vacunes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "vacunes"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{vacunes: [.vacunes[] | select((.persona | ascii_downcase) == \"arnau\" and .posada) | .vacuna]}"
+    },
+    {
+      "question": "Quines vacunes falten?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "vacunes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "vacunes"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{vacunes: [.vacunes[] | select(.posada | not) | .vacuna]}"
+    },
+    {
+      "question": "Qui s'ha vacunat de la grip?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "persones": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "persones"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{persones: [.vacunes[] | select((.vacuna | ascii_downcase) == \"grip\" and .posada) | .persona]}"
+    },
+    {
+      "question": "Quins dies hem d'anar al CAP Sants a vacunar?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dies"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{dies: [.vacunes[] | select(.lloc | ascii_downcase | contains(\"cap sants\")) | select(.posada | not) | .data]}"
+    },
+    {
+      "question": "Quina és la propera vacuna?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "vacuna": {
+            "type": "string"
+          },
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "vacuna",
+          "data"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "[.vacunes[] | select(.data >= \"2026-10-27\")] | min_by(.data) | {vacuna: .vacuna, data: .data}"
+    },
+    {
+      "question": "Quina va ser l'última vacuna que es van posar?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "vacuna": {
+            "type": "string"
+          },
+          "persona": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "vacuna",
+          "persona"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "[.vacunes[] | select(.data <= \"2026-10-27\")] | max_by(.data) | {vacuna: .vacuna, persona: .persona}"
+    },
+    {
+      "question": "Quina és l'última vacuna que està prevista?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "vacuna": {
+            "type": "string"
+          },
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          }
+        },
+        "required": [
+          "vacuna",
+          "data"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": ".vacunes | max_by(.data) | {vacuna: .vacuna, data: .data}"
+    },
+    {
+      "question": "Què es posa l'Arnau aquesta setmana?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "vacunes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "vacunes"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{vacunes: [.vacunes[] | select((.persona | ascii_downcase) == \"arnau\" and .data >= \"2026-10-26\" and .data <= \"2026-11-01\") | .vacuna]}"
+    },
+    {
+      "question": "Quantes vacunes hi ha la setmana que ve?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{total: ([.vacunes[] | select(.data >= \"2026-11-02\" and .data <= \"2026-11-08\")] | length)}"
+    },
+    {
+      "question": "Quantes vacunes ens vam posar la setmana passada?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{total: ([.vacunes[] | select(.data >= \"2026-10-19\" and .data <= \"2026-10-25\")] | length)}"
+    },
+    {
+      "question": "Quines vacunes hi ha aquest mes?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "vacunes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "vacunes"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{vacunes: ([.vacunes[] | select(.data >= \"2026-10-01\" and .data <= \"2026-10-31\") | .vacuna] | unique)}"
+    },
+    {
+      "question": "Quan és la propera vacuna i on?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          },
+          "lloc": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "lloc"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "[.vacunes[] | select(.data >= \"2026-10-27\")] | min_by(.data) | {data: .data, lloc: .lloc}"
+    },
+    {
+      "question": "Quantes vacunes s'ha posat la Laia i quantes li'n falten?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "posades": {
+            "type": "integer"
+          },
+          "pendents": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "posades",
+          "pendents"
+        ]
+      },
+      "queries": [
+        "vacunes"
+      ],
+      "filter": "{posades: ([.vacunes[] | select((.persona | ascii_downcase) == \"laia\" and .posada)] | length), pendents: ([.vacunes[] | select((.persona | ascii_downcase) == \"laia\" and (.posada | not))] | length)}"
+    },
+    {
+      "question": "Quin dia li toca la propera vacuna a l'Arnau i a quina hora és el proper pediatre?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "vacuna_dia": {
+            "type": "string",
+            "description": "AAAA-MM-DD"
+          },
+          "pediatre_hora": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "vacuna_dia",
+          "pediatre_hora"
+        ]
+      },
+      "queries": [
+        "vacunes",
+        "visites_metge"
+      ],
+      "filter": "{vacuna_dia: ([.vacunes[] | select((.persona | ascii_downcase) == \"arnau\" and .posada == false and .data >= \"2026-10-27\")] | min_by(.data) | .data), pediatre_hora: ([.visites_metge[] | select((.especialista | ascii_downcase) == \"pediatra\" and .data >= \"2026-10-27\")] | min_by(.data) | .hora)}"
+    },
+    {
+      "question": "Quant costa la vacuna del meningococ?",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "preu": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "preu"
+        ]
+      },
+      "queries": [],
+      "filter": null
+    }
+  ]
+}

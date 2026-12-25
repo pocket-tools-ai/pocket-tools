@@ -1,0 +1,71 @@
+  ✗ Quan és la sessió de programació que porta en Joan?
+      pla sessions_estudi first(.sessions_estudi[] | select((.qui_porta_apunts | ascii_downcase) == "joan")) | {dia: .dia}
+      → Answer(Object {"dia": String("2027-02-03")})
+      esperat {"dia":"2027-03-02"} (calien ["sessions_estudi"])
+  · no hi ha dades (seguretat 0.995), i és cert: Quin és el wifi de la biblioteca?
+  ✗ Quantes vegades he canviat el títol de la tesi?
+      pla capitols_tesi {total: ([.capitols_tesi[] | select(.capitol | ascii_downcase | contains("títol"))] | length)}
+      → Answer(Object {"total": Number(0)})
+      esperat null (calien [])
+  · no hi ha dades (seguretat 0.934), i és cert: Es pot seguir la xerrada en línia?
+  · no hi ha dades (seguretat 0.986), i és cert: Quant costa llogar el microscopi?
+  ✗ Quants llibres encara no he començat?
+      pla lectures_pendents {total: (.lectures_pendents | length)}
+      → Answer(Object {"total": Number(9)})
+      esperat {"total":4} (calien ["lectures_pendents"])
+  ✗ Quantes pàgines em falten dels llibres que no he començat?
+      pla lectures_pendents {pagines: (([.lectures_pendents[] | select(.estat == "llegit") | .pagines] | add) // 0)}
+      → Answer(Object {"pagines": Number(950)})
+      esperat {"pagines":1400} (calien ["lectures_pendents"])
+  ✗ Quantes pàgines tenen de mitjana els llibres que encara no he començat?
+      pla lectures_pendents {pagines_mitjanes: ([.lectures_pendents[] | select(.estat == "llegint") | .pagines] | add / length)}
+      → Answer(Object {"pagines_mitjanes": Number(245.0)})
+      esperat {"pagines_mitjanes":350.0} (calien ["lectures_pendents"])
+  ✗ Quins autors tinc de llibres que encara no he començat?
+      pla lectures_pendents {autors: ([.lectures_pendents[] | select(.estat == "llegit") | .autor] | unique)}
+      → Answer(Object {"autors": Array [String("Carles Pons"), String("Marta Ibars"), String("Núria Roca")]})
+      esperat {"autors":["Carles Pons","Pau Serra","Pere Gil"]} (calien ["lectures_pendents"])
+  ✗ Quins llibres sense acabar tinc amb termini abans de març?
+      pla lectures_pendents {titols: [.lectures_pendents[] | select(.data_limit < "2027-03-01") | .titol]}
+      → Answer(Object {"titols": Array [String("Mètodes de camp"), String("Ecologia del paisatge"), String("Estadística per a biòlegs"), String("Escriure una tesi")]})
+      esperat {"titols":["Estadística per a biòlegs"]} (calien ["lectures_pendents"])
+  ✗ Quin és el llibre més curt que encara no he llegit?
+      pla lectures_pendents .lectures_pendents | min_by(.pagines) | {titol: .titol, pagines: .pagines}
+      → Answer(Object {"titol": String("Escriure una tesi"), "pagines": Number(180)})
+      esperat {"titol":"Cartografia digital","pagines":210} (calien ["lectures_pendents"])
+  ✗ Quants llibres tinc sense començar i quantes pàgines sumen?
+      pla lectures_pendents {total: ([.lectures_pendents[] | select(.estat == "llegit")] | length), pagines: (([.lectures_pendents[] | select(.estat == "llegit") | .pagines] | add) // 0)}
+      → Answer(Object {"total": Number(3), "pagines": Number(950)})
+      esperat {"total":4,"pagines":1400} (calien ["lectures_pendents"])
+  · no hi ha dades (seguretat 0.942), i és cert: Quants llibres de la llista hi ha a la biblioteca?
+  ✗ Quina nota tinc a la pràctica de càlcul?
+      pla notes_assignatures first(.notes_assignatures[] | select((.assignatura | ascii_downcase) == "càlcul")) | {nota: .nota}
+      → Answer(Object {"nota": Number(6)})
+      esperat {"nota":7} (calien ["notes_assignatures"])
+  ✗ Vaig aprovar l'examen parcial de física?
+      pla notes_assignatures first(.notes_assignatures[] | select((.assignatura | ascii_downcase) == "física" and (.prova | ascii_downcase | contains("parcial")))) | {aprovat: (.nota >= 4.5)}
+      → Answer(Object {"aprovat": Bool(true)})
+      esperat {"aprovat":false} (calien ["notes_assignatures"])
+  ✗ Quantes proves he aprovat?
+      pla notes_assignatures {total: ([.notes_assignatures[] | select(.nota >= 4.5)] | length)}
+      → Answer(Object {"total": Number(10)})
+      esperat {"total":9} (calien ["notes_assignatures"])
+  ✗ Quines assignatures tenen alguna prova suspesa?
+      pla notes_assignatures {assignatures: ([.notes_assignatures[] | select(.dia < "2027-02-25") | .assignatura] | unique)}
+      → Answer(Object {"assignatures": Array [String("Càlcul"), String("Estadística"), String("Física"), String("Programació")]})
+      esperat {"assignatures":["Física"]} (calien ["notes_assignatures"])
+  ✗ Quines proves tinc a estadística?
+      pla sessions_estudi {proves: [.sessions_estudi[] | select((.assignatura | ascii_downcase) == "estadística") | .dia]}
+      → Answer(Object {"proves": Array [String("2027-01-19"), String("2027-01-28"), String("2027-02-25")]})
+      esperat {"proves":["Examen parcial","Pràctica 1"]} (calien ["notes_assignatures"])
+parse: error parsing grammar: expecting newline or end at ::= [^"\\\x00-\x1F] | "\\" ["\\/bfnrt]
+
+
+root ::= "{\"consultes\":[" (query ("," query)? "],\"filtre\":\"" char* "\"" | "],\"filtre\":null") "}"
+query ::= 
+char ::= [^"\\\x00-\x1F] | "\\" ["\\/bfnrt]
+
+  ✗ Quan surten les notes de l'examen final?: the grammar is refused: NullGrammar
+plan-qwen-4-Q8_0.gguf: encerts 165/180 (91.7%), tria les consultes 177/180, el router les ofereix 180/180, filtres sense resultat 0, errors 1; càrrega 772.6ms, mediana 11.93s (llegir 8.25s, dels quals abans de la pregunta 7.15s; escriure 2.85s), pitjor 40.28s, tokens 661
+    consultes ofertes per pregunta: de 0 a 4, mitjana 2.3
+    memòria màxima 1195184 kB (anònima ara 281920 kB)

@@ -1,0 +1,22 @@
+== jq gbnf e2_fill.json
+fg-eines-jq-Q8_0.gguf: camps correctes 2/12 (16.7%), casos sencers 1/6 (16.7%), consultes necessàries cridades 2/6, errors 0; càrrega 174.621363ms, mediana 2.257254971s, pitjor 3.007283832s, tokens mediana 329 (8 fils, Jq, Gbnf)
+    mediana llegint el prompt 1.611198829s, escrivint 642.134967ms
+== jq gbnf test_seen_full.jsonl
+fg-eines-jq-Q8_0.gguf: camps correctes 319/347 (91.9%), casos sencers 229/250 (91.6%), consultes necessàries cridades 235/250, errors 1; càrrega 173.507149ms, mediana 2.62268526s, pitjor 13.43906312s, tokens mediana 476 (8 fils, Jq, Gbnf)
+    mediana llegint el prompt 1.918951676s, escrivint 716.173468ms
+    per tipus: absent_tool 15/15, count 39/40, cross 10/14, extreme 15/15, latest 13/13, list 29/29, lookup 46/58, missing 20/21, sum 31/33, upcoming 11/11
+== jq gbnf test_unseen_full.jsonl
+fg-eines-jq-Q8_0.gguf: camps correctes 166/203 (81.8%), casos sencers 121/150 (80.7%), consultes necessàries cridades 135/150, errors 0; càrrega 176.055665ms, mediana 2.555563494s, pitjor 5.458591354s, tokens mediana 459 (8 fils, Jq, Gbnf)
+    mediana llegint el prompt 1.863910504s, escrivint 716.098627ms
+    per tipus: absent_tool 13/13, bool 2/2, count 25/28, cross 11/15, extreme 2/3, latest 12/12, list 12/15, lookup 15/25, missing 16/16, sum 12/20, upcoming 1/1
+== jq llguidance e2_fill.json
+fg-eines-jq-Q8_0.gguf: camps correctes 2/12 (16.7%), casos sencers 1/6 (16.7%), consultes necessàries cridades 2/6, errors 0; càrrega 176.303755ms, mediana 2.189612204s, pitjor 3.782120949s, tokens mediana 329 (8 fils, Jq, Llguidance)
+    mediana llegint el prompt 1.812665751s, escrivint 606.457034ms
+== jq llguidance test_seen_full.jsonl
+fg-eines-jq-Q8_0.gguf: camps correctes 319/347 (91.9%), casos sencers 229/250 (91.6%), consultes necessàries cridades 235/250, errors 1; càrrega 172.884733ms, mediana 2.615171436s, pitjor 13.759575s, tokens mediana 476 (8 fils, Jq, Llguidance)
+    mediana llegint el prompt 1.903107217s, escrivint 698.275152ms
+    per tipus: absent_tool 15/15, count 39/40, cross 10/14, extreme 15/15, latest 13/13, list 29/29, lookup 46/58, missing 20/21, sum 31/33, upcoming 11/11
+== jq llguidance test_unseen_full.jsonl
+fg-eines-jq-Q8_0.gguf: camps correctes 166/203 (81.8%), casos sencers 121/150 (80.7%), consultes necessàries cridades 135/150, errors 0; càrrega 205.959289ms, mediana 2.364629161s, pitjor 5.501658714s, tokens mediana 459 (8 fils, Jq, Llguidance)
+    mediana llegint el prompt 1.778325907s, escrivint 593.141ms
+    per tipus: absent_tool 13/13, bool 2/2, count 25/28, cross 11/15, extreme 2/3, latest 12/12, list 12/15, lookup 15/25, missing 16/16, sum 12/20, upcoming 1/1

@@ -1,0 +1,492 @@
+{
+  "date": "2027-05-21",
+  "reads": {
+    "sortides": {
+      "tool": "Sortides de l'agrupament",
+      "description": "Retorna les sortides del grup escolta amb el lloc, la data, el preu en euros, els apuntats i si cal tenda.",
+      "result": [
+        {
+          "lloc": "Montseny",
+          "data": "2027-04-24",
+          "preu_euros": 12,
+          "apuntats": 23,
+          "cal_tenda": true
+        },
+        {
+          "lloc": "Cardona",
+          "data": "2027-05-02",
+          "preu_euros": 15,
+          "apuntats": 18,
+          "cal_tenda": false
+        },
+        {
+          "lloc": "Berga",
+          "data": "2027-05-09",
+          "preu_euros": 10,
+          "apuntats": 27,
+          "cal_tenda": false
+        },
+        {
+          "lloc": "Sant Llorenç del Munt",
+          "data": "2027-05-16",
+          "preu_euros": 8,
+          "apuntats": 31,
+          "cal_tenda": false
+        },
+        {
+          "lloc": "Prades",
+          "data": "2027-05-22",
+          "preu_euros": 25,
+          "apuntats": 20,
+          "cal_tenda": true
+        },
+        {
+          "lloc": "Cap de Creus",
+          "data": "2027-05-29",
+          "preu_euros": 30,
+          "apuntats": 16,
+          "cal_tenda": true
+        },
+        {
+          "lloc": "Delta de l'Ebre",
+          "data": "2027-06-12",
+          "preu_euros": 22,
+          "apuntats": 14,
+          "cal_tenda": true
+        },
+        {
+          "lloc": "Els Ports",
+          "data": "2027-06-19",
+          "preu_euros": 18,
+          "apuntats": 12,
+          "cal_tenda": false
+        }
+      ]
+    },
+    "material": {
+      "tool": "Sortides de l'agrupament",
+      "description": "Retorna el material del local amb l'article, la quantitat, on es guarda i si cal revisar-lo.",
+      "result": [
+        {
+          "article": "Tendes de campanya",
+          "quantitat": 9,
+          "ubicacio": "Magatzem A",
+          "cal_revisar": true
+        },
+        {
+          "article": "Fogons de gas",
+          "quantitat": 4,
+          "ubicacio": "Magatzem B",
+          "cal_revisar": false
+        },
+        {
+          "article": "Cordes",
+          "quantitat": 12,
+          "ubicacio": "Magatzem A",
+          "cal_revisar": false
+        },
+        {
+          "article": "Lones",
+          "quantitat": 7,
+          "ubicacio": "Local",
+          "cal_revisar": true
+        },
+        {
+          "article": "Farmaciola",
+          "quantitat": 3,
+          "ubicacio": "Local",
+          "cal_revisar": false
+        },
+        {
+          "article": "Motxilles",
+          "quantitat": 15,
+          "ubicacio": "Magatzem B",
+          "cal_revisar": true
+        }
+      ]
+    },
+    "tandes": {
+      "tool": "Quadern de cervesa",
+      "description": "Retorna les tandes de cervesa casolana amb el nom, l'estil, la data d'embotellat, els litres, el grau d'alcohol i si ja està llesta per beure.",
+      "result": [
+        {
+          "nom": "Rossa del Pirineu",
+          "estil": "Pale ale",
+          "data_embotellat": "2027-04-15",
+          "litres": 20,
+          "graus_alcohol": 5.2,
+          "llesta": true
+        },
+        {
+          "nom": "Negra de Nadal",
+          "estil": "Stout",
+          "data_embotellat": "2027-04-20",
+          "litres": 15,
+          "graus_alcohol": 6.8,
+          "llesta": true
+        },
+        {
+          "nom": "Blat d'estiu",
+          "estil": "Weissbier",
+          "data_embotellat": "2027-05-05",
+          "litres": 25,
+          "graus_alcohol": 4.9,
+          "llesta": true
+        },
+        {
+          "nom": "Ipa del Garraf",
+          "estil": "IPA",
+          "data_embotellat": "2027-05-12",
+          "litres": 20,
+          "graus_alcohol": 6.5,
+          "llesta": false
+        },
+        {
+          "nom": "Mel i romer",
+          "estil": "Hidromel",
+          "data_embotellat": "2027-05-14",
+          "litres": 10,
+          "graus_alcohol": 11,
+          "llesta": false
+        },
+        {
+          "nom": "Saison de poble",
+          "estil": "Saison",
+          "data_embotellat": "2027-05-18",
+          "litres": 18,
+          "graus_alcohol": 5.8,
+          "llesta": false
+        },
+        {
+          "nom": "Porter del Raval",
+          "estil": "Porter",
+          "data_embotellat": "2027-05-25",
+          "litres": 20,
+          "graus_alcohol": 5.5,
+          "llesta": false
+        },
+        {
+          "nom": "Lager lleugera",
+          "estil": "Lager",
+          "data_embotellat": "2027-06-02",
+          "litres": 30,
+          "graus_alcohol": 4.2,
+          "llesta": false
+        },
+        {
+          "nom": "Trapense",
+          "estil": "Dubbel",
+          "data_embotellat": "2027-06-08",
+          "litres": 12,
+          "graus_alcohol": 7.4,
+          "llesta": false
+        }
+      ]
+    },
+    "observacions": {
+      "tool": "Diari d'ocells",
+      "description": "Retorna les observacions d'ocells amb l'espècie, la data, el lloc, la quantitat vista i si s'ha fotografiat.",
+      "result": [
+        {
+          "especie": "Flamenc",
+          "data": "2027-04-18",
+          "lloc": "Delta de l'Ebre",
+          "quantitat": 40,
+          "fotografiat": true
+        },
+        {
+          "especie": "Ànec collverd",
+          "data": "2027-04-30",
+          "lloc": "Parc de la Ciutadella",
+          "quantitat": 8,
+          "fotografiat": true
+        },
+        {
+          "especie": "Abellerol",
+          "data": "2027-05-01",
+          "lloc": "Riu Segre",
+          "quantitat": 6,
+          "fotografiat": false
+        },
+        {
+          "especie": "Puput",
+          "data": "2027-05-07",
+          "lloc": "Camp de Lleida",
+          "quantitat": 1,
+          "fotografiat": true
+        },
+        {
+          "especie": "Falciot",
+          "data": "2027-05-12",
+          "lloc": "Tortosa",
+          "quantitat": 22,
+          "fotografiat": false
+        },
+        {
+          "especie": "Mussol",
+          "data": "2027-05-13",
+          "lloc": "Collserola",
+          "quantitat": 2,
+          "fotografiat": false
+        },
+        {
+          "especie": "Cigonya blanca",
+          "data": "2027-05-16",
+          "lloc": "Aiguamolls de l'Empordà",
+          "quantitat": 5,
+          "fotografiat": true
+        },
+        {
+          "especie": "Martinet",
+          "data": "2027-05-19",
+          "lloc": "Barri Gòtic",
+          "quantitat": 30,
+          "fotografiat": false
+        },
+        {
+          "especie": "Pit-roig",
+          "data": "2027-05-20",
+          "lloc": "Parc de la Ciutadella",
+          "quantitat": 3,
+          "fotografiat": true
+        },
+        {
+          "especie": "Òliba",
+          "data": "2027-05-21",
+          "lloc": "Collserola",
+          "quantitat": 1,
+          "fotografiat": false
+        }
+      ]
+    },
+    "recarregues": {
+      "tool": "Targeta de bus",
+      "description": "Retorna les recàrregues de la targeta de bus amb la persona, la data, l'import en euros i el punt on s'ha fet.",
+      "result": [
+        {
+          "persona": "Marta",
+          "data": "2027-04-14",
+          "import_euros": 20,
+          "punt_recarrega": "Estació de Sants"
+        },
+        {
+          "persona": "Pau",
+          "data": "2027-04-28",
+          "import_euros": 10,
+          "punt_recarrega": "Màquina del bus"
+        },
+        {
+          "persona": "Marta",
+          "data": "2027-05-03",
+          "import_euros": 20,
+          "punt_recarrega": "Estanc"
+        },
+        {
+          "persona": "Pau",
+          "data": "2027-05-10",
+          "import_euros": 15,
+          "punt_recarrega": "App"
+        },
+        {
+          "persona": "Pau",
+          "data": "2027-05-12",
+          "import_euros": 12.5,
+          "punt_recarrega": "Estació de Sants"
+        },
+        {
+          "persona": "Marta",
+          "data": "2027-05-17",
+          "import_euros": 10,
+          "punt_recarrega": "App"
+        },
+        {
+          "persona": "Pau",
+          "data": "2027-05-20",
+          "import_euros": 20,
+          "punt_recarrega": "Estanc"
+        },
+        {
+          "persona": "Marta",
+          "data": "2027-05-21",
+          "import_euros": 5,
+          "punt_recarrega": "Màquina del bus"
+        }
+      ]
+    },
+    "abonaments": {
+      "tool": "Targeta de bus",
+      "description": "Retorna els abonaments amb la persona, la zona, la data de caducitat i el saldo en euros.",
+      "result": [
+        {
+          "persona": "Marta",
+          "zona": "Zona 1",
+          "caduca": "2027-06-10",
+          "saldo_euros": 7.5
+        },
+        {
+          "persona": "Pau",
+          "zona": "Zona 2",
+          "caduca": "2027-05-30",
+          "saldo_euros": 3.2
+        },
+        {
+          "persona": "Laia",
+          "zona": "Zona 1",
+          "caduca": "2027-05-25",
+          "saldo_euros": 12
+        },
+        {
+          "persona": "Jordi",
+          "zona": "Zona 3",
+          "caduca": "2027-06-25",
+          "saldo_euros": 0
+        },
+        {
+          "persona": "Carla",
+          "zona": "Zona 2",
+          "caduca": "2027-04-30",
+          "saldo_euros": 18.75
+        },
+        {
+          "persona": "Oriol",
+          "zona": "Zona 1",
+          "caduca": "2027-06-02",
+          "saldo_euros": 4
+        }
+      ]
+    },
+    "prestecs": {
+      "tool": "Instruments de l'orquestra",
+      "description": "Retorna els préstecs d'instruments amb l'instrument, l'estudiant, la data de retorn, la fiança en euros i si ja s'ha retornat.",
+      "result": [
+        {
+          "instrument": "Violí",
+          "estudiant": "Anna Puig",
+          "data_retorn": "2027-05-05",
+          "fianca_euros": 100,
+          "retornat": true
+        },
+        {
+          "instrument": "Violoncel",
+          "estudiant": "Pol Vidal",
+          "data_retorn": "2027-06-15",
+          "fianca_euros": 250,
+          "retornat": false
+        },
+        {
+          "instrument": "Flauta travessera",
+          "estudiant": "Núria Sala",
+          "data_retorn": "2027-05-14",
+          "fianca_euros": 80,
+          "retornat": true
+        },
+        {
+          "instrument": "Clarinet",
+          "estudiant": "Marc Roca",
+          "data_retorn": "2027-05-19",
+          "fianca_euros": 90,
+          "retornat": false
+        },
+        {
+          "instrument": "Trompeta",
+          "estudiant": "Joan Ferrer",
+          "data_retorn": "2027-05-28",
+          "fianca_euros": 120,
+          "retornat": false
+        },
+        {
+          "instrument": "Oboè",
+          "estudiant": "Clara Soler",
+          "data_retorn": "2027-06-05",
+          "fianca_euros": 200,
+          "retornat": false
+        },
+        {
+          "instrument": "Viola",
+          "estudiant": "Eva Martí",
+          "data_retorn": "2027-05-22",
+          "fianca_euros": 110,
+          "retornat": false
+        },
+        {
+          "instrument": "Contrabaix",
+          "estudiant": "Biel Costa",
+          "data_retorn": "2027-06-30",
+          "fianca_euros": 300,
+          "retornat": false
+        },
+        {
+          "instrument": "Trombó",
+          "estudiant": "Aina Pons",
+          "data_retorn": "2027-05-11",
+          "fianca_euros": 130,
+          "retornat": true
+        }
+      ]
+    },
+    "revisions": {
+      "tool": "Instruments de l'orquestra",
+      "description": "Retorna les revisions d'instruments amb l'instrument, la data de la revisió, el taller, el cost en euros i les peces canviades.",
+      "result": [
+        {
+          "instrument": "Violí",
+          "data_revisio": "2027-04-20",
+          "taller": "Taller Roig",
+          "cost_euros": 45,
+          "peces_canviades": [
+            "cordes",
+            "pont"
+          ]
+        },
+        {
+          "instrument": "Violoncel",
+          "data_revisio": "2027-05-06",
+          "taller": "Taller Roig",
+          "cost_euros": 120,
+          "peces_canviades": [
+            "pica",
+            "clavilles",
+            "arquet"
+          ]
+        },
+        {
+          "instrument": "Trompeta",
+          "data_revisio": "2027-05-10",
+          "taller": "Lutiers Serra",
+          "cost_euros": 70,
+          "peces_canviades": [
+            "pistons"
+          ]
+        },
+        {
+          "instrument": "Contrabaix",
+          "data_revisio": "2027-05-15",
+          "taller": "Lutiers Serra",
+          "cost_euros": 200,
+          "peces_canviades": [
+            "pont"
+          ]
+        },
+        {
+          "instrument": "Viola",
+          "data_revisio": "2027-05-27",
+          "taller": "Taller Roig",
+          "cost_euros": 60,
+          "peces_canviades": [
+            "cordes"
+          ]
+        },
+        {
+          "instrument": "Flauta travessera",
+          "data_revisio": "2027-06-03",
+          "taller": "Lutiers Serra",
+          "cost_euros": 85,
+          "peces_canviades": [
+            "coixinets",
+            "moll"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,240 @@
+{"id":"train-1503","instruction":"Quantes partides hi ha amb el guanyador Judit?"}
+{"id":"test_seen-73","instruction":"Ei, quants n'hi ha als temes on l'estil és marxa?"}
+{"id":"train-39","instruction":"Perdona, passa'm els minuts de la recepta on el plat és l'Anna."}
+{"id":"train-496","instruction":"El dia, l'hora i amb qui de l'esdeveniment on el títol és Classe de ioga?"}
+{"id":"test_seen-11","instruction":"Digues, mira la data de l'últim assaig del tema amb el tema La Santa Espina i digues-me el client i el dia del registre de les comandes d'aquell mateix dia, si us plau."}
+{"id":"train-1161","instruction":"Vull saber els minuts i els ingredients de la recepta amb el plat sopa de galets."}
+{"id":"test_unseen-59","instruction":"Hola, el tipus i la data de l'objecte de l'última vegada fins avui, segons la data."}
+{"id":"train-1664","instruction":"Escolta, em pots dir l'estat, les unitats i la persona del material prestat amb l'article Cantimplores?"}
+{"id":"train-459","instruction":"Em pots dir el residu i els quilos de l'aportació amb més quilos?"}
+{"id":"train-1884","instruction":"Em pots dir el total de les hores de les reparacions amb el propietari Dani Puig?"}
+{"id":"train-694","instruction":"Ei, digue'm el preu de la peça en cua on la peça és Cremallera de motxilla."}
+{"id":"train-1974","instruction":"Dins de Medicació, quants n'hi ha a la pauta amb la persona Àvia Roser?"}
+{"id":"train-865","instruction":"Hola, vull saber el producte i la caducitat de l'última vegada que consta al contingut de la nevera, segons la caducitat, fins avui."}
+{"id":"train-1179","instruction":"Necessito el preu de la peça en cua amb la peça Pantalons de pana."}
+{"id":"test_unseen-6","instruction":"La data de l'objecte amb l'objecte Bufanda blava?"}
+{"id":"test_seen-52","instruction":"Digues, l'objecte i el pes de l'objecte de l'equipatge amb més pes."}
+{"id":"train-380","instruction":"Digues, quants acords hi ha on el tema és festes?"}
+{"id":"test_unseen-87","instruction":"Digue'm el text i el dia a les entrades del diari el dia que correspon a la data d'entrega de la comanda amb la categoria mel."}
+{"id":"train-1556","instruction":"Digues, vull veure tots els objectes de l'equipatge que no estan preparats."}
+{"id":"train-577","instruction":"Hola, quines són les rutes de les sortides proposades amb el guia Montse Vila?"}
+{"id":"train-312","instruction":"Perdona, digue'm el nombre de registres de les partides on el joc és Carcassonne."}
+{"id":"test_seen-132","instruction":"Vull saber la suma de les hores dels torns on la tasca és classificació."}
+{"id":"train-686","instruction":"Digues, quants kWh produïts fan en total de la producció setmanal amb la instal·lació Terrat B?"}
+{"id":"train-826","instruction":"Hola, vull saber l'arranjament i la data de l'última vegada que consta a les reparacions, segons la data, fins avui."}
+{"id":"test_unseen-51","instruction":"Perdona, vull saber el preu, la data d'entrega i la quantitat de la comanda on el producte és Ous de pagès."}
+{"id":"train-339","instruction":"Ei, vull saber la suma de la puntuació de les fotos presentades on la categoria és urbana."}
+{"id":"train-121","instruction":"Digues, mira la data de la reparació amb la bicicleta Bicicleta de passeig i digues-me l'hora d'inici i el dia del registre de les reserves d'aquell mateix dia."}
+{"id":"train-1092","instruction":"Vull saber la suma de l'import dels moviments de la paga on el concepte és Llibre de contes."}
+{"id":"test_seen-169","instruction":"Escolta, digue'm el total de les hores dels torns on la família és Ferrer."}
+{"id":"train-133","instruction":"Digues, quantes partides hi ha on el joc és Dixit?"}
+{"id":"train-735","instruction":"Escolta, em pots llistar les hores d'inici de les reserves amb el grup Els Tramuntans?"}
+{"id":"train-138","instruction":"Quin és el total dels jugadors de les partides on el guanyador és la Judit?"}
+{"id":"train-545","instruction":"Ei, compta quants registres hi ha a la producció setmanal amb el temps pluja."}
+{"id":"train-936","instruction":"Escolta, em pots dir la ubicació i l'estat del rusc on el rusc és \"R-04\"?"}
+{"id":"train-1511","instruction":"Perdona, em pots dir l'eina i el dipòsit de l'eina amb menys dipòsit?"}
+{"id":"train-1361","instruction":"Dins de Taller de bicicletes, digue'm tots els arranjaments de les reparacions amb el propietari Sònia Vidal."}
+{"id":"test_seen-31","instruction":"Digue'm el total del pes de l'equipatge on qui ho porta és la Sílvia."}
+{"id":"train-1568","instruction":"Vull saber la suma del preu de les peces en cua on el propietari és el Joan Bertran."}
+{"id":"train-1963","instruction":"Perdona, vull saber el motiu, les setmanes i la data de la baixa d'assaig amb el nom Judit Rovira."}
+{"id":"test_seen-83","instruction":"Perdona, necessito l'estat del material prestat amb l'article \"Motxilla de 60 litres\"."}
+{"id":"train-139","instruction":"Quins són els títols dels esdeveniments que tenen el lloc el centre cívic?"}
+{"id":"train-1913","instruction":"Ei, mira als esdeveniments i digues-me el títol i el dia del més recent fins avui (segons el dia)."}
+{"id":"train-553","instruction":"Hola, quin és el pròxim registre de les parelles des d'avui, segons la data de l'última trobada? Vull la parella i la data de l'última trobada."}
+{"id":"train-1313","instruction":"Escolta, em pots dir qui ho porta de l'objecte de l'equipatge amb l'objecte Guants?"}
+{"id":"test_unseen-119","instruction":"Perdona, vull saber si s'ha retornat de l'objecte amb el tipus Oriol, si us plau."}
+{"id":"train-215","instruction":"Ei, fes-me la suma de la quantitat de la compra pendent on qui ho porta és el Roger."}
+{"id":"train-709","instruction":"Fes-me la suma de les setmanes de les baixes d'assaig on el motiu és viatge."}
+{"id":"train-930","instruction":"Una cosa: em pots dir l'idioma i les hores de la parella amb més hores?"}
+{"id":"train-1534","instruction":"Escolta, digue'm la peça i el dia a les peces en cua el dia que correspon a la data límit de la quota pendent amb el soci Jordi Vidal."}
+{"id":"train-446","instruction":"A l'eina Cel·ler de vins, mira a les ampolles i digues-me la data de compra i les ampolles de l'ampolla amb la denominació d'origen Priorat."}
+{"id":"test_unseen-73","instruction":"L'objecte i la data de l'objecte de l'última vegada fins avui, segons la data."}
+{"id":"train-729","instruction":"Digue'm el nombre de registres de les quotes pendents on la secció és Tennis."}
+{"id":"train-1204","instruction":"Escolta, em pots dir quants registres de les sessions on el gènere és història hi ha?"}
+{"id":"train-525","instruction":"Digues, vull saber la denominació d'origen i les ampolles de l'ampolla amb les ampolles més altes."}
+{"id":"test_seen-156","instruction":"Fes-me la llista de les veus dels assajos amb el lloc Sala Joventut."}
+{"id":"train-572","instruction":"Una cosa: quants registres hi ha a la pauta on la persona és l'àvia Roser?"}
+{"id":"train-1166","instruction":"Hola, quin és el preu del lloc de la parada amb la parada la Fina? Mira a les parades."}
+{"id":"train-827","instruction":"Pots mirar la categoria de l'objecte de l'equipatge on l'objecte és la Marta?"}
+{"id":"train-1331","instruction":"Digues, quin és el deure amb els minuts més baixos? Necessito el deure i els minuts."}
+{"id":"train-1302","instruction":"Digue'm la data i l'arranjament de la reparació amb la bicicleta Bicicleta de passeig."}
+{"id":"train-920","instruction":"Escolta, em pots llistar els socis de les quotes pendents on la secció és Tennis?"}
+{"id":"train-1070","instruction":"Em pots dir l'eina i la data de devolució del préstec que toca després, a partir d'avui, segons la data de devolució?"}
+{"id":"train-1451","instruction":"Quin és el producte pendent de comprar amb la quantitat més baixa? Necessito el producte i la quantitat."}
+{"id":"train-405","instruction":"Hola, tinc la data de compra de l'ampolla amb el vi Mas Collet; quina és la família als torns aquell dia? I quin dia és?"}
+{"id":"train-1316","instruction":"El tipus i la data de la revisió de l'última vegada fins avui, segons la data, si us plau."}
+{"id":"train-1656","instruction":"Digues, quin és el pròxim registre de les classes des d'avui, segons la data? Vull la classe i la data."}
+{"id":"train-968","instruction":"Em pots dir el total dels ous de les recollides diàries amb el recollidor Adrià Salvador?"}
+{"id":"test_unseen-19","instruction":"A l'eina Estoc de llenya, quin és el total dels euros de les compres on la llenya és Alzina?"}
+{"id":"train-831","instruction":"Hola, quins són els dies de la setmana de la rutina on la rutina és Cardio suau?"}
+{"id":"train-1230","instruction":"Hola, mira a les plantes i digues-me els dies entre regs, qui ho porta i la data de l'últim reg de la planta amb la planta Aloe vera."}
+{"id":"test_unseen-115","instruction":"Perdona, quants minuts hi ha en total a les sessions de pràctica amb l'alumne Arnau?"}
+{"id":"train-232","instruction":"Ei, em pots dir la recepta de la pauta on l'hora és 09:00?"}
+{"id":"test_unseen-114","instruction":"Perdona, compta quants registres hi ha als objectes on el lloc és bar."}
+{"id":"test_unseen-16","instruction":"Escolta, vull saber la data de l'objecte amb el lloc Oriol, si us plau."}
+{"id":"train-1227","instruction":"Suma les frases dels papers amb l'actor Berta Camps i digue'm el total."}
+{"id":"test_unseen-129","instruction":"A Estoc de llenya, quants quilos fan en total de les compres amb el proveïdor Forn de Llenya Ponts?"}
+{"id":"train-654","instruction":"Una cosa: pots mirar qui ho porta de la planta amb la planta Anna?"}
+{"id":"train-860","instruction":"Ei, busca a les sortides proposades sortida proposada amb la ruta Volcans de la Garrotxa i dona'm la dificultat, el guia i la data."}
+{"id":"train-1776","instruction":"Ei, quin és el tema amb les vegades més baixes? Necessito el compositor i les vegades."}
+{"id":"test_seen-81","instruction":"Perdona, quantes places lliures hi ha en total a les classes amb el professor Marcel Pastor?"}
+{"id":"train-207","instruction":"Escolta, necessito el lloc de l'assaig amb la veu Pau."}
+{"id":"train-262","instruction":"Ei, quantes reparacions hi ha en total amb el propietari Sònia Vidal?"}
+{"id":"train-566","instruction":"Perdona, mira a les peces en cua i digues-me el preu i l'arranjament de la peça en cua amb el propietari Pere Lluch."}
+{"id":"train-1233","instruction":"Perdona, quantes revisions hi ha en total amb el taller Pneumàtics Vic?"}
+{"id":"train-1306","instruction":"Ei, quants registres hi ha a les reparacions amb el propietari Joaquim Roig?"}
+{"id":"train-872","instruction":"Escolta, digue'm el propietari, la bicicleta i els euros de la reparació amb l'arranjament pedals."}
+{"id":"test_seen-217","instruction":"Mira a les reserves i digues-me l'hora d'inici i el dia del més recent fins avui (segons el dia)."}
+{"id":"test_unseen-113","instruction":"Escolta, passa'm si s'ha retornat de l'objecte amb l'objecte Arnau."}
+{"id":"train-1360","instruction":"Ei, quantes hores hi ha en total als torns on el cangur és la Clàudia Ribas?"}
+{"id":"test_unseen-67","instruction":"Busca la compra amb la llenya Faig a les compres, mira la data i després, als esdeveniments, el registre d'aquell dia: vull l'hora i el dia."}
+{"id":"train-1785","instruction":"Sobre l'eina Deures de l'escola: em pots dir la data de lliurament, el nen i l'assignatura del deure amb el deure Dibuix del poble?"}
+{"id":"train-1375","instruction":"Escolta, busca al contingut de la nevera producte de la nevera on el producte és Mandarines i dona'm la categoria i el donant."}
+{"id":"train-1300","instruction":"Una cosa: mira a les plantes i digues-me la planta i la data de l'últim reg del més recent fins avui (segons la data de l'últim reg)."}
+{"id":"train-119","instruction":"Perdona, quina és la data de l'entrada del diari amb el text Sopar amb amics? Mira a les entrades del diari."}
+{"id":"test_seen-210","instruction":"Vull saber la suma dels minuts de les sessions amb el director Carla Simón."}
+{"id":"train-257","instruction":"Una cosa: quins són els euros de la revisió amb la intervenció ITV?"}
+{"id":"train-1378","instruction":"Vull saber quantes entrades hi ha a les sessions amb el gènere drama."}
+{"id":"train-1812","instruction":"Quants apunts hi ha als llibres on el gènere és poesia?"}
+{"id":"test_seen-181","instruction":"Digue'm l'article i la data de devolució del pròxim registre del material prestat a partir d'avui, segons la data de devolució."}
+{"id":"train-153","instruction":"Digue'm el nombre de registres de les classes amb el professor Marcel Pastor."}
+{"id":"train-671","instruction":"Sobre l'eina Torns de cangur: quin total surt si sumes les hores dels torns amb la família Ferrer?"}
+{"id":"train-899","instruction":"Em pots dir quants registres de les reparacions amb el propietari Dani Puig hi ha?"}
+{"id":"train-142","instruction":"Ei, necessito el tipus del moviment de la paga amb el concepte Ajudar amb la neteja del garatge."}
+{"id":"train-1416","instruction":"Pots mirar la bicicleta i les hores de la reparació amb l'arranjament pedals?"}
+{"id":"train-727","instruction":"Una cosa: digue'm el concepte i la data del registre més recent dels moviments de la paga fins avui, segons la data."}
+{"id":"train-50","instruction":"Escolta, quins són els residus de les aportacions que tenen el compostador Compostador sud?"}
+{"id":"train-1547","instruction":"Digues, els euros i les ampolles de l'ampolla amb el vi Can Feixes?"}
+{"id":"test_unseen-43","instruction":"Escolta, mira la data d'entrega de la comanda amb la categoria formatge i digues-me el proveïdor i el dia del registre de les compres d'aquell mateix dia."}
+{"id":"train-1357","instruction":"Quins títols hi ha als esdeveniments amb el lloc Sants? Dona'm-els tots."}
+{"id":"train-1085","instruction":"Pots mirar la data de devolució del préstec on l'eina és Lijadora?"}
+{"id":"train-78","instruction":"Digues, quin és el pròxim registre dels aniversaris des d'avui, segons la data? Vull la persona i la data."}
+{"id":"train-31","instruction":"Perdona, mira la data de la sessió del llibre amb l'autor Mercè Rodoreda i digues-me la categoria i el dia del registre de les fotos presentades d'aquell mateix dia."}
+{"id":"train-538","instruction":"Quin és el total del preu de les reserves on l'hora d'inici és 20:00?"}
+{"id":"train-216","instruction":"Digues, quantes reserves hi ha amb el grup Els Tramuntans?"}
+{"id":"train-763","instruction":"Hola, vull saber la suma de les pàgines dels llibres amb el gènere novel·la."}
+{"id":"test_seen-84","instruction":"Tinc la data de la revisió amb el tipus inspecció; quin és l'estat d'ànim a les entrades del diari aquell dia? I quin dia és?"}
+{"id":"train-1465","instruction":"Ei, compta quants registres hi ha als aniversaris amb la idea de regal entrades de teatre."}
+{"id":"train-1476","instruction":"Ei, enumera els ruscs dels ruscs on el ruscler és la Gemma Aguilar."}
+{"id":"train-390","instruction":"Em pots llistar els jugadors dels golejadors on la posició és davanter?"}
+{"id":"train-48","instruction":"Compta quants registres hi ha als moviments de la paga on el concepte és Llibre de contes, si us plau."}
+{"id":"train-1040","instruction":"Una cosa: em pots dir l'autor i la data de la sessió del llibre més recent, segons la data de la sessió, sense comptar el futur?"}
+{"id":"train-108","instruction":"Quants partits hi ha amb el camp fora?"}
+{"id":"train-288","instruction":"Perdona, em pots dir el lloc de l'assaig amb la veu Marc?"}
+{"id":"train-368","instruction":"Ei, busca la planta amb la planta Aloe vera a les plantes, mira la data de l'últim reg i després, a les reparacions, el registre d'aquell dia: vull el propietari i el dia."}
+{"id":"train-1623","instruction":"Digues, quin total surt si sumes els vots a favor dels acords amb l'estat pendent?"}
+{"id":"train-1977","instruction":"Perdona, quin és el pròxim registre de les sessions des d'avui, segons la data? Vull la pel·lícula i la data."}
+{"id":"train-239","instruction":"Digues, la categoria de l'objecte de l'equipatge amb l'objecte Marc?"}
+{"id":"train-1549","instruction":"El títol i la data del taller de cuina més proper des d'avui, segons la data."}
+{"id":"train-939","instruction":"Ei, enumera les peces de les peces en cua on l'arranjament és canviar cremallera, si us plau."}
+{"id":"train-1668","instruction":"Escolta, em pots dir el total dels quilòmetres de les sortides proposades amb el guia Albert Soler?"}
+{"id":"train-1810","instruction":"Ei, em pots dir si està disponible de l'eina amb l'eina Joc de claus fixes?"}
+{"id":"train-469","instruction":"Hola, quin és el pròxim registre de les revisions des d'avui, segons la data? Vull la intervenció i la data."}
+{"id":"train-1442","instruction":"Escolta, digue'm el total de les hores de les reparacions amb la bicicleta Plegable Brompton."}
+{"id":"train-1153","instruction":"Ei, em pots dir el total de l'import de les quotes pendents amb la secció Tennis?"}
+{"id":"test_seen-41","instruction":"Digue'm tots els títols dels tallers de cuina amb el cuiner Remei Vilaró."}
+{"id":"test_seen-38","instruction":"Perdona, quin total surt si sumes el preu del lloc de les parades on el responsable és la Mireia Costa?"}
+{"id":"train-1960","instruction":"Ei, passa'm els ingredients de la recepta amb el plat Marc."}
+{"id":"train-625","instruction":"Quines categories hi ha a l'equipatge on qui ho porta és la Sílvia? Dona'm-els tots."}
+{"id":"train-658","instruction":"De tots de les sessions, el director i els minuts de la sessió amb els minuts més baixos."}
+{"id":"train-6","instruction":"Digues, quants registres hi ha a les captures amb el lloc Cala Montjoi?"}
+{"id":"train-1747","instruction":"Escolta, quin és l'últim registre de les tasques obertes fins avui, segons per a quan? Vull la tasca i per a quan."}
+{"id":"train-1624","instruction":"Digues, digue'm el total dels dies entre regs de les plantes amb la sala menjador."}
+{"id":"train-1458","instruction":"Perdona, quants torns hi ha en total amb la família Ferrer?"}
+{"id":"test_unseen-54","instruction":"A Objectes perduts, necessito si s'ha retornat i el lloc de l'objecte amb el tipus roba."}
+{"id":"train-1414","instruction":"Hola, digue'm tots els acords dels acords amb el tema obres."}
+{"id":"test_seen-6","instruction":"Ei, el producte i el preu del lloc de la parada amb menys preu del lloc."}
+{"id":"train-1970","instruction":"Ei, quants apunts hi ha als temes on l'estil és sardana?"}
+{"id":"train-663","instruction":"Perdona, vull saber quantes entrades hi ha als torns de neteja amb el pis \"1r 2a\"."}
+{"id":"train-1838","instruction":"Em pots dir la data i la idea de regal de l'aniversari on la persona és la Júlia?"}
+{"id":"train-508","instruction":"Ei, vull saber si està tancada i l'opció guanyadora de l'enquesta amb la pregunta Quina pel·lícula mirem?."}
+{"id":"train-1563","instruction":"Una cosa: vull saber el lloc i la data de la incidència amb la incidència Porta del garatge encallada."}
+{"id":"test_seen-162","instruction":"Una cosa: digue'm el nombre de registres de les propostes de tallers on qui ho va proposar és el Xavi, si us plau."}
+{"id":"train-969","instruction":"Ei, suma els assistents dels assaigs amb el castell \"4 de 7\" i digue'm el total, si us plau."}
+{"id":"train-467","instruction":"Escolta, digue'm les vegades del tema amb el tema Jingle Bells."}
+{"id":"train-1291","instruction":"Digues, necessito els euros i la data de la revisió amb la intervenció ITV."}
+{"id":"train-1752","instruction":"Escolta, quins textos hi ha a les entrades del diari on l'estat d'ànim és tranquil? Dona'm-els tots."}
+{"id":"train-34","instruction":"Una cosa: quin és el deure amb més minuts? Digue'm el deure i els minuts."}
+{"id":"train-1141","instruction":"Digues, busca a l'equipatge objecte de l'equipatge amb l'objecte Anorac i dona'm si està preparat."}
+{"id":"train-537","instruction":"Quants apunts hi ha als torns on la ruta és Cerdanyola?"}
+{"id":"train-548","instruction":"Hola, digue'm la data d'inici i el soci de la rutina amb la rutina Cardio suau."}
+{"id":"train-905","instruction":"Quin és el pròxim registre de les reparacions des d'avui, segons la data? Vull l'arranjament i la data."}
+{"id":"train-1906","instruction":"Ei, em pots dir la persona i la data de l'aniversari que toca després, a partir d'avui, segons la data?"}
+{"id":"test_seen-148","instruction":"Perdona, vull saber el tema i la data de l'últim assaig del que ve ara als temes, a partir d'avui, segons la data de l'últim assaig."}
+{"id":"train-1826","instruction":"Digue'm les vegades del tema amb el tema Els Segadors."}
+{"id":"train-640","instruction":"Ei, vull saber la cançó i la data del que ve ara als assajos, a partir d'avui, segons la data, si us plau."}
+{"id":"train-1135","instruction":"Una cosa: busca l'esdeveniment amb l'hora 16:00 als esdeveniments, mira el dia i després, a les parelles, el registre d'aquell dia: vull la parella i el dia."}
+{"id":"train-1069","instruction":"Escolta, mira als deures i digues-me l'assignatura del deure amb el deure \"Lectura capítol 5\"."}
+{"id":"train-1878","instruction":"Em pots dir la quantitat i el client de la comanda amb el producte Panellets?"}
+{"id":"test_seen-141","instruction":"Hola, quants apunts hi ha a les sortides proposades amb el guia Montse Vila?"}
+{"id":"train-398","instruction":"Hola, vull saber l'autor i les pàgines del llibre amb les pàgines més altes."}
+{"id":"train-1600","instruction":"Mira a les peces en cua i digues-me la peça i la data d'entrada del més recent fins avui (segons la data d'entrada)."}
+{"id":"test_seen-103","instruction":"Em pots dir qui ho va comprar i la data del producte comprat amb el producte pomes?"}
+{"id":"train-1875","instruction":"Ei, quants ruscs hi ha amb la ubicació Horta de Sant Pere?"}
+{"id":"train-946","instruction":"Quina és la baixa d'assaig amb les setmanes més baixes? Necessito el motiu i les setmanes."}
+{"id":"train-359","instruction":"Una cosa: em pots dir el pis i la data del torn de neteja més recent, segons la data, sense comptar el futur?"}
+{"id":"train-958","instruction":"Suma el pes de l'equipatge on qui ho porta és la Sílvia i digue'm el total."}
+{"id":"train-472","instruction":"El mateix dia que la data de l'última trobada de la parella amb la parella Sílvia i Ivan, quin és l'article al material prestat? Digues-me també quin dia és."}
+{"id":"train-929","instruction":"Digues, passa'm la data de l'últim assaig, els minuts i l'estil del tema on el tema és La Santa Espina."}
+{"id":"train-1379","instruction":"Necessito el dipòsit i si està disponible de l'eina on l'eina és Trepant sense fil."}
+{"id":"train-1843","instruction":"Quin és el total dels assistents dels assajos amb la veu baixos?"}
+{"id":"train-1130","instruction":"Quants apunts hi ha a les quotes pendents amb la secció Tennis?"}
+{"id":"train-1338","instruction":"Busca a les incidències incidència amb el lloc Jordi i dona'm l'estat."}
+{"id":"train-615","instruction":"Digues, digue'm el nombre de registres dels esdeveniments amb l'hora 16:00."}
+{"id":"test_seen-113","instruction":"Una cosa: suma el consum de les lectures on el pis és \"2n 1a\" i digue'm el total."}
+{"id":"train-1515","instruction":"Quants registres hi ha a les eines disponibles on la categoria és elèctrica?"}
+{"id":"train-1647","instruction":"Escolta, quin és el total de les hores dels torns on la família és Casals?"}
+{"id":"train-714","instruction":"Hola, vull saber si està preparat i la categoria de l'objecte de l'equipatge on l'objecte és Farmaciola."}
+{"id":"test_seen-86","instruction":"Digues, fes-me la suma del mínim de persones de les propostes de tallers on qui ho va proposar és la Clara."}
+{"id":"train-456","instruction":"Hola, vull saber les hores i la parella de la parella amb l'idioma alemany-català."}
+{"id":"train-60","instruction":"Dins de Mercat de segona mà, vull saber quantes entrades hi ha a les parades amb el responsable Xavi Casas."}
+{"id":"train-1927","instruction":"Digues, digue'm els euros i la data de compra de l'ampolla amb el vi Raimat Abadia, si us plau."}
+{"id":"train-699","instruction":"Ei, de tots dels partits, el rival i els gols en contra del partit amb els gols en contra més alts."}
+{"id":"test_seen-126","instruction":"Ei, mira la data de recollida de la comanda amb el producte Neules i digues-me el professor i el dia del registre de les classes d'aquell mateix dia."}
+{"id":"test_unseen-48","instruction":"Quins són els objectes dels objectes on el tipus és roba?"}
+{"id":"train-1035","instruction":"Hola, em pots dir el rival i la data del partit que toca després, a partir d'avui, segons la data?"}
+{"id":"train-766","instruction":"Em pots dir quants registres de les rutines on el soci és la Montserrat Gual hi ha?"}
+{"id":"train-884","instruction":"El preu del lloc de la parada on la parada és Discos de vinil?"}
+{"id":"train-117","instruction":"Escolta, vull veure tots els productes de la compra feta on qui ho va comprar és l'Oriol, si us plau."}
+{"id":"train-1274","instruction":"Ei, el mateix dia que la recepta de la pauta amb l'hora 21:00, quin és el camp als partits? Digues-me també quin dia és."}
+{"id":"train-1880","instruction":"Hola, compta quants registres hi ha als registres d'hàbits amb l'hàbit córrer."}
+{"id":"train-1258","instruction":"El producte i la caducitat del producte de la nevera més proper des d'avui, segons la caducitat."}
+{"id":"test_seen-4","instruction":"Em pots dir el soci i la data límit de la quota pendent més recent, segons la data límit, sense comptar el futur?"}
+{"id":"train-1678","instruction":"Ei, busca a les rutines rutina amb la rutina Clara i dona'm la durada en minuts."}
+{"id":"train-314","instruction":"Una cosa: digue'm qui ho va comprar i el dia a la compra feta el dia que correspon a la data de la incidència amb el lloc soterrani, si us plau."}
+{"id":"train-584","instruction":"A l'eina Llista de la compra, pots mirar la quantitat i qui ho porta del producte pendent de comprar amb el producte arròs?"}
+{"id":"test_unseen-70","instruction":"Digues, digue'm el nombre de registres de les sessions de pràctica amb l'alumne Arnau."}
+{"id":"test_unseen-28","instruction":"Digue'm el total dels euros de les compres amb el proveïdor Llenyes Casanovas."}
+{"id":"train-1376","instruction":"Dins de Rutines del gimnàs, fes-me la llista de les rutines de les rutines amb el soci Montserrat Gual."}
+{"id":"train-633","instruction":"Digues, l'arranjament de la peça en cua on la peça és Abric de llana?"}
+{"id":"train-1607","instruction":"Perdona, suma la quantitat de les comandes amb el client Colla gegantera i digue'm el total."}
+{"id":"train-1173","instruction":"Hola, pots mirar la data, el cuiner i els inscrits del taller de cuina on el títol és Cuina de Cap d'Any?"}
+{"id":"train-651","instruction":"Ei, quin total surt si sumes la puntuació de les fotos presentades amb la categoria paisatge?"}
+{"id":"train-1333","instruction":"Una cosa: quins ruscs hi ha als ruscs amb la ubicació Horta de Sant Pere?"}
+{"id":"train-1953","instruction":"Digues, em pots dir la peça i la data d'entrada de la peça en cua més recent, segons la data d'entrada, sense comptar el futur?"}
+{"id":"train-1200","instruction":"Hola, quins són els productes de la compra pendent on qui ho porta és la Clara?"}
+{"id":"train-1140","instruction":"Necessito la nota del llibre amb el llibre Xavi."}
+{"id":"train-1905","instruction":"Vull saber quantes entrades hi ha a la pauta amb la persona Avi Josep."}
+{"id":"train-678","instruction":"Mira a les rutines i digues-me la data d'inici, el soci i l'objectiu de la rutina amb la rutina Força bàsica."}
+{"id":"train-113","instruction":"Fes-me la suma del pes de l'equipatge on qui ho porta és l'Albert."}
+{"id":"train-1482","instruction":"Mira a les fotos presentades i digues-me la data de presentació i l'autor de la foto presentada on el títol és Cim nevat."}
+{"id":"train-1433","instruction":"Digues, quin és el material prestat amb més unitats? Digue'm l'article i les unitats."}
+{"id":"train-1334","instruction":"Escolta, busca la peça en cua amb el propietari Rosa Fabra a les peces en cua, mira la data d'entrada i després, a les sessions, el registre d'aquell dia: vull la pel·lícula i el dia."}
+{"id":"train-1488","instruction":"Mira la data de sortida del préstec amb l'eina Lijadora i digues-me el gènere i el dia del registre dels llibres d'aquell mateix dia."}
+{"id":"train-365","instruction":"Busca a les enquestes enquesta amb la pregunta On fem la festa? i dona'm els vots i l'opció guanyadora."}
+{"id":"train-1925","instruction":"Una cosa: em pots dir el propietari i la categoria de l'eina amb l'eina Màquina de tallar rajoles?"}
+{"id":"train-578","instruction":"Hola, em pots dir el jugador i la data de l'últim gol del golejador més recent, segons la data de l'últim gol, sense comptar el futur?"}
+{"id":"train-543","instruction":"Perdona, quants euros hi ha en total a les incidències on la gravetat és alta?"}
+{"id":"train-1024","instruction":"Digues, mira a les plantes i digues-me la planta i la data de l'últim reg del més proper a partir d'avui (segons la data de l'últim reg)."}
+{"id":"train-1266","instruction":"Tinc la data de la sessió amb la pel·lícula Pa negre; quina és la zona als torns de neteja aquell dia? I quin dia és?"}
+{"id":"train-1392","instruction":"Quants apunts hi ha a les partides on el guanyador és el Ferran?"}
+{"id":"train-1504","instruction":"Vull saber l'espècie i els quilos de la captura amb els quilos més alts."}
+{"id":"train-487","instruction":"Digue'm el total dels espectadors de les sessions amb el director Carla Simón."}
+{"id":"train-74","instruction":"Perdona, em pots dir la categoria i el pes de l'objecte de l'equipatge amb més pes?"}
+{"id":"train-1293","instruction":"Escolta, vull saber la parella i les hores de la parella amb les hores més altes, si us plau."}
+{"id":"train-266","instruction":"Perdona, digue'm totes les verdures de les collites amb la parcel·la \"B1\"."}
+{"id":"train-744","instruction":"El preu total de la comanda amb el producte la Fina?"}
+{"id":"train-21","instruction":"Hola, vull veure tots els productes del contingut de la nevera on el donant és la Marta Illa."}
+{"id":"train-1144","instruction":"Busca a les baixes d'assaig baixa d'assaig on el nom és l'Arnau Gil i dona'm el motiu, la data i les setmanes."}
+{"id":"train-1921","instruction":"Perdona, em pots dir la peça i la data d'entrada de la peça en cua més recent, segons la data d'entrada, sense comptar el futur?"}
+{"id":"train-1046","instruction":"Vull saber la data de l'acord on el tema és la Clara, si us plau."}

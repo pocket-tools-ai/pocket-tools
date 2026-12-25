@@ -1,0 +1,4139 @@
+{
+ "date": "2027-04-13",
+ "tools": [
+  {
+   "name": "Club de lectura",
+   "queries": [
+    {
+     "name": "llibres_proposats",
+     "description": "Torna els llibres proposats que encara no hem llegit: títol, autor, qui el va proposar, pàgines i data de la proposta.",
+     "records": [
+      {
+       "titol": "El quadern gris",
+       "autor": "Josep Pla",
+       "qui_ho_proposa": "Núria",
+       "pagines": 640,
+       "data_proposta": "2027-03-12"
+      },
+      {
+       "titol": "La plaça del Diamant",
+       "autor": "Mercè Rodoreda",
+       "qui_ho_proposa": "Èlia",
+       "pagines": 240,
+       "data_proposta": "2027-03-20"
+      },
+      {
+       "titol": "Solitud",
+       "autor": "Víctor Català",
+       "qui_ho_proposa": "Àngel",
+       "pagines": 380,
+       "data_proposta": "2027-03-28"
+      },
+      {
+       "titol": "Tirant lo Blanc",
+       "autor": "Joanot Martorell",
+       "qui_ho_proposa": "Òscar",
+       "pagines": 700,
+       "data_proposta": "2027-04-02"
+      },
+      {
+       "titol": "Pedra de tartera",
+       "autor": "Maria Barbal",
+       "qui_ho_proposa": "Núria",
+       "pagines": 150,
+       "data_proposta": "2027-04-05"
+      },
+      {
+       "titol": "Jo confesso",
+       "autor": "Jaume Cabré",
+       "qui_ho_proposa": "Àngel",
+       "pagines": 880,
+       "data_proposta": "2027-04-08"
+      },
+      {
+       "titol": "Canto jo i la muntanya balla",
+       "autor": "Irene Solà",
+       "qui_ho_proposa": "Úrsula",
+       "pagines": 260,
+       "data_proposta": "2027-04-10"
+      },
+      {
+       "titol": "Incerta glòria",
+       "autor": "Joan Sales",
+       "qui_ho_proposa": "Íngrid",
+       "pagines": 780,
+       "data_proposta": "2027-04-11"
+      }
+     ]
+    },
+    {
+     "name": "llibres_llegits",
+     "description": "Torna els llibres que el club ja ha llegit i comentat: títol, autor, nota del grup, data de la trobada i qui el va triar.",
+     "records": [
+      {
+       "titol": "Mirall trencat",
+       "autor": "Mercè Rodoreda",
+       "nota": 9,
+       "data_trobada": "2027-03-06",
+       "qui_ho_va_triar": "Núria"
+      },
+      {
+       "titol": "Cròniques de la veritat oculta",
+       "autor": "Pere Calders",
+       "nota": 8,
+       "data_trobada": "2027-03-09",
+       "qui_ho_va_triar": "Núria"
+      },
+      {
+       "titol": "Les veus del Pamano",
+       "autor": "Jaume Cabré",
+       "nota": 8,
+       "data_trobada": "2027-03-13",
+       "qui_ho_va_triar": "Àngel"
+      },
+      {
+       "titol": "La pell freda",
+       "autor": "Albert Sánchez Piñol",
+       "nota": 7,
+       "data_trobada": "2027-03-20",
+       "qui_ho_va_triar": "Òscar"
+      },
+      {
+       "titol": "Laia",
+       "autor": "Salvador Espriu",
+       "nota": 6,
+       "data_trobada": "2027-03-27",
+       "qui_ho_va_triar": "Èlia"
+      },
+      {
+       "titol": "Mecanoscrit del segon origen",
+       "autor": "Manuel de Pedrolo",
+       "nota": 9,
+       "data_trobada": "2027-04-03",
+       "qui_ho_va_triar": "Íngrid"
+      },
+      {
+       "titol": "Maletes perdudes",
+       "autor": "Jordi Puntí",
+       "nota": 7,
+       "data_trobada": "2027-04-10",
+       "qui_ho_va_triar": "Úrsula"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Nits de cinema",
+   "queries": [
+    {
+     "name": "pelis_suggerides",
+     "description": "Torna les pel·lícules suggerides que encara no hem vist: títol, qui la suggereix, gènere, durada en minuts i data del suggeriment.",
+     "records": [
+      {
+       "titol": "Estiu 1993",
+       "qui_ho_suggereix": "Èlia",
+       "genere": "drama",
+       "durada_minuts": 97,
+       "data_suggerida": "2027-03-18"
+      },
+      {
+       "titol": "Pa negre",
+       "qui_ho_suggereix": "Àngel",
+       "genere": "drama",
+       "durada_minuts": 108,
+       "data_suggerida": "2027-03-25"
+      },
+      {
+       "titol": "El Padrí",
+       "qui_ho_suggereix": "Òscar",
+       "genere": "thriller",
+       "durada_minuts": 175,
+       "data_suggerida": "2027-04-01"
+      },
+      {
+       "titol": "Del revés 2",
+       "qui_ho_suggereix": "Íngrid",
+       "genere": "animació",
+       "durada_minuts": 96,
+       "data_suggerida": "2027-04-04"
+      },
+      {
+       "titol": "Alcarràs",
+       "qui_ho_suggereix": "Núria",
+       "genere": "drama",
+       "durada_minuts": 120,
+       "data_suggerida": "2027-04-07"
+      },
+      {
+       "titol": "Ocho apellidos catalanes",
+       "qui_ho_suggereix": "Òscar",
+       "genere": "comèdia",
+       "durada_minuts": 98,
+       "data_suggerida": "2027-04-09"
+      },
+      {
+       "titol": "Dune",
+       "qui_ho_suggereix": "Úrsula",
+       "genere": "ciència-ficció",
+       "durada_minuts": 155,
+       "data_suggerida": "2027-04-11"
+      },
+      {
+       "titol": "Els Aristogats",
+       "qui_ho_suggereix": "Èlia",
+       "genere": "animació",
+       "durada_minuts": 78,
+       "data_suggerida": "2027-04-12"
+      }
+     ]
+    },
+    {
+     "name": "pelis_vistes",
+     "description": "Torna les pel·lícules que ja hem vist: títol, gènere, data en què la vam veure, nota i on la vam veure.",
+     "records": [
+      {
+       "titol": "La vida de Brian",
+       "genere": "comèdia",
+       "data_vista": "2027-03-05",
+       "nota": 8,
+       "lloc": "casa"
+      },
+      {
+       "titol": "Cinema Paradiso",
+       "genere": "drama",
+       "data_vista": "2027-03-12",
+       "nota": 9,
+       "lloc": "cinema"
+      },
+      {
+       "titol": "Matrix",
+       "genere": "ciència-ficció",
+       "data_vista": "2027-03-19",
+       "nota": 7,
+       "lloc": "casa"
+      },
+      {
+       "titol": "Coco",
+       "genere": "animació",
+       "data_vista": "2027-03-26",
+       "nota": 8,
+       "lloc": "cinema"
+      },
+      {
+       "titol": "Tadeo Jones",
+       "genere": "animació",
+       "data_vista": "2027-04-02",
+       "nota": 6,
+       "lloc": "casa"
+      },
+      {
+       "titol": "Parásitos",
+       "genere": "thriller",
+       "data_vista": "2027-04-09",
+       "nota": 9,
+       "lloc": "cinema"
+      },
+      {
+       "titol": "Titànic",
+       "genere": "drama",
+       "data_vista": "2027-04-10",
+       "nota": 5,
+       "lloc": "casa"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Jocs de taula",
+   "queries": [
+    {
+     "name": "jocs_desitjats",
+     "description": "Torna els jocs de taula que volem comprar: nom del joc, qui el vol, preu en euros, botiga i màxim de jugadors.",
+     "records": [
+      {
+       "joc": "Catan",
+       "qui_el_vol": "Núria",
+       "preu": 42,
+       "botiga": "Jugamés",
+       "jugadors": 4
+      },
+      {
+       "joc": "Carcassonne",
+       "qui_el_vol": "Àngel",
+       "preu": 28,
+       "botiga": "Jugamés",
+       "jugadors": 5
+      },
+      {
+       "joc": "Azul",
+       "qui_el_vol": "Íngrid",
+       "preu": 35,
+       "botiga": "El Rei del Joc",
+       "jugadors": 4
+      },
+      {
+       "joc": "Wingspan",
+       "qui_el_vol": "Òscar",
+       "preu": 55,
+       "botiga": "El Rei del Joc",
+       "jugadors": 5
+      },
+      {
+       "joc": "Dixit",
+       "qui_el_vol": "Èlia",
+       "preu": 30,
+       "botiga": "Jugamés",
+       "jugadors": 6
+      },
+      {
+       "joc": "Pandèmia",
+       "qui_el_vol": "Úrsula",
+       "preu": 38,
+       "botiga": "Amazon",
+       "jugadors": 4
+      },
+      {
+       "joc": "Ticket to Ride",
+       "qui_el_vol": "Núria",
+       "preu": 45,
+       "botiga": "Amazon",
+       "jugadors": 5
+      },
+      {
+       "joc": "Splendor",
+       "qui_el_vol": "Àngel",
+       "preu": 32,
+       "botiga": "El Rei del Joc",
+       "jugadors": 4
+      }
+     ]
+    },
+    {
+     "name": "jocs_tinguts",
+     "description": "Torna els jocs de taula que ja tenim: nom del joc, de qui és, euros que va costar, data de compra i màxim de jugadors.",
+     "records": [
+      {
+       "joc": "Uno",
+       "qui_el_te": "Èlia",
+       "euros": 8,
+       "data_compra": "2027-03-08",
+       "jugadors": 10
+      },
+      {
+       "joc": "Jungle Speed",
+       "qui_el_te": "Òscar",
+       "euros": 18,
+       "data_compra": "2027-03-15",
+       "jugadors": 8
+      },
+      {
+       "joc": "Dobble",
+       "qui_el_te": "Núria",
+       "euros": 14,
+       "data_compra": "2027-03-22",
+       "jugadors": 8
+      },
+      {
+       "joc": "Monopoly",
+       "qui_el_te": "Àngel",
+       "euros": 30,
+       "data_compra": "2027-03-29",
+       "jugadors": 6
+      },
+      {
+       "joc": "Risk",
+       "qui_el_te": "Òscar",
+       "euros": 36,
+       "data_compra": "2027-04-05",
+       "jugadors": 5
+      },
+      {
+       "joc": "Cluedo",
+       "qui_el_te": "Úrsula",
+       "euros": 25,
+       "data_compra": "2027-04-10",
+       "jugadors": 6
+      },
+      {
+       "joc": "Trivial",
+       "qui_el_te": "Íngrid",
+       "euros": 22,
+       "data_compra": "2027-04-11",
+       "jugadors": 6
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Lliga de futbol sala",
+   "queries": [
+    {
+     "name": "partits_programats",
+     "description": "Torna els partits que encara hem de jugar: data, hora, rival i camp.",
+     "records": [
+      {
+       "data": "2027-04-13",
+       "hora": "21:30",
+       "rival": "Els Tigres",
+       "camp": "Poliesportiu Nord"
+      },
+      {
+       "data": "2027-04-16",
+       "hora": "20:00",
+       "rival": "Racó FC",
+       "camp": "Pavelló Vell"
+      },
+      {
+       "data": "2027-04-17",
+       "hora": "11:00",
+       "rival": "Sant Pere FC",
+       "camp": "Camp de la Mar"
+      },
+      {
+       "data": "2027-04-21",
+       "hora": "21:00",
+       "rival": "Els Tigres",
+       "camp": "Pavelló Vell"
+      },
+      {
+       "data": "2027-04-24",
+       "hora": "18:30",
+       "rival": "Gràcia Futsal",
+       "camp": "Poliesportiu Nord"
+      },
+      {
+       "data": "2027-04-28",
+       "hora": "20:30",
+       "rival": "Racó FC",
+       "camp": "Camp de la Mar"
+      },
+      {
+       "data": "2027-05-05",
+       "hora": "21:00",
+       "rival": "Sant Pere FC",
+       "camp": "Pavelló Vell"
+      }
+     ]
+    },
+    {
+     "name": "resultats_partits",
+     "description": "Torna els partits ja jugats: data, rival, gols nostres, gols del rival i la llista de qui va marcar.",
+     "records": [
+      {
+       "data": "2027-03-06",
+       "rival": "Racó FC",
+       "gols_nostres": 3,
+       "gols_rival": 1,
+       "golejadors": [
+        "Òscar",
+        "Àngel",
+        "Òscar"
+       ]
+      },
+      {
+       "data": "2027-03-13",
+       "rival": "Gràcia Futsal",
+       "gols_nostres": 2,
+       "gols_rival": 2,
+       "golejadors": [
+        "Núria",
+        "Èlia"
+       ]
+      },
+      {
+       "data": "2027-03-20",
+       "rival": "Els Tigres",
+       "gols_nostres": 0,
+       "gols_rival": 4,
+       "golejadors": []
+      },
+      {
+       "data": "2027-03-27",
+       "rival": "Sant Pere FC",
+       "gols_nostres": 5,
+       "gols_rival": 2,
+       "golejadors": [
+        "Òscar",
+        "Òscar",
+        "Íngrid",
+        "Núria",
+        "Àngel"
+       ]
+      },
+      {
+       "data": "2027-04-03",
+       "rival": "Racó FC",
+       "gols_nostres": 1,
+       "gols_rival": 0,
+       "golejadors": [
+        "Úrsula"
+       ]
+      },
+      {
+       "data": "2027-04-07",
+       "rival": "Els Tigres",
+       "gols_nostres": 2,
+       "gols_rival": 3,
+       "golejadors": [
+        "Èlia",
+        "Òscar"
+       ]
+      },
+      {
+       "data": "2027-04-10",
+       "rival": "Gràcia Futsal",
+       "gols_nostres": 4,
+       "gols_rival": 4,
+       "golejadors": [
+        "Àngel",
+        "Àngel",
+        "Núria",
+        "Íngrid"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Podcasts",
+   "queries": [
+    {
+     "name": "podcasts_pendents",
+     "description": "Torna els episodis de podcast que encara no hem escoltat: títol, programa, minuts, qui ho recomana i data en què es va afegir.",
+     "records": [
+      {
+       "titol": "La nit dels llops",
+       "programa": "Misteris del Pirineu",
+       "minuts": 52,
+       "qui_ho_recomana": "Núria",
+       "data_afegit": "2027-03-22"
+      },
+      {
+       "titol": "El gat que parlava",
+       "programa": "Contes de nit",
+       "minuts": 25,
+       "qui_ho_recomana": "Àngel",
+       "data_afegit": "2027-03-30"
+      },
+      {
+       "titol": "Per què dormim",
+       "programa": "Ciència en curt",
+       "minuts": 38,
+       "qui_ho_recomana": "Èlia",
+       "data_afegit": "2027-04-02"
+      },
+      {
+       "titol": "Eleccions al barri",
+       "programa": "Ràdio Veïns",
+       "minuts": 65,
+       "qui_ho_recomana": "Òscar",
+       "data_afegit": "2027-04-06"
+      },
+      {
+       "titol": "La història del pa",
+       "programa": "Ciència en curt",
+       "minuts": 33,
+       "qui_ho_recomana": "Úrsula",
+       "data_afegit": "2027-04-09"
+      },
+      {
+       "titol": "El crim de la masia",
+       "programa": "Misteris del Pirineu",
+       "minuts": 48,
+       "qui_ho_recomana": "Íngrid",
+       "data_afegit": "2027-04-11"
+      },
+      {
+       "titol": "Entrevista a un fuster",
+       "programa": "Ràdio Veïns",
+       "minuts": 41,
+       "qui_ho_recomana": "Núria",
+       "data_afegit": "2027-04-12"
+      }
+     ]
+    },
+    {
+     "name": "podcasts_escoltats",
+     "description": "Torna els episodis que ja hem escoltat: títol, programa, minuts, data en què els vam escoltar i què en vam pensar.",
+     "records": [
+      {
+       "titol": "Els estels",
+       "programa": "Ciència en curt",
+       "minuts": 30,
+       "data_escoltat": "2027-03-08",
+       "opinio": "molt bo"
+      },
+      {
+       "titol": "Una nit a la torre",
+       "programa": "Misteris del Pirineu",
+       "minuts": 55,
+       "data_escoltat": "2027-03-15",
+       "opinio": "bo"
+      },
+      {
+       "titol": "El drac dormilega",
+       "programa": "Contes de nit",
+       "minuts": 20,
+       "data_escoltat": "2027-03-29",
+       "opinio": "normal"
+      },
+      {
+       "titol": "Pressupostos",
+       "programa": "Ràdio Veïns",
+       "minuts": 70,
+       "data_escoltat": "2027-04-03",
+       "opinio": "avorrit"
+      },
+      {
+       "titol": "El mar profund",
+       "programa": "Ciència en curt",
+       "minuts": 36,
+       "data_escoltat": "2027-04-08",
+       "opinio": "molt bo"
+      },
+      {
+       "titol": "Les fades del bosc",
+       "programa": "Contes de nit",
+       "minuts": 22,
+       "data_escoltat": "2027-04-11",
+       "opinio": "bo"
+      },
+      {
+       "titol": "Veus del pou",
+       "programa": "Misteris del Pirineu",
+       "minuts": 50,
+       "data_escoltat": "2027-04-12",
+       "opinio": "normal"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Receptes",
+   "queries": [
+    {
+     "name": "receptes_per_provar",
+     "description": "Torna les receptes que encara volem provar: plat, qui l'ha proposat, dificultat, minuts de preparació i data en què es va apuntar.",
+     "records": [
+      {
+       "plat": "Cargols a la llauna",
+       "qui_ho_proposa": "Òscar",
+       "dificultat": "difícil",
+       "minuts": 90,
+       "data_apuntada": "2027-03-16"
+      },
+      {
+       "plat": "Escudella",
+       "qui_ho_proposa": "Núria",
+       "dificultat": "mitjana",
+       "minuts": 150,
+       "data_apuntada": "2027-03-24"
+      },
+      {
+       "plat": "Crema catalana",
+       "qui_ho_proposa": "Èlia",
+       "dificultat": "fàcil",
+       "minuts": 40,
+       "data_apuntada": "2027-04-01"
+      },
+      {
+       "plat": "Mongetes amb botifarra",
+       "qui_ho_proposa": "Àngel",
+       "dificultat": "fàcil",
+       "minuts": 45,
+       "data_apuntada": "2027-04-03"
+      },
+      {
+       "plat": "Fideuà",
+       "qui_ho_proposa": "Úrsula",
+       "dificultat": "mitjana",
+       "minuts": 70,
+       "data_apuntada": "2027-04-07"
+      },
+      {
+       "plat": "Canelons",
+       "qui_ho_proposa": "Íngrid",
+       "dificultat": "difícil",
+       "minuts": 120,
+       "data_apuntada": "2027-04-10"
+      },
+      {
+       "plat": "Coca de recapte",
+       "qui_ho_proposa": "Núria",
+       "dificultat": "mitjana",
+       "minuts": 60,
+       "data_apuntada": "2027-04-12"
+      }
+     ]
+    },
+    {
+     "name": "receptes_cuinades",
+     "description": "Torna els plats que ja hem cuinat: plat, qui l'ha cuinat, data, nombre de comensals i nota.",
+     "records": [
+      {
+       "plat": "Paella",
+       "qui_ha_cuinat": "Àngel",
+       "data": "2027-03-07",
+       "comensals": 6,
+       "nota": 8
+      },
+      {
+       "plat": "Truita de patates",
+       "qui_ha_cuinat": "Èlia",
+       "data": "2027-03-14",
+       "comensals": 4,
+       "nota": 9
+      },
+      {
+       "plat": "Xató",
+       "qui_ha_cuinat": "Núria",
+       "data": "2027-03-21",
+       "comensals": 8,
+       "nota": 7
+      },
+      {
+       "plat": "Suquet de peix",
+       "qui_ha_cuinat": "Òscar",
+       "data": "2027-03-28",
+       "comensals": 5,
+       "nota": 6
+      },
+      {
+       "plat": "Escalivada",
+       "qui_ha_cuinat": "Úrsula",
+       "data": "2027-04-04",
+       "comensals": 3,
+       "nota": 8
+      },
+      {
+       "plat": "Arròs negre",
+       "qui_ha_cuinat": "Òscar",
+       "data": "2027-04-09",
+       "comensals": 6,
+       "nota": 9
+      },
+      {
+       "plat": "Flam",
+       "qui_ha_cuinat": "Íngrid",
+       "data": "2027-04-11",
+       "comensals": 4,
+       "nota": 7
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "question": "Quantes pàgines té La plaça del Diamant?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": "first(.llibres_proposats[] | select(.titol | ascii_downcase | contains(\"plaça del diamant\"))) | {pagines: .pagines}"
+  },
+  {
+   "question": "Qui va proposar Solitud?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": "first(.llibres_proposats[] | select(.titol | ascii_downcase | contains(\"solitud\"))) | {qui: .qui_ho_proposa}"
+  },
+  {
+   "question": "Quina nota va treure Les veus del Pamano?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nota": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "nota"
+    ]
+   },
+   "queries": [
+    "llibres_llegits"
+   ],
+   "filter": "first(.llibres_llegits[] | select(.titol | ascii_downcase | contains(\"veus del pamano\"))) | {nota: .nota}"
+  },
+  {
+   "question": "Què va apuntar la Núria dilluns de la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": "first(.llibres_proposats[] | select((.qui_ho_proposa | ascii_downcase) == \"núria\" and .data_proposta == \"2027-04-05\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quin dia vam comentar Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "llibres_llegits"
+   ],
+   "filter": "first(.llibres_llegits[] | select(.titol | ascii_downcase | contains(\"laia\"))) | {data: .data_trobada}"
+  },
+  {
+   "question": "Hi ha cap llibre d'en Pla per llegir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "n_hi_ha": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "n_hi_ha"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": "{n_hi_ha: (([.llibres_proposats[] | select(.autor | ascii_downcase | contains(\"pla\"))] | length) > 0)}"
+  },
+  {
+   "question": "Qui va escollir el Mecanoscrit?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "llibres_llegits"
+   ],
+   "filter": "first(.llibres_llegits[] | select(.titol | ascii_downcase | contains(\"mecanoscrit\"))) | {qui: .qui_ho_va_triar}"
+  },
+  {
+   "question": "Què té pendent l'Úrsula?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": "first(.llibres_proposats[] | select((.qui_ho_proposa | ascii_downcase) == \"úrsula\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quants llibres queden per llegir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": "{total: (.llibres_proposats | length)}"
+  },
+  {
+   "question": "Quantes lectures portem fetes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llibres_llegits"
+   ],
+   "filter": "{total: (.llibres_llegits | length)}"
+  },
+  {
+   "question": "Quants llibres té apuntats l'Àngel que no hem tocat encara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": "{total: ([.llibres_proposats[] | select((.qui_ho_proposa | ascii_downcase) == \"àngel\")] | length)}"
+  },
+  {
+   "question": "Quants llibres pendents passen de 500 pàgines?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": "{total: ([.llibres_proposats[] | select(.pagines > 500)] | length)}"
+  },
+  {
+   "question": "Quantes pàgines ens esperen en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": "{pagines: (([.llibres_proposats[] | .pagines] | add) // 0)}"
+  },
+  {
+   "question": "Quina nota mitjana donem als llibres?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "llibres_llegits"
+   ],
+   "filter": "{mitjana: ([.llibres_llegits[] | .nota] | add / length)}"
+  },
+  {
+   "question": "Quantes pàgines sumen els llibres pendents de la Núria?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pagines"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": "{pagines: (([.llibres_proposats[] | select((.qui_ho_proposa | ascii_downcase) == \"núria\") | .pagines] | add) // 0)}"
+  },
+  {
+   "question": "Quin llibre ens recomanes per a l'estiu?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quins llibres de més de 700 pàgines falten?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": "{titols: [.llibres_proposats[] | select(.pagines > 700) | .titol]}"
+  },
+  {
+   "question": "Quins llibres han tret 9 o més?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "llibres_llegits"
+   ],
+   "filter": "{titols: [.llibres_llegits[] | select(.nota >= 9) | .titol]}"
+  },
+  {
+   "question": "Quins llibres vam comentar al març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "llibres_llegits"
+   ],
+   "filter": "{titols: [.llibres_llegits[] | select(.data_trobada >= \"2027-03-01\" and .data_trobada <= \"2027-03-31\") | .titol]}"
+  },
+  {
+   "question": "Qui ha triat llibres que no han passat del 7?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "noms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "noms"
+    ]
+   },
+   "queries": [
+    "llibres_llegits"
+   ],
+   "filter": "{noms: ([.llibres_llegits[] | select(.nota <= 7) | .qui_ho_va_triar] | unique)}"
+  },
+  {
+   "question": "Quin és el llibre més gruixut que queda?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "pagines": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "pagines"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": ".llibres_proposats | max_by(.pagines) | {titol: .titol, pagines: .pagines}"
+  },
+  {
+   "question": "Quin va ser l'últim llibre que vam comentar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "llibres_llegits"
+   ],
+   "filter": "[.llibres_llegits[] | select(.data_trobada <= \"2027-04-13\")] | max_by(.data_trobada) | {titol: .titol}"
+  },
+  {
+   "question": "Quin és el llibre que fa més temps que espera?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": ".llibres_proposats | min_by(.data_proposta) | {titol: .titol}"
+  },
+  {
+   "question": "Què es va apuntar abans-d'ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": "first(.llibres_proposats[] | select(.data_proposta == \"2027-04-11\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quins llibres vam llegir la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "llibres_llegits"
+   ],
+   "filter": "{titols: [.llibres_llegits[] | select(.data_trobada >= \"2027-04-05\" and .data_trobada <= \"2027-04-11\") | .titol]}"
+  },
+  {
+   "question": "Què va entrar a la llista dissabte passat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": "first(.llibres_proposats[] | select(.data_proposta == \"2027-04-10\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quants llibres s'han apuntat els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": "{total: ([.llibres_proposats[] | select(.data_proposta >= \"2027-04-06\" and .data_proposta <= \"2027-04-13\")] | length)}"
+  },
+  {
+   "question": "Ja hem llegit Solitud?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llegit": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "llegit"
+    ]
+   },
+   "queries": [
+    "llibres_llegits"
+   ],
+   "filter": "{llegit: (([.llibres_llegits[] | select(.titol | ascii_downcase | contains(\"solitud\"))] | length) > 0)}"
+  },
+  {
+   "question": "Quin és el llibre més curt que falta i qui l'ha apuntat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol",
+     "qui"
+    ]
+   },
+   "queries": [
+    "llibres_proposats"
+   ],
+   "filter": ".llibres_proposats | min_by(.pagines) | {titol: .titol, qui: .qui_ho_proposa}"
+  },
+  {
+   "question": "Quants llibres ha triat l'Òscar, entre llegits i pendents?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "llibres_proposats",
+    "llibres_llegits"
+   ],
+   "filter": "{total: ([([.llibres_proposats[] | select((.qui_ho_proposa | ascii_downcase) == \"òscar\")] | length), ([.llibres_llegits[] | select((.qui_ho_va_triar | ascii_downcase) == \"òscar\")] | length)] | add)}"
+  },
+  {
+   "question": "Quant dura Alcarràs?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": "first(.pelis_suggerides[] | select(.titol | ascii_downcase | contains(\"alcarràs\"))) | {minuts: .durada_minuts}"
+  },
+  {
+   "question": "Qui va proposar Dune?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": "first(.pelis_suggerides[] | select(.titol | ascii_downcase | contains(\"dune\"))) | {qui: .qui_ho_suggereix}"
+  },
+  {
+   "question": "Quina nota va treure Coco?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nota": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "nota"
+    ]
+   },
+   "queries": [
+    "pelis_vistes"
+   ],
+   "filter": "first(.pelis_vistes[] | select(.titol | ascii_downcase | contains(\"coco\"))) | {nota: .nota}"
+  },
+  {
+   "question": "On vam veure Matrix?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "pelis_vistes"
+   ],
+   "filter": "first(.pelis_vistes[] | select(.titol | ascii_downcase | contains(\"matrix\"))) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quin dia vam veure Parásitos?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "pelis_vistes"
+   ],
+   "filter": "first(.pelis_vistes[] | select(.titol | ascii_downcase | contains(\"parásitos\"))) | {data: .data_vista}"
+  },
+  {
+   "question": "Hi ha alguna cosa de ciència-ficció per veure?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "n_hi_ha": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "n_hi_ha"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": "{n_hi_ha: (([.pelis_suggerides[] | select(.genere | ascii_downcase | contains(\"ciència-ficció\"))] | length) > 0)}"
+  },
+  {
+   "question": "Qui s'ha quedat amb ganes de veure Els Aristogats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": "first(.pelis_suggerides[] | select(.titol | ascii_downcase | contains(\"aristogats\"))) | {qui: .qui_ho_suggereix}"
+  },
+  {
+   "question": "Quina peli va suggerir l'Íngrid?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": "first(.pelis_suggerides[] | select((.qui_ho_suggereix | ascii_downcase) == \"íngrid\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quantes pelis queden per veure?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": "{total: (.pelis_suggerides | length)}"
+  },
+  {
+   "question": "Quantes pelis hem vist?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pelis_vistes"
+   ],
+   "filter": "{total: (.pelis_vistes | length)}"
+  },
+  {
+   "question": "Quantes pelis d'animació hi ha pendents?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": "{total: ([.pelis_suggerides[] | select(.genere | ascii_downcase | contains(\"animació\"))] | length)}"
+  },
+  {
+   "question": "Quantes pelis ha suggerit l'Òscar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": "{total: ([.pelis_suggerides[] | select((.qui_ho_suggereix | ascii_downcase) == \"òscar\")] | length)}"
+  },
+  {
+   "question": "Quants minuts de peli ens esperen en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": "{minuts: (([.pelis_suggerides[] | .durada_minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quina és la nota mitjana de les que hem vist?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "pelis_vistes"
+   ],
+   "filter": "{mitjana: ([.pelis_vistes[] | .nota] | add / length)}"
+  },
+  {
+   "question": "Quants minuts sumen les pelis que ha suggerit l'Èlia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": "{minuts: (([.pelis_suggerides[] | select((.qui_ho_suggereix | ascii_downcase) == \"èlia\") | .durada_minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quines pelis de drama queden?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": "{titols: [.pelis_suggerides[] | select(.genere | ascii_downcase | contains(\"drama\")) | .titol]}"
+  },
+  {
+   "question": "Quines pelis hem vist a casa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "pelis_vistes"
+   ],
+   "filter": "{titols: [.pelis_vistes[] | select((.lloc | ascii_downcase) == \"casa\") | .titol]}"
+  },
+  {
+   "question": "Quines pelis han passat del 7?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "pelis_vistes"
+   ],
+   "filter": "{titols: [.pelis_vistes[] | select(.nota > 7) | .titol]}"
+  },
+  {
+   "question": "Quines pelis han sortit a la llista aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": "{titols: [.pelis_suggerides[] | select(.data_suggerida >= \"2027-04-01\" and .data_suggerida <= \"2027-04-30\") | .titol]}"
+  },
+  {
+   "question": "Quina és la peli més llarga que falta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": ".pelis_suggerides | max_by(.durada_minuts) | {titol: .titol, minuts: .durada_minuts}"
+  },
+  {
+   "question": "Quina va ser l'última peli que vam veure?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "pelis_vistes"
+   ],
+   "filter": "[.pelis_vistes[] | select(.data_vista <= \"2027-04-13\")] | max_by(.data_vista) | {titol: .titol}"
+  },
+  {
+   "question": "Quina és la que menys ens va agradar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "pelis_vistes"
+   ],
+   "filter": ".pelis_vistes | min_by(.nota) | {titol: .titol}"
+  },
+  {
+   "question": "Què es va afegir ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": "first(.pelis_suggerides[] | select(.data_suggerida == \"2027-04-12\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quines pelis vam veure la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "pelis_vistes"
+   ],
+   "filter": "{titols: [.pelis_vistes[] | select(.data_vista >= \"2027-04-05\" and .data_vista <= \"2027-04-11\") | .titol]}"
+  },
+  {
+   "question": "Quina peli vam veure dissabte passat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "pelis_vistes"
+   ],
+   "filter": "first(.pelis_vistes[] | select(.data_vista == \"2027-04-10\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quantes pelis vam veure al març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "pelis_vistes"
+   ],
+   "filter": "{total: ([.pelis_vistes[] | select(.data_vista >= \"2027-03-01\" and .data_vista <= \"2027-03-31\")] | length)}"
+  },
+  {
+   "question": "Encara falta veure Dune?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "falta": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "falta"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": "{falta: (([.pelis_suggerides[] | select(.titol | ascii_downcase | contains(\"dune\"))] | length) > 0)}"
+  },
+  {
+   "question": "Quina és la peli més curta i quant dura?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides"
+   ],
+   "filter": ".pelis_suggerides | min_by(.durada_minuts) | {titol: .titol, minuts: .durada_minuts}"
+  },
+  {
+   "question": "Quantes pelis de drama hem vist i quantes en queden?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "vistes": {
+      "type": "integer"
+     },
+     "pendents": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "vistes",
+     "pendents"
+    ]
+   },
+   "queries": [
+    "pelis_suggerides",
+    "pelis_vistes"
+   ],
+   "filter": "{vistes: ([.pelis_vistes[] | select(.genere | ascii_downcase | contains(\"drama\"))] | length), pendents: ([.pelis_suggerides[] | select(.genere | ascii_downcase | contains(\"drama\"))] | length)}"
+  },
+  {
+   "question": "Quina peli guanyarà l'Oscar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quant val el Wingspan?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "jocs_desitjats"
+   ],
+   "filter": "first(.jocs_desitjats[] | select(.joc | ascii_downcase | contains(\"wingspan\"))) | {euros: .preu}"
+  },
+  {
+   "question": "Qui vol el Dixit?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "jocs_desitjats"
+   ],
+   "filter": "first(.jocs_desitjats[] | select(.joc | ascii_downcase | contains(\"dixit\"))) | {qui: .qui_el_vol}"
+  },
+  {
+   "question": "Què hi ha d'Amazon?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "jocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "jocs"
+    ]
+   },
+   "queries": [
+    "jocs_desitjats"
+   ],
+   "filter": "{jocs: [.jocs_desitjats[] | select(.botiga | ascii_downcase | contains(\"amazon\")) | .joc]}"
+  },
+  {
+   "question": "Qui té el Risk?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "jocs_tinguts"
+   ],
+   "filter": "first(.jocs_tinguts[] | select(.joc | ascii_downcase | contains(\"risk\"))) | {qui: .qui_el_te}"
+  },
+  {
+   "question": "Quan es va comprar el Cluedo?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "jocs_tinguts"
+   ],
+   "filter": "first(.jocs_tinguts[] | select(.joc | ascii_downcase | contains(\"cluedo\"))) | {data: .data_compra}"
+  },
+  {
+   "question": "A quants es pot jugar al Carcassonne?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "jugadors": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "jugadors"
+    ]
+   },
+   "queries": [
+    "jocs_desitjats"
+   ],
+   "filter": "first(.jocs_desitjats[] | select(.joc | ascii_downcase | contains(\"carcassonne\"))) | {jugadors: .jugadors}"
+  },
+  {
+   "question": "Quant va costar el Monopoly?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "jocs_tinguts"
+   ],
+   "filter": "first(.jocs_tinguts[] | select(.joc | ascii_downcase | contains(\"monopoly\"))) | {euros: .euros}"
+  },
+  {
+   "question": "Quin joc d'Amazon vol la Núria?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "joc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "joc"
+    ]
+   },
+   "queries": [
+    "jocs_desitjats"
+   ],
+   "filter": "first(.jocs_desitjats[] | select((.qui_el_vol | ascii_downcase) == \"núria\" and (.botiga | ascii_downcase) == \"amazon\")) | {joc: .joc}"
+  },
+  {
+   "question": "Quants jocs hi ha a la llista de desitjos?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "jocs_desitjats"
+   ],
+   "filter": "{total: (.jocs_desitjats | length)}"
+  },
+  {
+   "question": "Quants jocs tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "jocs_tinguts"
+   ],
+   "filter": "{total: (.jocs_tinguts | length)}"
+  },
+  {
+   "question": "Quants jocs vol l'Àngel?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "jocs_desitjats"
+   ],
+   "filter": "{total: ([.jocs_desitjats[] | select((.qui_el_vol | ascii_downcase) == \"àngel\")] | length)}"
+  },
+  {
+   "question": "Quants jocs de la llista passen dels 40 euros?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "jocs_desitjats"
+   ],
+   "filter": "{total: ([.jocs_desitjats[] | select(.preu > 40)] | length)}"
+  },
+  {
+   "question": "Quant ens costaria comprar-ho tot?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "jocs_desitjats"
+   ],
+   "filter": "{euros: (([.jocs_desitjats[] | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quant ens hem gastat en jocs?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "jocs_tinguts"
+   ],
+   "filter": "{euros: (([.jocs_tinguts[] | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quin és el preu mitjà dels jocs que volem?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "jocs_desitjats"
+   ],
+   "filter": "{mitjana: ([.jocs_desitjats[] | .preu] | add / length)}"
+  },
+  {
+   "question": "Quants diners ha posat l'Òscar en jocs?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "jocs_tinguts"
+   ],
+   "filter": "{euros: (([.jocs_tinguts[] | select((.qui_el_te | ascii_downcase) == \"òscar\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quins jocs es compren a Jugamés?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "jocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "jocs"
+    ]
+   },
+   "queries": [
+    "jocs_desitjats"
+   ],
+   "filter": "{jocs: [.jocs_desitjats[] | select(.botiga | ascii_downcase | contains(\"jugamés\")) | .joc]}"
+  },
+  {
+   "question": "Quins jocs tenim per a 8 jugadors o més?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "jocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "jocs"
+    ]
+   },
+   "queries": [
+    "jocs_tinguts"
+   ],
+   "filter": "{jocs: [.jocs_tinguts[] | select(.jugadors >= 8) | .joc]}"
+  },
+  {
+   "question": "Quins jocs vam comprar al març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "jocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "jocs"
+    ]
+   },
+   "queries": [
+    "jocs_tinguts"
+   ],
+   "filter": "{jocs: [.jocs_tinguts[] | select(.data_compra >= \"2027-03-01\" and .data_compra <= \"2027-03-31\") | .joc]}"
+  },
+  {
+   "question": "Quins jocs de la llista surten per menys de 35 euros?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "jocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "jocs"
+    ]
+   },
+   "queries": [
+    "jocs_desitjats"
+   ],
+   "filter": "{jocs: [.jocs_desitjats[] | select(.preu < 35) | .joc]}"
+  },
+  {
+   "question": "Quin és el joc més car que volem?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "joc": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "joc",
+     "euros"
+    ]
+   },
+   "queries": [
+    "jocs_desitjats"
+   ],
+   "filter": ".jocs_desitjats | max_by(.preu) | {joc: .joc, euros: .preu}"
+  },
+  {
+   "question": "Quin és l'últim joc que hem comprat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "joc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "joc"
+    ]
+   },
+   "queries": [
+    "jocs_tinguts"
+   ],
+   "filter": "[.jocs_tinguts[] | select(.data_compra <= \"2027-04-13\")] | max_by(.data_compra) | {joc: .joc}"
+  },
+  {
+   "question": "Quin és el joc més barat que tenim?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "joc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "joc"
+    ]
+   },
+   "queries": [
+    "jocs_tinguts"
+   ],
+   "filter": ".jocs_tinguts | min_by(.euros) | {joc: .joc}"
+  },
+  {
+   "question": "Què vam comprar dissabte passat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "joc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "joc"
+    ]
+   },
+   "queries": [
+    "jocs_tinguts"
+   ],
+   "filter": "first(.jocs_tinguts[] | select(.data_compra == \"2027-04-10\")) | {joc: .joc}"
+  },
+  {
+   "question": "Què hem comprat els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "jocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "jocs"
+    ]
+   },
+   "queries": [
+    "jocs_tinguts"
+   ],
+   "filter": "{jocs: [.jocs_tinguts[] | select(.data_compra >= \"2027-04-06\" and .data_compra <= \"2027-04-13\") | .joc]}"
+  },
+  {
+   "question": "Quants jocs vam comprar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "jocs_tinguts"
+   ],
+   "filter": "{total: ([.jocs_tinguts[] | select(.data_compra >= \"2027-04-05\" and .data_compra <= \"2027-04-11\")] | length)}"
+  },
+  {
+   "question": "Ja tenim el Catan?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ho_tenim": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ho_tenim"
+    ]
+   },
+   "queries": [
+    "jocs_tinguts"
+   ],
+   "filter": "{ho_tenim: (([.jocs_tinguts[] | select(.joc | ascii_downcase | contains(\"catan\"))] | length) > 0)}"
+  },
+  {
+   "question": "Quin és el joc més car que tenim i de qui és?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "joc": {
+      "type": "string"
+     },
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "joc",
+     "qui"
+    ]
+   },
+   "queries": [
+    "jocs_tinguts"
+   ],
+   "filter": ".jocs_tinguts | max_by(.euros) | {joc: .joc, qui: .qui_el_te}"
+  },
+  {
+   "question": "Quant hem gastat i quant ens costaria el que falta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "gastat": {
+      "type": "number"
+     },
+     "falta": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "gastat",
+     "falta"
+    ]
+   },
+   "queries": [
+    "jocs_desitjats",
+    "jocs_tinguts"
+   ],
+   "filter": "{gastat: (([.jocs_tinguts[] | .euros] | add) // 0), falta: (([.jocs_desitjats[] | .preu] | add) // 0)}"
+  },
+  {
+   "question": "Quant triga una partida de Risk?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "A quina hora juguem divendres que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "hora"
+    ]
+   },
+   "queries": [
+    "partits_programats"
+   ],
+   "filter": "first(.partits_programats[] | select(.data == \"2027-04-16\")) | {hora: .hora}"
+  },
+  {
+   "question": "Amb qui juguem dissabte?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "rival": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "rival"
+    ]
+   },
+   "queries": [
+    "partits_programats"
+   ],
+   "filter": "first(.partits_programats[] | select(.data == \"2027-04-17\")) | {rival: .rival}"
+  },
+  {
+   "question": "Hi ha algun partit al Camp de la Mar la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "n_hi_ha": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "n_hi_ha"
+    ]
+   },
+   "queries": [
+    "partits_programats"
+   ],
+   "filter": "{n_hi_ha: (([.partits_programats[] | select(.data >= \"2027-04-19\" and .data <= \"2027-04-25\" and (.camp | ascii_downcase | contains(\"camp de la mar\")))] | length) > 0)}"
+  },
+  {
+   "question": "Quants gols vam marcar el 27 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "gols": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "gols"
+    ]
+   },
+   "queries": [
+    "resultats_partits"
+   ],
+   "filter": "first(.resultats_partits[] | select(.data == \"2027-03-27\")) | {gols: .gols_nostres}"
+  },
+  {
+   "question": "Qui va marcar contra el Racó FC el 3 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "golejadors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "golejadors"
+    ]
+   },
+   "queries": [
+    "resultats_partits"
+   ],
+   "filter": "first(.resultats_partits[] | select((.rival | ascii_downcase) == \"racó fc\" and .data == \"2027-04-03\")) | {golejadors: .golejadors}"
+  },
+  {
+   "question": "Contra qui vam jugar el 10 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "rival": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "rival"
+    ]
+   },
+   "queries": [
+    "resultats_partits"
+   ],
+   "filter": "first(.resultats_partits[] | select(.data == \"2027-04-10\")) | {rival: .rival}"
+  },
+  {
+   "question": "A quin camp juguem el 28 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "camp": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "camp"
+    ]
+   },
+   "queries": [
+    "partits_programats"
+   ],
+   "filter": "first(.partits_programats[] | select(.data == \"2027-04-28\")) | {camp: .camp}"
+  },
+  {
+   "question": "A quina hora és el partit d'avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "hora"
+    ]
+   },
+   "queries": [
+    "partits_programats"
+   ],
+   "filter": "first(.partits_programats[] | select(.data == \"2027-04-13\")) | {hora: .hora}"
+  },
+  {
+   "question": "Quants partits ens queden?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "partits_programats"
+   ],
+   "filter": "{total: (.partits_programats | length)}"
+  },
+  {
+   "question": "Quants partits hem jugat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "resultats_partits"
+   ],
+   "filter": "{total: (.resultats_partits | length)}"
+  },
+  {
+   "question": "Quants partits hem guanyat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "resultats_partits"
+   ],
+   "filter": "{total: ([.resultats_partits[] | select(.gols_nostres > .gols_rival)] | length)}"
+  },
+  {
+   "question": "Quants empats portem?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "resultats_partits"
+   ],
+   "filter": "{total: ([.resultats_partits[] | select(.gols_nostres == .gols_rival)] | length)}"
+  },
+  {
+   "question": "Quants gols hem marcat en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "gols": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "gols"
+    ]
+   },
+   "queries": [
+    "resultats_partits"
+   ],
+   "filter": "{gols: (([.resultats_partits[] | .gols_nostres] | add) // 0)}"
+  },
+  {
+   "question": "Quants gols ens han fet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "gols": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "gols"
+    ]
+   },
+   "queries": [
+    "resultats_partits"
+   ],
+   "filter": "{gols: (([.resultats_partits[] | .gols_rival] | add) // 0)}"
+  },
+  {
+   "question": "Qui guanyarà el partit de divendres?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "guanyador": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "guanyador"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quants gols ha marcat l'Òscar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "gols": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "gols"
+    ]
+   },
+   "queries": [
+    "resultats_partits"
+   ],
+   "filter": "{gols: ([.resultats_partits[] | .golejadors[] | select(ascii_downcase == \"òscar\")] | length)}"
+  },
+  {
+   "question": "Quins dies juguem al Pavelló Vell?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "partits_programats"
+   ],
+   "filter": "{dates: [.partits_programats[] | select(.camp | ascii_downcase | contains(\"pavelló vell\")) | .data]}"
+  },
+  {
+   "question": "Contra quins equips hem perdut?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "rivals": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "rivals"
+    ]
+   },
+   "queries": [
+    "resultats_partits"
+   ],
+   "filter": "{rivals: ([.resultats_partits[] | select(.gols_nostres < .gols_rival) | .rival] | unique)}"
+  },
+  {
+   "question": "Contra qui juguem aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "rivals": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "rivals"
+    ]
+   },
+   "queries": [
+    "partits_programats"
+   ],
+   "filter": "{rivals: [.partits_programats[] | select(.data >= \"2027-04-12\" and .data <= \"2027-04-18\") | .rival]}"
+  },
+  {
+   "question": "Quins partits tenim a finals de mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dates": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dates"
+    ]
+   },
+   "queries": [
+    "partits_programats"
+   ],
+   "filter": "{dates: [.partits_programats[] | select(.data >= \"2027-04-24\" and .data <= \"2027-04-30\") | .data]}"
+  },
+  {
+   "question": "Contra qui vam jugar l'última vegada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "rival": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "rival"
+    ]
+   },
+   "queries": [
+    "resultats_partits"
+   ],
+   "filter": "[.resultats_partits[] | select(.data <= \"2027-04-13\")] | max_by(.data) | {rival: .rival}"
+  },
+  {
+   "question": "Contra qui juguem el pròxim cop?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "rival": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "rival"
+    ]
+   },
+   "queries": [
+    "partits_programats"
+   ],
+   "filter": "[.partits_programats[] | select(.data >= \"2027-04-13\")] | min_by(.data) | {rival: .rival}"
+  },
+  {
+   "question": "Quina va ser la nostra golejada més gran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "rival": {
+      "type": "string"
+     },
+     "gols": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "rival",
+     "gols"
+    ]
+   },
+   "queries": [
+    "resultats_partits"
+   ],
+   "filter": ".resultats_partits | max_by(.gols_nostres) | {rival: .rival, gols: .gols_nostres}"
+  },
+  {
+   "question": "Quin dia vam marcar menys gols?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "resultats_partits"
+   ],
+   "filter": ".resultats_partits | min_by(.gols_nostres) | {data: .data}"
+  },
+  {
+   "question": "Quants partits juguem aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "partits_programats"
+   ],
+   "filter": "{total: ([.partits_programats[] | select(.data >= \"2027-04-12\" and .data <= \"2027-04-18\")] | length)}"
+  },
+  {
+   "question": "Amb qui vam jugar dissabte passat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "rival": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "rival"
+    ]
+   },
+   "queries": [
+    "resultats_partits"
+   ],
+   "filter": "first(.resultats_partits[] | select(.data == \"2027-04-10\")) | {rival: .rival}"
+  },
+  {
+   "question": "Amb qui juguem d'aquí a tres dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "rival": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "rival"
+    ]
+   },
+   "queries": [
+    "partits_programats"
+   ],
+   "filter": "first(.partits_programats[] | select(.data == \"2027-04-16\")) | {rival: .rival}"
+  },
+  {
+   "question": "Vam guanyar el partit del 3 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "guanyat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "guanyat"
+    ]
+   },
+   "queries": [
+    "resultats_partits"
+   ],
+   "filter": "first(.resultats_partits[] | select(.data == \"2027-04-03\")) | {guanyat: (.gols_nostres > .gols_rival)}"
+  },
+  {
+   "question": "Quan jugarem la propera vegada contra el Racó FC i a quina hora?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "hora"
+    ]
+   },
+   "queries": [
+    "partits_programats"
+   ],
+   "filter": "[.partits_programats[] | select((.rival | ascii_downcase) == \"racó fc\" and .data >= \"2027-04-13\")] | min_by(.data) | {data: .data, hora: .hora}"
+  },
+  {
+   "question": "Quants gols hem marcat i quants partits ens queden?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "gols": {
+      "type": "integer"
+     },
+     "partits": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "gols",
+     "partits"
+    ]
+   },
+   "queries": [
+    "partits_programats",
+    "resultats_partits"
+   ],
+   "filter": "{gols: (([.resultats_partits[] | .gols_nostres] | add) // 0), partits: (.partits_programats | length)}"
+  },
+  {
+   "question": "Quant dura La nit dels llops?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": "first(.podcasts_pendents[] | select(.titol | ascii_downcase | contains(\"nit dels llops\"))) | {minuts: .minuts}"
+  },
+  {
+   "question": "Qui va recomanar La història del pa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": "first(.podcasts_pendents[] | select(.titol | ascii_downcase | contains(\"història del pa\"))) | {qui: .qui_ho_recomana}"
+  },
+  {
+   "question": "Hi ha res de misteri per escoltar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "n_hi_ha": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "n_hi_ha"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": "{n_hi_ha: (([.podcasts_pendents[] | select(.programa | ascii_downcase | contains(\"misteri\"))] | length) > 0)}"
+  },
+  {
+   "question": "Què en vam pensar de Pressupostos?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "opinio": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "opinio"
+    ]
+   },
+   "queries": [
+    "podcasts_escoltats"
+   ],
+   "filter": "first(.podcasts_escoltats[] | select(.titol | ascii_downcase | contains(\"pressupostos\"))) | {opinio: .opinio}"
+  },
+  {
+   "question": "Quan vam escoltar El mar profund?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "podcasts_escoltats"
+   ],
+   "filter": "first(.podcasts_escoltats[] | select(.titol | ascii_downcase | contains(\"mar profund\"))) | {data: .data_escoltat}"
+  },
+  {
+   "question": "Quin podcast ha recomanat l'Èlia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": "first(.podcasts_pendents[] | select((.qui_ho_recomana | ascii_downcase) == \"èlia\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quant va durar Veus del pou?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "podcasts_escoltats"
+   ],
+   "filter": "first(.podcasts_escoltats[] | select(.titol | ascii_downcase | contains(\"veus del pou\"))) | {minuts: .minuts}"
+  },
+  {
+   "question": "Quin episodi ha recomanat l'Àngel?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": "first(.podcasts_pendents[] | select((.qui_ho_recomana | ascii_downcase) == \"àngel\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quants podcasts queden?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": "{total: (.podcasts_pendents | length)}"
+  },
+  {
+   "question": "Quants n'hem escoltat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "podcasts_escoltats"
+   ],
+   "filter": "{total: (.podcasts_escoltats | length)}"
+  },
+  {
+   "question": "Quants episodis de Ciència en curt tenim pendents?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": "{total: ([.podcasts_pendents[] | select(.programa | ascii_downcase | contains(\"ciència en curt\"))] | length)}"
+  },
+  {
+   "question": "Quants ens han semblat molt bons?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "podcasts_escoltats"
+   ],
+   "filter": "{total: ([.podcasts_escoltats[] | select((.opinio | ascii_downcase) == \"molt bo\")] | length)}"
+  },
+  {
+   "question": "Quants minuts ens queden per escoltar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": "{minuts: (([.podcasts_pendents[] | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quant de temps hem passat escoltant?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "podcasts_escoltats"
+   ],
+   "filter": "{minuts: (([.podcasts_escoltats[] | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quin podcast és el més popular del país?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quants minuts duen els episodis que ha recomanat la Núria?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": "{minuts: (([.podcasts_pendents[] | select((.qui_ho_recomana | ascii_downcase) == \"núria\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quins episodis de Misteris del Pirineu falten?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": "{titols: [.podcasts_pendents[] | select(.programa | ascii_downcase | contains(\"misteris del pirineu\")) | .titol]}"
+  },
+  {
+   "question": "Quins episodis ens han agradat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "podcasts_escoltats"
+   ],
+   "filter": "{titols: [.podcasts_escoltats[] | select(.opinio | ascii_downcase | contains(\"bo\")) | .titol]}"
+  },
+  {
+   "question": "Quins episodis vam escoltar al març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "podcasts_escoltats"
+   ],
+   "filter": "{titols: [.podcasts_escoltats[] | select(.data_escoltat >= \"2027-03-01\" and .data_escoltat <= \"2027-03-31\") | .titol]}"
+  },
+  {
+   "question": "Quins episodis curts, de menys de 35 minuts, ens falten?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": "{titols: [.podcasts_pendents[] | select(.minuts < 35) | .titol]}"
+  },
+  {
+   "question": "Quin és l'episodi més llarg que queda?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "titol",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": ".podcasts_pendents | max_by(.minuts) | {titol: .titol, minuts: .minuts}"
+  },
+  {
+   "question": "Quin va ser l'últim que vam escoltar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "podcasts_escoltats"
+   ],
+   "filter": "[.podcasts_escoltats[] | select(.data_escoltat <= \"2027-04-13\")] | max_by(.data_escoltat) | {titol: .titol}"
+  },
+  {
+   "question": "Quin és el que fa més temps que espera?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": ".podcasts_pendents | min_by(.data_afegit) | {titol: .titol}"
+  },
+  {
+   "question": "Què vam escoltar ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "podcasts_escoltats"
+   ],
+   "filter": "first(.podcasts_escoltats[] | select(.data_escoltat == \"2027-04-12\")) | {titol: .titol}"
+  },
+  {
+   "question": "Què hem escoltat aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "titols"
+    ]
+   },
+   "queries": [
+    "podcasts_escoltats"
+   ],
+   "filter": "{titols: [.podcasts_escoltats[] | select(.data_escoltat >= \"2027-04-12\" and .data_escoltat <= \"2027-04-18\") | .titol]}"
+  },
+  {
+   "question": "Què es va afegir abans-d'ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": "first(.podcasts_pendents[] | select(.data_afegit == \"2027-04-11\")) | {titol: .titol}"
+  },
+  {
+   "question": "Quants episodis s'han afegit els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": "{total: ([.podcasts_pendents[] | select(.data_afegit >= \"2027-04-06\" and .data_afegit <= \"2027-04-13\")] | length)}"
+  },
+  {
+   "question": "Ja hem escoltat Pressupostos?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "escoltat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "escoltat"
+    ]
+   },
+   "queries": [
+    "podcasts_escoltats"
+   ],
+   "filter": "{escoltat: (([.podcasts_escoltats[] | select(.titol | ascii_downcase | contains(\"pressupostos\"))] | length) > 0)}"
+  },
+  {
+   "question": "Quin és l'episodi pendent més curt i qui el va recomanar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "titol": {
+      "type": "string"
+     },
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "titol",
+     "qui"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents"
+   ],
+   "filter": ".podcasts_pendents | min_by(.minuts) | {titol: .titol, qui: .qui_ho_recomana}"
+  },
+  {
+   "question": "Quants minuts hem escoltat i quants en queden?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "escoltats": {
+      "type": "integer"
+     },
+     "pendents": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "escoltats",
+     "pendents"
+    ]
+   },
+   "queries": [
+    "podcasts_pendents",
+    "podcasts_escoltats"
+   ],
+   "filter": "{escoltats: (([.podcasts_escoltats[] | .minuts] | add) // 0), pendents: (([.podcasts_pendents[] | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quant es triga a fer l'escudella?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "receptes_per_provar"
+   ],
+   "filter": "first(.receptes_per_provar[] | select(.plat | ascii_downcase | contains(\"escudella\"))) | {minuts: .minuts}"
+  },
+  {
+   "question": "Quina dificultat té la fideuà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dificultat": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "dificultat"
+    ]
+   },
+   "queries": [
+    "receptes_per_provar"
+   ],
+   "filter": "first(.receptes_per_provar[] | select(.plat | ascii_downcase | contains(\"fideuà\"))) | {dificultat: .dificultat}"
+  },
+  {
+   "question": "Qui va proposar els canelons?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "receptes_per_provar"
+   ],
+   "filter": "first(.receptes_per_provar[] | select(.plat | ascii_downcase | contains(\"canelons\"))) | {qui: .qui_ho_proposa}"
+  },
+  {
+   "question": "Qui va fer la paella?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "qui": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "qui"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": "first(.receptes_cuinades[] | select(.plat | ascii_downcase | contains(\"paella\"))) | {qui: .qui_ha_cuinat}"
+  },
+  {
+   "question": "Quants comensals vam ser al xató?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "comensals": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "comensals"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": "first(.receptes_cuinades[] | select(.plat | ascii_downcase | contains(\"xató\"))) | {comensals: .comensals}"
+  },
+  {
+   "question": "Hem cuinat alguna cosa amb arròs?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "n_hi_ha": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "n_hi_ha"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": "{n_hi_ha: (([.receptes_cuinades[] | select(.plat | ascii_downcase | contains(\"arròs\"))] | length) > 0)}"
+  },
+  {
+   "question": "Quina nota va treure la truita de patates?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nota": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "nota"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": "first(.receptes_cuinades[] | select(.plat | ascii_downcase | contains(\"truita\"))) | {nota: .nota}"
+  },
+  {
+   "question": "Quin plat va apuntar l'Èlia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plat": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "plat"
+    ]
+   },
+   "queries": [
+    "receptes_per_provar"
+   ],
+   "filter": "first(.receptes_per_provar[] | select((.qui_ho_proposa | ascii_downcase) == \"èlia\")) | {plat: .plat}"
+  },
+  {
+   "question": "Quantes receptes ens falten per provar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "receptes_per_provar"
+   ],
+   "filter": "{total: (.receptes_per_provar | length)}"
+  },
+  {
+   "question": "Quants plats hem cuinat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": "{total: (.receptes_cuinades | length)}"
+  },
+  {
+   "question": "Quantes receptes difícils queden?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "receptes_per_provar"
+   ],
+   "filter": "{total: ([.receptes_per_provar[] | select((.dificultat | ascii_downcase) == \"difícil\")] | length)}"
+  },
+  {
+   "question": "Quants plats ha fet l'Òscar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": "{total: ([.receptes_cuinades[] | select((.qui_ha_cuinat | ascii_downcase) == \"òscar\")] | length)}"
+  },
+  {
+   "question": "Quants minuts de cuina ens esperen en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "receptes_per_provar"
+   ],
+   "filter": "{minuts: (([.receptes_per_provar[] | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quanta gent ha menjat en total als nostres plats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "comensals": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "comensals"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": "{comensals: (([.receptes_cuinades[] | .comensals] | add) // 0)}"
+  },
+  {
+   "question": "Quina nota mitjana tenen els plats que hem fet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "mitjana": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "mitjana"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": "{mitjana: ([.receptes_cuinades[] | .nota] | add / length)}"
+  },
+  {
+   "question": "Quant val un quilo de gambes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Quines receptes són fàcils?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plats": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "plats"
+    ]
+   },
+   "queries": [
+    "receptes_per_provar"
+   ],
+   "filter": "{plats: [.receptes_per_provar[] | select((.dificultat | ascii_downcase) == \"fàcil\") | .plat]}"
+  },
+  {
+   "question": "Quins plats han tret un 8 o més?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plats": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "plats"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": "{plats: [.receptes_cuinades[] | select(.nota >= 8) | .plat]}"
+  },
+  {
+   "question": "Quins plats vam cuinar al març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plats": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "plats"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": "{plats: [.receptes_cuinades[] | select(.data >= \"2027-03-01\" and .data <= \"2027-03-31\") | .plat]}"
+  },
+  {
+   "question": "Quines receptes es fan en menys d'una hora?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plats": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "plats"
+    ]
+   },
+   "queries": [
+    "receptes_per_provar"
+   ],
+   "filter": "{plats: [.receptes_per_provar[] | select(.minuts < 60) | .plat]}"
+  },
+  {
+   "question": "Quina és la recepta que més temps porta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plat": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "plat",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "receptes_per_provar"
+   ],
+   "filter": ".receptes_per_provar | max_by(.minuts) | {plat: .plat, minuts: .minuts}"
+  },
+  {
+   "question": "Quin va ser l'últim plat que vam fer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plat": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "plat"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": "[.receptes_cuinades[] | select(.data <= \"2027-04-13\")] | max_by(.data) | {plat: .plat}"
+  },
+  {
+   "question": "Quin plat va tenir la nota més baixa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plat": {
+      "type": "string"
+     },
+     "nota": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "plat",
+     "nota"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": ".receptes_cuinades | min_by(.nota) | {plat: .plat, nota: .nota}"
+  },
+  {
+   "question": "Què vam cuinar abans-d'ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plat": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "plat"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": "first(.receptes_cuinades[] | select(.data == \"2027-04-11\")) | {plat: .plat}"
+  },
+  {
+   "question": "Què vam cuinar divendres passat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plat": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "plat"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": "first(.receptes_cuinades[] | select(.data == \"2027-04-09\")) | {plat: .plat}"
+  },
+  {
+   "question": "Quins plats hem fet la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plats": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "plats"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": "{plats: [.receptes_cuinades[] | select(.data >= \"2027-04-05\" and .data <= \"2027-04-11\") | .plat]}"
+  },
+  {
+   "question": "Quantes receptes s'han apuntat els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "receptes_per_provar"
+   ],
+   "filter": "{total: ([.receptes_per_provar[] | select(.data_apuntada >= \"2027-04-06\" and .data_apuntada <= \"2027-04-13\")] | length)}"
+  },
+  {
+   "question": "Ja hem fet la crema catalana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feta": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "feta"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": "{feta: (([.receptes_cuinades[] | select(.plat | ascii_downcase | contains(\"crema catalana\"))] | length) > 0)}"
+  },
+  {
+   "question": "Quin plat va tenir més comensals i quants?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "plat": {
+      "type": "string"
+     },
+     "comensals": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "plat",
+     "comensals"
+    ]
+   },
+   "queries": [
+    "receptes_cuinades"
+   ],
+   "filter": ".receptes_cuinades | max_by(.comensals) | {plat: .plat, comensals: .comensals}"
+  },
+  {
+   "question": "Quants plats hem cuinat i quants en falten per provar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "fets": {
+      "type": "integer"
+     },
+     "per_provar": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "fets",
+     "per_provar"
+    ]
+   },
+   "queries": [
+    "receptes_per_provar",
+    "receptes_cuinades"
+   ],
+   "filter": "{fets: (.receptes_cuinades | length), per_provar: (.receptes_per_provar | length)}"
+  }
+ ]
+}

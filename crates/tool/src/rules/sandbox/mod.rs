@@ -124,6 +124,11 @@ impl Script {
     /// `ctx.get` and `ctx.getLog`, answered by `context`. It stops at the
     /// first lookup `context` does not answer with an operation: what the
     /// rule would ask next may depend on the answer.
+    /// The string the script exports as `name`, if it exports one.
+    pub(crate) fn exported_text(&self, name: &str) -> Result<Option<String>, SandboxError> {
+        quickjs::exported_text(&self.bytecode, name, EXPORT_CHECK_LIMITS)
+    }
+
     pub(crate) fn call(
         &self,
         function: &str,

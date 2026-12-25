@@ -1,0 +1,629 @@
+{
+ "Contactes": {
+  "tools": [
+   {
+    "name": "contactes",
+    "title": "Contacte",
+    "description": "Retorna les persones de l'agenda: nom, telèfon mòbil, aniversari, adreça, quina relació hi tinc i etiquetes.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Contacte",
+        "description": "Una persona de l'agenda amb les seves dades de contacte i la relació que hi tinc.",
+        "type": "object",
+        "properties": {
+         "nom": {
+          "type": "string",
+          "description": "nom complet de la persona"
+         },
+         "mobil": {
+          "type": "string",
+          "description": "telèfon mòbil de la persona"
+         },
+         "aniversari": {
+          "type": "string",
+          "format": "date",
+          "description": "dia de naixement de la persona"
+         },
+         "adreca": {
+          "type": "string",
+          "description": "adreça postal de la persona"
+         },
+         "relacio": {
+          "type": "string",
+          "description": "tipus de relació que tinc amb la persona"
+         },
+         "etiquetes": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "etiquetes que descriuen la persona"
+         }
+        },
+        "required": [
+         "nom",
+         "mobil",
+         "aniversari",
+         "adreca",
+         "relacio",
+         "etiquetes"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Clients i projectes": {
+  "tools": [
+   {
+    "name": "projectes",
+    "title": "Projecte",
+    "description": "Retorna els projectes de disseny: nom, client, persona de contacte, estat, data d'entrega, pressupost en euros i si és urgent.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Projecte",
+        "description": "Un projecte de disseny per a un client.",
+        "type": "object",
+        "properties": {
+         "nom": {
+          "type": "string",
+          "description": "nom del projecte"
+         },
+         "client": {
+          "type": "string",
+          "description": "empresa o entitat client del projecte"
+         },
+         "contacte": {
+          "type": "string",
+          "description": "persona de contacte al client"
+         },
+         "estat": {
+          "type": "string",
+          "description": "estat actual del projecte"
+         },
+         "data_entrega": {
+          "type": "string",
+          "format": "date",
+          "description": "dia d'entrega del projecte"
+         },
+         "pressupost": {
+          "type": "number",
+          "description": "pressupost total del projecte, en euros"
+         },
+         "urgent": {
+          "type": "boolean",
+          "description": "true si el projecte és urgent"
+         }
+        },
+        "required": [
+         "nom",
+         "client",
+         "contacte",
+         "estat",
+         "data_entrega",
+         "pressupost",
+         "urgent"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Control d'hores": {
+  "tools": [
+   {
+    "name": "hores_treballades",
+    "title": "Jornada de feina",
+    "description": "Retorna les hores treballades cada dia: projecte, hores, preu per hora, feina feta i si es pot facturar.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Jornada de feina",
+        "description": "Un registre de les hores treballades un dia en un projecte.",
+        "type": "object",
+        "properties": {
+         "dia": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què s'ha treballat"
+         },
+         "projecte": {
+          "type": "string",
+          "description": "projecte al qual s'ha dedicat el temps"
+         },
+         "hores": {
+          "type": "number",
+          "description": "total d'hores treballades aquell dia en el projecte"
+         },
+         "preu_hora": {
+          "type": "number",
+          "description": "preu per hora, en euros"
+         },
+         "feina": {
+          "type": "string",
+          "description": "descripció de la feina feta"
+         },
+         "facturable": {
+          "type": "boolean",
+          "description": "true si aquestes hores es poden facturar al client"
+         }
+        },
+        "required": [
+         "dia",
+         "projecte",
+         "hores",
+         "preu_hora",
+         "feina",
+         "facturable"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Facturació i despeses": {
+  "tools": [
+   {
+    "name": "factures_emeses",
+    "title": "Factura emesa",
+    "description": "Retorna les factures emeses: número, client, descripció, base, total amb IVA, dates d'emissió i venciment, i estat de cobrament.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Factura emesa",
+        "description": "Una factura que he emès a un client.",
+        "type": "object",
+        "properties": {
+         "numero": {
+          "type": "string",
+          "description": "número de la factura"
+         },
+         "client": {
+          "type": "string",
+          "description": "empresa o entitat a la qual s'ha facturat"
+         },
+         "a_l_atencio": {
+          "type": "string",
+          "description": "persona a l'atenció de la qual va la factura"
+         },
+         "descripcio": {
+          "type": "string",
+          "description": "concepte facturat"
+         },
+         "base_imposable": {
+          "type": "number",
+          "description": "import total sense IVA, en euros"
+         },
+         "total_amb_iva": {
+          "type": "number",
+          "description": "import total amb IVA inclòs, en euros"
+         },
+         "emesa": {
+          "type": "string",
+          "format": "date",
+          "description": "dia d'emissió de la factura"
+         },
+         "venciment": {
+          "type": "string",
+          "format": "date",
+          "description": "dia de venciment del pagament"
+         },
+         "estat": {
+          "type": "string",
+          "description": "estat de cobrament de la factura"
+         }
+        },
+        "required": [
+         "numero",
+         "client",
+         "a_l_atencio",
+         "descripcio",
+         "base_imposable",
+         "total_amb_iva",
+         "emesa",
+         "venciment",
+         "estat"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   },
+   {
+    "name": "despeses_negoci",
+    "title": "Despesa del negoci",
+    "description": "Retorna les despeses del negoci: comerç, concepte, import en euros, dia, tipus i si és deduïble.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Despesa del negoci",
+        "description": "Una despesa pagada per al negoci.",
+        "type": "object",
+        "properties": {
+         "comerc": {
+          "type": "string",
+          "description": "comerç o proveïdor on s'ha pagat"
+         },
+         "concepte": {
+          "type": "string",
+          "description": "què s'ha pagat"
+         },
+         "import": {
+          "type": "number",
+          "description": "import total pagat, en euros"
+         },
+         "dia": {
+          "type": "string",
+          "format": "date",
+          "description": "dia de la despesa"
+         },
+         "tipus": {
+          "type": "string",
+          "description": "categoria de la despesa"
+         },
+         "deduible": {
+          "type": "boolean",
+          "description": "true si la despesa és deduïble fiscalment"
+         }
+        },
+        "required": [
+         "comerc",
+         "concepte",
+         "import",
+         "dia",
+         "tipus",
+         "deduible"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Agenda de feina": {
+  "tools": [
+   {
+    "name": "reunions",
+    "title": "Reunió",
+    "description": "Retorna les reunions amb clients i proveïdors: títol, data, hora, durada en minuts, lloc, persones convocades i format.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Reunió",
+        "description": "Una reunió amb clients o proveïdors.",
+        "type": "object",
+        "properties": {
+         "titol": {
+          "type": "string",
+          "description": "títol de la reunió"
+         },
+         "data": {
+          "type": "string",
+          "format": "date",
+          "description": "dia de la reunió"
+         },
+         "hora": {
+          "type": "string",
+          "format": "time",
+          "description": "hora d'inici de la reunió"
+         },
+         "durada_min": {
+          "type": "number",
+          "description": "minuts que dura la reunió"
+         },
+         "lloc": {
+          "type": "string",
+          "description": "lloc on es fa la reunió; buit si no n'hi ha"
+         },
+         "amb": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "noms de les persones convocades"
+         },
+         "format": {
+          "type": "string",
+          "description": "format de la reunió, presencial o en línia"
+         }
+        },
+        "required": [
+         "titol",
+         "data",
+         "hora",
+         "durada_min",
+         "lloc",
+         "amb",
+         "format"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Casa de Pau i Empar": {
+  "tools": [
+   {
+    "name": "despeses_comunes",
+    "title": "Despesa comuna",
+    "description": "Retorna les despeses compartides de casa: què s'ha pagat, preu, qui ho ha pagat, quan i categoria.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Despesa comuna",
+        "description": "Una despesa compartida de casa.",
+        "type": "object",
+        "properties": {
+         "que": {
+          "type": "string",
+          "description": "què s'ha pagat"
+         },
+         "preu": {
+          "type": "number",
+          "description": "import total pagat, en euros"
+         },
+         "qui_ha_pagat": {
+          "type": "string",
+          "description": "persona que ha fet el pagament"
+         },
+         "quan": {
+          "type": "string",
+          "format": "date",
+          "description": "dia del pagament"
+         },
+         "categoria": {
+          "type": "string",
+          "description": "categoria de la despesa"
+         }
+        },
+        "required": [
+         "que",
+         "preu",
+         "qui_ha_pagat",
+         "quan",
+         "categoria"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   },
+   {
+    "name": "tasques_casa",
+    "title": "Tasca de casa",
+    "description": "Retorna les tasques de casa: qui les fa, estat, per a quan i si es repeteixen.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Tasca de casa",
+        "description": "Una tasca de casa que ja s'ha fet.",
+        "type": "object",
+        "properties": {
+         "tasca": {
+          "type": "string",
+          "description": "descripció de la tasca"
+         },
+         "qui": {
+          "type": "string",
+          "description": "persona que fa la tasca"
+         },
+         "estat": {
+          "type": "string",
+          "description": "estat de la tasca"
+         },
+         "per_a_quan": {
+          "type": "string",
+          "format": "date",
+          "description": "dia per al qual és la tasca"
+         },
+         "es_repeteix": {
+          "type": "boolean",
+          "description": "true si la tasca es repeteix periòdicament"
+         }
+        },
+        "required": [
+         "tasca",
+         "qui",
+         "estat",
+         "per_a_quan",
+         "es_repeteix"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   },
+   {
+    "name": "plans_parella",
+    "title": "Pla de parella",
+    "description": "Retorna els plans de la parella: activitat, lloc, quan, hora, amb qui i si està reservat.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Pla de parella",
+        "description": "Un pla o sortida de la parella.",
+        "type": "object",
+        "properties": {
+         "pla": {
+          "type": "string",
+          "description": "activitat prevista"
+         },
+         "lloc": {
+          "type": "string",
+          "description": "lloc on es fa el pla"
+         },
+         "quan": {
+          "type": "string",
+          "format": "date",
+          "description": "dia del pla"
+         },
+         "hora": {
+          "type": "string",
+          "format": "time",
+          "description": "hora del pla"
+         },
+         "amb": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "noms de les persones que hi participen"
+         },
+         "reservat": {
+          "type": "boolean",
+          "description": "true si ja hi ha reserva feta"
+         }
+        },
+        "required": [
+         "pla",
+         "lloc",
+         "quan",
+         "hora",
+         "amb",
+         "reservat"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ }
+}

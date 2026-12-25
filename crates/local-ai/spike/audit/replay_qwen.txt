@@ -1,0 +1,1 @@
+qwen on its own training examples (40): camps correctes 40/52 (76.9%), casos sencers 31/40 (77.5%), consultes necessàries cridades 39/40, errors 1

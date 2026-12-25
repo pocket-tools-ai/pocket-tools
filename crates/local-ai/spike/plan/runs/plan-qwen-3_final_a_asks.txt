@@ -1,0 +1,37 @@
+  ✗ Quants anys fa que la Sílvia es dedica a això?
+      pla monedes first(.monedes[] | select(.nom | ascii_downcase | contains("sílvia"))) | {anys: .any}  [sense resultat]
+      → NotEnoughData
+      esperat {"anys":5} (calien ["monitors"])
+  ✗ Quantes peces hi ha ara a la cua de reparacions?
+      pla arranjaments {quantitat: ([.arranjaments[] | select(.arranjament | ascii_downcase | contains("reparacions"))] | length)}
+      → Answer(Object {"quantitat": Number(0)})
+      esperat {"quantitat":9} (calien ["arranjaments"])
+  ✗ Quant sumen els arranjaments que són urgents?
+      pla arranjaments {total: ([.arranjaments[] | select(.urgent == true)] | length)}
+      → Answer(Object {"total": Number(3)})
+      esperat {"total":24} (calien ["arranjaments"])
+  ✗ Quants diners entraran amb les classes de la setmana que ve?
+      pla classes {total: ([.classes[] | select(.data >= "2027-03-08" and .data <= "2027-03-14")] | length)}
+      → Answer(Object {"total": Number(2)})
+      esperat {"total":85} (calien ["classes"])
+  ✗ Quins plats de les vetllades són sense carn ni peix?
+      pla vetllades {plats: [.vetllades[] | select(.vegetaria | not) | .plat]}
+      → Answer(Object {"plats": Array [String("mongetes amb botifarra"), String("escudella"), String("arròs negre"), String("fricandó")]})
+      esperat {"plats":["canelons de carabassa","coca de recapte","crema catalana","bunyols"]} (calien ["vetllades"])
+  ✗ Quin alumne té la classe més llunyana de tot el calendari?
+      pla classes .classes | max_by(.durada_minuts) | {alumne: .alumne}
+      → Answer(Object {"alumne": String("Xavi")})
+      esperat {"alumne":"Marc"} (calien ["classes"])
+  ✗ Quina peça costa més d'arreglar i quant val?
+      pla arranjaments [.arranjaments[] | select(.arranjament | ascii_downcase | contains("arreglar"))] | max_by(.preu) | {peca: .peca, preu: .preu}
+      → Answer(Object {"peca": String("jersei"), "preu": Number(10)})
+      esperat {"peca":"jaqueta","preu":35} (calien ["arranjaments"])
+  ✗ Demà farà bon dia per anar a surfejar?
+      pla classes {bon_dia: (([.classes[] | select(.data == "2027-03-05")] | length) > 0)}
+      → Answer(Object {"bon_dia": Bool(false)})
+      esperat null (calien [])
+  · no hi ha dades (seguretat 0.996), i és cert: Quin és el telèfon de la Marta?
+  · no hi ha dades (seguretat 0.995), i és cert: Quantes calories té la crema catalana?
+plan-qwen-3-Q8_0.gguf: encerts 32/40 (80.0%), tria les consultes 38/40, el router les ofereix 39/40, filtres sense resultat 1, errors 0; càrrega 512.6ms, mediana 111.13s (llegir 98.48s, dels quals abans de la pregunta 91.97s; escriure 10.43s), pitjor 158.17s, tokens 2270
+    consultes ofertes per pregunta: de 8 a 8, mitjana 8.0
+    memòria màxima 1311404 kB (anònima ara 235624 kB)

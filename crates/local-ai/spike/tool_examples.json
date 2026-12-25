@@ -1,0 +1,1504 @@
+{
+ "examples": [
+  {
+   "query": "compra_pendent",
+   "question": "Quanta llet falta per comprar?",
+   "filter": "[.[] | select(.producte | ascii_downcase | contains(\"llet\")) | .quantitat] | add"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Qui porta els ous?",
+   "filter": "[.[] | select(.producte | ascii_downcase | contains(\"ous\")) | .qui_ho_porta]"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Quantes coses queden per comprar?",
+   "filter": "length"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Què ha de portar la Marta?",
+   "filter": "[.[] | select(.qui_ho_porta | ascii_downcase == \"marta\") | .producte]"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "De quin producte en falta més quantitat?",
+   "filter": "max_by(.quantitat) | .producte"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "I el que menys en falta, quin és?",
+   "filter": "min_by(.quantitat) | .producte"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Quantes unitats en total tenim pendents?",
+   "filter": "[.[] | .quantitat] | add"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Quants productes ha de portar el Pau?",
+   "filter": "[.[] | select(.qui_ho_porta | ascii_downcase == \"pau\")] | length"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Falta pa?",
+   "filter": "any(.[]; (.producte | ascii_downcase) == \"pa\")"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Qui té encàrrecs?",
+   "filter": "[.[] | .qui_ho_porta] | unique"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Digues-me els productes de què en calen més de dos",
+   "filter": "[.[] | select(.quantitat > 2) | .producte]"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Què porta la Laia i quantes unitats són en total?",
+   "filter": "[.[] | select(.qui_ho_porta | ascii_downcase == \"laia\")] | {total: (map(.quantitat) | add), productes: map(.producte)}"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Qui és el que porta més productes diferents?",
+   "filter": "group_by(.qui_ho_porta) | max_by(length) | .[0].qui_ho_porta"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Quants tomàquets hem de comprar?",
+   "filter": "[.[] | select(.producte | ascii_downcase | contains(\"tomàquet\")) | .quantitat] | add"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Hi ha alguna fruita a la llista?",
+   "filter": "[.[] | select(.producte | ascii_downcase | test(\"poma|plàtan|taronja|pera\")) | .producte]"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Passa'm tot el que cal comprar",
+   "filter": "[.[] | .producte]"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Qui s'encarrega del detergent?",
+   "filter": "[.[] | select(.producte | ascii_downcase | contains(\"detergent\")) | .qui_ho_porta]"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Quants litres d'oli falten?",
+   "filter": "[.[] | select(.producte | ascii_downcase | contains(\"oli\")) | .quantitat] | add"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Què falta que no hagi de portar el Joan?",
+   "filter": "[.[] | select(.qui_ho_porta | ascii_downcase != \"joan\") | .producte]"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Quins productes comencen per c?",
+   "filter": "[.[] | select(.producte | ascii_downcase | startswith(\"c\")) | .producte]"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Quants productes hi ha pendents i quantes unitats sumen?",
+   "filter": "{productes: length, unitats: (map(.quantitat) | add)}"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Quant ha de comprar l'Anna entre tot?",
+   "filter": "[.[] | select(.qui_ho_porta | ascii_downcase == \"anna\") | .quantitat] | add"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Qui té l'encàrrec més gran?",
+   "filter": "max_by(.quantitat) | .qui_ho_porta"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "Quins productes només cal comprar-ne una unitat?",
+   "filter": "[.[] | select(.quantitat == 1) | .producte]"
+  },
+  {
+   "query": "compra_pendent",
+   "question": "De mitjana, quantes unitats hi ha per producte?",
+   "filter": "(map(.quantitat) | add) / length"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Què es va comprar l'últim cop?",
+   "filter": "[.[] | select(.data <= \"$avui\")] | max_by(.data) | .producte"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Qui va comprar el pa?",
+   "filter": "[.[] | select(.producte | ascii_downcase | contains(\"pa\")) | .comprat_per]"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Quantes coses ha comprat la Núria?",
+   "filter": "[.[] | select(.comprat_per | ascii_downcase == \"núria\")] | length"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Què s'ha comprat aquesta setmana?",
+   "filter": "[.[] | select(.data >= \"$dilluns\" and .data <= \"$diumenge\") | .producte]"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Quan vam comprar llet l'última vegada?",
+   "filter": "[.[] | select(.producte | ascii_downcase | contains(\"llet\"))] | max_by(.data) | .data"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Quin va ser el primer que es va comprar?",
+   "filter": "min_by(.data) | .producte"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Quantes compres s'han fet avui?",
+   "filter": "[.[] | select(.data == \"$avui\")] | length"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Qui compra més sovint?",
+   "filter": "group_by(.comprat_per) | max_by(length) | .[0].comprat_per"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Què es va comprar al desembre?",
+   "filter": "[.[] | select(.data >= \"2026-12-01\" and .data <= \"2026-12-31\") | .producte]"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Què va comprar el Pere el mes passat?",
+   "filter": "[.[] | select(.comprat_per | ascii_downcase == \"pere\") | select(.data >= \"2026-11-01\" and .data <= \"2026-11-30\") | .producte]"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Hem comprat mai arròs?",
+   "filter": "any(.[]; .producte | ascii_downcase | contains(\"arròs\"))"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Què ha comprat la Carla aquesta setmana i quantes coses són?",
+   "filter": "[.[] | select(.comprat_per | ascii_downcase == \"carla\") | select(.data >= \"$dilluns\" and .data <= \"$diumenge\")] | {quantitat: length, productes: map(.producte)}"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Quantes coses hem comprat en total?",
+   "filter": "length"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Qui va fer l'última compra?",
+   "filter": "[.[] | select(.data <= \"$avui\")] | max_by(.data) | .comprat_per"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Quan es va comprar el cafè?",
+   "filter": "[.[] | select(.producte | ascii_downcase | contains(\"cafè\")) | .data]"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Què hem comprat des de dilluns fins avui?",
+   "filter": "[.[] | select(.data >= \"$dilluns\" and .data <= \"$avui\") | .producte]"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Què es va comprar abans de mitjans de novembre?",
+   "filter": "[.[] | select(.data < \"2026-11-15\") | .producte]"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Algú ha comprat alguna cosa avui?",
+   "filter": "any(.[]; .data == \"$avui\")"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Quants productes diferents hem comprat?",
+   "filter": "[.[] | .producte] | unique | length"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Quin dia es va comprar més?",
+   "filter": "group_by(.data) | max_by(length) | .[0].data"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Què ha comprat l'Eva i quantes vegades ha anat a comprar?",
+   "filter": "[.[] | select(.comprat_per | ascii_downcase == \"eva\")] | {vegades: (map(.data) | unique | length), productes: map(.producte)}"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Quina és l'última cosa que ha comprat cadascú?",
+   "filter": "group_by(.comprat_per) | map(max_by(.data) | {persona: .comprat_per, producte: .producte, data: .data})"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Qui va comprar els ous i quan?",
+   "filter": "[.[] | select(.producte | ascii_downcase | contains(\"ous\")) | {qui: .comprat_per, data: .data}]"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Quantes vegades hem comprat llet?",
+   "filter": "[.[] | select(.producte | ascii_downcase | contains(\"llet\"))] | length"
+  },
+  {
+   "query": "compra_feta",
+   "question": "Què es va comprar fa més d'una setmana?",
+   "filter": "[.[] | select(.data < \"$dilluns\") | .producte]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Què tinc avui?",
+   "filter": "[.[] | select(.dia == \"$avui\") | .titol]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Quin és el proper esdeveniment?",
+   "filter": "[.[] | select(.dia >= \"$avui\")] | min_by(.dia)"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "A quina hora és el dentista?",
+   "filter": "[.[] | select(.titol | ascii_downcase | contains(\"dentista\")) | .hora]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Amb qui és el sopar?",
+   "filter": "[.[] | select(.titol | ascii_downcase | contains(\"sopar\")) | .amb]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Què hi ha aquesta setmana?",
+   "filter": "[.[] | select(.dia >= \"$dilluns\" and .dia <= \"$diumenge\")]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Quants plans tinc aquesta setmana?",
+   "filter": "[.[] | select(.dia >= \"$dilluns\" and .dia <= \"$diumenge\")] | length"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Quan anem al cinema?",
+   "filter": "[.[] | select(.lloc | ascii_downcase | contains(\"cinema\")) | {dia: .dia, hora: .hora}]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "On és la reunió?",
+   "filter": "[.[] | select(.titol | ascii_downcase | contains(\"reunió\")) | .lloc]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Quins plans tinc amb la Marta?",
+   "filter": "[.[] | select(any(.amb[]; ascii_downcase == \"marta\")) | .titol]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Quanta gent ve a la festa?",
+   "filter": "[.[] | select(.titol | ascii_downcase | contains(\"festa\")) | (.amb | length)]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Quin és l'últim pla de la setmana?",
+   "filter": "[.[] | select(.dia >= \"$dilluns\" and .dia <= \"$diumenge\")] | max_by(.dia)"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Què tinc avui i amb qui?",
+   "filter": "[.[] | select(.dia == \"$avui\") | {titol: .titol, hora: .hora, amb: .amb}]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Què ja ha passat?",
+   "filter": "[.[] | select(.dia < \"$avui\") | .titol]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Quantes vegades he quedat amb el Joan?",
+   "filter": "[.[] | select(any(.amb[]; ascii_downcase == \"joan\"))] | length"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Què hi ha a la biblioteca?",
+   "filter": "[.[] | select(.lloc | ascii_downcase | contains(\"biblioteca\"))]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Què és el primer que faig avui?",
+   "filter": "[.[] | select(.dia == \"$avui\")] | min_by(.hora) | .titol"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Tinc res a partir de les vuit del vespre avui?",
+   "filter": "[.[] | select(.dia == \"$avui\" and .hora >= \"20:00\")]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Quin dia és el concert?",
+   "filter": "[.[] | select(.titol | ascii_downcase | contains(\"concert\")) | .dia]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "A quins llocs hauré d'anar?",
+   "filter": "[.[] | select(.dia >= \"$avui\") | .lloc] | unique"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Quins plans tinc jo sol?",
+   "filter": "[.[] | select(.amb | length == 0) | .titol]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Què em queda del que resta de setmana?",
+   "filter": "[.[] | select(.dia >= \"$avui\" and .dia <= \"$diumenge\") | .titol]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Quins plans són de més de dues persones?",
+   "filter": "[.[] | select(.amb | length > 2) | .titol]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Quants esdeveniments hi ha avui i quins són?",
+   "filter": "[.[] | select(.dia == \"$avui\")] | {quantitat: length, titols: map(.titol)}"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Amb qui vaig a la platja?",
+   "filter": "[.[] | select(.lloc | ascii_downcase | contains(\"platja\")) | .amb]"
+  },
+  {
+   "query": "esdeveniments",
+   "question": "Tinc alguna cosa al matí d'avui?",
+   "filter": "[.[] | select(.dia == \"$avui\" and .hora < \"12:00\")] | length > 0"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quants diners s'han gastat en total?",
+   "filter": "[.[] | .euros] | add"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quant ha pagat la Mireia?",
+   "filter": "[.[] | select(.pagat_per | ascii_downcase == \"mireia\") | .euros] | add"
+  },
+  {
+   "query": "pagaments",
+   "question": "Qui ha avançat diners?",
+   "filter": "[.[] | .pagat_per] | unique"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quin ha estat el pagament més car?",
+   "filter": "max_by(.euros)"
+  },
+  {
+   "query": "pagaments",
+   "question": "I el més barat?",
+   "filter": "min_by(.euros)"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quin va ser l'últim pagament?",
+   "filter": "[.[] | select(.data <= \"$avui\")] | max_by(.data)"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quant val la llum?",
+   "filter": "[.[] | select(.concepte | ascii_downcase | contains(\"llum\")) | .euros] | add"
+  },
+  {
+   "query": "pagaments",
+   "question": "Què s'ha pagat aquesta setmana?",
+   "filter": "[.[] | select(.data >= \"$dilluns\" and .data <= \"$diumenge\") | .concepte]"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quant hem gastat aquest desembre?",
+   "filter": "[.[] | select(.data >= \"2026-12-01\" and .data <= \"2026-12-31\") | .euros] | add"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quantes vegades ha pagat el Biel i quant en total?",
+   "filter": "[.[] | select(.pagat_per | ascii_downcase == \"biel\")] | {vegades: length, total: (map(.euros) | add)}"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quines despeses toquen a l'Òscar?",
+   "filter": "[.[] | select(any(.entre[]; ascii_downcase == \"òscar\")) | .concepte]"
+  },
+  {
+   "query": "pagaments",
+   "question": "Qui ha posat més diners?",
+   "filter": "group_by(.pagat_per) | map({persona: .[0].pagat_per, total: (map(.euros) | add)}) | max_by(.total) | .persona"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quant val una despesa de mitjana?",
+   "filter": "(map(.euros) | add) / length"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quines despeses passen dels 50 euros?",
+   "filter": "[.[] | select(.euros > 50) | .concepte]"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quins pagaments es reparteixen només entre dues persones?",
+   "filter": "[.[] | select(.entre | length == 2) | .concepte]"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quan es va pagar internet?",
+   "filter": "[.[] | select(.concepte | ascii_downcase | contains(\"internet\")) | .data]"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quantes despeses hi ha apuntades?",
+   "filter": "length"
+  },
+  {
+   "query": "pagaments",
+   "question": "Què es va pagar avui?",
+   "filter": "[.[] | select(.data == \"$avui\") | .concepte]"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quant va deixar la Clara pel supermercat?",
+   "filter": "[.[] | select(.pagat_per | ascii_downcase == \"clara\") | select(.concepte | ascii_downcase | contains(\"supermercat\")) | .euros] | add"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quant toca per cap del lloguer?",
+   "filter": "[.[] | select(.concepte | ascii_downcase | contains(\"lloguer\")) | (.euros / (.entre | length))]"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quant s'ha gastat des de dilluns fins avui?",
+   "filter": "[.[] | select(.data >= \"$dilluns\" and .data <= \"$avui\") | .euros] | add"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quin va ser el primer pagament apuntat?",
+   "filter": "min_by(.data) | .concepte"
+  },
+  {
+   "query": "pagaments",
+   "question": "Què ha pagat la Júlia?",
+   "filter": "[.[] | select(.pagat_per | ascii_downcase == \"júlia\") | .concepte]"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quant ha pagat l'Arnau i en quants pagaments?",
+   "filter": "[.[] | select(.pagat_per | ascii_downcase == \"arnau\")] | {total: (map(.euros) | add), pagaments: length}"
+  },
+  {
+   "query": "pagaments",
+   "question": "Quantes despeses hi ha d'abans de novembre?",
+   "filter": "[.[] | select(.data < \"2026-11-01\")] | length"
+  },
+  {
+   "query": "saldos",
+   "question": "Quant deu la Mar?",
+   "filter": "[.[] | select(.persona | ascii_downcase == \"mar\") | .saldo_euros] | add"
+  },
+  {
+   "query": "saldos",
+   "question": "Qui deu més diners?",
+   "filter": "min_by(.saldo_euros) | .persona"
+  },
+  {
+   "query": "saldos",
+   "question": "A qui li deuen més?",
+   "filter": "max_by(.saldo_euros) | .persona"
+  },
+  {
+   "query": "saldos",
+   "question": "Qui té saldo negatiu?",
+   "filter": "[.[] | select(.saldo_euros < 0) | .persona]"
+  },
+  {
+   "query": "saldos",
+   "question": "Quanta gent deu diners?",
+   "filter": "[.[] | select(.saldo_euros < 0)] | length"
+  },
+  {
+   "query": "saldos",
+   "question": "Quant sumen tots els saldos?",
+   "filter": "[.[] | .saldo_euros] | add"
+  },
+  {
+   "query": "saldos",
+   "question": "Qui està a zero?",
+   "filter": "[.[] | select(.saldo_euros == 0) | .persona]"
+  },
+  {
+   "query": "saldos",
+   "question": "Quant li deuen al Ferran?",
+   "filter": "[.[] | select(.persona | ascii_downcase == \"ferran\") | .saldo_euros] | add"
+  },
+  {
+   "query": "saldos",
+   "question": "Qui deu més de vint euros?",
+   "filter": "[.[] | select(.saldo_euros < -20) | .persona]"
+  },
+  {
+   "query": "saldos",
+   "question": "Qui ha de cobrar?",
+   "filter": "[.[] | select(.saldo_euros > 0) | .persona]"
+  },
+  {
+   "query": "saldos",
+   "question": "Quant es deu en total entre tots?",
+   "filter": "[.[] | select(.saldo_euros < 0) | .saldo_euros] | add"
+  },
+  {
+   "query": "saldos",
+   "question": "Quanta gent ha de cobrar i quant sumen els seus saldos?",
+   "filter": "[.[] | select(.saldo_euros > 0)] | {persones: length, total: (map(.saldo_euros) | add)}"
+  },
+  {
+   "query": "saldos",
+   "question": "Qui està més a prop d'estar en pau?",
+   "filter": "min_by(.saldo_euros | fabs) | .persona"
+  },
+  {
+   "query": "saldos",
+   "question": "Quants som al pis?",
+   "filter": "length"
+  },
+  {
+   "query": "saldos",
+   "question": "Com està cadascú?",
+   "filter": "map({persona: .persona, saldo: .saldo_euros})"
+  },
+  {
+   "query": "saldos",
+   "question": "Qui deu menys, dels que deuen?",
+   "filter": "[.[] | select(.saldo_euros < 0)] | max_by(.saldo_euros) | .persona"
+  },
+  {
+   "query": "saldos",
+   "question": "Com van la Berta i l'Ivan?",
+   "filter": "[.[] | select(.persona | ascii_downcase | IN(\"berta\", \"ivan\"))]"
+  },
+  {
+   "query": "saldos",
+   "question": "Qui espera cobrar més de deu euros?",
+   "filter": "[.[] | select(.saldo_euros > 10) | .persona]"
+  },
+  {
+   "query": "saldos",
+   "question": "Hi ha algú que deu més de cinquanta euros?",
+   "filter": "any(.[]; .saldo_euros < -50)"
+  },
+  {
+   "query": "saldos",
+   "question": "Quin és el saldo mitjà?",
+   "filter": "(map(.saldo_euros) | add) / length"
+  },
+  {
+   "query": "saldos",
+   "question": "Quant ha de pagar el Quim per quedar tranquil?",
+   "filter": "[.[] | select(.persona | ascii_downcase == \"quim\") | select(.saldo_euros < 0) | -.saldo_euros] | add"
+  },
+  {
+   "query": "saldos",
+   "question": "Qui té menys de deu euros de diferència, cap a un costat o l'altre?",
+   "filter": "[.[] | select(.saldo_euros >= -10 and .saldo_euros <= 10) | .persona]"
+  },
+  {
+   "query": "saldos",
+   "question": "Ordena la gent de qui deu més a qui deu menys",
+   "filter": "sort_by(.saldo_euros) | map(.persona)"
+  },
+  {
+   "query": "saldos",
+   "question": "Quant té a favor la Rosa i qui deu més que ella?",
+   "filter": "(.[] | select(.persona | ascii_downcase == \"rosa\") | .saldo_euros) as $r | {rosa: $r, deuen_mes: [.[] | select(.saldo_euros < $r) | .persona]}"
+  },
+  {
+   "query": "saldos",
+   "question": "Qui li ha de pagar diners a qui deu menys?",
+   "filter": "[.[] | select(.saldo_euros < 0)] | sort_by(.saldo_euros) | map({persona: .persona, deu: -.saldo_euros})"
+  },
+  {
+   "query": "receptes",
+   "question": "Quines receptes porten ceba?",
+   "filter": "[.[] | select(any(.ingredients[]; ascii_downcase | contains(\"ceba\"))) | .plat]"
+  },
+  {
+   "query": "receptes",
+   "question": "Quant triga a fer-se l'escudella?",
+   "filter": "[.[] | select(.plat | ascii_downcase | contains(\"escudella\")) | .minuts]"
+  },
+  {
+   "query": "receptes",
+   "question": "Quina és la recepta més ràpida?",
+   "filter": "min_by(.minuts) | .plat"
+  },
+  {
+   "query": "receptes",
+   "question": "I la que triga més?",
+   "filter": "max_by(.minuts) | .plat"
+  },
+  {
+   "query": "receptes",
+   "question": "Què puc cuinar en menys de mitja hora?",
+   "filter": "[.[] | select(.minuts < 30) | .plat]"
+  },
+  {
+   "query": "receptes",
+   "question": "Quantes receptes tinc guardades?",
+   "filter": "length"
+  },
+  {
+   "query": "receptes",
+   "question": "Què porta la truita de patates?",
+   "filter": "[.[] | select(.plat | ascii_downcase | contains(\"truita\")) | .ingredients]"
+  },
+  {
+   "query": "receptes",
+   "question": "Quins plats porten ous?",
+   "filter": "[.[] | select(any(.ingredients[]; ascii_downcase | contains(\"ou\"))) | .plat]"
+  },
+  {
+   "query": "receptes",
+   "question": "Si faig la paella i la crema, quant de temps hi dedico?",
+   "filter": "[.[] | select(.plat | ascii_downcase | contains(\"paella\") or contains(\"crema\")) | .minuts] | add"
+  },
+  {
+   "query": "receptes",
+   "question": "Hi ha algun plat amb arròs que es faci en menys d'una hora?",
+   "filter": "[.[] | select(any(.ingredients[]; ascii_downcase | contains(\"arròs\"))) | select(.minuts < 60) | .plat]"
+  },
+  {
+   "query": "receptes",
+   "question": "En quantes receptes hi ha tomàquet?",
+   "filter": "[.[] | select(any(.ingredients[]; ascii_downcase | contains(\"tomàquet\")))] | length"
+  },
+  {
+   "query": "receptes",
+   "question": "Quants ingredients té el pollastre al forn?",
+   "filter": "[.[] | select(.plat | ascii_downcase | contains(\"pollastre\")) | (.ingredients | length)]"
+  },
+  {
+   "query": "receptes",
+   "question": "Quina recepta té més ingredients?",
+   "filter": "max_by(.ingredients | length) | .plat"
+  },
+  {
+   "query": "receptes",
+   "question": "Què porta pollastre?",
+   "filter": "[.[] | select(any(.ingredients[]; ascii_downcase | contains(\"pollastre\"))) | .plat]"
+  },
+  {
+   "query": "receptes",
+   "question": "Quant triguen de mitjana les receptes?",
+   "filter": "(map(.minuts) | add) / length"
+  },
+  {
+   "query": "receptes",
+   "question": "Tinc alguna recepta de pastís?",
+   "filter": "any(.[]; .plat | ascii_downcase | contains(\"pastís\"))"
+  },
+  {
+   "query": "receptes",
+   "question": "Receptes que duren entre 20 i 40 minuts",
+   "filter": "[.[] | select(.minuts >= 20 and .minuts <= 40) | .plat]"
+  },
+  {
+   "query": "receptes",
+   "question": "Quin plat porta safrà i quant triga?",
+   "filter": "[.[] | select(any(.ingredients[]; ascii_downcase | contains(\"safrà\"))) | {plat: .plat, minuts: .minuts}]"
+  },
+  {
+   "query": "receptes",
+   "question": "Digues-me els noms de totes les receptes",
+   "filter": "[.[] | .plat]"
+  },
+  {
+   "query": "receptes",
+   "question": "Quin plat es fa en exactament 45 minuts?",
+   "filter": "[.[] | select(.minuts == 45) | .plat]"
+  },
+  {
+   "query": "receptes",
+   "question": "Quina és la més senzilla, la que porta menys ingredients?",
+   "filter": "min_by(.ingredients | length) | .plat"
+  },
+  {
+   "query": "receptes",
+   "question": "Alguna cosa amb patates o carbassa?",
+   "filter": "[.[] | select(any(.ingredients[]; ascii_downcase | contains(\"patata\") or contains(\"carbassa\"))) | .plat]"
+  },
+  {
+   "query": "receptes",
+   "question": "Quantes receptes triguen més d'una hora i quines són?",
+   "filter": "[.[] | select(.minuts > 60)] | {quantitat: length, plats: map(.plat)}"
+  },
+  {
+   "query": "receptes",
+   "question": "Què puc fer amb llentilles?",
+   "filter": "[.[] | select(any(.ingredients[]; ascii_downcase | contains(\"llentilla\"))) | .plat]"
+  },
+  {
+   "query": "receptes",
+   "question": "Quin temps total demanen totes les receptes de llegums?",
+   "filter": "[.[] | select(any(.ingredients[]; ascii_downcase | test(\"cigr|llentill|mongeta\"))) | .minuts] | add"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Què li toca fer al Marc?",
+   "filter": "[.[] | select(.a_qui_li_toca | ascii_downcase == \"marc\") | .tasca]"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Quantes tasques queden per fer?",
+   "filter": "length"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Quines tasques van tard?",
+   "filter": "[.[] | select(.per_a < \"$avui\") | .tasca]"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Quina és la propera tasca?",
+   "filter": "[.[] | select(.per_a >= \"$avui\")] | min_by(.per_a) | .tasca"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Què cal fer aquesta setmana?",
+   "filter": "[.[] | select(.per_a >= \"$dilluns\" and .per_a <= \"$diumenge\") | .tasca]"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Qui té més feina pendent?",
+   "filter": "group_by(.a_qui_li_toca) | max_by(length) | .[0].a_qui_li_toca"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Per quan és la bugada?",
+   "filter": "[.[] | select(.tasca | ascii_downcase | contains(\"bugada\")) | .per_a]"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Què s'ha de fer avui?",
+   "filter": "[.[] | select(.per_a == \"$avui\") | .tasca]"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "A qui li toca netejar el bany?",
+   "filter": "[.[] | select(.tasca | ascii_downcase | contains(\"bany\")) | .a_qui_li_toca]"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Quantes tasques té la Sílvia i quines són?",
+   "filter": "[.[] | select(.a_qui_li_toca | ascii_downcase == \"sílvia\")] | {quantitat: length, tasques: map(.tasca)}"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Quantes tasques s'han endarrerit?",
+   "filter": "[.[] | select(.per_a < \"$avui\")] | length"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Quina és la més urgent?",
+   "filter": "min_by(.per_a) | .tasca"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "I la que té el termini més llunyà?",
+   "filter": "max_by(.per_a) | .tasca"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Què té pendent el Joan aquesta setmana?",
+   "filter": "[.[] | select(.a_qui_li_toca | ascii_downcase == \"joan\") | select(.per_a >= \"$dilluns\" and .per_a <= \"$diumenge\") | .tasca]"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "De qui és la feina de la roba?",
+   "filter": "[.[] | select(.tasca | ascii_downcase | contains(\"roba\")) | .a_qui_li_toca]"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Què queda per a després d'aquesta setmana?",
+   "filter": "[.[] | select(.per_a > \"$diumenge\") | .tasca]"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Quantes tasques s'han de fer avui?",
+   "filter": "[.[] | select(.per_a == \"$avui\")] | length"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Qui té alguna tasca assignada?",
+   "filter": "[.[] | .a_qui_li_toca] | unique"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Què cal fer abans de Nadal?",
+   "filter": "[.[] | select(.per_a <= \"2026-12-24\") | .tasca]"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Hi ha tasques de cuina?",
+   "filter": "[.[] | select(.tasca | ascii_downcase | contains(\"cuina\")) | .tasca]"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Té alguna cosa pendent la Noa?",
+   "filter": "any(.[]; .a_qui_li_toca | ascii_downcase == \"noa\")"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Qui ha de treure el fem i quan?",
+   "filter": "[.[] | select(.tasca | ascii_downcase | contains(\"fem\") or contains(\"escombraries\")) | {qui: .a_qui_li_toca, quan: .per_a}]"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Quines tasques tocaven abans d'aquesta setmana?",
+   "filter": "[.[] | select(.per_a < \"$dilluns\") | .tasca]"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Què venç entre dilluns i avui?",
+   "filter": "[.[] | select(.per_a >= \"$dilluns\" and .per_a <= \"$avui\") | .tasca]"
+  },
+  {
+   "query": "tasques_obertes",
+   "question": "Qui té l'encàrrec més proper?",
+   "filter": "[.[] | select(.per_a >= \"$avui\")] | min_by(.per_a) | .a_qui_li_toca"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Qui va fer l'última tasca?",
+   "filter": "[.[] | select(.data <= \"$avui\")] | max_by(.data) | .feta_per"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Quantes tasques s'han fet aquesta setmana?",
+   "filter": "[.[] | select(.data >= \"$dilluns\" and .data <= \"$diumenge\")] | length"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Quan es va fer la bugada per última vegada?",
+   "filter": "[.[] | select(.tasca | ascii_downcase | contains(\"bugada\"))] | max_by(.data) | .data"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Qui ha netejat el bany?",
+   "filter": "[.[] | select(.tasca | ascii_downcase | contains(\"bany\")) | .feta_per] | unique"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Què ha fet la Cèlia?",
+   "filter": "[.[] | select(.feta_per | ascii_downcase == \"cèlia\") | .tasca]"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Qui ha fet més feina?",
+   "filter": "group_by(.feta_per) | max_by(length) | .[0].feta_per"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Quantes tasques ha fet l'Oriol?",
+   "filter": "[.[] | select(.feta_per | ascii_downcase == \"oriol\")] | length"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Què s'ha fet avui?",
+   "filter": "[.[] | select(.data == \"$avui\") | .tasca]"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Quina va ser la primera tasca feta?",
+   "filter": "min_by(.data) | .tasca"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Què es va fer al novembre?",
+   "filter": "[.[] | select(.data >= \"2026-11-01\" and .data <= \"2026-11-30\") | .tasca]"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Algú ha passat l'aspiradora?",
+   "filter": "any(.[]; .tasca | ascii_downcase | contains(\"aspiradora\"))"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Què va fer la Rut aquesta setmana i quantes coses són?",
+   "filter": "[.[] | select(.feta_per | ascii_downcase == \"rut\") | select(.data >= \"$dilluns\" and .data <= \"$diumenge\")] | {quantitat: length, tasques: map(.tasca)}"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Quantes feines s'han fet en total?",
+   "filter": "length"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Qui va treure el fem l'última vegada?",
+   "filter": "[.[] | select(.tasca | ascii_downcase | contains(\"fem\") or contains(\"escombraries\"))] | max_by(.data) | .feta_per"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Què s'ha fet des de dilluns fins avui?",
+   "filter": "[.[] | select(.data >= \"$dilluns\" and .data <= \"$avui\") | .tasca]"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Quin dia es van fer més coses?",
+   "filter": "group_by(.data) | max_by(length) | .[0].data"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Quines tasques diferents s'han fet mai?",
+   "filter": "[.[] | .tasca] | unique"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Qui ha fet alguna cosa avui?",
+   "filter": "[.[] | select(.data == \"$avui\") | .feta_per] | unique"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Quantes vegades s'ha fregat el terra?",
+   "filter": "[.[] | select(.tasca | ascii_downcase | contains(\"terra\"))] | length"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Què es va fer fa més d'una setmana?",
+   "filter": "[.[] | select(.data < \"$dilluns\") | .tasca]"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Què ha fet cadascú per darrera vegada?",
+   "filter": "group_by(.feta_per) | map(max_by(.data) | {persona: .feta_per, tasca: .tasca, data: .data})"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Quan va regar les plantes el Nil?",
+   "filter": "[.[] | select(.feta_per | ascii_downcase == \"nil\") | select(.tasca | ascii_downcase | contains(\"plantes\")) | .data]"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Qui ha fet la cuina i quantes vegades?",
+   "filter": "[.[] | select(.tasca | ascii_downcase | contains(\"cuina\"))] | {vegades: length, persones: (map(.feta_per) | unique)}"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Quantes tasques es van fer abans de novembre?",
+   "filter": "[.[] | select(.data < \"2026-11-01\")] | length"
+  },
+  {
+   "query": "tasques_fetes",
+   "question": "Quina és l'última cosa feta fins avui i per qui?",
+   "filter": "[.[] | select(.data <= \"$avui\")] | max_by(.data) | {tasca: .tasca, feta_per: .feta_per}"
+  },
+  {
+   "query": "compres",
+   "question": "Quants quilos de faig hem comprat?",
+   "filter": "[.[] | select(.llenya | ascii_downcase | contains(\"faig\")) | .quilos] | add"
+  },
+  {
+   "query": "compres",
+   "question": "Quant hem gastat en llenya en total?",
+   "filter": "[.[] | .euros] | add"
+  },
+  {
+   "query": "compres",
+   "question": "Quina és la compra amb el preu per quilo més baix?",
+   "filter": "min_by(.euros / .quilos)"
+  },
+  {
+   "query": "compres",
+   "question": "Quin va ser l'últim cop que vam comprar llenya?",
+   "filter": "[.[] | select(.data <= \"$avui\")] | max_by(.data)"
+  },
+  {
+   "query": "compres",
+   "question": "Quant va costar el que vam comprar a Cal Ramon?",
+   "filter": "[.[] | select(.proveidor | ascii_downcase | contains(\"cal ramon\")) | .euros] | add"
+  },
+  {
+   "query": "compres",
+   "question": "Quants quilos hem comprat aquest desembre?",
+   "filter": "[.[] | select(.data >= \"2026-12-01\" and .data <= \"2026-12-31\") | .quilos] | add"
+  },
+  {
+   "query": "compres",
+   "question": "Quines compres són d'alzina?",
+   "filter": "[.[] | select(.llenya | ascii_downcase | contains(\"alzina\"))]"
+  },
+  {
+   "query": "compres",
+   "question": "Quantes compres hem fet?",
+   "filter": "length"
+  },
+  {
+   "query": "compres",
+   "question": "Quina ha estat la compra més gran?",
+   "filter": "max_by(.quilos)"
+  },
+  {
+   "query": "compres",
+   "question": "A quant ens surt el quilo de mitjana?",
+   "filter": "([.[] | .euros] | add) / ([.[] | .quilos] | add)"
+  },
+  {
+   "query": "compres",
+   "question": "Quant hem pagat i quants quilos hem rebut de Fusters Pons?",
+   "filter": "[.[] | select(.proveidor | ascii_downcase | contains(\"fusters\")) ] | {euros: (map(.euros) | add), quilos: (map(.quilos) | add)}"
+  },
+  {
+   "query": "compres",
+   "question": "Quant hem gastat des de l'1 de novembre?",
+   "filter": "[.[] | select(.data >= \"2026-11-01\") | .euros] | add"
+  },
+  {
+   "query": "compres",
+   "question": "Quins tipus de llenya hem comprat?",
+   "filter": "[.[] | .llenya] | unique"
+  },
+  {
+   "query": "compres",
+   "question": "A qui hem comprat més quilos?",
+   "filter": "group_by(.proveidor) | map({proveidor: .[0].proveidor, quilos: (map(.quilos) | add)}) | max_by(.quilos) | .proveidor"
+  },
+  {
+   "query": "compres",
+   "question": "Quina va ser la primera compra?",
+   "filter": "min_by(.data)"
+  },
+  {
+   "query": "compres",
+   "question": "Quines compres passen dels 500 quilos?",
+   "filter": "[.[] | select(.quilos > 500)]"
+  },
+  {
+   "query": "compres",
+   "question": "Quant vam pagar per l'om?",
+   "filter": "[.[] | select(.llenya | ascii_downcase | contains(\"om\")) | .euros] | add"
+  },
+  {
+   "query": "compres",
+   "question": "Hem comprat llenya aquesta setmana?",
+   "filter": "any(.[]; .data >= \"$dilluns\" and .data <= \"$diumenge\")"
+  },
+  {
+   "query": "compres",
+   "question": "Quants quilos tenim en total?",
+   "filter": "[.[] | .quilos] | add"
+  },
+  {
+   "query": "compres",
+   "question": "Quines compres han costat menys de cent euros?",
+   "filter": "[.[] | select(.euros < 100)]"
+  },
+  {
+   "query": "compres",
+   "question": "Quan vam comprar a Cal Pau l'última vegada?",
+   "filter": "[.[] | select(.proveidor | ascii_downcase | contains(\"cal pau\"))] | max_by(.data) | .data"
+  },
+  {
+   "query": "compres",
+   "question": "Quin proveïdor ens surt més barat per quilo?",
+   "filter": "group_by(.proveidor) | map({proveidor: .[0].proveidor, preu_quilo: ((map(.euros) | add) / (map(.quilos) | add))}) | min_by(.preu_quilo) | .proveidor"
+  },
+  {
+   "query": "compres",
+   "question": "Hem comprat roure alguna vegada?",
+   "filter": "any(.[]; .llenya | ascii_downcase | contains(\"roure\"))"
+  },
+  {
+   "query": "compres",
+   "question": "Quantes compres hem fet entre novembre i desembre i quant ha sumat?",
+   "filter": "[.[] | select(.data >= \"2026-11-01\" and .data <= \"2026-12-31\")] | {compres: length, euros: (map(.euros) | add)}"
+  },
+  {
+   "query": "compres",
+   "question": "Quants quilos de llenya vam comprar l'última vegada?",
+   "filter": "[.[] | select(.data <= \"$avui\")] | max_by(.data) | .quilos"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quants minuts ha practicat la Clara?",
+   "filter": "[.[] | select(.alumne | ascii_downcase == \"clara\") | .minuts] | add"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quines obres treballa el Pau?",
+   "filter": "[.[] | select(.alumne | ascii_downcase == \"pau\") | .obra] | unique"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quina ha estat la millor valoració?",
+   "filter": "max_by(.valoracio)"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quina nota mitjana té en Jordi?",
+   "filter": "[.[] | select(.alumne | ascii_downcase == \"jordi\") | .valoracio] | (if length == 0 then null else add / length end)"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quina va ser l'última sessió?",
+   "filter": "[.[] | select(.data <= \"$avui\")] | max_by(.data)"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Què s'ha practicat aquesta setmana?",
+   "filter": "[.[] | select(.data >= \"$dilluns\" and .data <= \"$diumenge\")]"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quantes sessions s'han fet?",
+   "filter": "length"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quant s'ha practicat el Clair de Lune?",
+   "filter": "[.[] | select(.obra | ascii_downcase | contains(\"clair de lune\")) | .minuts] | add"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Qui és qui més ha practicat?",
+   "filter": "group_by(.alumne) | map({alumne: .[0].alumne, minuts: (map(.minuts) | add)}) | max_by(.minuts) | .alumne"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quantes sessions han tret un 5?",
+   "filter": "[.[] | select(.valoracio == 5)] | length"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quines sessions han durat menys de vint minuts?",
+   "filter": "[.[] | select(.minuts < 20)]"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quants minuts i quantes sessions ha fet la Laia aquesta setmana?",
+   "filter": "[.[] | select(.alumne | ascii_downcase == \"laia\") | select(.data >= \"$dilluns\" and .data <= \"$diumenge\")] | {minuts: (map(.minuts) | add), sessions: length}"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Ha practicat avui la Berta?",
+   "filter": "any(.[]; .data == \"$avui\" and (.alumne | ascii_downcase == \"berta\"))"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quina és la valoració més baixa?",
+   "filter": "min_by(.valoracio)"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quants minuts es practiquen de mitjana per sessió?",
+   "filter": "(map(.minuts) | add) / length"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quines obres s'han treballat?",
+   "filter": "[.[] | .obra] | unique"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quan va tocar Bach el Pol l'última vegada?",
+   "filter": "[.[] | select(.alumne | ascii_downcase == \"pol\") | select(.obra | ascii_downcase | contains(\"bach\"))] | max_by(.data) | .data"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quines sessions de Chopin han tret un 4 o més?",
+   "filter": "[.[] | select(.obra | ascii_downcase | contains(\"chopin\")) | select(.valoracio >= 4)]"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quant s'ha practicat en total aquesta setmana?",
+   "filter": "[.[] | select(.data >= \"$dilluns\" and .data <= \"$diumenge\") | .minuts] | add"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Què va tocar l'Arnau des de dilluns fins avui?",
+   "filter": "[.[] | select(.alumne | ascii_downcase == \"arnau\") | select(.data >= \"$dilluns\" and .data <= \"$avui\") | .obra]"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quina va ser la primera sessió registrada?",
+   "filter": "min_by(.data)"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quina sessió va ser la més llarga?",
+   "filter": "max_by(.minuts)"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quin alumne té la millor valoració mitjana?",
+   "filter": "group_by(.alumne) | map({alumne: .[0].alumne, nota: ((map(.valoracio) | add) / length)}) | max_by(.nota) | .alumne"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quantes sessions hi ha del Minuet i quina nota mitjana tenen?",
+   "filter": "[.[] | select(.obra | ascii_downcase | contains(\"minuet\"))] | {sessions: length, nota_mitjana: ((map(.valoracio) | add) / length)}"
+  },
+  {
+   "query": "sessions_practica",
+   "question": "Quantes sessions ha fet cada alumne?",
+   "filter": "group_by(.alumne) | map({alumne: .[0].alumne, sessions: length})"
+  },
+  {
+   "query": "comandes",
+   "question": "Quant val el formatge?",
+   "filter": "[.[] | select(.producte | ascii_downcase | contains(\"formatge\")) | .preu]"
+  },
+  {
+   "query": "comandes",
+   "question": "Quant gastem en total amb les comandes?",
+   "filter": "[.[] | (.quantitat * .preu)] | add"
+  },
+  {
+   "query": "comandes",
+   "question": "Què ens ven Cal Joan?",
+   "filter": "[.[] | select(.productor | ascii_downcase | contains(\"cal joan\")) | .producte]"
+  },
+  {
+   "query": "comandes",
+   "question": "Quins productes són de verdura?",
+   "filter": "[.[] | select(.categoria | ascii_downcase == \"verdura\") | .producte]"
+  },
+  {
+   "query": "comandes",
+   "question": "Quina és la propera entrega?",
+   "filter": "[.[] | select(.entrega >= \"$avui\")] | min_by(.entrega)"
+  },
+  {
+   "query": "comandes",
+   "question": "Què arriba aquesta setmana?",
+   "filter": "[.[] | select(.entrega >= \"$dilluns\" and .entrega <= \"$diumenge\") | .producte]"
+  },
+  {
+   "query": "comandes",
+   "question": "Quin és el producte més car per unitat?",
+   "filter": "max_by(.preu) | .producte"
+  },
+  {
+   "query": "comandes",
+   "question": "Quantes unitats de pomes hem demanat?",
+   "filter": "[.[] | select(.producte | ascii_downcase | contains(\"poma\")) | .quantitat] | add"
+  },
+  {
+   "query": "comandes",
+   "question": "Quant ens gastem en fruita?",
+   "filter": "[.[] | select(.categoria | ascii_downcase == \"fruita\") | (.quantitat * .preu)] | add"
+  },
+  {
+   "query": "comandes",
+   "question": "A quin productor comprem més?",
+   "filter": "group_by(.productor) | map({productor: .[0].productor, total: (map(.quantitat * .preu) | add)}) | max_by(.total) | .productor"
+  },
+  {
+   "query": "comandes",
+   "question": "Què arriba avui?",
+   "filter": "[.[] | select(.entrega == \"$avui\") | .producte]"
+  },
+  {
+   "query": "comandes",
+   "question": "Quantes dotzenes d'ous demanem i quant ens costen?",
+   "filter": "[.[] | select(.producte | ascii_downcase | contains(\"ous\"))] | {quantitat: (map(.quantitat) | add), cost: (map(.quantitat * .preu) | add)}"
+  },
+  {
+   "query": "comandes",
+   "question": "Quin producte és el més barat?",
+   "filter": "min_by(.preu) | .producte"
+  },
+  {
+   "query": "comandes",
+   "question": "Quantes línies té la comanda?",
+   "filter": "length"
+  },
+  {
+   "query": "comandes",
+   "question": "Què ja hem rebut?",
+   "filter": "[.[] | select(.entrega <= \"$avui\") | .producte]"
+  },
+  {
+   "query": "comandes",
+   "question": "Quines categories tenim?",
+   "filter": "[.[] | .categoria] | unique"
+  },
+  {
+   "query": "comandes",
+   "question": "Quins productes costen més de cinc euros?",
+   "filter": "[.[] | select(.preu > 5) | .producte]"
+  },
+  {
+   "query": "comandes",
+   "question": "Què ens porta la Granja Verda?",
+   "filter": "[.[] | select(.productor | ascii_downcase | contains(\"granja verda\")) | {producte: .producte, quantitat: .quantitat}]"
+  },
+  {
+   "query": "comandes",
+   "question": "Quina va ser l'última entrega que ja hem rebut?",
+   "filter": "[.[] | select(.entrega <= \"$avui\")] | max_by(.entrega)"
+  },
+  {
+   "query": "comandes",
+   "question": "Quant ens costarà el que arriba entre dilluns i diumenge?",
+   "filter": "[.[] | select(.entrega >= \"$dilluns\" and .entrega <= \"$diumenge\") | (.quantitat * .preu)] | add"
+  },
+  {
+   "query": "comandes",
+   "question": "A quant surt de mitjana la verdura?",
+   "filter": "[.[] | select(.categoria | ascii_downcase == \"verdura\") | .preu] | (if length == 0 then null else add / length end)"
+  },
+  {
+   "query": "comandes",
+   "question": "Quants productors diferents tenim?",
+   "filter": "[.[] | .productor] | unique | length"
+  },
+  {
+   "query": "comandes",
+   "question": "Quants quilos de llegums hem demanat?",
+   "filter": "[.[] | select(.categoria | ascii_downcase == \"llegums\") | .quantitat] | add"
+  },
+  {
+   "query": "comandes",
+   "question": "Què arriba després d'aquesta setmana?",
+   "filter": "[.[] | select(.entrega > \"$diumenge\") | .producte]"
+  },
+  {
+   "query": "comandes",
+   "question": "Quin és el primer que arribarà i de quin productor?",
+   "filter": "[.[] | select(.entrega >= \"$avui\")] | min_by(.entrega) | {producte: .producte, productor: .productor}"
+  },
+  {
+   "query": "objectes",
+   "question": "Quants objectes ja s'han retornat?",
+   "filter": "[.[] | select(.retornat == true)] | length"
+  },
+  {
+   "query": "objectes",
+   "question": "Quines coses encara no s'han tornat?",
+   "filter": "[.[] | select(.retornat == false) | .objecte]"
+  },
+  {
+   "query": "objectes",
+   "question": "Qui va trobar les claus?",
+   "filter": "[.[] | select(.objecte | ascii_downcase | contains(\"claus\")) | .trobat_per]"
+  },
+  {
+   "query": "objectes",
+   "question": "On es va trobar el paraigua?",
+   "filter": "[.[] | select(.objecte | ascii_downcase | contains(\"paraigua\")) | .lloc]"
+  },
+  {
+   "query": "objectes",
+   "question": "Quin és l'últim objecte que va aparèixer?",
+   "filter": "[.[] | select(.data <= \"$avui\")] | max_by(.data)"
+  },
+  {
+   "query": "objectes",
+   "question": "Què s'ha trobat aquesta setmana?",
+   "filter": "[.[] | select(.data >= \"$dilluns\" and .data <= \"$diumenge\") | .objecte]"
+  },
+  {
+   "query": "objectes",
+   "question": "Quants paraigües hi ha?",
+   "filter": "[.[] | select(.objecte | ascii_downcase | contains(\"paraigua\"))] | length"
+  },
+  {
+   "query": "objectes",
+   "question": "Qui n'ha trobat més?",
+   "filter": "group_by(.trobat_per) | max_by(length) | .[0].trobat_per"
+  },
+  {
+   "query": "objectes",
+   "question": "Què es va trobar al parc?",
+   "filter": "[.[] | select(.lloc | ascii_downcase | contains(\"parc\")) | .objecte]"
+  },
+  {
+   "query": "objectes",
+   "question": "Quina roba espera algú que la reculli?",
+   "filter": "[.[] | select(.tipus | ascii_downcase == \"roba\") | select(.retornat == false) | .objecte]"
+  },
+  {
+   "query": "objectes",
+   "question": "Hi ha algun telèfon?",
+   "filter": "[.[] | select(.tipus | ascii_downcase | contains(\"telèfon\") or contains(\"mòbil\"))]"
+  },
+  {
+   "query": "objectes",
+   "question": "Quantes coses falten per retornar i quines són?",
+   "filter": "[.[] | select(.retornat == false)] | {quantitat: length, objectes: map(.objecte)}"
+  },
+  {
+   "query": "objectes",
+   "question": "Què es va trobar primer?",
+   "filter": "min_by(.data) | .objecte"
+  },
+  {
+   "query": "objectes",
+   "question": "Han trobat res avui?",
+   "filter": "[.[] | select(.data == \"$avui\") | .objecte]"
+  },
+  {
+   "query": "objectes",
+   "question": "Quins tipus d'objectes tenim?",
+   "filter": "[.[] | .tipus] | unique"
+  },
+  {
+   "query": "objectes",
+   "question": "En quins llocs s'han trobat coses?",
+   "filter": "[.[] | .lloc] | unique"
+  },
+  {
+   "query": "objectes",
+   "question": "Algú ha trobat unes ulleres?",
+   "filter": "any(.[]; .objecte | ascii_downcase | contains(\"ulleres\"))"
+  },
+  {
+   "query": "objectes",
+   "question": "Què va trobar la Rita?",
+   "filter": "[.[] | select(.trobat_per | ascii_downcase == \"rita\") | .objecte]"
+  },
+  {
+   "query": "objectes",
+   "question": "Quantes coses ha trobat el Dani que encara no s'han tornat?",
+   "filter": "[.[] | select(.trobat_per | ascii_downcase == \"dani\") | select(.retornat == false)] | length"
+  },
+  {
+   "query": "objectes",
+   "question": "Què es va trobar abans de novembre?",
+   "filter": "[.[] | select(.data < \"2026-11-01\") | .objecte]"
+  },
+  {
+   "query": "objectes",
+   "question": "On apareixen més coses?",
+   "filter": "group_by(.lloc) | max_by(length) | .[0].lloc"
+  },
+  {
+   "query": "objectes",
+   "question": "Quin és l'objecte pendent que fa més temps que és aquí?",
+   "filter": "[.[] | select(.retornat == false)] | min_by(.data) | .objecte"
+  },
+  {
+   "query": "objectes",
+   "question": "Quin percentatge de coses s'ha retornat?",
+   "filter": "([.[] | select(.retornat == true)] | length) * 100 / length"
+  },
+  {
+   "query": "objectes",
+   "question": "Què s'ha trobat a la biblioteca i ja s'ha donat al seu amo?",
+   "filter": "[.[] | select(.lloc | ascii_downcase | contains(\"biblioteca\")) | select(.retornat == true) | .objecte]"
+  },
+  {
+   "query": "objectes",
+   "question": "Quantes carteres hi ha, i quantes s'han retornat?",
+   "filter": "[.[] | select(.objecte | ascii_downcase | contains(\"cartera\"))] | {total: length, retornades: ([.[] | select(.retornat == true)] | length)}"
+  }
+ ]
+}

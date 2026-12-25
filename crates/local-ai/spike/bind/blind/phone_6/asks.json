@@ -1,0 +1,765 @@
+[
+ {
+  "id": 0,
+  "kind": "single",
+  "instruction": "Quina és la data de la propera funció?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "data": {
+     "type": "string",
+     "description": "Data de la funció en format YYYY-MM-DD"
+    }
+   },
+   "required": [
+    "data"
+   ]
+  }
+ },
+ {
+  "id": 1,
+  "kind": "single",
+  "instruction": "Quantes entrades s'han venut en total fins avui?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "entrades": {
+     "type": "integer",
+     "description": "Nombre total d'entrades venudes"
+    }
+   },
+   "required": [
+    "entrades"
+   ]
+  }
+ },
+ {
+  "id": 2,
+  "kind": "single",
+  "instruction": "Quant s'ha gastat en producció aquest mes?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total": {
+     "type": "number",
+     "description": "Total gastat aquest mes, en euros"
+    }
+   },
+   "required": [
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 3,
+  "kind": "single",
+  "instruction": "A quina hora i on és el proper assaig?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "hora": {
+     "type": "string",
+     "description": "Hora d'inici de l'assaig en format HH:MM"
+    },
+    "lloc": {
+     "type": "string",
+     "description": "Lloc on es fa l'assaig"
+    }
+   },
+   "required": [
+    "hora",
+    "lloc"
+   ]
+  }
+ },
+ {
+  "id": 4,
+  "kind": "single",
+  "instruction": "Quantes peces de roba té apuntades el vestuari?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "peces": {
+     "type": "integer",
+     "description": "Nombre de peces de vestuari apuntades"
+    }
+   },
+   "required": [
+    "peces"
+   ]
+  }
+ },
+ {
+  "id": 5,
+  "kind": "parts",
+  "instruction": "Del proper assaig, vull saber on és i el telèfon de qui dirigeix l'obra",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "lloc": {
+     "type": "string",
+     "description": "Lloc de l'assaig"
+    },
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon de contacte de qui dirigeix"
+    }
+   },
+   "required": [
+    "lloc",
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 6,
+  "kind": "parts",
+  "instruction": "De la propera funció: la data, quantes entrades s'han venut i quant s'ha gastat en producció aquest mes",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "data": {
+     "type": "string",
+     "description": "Data de la funció en format YYYY-MM-DD"
+    },
+    "entrades": {
+     "type": "integer",
+     "description": "Entrades venudes per a aquesta funció"
+    },
+    "despesa": {
+     "type": "number",
+     "description": "Despesa en producció aquest mes, en euros"
+    }
+   },
+   "required": [
+    "data",
+    "entrades",
+    "despesa"
+   ]
+  }
+ },
+ {
+  "id": 7,
+  "kind": "parts",
+  "instruction": "Qui fa el paper principal, quin és el seu correu i quan és el proper assaig on ha de venir?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "actor": {
+     "type": "string",
+     "description": "Nom de qui fa el paper principal"
+    },
+    "correu": {
+     "type": "string",
+     "description": "Correu electrònic de l'actor o actriu"
+    },
+    "assaig": {
+     "type": "string",
+     "description": "Data del proper assaig en format YYYY-MM-DD"
+    }
+   },
+   "required": [
+    "actor",
+    "correu",
+    "assaig"
+   ]
+  }
+ },
+ {
+  "id": 8,
+  "kind": "parts",
+  "instruction": "La compra de material d'escena més cara d'aquest mes: què és, quant va costar i qui la va fer?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "material": {
+     "type": "string",
+     "description": "Descripció del material comprat"
+    },
+    "preu": {
+     "type": "number",
+     "description": "Preu de la compra, en euros"
+    },
+    "comprador": {
+     "type": "string",
+     "description": "Nom de qui va fer la compra"
+    }
+   },
+   "required": [
+    "material",
+    "preu",
+    "comprador"
+   ]
+  }
+ },
+ {
+  "id": 9,
+  "kind": "parts",
+  "instruction": "El proper assaig: data, lloc i quantes persones hi han de venir",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "data": {
+     "type": "string",
+     "description": "Data de l'assaig en format YYYY-MM-DD"
+    },
+    "lloc": {
+     "type": "string",
+     "description": "Lloc de l'assaig"
+    },
+    "persones": {
+     "type": "integer",
+     "description": "Nombre de persones convocades"
+    }
+   },
+   "required": [
+    "data",
+    "lloc",
+    "persones"
+   ]
+  }
+ },
+ {
+  "id": 10,
+  "kind": "arithmetic",
+  "instruction": "Quants diners queden si als ingressos de les entrades venudes fins ara li resto tot el que s'ha gastat en producció?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "saldo": {
+     "type": "number",
+     "description": "Ingressos per entrades menys despeses, en euros"
+    }
+   },
+   "required": [
+    "saldo"
+   ]
+  }
+ },
+ {
+  "id": 11,
+  "kind": "arithmetic",
+  "instruction": "Quin percentatge de la despesa de producció d'aquest mes s'ha anat en vestuari i material d'escena?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "percentatge": {
+     "type": "number",
+     "description": "Percentatge de la despesa, entre 0 i 100"
+    }
+   },
+   "required": [
+    "percentatge"
+   ]
+  }
+ },
+ {
+  "id": 12,
+  "kind": "arithmetic",
+  "instruction": "Quantes entrades s'han venut de mitjana per cada persona de la llibreta de membres?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "mitjana": {
+     "type": "number",
+     "description": "Entrades venudes per persona"
+    }
+   },
+   "required": [
+    "mitjana"
+   ]
+  }
+ },
+ {
+  "id": 13,
+  "kind": "arithmetic",
+  "instruction": "Quant ha costat de mitjana cada assaig fet fins avui si repartim tot el gastat en producció entre ells?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "cost": {
+     "type": "number",
+     "description": "Cost mitjà per assaig, en euros"
+    }
+   },
+   "required": [
+    "cost"
+   ]
+  }
+ },
+ {
+  "id": 14,
+  "kind": "arithmetic",
+  "instruction": "Quantes persones del repartiment no són a la llibreta de membres?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "persones": {
+     "type": "integer",
+     "description": "Nombre de persones del repartiment que no surten a la llibreta"
+    }
+   },
+   "required": [
+    "persones"
+   ]
+  }
+ },
+ {
+  "id": 15,
+  "kind": "same_kind",
+  "instruction": "Quants diners s'han gastat des de principis d'any, ho trobi on ho trobi apuntat?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "total": {
+     "type": "number",
+     "description": "Total gastat des de l'1 de gener, en euros"
+    }
+   },
+   "required": [
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 16,
+  "kind": "same_kind",
+  "instruction": "Quantes compres hi ha aquest mes entre el material d'escena i la caixa de producció?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "compres": {
+     "type": "integer",
+     "description": "Nombre de compres aquest mes"
+    }
+   },
+   "required": [
+    "compres"
+   ]
+  }
+ },
+ {
+  "id": 17,
+  "kind": "same_kind",
+  "instruction": "Quantes activitats hi ha la setmana vinent entre assajos i funcions?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "activitats": {
+     "type": "integer",
+     "description": "Nombre d'assajos i funcions la setmana vinent"
+    }
+   },
+   "required": [
+    "activitats"
+   ]
+  }
+ },
+ {
+  "id": 18,
+  "kind": "same_kind",
+  "instruction": "Quina és la persona que apareix més vegades entre els convocats als assajos i el repartiment?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "nom": {
+     "type": "string",
+     "description": "Nom de la persona més repetida"
+    }
+   },
+   "required": [
+    "nom"
+   ]
+  }
+ },
+ {
+  "id": 19,
+  "kind": "same_kind",
+  "instruction": "Quins dies de la setmana vinent hi ha alguna cosa programada, sigui assaig o funció?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "dies": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Dates en format YYYY-MM-DD"
+    }
+   },
+   "required": [
+    "dies"
+   ]
+  }
+ },
+ {
+  "id": 20,
+  "kind": "lookup",
+  "instruction": "El telèfon de qui fa el personatge que té més text per estudiar",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon de contacte"
+    }
+   },
+   "required": [
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 21,
+  "kind": "lookup",
+  "instruction": "El correu de qui ha fet la compra més cara aquest mes",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "correu": {
+     "type": "string",
+     "description": "Correu electrònic"
+    }
+   },
+   "required": [
+    "correu"
+   ]
+  }
+ },
+ {
+  "id": 22,
+  "kind": "lookup",
+  "instruction": "El telèfon de qui ha de venir al proper assaig i fa de personatge principal",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon de contacte"
+    }
+   },
+   "required": [
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 23,
+  "kind": "lookup",
+  "instruction": "El correu de qui té assignat el vestuari del personatge més important",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "correu": {
+     "type": "string",
+     "description": "Correu electrònic"
+    }
+   },
+   "required": [
+    "correu"
+   ]
+  }
+ },
+ {
+  "id": 24,
+  "kind": "lookup",
+  "instruction": "El telèfon de qui té el paper del personatge que surt a la darrera peça de roba apuntada",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon de contacte"
+    }
+   },
+   "required": [
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 25,
+  "kind": "chain",
+  "instruction": "El telèfon de qui ha gastat més diners en producció aquest mes",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon de contacte"
+    }
+   },
+   "required": [
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 26,
+  "kind": "chain",
+  "instruction": "El correu de qui té el paper del personatge de la compra de vestuari més cara",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "correu": {
+     "type": "string",
+     "description": "Correu electrònic"
+    }
+   },
+   "required": [
+    "correu"
+   ]
+  }
+ },
+ {
+  "id": 27,
+  "kind": "chain",
+  "instruction": "D'entre qui ha de venir al proper assaig, qui té menys text après i quin és el seu telèfon?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "nom": {
+     "type": "string",
+     "description": "Nom de la persona"
+    },
+    "telefon": {
+     "type": "string",
+     "description": "Telèfon de contacte"
+    }
+   },
+   "required": [
+    "nom",
+    "telefon"
+   ]
+  }
+ },
+ {
+  "id": 28,
+  "kind": "chain",
+  "instruction": "Quant s'ha gastat en material d'escena aquest mes i quin tant per cent és de tot el gastat en producció?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "percentatge": {
+     "type": "number",
+     "description": "Percentatge entre 0 i 100"
+    }
+   },
+   "required": [
+    "percentatge"
+   ]
+  }
+ },
+ {
+  "id": 29,
+  "kind": "chain",
+  "instruction": "El correu de qui va comprar l'últim material d'escena abans de la propera funció",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "correu": {
+     "type": "string",
+     "description": "Correu electrònic"
+    }
+   },
+   "required": [
+    "correu"
+   ]
+  }
+ },
+ {
+  "id": 30,
+  "kind": "group",
+  "instruction": "Quina persona ha gastat més diners en producció des de principis d'any, i quant?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "nom": {
+     "type": "string",
+     "description": "Nom de la persona"
+    },
+    "total": {
+     "type": "number",
+     "description": "Total gastat, en euros"
+    }
+   },
+   "required": [
+    "nom",
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 31,
+  "kind": "group",
+  "instruction": "Quin tipus de despesa ha costat més aquest mes, i quant?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "categoria": {
+     "type": "string",
+     "description": "Tipus de despesa"
+    },
+    "total": {
+     "type": "number",
+     "description": "Total en euros"
+    }
+   },
+   "required": [
+    "categoria",
+    "total"
+   ]
+  }
+ },
+ {
+  "id": 32,
+  "kind": "group",
+  "instruction": "Quina funció ha venut més entrades, i quantes?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "data": {
+     "type": "string",
+     "description": "Data de la funció en format YYYY-MM-DD"
+    },
+    "entrades": {
+     "type": "integer",
+     "description": "Entrades venudes"
+    }
+   },
+   "required": [
+    "data",
+    "entrades"
+   ]
+  }
+ },
+ {
+  "id": 33,
+  "kind": "group",
+  "instruction": "Qui té més assajos on ha de venir aquest mes, i quants?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "nom": {
+     "type": "string",
+     "description": "Nom de la persona"
+    },
+    "assajos": {
+     "type": "integer",
+     "description": "Nombre d'assajos"
+    }
+   },
+   "required": [
+    "nom",
+    "assajos"
+   ]
+  }
+ },
+ {
+  "id": 34,
+  "kind": "group",
+  "instruction": "Quin lloc d'assaig s'ha fet servir menys vegades des de principis d'any?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "lloc": {
+     "type": "string",
+     "description": "Lloc d'assaig"
+    },
+    "vegades": {
+     "type": "integer",
+     "description": "Nombre d'assajos en aquest lloc"
+    }
+   },
+   "required": [
+    "lloc",
+    "vegades"
+   ]
+  }
+ },
+ {
+  "id": 35,
+  "kind": "none",
+  "instruction": "Quant ha cobrat de caixet cada actor aquesta temporada?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "caixet": {
+     "type": "number",
+     "description": "Caixet per actor, en euros"
+    }
+   },
+   "required": [
+    "caixet"
+   ]
+  }
+ },
+ {
+  "id": 36,
+  "kind": "none",
+  "instruction": "Quina nota ha tret l'obra a la crítica dels diaris?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "nota": {
+     "type": "number",
+     "description": "Nota de la crítica, entre 0 i 10"
+    }
+   },
+   "required": [
+    "nota"
+   ]
+  }
+ },
+ {
+  "id": 37,
+  "kind": "none",
+  "instruction": "Quant pesa tota la roba del vestuari que hem de portar a la furgoneta?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "pes": {
+     "type": "number",
+     "description": "Pes total, en quilos"
+    }
+   },
+   "required": [
+    "pes"
+   ]
+  }
+ },
+ {
+  "id": 38,
+  "kind": "none",
+  "instruction": "Quin temps farà el dia de la propera funció?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "temps": {
+     "type": "string",
+     "description": "Previsió del temps"
+    }
+   },
+   "required": [
+    "temps"
+   ]
+  }
+ },
+ {
+  "id": 39,
+  "kind": "none",
+  "instruction": "Quantes persones hi ha en llista d'espera per comprar entrades de la propera funció?",
+  "schema": {
+   "type": "object",
+   "properties": {
+    "persones": {
+     "type": "integer",
+     "description": "Persones en llista d'espera"
+    }
+   },
+   "required": [
+    "persones"
+   ]
+  }
+ }
+]

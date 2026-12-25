@@ -1,0 +1,136 @@
+{
+  "Qui havia de portar l'oli? No me'n recordo.": {
+    "persona": "Pol"
+  },
+  "Quantes coses ens falten encara per comprar?": {
+    "quantitat": 4
+  },
+  "Si ho agafo tot el que ha de portar la Mireia, quantes unitats són en total?": {
+    "unitats": 13
+  },
+  "Algú ha anat a comprar el cafè? Qui?": {
+    "persona": "Mireia"
+  },
+  "Quants productes ha comprat l'Arnau fins ara?": {
+    "productes": 3
+  },
+  "Què és el darrer que s'ha comprat a casa?": {
+    "producte": "cafè"
+  },
+  "A quina hora és el cinema, que no ho trobo?": {
+    "hora": "11:00"
+  },
+  "Demà tinc alguna cosa programada? Què és?": {
+    "titol": "Classe de ioga"
+  },
+  "Digues-me els plans on hi ha la Berta.": {
+    "titols": [
+      "Reunió de veïns",
+      "Classe de ioga"
+    ]
+  },
+  "Qui va avançar els diners de la farmàcia?": {
+    "persona": "Roger"
+  },
+  "En quantes despeses compartides hi entro jo?": {
+    "despeses": 3
+  },
+  "Quant s'ha pagat en total aquest desembre?": {
+    "total_euros": 179.62
+  },
+  "Quina ha estat la despesa més grossa i de quant era?": {
+    "concepte": "Bombetes",
+    "euros": 85.52
+  },
+  "A qui és que li deuen més diners al pis?": {
+    "persona": "Oriol"
+  },
+  "Si féssim comptes de tothom, quant sumen tots els saldos junts?": {
+    "suma_euros": 39.33
+  },
+  "Qui és que té diners a favor ara mateix?": {
+    "persones": [
+      "Anna",
+      "Oriol"
+    ]
+  },
+  "Quanta estona cal per fer l'escalivada?": {
+    "minuts": 45
+  },
+  "Què puc cuinar si tinc pasta a la nevera? Dona'm els plats que en porten.": {
+    "plats": [
+      "canelons",
+      "escalivada"
+    ]
+  },
+  "Quin plat és el més llarg d'acabar?": {
+    "plat": "macarrons"
+  },
+  "A qui li toca aspirar?": {
+    "persona": "Anna"
+  },
+  "Quantes feines de casa té pendents l'Anna?": {
+    "feines": 3
+  },
+  "Quina feina és la que corre més pressa, i per quin dia l'hem de tenir feta?": {
+    "tasca": "treure les escombraries",
+    "dia": "2026-12-19"
+  },
+  "Qui va regar les plantes?": {
+    "persona": "Roger"
+  },
+  "Què es va fer el dissabte passat per casa?": {
+    "tasques": [
+      "regar les plantes",
+      "escombrar",
+      "posar rentadores",
+      "treure les escombraries"
+    ]
+  },
+  "Qui ha estat l'última persona en fer alguna feina?": {
+    "persona": "Clara"
+  },
+  "Quants quilos de faig vam encarregar?": {
+    "quilos": 300
+  },
+  "Quantes vegades hem comprat llenya a Llenyes Casanovas?": {
+    "compres": 2
+  },
+  "La llenya que ha arribat avui, quina és i quant ha costat?": {
+    "llenya": "Roure",
+    "euros": 110
+  },
+  "Quants minuts en total ha tocat l'Èlia?": {
+    "minuts": 95
+  },
+  "Quina nota va treure l'Arnau amb Per a Elisa?": {
+    "valoracio": 3
+  },
+  "Quin alumne va fer la darrera sessió?": {
+    "alumne": "Èlia"
+  },
+  "Qui ens porta la mel?": {
+    "productor": "Apicultura Gorina"
+  },
+  "Quant haurem de pagar pel que ens arriba el 18 de desembre?": {
+    "total_euros": 112.2
+  },
+  "Quantes coses de la cooperativa ens arriben aquesta setmana?": {
+    "productes": 2
+  },
+  "On van trobar el paraigua?": {
+    "lloc": "bar"
+  },
+  "Quantes coses encara no han tornat als seus amos?": {
+    "objectes": 2
+  },
+  "Què ha trobat la Maria?": {
+    "objectes": [
+      "Paraigua negre",
+      "Bufanda blava"
+    ]
+  },
+  "Quin temps farà demà?": null,
+  "Em pots dir el telèfon del lampista?": null,
+  "Qui va guanyar el partit d'ahir?": null
+}

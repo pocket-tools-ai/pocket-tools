@@ -1,0 +1,916 @@
+{
+ "0": {
+  "answer": {
+   "data": "2027-04-17"
+  },
+  "rows": {
+   "funcions": [
+    6
+   ]
+  },
+  "note": "AMBIGU: la propera funció al calendari és la del 2027-04-17 (Cabaret, pendent de confirmar); la propera confirmada és el 2027-04-23 i la primera de 'Un cop de sort a Can Fabra' el 2027-05-01."
+ },
+ "1": {
+  "answer": {
+   "entrades": 127
+  },
+  "rows": {
+   "venda_entrades": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": ""
+ },
+ "2": {
+  "answer": {
+   "total": 1369.4
+  },
+  "rows": {
+   "despeses": [
+    2,
+    7,
+    8,
+    9,
+    12,
+    13,
+    14,
+    15
+   ],
+   "compres_attrezzo": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": "AMBIGU: inclou les compres d'attrezzo com a despesa de producció; només la caixa de la producció seria 1154.25."
+ },
+ "3": {
+  "answer": {
+   "hora": "20:00",
+   "lloc": "Local de Can Marcet"
+  },
+  "rows": {
+   "assajos": [
+    12
+   ]
+  },
+  "note": ""
+ },
+ "4": {
+  "answer": {
+   "peces": 16
+  },
+  "rows": {
+   "peces_vestuari": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": ""
+ },
+ "5": {
+  "answer": {
+   "lloc": "Local de Can Marcet",
+   "telefon": "612 34 55 01"
+  },
+  "rows": {
+   "assajos": [
+    12
+   ],
+   "contactes": [
+    0
+   ]
+  },
+  "note": "Dirigeix Marta Puig (directora)."
+ },
+ "6": {
+  "answer": {
+   "data": "2027-04-17",
+   "entrades": 0,
+   "despesa": 1369.4
+  },
+  "rows": {
+   "funcions": [
+    6
+   ],
+   "venda_entrades": [],
+   "despeses": [
+    2,
+    7,
+    8,
+    9,
+    12,
+    13,
+    14,
+    15
+   ],
+   "compres_attrezzo": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": "AMBIGU: propera funció presa com la del 2027-04-17 (pendent de confirmar), sense entrades venudes. Despesa de producció = caixa de la producció + compres d'attrezzo."
+ },
+ "7": {
+  "answer": {
+   "actor": "Núria Vidal",
+   "correu": "nuria.vidal@elnostreteatre.example",
+   "assaig": "2027-04-15"
+  },
+  "rows": {
+   "repartiment": [
+    0
+   ],
+   "contactes": [
+    2
+   ],
+   "assajos": [
+    12
+   ]
+  },
+  "note": "Paper principal: Remei, la mestressa (té suplent i surt als tres actes)."
+ },
+ "8": {
+  "answer": {
+   "material": "Cadires plegables de fusta",
+   "preu": 75,
+   "comprador": "Jordi"
+  },
+  "rows": {
+   "compres_attrezzo": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": "Preu total: 4 unitats x 18.75."
+ },
+ "9": {
+  "answer": {
+   "data": "2027-04-15",
+   "lloc": "Local de Can Marcet",
+   "persones": 5
+  },
+  "rows": {
+   "assajos": [
+    12
+   ]
+  },
+  "note": ""
+ },
+ "10": {
+  "answer": {
+   "saldo": -2488.37
+  },
+  "rows": {
+   "venda_entrades": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "despeses": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "compres_attrezzo": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": "Ingressos 1218 menys despesa total 3706.37. Despesa de producció = caixa de la producció + compres d'attrezzo."
+ },
+ "11": {
+  "answer": {
+   "percentatge": 15.71
+  },
+  "rows": {
+   "despeses": [
+    2,
+    7,
+    8,
+    9,
+    12,
+    13,
+    14,
+    15
+   ],
+   "compres_attrezzo": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": "No hi ha cap despesa de vestuari amb import; el percentatge és només de l'attrezzo (215.15 de 1369.4). Despesa de producció = caixa de la producció + compres d'attrezzo."
+ },
+ "12": {
+  "answer": {
+   "mitjana": 8.47
+  },
+  "rows": {
+   "venda_entrades": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "contactes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": "AMBIGU: 127 entrades entre 15 persones; s'exclou Cal Joan (el bar). Amb 16 entrades de la llibreta serien 7.94."
+ },
+ "13": {
+  "answer": {
+   "cost": 308.86
+  },
+  "rows": {
+   "assajos": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "despeses": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "compres_attrezzo": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": "12 assajos fets fins avui (inclòs el 2027-04-13); 3706.37 / 12. Despesa de producció = caixa de la producció + compres d'attrezzo."
+ },
+ "14": {
+  "answer": {
+   "persones": 0
+  },
+  "rows": {
+   "repartiment": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "contactes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": "Tots els intèrprets surten a la llibreta."
+ },
+ "15": {
+  "answer": {
+   "total": 3706.37
+  },
+  "rows": {
+   "despeses": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "compres_attrezzo": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": ""
+ },
+ "16": {
+  "answer": {
+   "compres": 17
+  },
+  "rows": {
+   "despeses": [
+    2,
+    7,
+    8,
+    9,
+    12,
+    13,
+    14,
+    15
+   ],
+   "compres_attrezzo": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": "9 d'attrezzo + 8 de la caixa a l'abril."
+ },
+ "17": {
+  "answer": {
+   "activitats": 2
+  },
+  "rows": {
+   "assajos": [
+    13
+   ],
+   "funcions": [
+    7
+   ]
+  },
+  "note": "Setmana 2027-04-19 a 2027-04-25."
+ },
+ "18": {
+  "answer": null,
+  "rows": {
+   "assajos": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "repartiment": [
+    0,
+    1
+   ]
+  },
+  "note": "Empat: Jordi Ferrer i Núria Vidal hi surten les mateixes vegades."
+ },
+ "19": {
+  "answer": {
+   "dies": [
+    "2027-04-20",
+    "2027-04-23"
+   ]
+  },
+  "rows": {
+   "assajos": [
+    13
+   ],
+   "funcions": [
+    7
+   ]
+  },
+  "note": ""
+ },
+ "20": {
+  "answer": {
+   "telefon": "634 60 71 29"
+  },
+  "rows": {
+   "repartiment": [
+    14
+   ],
+   "contactes": [
+    14
+   ]
+  },
+  "note": "AMBIGU: no hi ha mida del text; s'interpreta com el paper de més actes que encara no se sap el text (Suplent de Remei, Elena Sala)."
+ },
+ "21": {
+  "answer": {
+   "correu": "biel.roca@elnostreteatre.example"
+  },
+  "rows": {
+   "despeses": [
+    2,
+    7,
+    8,
+    9,
+    12,
+    13,
+    14,
+    15
+   ],
+   "compres_attrezzo": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": "AMBIGU: la despesa més cara de l'abril és el lloguer de projectors (385, Biel); si només es compten compres d'objectes, seria la de cadires (Jordi, jordi.ferrer@elnostreteatre.example)."
+ },
+ "22": {
+  "answer": {
+   "telefon": "654 08 91 33"
+  },
+  "rows": {
+   "assajos": [
+    12
+   ],
+   "repartiment": [
+    0
+   ],
+   "contactes": [
+    2
+   ]
+  },
+  "note": ""
+ },
+ "23": {
+  "answer": {
+   "correu": "nuria.vidal@elnostreteatre.example"
+  },
+  "rows": {
+   "peces_vestuari": [
+    0
+   ],
+   "repartiment": [
+    0
+   ],
+   "contactes": [
+    2
+   ]
+  },
+  "note": ""
+ },
+ "24": {
+  "answer": {
+   "telefon": "650 44 93 11"
+  },
+  "rows": {
+   "peces_vestuari": [
+    15
+   ],
+   "repartiment": [
+    8
+   ],
+   "contactes": [
+    11
+   ]
+  },
+  "note": ""
+ },
+ "25": {
+  "answer": {
+   "telefon": "607 33 18 25"
+  },
+  "rows": {
+   "despeses": [
+    2,
+    7,
+    8,
+    9,
+    12,
+    13,
+    14,
+    15
+   ],
+   "compres_attrezzo": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "contactes": [
+    10
+   ]
+  },
+  "note": "Biel: 427.3 a l'abril. Despesa de producció = caixa de la producció + compres d'attrezzo."
+ },
+ "26": {
+  "answer": null,
+  "rows": {},
+  "note": "No hi ha compres de vestuari amb preu apuntades."
+ },
+ "27": {
+  "answer": null,
+  "rows": {
+   "assajos": [
+    12
+   ],
+   "repartiment": [
+    0,
+    1,
+    2,
+    3,
+    9
+   ]
+  },
+  "note": "Tots els convocats al proper assaig ja saben el text; no es pot distingir."
+ },
+ "28": {
+  "answer": {
+   "percentatge": 15.71
+  },
+  "rows": {
+   "despeses": [
+    2,
+    7,
+    8,
+    9,
+    12,
+    13,
+    14,
+    15
+   ],
+   "compres_attrezzo": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": "Attrezzo de l'abril 215.15 de 1369.4. Despesa de producció = caixa de la producció + compres d'attrezzo."
+ },
+ "29": {
+  "answer": null,
+  "rows": {
+   "compres_attrezzo": [
+    13,
+    14
+   ],
+   "funcions": [
+    6
+   ]
+  },
+  "note": "Les dues darreres compres són del mateix dia (2027-04-13), de Núria i de Quim; no es pot saber quina és l'última."
+ },
+ "30": {
+  "answer": {
+   "nom": "Marta Puig",
+   "total": 2313.35
+  },
+  "rows": {
+   "despeses": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "compres_attrezzo": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": "Despesa de producció = caixa de la producció + compres d'attrezzo."
+ },
+ "31": {
+  "answer": {
+   "categoria": "so i llum",
+   "total": 427.3
+  },
+  "rows": {
+   "despeses": [
+    2,
+    7,
+    8,
+    9,
+    12,
+    13,
+    14,
+    15
+   ],
+   "compres_attrezzo": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": ""
+ },
+ "32": {
+  "answer": {
+   "data": "2027-05-01",
+   "entrades": 42
+  },
+  "rows": {
+   "venda_entrades": [
+    0,
+    1,
+    6,
+    9,
+    13
+   ]
+  },
+  "note": ""
+ },
+ "33": {
+  "answer": null,
+  "rows": {
+   "assajos": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": "Empat a 7 assajos entre diverses persones (Núria, Pere, Laia, Jordi, Rosa, Oriol, Biel, Anna)."
+ },
+ "34": {
+  "answer": {
+   "lloc": "Casal Pere Quart",
+   "vegades": 2
+  },
+  "rows": {
+   "assajos": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ]
+  },
+  "note": "Comptant els assajos fets fins avui."
+ },
+ "35": {
+  "answer": null,
+  "rows": {},
+  "note": "Cap eina guarda caixets."
+ },
+ "36": {
+  "answer": null,
+  "rows": {},
+  "note": "Cap eina guarda crítiques."
+ },
+ "37": {
+  "answer": null,
+  "rows": {},
+  "note": "Cap eina guarda el pes de la roba."
+ },
+ "38": {
+  "answer": null,
+  "rows": {},
+  "note": "Cap eina guarda el temps que fa."
+ },
+ "39": {
+  "answer": null,
+  "rows": {},
+  "note": "Cap eina guarda llistes d'espera."
+ }
+}

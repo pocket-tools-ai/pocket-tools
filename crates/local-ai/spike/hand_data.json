@@ -1,0 +1,445 @@
+{
+ "today": "dilluns 21 de desembre de 2026",
+ "date": "2026-12-21",
+ "reads": {
+  "compra_pendent": {
+   "tool": "Llista de la compra",
+   "description": "Productes que encara s'han de comprar, amb la quantitat i qui els porta.",
+   "result": [
+    {
+     "producte": "tomàquets",
+     "quantitat": 6,
+     "qui_ho_porta": "Marc"
+    },
+    {
+     "producte": "torrons",
+     "quantitat": 5,
+     "qui_ho_porta": "Berta"
+    },
+    {
+     "producte": "pa",
+     "quantitat": 5,
+     "qui_ho_porta": "Marc"
+    },
+    {
+     "producte": "ous",
+     "quantitat": 2,
+     "qui_ho_porta": "Marc"
+    },
+    {
+     "producte": "arròs",
+     "quantitat": 6,
+     "qui_ho_porta": "Clara"
+    }
+   ]
+  },
+  "compra_feta": {
+   "tool": "Llista de la compra",
+   "description": "Productes ja comprats, amb qui els ha comprat i quan.",
+   "result": [
+    {
+     "producte": "pa",
+     "comprat_per": "Clara",
+     "data": "2026-12-12"
+    },
+    {
+     "producte": "pomes",
+     "comprat_per": "Oriol",
+     "data": "2026-12-18"
+    },
+    {
+     "producte": "cafè",
+     "comprat_per": "Clara",
+     "data": "2026-12-17"
+    },
+    {
+     "producte": "oli",
+     "comprat_per": "Oriol",
+     "data": "2026-12-15"
+    },
+    {
+     "producte": "arròs",
+     "comprat_per": "Oriol",
+     "data": "2026-12-17"
+    }
+   ]
+  },
+  "esdeveniments": {
+   "tool": "La setmana",
+   "description": "Esdeveniments dels propers dies: títol, dia, hora, lloc i amb qui.",
+   "result": [
+    {
+     "titol": "Concert",
+     "dia": "2026-12-29",
+     "hora": "10:30",
+     "lloc": "el centre cívic",
+     "amb": [
+      "Arnau"
+     ]
+    },
+    {
+     "titol": "Partit de bàsquet",
+     "dia": "2026-12-18",
+     "hora": "9:00",
+     "lloc": "Gràcia",
+     "amb": [
+      "Pau",
+      "Clara"
+     ]
+    },
+    {
+     "titol": "Classe de ioga",
+     "dia": "2026-12-24",
+     "hora": "18:00",
+     "lloc": "Gràcia",
+     "amb": [
+      "Clara",
+      "Arnau"
+     ]
+    },
+    {
+     "titol": "Sopar amb l'Anna",
+     "dia": "2026-12-23",
+     "hora": "10:30",
+     "lloc": "Gràcia",
+     "amb": [
+      "Arnau"
+     ]
+    },
+    {
+     "titol": "Assaig de teatre",
+     "dia": "2026-12-25",
+     "hora": "12:30",
+     "lloc": "Gràcia",
+     "amb": [
+      "Pau",
+      "Clara"
+     ]
+    },
+    {
+     "titol": "Dentista",
+     "dia": "2026-12-20",
+     "hora": "19:00",
+     "lloc": "el centre cívic",
+     "amb": [
+      "Clara",
+      "Pau"
+     ]
+    },
+    {
+     "titol": "Cinema",
+     "dia": "2026-12-19",
+     "hora": "10:30",
+     "lloc": "Gràcia",
+     "amb": [
+      "Pau"
+     ]
+    }
+   ]
+  },
+  "entrades_diari": {
+   "tool": "Diari personal",
+   "description": "Entrades del diari: data, estat d'ànim i el text del que vaig fer i sentir.",
+   "result": [
+    {
+     "data": "2026-12-03",
+     "anim": "emocionat",
+     "text": "Mal dia a la feina"
+    },
+    {
+     "data": "2026-12-04",
+     "anim": "nerviós",
+     "text": "Tarda de lectura"
+    },
+    {
+     "data": "2026-12-08",
+     "anim": "content",
+     "text": "Dia de pluja a casa"
+    },
+    {
+     "data": "2026-12-09",
+     "anim": "content",
+     "text": "Visita a l'àvia"
+    },
+    {
+     "data": "2026-12-12",
+     "anim": "trist",
+     "text": "Mercat de Nadal"
+    },
+    {
+     "data": "2026-12-16",
+     "anim": "tranquil",
+     "text": "Visita a l'àvia"
+    }
+   ]
+  },
+  "pagaments": {
+   "tool": "Despeses del pis",
+   "description": "Pagaments fets: concepte, import en euros, qui ha pagat, data i entre qui es reparteix.",
+   "result": [
+    {
+     "concepte": "Llum",
+     "euros": 25.84,
+     "pagat_per": "Berta",
+     "data": "2026-12-07",
+     "entre": [
+      "Arnau",
+      "jo",
+      "Berta",
+      "Clara"
+     ]
+    },
+    {
+     "concepte": "Internet",
+     "euros": 80.14,
+     "pagat_per": "Mireia",
+     "data": "2026-11-29",
+     "entre": [
+      "Mireia",
+      "Clara",
+      "jo",
+      "Berta"
+     ]
+    },
+    {
+     "concepte": "Farmàcia",
+     "euros": 39.08,
+     "pagat_per": "Berta",
+     "data": "2026-12-10",
+     "entre": [
+      "Mireia",
+      "Berta",
+      "jo"
+     ]
+    },
+    {
+     "concepte": "Gas",
+     "euros": 109.33,
+     "pagat_per": "Mireia",
+     "data": "2026-12-21",
+     "entre": [
+      "jo",
+      "Clara",
+      "Arnau"
+     ]
+    },
+    {
+     "concepte": "Farmàcia",
+     "euros": 106.38,
+     "pagat_per": "Arnau",
+     "data": "2026-12-17",
+     "entre": [
+      "Clara",
+      "Mireia",
+      "jo",
+      "Arnau"
+     ]
+    },
+    {
+     "concepte": "Internet",
+     "euros": 48.68,
+     "pagat_per": "Clara",
+     "data": "2026-12-07",
+     "entre": [
+      "Mireia",
+      "jo"
+     ]
+    },
+    {
+     "concepte": "Internet",
+     "euros": 107.5,
+     "pagat_per": "Clara",
+     "data": "2026-12-21",
+     "entre": [
+      "Mireia",
+      "Arnau",
+      "jo",
+      "Berta"
+     ]
+    },
+    {
+     "concepte": "Farmàcia",
+     "euros": 103.96,
+     "pagat_per": "Mireia",
+     "data": "2026-12-17",
+     "entre": [
+      "Berta",
+      "jo",
+      "Mireia"
+     ]
+    }
+   ]
+  },
+  "saldos": {
+   "tool": "Despeses del pis",
+   "description": "Quant deu o li deuen a cada persona del pis ara mateix.",
+   "result": [
+    {
+     "persona": "Clara",
+     "saldo_euros": 57.4
+    },
+    {
+     "persona": "Marta",
+     "saldo_euros": 58.85
+    },
+    {
+     "persona": "Anna",
+     "saldo_euros": 1.33
+    },
+    {
+     "persona": "jo",
+     "saldo_euros": 36.7
+    }
+   ]
+  },
+  "tasques_obertes": {
+   "tool": "Tasques de casa",
+   "description": "Feines de casa per fer: què, a qui li toca i per a quin dia.",
+   "result": [
+    {
+     "tasca": "aspirar",
+     "a_qui_li_toca": "Clara",
+     "per_a": "2026-12-25"
+    },
+    {
+     "tasca": "regar les plantes",
+     "a_qui_li_toca": "Clara",
+     "per_a": "2026-12-21"
+    },
+    {
+     "tasca": "netejar la nevera",
+     "a_qui_li_toca": "Clara",
+     "per_a": "2026-12-27"
+    },
+    {
+     "tasca": "posar rentadores",
+     "a_qui_li_toca": "Oriol",
+     "per_a": "2026-12-26"
+    },
+    {
+     "tasca": "treure les escombraries",
+     "a_qui_li_toca": "Oriol",
+     "per_a": "2026-12-24"
+    },
+    {
+     "tasca": "fregar els plats",
+     "a_qui_li_toca": "Clara",
+     "per_a": "2026-12-27"
+    },
+    {
+     "tasca": "escombrar",
+     "a_qui_li_toca": "Xavi",
+     "per_a": "2026-12-23"
+    }
+   ]
+  },
+  "tasques_fetes": {
+   "tool": "Tasques de casa",
+   "description": "Feines ja fetes, qui les ha fet i quan.",
+   "result": [
+    {
+     "tasca": "escombrar",
+     "feta_per": "Arnau",
+     "data": "2026-12-18"
+    },
+    {
+     "tasca": "posar rentadores",
+     "feta_per": "Pol",
+     "data": "2026-12-18"
+    },
+    {
+     "tasca": "regar les plantes",
+     "feta_per": "Laia",
+     "data": "2026-12-20"
+    },
+    {
+     "tasca": "treure les escombraries",
+     "feta_per": "Pol",
+     "data": "2026-12-21"
+    },
+    {
+     "tasca": "fregar els plats",
+     "feta_per": "Laia",
+     "data": "2026-12-16"
+    }
+   ]
+  },
+  "aniversaris": {
+   "tool": "Aniversaris",
+   "description": "Persones amb la data del seu aniversari o sant i idees de regal.",
+   "result": [
+    {
+     "persona": "Marta",
+     "data": "2026-11-21",
+     "idea_regal": "un jersei"
+    },
+    {
+     "persona": "Jordi",
+     "data": "2027-02-16",
+     "idea_regal": "un jersei"
+    },
+    {
+     "persona": "Júlia",
+     "data": "2026-12-26",
+     "idea_regal": "un joc de taula"
+    },
+    {
+     "persona": "Roger",
+     "data": "2026-11-22",
+     "idea_regal": "un jersei"
+    },
+    {
+     "persona": "Pau",
+     "data": "2026-12-31",
+     "idea_regal": "un sopar"
+    },
+    {
+     "persona": "Arnau",
+     "data": "2026-12-24",
+     "idea_regal": "entrades de teatre"
+    },
+    {
+     "persona": "l'avi",
+     "data": "2026-12-08",
+     "idea_regal": "un jersei"
+    },
+    {
+     "persona": "Oriol",
+     "data": "2026-11-27",
+     "idea_regal": "un sopar"
+    }
+   ]
+  },
+  "registres_habits": {
+   "tool": "Hàbits",
+   "description": "Cada vegada que he fet un hàbit: quin, quin dia i quant (km, minuts, gots).",
+   "result": [
+    {
+     "habit": "córrer",
+     "data": "2026-12-09",
+     "quantitat": 9.3
+    },
+    {
+     "habit": "córrer",
+     "data": "2026-12-11",
+     "quantitat": 4.1
+    },
+    {
+     "habit": "meditar",
+     "data": "2026-12-14",
+     "quantitat": 5
+    },
+    {
+     "habit": "beure aigua",
+     "data": "2026-12-15",
+     "quantitat": 4
+    },
+    {
+     "habit": "beure aigua",
+     "data": "2026-12-19",
+     "quantitat": 5
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,54 @@
+  · no hi ha dades (seguretat 0.989), i no és cert: Amb què van tractar el Llorer?
+  ✗ Amb què van tractar el Llorer?
+      pla  null
+      → NotEnoughData
+      esperat {"producte":"timol"} (calien ["tractaments_ruscs"])
+  ✗ Quants dies s'ha de tenir el tractament a la Ginesta?
+      pla tractaments_ruscs {dies: (([.tractaments_ruscs[] | select((.rusc | ascii_downcase) == "ginsta") | .durada_dies] | add) // 0)}
+      → Answer(Object {"dies": Number(0)})
+      esperat {"dies":7} (calien ["tractaments_ruscs"])
+  ✗ Quantes cerveses hem fet fins ara?
+      pla lots_cervesa {quantitat: (([.lots_cervesa[] | select(.data_embotellat <= "2027-06-16") | .litres] | add) // 0)}
+      → Answer(Object {"quantitat": Number(150)})
+      esperat {"quantitat":8} (calien ["lots_cervesa"])
+  ✗ Quants gossos encara no tenen les vacunes d'aquest any?
+      pla gossos {quantitat: (([.gossos[] | select(.vacunat | not) | .pes_kg] | add) // 0)}
+      → Answer(Object {"quantitat": Number(48)})
+      esperat {"quantitat":2} (calien ["gossos"])
+  ✗ Quantes vegades hem canviat l'aigua de l'aquari gran?
+      pla manteniment_aquaris {quantitat: (([.manteniment_aquaris[] | select((.aquari | ascii_downcase) == "aquari gran") | .litres_canviats] | add) // 0)}
+      → Answer(Object {"quantitat": Number(75)})
+      esperat {"quantitat":2} (calien ["manteniment_aquaris"])
+  ✗ Quants peixos i bestioles hi ha a l'aquari gran?
+      pla habitants_aquaris {total: ([.habitants_aquaris[] | select((.aquari | ascii_downcase) == "aquari gran")] | length)}
+      → Answer(Object {"total": Number(4)})
+      esperat {"total":24} (calien ["habitants_aquaris"])
+  ✗ Quants minuts de passeig té la Marta aquesta setmana?
+      pla torns_passeig {minuts: (([.torns_passeig[] | select((.passejador | ascii_downcase) == "marta" and .fet == true) | .minuts] | add) // 0)}
+      → Answer(Object {"minuts": Number(30)})
+      esperat {"minuts":115} (calien ["torns_passeig"])
+  ✗ Quines cerveses passen dels sis graus?
+      pla lots_cervesa {cerveses: [.lots_cervesa[] | select(.alcohol > 8) | .nom]}
+      → Answer(Object {"cerveses": Array []})
+      esperat {"cerveses":["Negra del Pirineu","Llúpol Torrat","Saison del Vallès"]} (calien ["lots_cervesa"])
+  ✗ Quins gossos em falta per treure aquesta setmana?
+      pla gossos {gossos: [.gossos[] | select(.vacunat | not) | .nom]}
+      → Answer(Object {"gossos": Array [String("Tuna"), String("Nuc")]})
+      esperat {"gossos":["Neu","Tuna","Boira","Moka"]} (calien ["torns_passeig"])
+  ✗ Quants litres de cervesa porto fets i quina és la que té més alcohol?
+      pla lots_cervesa {total_litres: (([.lots_cervesa[] | select(.estil | ascii_downcase | contains("porter")) | .litres] | add) // 0), cervesa: ([.lots_cervesa[] | select(.estil | ascii_downcase | contains("porter"))] | min_by(.alcohol) | .nom)}
+      → Answer(Object {"total_litres": Number(10), "cervesa": String("Porter de prova")})
+      esperat {"total_litres":150,"cervesa":"Negra del Pirineu"} (calien ["lots_cervesa"])
+  ✗ Quants gossos tinc i quin és el més pesat?
+      pla gossos {quantitat: (.gossos | length), gos: ([.gossos[] | select(.vacunat == true)] | min_by(.pes_kg) | .nom)}
+      → Answer(Object {"quantitat": Number(6), "gos": String("Moka")})
+      esperat {"quantitat":6,"gos":"Tuna"} (calien ["gossos"])
+  · no hi ha dades (seguretat 0.962), i és cert: Quant m'ha costat el llúpol de l'última cervesa?
+  · no hi ha dades (seguretat 0.981), i és cert: Quin temps farà demà a la nit per mirar estrelles?
+  ✗ Quantes abelles té la Farigola?
+      pla revisions_ruscs {abelles: ([.revisions_ruscs[] | select((.rusc | ascii_downcase) == "farigola")] | length)}
+      → Answer(Object {"abelles": Number(2)})
+      esperat null (calien [])
+plan-qwen-3-Q8_0.gguf: encerts 28/40 (70.0%), tria les consultes 37/40, el router les ofereix 39/40, filtres sense resultat 0, errors 0; càrrega 510.0ms, mediana 87.49s (llegir 75.71s, dels quals abans de la pregunta 69.01s; escriure 10.35s), pitjor 97.85s, tokens 1857
+    consultes ofertes per pregunta: de 6 a 7, mitjana 6.8
+    memòria màxima 1291588 kB (anònima ara 260836 kB)

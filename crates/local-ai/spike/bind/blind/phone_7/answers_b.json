@@ -1,0 +1,643 @@
+{
+ "0": {
+  "answer": {
+   "reunions": 2
+  },
+  "rows": {
+   "reunions": [
+    9,
+    10
+   ]
+  },
+  "note": ""
+ },
+ "1": {
+  "answer": {
+   "projecte": "Invitacions boda Clara i Marc"
+  },
+  "rows": {
+   "projectes": [
+    12
+   ]
+  },
+  "note": ""
+ },
+ "2": {
+  "answer": {
+   "hores": 18.75
+  },
+  "rows": {
+   "hores_treballades": [
+    16,
+    17,
+    18,
+    19,
+    20,
+    21
+   ]
+  },
+  "note": ""
+ },
+ "3": {
+  "answer": {
+   "import_total": 13146.65
+  },
+  "rows": {
+   "factures_emeses": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": "AMBIGU: import amb IVA; sense IVA seria 10865"
+ },
+ "4": {
+  "answer": {
+   "tasca": "Portar els vidres al contenidor",
+   "data": "2027-04-15"
+  },
+  "rows": {
+   "tasques_casa": [
+    6
+   ]
+  },
+  "note": "tasques no fetes"
+ },
+ "5": {
+  "answer": {
+   "data": "2027-04-15",
+   "client": "Vicent Roig",
+   "hora": "10:00"
+  },
+  "rows": {
+   "reunions": [
+    10
+   ]
+  },
+  "note": ""
+ },
+ "6": {
+  "answer": {
+   "projecte": "Web Ceràmica Roig fase 2",
+   "client": "Ceràmica Roig",
+   "tarifa_hora": 50
+  },
+  "rows": {
+   "projectes": [
+    13
+   ],
+   "hores_treballades": [
+    9,
+    10,
+    20
+   ]
+  },
+  "note": "AMBIGU: projecte amb data d'entrega més llunyana; el darrer entregat seria Invitacions boda (45 EUR/h). Tarifa de la feina del Catàleg Roig, mateix client"
+ },
+ "7": {
+  "answer": {
+   "concepte": "Fotos de producte Verdil, bestreta",
+   "import": 350,
+   "data": "2027-04-10"
+  },
+  "rows": {
+   "despeses_negoci": [
+    15
+   ]
+  },
+  "note": ""
+ },
+ "8": {
+  "answer": null,
+  "rows": {
+   "plans_parella": []
+  },
+  "note": "els plans no tenen cost; no es pot repartir"
+ },
+ "9": {
+  "answer": {
+   "client": "Badenes Arquitectes S.L.P.",
+   "import": 1415.7,
+   "cobrada": false
+  },
+  "rows": {
+   "factures_emeses": [
+    15
+   ]
+  },
+  "note": "AMBIGU: import amb IVA (base 1170)"
+ },
+ "10": {
+  "answer": {
+   "benefici": -479.18
+  },
+  "rows": {
+   "hores_treballades": [
+    16,
+    17,
+    18,
+    19,
+    20,
+    21
+   ],
+   "despeses_negoci": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+   ]
+  },
+  "note": ""
+ },
+ "11": {
+  "answer": {
+   "diferencia": 2603.86
+  },
+  "rows": {
+   "factures_emeses": [
+    9,
+    10,
+    11,
+    12,
+    14,
+    15
+   ],
+   "despeses_negoci": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "despeses_comunes": [
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+   ]
+  },
+  "note": "AMBIGU: factures amb IVA, factura menys despeses"
+ },
+ "12": {
+  "answer": {
+   "percentatge": 29.33
+  },
+  "rows": {
+   "hores_treballades": [
+    16,
+    17,
+    18,
+    19,
+    20,
+    21
+   ]
+  },
+  "note": "Web Badenes 5.5 h"
+ },
+ "13": {
+  "answer": {
+   "pendent": 9450.1
+  },
+  "rows": {
+   "factures_emeses": [
+    0,
+    1,
+    4,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": "tots els clients surten als projectes; amb IVA"
+ },
+ "14": {
+  "answer": {
+   "preu_hora": 169.09
+  },
+  "rows": {
+   "factures_emeses": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "hores_treballades": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21
+   ]
+  },
+  "note": "AMBIGU: factures amb IVA; amb base seria 139.74"
+ },
+ "15": {
+  "answer": {
+   "total": 1667.44
+  },
+  "rows": {
+   "despeses_negoci": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "despeses_comunes": [
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+   ]
+  },
+  "note": ""
+ },
+ "16": {
+  "answer": {
+   "dies": 15
+  },
+  "rows": {
+   "reunions": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "plans_parella": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    13
+   ]
+  },
+  "note": ""
+ },
+ "17": {
+  "answer": {
+   "total_menjar": 419.09
+  },
+  "rows": {
+   "despeses_comunes": [
+    0,
+    2,
+    4,
+    7,
+    12,
+    14
+   ],
+   "despeses_negoci": [
+    8
+   ]
+  },
+  "note": "AMBIGU: inclou dinar de client (La Pepica); exclou sopar Kiyoshi (oci)"
+ },
+ "18": {
+  "answer": {
+   "pendents": 5
+  },
+  "rows": {
+   "reunions": [
+    10
+   ],
+   "tasques_casa": [
+    6,
+    7,
+    8,
+    9
+   ]
+  },
+  "note": "reunions futures d'aquesta setmana + tasques no fetes"
+ },
+ "19": {
+  "answer": {
+   "total_transport": 0
+  },
+  "rows": {},
+  "note": "cap despesa de transport al març"
+ },
+ "20": {
+  "answer": {
+   "telefon": "655 21 07 93"
+  },
+  "rows": {
+   "projectes": [
+    1
+   ],
+   "hores_treballades": [
+    0
+   ],
+   "contactes": [
+    1
+   ]
+  },
+  "note": "AMBIGU: projecte en curs amb la primera feina apuntada més antiga (Etiquetes Verdil, 3 de març); per data d'entrega seria Carta Forn Climent"
+ },
+ "21": {
+  "answer": {
+   "aniversari": "1972-02-11"
+  },
+  "rows": {
+   "reunions": [
+    10
+   ],
+   "contactes": [
+    6
+   ]
+  },
+  "note": ""
+ },
+ "22": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda correus"
+ },
+ "23": {
+  "answer": {
+   "telefon": "612 40 18 25"
+  },
+  "rows": {
+   "factures_emeses": [
+    5
+   ],
+   "contactes": [
+    0
+   ]
+  },
+  "note": "AMBIGU: darrera factura cobrada (2027-012, Forn Climent); l'última emesa no està cobrada"
+ },
+ "24": {
+  "answer": {
+   "adreca": "Polígon Industrial Els Pous, Manises"
+  },
+  "rows": {
+   "reunions": [
+    10
+   ],
+   "contactes": [
+    6
+   ]
+  },
+  "note": ""
+ },
+ "25": {
+  "answer": {
+   "aniversari": "1984-01-29"
+  },
+  "rows": {
+   "factures_emeses": [
+    3,
+    6,
+    15
+   ],
+   "contactes": [
+    2
+   ]
+  },
+  "note": "Badenes té el total més alt"
+ },
+ "26": {
+  "answer": {
+   "telefon": "634 88 12 40"
+  },
+  "rows": {
+   "hores_treballades": [
+    17,
+    18
+   ],
+   "projectes": [
+    2
+   ],
+   "contactes": [
+    2
+   ]
+  },
+  "note": ""
+ },
+ "27": {
+  "answer": {
+   "total": 1331
+  },
+  "rows": {
+   "reunions": [
+    10
+   ],
+   "factures_emeses": [
+    8
+   ]
+  },
+  "note": "AMBIGU: amb IVA (base 1100)"
+ },
+ "28": {
+  "answer": {
+   "estat": "en curs"
+  },
+  "rows": {
+   "factures_emeses": [
+    15
+   ],
+   "projectes": [
+    2
+   ]
+  },
+  "note": ""
+ },
+ "29": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda correus"
+ },
+ "30": {
+  "answer": {
+   "client": "Badenes Arquitectes",
+   "hores": 16.5
+  },
+  "rows": {
+   "hores_treballades": [
+    2,
+    7,
+    8,
+    17
+   ]
+  },
+  "note": ""
+ },
+ "31": {
+  "answer": {
+   "categoria": "col·laboradors",
+   "total": 630
+  },
+  "rows": {
+   "despeses_negoci": [
+    6,
+    15
+   ]
+  },
+  "note": ""
+ },
+ "32": {
+  "answer": {
+   "persona": "Empar",
+   "total": 122.45
+  },
+  "rows": {
+   "despeses_comunes": [
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+   ]
+  },
+  "note": ""
+ },
+ "33": {
+  "answer": {
+   "client": "Badenes Arquitectes S.L.P.",
+   "total": 3412.2
+  },
+  "rows": {
+   "factures_emeses": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": "AMBIGU: amb IVA (base 2820)"
+ },
+ "34": {
+  "answer": {
+   "projecte": "Web Badenes",
+   "euros_hora": 195
+  },
+  "rows": {
+   "factures_emeses": [
+    3,
+    15
+   ],
+   "hores_treballades": [
+    2,
+    8,
+    17
+   ]
+  },
+  "note": "AMBIGU: ingressos sense IVA dividits per hores facturables del projecte; \"Verdil fotos\" (1 h no facturable, 475 EUR) s'ha descartat"
+ },
+ "35": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina té el saldo bancari"
+ },
+ "36": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda contrasenyes"
+ },
+ "37": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina compta passos"
+ },
+ "38": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda dades mèdiques"
+ },
+ "39": {
+  "answer": null,
+  "rows": {},
+  "note": "el contracte no hi és; només el lloguer pagat"
+ }
+}

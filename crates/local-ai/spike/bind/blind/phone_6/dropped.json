@@ -1,0 +1,124 @@
+[
+ {
+  "id": 2,
+  "instruction": "Quant s'ha gastat en producció aquest mes?",
+  "A": {
+   "total": 1369.4
+  },
+  "B": {
+   "total": 1154.25
+  },
+  "noteA": "AMBIGU: inclou les compres d'attrezzo com a despesa de producció; només la caixa de la producció seria 1154.25.",
+  "noteB": ""
+ },
+ {
+  "id": 6,
+  "instruction": "De la propera funció: la data, quantes entrades s'han venut i quant s'ha gastat en producció aquest mes",
+  "A": {
+   "data": "2027-04-17",
+   "entrades": 0,
+   "despesa": 1369.4
+  },
+  "B": {
+   "data": "2027-04-17",
+   "entrades": 0,
+   "despesa": 1154.25
+  },
+  "noteA": "AMBIGU: propera funció presa com la del 2027-04-17 (pendent de confirmar), sense entrades venudes. Despesa de producció = caixa de la producció + compres d'attrezzo.",
+  "noteB": "AMBIGU: funció 04-17 pendent de confirmar, sense vendes registrades"
+ },
+ {
+  "id": 10,
+  "instruction": "Quants diners queden si als ingressos de les entrades venudes fins ara li resto tot el que s'ha gastat en producció?",
+  "A": {
+   "saldo": -2488.37
+  },
+  "B": {
+   "saldo": -2172.02
+  },
+  "noteA": "Ingressos 1218 menys despesa total 3706.37. Despesa de producció = caixa de la producció + compres d'attrezzo.",
+  "noteB": "1218 d'ingressos menys 3390.02 de despeses"
+ },
+ {
+  "id": 11,
+  "instruction": "Quin percentatge de la despesa de producció d'aquest mes s'ha anat en vestuari i material d'escena?",
+  "A": {
+   "percentatge": 15.71
+  },
+  "B": null,
+  "noteA": "No hi ha cap despesa de vestuari amb import; el percentatge és només de l'attrezzo (215.15 de 1369.4). Despesa de producció = caixa de la producció + compres d'attrezzo.",
+  "noteB": "el cost del vestuari no consta enlloc, no es pot calcular"
+ },
+ {
+  "id": 12,
+  "instruction": "Quantes entrades s'han venut de mitjana per cada persona de la llibreta de membres?",
+  "A": {
+   "mitjana": 8.47
+  },
+  "B": {
+   "mitjana": 7.94
+  },
+  "noteA": "AMBIGU: 127 entrades entre 15 persones; s'exclou Cal Joan (el bar). Amb 16 entrades de la llibreta serien 7.94.",
+  "noteB": "127 entrades / 16 contactes"
+ },
+ {
+  "id": 13,
+  "instruction": "Quant ha costat de mitjana cada assaig fet fins avui si repartim tot el gastat en producció entre ells?",
+  "A": {
+   "cost": 308.86
+  },
+  "B": {
+   "cost": 282.5
+  },
+  "noteA": "12 assajos fets fins avui (inclòs el 2027-04-13); 3706.37 / 12. Despesa de producció = caixa de la producció + compres d'attrezzo.",
+  "noteB": "3390.02 / 12 assajos fets"
+ },
+ {
+  "id": 20,
+  "instruction": "El telèfon de qui fa el personatge que té més text per estudiar",
+  "A": {
+   "telefon": "634 60 71 29"
+  },
+  "B": null,
+  "noteA": "AMBIGU: no hi ha mida del text; s'interpreta com el paper de més actes que encara no se sap el text (Suplent de Remei, Elena Sala).",
+  "noteB": "no consta quant text té cada personatge"
+ },
+ {
+  "id": 21,
+  "instruction": "El correu de qui ha fet la compra més cara aquest mes",
+  "A": {
+   "correu": "biel.roca@elnostreteatre.example"
+  },
+  "B": {
+   "correu": "jordi.ferrer@elnostreteatre.example"
+  },
+  "noteA": "AMBIGU: la despesa més cara de l'abril és el lloguer de projectors (385, Biel); si només es compten compres d'objectes, seria la de cadires (Jordi, jordi.ferrer@elnostreteatre.example).",
+  "noteB": "AMBIGU: compra de material d'escena (75); si es comptés el lloguer de projectors seria Biel"
+ },
+ {
+  "id": 28,
+  "instruction": "Quant s'ha gastat en material d'escena aquest mes i quin tant per cent és de tot el gastat en producció?",
+  "A": {
+   "percentatge": 15.71
+  },
+  "B": {
+   "percentatge": 18.64
+  },
+  "noteA": "Attrezzo de l'abril 215.15 de 1369.4. Despesa de producció = caixa de la producció + compres d'attrezzo.",
+  "noteB": "AMBIGU: 215.15 de material sobre 1154.25 de la caixa de producció"
+ },
+ {
+  "id": 30,
+  "instruction": "Quina persona ha gastat més diners en producció des de principis d'any, i quant?",
+  "A": {
+   "nom": "Marta Puig",
+   "total": 2313.35
+  },
+  "B": {
+   "nom": "Marta Puig",
+   "total": 2309.75
+  },
+  "noteA": "Despesa de producció = caixa de la producció + compres d'attrezzo.",
+  "noteB": "AMBIGU: només caixa de producció; amb attrezzo seria 2313.35"
+ }
+]

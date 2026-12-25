@@ -1,0 +1,129 @@
+{
+  "revisions_ruscs": {
+    "unit": "Cada registre és una revisió d'un rusc en un dia; un rusc pot tenir moltes revisions.",
+    "fields": {
+      "rusc": "nom del rusc revisat",
+      "data": "dia de la revisió",
+      "kg_mel": "quilos de mel d'aquesta revisió (se suma per saber el total)",
+      "reina_vista": "true vol dir que s'ha vist la reina; false, que no",
+      "observacio": "nota lliure sobre l'estat del rusc"
+    },
+    "when": "Mirar com van els ruscs, quanta mel hi ha, si hi ha reina o problemes. Els tractaments són una altra consulta.",
+    "asks": [
+      {"q": "Quantes revisions he fet?", "do": "comptar registres"},
+      {"q": "Quants quilos de mel tinc en total?", "do": "sumar kg_mel"},
+      {"q": "En quines revisions no vaig veure la reina?", "do": "registres amb reina_vista fals"}
+    ]
+  },
+  "tractaments_ruscs": {
+    "unit": "Cada registre és un tractament aplicat a un rusc; durada_dies diu quants dies dura.",
+    "fields": {
+      "rusc": "nom del rusc tractat",
+      "producte": "substància aplicada: àcid oxàlic, timol, àcid fòrmic",
+      "data_inici": "dia que comença el tractament",
+      "durada_dies": "dies que dura aquest tractament (se sumen per saber el total)"
+    },
+    "when": "Saber quins medicaments o productes contra plagues s'han posat als ruscs i quan. Les revisions de mel són una altra consulta.",
+    "asks": [
+      {"q": "Quants tractaments hi ha?", "do": "comptar registres"},
+      {"q": "Quants dies de tractament sumen en total?", "do": "sumar durada_dies"},
+      {"q": "Quin és l'últim tractament que he començat?", "do": "el registre amb data_inici més gran"}
+    ]
+  },
+  "manteniment_aquaris": {
+    "unit": "Cada registre és una tasca de manteniment feta a un aquari en un dia.",
+    "fields": {
+      "aquari": "nom de l'aquari on s'ha fet la tasca",
+      "data": "dia de la tasca",
+      "tasca": "què s'ha fet: canvi d'aigua, neteja del filtre, nitrats",
+      "litres_canviats": "litres d'aigua canviats en aquesta tasca (se suma per saber el total)",
+      "ph": "pH mesurat aquell dia; no se suma"
+    },
+    "when": "Mirar què s'ha fet als aquaris, canvis d'aigua, neteges i acidesa. Els animals són una altra consulta.",
+    "asks": [
+      {"q": "Quantes tasques he fet?", "do": "comptar registres"},
+      {"q": "Quants litres d'aigua he canviat en total?", "do": "sumar litres_canviats"},
+      {"q": "Quina és l'última tasca feta?", "do": "el registre amb data més gran"}
+    ]
+  },
+  "habitants_aquaris": {
+    "unit": "Cada registre és una espècie d'un aquari; quantitat diu quants animals n'hi ha.",
+    "fields": {
+      "especie": "nom de l'espècie d'animal",
+      "aquari": "aquari on viu aquesta espècie",
+      "quantitat": "nombre d'animals d'aquesta espècie (se suma per saber quants animals hi ha)",
+      "data_entrada": "dia que van arribar a l'aquari"
+    },
+    "when": "Saber quins peixos, gambes o bestioles tinc i quants. El manteniment de l'aigua és una altra consulta.",
+    "asks": [
+      {"q": "Quantes espècies tinc?", "do": "comptar registres"},
+      {"q": "Quants animals tinc en total?", "do": "sumar quantitat"},
+      {"q": "Quin va ser l'últim animal que va arribar?", "do": "el registre amb data_entrada més gran"}
+    ]
+  },
+  "lots_cervesa": {
+    "unit": "Cada registre és un lot de cervesa elaborat; litres diu quant se'n va fer.",
+    "fields": {
+      "nom": "nom del lot de cervesa",
+      "estil": "tipus de cervesa: pale ale, stout, IPA...",
+      "litres": "litres fets en aquest lot (se suma per saber el total)",
+      "alcohol": "graus d'alcohol del lot; no se suma",
+      "data_embotellat": "dia que es va embotellar",
+      "aromes": "llista d'aromes i sabors del lot"
+    },
+    "when": "Mirar quines cerveses he fet, de quin tipus, quanta, quina força i quins gustos tenen.",
+    "asks": [
+      {"q": "Quants lots he fet?", "do": "comptar registres"},
+      {"q": "Quants litres de cervesa he fet en total?", "do": "sumar litres"},
+      {"q": "Quina és la cervesa més forta?", "do": "el registre amb alcohol més gran"}
+    ]
+  },
+  "nits_observacio": {
+    "unit": "Cada registre és una nit d'observació del cel.",
+    "fields": {
+      "data": "dia de la nit d'observació",
+      "lloc": "lloc des d'on s'ha observat",
+      "objectes": "llista d'astres i objectes vistos aquella nit",
+      "cel_clar": "true vol dir que el cel estava net de núvols",
+      "durada_hores": "hores que va durar la nit (se suma per saber el total)"
+    },
+    "when": "Recordar quan i des d'on he mirat les estrelles, què he vist, i si feia bon temps.",
+    "asks": [
+      {"q": "Quantes nits he sortit a mirar estrelles?", "do": "comptar registres"},
+      {"q": "Quantes hores he observat en total?", "do": "sumar durada_hores"},
+      {"q": "Quines nits va estar el cel tapat?", "do": "registres amb cel_clar fals"}
+    ]
+  },
+  "torns_passeig": {
+    "unit": "Cada registre és un torn de passeig d'un gos amb una persona en un dia.",
+    "fields": {
+      "data": "dia del passeig",
+      "gos": "nom del gos que passeja",
+      "passejador": "persona que el treu a passejar",
+      "minuts": "minuts que dura el passeig (se suma per saber el total)",
+      "fet": "true vol dir que el passeig ja s'ha fet; false, que és pendent"
+    },
+    "when": "Veure qui treu a passejar quin gos i quan, què falta per fer. Les dades dels gossos són una altra consulta.",
+    "asks": [
+      {"q": "Quants passejos falten per fer?", "do": "comptar registres amb fet fals"},
+      {"q": "Quants minuts ha passejat la Marta en total?", "do": "sumar minuts dels registres de Marta"},
+      {"q": "Quin és el proper passeig pendent?", "do": "el registre amb fet fals i data més petita"}
+    ]
+  },
+  "gossos": {
+    "unit": "Cada registre és un gos de la casa.",
+    "fields": {
+      "nom": "nom del gos",
+      "raca": "raça del gos",
+      "edat_anys": "edat del gos en anys; no se suma",
+      "pes_kg": "pes del gos en quilos; no se suma",
+      "vacunat": "true vol dir que té la vacuna d'enguany; false, que li falta"
+    },
+    "when": "Mirar com són els gossos: raça, edat, pes i vacunes. Els horaris de passeig són una altra consulta.",
+    "asks": [
+      {"q": "Quants gossos tinc?", "do": "comptar registres"},
+      {"q": "Quins gossos no estan vacunats?", "do": "registres amb vacunat fals"},
+      {"q": "Quin és el gos més pesat?", "do": "el registre amb pes_kg més gran"}
+    ]
+  }
+}

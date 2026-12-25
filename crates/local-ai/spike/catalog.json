@@ -1,0 +1,35 @@
+{
+  "compra": {"name": "Llista de la compra", "description": "Llista de la compra compartida amb la família: el que cal comprar al súper i qui ho porta.",
+    "reads": [
+      {"name": "compra_pendent", "description": "Productes que encara s'han de comprar, amb la quantitat i qui els porta."},
+      {"name": "compra_feta", "description": "Productes ja comprats, amb qui els ha comprat i quan."}]},
+  "setmana": {"name": "La setmana", "description": "Calendari de la setmana: sopars, quedades, cites i activitats de cada dia amb l'hora i el lloc.",
+    "reads": [
+      {"name": "esdeveniments", "description": "Esdeveniments dels propers dies: títol, dia, hora, lloc i amb qui."}]},
+  "diari": {"name": "Diari personal", "description": "Diari personal privat: el que he fet cada dia, com m'he sentit i notes íntimes.",
+    "reads": [
+      {"name": "entrades_diari", "description": "Entrades del diari: data, estat d'ànim i el text del que vaig fer i sentir."}]},
+  "despeses": {"name": "Despeses del pis", "description": "Despeses compartides del pis: qui ha pagat què, quant i quant es deu cadascú.",
+    "reads": [
+      {"name": "pagaments", "description": "Pagaments fets: concepte, import en euros, qui ha pagat, data i entre qui es reparteix."},
+      {"name": "saldos", "description": "Quant deu o li deuen a cada persona del pis ara mateix."}]},
+  "receptes": {"name": "Receptari", "description": "Receptari: plats amb ingredients, quantitats, passos i temps de cocció.",
+    "reads": [
+      {"name": "receptes", "description": "Receptes guardades: nom del plat, ingredients amb quantitat, passos i minuts de cocció."}]},
+  "tasques": {"name": "Tasques de casa", "description": "Tasques pendents de la casa repartides entre els companys, amb data límit.",
+    "reads": [
+      {"name": "tasques_obertes", "description": "Feines de casa per fer: què, a qui li toca i per a quin dia."},
+      {"name": "tasques_fetes", "description": "Feines ja fetes, qui les ha fet i quan."}]},
+  "aniversaris": {"name": "Aniversaris", "description": "Aniversaris i dates importants dels amics i la família, amb idees de regal.",
+    "reads": [
+      {"name": "aniversaris", "description": "Persones amb la data del seu aniversari o sant i idees de regal."}]},
+  "habits": {"name": "Hàbits", "description": "Seguiment d'hàbits: córrer, meditar, beure aigua; ratxes de dies seguits.",
+    "reads": [
+      {"name": "registres_habits", "description": "Cada vegada que he fet un hàbit: quin, quin dia i quant (km, minuts, gots)."}]},
+  "tallers": {"name": "Aprenem", "description": "Tallers del centre d'aprenentatge: propostes, interessos de la gent i qui s'hi apunta.",
+    "reads": [
+      {"name": "propostes_tallers", "description": "Tallers proposats: tema, qui el fa, quanta gent necessita i qui s'hi ha apuntat."}]},
+  "enquestes": {"name": "Enquestes", "description": "Enquestes i votacions del grup: preguntes, opcions i resultats.",
+    "reads": [
+      {"name": "enquestes", "description": "Enquestes del grup: pregunta, opcions, vots de cada persona i si està tancada."}]}
+}

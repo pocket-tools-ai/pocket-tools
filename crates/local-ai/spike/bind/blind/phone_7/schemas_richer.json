@@ -1,0 +1,131 @@
+{
+  "contactes": {
+    "title": "Contacte",
+    "description": "Una persona de l'agenda (una sola persona per registre). No hi ha empresa ni càrrec com a camps: la relació amb la persona i les etiquetes són text lliure. Pot ser client, proveïdor, família, amistat o veïnat.",
+    "type": "object",
+    "properties": {
+      "nom": { "type": "string", "description": "nom i cognom de la persona, tal com s'escriu normalment; és el nom que altres eines (projectes, factures, reunions) fan servir per referir-s'hi", "examples": ["Marta Pons", "Ramon Tarrazona", "Isabel Cerdà"] },
+      "mobil": { "type": "string", "description": "telèfon escrit amb espais en grups; tot i dir-se mòbil, de vegades és un fix, i pot ser una cadena buida si no es coneix", "examples": ["611 22 33 44", "96 300 12 45"] },
+      "aniversari": { "type": "string", "format": "date", "description": "data de naixement completa (any inclòs); és sempre en el passat" },
+      "adreca": { "type": "string", "description": "adreça postal en una sola línia de text lliure (carrer i número, de vegades pis, codi postal i població); pot ser un polígon o només un poble", "examples": ["Carrer de Xàtiva 10, 46002 València", "Plaça Major 2, Alzira"] },
+      "relacio": { "type": "string", "description": "text lliure que diu quin paper té aquesta persona per a qui té l'agenda (client o clienta, familiar, amistat, proveïdor, veïnat...); a vegades en combina dos amb una 'i'; no és una llista tancada", "examples": ["proveïdor", "cunyat", "clienta i amiga"] },
+      "etiquetes": { "type": "array", "items": { "type": "string" }, "description": "paraules clau lliures que classifiquen el contacte (sector, grup, barri); una persona en pot tenir diverses o només una", "examples": [["restauració", "client"], ["família"]] }
+    },
+    "required": ["nom", "mobil", "aniversari", "adreca", "relacio", "etiquetes"]
+  },
+  "projectes": {
+    "title": "Projecte de disseny",
+    "description": "Un projecte de disseny per a un client (un sol encàrrec per registre; un mateix client en pot tenir diversos). Hi ha projectes de tots els estats, des del pressupost enviat fins al tancat. No guarda les hores ni les factures del projecte.",
+    "type": "object",
+    "properties": {
+      "nom": { "type": "string", "description": "títol de l'encàrrec, normalment el tipus de peça seguit del client o del tema", "examples": ["Web Cellers Marí", "Cartell Mercat Central", "Etiquetes oli 2027"] },
+      "client": { "type": "string", "description": "empresa, entitat o falla que encarrega la feina, escrit com a nom comercial sense forma jurídica; la paraula 'particular' vol dir que l'encàrrec és d'una persona sense empresa. Pot ser el mateix client que apareix en altres eines", "examples": ["Cellers Marí", "Associació Veïns del Grau", "particular"] },
+      "contacte": { "type": "string", "description": "nom i cognom de la persona del client amb qui es parla del projecte; correspon a una persona de l'agenda de contactes" },
+      "estat": { "type": "string", "enum": ["pressupost enviat", "en curs", "esperant feedback", "entregat", "tancat"], "description": "fase del projecte: 'pressupost enviat' encara no acceptat; 'en curs' s'hi està treballant; 'esperant feedback' el client ha de respondre; 'entregat' la feina ja s'ha lliurat; 'tancat' acabat del tot" },
+      "data_entrega": { "type": "string", "format": "date", "description": "dia d'entrega pactat del projecte; és futura mentre no s'ha entregat i passada (o el dia real) si l'estat és entregat o tancat" },
+      "pressupost": { "type": "number", "description": "preu total acordat per a tot el projecte, en euros, sense IVA; és un import pressupostat, no vol dir que s'hagi facturat ni cobrat" },
+      "urgent": { "type": "boolean", "description": "true si el projecte està marcat com a urgent" }
+    },
+    "required": ["nom", "client", "contacte", "estat", "data_entrega", "pressupost", "urgent"]
+  },
+  "hores_treballades": {
+    "title": "Entrada d'hores",
+    "description": "Una anotació de les hores treballades un dia concret en una feina (no un total per projecte ni per dia: un mateix dia pot tenir diverses entrades). No guarda l'import total ni si ja s'ha facturat; només el preu per hora i si és facturable. Totes són feina ja feta.",
+    "type": "object",
+    "properties": {
+      "dia": { "type": "string", "format": "date", "description": "dia en què s'ha treballat; ja ha passat" },
+      "projecte": { "type": "string", "description": "nom curt i informal del projecte o del client, no el títol complet que figura a la llista de projectes; la paraula 'interna' marca feina de l'estudi que no és per a cap client", "examples": ["Web Cellers", "Cartell Mercat", "interna"] },
+      "hores": { "type": "number", "description": "hores treballades en aquesta entrada, amb decimals (0,25 és un quart d'hora); és la durada total d'aquesta entrada" },
+      "preu_hora": { "type": "number", "description": "tarifa en euros per hora, sense IVA; val 0 quan la feina no es cobra" },
+      "feina": { "type": "string", "description": "frase lliure que diu què s'ha fet, de vegades amb el nom d'una persona de la reunió o visita", "examples": ["Revisió de colors amb la clienta", "Maquetació del fulletó"] },
+      "facturable": { "type": "boolean", "description": "true si aquestes hores es poden cobrar al client; false per a feina interna o sense cost" }
+    },
+    "required": ["dia", "projecte", "hores", "preu_hora", "feina", "facturable"]
+  },
+  "factures_emeses": {
+    "title": "Factura emesa",
+    "description": "Una factura que l'estudi ha emès a un client (una sola factura per registre, amb una sola línia de descripció). Les cobrades i les pendents hi són totes; no guarda la data de cobrament. Els números no estan ordenats segons la data d'emissió.",
+    "type": "object",
+    "properties": {
+      "numero": { "type": "string", "description": "número de factura correlatiu amb l'any al davant, com a text", "examples": ["2027-031", "2027-044"] },
+      "client": { "type": "string", "description": "nom del client a qui es factura, sovint amb la forma jurídica (S.L., S.A.); o nom i cognom si és un particular. Pot ser el mateix client que en altres eines, però escrit de manera diferent", "examples": ["Cellers Marí S.L.", "Marta Pons"] },
+      "a_l_atencio": { "type": "string", "description": "persona de contacte del client a qui va dirigida la factura; s'escriu de maneres diferents: nom i cognom, inicial i cognom, només el nom de pila o amb un tractament", "examples": ["R. Tarrazona", "Isabel", "Sra. Cerdà"] },
+      "descripcio": { "type": "string", "description": "concepte facturat en text lliure; si és un pagament parcial hi pot posar el percentatge del total del projecte (avançament, liquidació, 50%)", "examples": ["Web, avançament 30%", "Cartell de la festa"] },
+      "base_imposable": { "type": "number", "description": "import de la factura en euros abans d'IVA" },
+      "total_amb_iva": { "type": "number", "description": "import total que ha de pagar el client en euros, amb IVA inclòs; no vol dir que ja s'hagi pagat" },
+      "emesa": { "type": "string", "format": "date", "description": "dia en què s'ha emès la factura; ja ha passat" },
+      "venciment": { "type": "string", "format": "date", "description": "últim dia per pagar; pot ser futur o passat" },
+      "estat": { "type": "string", "enum": ["pendent", "cobrada", "vençuda", "reclamada"], "description": "estat de cobrament: 'pendent' encara no cobrada i dins de termini; 'cobrada' ja pagada; 'vençuda' ha passat el venciment sense pagar; 'reclamada' vençuda i ja s'ha reclamat el pagament al client. Només 'cobrada' vol dir que els diners ja han arribat" }
+    },
+    "required": ["numero", "client", "a_l_atencio", "descripcio", "base_imposable", "total_amb_iva", "emesa", "venciment", "estat"]
+  },
+  "despeses_negoci": {
+    "title": "Despesa del negoci",
+    "description": "Una despesa de l'estudi ja pagada (una compra o un rebut per registre). Inclou tant quotes recurrents com compres puntuals. No guarda la factura ni el desglossament de l'IVA.",
+    "type": "object",
+    "properties": {
+      "comerc": { "type": "string", "description": "a qui s'ha pagat: empresa, botiga, administració o professional col·laborador (en aquest cas és el nom i cognom d'una persona, que pot ser també un contacte)", "examples": ["Llibreria Torres", "Adobe", "Rafa Montoro"] },
+      "concepte": { "type": "string", "description": "text lliure que diu què s'ha pagat, de vegades amb el mes, el client o el projecte al qual va destinada la despesa", "examples": ["Subscripció anual de tipografies", "Impressió de mostres per a un client"] },
+      "import": { "type": "number", "description": "import total pagat, en euros, ja amb l'IVA inclòs" },
+      "dia": { "type": "string", "format": "date", "description": "dia en què s'ha fet el pagament; ja ha passat" },
+      "tipus": { "type": "string", "description": "categoria lliure de la despesa (programari, equip, material, col·laboradors, impostos, hosting...); no és una llista tancada", "examples": ["material", "formació", "viatges"] },
+      "deduible": { "type": "boolean", "description": "true si la despesa es pot deduir fiscalment com a despesa del negoci" }
+    },
+    "required": ["comerc", "concepte", "import", "dia", "tipus", "deduible"]
+  },
+  "reunions": {
+    "title": "Reunió",
+    "description": "Una reunió amb una o diverses persones de fora (clients, proveïdors, gestor); un registre és una trobada, encara que hi vinguin diverses persones. Hi ha reunions passades i futures. No guarda notes ni acords.",
+    "type": "object",
+    "properties": {
+      "titol": { "type": "string", "description": "nom curt de la reunió que diu de què es parla", "examples": ["Revisió del web", "Presentació de la proposta"] },
+      "data": { "type": "string", "format": "date", "description": "dia en què té lloc la reunió; pot ser passat o futur" },
+      "hora": { "type": "string", "format": "time", "description": "hora d'inici en format hh:mm, hora local" },
+      "durada_min": { "type": "integer", "description": "durada prevista de la reunió en minuts" },
+      "lloc": { "type": "string", "description": "adreça o lloc de la trobada en text lliure (nom de l'empresa i població, o nom d'un espai); és una cadena buida quan és a distància", "examples": ["Cellers Marí, Utiel", "Cafeteria del mercat"] },
+      "amb": { "type": "array", "items": { "type": "string" }, "description": "persones convocades a la reunió, cadascuna amb nom i cognom; corresponen a persones de l'agenda de contactes, i no inclou qui té l'agenda" },
+      "format": { "type": "string", "enum": ["presencial", "videotrucada", "telèfon"], "description": "com es fa la reunió: 'presencial' en persona, 'videotrucada' en línia amb vídeo, 'telèfon' per trucada" }
+    },
+    "required": ["titol", "data", "hora", "durada_min", "lloc", "amb", "format"]
+  },
+  "despeses_comunes": {
+    "title": "Despesa comuna de casa",
+    "description": "Una despesa de la llar compartida per la parella, ja pagada per una de les dues persones (una compra o un rebut per registre). No guarda com es reparteix ni qui deu a qui; només qui ha pagat.",
+    "type": "object",
+    "properties": {
+      "que": { "type": "string", "description": "text lliure que diu què s'ha pagat: botiga o proveïdor del rebut, de vegades amb el producte o el nom de qui ha fet el servei entre parèntesis", "examples": ["Compra al Carrefour", "Reparació del rentaplats (Manel Gil)"] },
+      "preu": { "type": "number", "description": "import total pagat, en euros, amb IVA inclòs; és el total de la despesa i no la part que correspon a cadascú" },
+      "qui_ha_pagat": { "type": "string", "description": "nom de pila de la persona de la parella que ha avançat els diners" },
+      "quan": { "type": "string", "format": "date", "description": "dia en què s'ha pagat; ja ha passat (pot ser el rebut d'un mes que s'ha pagat el dia abans)" },
+      "categoria": { "type": "string", "description": "categoria lliure de la despesa (menjar, rebuts, oci, casa, mascota...); no és una llista tancada", "examples": ["transport", "roba"] }
+    },
+    "required": ["que", "preu", "qui_ha_pagat", "quan", "categoria"]
+  },
+  "tasques_casa": {
+    "title": "Tasca de casa",
+    "description": "Una tasca domèstica assignada a una de les dues persones de la llar (una tasca per registre). Inclou tant les fetes com les que falten; les repetitives són una sola tasca amb la data de la propera vegada o l'última.",
+    "type": "object",
+    "properties": {
+      "tasca": { "type": "string", "description": "frase lliure que diu què cal fer", "examples": ["Regar les plantes", "Revisar l'extintor"] },
+      "qui": { "type": "string", "description": "nom de pila de la persona de la parella responsable de fer la tasca" },
+      "estat": { "type": "string", "enum": ["pendent", "en marxa", "feta", "ajornada"], "description": "'pendent' encara no començada; 'en marxa' ja iniciada però sense acabar; 'feta' acabada; 'ajornada' ajornada per més endavant, sense data urgent" },
+      "per_a_quan": { "type": "string", "format": "date", "description": "dia límit o dia previst per fer la tasca; pot ser passat (si ja és feta) o futur" },
+      "es_repeteix": { "type": "boolean", "description": "true si és una tasca recurrent que cal tornar a fer periòdicament" }
+    },
+    "required": ["tasca", "qui", "estat", "per_a_quan", "es_repeteix"]
+  },
+  "plans_parella": {
+    "title": "Pla de la parella",
+    "description": "Un pla o una sortida prevista de la parella en un dia concret (un pla per registre, encara que hi vagi més gent). No guarda el cost ni el pagament.",
+    "type": "object",
+    "properties": {
+      "pla": { "type": "string", "description": "nom curt de l'activitat o sortida", "examples": ["Dinar de Nadal", "Passejada per l'Albufera"] },
+      "lloc": { "type": "string", "description": "lloc on té lloc el pla: un local, un barri, una població o la paraula 'casa'", "examples": ["Restaurant del port", "Sagunt"] },
+      "quan": { "type": "string", "format": "date", "description": "dia del pla; pot ser passat o futur" },
+      "hora": { "type": "string", "format": "time", "description": "hora d'inici en format hh:mm, hora local" },
+      "amb": { "type": "array", "items": { "type": "string" }, "description": "qui hi va, sense comptar la persona propietària de l'eina; pot incloure noms de pila, nom i cognom, o una paraula que designa un grup (com ara la família); la parella, quan hi és, hi surt pel seu nom de pila; pot ser un sol element" },
+      "reservat": { "type": "boolean", "description": "true si ja s'ha reservat (taula, entrades, allotjament); false si no cal o encara no s'ha fet" }
+    },
+    "required": ["pla", "lloc", "quan", "hora", "amb", "reservat"]
+  }
+}

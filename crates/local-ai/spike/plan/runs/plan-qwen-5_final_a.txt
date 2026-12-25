@@ -1,0 +1,45 @@
+  ✗ Quants anys fa que la Sílvia es dedica a això?
+      pla monedes {anys: (([.monedes[] | select((.nom | ascii_downcase | contains("sílvia"))) | .any] | add) // 0)}
+      → Answer(Object {"anys": Number(0)})
+      esperat {"anys":5} (calien ["monitors"])
+  ✗ Quantes peces hi ha ara a la cua de reparacions?
+      pla arranjaments {quantitat: (([.arranjaments[] | select(.arranjament | ascii_downcase | contains("reparacions")) | .preu] | add) // 0)}
+      → Answer(Object {"quantitat": Number(0)})
+      esperat {"quantitat":9} (calien ["arranjaments"])
+  ✗ Quants monitors em poden cobrir dissabte?
+      pla monitors {quantitat: (([.monitors[] | select(.disponible_dissabte) | .anys_experiencia] | add) // 0)}
+      → Answer(Object {"quantitat": Number(21)})
+      esperat {"quantitat":3} (calien ["monitors"])
+  ✗ Quantes vetllades hi ha aquest mes?
+      pla inventari {quantitat: (([.inventari[] | select(.objecte | ascii_downcase | contains("vetllades")) | .quantitat] | add) // 0)}
+      → Answer(Object {"quantitat": Number(0)})
+      esperat {"quantitat":6} (calien ["vetllades"])
+  ✗ Quantes monedes he afegit aquest mes a la col·lecció?
+      pla monedes {quantitat: (([.monedes[] | select(.data_adquisicio >= "2027-03-01" and .data_adquisicio <= "2027-03-31") | .valor_estimat] | add) // 0)}
+      → Answer(Object {"quantitat": Number(8)})
+      esperat {"quantitat":4} (calien ["monedes"])
+  ✗ Quins monitors saben anglès?
+      pla monitors {monitors: [.monitors[] | select(any(.idiomes[]; ascii_downcase == "anglès") | .nom]}  [sense resultat]
+      → NotEnoughData
+      esperat {"monitors":["Quim","Toni","Nora"]} (calien ["monitors"])
+  ✗ Quins plats de les vetllades són sense carn ni peix?
+      pla vetllades {plats: [.vetllades[] | select(.vegetaria | not) | .plat]}
+      → Answer(Object {"plats": Array [String("mongetes amb botifarra"), String("escudella"), String("arròs negre"), String("fricandó")]})
+      esperat {"plats":["canelons de carabassa","coca de recapte","crema catalana","bunyols"]} (calien ["vetllades"])
+  ✗ Quina subhasta s'acaba abans?
+      pla subhastes [.subhastes[] | select(.data_final < "2027-03-04")] | min_by(.data_final) | {moneda: .moneda}  [sense resultat]
+      → NotEnoughData
+      esperat {"moneda":"corona danesa"} (calien ["subhastes"])
+  ✗ Quin alumne té la classe més llunyana de tot el calendari?
+      pla classes .classes | max_by(.durada_minuts) | {alumne: .alumne}
+      → Answer(Object {"alumne": String("Xavi")})
+      esperat {"alumne":"Marc"} (calien ["classes"])
+  ✗ Quina peça costa més d'arreglar i quant val?
+      pla arranjaments [.arranjaments[] | select(.arranjament | ascii_downcase | contains("arreglar"))] | max_by(.preu) | {peca: .peca, preu: .preu}
+      → Answer(Object {"peca": String("jersei"), "preu": Number(10)})
+      esperat {"peca":"jaqueta","preu":35} (calien ["arranjaments"])
+  · no hi ha dades (seguretat 0.993), i és cert: Quin és el telèfon de la Marta?
+  · no hi ha dades (seguretat 0.982), i és cert: Quantes calories té la crema catalana?
+plan-qwen-5-Q8_0.gguf: encerts 30/40 (75.0%), tria les consultes 37/40, el router les ofereix 39/40, filtres sense resultat 2, errors 0; càrrega 482.2ms, mediana 35.63s (llegir 30.21s, dels quals abans de la pregunta 28.02s; escriure 4.62s), pitjor 51.57s, tokens 1570
+    consultes ofertes per pregunta: de 8 a 8, mitjana 8.0
+    memòria màxima 1279556 kB (anònima ara 276612 kB)

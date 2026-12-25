@@ -1,0 +1,240 @@
+{"id": "train-1928", "avui": "diumenge 20 de desembre de 2026", "spec": "Quants registres de «compra_pendent» tenen qui_ho_porta = «Xavi».", "camps": ["quantitat"]}
+{"id": "train-561", "avui": "dissabte 26 de desembre de 2026", "spec": "El registre de «partits» amb gols_favor més alt: vol rival i gols_favor.", "camps": ["rival", "gols_favor"]}
+{"id": "train-604", "avui": "dimarts 1 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Cineclub»: Pel·lícules projectades al cineclub del barri.) Quants registres de «sessions» tenen director = «Agustí Villaronga».", "camps": ["total"]}
+{"id": "train-1097", "avui": "dijous 3 de desembre de 2026", "spec": "La suma de quilometres dels registres de «torns» amb conductor = «Tònia Serra».", "camps": ["total_quilometres"]}
+{"id": "train-695", "avui": "divendres 1 de gener de 2027", "spec": "Pregunta per lloc del registre de «assajos» on veu és «Oriol», que NO hi és a les dades.", "camps": ["lloc"]}
+{"id": "train-226", "avui": "dimecres 30 de desembre de 2026", "spec": "La suma de dies dels registres de «prestecs» amb categoria = «manual».", "camps": ["total_dies"]}
+{"id": "test_seen-142", "avui": "dimarts 22 de desembre de 2026", "spec": "Quants registres de «parades» tenen responsable = «Quim Ribas».", "camps": ["nombre"]}
+{"id": "train-1837", "avui": "dissabte 2 de gener de 2027", "spec": "Del registre de «ruscs» on rusc és «R-02», vol saber: mel_kg, darrera_revisio, estat.", "camps": ["mel_kg", "darrera_revisio", "estat"]}
+{"id": "train-608", "avui": "dimecres 30 de desembre de 2026", "spec": "El registre de «saldos» amb saldo_euros més alt: vol persona i saldo_euros.", "camps": ["persona", "saldo_euros"]}
+{"id": "train-1134", "avui": "dimecres 25 de novembre de 2026", "spec": "La suma de mel_kg dels registres de «ruscs» amb ruscler = «Ramon Ferrer».", "camps": ["total_mel_kg"]}
+{"id": "train-1106", "avui": "dimarts 1 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Diari personal»: Diari personal privat: el que he fet cada dia, com m'he sentit i notes íntimes.) Quants registres de «entrades_diari» tenen anim = «content».", "camps": ["quantitat"]}
+{"id": "train-1373", "avui": "diumenge 6 de desembre de 2026", "spec": "Del registre de «assajos» on cancao és «Santa nit», vol saber: veu, lloc.", "camps": ["veu", "lloc"]}
+{"id": "test_seen-192", "avui": "dijous 7 de gener de 2027", "spec": "Quants registres de «produccio_setmanal» tenen instalacio = «Terrat A».", "camps": ["total"]}
+{"id": "train-217", "avui": "dimecres 2 de desembre de 2026", "spec": "Pregunta per ultima_trobada del registre de «parelles» on idioma és «Pol», que NO hi és a les dades.", "camps": ["ultima_trobada"]}
+{"id": "train-943", "avui": "diumenge 27 de desembre de 2026", "spec": "El registre de «receptes» amb minuts més alt: vol plat i minuts.", "camps": ["plat", "minuts"]}
+{"id": "train-952", "avui": "dilluns 14 de desembre de 2026", "spec": "Quants registres de «contingut_nevera» tenen donant = «Casal d'avis».", "camps": ["nombre"]}
+{"id": "train-1457", "avui": "diumenge 3 de gener de 2027", "spec": "Del registre de «assajos» on cancao és «El cant dels ocells», vol saber: data.", "camps": ["data"]}
+{"id": "train-360", "avui": "divendres 18 de desembre de 2026", "spec": "Quants registres de «aniversaris» tenen idea_regal = «una planta».", "camps": ["total"]}
+{"id": "test_unseen-117", "avui": "dissabte 5 de desembre de 2026", "spec": "La suma de valoracio dels registres de «sessions_practica» amb obra = «Gymnopédie núm. 1».", "camps": ["total_valoracio"]}
+{"id": "train-724", "avui": "divendres 11 de desembre de 2026", "spec": "La llista de parella dels registres de «parelles» amb dia = «dimecres».", "camps": ["parelles"]}
+{"id": "train-592", "avui": "dimarts 8 de desembre de 2026", "spec": "La suma de quilos dels registres de «aportacions» amb persona = «Jordi Tarrés».", "camps": ["total_quilos"]}
+{"id": "train-1639", "avui": "dimecres 6 de gener de 2027", "spec": "(La pregunta és sobre l'eina «Repartiment del grup de teatre»: Els papers de l'obra que prepara el grup de teatre amateur.) Quants registres de «papers» tenen actor = «Carles Pujol».", "camps": ["total"]}
+{"id": "train-470", "avui": "dimecres 2 de desembre de 2026", "spec": "El registre de «collites» amb quilos més baix: vol verdura i quilos.", "camps": ["verdura", "quilos"]}
+{"id": "test_seen-30", "avui": "diumenge 20 de desembre de 2026", "spec": "La llista de pelicula dels registres de «sessions» amb director = «Carla Simón».", "camps": ["pelicules"]}
+{"id": "train-1491", "avui": "diumenge 27 de desembre de 2026", "spec": "Del registre de «golejadors» on jugador és «Pau Marsal», vol saber: posicio, ultim_gol.", "camps": ["posicio", "ultim_gol"]}
+{"id": "train-1561", "avui": "dissabte 19 de desembre de 2026", "spec": "La llista de idioma dels registres de «parelles» amb dia = «dimarts».", "camps": ["idiomes"]}
+{"id": "train-1053", "avui": "dijous 3 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Assaigs de la colla castellera»: L'assistència als assaigs de la colla castellera.) La llista de nom dels registres de «baixes_assaig» amb motiu = «lesió».", "camps": ["noms"]}
+{"id": "test_unseen-52", "avui": "diumenge 13 de desembre de 2026", "spec": "Del registre de «objectes» on objecte és «Claus amb clauer de Barça», vol saber: trobat_per, retornat.", "camps": ["trobat_per", "retornat"]}
+{"id": "train-988", "avui": "dimecres 30 de desembre de 2026", "spec": "Del registre de «tasques_fetes» on tasca és «netejar el bany», vol saber: feta_per, data.", "camps": ["feta_per", "data"]}
+{"id": "train-507", "avui": "dilluns 7 de desembre de 2026", "spec": "Quants registres de «captures» tenen lloc = «Cala Montjoi».", "camps": ["quantitat"]}
+{"id": "train-1783", "avui": "dijous 24 de desembre de 2026", "spec": "El registre de «sessions» amb espectadors més alt: vol pelicula i espectadors.", "camps": ["pelicula", "espectadors"]}
+{"id": "train-1708", "avui": "dilluns 21 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Medicació»: Pauta de medicaments de l'avi i l'àvia.) Del registre de «pauta» on hora és «21:00», vol saber: preses_dia, persona.", "camps": ["preses_dia", "persona"]}
+{"id": "train-1498", "avui": "dimecres 30 de desembre de 2026", "spec": "Primer, a «acords», el registre on acord és «Quota extra de neteja» té data = 2027-01-14. Després, a «torns», el registre del mateix dia (data): vol conductor d'aquell registre i el dia.", "camps": ["conductor", "data"]}
+{"id": "train-1346", "avui": "divendres 1 de gener de 2027", "spec": "Quants registres de «partides» tenen guanyador = «Marc».", "camps": ["nombre"]}
+{"id": "train-1162", "avui": "divendres 1 de gener de 2027", "spec": "La llista de medicament dels registres de «pauta» amb persona = «Avi Josep».", "camps": ["medicaments"]}
+{"id": "train-1721", "avui": "dimarts 29 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Torns de voluntariat»: Torns de voluntaris al banc d'aliments del poble.) Quants registres de «torns» tenen lloc = «magatzem».", "camps": ["total"]}
+{"id": "train-1149", "avui": "dimecres 16 de desembre de 2026", "spec": "Del registre de «fotos_presentades» on titol és «Mirada d'àvia», vol saber: categoria.", "camps": ["categoria"]}
+{"id": "train-193", "avui": "dimarts 5 de gener de 2027", "spec": "Quants registres de «equipatge» tenen qui = «Albert».", "camps": ["nombre"]}
+{"id": "train-1583", "avui": "dimarts 1 de desembre de 2026", "spec": "Pregunta per soci del registre de «rutines» on rutina és «Pau», que NO hi és a les dades.", "camps": ["soci"]}
+{"id": "train-702", "avui": "dissabte 28 de novembre de 2026", "spec": "Quants registres de «partides» tenen guanyador = «Judit».", "camps": ["nombre"]}
+{"id": "train-883", "avui": "divendres 25 de desembre de 2026", "spec": "La llista de planta dels registres de «plantes» amb sala = «cuina».", "camps": ["plantes"]}
+{"id": "train-807", "avui": "dijous 10 de desembre de 2026", "spec": "Del registre de «temes» on compositor és «Henry Mancini», vol saber: ultim_assaig, tema.", "camps": ["ultim_assaig", "tema"]}
+{"id": "train-1939", "avui": "dimarts 22 de desembre de 2026", "spec": "El registre de «incidencies» amb euros més alt: vol incidencia i euros.", "camps": ["incidencia", "euros"]}
+{"id": "test_unseen-146", "avui": "dimecres 9 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Cooperativa de consum»: Comandes de productes de la cooperativa de consum.) Del registre de «comandes» on categoria és «fruita», vol saber: quantitat, producte.", "camps": ["quantitat", "producte"]}
+{"id": "train-1365", "avui": "dimecres 6 de gener de 2027", "spec": "El proper registre de «llibres» a partir d'avui segons sessio (el més proper que no és passat): vol autor i sessio.", "camps": ["autor", "sessio"]}
+{"id": "train-1176", "avui": "dilluns 21 de desembre de 2026", "spec": "El registre de «ampolles» amb ampolles més baix: vol vi i ampolles.", "camps": ["vi", "ampolles"]}
+{"id": "train-1926", "avui": "divendres 1 de gener de 2027", "spec": "Del registre de «incidencies» on incidencia és «Porta del garatge encallada», vol saber: estat, lloc.", "camps": ["estat", "lloc"]}
+{"id": "train-812", "avui": "divendres 11 de desembre de 2026", "spec": "Primer, a «quotes_pendents», el registre on soci és «Laia Serra» té data_limit = 2026-12-05. Després, a «parelles», el registre del mateix dia (ultima_trobada): vol idioma d'aquell registre i el dia.", "camps": ["idioma", "data"]}
+{"id": "train-819", "avui": "dimecres 25 de novembre de 2026", "spec": "Primer, a «reparacions», el registre on arranjament és «frens» té data = 2026-12-01. Després, a «quotes_pendents», el registre del mateix dia (data_limit): vol soci d'aquell registre i el dia.", "camps": ["soci", "data"]}
+{"id": "train-1542", "avui": "divendres 1 de gener de 2027", "spec": "Quants registres de «enquestes» tenen guanyadora = «Pirineu».", "camps": ["nombre"]}
+{"id": "train-18", "avui": "dilluns 28 de desembre de 2026", "spec": "Quants registres de «contingut_nevera» tenen categoria = «fruita».", "camps": ["nombre"]}
+{"id": "train-849", "avui": "dijous 3 de desembre de 2026", "spec": "Del registre de «collites» on verdura és «Porros», vol saber: quilos.", "camps": ["quilos"]}
+{"id": "train-1853", "avui": "dissabte 19 de desembre de 2026", "spec": "Quants registres de «pauta» tenen persona = «Avi Josep».", "camps": ["quantitat"]}
+{"id": "test_seen-75", "avui": "dimecres 30 de desembre de 2026", "spec": "El proper registre de «assajos» a partir d'avui segons data (el més proper que no és passat): vol cancao i data.", "camps": ["cancao", "data"]}
+{"id": "train-531", "avui": "dissabte 26 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Classes de ioga»: Les classes de ioga del centre cívic i les places que hi queden.) La suma de places_lliures dels registres de «classes» amb professor = «Marcel Pastor».", "camps": ["total_places_lliures"]}
+{"id": "train-598", "avui": "dissabte 26 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Club de lectura»: Llibres llegits i comentats al club de lectura de la biblioteca.) La suma de pagines dels registres de «llibres» amb genere = «novel·la».", "camps": ["total_pagines"]}
+{"id": "train-1777", "avui": "dissabte 28 de novembre de 2026", "spec": "(La pregunta és sobre l'eina «Cua d'arranjaments de costura»: Les peces que es porten al taller de costura del casal per arreglar.) La suma de preu_eur dels registres de «peces_en_cua» amb propietari = «Teresa Boix».", "camps": ["total_preu_eur"]}
+{"id": "train-462", "avui": "dilluns 21 de desembre de 2026", "spec": "Del registre de «acords» on tema és «obres», vol saber: acord, estat.", "camps": ["acord", "estat"]}
+{"id": "train-841", "avui": "dimecres 30 de desembre de 2026", "spec": "Del registre de «pauta» on medicament és «Levotiroxina», vol saber: persona.", "camps": ["persona"]}
+{"id": "train-1852", "avui": "dimecres 25 de novembre de 2026", "spec": "Primer, a «aportacions», el registre on residu és «restes de verdura» té data = 2026-11-24. Després, a «acords», el registre del mateix dia (data): vol tema d'aquell registre i el dia.", "camps": ["tema", "data"]}
+{"id": "train-1565", "avui": "divendres 18 de desembre de 2026", "spec": "La llista de titol dels registres de «fotos_presentades» amb categoria = «urbana».", "camps": ["titols"]}
+{"id": "train-94", "avui": "dilluns 7 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Incidències de l'edifici»: Avaries i queixes reportades a la comunitat de veïns.) La suma de euros dels registres de «incidencies» amb avisat_per = «Eloi Pons».", "camps": ["total_euros"]}
+{"id": "train-1509", "avui": "divendres 25 de desembre de 2026", "spec": "Del registre de «papers» on personatge és «Lola», vol saber: frases, actor.", "camps": ["frases", "actor"]}
+{"id": "train-307", "avui": "dijous 31 de desembre de 2026", "spec": "Del registre de «revisions» on intervencio és «ITV», vol saber: data, tipus.", "camps": ["data", "tipus"]}
+{"id": "train-1224", "avui": "diumenge 20 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Assajos del cor»: Calendari d'assajos i cançons del cor parroquial.) La llista de cancao dels registres de «assajos» amb veu = «tothom».", "camps": ["cancaos"]}
+{"id": "train-632", "avui": "divendres 1 de gener de 2027", "spec": "Del registre de «esdeveniments» on titol és «Assaig de teatre», vol saber: dia, hora.", "camps": ["dia", "hora"]}
+{"id": "train-1308", "avui": "dijous 26 de novembre de 2026", "spec": "Quants registres de «parades» tenen producte = «bicicletes».", "camps": ["quantitat"]}
+{"id": "train-474", "avui": "dissabte 28 de novembre de 2026", "spec": "Del registre de «prestecs» on eina és «Lijadora», vol saber: dies, qui.", "camps": ["dies", "qui"]}
+{"id": "test_unseen-13", "avui": "dissabte 5 de desembre de 2026", "spec": "Quants registres de «compres» tenen proveidor = «Llenyes Casanovas».", "camps": ["quantitat"]}
+{"id": "train-1731", "avui": "dimecres 2 de desembre de 2026", "spec": "Del registre de «pauta» on hora és «09:00», vol saber: persona.", "camps": ["persona"]}
+{"id": "test_seen-111", "avui": "divendres 25 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Compostatge del barri»: Les aportacions de residus orgànics al compostador comunitari.) Del registre de «aportacions» on residu és «restes de verdura», vol saber: compostador, data.", "camps": ["compostador", "data"]}
+{"id": "train-894", "avui": "dijous 24 de desembre de 2026", "spec": "Del registre de «esdeveniments» on hora és «17:30», vol saber: lloc.", "camps": ["lloc"]}
+{"id": "train-551", "avui": "dimarts 8 de desembre de 2026", "spec": "La suma de diposit_eur dels registres de «eines_disponibles» amb propietari = «Enric Palau».", "camps": ["total_diposit_eur"]}
+{"id": "train-335", "avui": "dissabte 9 de gener de 2027", "spec": "El registre de «pauta» amb preses_dia més alt: vol medicament i preses_dia.", "camps": ["medicament", "preses_dia"]}
+{"id": "train-1409", "avui": "dilluns 7 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Aprenem»: Tallers del centre d'aprenentatge: propostes, interessos de la gent i qui s'hi apunta.) Quants registres de «propostes_tallers» tenen proposat_per = «Berta».", "camps": ["total"]}
+{"id": "train-1949", "avui": "divendres 18 de desembre de 2026", "spec": "Pregunta per data del registre de «sortides_proposades» on ruta és «Pol», que NO hi és a les dades.", "camps": ["data"]}
+{"id": "train-1897", "avui": "dissabte 9 de gener de 2027", "spec": "Del registre de «comandes» on producte és «Panellets», vol saber: client, preu_total_eur.", "camps": ["client", "preu_total_eur"]}
+{"id": "train-1437", "avui": "dimecres 25 de novembre de 2026", "spec": "(La pregunta és sobre l'eina «Despeses del pis»: Despeses compartides del pis: qui ha pagat què, quant i quant es deu cadascú.) La llista de concepte dels registres de «pagaments» amb pagat_per = «Clara».", "camps": ["conceptes"]}
+{"id": "train-959", "avui": "diumenge 27 de desembre de 2026", "spec": "Quants registres de «partides» tenen joc = «Catan».", "camps": ["quantitat"]}
+{"id": "train-263", "avui": "diumenge 29 de novembre de 2026", "spec": "El proper registre de «parades» a partir d'avui segons data (el més proper que no és passat): vol responsable i data.", "camps": ["responsable", "data"]}
+{"id": "test_seen-25", "avui": "dissabte 12 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Hàbits»: Seguiment d'hàbits: córrer, meditar, beure aigua; ratxes de dies seguits.) Quants registres de «registres_habits» tenen habit = «córrer».", "camps": ["quantitat"]}
+{"id": "test_unseen-83", "avui": "dimecres 6 de gener de 2027", "spec": "Del registre de «comandes» on categoria és «ous», vol saber: quantitat.", "camps": ["quantitat"]}
+{"id": "train-261", "avui": "dimecres 23 de desembre de 2026", "spec": "La suma de diposit_eur dels registres de «eines_disponibles» amb categoria = «manual».", "camps": ["total_diposit_eur"]}
+{"id": "test_seen-98", "avui": "dissabte 19 de desembre de 2026", "spec": "El registre de «collites» amb quilos més alt: vol verdura i quilos.", "camps": ["verdura", "quilos"]}
+{"id": "train-1961", "avui": "divendres 1 de gener de 2027", "spec": "Quants registres de «deures» tenen assignatura = «matemàtiques».", "camps": ["quantitat"]}
+{"id": "train-1065", "avui": "dijous 26 de novembre de 2026", "spec": "La suma de preu_eur dels registres de «tallers_cuina» amb cuiner = «Giorgio Bellini».", "camps": ["total_preu_eur"]}
+{"id": "test_seen-106", "avui": "dimarts 8 de desembre de 2026", "spec": "El registre de «contingut_nevera» amb unitats més alt: vol producte i unitats.", "camps": ["producte", "unitats"]}
+{"id": "test_seen-0", "avui": "dissabte 28 de novembre de 2026", "spec": "Del registre de «ruscs» on rusc és «R-05», vol saber: estat, darrera_revisio.", "camps": ["estat", "darrera_revisio"]}
+{"id": "train-27", "avui": "dimarts 29 de desembre de 2026", "spec": "Pregunta per frases del registre de «papers» on personatge és «Roger», que NO hi és a les dades.", "camps": ["frases"]}
+{"id": "train-809", "avui": "dissabte 2 de gener de 2027", "spec": "El registre de «receptes» amb minuts més baix: vol plat i minuts.", "camps": ["plat", "minuts"]}
+{"id": "train-420", "avui": "diumenge 3 de gener de 2027", "spec": "Del registre de «sessions» on pelicula és «Tros de vida», vol saber: genere, director.", "camps": ["genere", "director"]}
+{"id": "train-418", "avui": "dilluns 28 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Biblioteca d'eines»: Eines de bricolatge que el veïnat es deixa en préstec.) Del registre de «prestecs» on eina és «Trepant Bosch», vol saber: categoria, sortida.", "camps": ["categoria", "sortida"]}
+{"id": "train-1057", "avui": "divendres 1 de gener de 2027", "spec": "El registre de «peces_en_cua» amb preu_eur més baix: vol peca i preu_eur.", "camps": ["peca", "preu_eur"]}
+{"id": "train-1868", "avui": "dimarts 5 de gener de 2027", "spec": "Quants registres de «pauta» tenen persona = «Àvia Roser».", "camps": ["total"]}
+{"id": "test_seen-97", "avui": "dimarts 1 de desembre de 2026", "spec": "El registre de «pauta» amb dosi_mg més alt: vol hora i dosi_mg.", "camps": ["hora", "dosi_mg"]}
+{"id": "test_seen-146", "avui": "dijous 17 de desembre de 2026", "spec": "Pregunta per fet del registre de «deures» on deure és «Pau», que NO hi és a les dades.", "camps": ["fet"]}
+{"id": "test_seen-179", "avui": "dissabte 26 de desembre de 2026", "spec": "Del registre de «incidencies» on lloc és «escala», vol saber: data, estat.", "camps": ["data", "estat"]}
+{"id": "train-444", "avui": "dissabte 9 de gener de 2027", "spec": "La llista de peca dels registres de «peces_en_cua» amb arranjament = «fer l'orla».", "camps": ["peces"]}
+{"id": "train-173", "avui": "dilluns 21 de desembre de 2026", "spec": "L'últim registre de «llibres» fins avui segons sessio (el més recent que no és futur): vol llibre i sessio.", "camps": ["llibre", "sessio"]}
+{"id": "test_seen-10", "avui": "divendres 25 de desembre de 2026", "spec": "Del registre de «deures» on deure és «Fitxa de fraccions», vol saber: fet.", "camps": ["fet"]}
+{"id": "train-1529", "avui": "dijous 24 de desembre de 2026", "spec": "Pregunta per fraccionada del registre de «quotes_pendents» on soci és «la Fina», que NO hi és a les dades.", "camps": ["fraccionada"]}
+{"id": "train-923", "avui": "dilluns 4 de gener de 2027", "spec": "L'últim registre de «papers» fins avui segons assaig (el més recent que no és futur): vol personatge i assaig.", "camps": ["personatge", "assaig"]}
+{"id": "test_seen-147", "avui": "dijous 31 de desembre de 2026", "spec": "Pregunta per propietari del registre de «eines_disponibles» on eina és «Marc», que NO hi és a les dades.", "camps": ["propietari"]}
+{"id": "test_unseen-18", "avui": "diumenge 13 de desembre de 2026", "spec": "Del registre de «compres» on llenya és «Alzina», vol saber: quilos, proveidor.", "camps": ["quilos", "proveidor"]}
+{"id": "train-1078", "avui": "dimecres 2 de desembre de 2026", "spec": "Del registre de «parelles» on idioma és «rus-català», vol saber: parella, hores.", "camps": ["parella", "hores"]}
+{"id": "train-1066", "avui": "dissabte 5 de desembre de 2026", "spec": "Primer, a «sortides_proposades», el registre on ruta és «Camí de Ronda de Tossa» té data = 2026-12-19. Després, a «revisions», el registre del mateix dia (data): vol intervencio d'aquell registre i el dia.", "camps": ["intervencio", "data"]}
+{"id": "train-991", "avui": "dimarts 15 de desembre de 2026", "spec": "El registre de «ampolles» amb ampolles més baix: vol vi i ampolles.", "camps": ["vi", "ampolles"]}
+{"id": "train-86", "avui": "dissabte 5 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Intercanvi d'idiomes»: Les parelles de conversa que s'han format al cafè de llengües.) Del registre de «parelles» on parella és «Pere i Sophie», vol saber: idioma, dia.", "camps": ["idioma", "dia"]}
+{"id": "train-764", "avui": "divendres 27 de novembre de 2026", "spec": "Pregunta per qui_ho_porta del registre de «compra_pendent» on producte és «Xavi», que NO hi és a les dades.", "camps": ["qui_ho_porta"]}
+{"id": "test_seen-123", "avui": "dissabte 2 de gener de 2027", "spec": "La llista de vei dels registres de «torns_neteja» amb zona = «ascensor».", "camps": ["veis"]}
+{"id": "train-900", "avui": "dijous 31 de desembre de 2026", "spec": "El registre de «sortides_proposades» amb km més alt: vol ruta i km.", "camps": ["ruta", "km"]}
+{"id": "train-483", "avui": "dijous 17 de desembre de 2026", "spec": "Del registre de «golejadors» on jugador és «Biel Prat», vol saber: ultim_gol, posicio, gols.", "camps": ["ultim_gol", "posicio", "gols"]}
+{"id": "train-1932", "avui": "dimecres 25 de novembre de 2026", "spec": "L'últim registre de «golejadors» fins avui segons ultim_gol (el més recent que no és futur): vol jugador i ultim_gol.", "camps": ["jugador", "ultim_gol"]}
+{"id": "train-1241", "avui": "dissabte 26 de desembre de 2026", "spec": "Pregunta per gols_favor del registre de «partits» on rival és «Arnau», que NO hi és a les dades.", "camps": ["gols_favor"]}
+{"id": "train-1061", "avui": "dimecres 6 de gener de 2027", "spec": "L'últim registre de «sortides_proposades» fins avui segons data (el més recent que no és futur): vol ruta i data.", "camps": ["ruta", "data"]}
+{"id": "test_seen-53", "avui": "dimarts 29 de desembre de 2026", "spec": "Del registre de «material_prestat» on article és «Llanternes frontals», vol saber: persona, unitats, devolucio.", "camps": ["persona", "unitats", "devolucio"]}
+{"id": "train-1011", "avui": "divendres 11 de desembre de 2026", "spec": "Quants registres de «fotos_presentades» tenen autor = «Elisabet Cruz».", "camps": ["nombre"]}
+{"id": "train-1591", "avui": "dijous 24 de desembre de 2026", "spec": "La suma de pes dels registres de «equipatge» amb categoria = «salut».", "camps": ["total_pes"]}
+{"id": "test_unseen-108", "avui": "dissabte 26 de desembre de 2026", "spec": "La llista de obra dels registres de «sessions_practica» amb alumne = «Mariona».", "camps": ["obres"]}
+{"id": "train-30", "avui": "dimecres 25 de novembre de 2026", "spec": "Primer, a «fotos_presentades», el registre on titol és «Tramvia vell» té presentada = 2026-12-03. Després, a «material_prestat», el registre del mateix dia (devolucio): vol article d'aquell registre i el dia.", "camps": ["article", "data"]}
+{"id": "test_unseen-29", "avui": "diumenge 3 de gener de 2027", "spec": "Quants registres de «sessions» tenen monitor = «Cristina».", "camps": ["total"]}
+{"id": "train-1787", "avui": "dimecres 9 de desembre de 2026", "spec": "La llista de titol dels registres de «fotos_presentades» amb autor = «Elisabet Cruz».", "camps": ["titols"]}
+{"id": "train-1505", "avui": "dimarts 8 de desembre de 2026", "spec": "Del registre de «baixes_assaig» on nom és «Biel Torres», vol saber: setmanes, motiu.", "camps": ["setmanes", "motiu"]}
+{"id": "test_seen-180", "avui": "dimarts 15 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Reg de plantes»: Plantes de casa amb la freqüència de reg i qui les cuida.) Quants registres de «plantes» tenen qui = «Jordi».", "camps": ["quantitat"]}
+{"id": "train-1247", "avui": "dilluns 21 de desembre de 2026", "spec": "Pregunta per hores del registre de «parelles» on parella és «Pol», que NO hi és a les dades.", "camps": ["hores"]}
+{"id": "train-1846", "avui": "dijous 3 de desembre de 2026", "spec": "Quants registres de «produccio_setmanal» tenen temps = «sol».", "camps": ["quantitat"]}
+{"id": "train-782", "avui": "diumenge 20 de desembre de 2026", "spec": "Primer, a «prestecs», el registre on eina és «Lijadora» té sortida = 2026-12-18. Després, a «moviments_paga», el registre del mateix dia (data): vol nen d'aquell registre i el dia.", "camps": ["nen", "data"]}
+{"id": "train-701", "avui": "dilluns 28 de desembre de 2026", "spec": "Del registre de «sortides_proposades» on ruta és «Cingles de Bertí», vol saber: dificultat.", "camps": ["dificultat"]}
+{"id": "train-954", "avui": "dimecres 23 de desembre de 2026", "spec": "Del registre de «parades» on parada és «Bicis restaurades», vol saber: data, responsable.", "camps": ["data", "responsable"]}
+{"id": "train-1840", "avui": "dimarts 22 de desembre de 2026", "spec": "Quants registres de «ruscs» tenen ubicacio = «Camp de Can Pla».", "camps": ["total"]}
+{"id": "train-1677", "avui": "dilluns 21 de desembre de 2026", "spec": "Quants registres de «enquestes» tenen guanyadora = «Costa Brava».", "camps": ["quantitat"]}
+{"id": "train-396", "avui": "divendres 11 de desembre de 2026", "spec": "Pregunta per ultim_reg del registre de «plantes» on planta és «Can Ribes», que NO hi és a les dades.", "camps": ["ultim_reg"]}
+{"id": "train-652", "avui": "dijous 26 de novembre de 2026", "spec": "Quants registres de «classes» tenen classe = «Ioga dinàmic».", "camps": ["nombre"]}
+{"id": "train-1217", "avui": "dissabte 5 de desembre de 2026", "spec": "Quants registres de «ampolles» tenen denominacio = «Penedès».", "camps": ["nombre"]}
+{"id": "train-1658", "avui": "dissabte 19 de desembre de 2026", "spec": "La suma de minuts dels registres de «temes» amb estil = «nadalenc».", "camps": ["total_minuts"]}
+{"id": "train-619", "avui": "dimarts 15 de desembre de 2026", "spec": "El registre de «parades» amb preu_lloc_eur més alt: vol parada i preu_lloc_eur.", "camps": ["parada", "preu_lloc_eur"]}
+{"id": "train-1310", "avui": "diumenge 6 de desembre de 2026", "spec": "Pregunta per data del registre de «reparacions» on arranjament és «el taller de dibuix», que NO hi és a les dades.", "camps": ["data"]}
+{"id": "train-157", "avui": "divendres 18 de desembre de 2026", "spec": "Quants registres de «registres_habits» tenen habit = «meditar».", "camps": ["quantitat"]}
+{"id": "train-1890", "avui": "diumenge 27 de desembre de 2026", "spec": "Quants registres de «plantes» tenen sala = «cuina».", "camps": ["nombre"]}
+{"id": "train-1337", "avui": "dimecres 9 de desembre de 2026", "spec": "Del registre de «compra_pendent» on producte és «tomàquets», vol saber: quantitat.", "camps": ["quantitat"]}
+{"id": "train-489", "avui": "dijous 24 de desembre de 2026", "spec": "La suma de setmanes dels registres de «baixes_assaig» amb motiu = «viatge».", "camps": ["total_setmanes"]}
+{"id": "train-719", "avui": "dissabte 28 de novembre de 2026", "spec": "Primer, a «tasques_obertes», el registre on tasca és «fregar els plats» té per_a = 2026-12-01. Després, a «sessions», el registre del mateix dia (data): vol genere d'aquell registre i el dia.", "camps": ["genere", "data"]}
+{"id": "train-846", "avui": "dissabte 2 de gener de 2027", "spec": "La llista de rusc dels registres de «ruscs» amb ruscler = «Toni Marí».", "camps": ["ruscs"]}
+{"id": "train-1669", "avui": "diumenge 6 de desembre de 2026", "spec": "El proper registre de «partits» a partir d'avui segons data (el més proper que no és passat): vol rival i data.", "camps": ["rival", "data"]}
+{"id": "train-1579", "avui": "dilluns 7 de desembre de 2026", "spec": "El registre de «parelles» amb hores més alt: vol parella i hores.", "camps": ["parella", "hores"]}
+{"id": "train-784", "avui": "dissabte 5 de desembre de 2026", "spec": "L'últim registre de «rutines» fins avui segons inici (el més recent que no és futur): vol rutina i inici.", "camps": ["rutina", "inici"]}
+{"id": "train-1943", "avui": "dijous 24 de desembre de 2026", "spec": "Quants registres de «entrades_diari» tenen text = «Visita a l'àvia».", "camps": ["total"]}
+{"id": "train-1276", "avui": "divendres 27 de novembre de 2026", "spec": "Pregunta per frases del registre de «papers» on personatge és «Oriol», que NO hi és a les dades.", "camps": ["frases"]}
+{"id": "train-1710", "avui": "dissabte 9 de gener de 2027", "spec": "La llista de idioma dels registres de «parelles» amb dia = «dimarts».", "camps": ["idiomes"]}
+{"id": "train-820", "avui": "dijous 26 de novembre de 2026", "spec": "La llista de idioma dels registres de «parelles» amb dia = «dilluns».", "camps": ["idiomes"]}
+{"id": "train-1056", "avui": "dissabte 26 de desembre de 2026", "spec": "Del registre de «sortides_proposades» on ruta és «Sant Llorenç del Munt», vol saber: km, guia, data.", "camps": ["km", "guia", "data"]}
+{"id": "train-1443", "avui": "dissabte 26 de desembre de 2026", "spec": "La suma de pagines dels registres de «llibres» amb genere = «teatre».", "camps": ["total_pagines"]}
+{"id": "train-259", "avui": "divendres 4 de desembre de 2026", "spec": "Quants registres de «lectures» tenen comptador = «gas».", "camps": ["total"]}
+{"id": "train-904", "avui": "dimarts 8 de desembre de 2026", "spec": "Del registre de «partits» on rival és «UD Roda», vol saber: data, gols_contra.", "camps": ["data", "gols_contra"]}
+{"id": "train-1892", "avui": "dissabte 5 de desembre de 2026", "spec": "El registre de «ruscs» amb mel_kg més alt: vol rusc i mel_kg.", "camps": ["rusc", "mel_kg"]}
+{"id": "train-195", "avui": "dilluns 21 de desembre de 2026", "spec": "Primer, a «ruscs», el registre on rusc és «R-06» té darrera_revisio = 2026-12-14. Després, a «torns», el registre del mateix dia (data): vol lloc d'aquell registre i el dia.", "camps": ["lloc", "data"]}
+{"id": "train-742", "avui": "dimarts 29 de desembre de 2026", "spec": "La suma de euros dels registres de «incidencies» amb avisat_per = «Sra. Dolors».", "camps": ["total_euros"]}
+{"id": "train-1736", "avui": "dimecres 30 de desembre de 2026", "spec": "Pregunta per lliurament del registre de «deures» on deure és «Júlia», que NO hi és a les dades.", "camps": ["lliurament"]}
+{"id": "train-69", "avui": "dijous 31 de desembre de 2026", "spec": "La suma de euros dels registres de «reparacions» amb propietari = «Dani Puig».", "camps": ["total_euros"]}
+{"id": "train-657", "avui": "diumenge 13 de desembre de 2026", "spec": "Del registre de «tasques_obertes» on tasca és «treure les escombraries», vol saber: a_qui_li_toca, per_a.", "camps": ["a_qui_li_toca", "per_a"]}
+{"id": "test_unseen-139", "avui": "dijous 7 de gener de 2027", "spec": "Quants registres de «compres» tenen llenya = «Roure».", "camps": ["total"]}
+{"id": "train-1339", "avui": "dijous 26 de novembre de 2026", "spec": "Del registre de «torns_neteja» on pis és «1r 2a», vol saber: fet, zona.", "camps": ["fet", "zona"]}
+{"id": "test_unseen-38", "avui": "dilluns 7 de desembre de 2026", "spec": "Pregunta per euros del registre de «compres» on llenya és «Oriol», que NO hi és a les dades.", "camps": ["euros"]}
+{"id": "train-125", "avui": "dissabte 12 de desembre de 2026", "spec": "La suma de dies_entre_regs dels registres de «plantes» amb qui = «Marta».", "camps": ["total_dies_entre_regs"]}
+{"id": "train-1717", "avui": "dijous 7 de gener de 2027", "spec": "Quants registres de «recollides_diaries» tenen recollidor = «Cinta Verdú».", "camps": ["nombre"]}
+{"id": "train-179", "avui": "diumenge 29 de novembre de 2026", "spec": "(La pregunta és sobre l'eina «Club de lectura»: Llibres llegits i comentats al club de lectura de la biblioteca.) Quants registres de «llibres» tenen genere = «novel·la».", "camps": ["quantitat"]}
+{"id": "train-1548", "avui": "dimecres 6 de gener de 2027", "spec": "Del registre de «torns_neteja» on pis és «2n 2a», vol saber: fet, vei.", "camps": ["fet", "vei"]}
+{"id": "test_seen-15", "avui": "dimarts 1 de desembre de 2026", "spec": "L'últim registre de «incidencies» fins avui segons data (el més recent que no és futur): vol lloc i data.", "camps": ["lloc", "data"]}
+{"id": "test_unseen-35", "avui": "dissabte 12 de desembre de 2026", "spec": "Pregunta per categoria del registre de «comandes» on producte és «Jordi», que NO hi és a les dades.", "camps": ["categoria"]}
+{"id": "train-824", "avui": "dilluns 28 de desembre de 2026", "spec": "L'últim registre de «assajos» fins avui segons data (el més recent que no és futur): vol cancao i data.", "camps": ["cancao", "data"]}
+{"id": "train-913", "avui": "dimecres 9 de desembre de 2026", "spec": "El registre de «plantes» amb dies_entre_regs més alt: vol planta i dies_entre_regs.", "camps": ["planta", "dies_entre_regs"]}
+{"id": "train-498", "avui": "dimecres 9 de desembre de 2026", "spec": "La llista de deure dels registres de «deures» amb assignatura = «plàstica».", "camps": ["deures"]}
+{"id": "train-192", "avui": "dimarts 1 de desembre de 2026", "spec": "El proper registre de «acords» a partir d'avui segons data (el més proper que no és passat): vol acord i data.", "camps": ["acord", "data"]}
+{"id": "train-840", "avui": "divendres 11 de desembre de 2026", "spec": "La llista de planta dels registres de «plantes» amb sala = «menjador».", "camps": ["plantes"]}
+{"id": "train-1246", "avui": "dijous 10 de desembre de 2026", "spec": "La llista de pelicula dels registres de «sessions» amb director = «Agustí Villaronga».", "camps": ["pelicules"]}
+{"id": "train-1470", "avui": "divendres 27 de novembre de 2026", "spec": "Del registre de «aniversaris» on persona és «Laia», vol saber: data, idea_regal.", "camps": ["data", "idea_regal"]}
+{"id": "train-1447", "avui": "dimarts 29 de desembre de 2026", "spec": "Primer, a «partits», el registre on rival és «UE Calldetenes» té data = 2026-11-29. Després, a «comandes», el registre del mateix dia (recollida): vol client d'aquell registre i el dia.", "camps": ["client", "data"]}
+{"id": "train-68", "avui": "divendres 27 de novembre de 2026", "spec": "Quants registres de «collites» tenen parcella = «B1».", "camps": ["total"]}
+{"id": "train-241", "avui": "dijous 24 de desembre de 2026", "spec": "El registre de «incidencies» amb euros més baix: vol incidencia i euros.", "camps": ["incidencia", "euros"]}
+{"id": "train-755", "avui": "diumenge 27 de desembre de 2026", "spec": "La llista de lloc dels registres de «incidencies» amb estat = «resolta».", "camps": ["llocs"]}
+{"id": "train-1991", "avui": "divendres 18 de desembre de 2026", "spec": "Pregunta per guanyadora del registre de «enquestes» on pregunta és «la bici vermella», que NO hi és a les dades.", "camps": ["guanyadora"]}
+{"id": "train-789", "avui": "divendres 4 de desembre de 2026", "spec": "El registre de «assajos» amb assistents més baix: vol cancao i assistents.", "camps": ["cancao", "assistents"]}
+{"id": "train-953", "avui": "dimecres 9 de desembre de 2026", "spec": "L'últim registre de «revisions» fins avui segons data (el més recent que no és futur): vol intervencio i data.", "camps": ["intervencio", "data"]}
+{"id": "test_seen-167", "avui": "divendres 25 de desembre de 2026", "spec": "Pregunta per cuiner del registre de «tallers_cuina» on titol és «Pau», que NO hi és a les dades.", "camps": ["cuiner"]}
+{"id": "train-75", "avui": "dissabte 19 de desembre de 2026", "spec": "Del registre de «revisions» on tipus és «motor», vol saber: euros, taller.", "camps": ["euros", "taller"]}
+{"id": "train-1059", "avui": "dimarts 8 de desembre de 2026", "spec": "Pregunta per acord del registre de «acords» on tema és «Arnau», que NO hi és a les dades.", "camps": ["acord"]}
+{"id": "train-1480", "avui": "dimarts 1 de desembre de 2026", "spec": "La suma de assistents dels registres de «assajos» amb lloc = «Sala Joventut».", "camps": ["total_assistents"]}
+{"id": "train-481", "avui": "dimecres 30 de desembre de 2026", "spec": "L'últim registre de «incidencies» fins avui segons data (el més recent que no és futur): vol incidencia i data.", "camps": ["incidencia", "data"]}
+{"id": "train-1362", "avui": "dimecres 9 de desembre de 2026", "spec": "Primer, a «aniversaris», el registre on persona és «Núria» té data = 2026-12-16. Després, a «baixes_assaig», el registre del mateix dia (data): vol nom d'aquell registre i el dia.", "camps": ["nom", "data"]}
+{"id": "train-1737", "avui": "dimecres 25 de novembre de 2026", "spec": "Primer, a «tasques_obertes», el registre on tasca és «posar rentadores» té per_a = 2026-11-28. Després, a «llibres», el registre del mateix dia (sessio): vol autor d'aquell registre i el dia.", "camps": ["autor", "data"]}
+{"id": "train-983", "avui": "dissabte 12 de desembre de 2026", "spec": "La suma de minim_persones dels registres de «propostes_tallers» amb proposat_per = «Clara».", "camps": ["total_minim_persones"]}
+{"id": "train-186", "avui": "dimarts 5 de gener de 2027", "spec": "Primer, a «llibres», el registre on llibre és «Solitud» té sessio = 2026-11-26. Després, a «torns», el registre del mateix dia (data): vol lloc d'aquell registre i el dia.", "camps": ["lloc", "data"]}
+{"id": "train-367", "avui": "dissabte 2 de gener de 2027", "spec": "Quants registres de «eines_disponibles» tenen categoria = «jardí».", "camps": ["total"]}
+{"id": "train-580", "avui": "dijous 10 de desembre de 2026", "spec": "Del registre de «collites» on verdura és «Cols», vol saber: qui.", "camps": ["qui"]}
+{"id": "train-1126", "avui": "dijous 17 de desembre de 2026", "spec": "Del registre de «eines_disponibles» on eina és «Escala de 3 metres», vol saber: categoria.", "camps": ["categoria"]}
+{"id": "train-603", "avui": "dilluns 28 de desembre de 2026", "spec": "Del registre de «receptes» on plat és «arròs al forn», vol saber: minuts.", "camps": ["minuts"]}
+{"id": "train-1002", "avui": "dissabte 9 de gener de 2027", "spec": "Del registre de «pauta» on hora és «21:00», vol saber: recepta.", "camps": ["recepta"]}
+{"id": "train-816", "avui": "dissabte 28 de novembre de 2026", "spec": "(La pregunta és sobre l'eina «Aniversaris»: Aniversaris i dates importants dels amics i la família, amb idees de regal.) La llista de persona dels registres de «aniversaris» amb idea_regal = «un sopar».", "camps": ["persones"]}
+{"id": "train-1352", "avui": "dijous 17 de desembre de 2026", "spec": "Del registre de «pauta» on hora és «21:00», vol saber: medicament, persona.", "camps": ["medicament", "persona"]}
+{"id": "train-379", "avui": "divendres 11 de desembre de 2026", "spec": "Pregunta per gols del registre de «golejadors» on posicio és «Can Ribes», que NO hi és a les dades.", "camps": ["gols"]}
+{"id": "train-1459", "avui": "dimecres 2 de desembre de 2026", "spec": "Quants registres de «parades» tenen responsable = «Xavi Casas».", "camps": ["total"]}
+{"id": "train-100", "avui": "dimecres 9 de desembre de 2026", "spec": "Quants registres de «partides» tenen guanyador = «Judit».", "camps": ["total"]}
+{"id": "train-1929", "avui": "dimecres 6 de gener de 2027", "spec": "La suma de durada_min dels registres de «rutines» amb objectiu = «resistència».", "camps": ["total_durada_min"]}
+{"id": "train-99", "avui": "dissabte 19 de desembre de 2026", "spec": "Quants registres de «pagaments» tenen pagat_per = «Berta».", "camps": ["nombre"]}
+{"id": "train-1820", "avui": "dimarts 5 de gener de 2027", "spec": "La llista de article dels registres de «material_prestat» amb estat = «bo».", "camps": ["articles"]}
+{"id": "test_unseen-96", "avui": "diumenge 20 de desembre de 2026", "spec": "Pregunta per retornat del registre de «objectes» on tipus és «Jordi», que NO hi és a les dades.", "camps": ["retornat"]}
+{"id": "train-1751", "avui": "dimecres 23 de desembre de 2026", "spec": "La llista de producte dels registres de «contingut_nevera» amb donant = «Forn Can Ramon».", "camps": ["productes"]}
+{"id": "train-1478", "avui": "dissabte 2 de gener de 2027", "spec": "La llista de parella dels registres de «parelles» amb dia = «dilluns».", "camps": ["parelles"]}
+{"id": "train-484", "avui": "dimarts 15 de desembre de 2026", "spec": "Pregunta per preu_eur del registre de «tallers_cuina» on titol és «Clara», que NO hi és a les dades.", "camps": ["preu_eur"]}
+{"id": "test_seen-221", "avui": "dissabte 26 de desembre de 2026", "spec": "Primer, a «tallers_cuina», el registre on titol és «Sopes d'hivern» té data = 2027-01-14. Després, a «material_prestat», el registre del mateix dia (devolucio): vol persona d'aquell registre i el dia.", "camps": ["persona", "data"]}
+{"id": "train-1816", "avui": "diumenge 20 de desembre de 2026", "spec": "La suma de euros dels registres de «revisions» amb taller = «Auto Serra».", "camps": ["total_euros"]}
+{"id": "test_seen-170", "avui": "dijous 31 de desembre de 2026", "spec": "Del registre de «propostes_tallers» on proposat_per és «Laia», vol saber: apuntats.", "camps": ["apuntats"]}
+{"id": "test_unseen-23", "avui": "diumenge 6 de desembre de 2026", "spec": "La suma de euros dels registres de «compres» amb proveidor = «Forn de Llenya Ponts».", "camps": ["total_euros"]}
+{"id": "train-3", "avui": "dijous 26 de novembre de 2026", "spec": "La suma de jugadors dels registres de «partides» amb joc = «Catan».", "camps": ["total_jugadors"]}
+{"id": "train-1513", "avui": "dimecres 16 de desembre de 2026", "spec": "Del registre de «rutines» on rutina és «Espatlla i esquena», vol saber: inici, durada_min, dies_setmana.", "camps": ["inici", "durada_min", "dies_setmana"]}
+{"id": "test_unseen-97", "avui": "dijous 31 de desembre de 2026", "spec": "L'últim registre de «comandes» fins avui segons entrega (el més recent que no és futur): vol producte i entrega.", "camps": ["producte", "entrega"]}
+{"id": "train-974", "avui": "dissabte 2 de gener de 2027", "spec": "La llista de titol dels registres de «fotos_presentades» amb categoria = «paisatge».", "camps": ["titols"]}
+{"id": "train-743", "avui": "divendres 27 de novembre de 2026", "spec": "La llista de tema dels registres de «propostes_tallers» amb proposat_per = «Laia».", "camps": ["temes"]}
+{"id": "train-897", "avui": "dimecres 30 de desembre de 2026", "spec": "Pregunta per saldo_euros del registre de «saldos» on persona és «Júlia», que NO hi és a les dades.", "camps": ["saldo_euros"]}
+{"id": "train-703", "avui": "dimarts 8 de desembre de 2026", "spec": "Primer, a «sessions», el registre on pelicula és «Alcarràs» té data = 2026-12-18. Després, a «revisions», el registre del mateix dia (data): vol tipus d'aquell registre i el dia.", "camps": ["tipus", "data"]}
+{"id": "test_seen-122", "avui": "dijous 10 de desembre de 2026", "spec": "Del registre de «contingut_nevera» on producte és «Pomes», vol saber: caducitat, categoria.", "camps": ["caducitat", "categoria"]}
+{"id": "train-1460", "avui": "divendres 11 de desembre de 2026", "spec": "Pregunta per data del registre de «aportacions» on residu és «Marta», que NO hi és a les dades.", "camps": ["data"]}
+{"id": "test_unseen-49", "avui": "divendres 11 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Pràctica de piano»: El registre de pràctica de piano dels alumnes de l'escola de música.) La suma de valoracio dels registres de «sessions_practica» amb alumne = «Mariona».", "camps": ["total_valoracio"]}
+{"id": "test_unseen-104", "avui": "divendres 25 de desembre de 2026", "spec": "La llista de objecte dels registres de «objectes» amb trobat_per = «Anton».", "camps": ["objectes"]}
+{"id": "test_seen-178", "avui": "divendres 27 de novembre de 2026", "spec": "Pregunta per diposit_eur del registre de «eines_disponibles» on eina és «Xavi», que NO hi és a les dades.", "camps": ["diposit_eur"]}
+{"id": "train-1999", "avui": "divendres 8 de gener de 2027", "spec": "Del registre de «moviments_paga» on concepte és «Ajudar amb la neteja del garatge», vol saber: nen.", "camps": ["nen"]}
+{"id": "train-1527", "avui": "divendres 1 de gener de 2027", "spec": "Quants registres de «prestecs» tenen categoria = «elèctrica».", "camps": ["total"]}
+{"id": "train-134", "avui": "divendres 27 de novembre de 2026", "spec": "Del registre de «propostes_tallers» on tema és «fotografia», vol saber: apuntats.", "camps": ["apuntats"]}
+{"id": "test_seen-185", "avui": "dissabte 28 de novembre de 2026", "spec": "Del registre de «rutines» on rutina és «Mobilitat i estiraments», vol saber: soci, dies_setmana.", "camps": ["soci", "dies_setmana"]}
+{"id": "train-1297", "avui": "divendres 27 de novembre de 2026", "spec": "La suma de preu_eur dels registres de «reserves» amb hora_inici = «17:00».", "camps": ["total_preu_eur"]}
+{"id": "train-853", "avui": "dissabte 2 de gener de 2027", "spec": "Primer, a «prestecs», el registre on eina és «Trepant Bosch» té devolucio = 2026-12-08. Després, a «fotos_presentades», el registre del mateix dia (presentada): vol categoria d'aquell registre i el dia.", "camps": ["categoria", "data"]}
+{"id": "train-1453", "avui": "divendres 11 de desembre de 2026", "spec": "(La pregunta és sobre l'eina «Intercanvi d'idiomes»: Les parelles de conversa que s'han format al cafè de llengües.) Del registre de «parelles» on parella és «Maria i Luca», vol saber: ultima_trobada.", "camps": ["ultima_trobada"]}
+{"id": "train-37", "avui": "dimecres 6 de gener de 2027", "spec": "Pregunta per apuntats del registre de «propostes_tallers» on tema és «Núria», que NO hi és a les dades.", "camps": ["apuntats"]}
+{"id": "train-233", "avui": "dilluns 21 de desembre de 2026", "spec": "La llista de arranjament dels registres de «reparacions» amb propietari = «Dani Puig».", "camps": ["arranjaments"]}
+{"id": "train-270", "avui": "dimarts 8 de desembre de 2026", "spec": "Del registre de «compra_feta» on producte és «arròs», vol saber: data, comprat_per.", "camps": ["data", "comprat_per"]}
+{"id": "train-1479", "avui": "dimecres 9 de desembre de 2026", "spec": "La llista de residu dels registres de «aportacions» amb compostador = «Compostador nord».", "camps": ["residus"]}
+{"id": "train-1184", "avui": "dissabte 2 de gener de 2027", "spec": "Quants registres de «revisions» tenen tipus = «motor».", "camps": ["total"]}
+{"id": "train-568", "avui": "dimarts 29 de desembre de 2026", "spec": "La llista de acord dels registres de «acords» amb responsable = «Teresa Mas».", "camps": ["acords"]}
+{"id": "test_unseen-100", "avui": "dimecres 30 de desembre de 2026", "spec": "La suma de euros dels registres de «compres» amb llenya = «Alzina».", "camps": ["total_euros"]}
+{"id": "train-1020", "avui": "dilluns 21 de desembre de 2026", "spec": "Del registre de «receptes» on plat és «pa amb tomàquet», vol saber: ingredients, minuts.", "camps": ["ingredients", "minuts"]}

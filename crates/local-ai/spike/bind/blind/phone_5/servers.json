@@ -1,0 +1,559 @@
+{
+ "Contactes del poble": {
+  "tools": [
+   {
+    "name": "contactes",
+    "title": "Contacte",
+    "description": "Retorna la gent i els llocs que coneix la família: nom, telèfon, aniversari, adreça i quina relació hi tenim.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Contacte",
+        "description": "Una persona o un lloc que coneix la família, amb les seves dades de contacte i la relació que hi tenim.",
+        "type": "object",
+        "properties": {
+         "nom": {
+          "type": "string",
+          "description": "nom de la persona o del lloc"
+         },
+         "telefon": {
+          "type": "string",
+          "description": "número de telèfon de contacte"
+         },
+         "aniversari": {
+          "type": "string",
+          "format": "date",
+          "description": "data de naixement o aniversari"
+         },
+         "adreca": {
+          "type": "string",
+          "description": "adreça postal on viu o es troba"
+         },
+         "relacio": {
+          "type": "string",
+          "description": "relació que té amb la família, escrita lliurement"
+         }
+        },
+        "required": [
+         "nom",
+         "telefon",
+         "aniversari",
+         "adreca",
+         "relacio"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Llibreta de la Montse": {
+  "tools": [
+   {
+    "name": "agenda_familiar",
+    "title": "Cita familiar",
+    "description": "Retorna les cites i els plans de la família amb el títol, el dia, l'hora, qui hi va i on es fa.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Cita familiar",
+        "description": "Una cita o un pla de la família, amb el dia, l'hora, les persones que hi van i el lloc on es fa.",
+        "type": "object",
+        "properties": {
+         "titol": {
+          "type": "string",
+          "description": "títol o motiu de la cita"
+         },
+         "dia": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què es fa la cita"
+         },
+         "hora": {
+          "type": "string",
+          "format": "time",
+          "description": "hora d'inici de la cita"
+         },
+         "qui": {
+          "type": "string",
+          "description": "persona o persones de la família que hi van"
+         },
+         "lloc": {
+          "type": "string",
+          "description": "lloc on es fa la cita"
+         }
+        },
+        "required": [
+         "titol",
+         "dia",
+         "hora",
+         "qui",
+         "lloc"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   },
+   {
+    "name": "despeses_llar",
+    "title": "Despesa de la llar",
+    "description": "Retorna les despeses de casa (menjar, llum, escola...) amb l'import en euros, qui ha pagat, la data i la botiga.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Despesa de la llar",
+        "description": "Una despesa de casa (menjar, llum, escola...) ja pagada per algú de la família en una botiga o a un proveïdor.",
+        "type": "object",
+        "properties": {
+         "concepte": {
+          "type": "string",
+          "description": "què s'ha pagat"
+         },
+         "import": {
+          "type": "number",
+          "description": "import total pagat, en euros"
+         },
+         "pagat_per": {
+          "type": "string",
+          "description": "persona de la família que ha fet el pagament"
+         },
+         "quan": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què s'ha fet la despesa"
+         },
+         "botiga": {
+          "type": "string",
+          "description": "botiga o proveïdor on s'ha pagat"
+         },
+         "categoria": {
+          "type": "string",
+          "description": "categoria de la despesa, escrita lliurement"
+         }
+        },
+        "required": [
+         "concepte",
+         "import",
+         "pagat_per",
+         "quan",
+         "botiga",
+         "categoria"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Feines del camp": {
+  "tools": [
+   {
+    "name": "feines_camp",
+    "title": "Feina del camp",
+    "description": "Retorna les feines de l'hort, els camps i el corral: què cal fer, on, qui s'ho queda, quan toca, si ja està fet i les eines que calen.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Feina del camp",
+        "description": "Una feina de l'hort, dels camps o del corral que ja s'ha fet.",
+        "type": "object",
+        "properties": {
+         "feina": {
+          "type": "string",
+          "description": "què cal fer o s'ha fet"
+         },
+         "lloc": {
+          "type": "string",
+          "description": "lloc de la finca on es fa la feina"
+         },
+         "qui": {
+          "type": "string",
+          "description": "persona o persones que se n'encarreguen"
+         },
+         "data_prevista": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què tocava fer la feina"
+         },
+         "fet": {
+          "type": "boolean",
+          "description": "true vol dir que la feina ja està feta"
+         },
+         "eines": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "description": "nom d'una eina necessària per a la feina"
+          },
+          "description": "llista de les eines que calen per fer la feina"
+         }
+        },
+        "required": [
+         "feina",
+         "lloc",
+         "qui",
+         "data_prevista",
+         "fet",
+         "eines"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Ramat i veterinari": {
+  "tools": [
+   {
+    "name": "visites_veterinari",
+    "title": "Visita del veterinari",
+    "description": "Retorna les visites del veterinari al ramat i al galliner: animal, motiu, data, hora, estat de la visita i cost en euros.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Visita del veterinari",
+        "description": "Una visita del veterinari al ramat o al galliner que ja s'ha fet.",
+        "type": "object",
+        "properties": {
+         "animal": {
+          "type": "string",
+          "description": "animal, grup d'animals o lloc que s'ha visitat"
+         },
+         "motiu": {
+          "type": "string",
+          "description": "motiu de la visita"
+         },
+         "data": {
+          "type": "string",
+          "format": "date",
+          "description": "dia de la visita"
+         },
+         "hora": {
+          "type": "string",
+          "format": "time",
+          "description": "hora de la visita"
+         },
+         "veterinari": {
+          "type": "string",
+          "description": "nom del veterinari que ha fet la visita, escrit lliurement"
+         },
+         "estat": {
+          "type": "string",
+          "description": "estat de la visita; en aquesta consulta és sempre una visita feta"
+         },
+         "import": {
+          "type": "number",
+          "description": "cost total de la visita, en euros"
+         }
+        },
+        "required": [
+         "animal",
+         "motiu",
+         "data",
+         "hora",
+         "veterinari",
+         "estat",
+         "import"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   },
+   {
+    "name": "animals_finca",
+    "title": "Animal de la finca",
+    "description": "Retorna els animals de la finca: nom, espècie, naixement, corral, pes, si està gestant i notes.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Animal de la finca",
+        "description": "Un animal que viu a la finca, amb la seva espècie, el corral on és, el pes i les notes que se n'han près.",
+        "type": "object",
+        "properties": {
+         "nom": {
+          "type": "string",
+          "description": "nom de l'animal"
+         },
+         "especie": {
+          "type": "string",
+          "description": "espècie de l'animal"
+         },
+         "naixement": {
+          "type": "string",
+          "format": "date",
+          "description": "data de naixement de l'animal"
+         },
+         "corral": {
+          "type": "string",
+          "description": "corral on viu l'animal"
+         },
+         "pes_kg": {
+          "type": "number",
+          "description": "pes actual de l'animal, en quilos"
+         },
+         "gestant": {
+          "type": "boolean",
+          "description": "true vol dir que l'animal està gestant"
+         },
+         "notes": {
+          "type": "string",
+          "description": "observacions lliures sobre l'animal; pot estar buit"
+         }
+        },
+        "required": [
+         "nom",
+         "especie",
+         "naixement",
+         "corral",
+         "pes_kg",
+         "gestant",
+         "notes"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Vendes d'ous i formatge": {
+  "tools": [
+   {
+    "name": "vendes_botiga",
+    "title": "Venda",
+    "description": "Retorna les vendes d'ous i formatge: client, producte, unitats, preu per unitat, total en euros, dia i si ja s'ha cobrat.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Venda",
+        "description": "Una venda d'ous o de formatge a un client que ja s'ha cobrat.",
+        "type": "object",
+        "properties": {
+         "client": {
+          "type": "string",
+          "description": "client que ha comprat"
+         },
+         "producte": {
+          "type": "string",
+          "description": "producte venut"
+         },
+         "unitats": {
+          "type": "number",
+          "description": "nombre d'unitats venudes (recompte)"
+         },
+         "preu_unitat": {
+          "type": "number",
+          "description": "preu per unitat, en euros"
+         },
+         "total": {
+          "type": "number",
+          "description": "import total de la venda, en euros"
+         },
+         "dia": {
+          "type": "string",
+          "format": "date",
+          "description": "dia de la venda"
+         },
+         "cobrat": {
+          "type": "boolean",
+          "description": "true vol dir que la venda ja s'ha cobrat"
+         }
+        },
+        "required": [
+         "client",
+         "producte",
+         "unitats",
+         "preu_unitat",
+         "total",
+         "dia",
+         "cobrat"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Compres de la finca": {
+  "tools": [
+   {
+    "name": "compres_finca",
+    "title": "Compra de la finca",
+    "description": "Retorna les compres de pinso, palla, llavors i material per a la finca: producte, botiga, quantitat, preu per unitat, preu total i data.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Compra de la finca",
+        "description": "Una compra de pinso, palla, llavors o material per a la finca.",
+        "type": "object",
+        "properties": {
+         "producte": {
+          "type": "string",
+          "description": "producte comprat"
+         },
+         "botiga": {
+          "type": "string",
+          "description": "botiga o proveïdor on s'ha comprat"
+         },
+         "quantitat": {
+          "type": "number",
+          "description": "quantitat comprada, comptada en la unitat indicada (recompte)"
+         },
+         "unitat": {
+          "type": "string",
+          "description": "unitat en què es compta la quantitat"
+         },
+         "preu_per_unitat": {
+          "type": "number",
+          "description": "preu per unitat, en euros"
+         },
+         "preu_total": {
+          "type": "number",
+          "description": "import total pagat per la compra, en euros"
+         },
+         "data_compra": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què s'ha fet la compra"
+         },
+         "tipus": {
+          "type": "string",
+          "description": "tipus de producte, escrit lliurement"
+         }
+        },
+        "required": [
+         "producte",
+         "botiga",
+         "quantitat",
+         "unitat",
+         "preu_per_unitat",
+         "preu_total",
+         "data_compra",
+         "tipus"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ }
+}

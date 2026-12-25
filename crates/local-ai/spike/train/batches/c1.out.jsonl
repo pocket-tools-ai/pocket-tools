@@ -1,0 +1,240 @@
+{"id":"train_b-1174","instruction":"Quantes lectures hi ha del pis 2n 1a?"}
+{"id":"train_b-1479","instruction":"Quants torns de neteja té apuntats en Salvador Pons com a veí?"}
+{"id":"train_b-895","instruction":"Quantes rutines tenen com a objectiu la resistència?"}
+{"id":"train_b-1416","instruction":"Digue'm quantes vegades surt l'Aina als moviments de la paga."}
+{"id":"train_b-610","instruction":"Quina és la quota pendent més gran? Vull saber de quin soci és i de quants euros."}
+{"id":"train_b-1909","instruction":"Qui va ser l'últim golejador, i quin dia va marcar?"}
+{"id":"train_b-1238","instruction":"Quan he de recollir la Coca de Reis que vaig encarregar, i qui és el conductor del torn d'aquell mateix dia?"}
+{"id":"test_b-239","instruction":"Als assaigs on el títol parla de Nadal, quin castell s'assaja i a quin lloc?"}
+{"id":"train_b-26","instruction":"Quants quilòmetres ha fet en total la Tònia Serra als torns, i quants torns són?"}
+{"id":"test_b-17","instruction":"Quants torns té en Ricard Fontanals com a voluntari?"}
+{"id":"train_b-1205","instruction":"Quants torns ha fet conduint l'Eva Molins?"}
+{"id":"train_b-109","instruction":"Què ha comprat l'Oriol? Dona'm la llista de productes."}
+{"id":"train_b-1415","instruction":"Quina és la propera revisió que toca, de quin tipus i quin dia?"}
+{"id":"train_b-776","instruction":"Quina eina vam deixar en préstec per última vegada i quan va sortir?"}
+{"id":"train_b-1593","instruction":"L'última vegada que vam collir, quina verdura era i quin dia?"}
+{"id":"train_b-939","instruction":"Els matalassos inflables del material d'acampada, qui se'ls ha endut i quan els ha de tornar?"}
+{"id":"train_b-4","instruction":"Qui va treure les escombraries l'última vegada que consta a les tasques fetes?"}
+{"id":"train_b-1516","instruction":"Quants diners s'han gastat de la paga en despeses, i quants moviments d'aquests hi ha?"}
+{"id":"train_b-1347","instruction":"Quants euros sumen les incidències que encara estan pendents?"}
+{"id":"train_b-968","instruction":"Quin rusc ha donat menys mel i quants quilos en va treure?"}
+{"id":"train_b-1447","instruction":"Del que hi ha a la nevera, què n'hi ha més quantitat, i quantes unitats?"}
+{"id":"train_b-916","instruction":"On es fa l'assaig de la cançó de la Clara?"}
+{"id":"train_b-604","instruction":"Del canvi d'oli, a quin taller el vam fer, amb quants quilòmetres i de quin tipus era?"}
+{"id":"train_b-178","instruction":"De qui és el joc de claus fixes que hi ha disponible?"}
+{"id":"train_b-486","instruction":"Quin dia és l'assaig de la cançó de la Berta?"}
+{"id":"test_unseen_b-91","instruction":"L'última compra de llenya, quina llenya era i quin dia la vam fer?"}
+{"id":"train_b-823","instruction":"De les mandarines que hi ha a la nevera, quantes unitats queden, qui les ha portat i de quina categoria són?"}
+{"id":"train_b-1672","instruction":"Passa'm els noms dels jugadors que juguen de davanter."}
+{"id":"train_b-1058","instruction":"Quants punts s'han fet en total jugant al Carcassonne?"}
+{"id":"test_b-163","instruction":"Quants diners ha gastat o mogut en Pol de la paga en total, i en quants moviments?"}
+{"id":"train_b-699","instruction":"Quin és el deure que porta més minuts, i quants minuts?"}
+{"id":"train_b-333","instruction":"Quants euros hem gastat en reparacions de coses del Joaquim Roig?"}
+{"id":"train_b-1838","instruction":"Quantes vegades s'ha fet el torn de neteja a l'escala del pis 1r 2a?"}
+{"id":"test_b-29","instruction":"Quins socis tenen la quota que no es pot fraccionar?"}
+{"id":"train_b-737","instruction":"Al taller d'astronomia, quanta gent s'hi ha apuntat?"}
+{"id":"train_b-1286","instruction":"Quants cops ha sortit el pis 2n 2a a la neteja de l'escala?"}
+{"id":"train_b-1815","instruction":"Quins tallers de cuina fa en Giorgio Bellini?"}
+{"id":"train_b-168","instruction":"Quina pel·lícula vam veure l'última vegada, i quin dia?"}
+{"id":"train_b-1103","instruction":"Quantes plantes cuida la Marta?"}
+{"id":"train_b-181","instruction":"Quina és la propera sortida proposada: quina ruta és i quan?"}
+{"id":"train_b-641","instruction":"Quina idea de regal tenim per a la Júlia?"}
+{"id":"train_b-805","instruction":"Què vam fer a la revisió del Can Ribes?"}
+{"id":"train_b-1188","instruction":"Quants mil·ligrams de medicació sumen les dosis de l'àvia Roser?"}
+{"id":"train_b-945","instruction":"Quantes unitats de material ha agafat l'Anna Solé en total, i quantes vegades?"}
+{"id":"train_b-373","instruction":"Quants minuts sumen les sessions dirigides per l'Agustí Villaronga, i quantes són?"}
+{"id":"train_b-426","instruction":"Quanta gent s'ha inscrit al taller de cuina que es diu Marta?"}
+{"id":"train_b-252","instruction":"Quants productes lactis hi ha a la nevera?"}
+{"id":"train_b-1790","instruction":"Quant costen en total els tallers de cuina del Giorgio Bellini?"}
+{"id":"train_b-356","instruction":"Per a la reunió de veïns, on es fa, quin dia i amb qui?"}
+{"id":"train_b-1507","instruction":"Quantes quotes pendents hi ha de la secció de pàdel?"}
+{"id":"train_b-370","instruction":"Quina és l'última foto que s'ha presentat i quan?"}
+{"id":"train_b-1685","instruction":"Del material prestat que són places, en quin estat està i quantes unitats n'hi ha?"}
+{"id":"train_b-1414","instruction":"Quants euros sumen les quotes pendents del tennis?"}
+{"id":"train_b-1788","instruction":"Quantes aportacions de restes de verdura s'han fet al compostador?"}
+{"id":"train_b-1495","instruction":"Quins esdeveniments hi ha a Sants? Dona'm els títols."}
+{"id":"test_b-128","instruction":"Quina serà la propera collita i per quin dia?"}
+{"id":"train_b-638","instruction":"Quants ous trencats ha acumulat la Cinta Verdú en total?"}
+{"id":"train_b-1933","instruction":"Quan caduquen les pomes de la nevera? Digues-me a quina hora comença la reserva d'aquell mateix dia i quin dia és."}
+{"id":"train_b-423","instruction":"Quant ens va costar la incidència del replà i en quin lloc era?"}
+{"id":"train_b-1015","instruction":"Del rusc R-05, quan el van revisar per última vegada i on és?"}
+{"id":"test_b-225","instruction":"Quins socis del tennis tenen quota pendent?"}
+{"id":"train_b-396","instruction":"Quantes rutines van d'entrenar la força?"}
+{"id":"train_b-1686","instruction":"Quants minuts duren en total les rutines de la Cristina Font?"}
+{"id":"train_b-1362","instruction":"Quantes partides ha guanyat en Marc?"}
+{"id":"train_b-591","instruction":"Quan va marcar l'últim gol en Pau Marsal? I aquell dia, quina peça va entrar a la cua d'arranjaments?"}
+{"id":"train_b-1802","instruction":"Quina és la propera sortida que hi ha proposada, quina ruta i quin dia?"}
+{"id":"train_b-1134","instruction":"De l'escala de 3 metres, de quina categoria és, quin dipòsit cal deixar i si està disponible?"}
+{"id":"train_b-1898","instruction":"Quantes hores ha fet la Neus Camprubí de voluntària, i en quants torns?"}
+{"id":"test_b-99","instruction":"Quina ampolla és de la collita més alta? Digues la denominació i l'any."}
+{"id":"train_b-487","instruction":"Quant sumen els preus dels arranjaments de la Carla Nadal, i quantes peces són?"}
+{"id":"test_unseen_b-59","instruction":"Les ulleres de sol, on es van trobar i qui les va trobar?"}
+{"id":"train_b-1930","instruction":"Quina és la propera revisió: què s'hi farà i quin dia?"}
+{"id":"train_b-1328","instruction":"Quin és el proper aniversari? De qui és i quan?"}
+{"id":"train_b-1139","instruction":"Quina és la propera rutina que comença, i quan?"}
+{"id":"train_b-1637","instruction":"En Pau Ferrer, paga la quota fraccionada? I fins quan té de termini?"}
+{"id":"train_b-1833","instruction":"Quant dura la rutina que és la completa?"}
+{"id":"train_b-8","instruction":"Quants assaigs fem al local de la colla?"}
+{"id":"train_b-190","instruction":"Quins personatges fa l'Oriol Vidal?"}
+{"id":"train_b-664","instruction":"Quantes persones com a mínim calen per al taller de la Pol?"}
+{"id":"train_b-513","instruction":"Del taller de pasta, qui cuina i quin dia és?"}
+{"id":"train_b-1365","instruction":"Quantes incidències ha avisat el Sr. Climent?"}
+{"id":"train_b-162","instruction":"A l'ITV, quant ens va costar i amb quants quilòmetres?"}
+{"id":"test_unseen_b-128","instruction":"De quin tipus és l'objecte que es diu el Biel?"}
+{"id":"train_b-347","instruction":"Quants aniversaris tenen com a idea de regal unes entrades de teatre?"}
+{"id":"train_b-468","instruction":"Quantes partides ha guanyat la Judit?"}
+{"id":"train_b-1611","instruction":"Per a l'Omeprazol, a quina hora es pren, quants mil·ligrams i amb quina recepta?"}
+{"id":"train_b-1329","instruction":"Quins vins tenim de denominació Cava?"}
+{"id":"train_b-108","instruction":"Pel deure de la fitxa de fraccions, de qui és, de quina assignatura i quan s'ha de lliurar?"}
+{"id":"train_b-1293","instruction":"Quantes rutines té la Cristina Font?"}
+{"id":"train_b-1313","instruction":"Quin taller proposat necessita menys gent com a mínim? Digues el tema i el mínim."}
+{"id":"test_b-181","instruction":"Quantes hores en total ha fet la Clàudia Ribas de cangur, i quants torns són?"}
+{"id":"train_b-922","instruction":"En Pol, quants diners ha mogut a la paga i quants moviments té?"}
+{"id":"train_b-483","instruction":"La Marta Puig, de quina secció té la quota, de quant és i es pot fraccionar?"}
+{"id":"train_b-1069","instruction":"Quants euros de dipòsit sumen les eines de jardí?"}
+{"id":"train_b-1745","instruction":"Quants dies per setmana entrena en total la Cristina Font?"}
+{"id":"test_b-81","instruction":"Quants assaigs són de les sopranos?"}
+{"id":"test_b-201","instruction":"La fitxa de fraccions, quants minuts porta i per a quin nen és?"}
+{"id":"train_b-1969","instruction":"El dia que vaig parlar d'amics al diari, com em sentia i quin dia era?"}
+{"id":"train_b-166","instruction":"Quin és el proper llibre que toca llegir, i en quina sessió?"}
+{"id":"train_b-910","instruction":"Quins deures encara no s'han fet?"}
+{"id":"train_b-221","instruction":"Quantes plantes hi ha a l'habitació?"}
+{"id":"train_b-1411","instruction":"Quantes vegades ha tocat netejar l'escala al pis 1r 1a?"}
+{"id":"train_b-1654","instruction":"Què ha portat la Rita Oliva al compostador? Fes-me la llista de residus."}
+{"id":"train_b-1855","instruction":"Quants quilòmetres sumen les sortides de dificultat mitjana?"}
+{"id":"train_b-1574","instruction":"Quan s'ha de lliurar el deure del Pau?"}
+{"id":"train_b-1531","instruction":"Quantes captures ha fet l'Ernest Vall?"}
+{"id":"train_b-192","instruction":"Quina ha estat l'aportació més pesada, i quants quilos feia?"}
+{"id":"test_b-135","instruction":"La màquina de tallar rajoles, està disponible?"}
+{"id":"test_b-209","instruction":"Quina és la propera sessió: quina pel·lícula i quin dia?"}
+{"id":"train_b-1298","instruction":"Quantes revisions han estat de frens?"}
+{"id":"train_b-1906","instruction":"L'acord de canviar l'ascensor, com està i quants vots a favor té?"}
+{"id":"train_b-1198","instruction":"Quin rusc vam revisar últimament, i quin dia?"}
+{"id":"train_b-1295","instruction":"Quantes hores sumen els torns de la família Casals?"}
+{"id":"train_b-107","instruction":"Quins temes ha proposat l'Arnau per als tallers?"}
+{"id":"train_b-1932","instruction":"Quant s'ha de pagar en total pel lloc de parada del Lluís Garriga?"}
+{"id":"train_b-353","instruction":"Quants assaigs hi ha hagut a la Sala Joventut?"}
+{"id":"train_b-938","instruction":"Quants minuts sumen les sessions d'història, i quantes en són?"}
+{"id":"train_b-1978","instruction":"La truita de patates, quants minuts es triga i quins ingredients du?"}
+{"id":"train_b-1384","instruction":"Quantes unitats ha donat el Casal d'avis a la nevera en total?"}
+{"id":"train_b-1954","instruction":"Quines eines elèctriques hem deixat en préstec i quantes són?"}
+{"id":"train_b-1884","instruction":"Quina és la propera reparació de bicicleta i quin dia?"}
+{"id":"train_b-1702","instruction":"Quines cançons assagem a la Sala Joventut, i quantes són?"}
+{"id":"test_unseen_b-12","instruction":"Quants metres sumen en total les sessions del Biel, i quantes n'ha fet?"}
+{"id":"train_b-239","instruction":"Què és el que s'ha prestat en més quantitat, i quantes unitats?"}
+{"id":"train_b-1518","instruction":"Mans de ceramista, quan es va presentar, qui l'ha feta i quina nota té?"}
+{"id":"train_b-605","instruction":"Quines pel·lícules de drama hem vist? Digues també quantes."}
+{"id":"train_b-1763","instruction":"Quants jugadors hi ha hagut en total en les partides de Dixit?"}
+{"id":"test_b-158","instruction":"Passa'm els temes que va proposar en Roger."}
+{"id":"train_b-382","instruction":"Quina incidència ha costat més diners? Digues el lloc i els euros."}
+{"id":"train_b-205","instruction":"Quin dia és la sortida a Sant Llorenç del Munt?"}
+{"id":"train_b-1041","instruction":"Quantes unitats de material en bon estat hi ha, i quants préstecs són?"}
+{"id":"train_b-1307","instruction":"Quantes partides de Catan s'han jugat?"}
+{"id":"train_b-914","instruction":"Als pantalons de pana, què cal arreglar?"}
+{"id":"train_b-1176","instruction":"Quins temes musicals són himnes?"}
+{"id":"train_b-1743","instruction":"Qui és el proper que ha de pagar una quota, i fins quan té de termini?"}
+{"id":"train_b-1485","instruction":"Quins ruscs porta la Gemma Aguilar?"}
+{"id":"train_b-1259","instruction":"Quin és el proper taller de cuina i quan es farà?"}
+{"id":"train_b-1244","instruction":"De quines categories són les coses que ha dut el Forn Can Ramon a la nevera?"}
+{"id":"train_b-1527","instruction":"Quantes hores sumen els torns de recollida, i quants torns hi ha?"}
+{"id":"train_b-254","instruction":"Quantes vegades he meditat?"}
+{"id":"train_b-1237","instruction":"Cada quants dies s'ha de regar el cactus de Nadal?"}
+{"id":"train_b-355","instruction":"Quantes setmanes de producció han tingut el temps núvol?"}
+{"id":"train_b-1684","instruction":"Quant costa en total canviar els folres de les peces?"}
+{"id":"train_b-1335","instruction":"Què ha demanat el Casal d'avis? Fes-me la llista de productes."}
+{"id":"test_unseen_b-39","instruction":"Quan es va perdre la roba i on?"}
+{"id":"train_b-1375","instruction":"Quants euros sumen les ampolles del Priorat, i quantes n'hi ha?"}
+{"id":"train_b-1873","instruction":"Quan va marcar el seu últim gol en Pau Marsal? I quin llibre tocava llegir aquell mateix dia?"}
+{"id":"train_b-598","instruction":"La rutina de preparació de la mitja marató, quants minuts dura i quan comença?"}
+{"id":"train_b-1703","instruction":"Quanta gent s'ha apuntat al taller de la Fina?"}
+{"id":"train_b-1061","instruction":"Quin assaig ha tingut més assistents, de quina cançó i quants?"}
+{"id":"train_b-156","instruction":"Quina revisió s'ha fet amb més quilòmetres? Digues què era i quants."}
+{"id":"train_b-408","instruction":"Per a qui és la tasca de treure les escombraries?"}
+{"id":"test_b-178","instruction":"Quin és el proper producte que he de comprar i quan?"}
+{"id":"train_b-225","instruction":"Quants ruscs hi ha a l'Horta de Sant Pere?"}
+{"id":"train_b-210","instruction":"El personatge de la Mercè, quantes frases té i en quin acte?"}
+{"id":"train_b-722","instruction":"Quins productes lactis tenim a la nevera?"}
+{"id":"test_unseen_b-131","instruction":"El paraigua negre, ja l'han vingut a buscar? De quin tipus és i on es va trobar?"}
+{"id":"train_b-710","instruction":"Contra quins rivals juguem a casa?"}
+{"id":"train_b-1607","instruction":"Quants vots a favor sumen els acords de medi ambient?"}
+{"id":"train_b-888","instruction":"Quan ha de tornar el material en Arnau Gil? I aquell dia, quin article tornen?"}
+{"id":"train_b-671","instruction":"La Clara Mir, quin dia ha dit que no podia venir a l'assaig? I quin residu s'havia aportat aquell dia?"}
+{"id":"test_b-166","instruction":"Quant paga en total la Carla Nadal pels seus arranjaments?"}
+{"id":"train_b-1752","instruction":"Quant pesa la Mireia a l'equipatge?"}
+{"id":"train_b-518","instruction":"Quants euros sumen les incidències que són en curs?"}
+{"id":"train_b-812","instruction":"Quants ingressos hi ha hagut a la paga?"}
+{"id":"train_b-1919","instruction":"Quantes collites hi ha hagut a la parcel·la A3?"}
+{"id":"train_b-1370","instruction":"Quant sumen els preus que paga la Carla Nadal pels arranjaments de costura?"}
+{"id":"train_b-924","instruction":"Quants kWh s'han consumit en total al terrat A?"}
+{"id":"train_b-1624","instruction":"Quines peces ha portat en Joan Bertran?"}
+{"id":"train_b-435","instruction":"Qui va agafar la lijadora?"}
+{"id":"train_b-219","instruction":"Quant has corregut en total? Suma la quantitat de l'hàbit de córrer."}
+{"id":"train_b-1866","instruction":"Quina rutina té més dies a la setmana, i quants?"}
+{"id":"train_b-915","instruction":"A l'enquesta de on fem la festa, quants vots hi ha hagut i qui ha guanyat?"}
+{"id":"train_b-1214","instruction":"Quant pesa en total tot el que porta l'Albert?"}
+{"id":"train_b-538","instruction":"De qui són les cortines del menjador?"}
+{"id":"train_b-160","instruction":"Quines peces han d'estrènyer la cintura?"}
+{"id":"train_b-332","instruction":"Quin dia es va donar de baixa per un viatge?"}
+{"id":"test_b-170","instruction":"Quants tallers ha proposat la Laia?"}
+{"id":"train_b-1356","instruction":"Contra el FC Gurb, on es va jugar i quants gols vam encaixar?"}
+{"id":"train_b-1197","instruction":"El dia que van canviar la cadena, quin producte es venia a la parada i quin dia era?"}
+{"id":"test_unseen_b-54","instruction":"Quins objectes s'han trobat a la sala gran?"}
+{"id":"test_unseen_b-135","instruction":"Quin producte fa l'Arnau?"}
+{"id":"train_b-766","instruction":"Quants euros va costar la incidència de l'Oriol?"}
+{"id":"test_b-58","instruction":"Quines rutines fa la Montserrat Gual?"}
+{"id":"train_b-1099","instruction":"Quantes sessions són de drama?"}
+{"id":"train_b-1529","instruction":"Quan van sortir l'escala de 4 metres en préstec? I aquell mateix dia, quina família tenia el torn?"}
+{"id":"train_b-1410","instruction":"Quantes lectures hi ha del pis 3r 2a?"}
+{"id":"train_b-348","instruction":"Quins temes ha proposat en Pau?"}
+{"id":"train_b-543","instruction":"Quina peça és la que costa més d'arreglar, i quant?"}
+{"id":"train_b-308","instruction":"En quin idioma parlen la Laia i la seva parella?"}
+{"id":"train_b-1366","instruction":"Quina és la propera incidència que toca, i quan?"}
+{"id":"train_b-208","instruction":"Quin dia vaig comprar la Fina?"}
+{"id":"test_b-124","instruction":"Quant s'ha consumit en total d'aigua?"}
+{"id":"train_b-1541","instruction":"Quants minuts sumen les sessions d'història, i en quantes sessions?"}
+{"id":"test_b-211","instruction":"Quants papers té l'Oriol Vidal?"}
+{"id":"test_b-84","instruction":"Quins temes ha proposat la Júlia, i quants són?"}
+{"id":"train_b-1877","instruction":"Quantes coses de roba hi ha a l'equipatge?"}
+{"id":"train_b-1705","instruction":"Quants minuts sumen les rutines de força?"}
+{"id":"test_unseen_b-122","instruction":"Quants objectes ha trobat l'Anton?"}
+{"id":"train_b-136","instruction":"Quants quilòmetres fa en total la ruta de Bellaterra als torns?"}
+{"id":"train_b-1723","instruction":"Quanta gent s'ha apuntat al taller de fotografia?"}
+{"id":"train_b-103","instruction":"Dels porros, quants quilos se'n van collir i quin dia?"}
+{"id":"train_b-843","instruction":"Quants torns de cangur ha fet la família Ferrer?"}
+{"id":"train_b-834","instruction":"Quant sumen els dipòsits de les eines manuals?"}
+{"id":"train_b-1204","instruction":"De qui és el proper aniversari, i quin dia?"}
+{"id":"test_unseen_b-3","instruction":"Quants euros han costat les visites de la Dra. Puig?"}
+{"id":"test_b-85","instruction":"El rusc R-02, quan es va revisar per última vegada i on és?"}
+{"id":"train_b-1106","instruction":"Quin tema vam assajar per última vegada, qui el va compondre i quan?"}
+{"id":"train_b-1119","instruction":"Per què va faltar la Marta a l'assaig?"}
+{"id":"train_b-570","instruction":"Quina va ser l'última tasca feta, i quan?"}
+{"id":"test_b-242","instruction":"Quants quilos de peix ha pescat el Tià Roig en total?"}
+{"id":"train_b-1816","instruction":"Quants cops s'ha netejat el pis 1r 1a?"}
+{"id":"train_b-690","instruction":"Quants assaigs són dels baixos?"}
+{"id":"train_b-131","instruction":"A les 8 del matí, quants mil·ligrams cal prendre i qui els pren?"}
+{"id":"train_b-1575","instruction":"Els canelons de la nevera, de quina categoria són, qui els ha portat i quan caduquen?"}
+{"id":"train_b-39","instruction":"Quina és l'última rutina que ha començat, i quan?"}
+{"id":"train_b-1716","instruction":"Quina va ser l'última eina que vam deixar sortir, i quan?"}
+{"id":"test_b-152","instruction":"Quan s'assaja el personatge de la Mercè? I quin grup té la reserva aquell mateix dia?"}
+{"id":"train_b-555","instruction":"L'acord de canviar l'ascensor, quants vots a favor ha tingut?"}
+{"id":"train_b-1517","instruction":"Quina rutina s'ha de fer més dies a la setmana, i quants dies?"}
+{"id":"train_b-1819","instruction":"Quan és el taller de cuina vegetariana? I quin voluntari té el torn aquell mateix dia?"}
+{"id":"train_b-1171","instruction":"A l'enquesta de on fem la festa, quina opció ha guanyat?"}
+{"id":"test_unseen_b-85","instruction":"Quantes sessions porta en Xavi com a monitor?"}
+{"id":"train_b-282","instruction":"Quants quilos sumem a la parcel·la C2, i quantes collites són?"}
+{"id":"train_b-593","instruction":"Quants mil·ligrams sumen les dosis de l'avi Josep, i quantes dosis són?"}
+{"id":"train_b-60","instruction":"Quants euros sumen les quotes pendents del pàdel?"}
+{"id":"train_b-747","instruction":"Quantes fotos ha presentat l'Elisabet Cruz?"}
+{"id":"train_b-1540","instruction":"Quantes eines manuals hi ha?"}
+{"id":"train_b-1960","instruction":"Quina parada té el lloc més car, i quant val?"}
+{"id":"test_b-59","instruction":"Quants préstecs ha fet en Pere Vila?"}
+{"id":"train_b-1997","instruction":"Què ha encarregat l'Esplai Sant Jordi?"}
+{"id":"train_b-313","instruction":"Quantes vegades s'ha portat marro de cafè?"}
+{"id":"train_b-759","instruction":"Quant sumen les dosis de l'avi Josep en mil·ligrams, i quantes vegades se les ha pres?"}
+{"id":"test_unseen_b-34","instruction":"Quan he de comprar la llenya de pi? I aquell dia, de qui és l'aniversari?"}
+{"id":"train_b-1981","instruction":"Quin import ha de pagar el Biel de quota?"}
+{"id":"train_b-489","instruction":"Quina és la propera reparació que toca fer, i quan?"}
+{"id":"train_b-793","instruction":"El taller de neules i torrons, quin dia és i qui el cuina?"}
+{"id":"train_b-1025","instruction":"Quins tallers de cuina porta la Neus Ortega?"}
+{"id":"train_b-790","instruction":"Quan va entrar el jersei de nen a la cua d'arranjaments? I quina dificultat tenia la sortida d'aquell mateix dia?"}
+{"id":"train_b-1528","instruction":"Quan es va netejar el bany l'última vegada?"}

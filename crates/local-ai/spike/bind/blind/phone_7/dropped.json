@@ -1,0 +1,44 @@
+[
+ {
+  "id": 6,
+  "instruction": "El nom del projecte més recent, de qui és i quant es cobra l'hora",
+  "A": {
+   "projecte": "Cartells Festival Cabanyal",
+   "client": "Associació Cabanyal Viu",
+   "tarifa_hora": 45
+  },
+  "B": {
+   "projecte": "Web Ceràmica Roig fase 2",
+   "client": "Ceràmica Roig",
+   "tarifa_hora": 50
+  },
+  "noteA": "AMBIGU: cap projecte té data d'inici; he pres com a més recent el que ha començat més tard segons les hores i factures (primera feina i factura el 2027-04-12).",
+  "noteB": "AMBIGU: projecte amb data d'entrega més llunyana; el darrer entregat seria Invitacions boda (45 EUR/h). Tarifa de la feina del Catàleg Roig, mateix client"
+ },
+ {
+  "id": 17,
+  "instruction": "Quant he gastat en menjar des de principis d'any, sigui al negoci o a casa?",
+  "A": {
+   "total_menjar": 473.39
+  },
+  "B": {
+   "total_menjar": 419.09
+  },
+  "noteA": "Compres de menjar, el sopar al Kiyoshi i el dinar amb la Laura Climent.",
+  "noteB": "AMBIGU: inclou dinar de client (La Pepica); exclou sopar Kiyoshi (oci)"
+ },
+ {
+  "id": 34,
+  "instruction": "Quin projecte ha generat més ingressos per hora, i quants euros per hora?",
+  "A": {
+   "projecte": "Fotos de producte Verdil",
+   "euros_hora": 574.75
+  },
+  "B": {
+   "projecte": "Web Badenes",
+   "euros_hora": 195
+  },
+  "noteA": "AMBIGU: facturat amb IVA dividit per hores apuntades de cada projecte; per tarifa apuntada hi ha empat a 55 €/h (Verdil, Web Badenes, Tríptic).",
+  "noteB": "AMBIGU: ingressos sense IVA dividits per hores facturables del projecte; \"Verdil fotos\" (1 h no facturable, 475 EUR) s'ha descartat"
+ }
+]

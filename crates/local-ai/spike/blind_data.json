@@ -1,0 +1,448 @@
+{
+ "today": "dijous 17 de desembre de 2026",
+ "date": "2026-12-17",
+ "reads": {
+  "compra_pendent": {
+   "tool": "Llista de la compra",
+   "description": "Productes que encara s'han de comprar, amb la quantitat i qui els porta.",
+   "result": [
+    {
+     "producte": "iogurts",
+     "quantitat": 6,
+     "qui_ho_porta": "Mireia"
+    },
+    {
+     "producte": "pasta",
+     "quantitat": 4,
+     "qui_ho_porta": "Mireia"
+    },
+    {
+     "producte": "patates",
+     "quantitat": 3,
+     "qui_ho_porta": "Mireia"
+    },
+    {
+     "producte": "oli",
+     "quantitat": 3,
+     "qui_ho_porta": "Pol"
+    }
+   ]
+  },
+  "compra_feta": {
+   "tool": "Llista de la compra",
+   "description": "Productes ja comprats, amb qui els ha comprat i quan.",
+   "result": [
+    {
+     "producte": "ous",
+     "comprat_per": "Júlia",
+     "data": "2026-12-12"
+    },
+    {
+     "producte": "arròs",
+     "comprat_per": "Mireia",
+     "data": "2026-12-10"
+    },
+    {
+     "producte": "formatge",
+     "comprat_per": "Arnau",
+     "data": "2026-12-14"
+    },
+    {
+     "producte": "tomàquets",
+     "comprat_per": "Arnau",
+     "data": "2026-12-09"
+    },
+    {
+     "producte": "pomes",
+     "comprat_per": "Arnau",
+     "data": "2026-12-12"
+    },
+    {
+     "producte": "cafè",
+     "comprat_per": "Mireia",
+     "data": "2026-12-16"
+    }
+   ]
+  },
+  "esdeveniments": {
+   "tool": "La setmana",
+   "description": "Esdeveniments dels propers dies: títol, dia, hora, lloc i amb qui.",
+   "result": [
+    {
+     "titol": "Reunió de veïns",
+     "dia": "2026-12-15",
+     "hora": "12:30",
+     "lloc": "l'escola",
+     "amb": [
+      "Berta"
+     ]
+    },
+    {
+     "titol": "Classe de ioga",
+     "dia": "2026-12-18",
+     "hora": "17:00",
+     "lloc": "casa",
+     "amb": [
+      "Jordi",
+      "Berta"
+     ]
+    },
+    {
+     "titol": "Cinema",
+     "dia": "2026-12-17",
+     "hora": "11:00",
+     "lloc": "casa",
+     "amb": [
+      "Jordi",
+      "Xavi"
+     ]
+    },
+    {
+     "titol": "Concert",
+     "dia": "2026-12-14",
+     "hora": "17:00",
+     "lloc": "el centre cívic",
+     "amb": [
+      "Xavi"
+     ]
+    }
+   ]
+  },
+  "pagaments": {
+   "tool": "Despeses del pis",
+   "description": "Pagaments fets: concepte, import en euros, qui ha pagat, data i entre qui es reparteix.",
+   "result": [
+    {
+     "concepte": "Sopar",
+     "euros": 77.99,
+     "pagat_per": "jo",
+     "data": "2026-12-01",
+     "entre": [
+      "Roger",
+      "jo",
+      "Marta",
+      "Mireia"
+     ]
+    },
+    {
+     "concepte": "Farmàcia",
+     "euros": 58.03,
+     "pagat_per": "Roger",
+     "data": "2026-11-30",
+     "entre": [
+      "jo",
+      "Mireia"
+     ]
+    },
+    {
+     "concepte": "Bombetes",
+     "euros": 85.52,
+     "pagat_per": "Laia",
+     "data": "2026-12-12",
+     "entre": [
+      "jo",
+      "Marta",
+      "Mireia",
+      "Roger"
+     ]
+    },
+    {
+     "concepte": "Internet",
+     "euros": 16.11,
+     "pagat_per": "Mireia",
+     "data": "2026-12-01",
+     "entre": [
+      "Roger",
+      "Marta",
+      "Laia"
+     ]
+    }
+   ]
+  },
+  "saldos": {
+   "tool": "Despeses del pis",
+   "description": "Quant deu o li deuen a cada persona del pis ara mateix.",
+   "result": [
+    {
+     "persona": "Anna",
+     "saldo_euros": 25.26
+    },
+    {
+     "persona": "Pol",
+     "saldo_euros": -8.61
+    },
+    {
+     "persona": "Oriol",
+     "saldo_euros": 53.67
+    },
+    {
+     "persona": "jo",
+     "saldo_euros": -30.99
+    }
+   ]
+  },
+  "receptes": {
+   "tool": "Receptari",
+   "description": "Receptes guardades: nom del plat, ingredients amb quantitat, passos i minuts de cocció.",
+   "result": [
+    {
+     "plat": "arròs al forn",
+     "ingredients": [
+      "pa",
+      "ceba",
+      "carn"
+     ],
+     "minuts": 30
+    },
+    {
+     "plat": "canelons",
+     "ingredients": [
+      "pasta",
+      "pa",
+      "tomàquet"
+     ],
+     "minuts": 20
+    },
+    {
+     "plat": "escalivada",
+     "ingredients": [
+      "oli",
+      "pasta",
+      "tomàquet"
+     ],
+     "minuts": 45
+    },
+    {
+     "plat": "macarrons",
+     "ingredients": [
+      "arròs",
+      "pa",
+      "carn"
+     ],
+     "minuts": 90
+    }
+   ]
+  },
+  "tasques_obertes": {
+   "tool": "Tasques de casa",
+   "description": "Feines de casa per fer: què, a qui li toca i per a quin dia.",
+   "result": [
+    {
+     "tasca": "escombrar",
+     "a_qui_li_toca": "Anna",
+     "per_a": "2026-12-24"
+    },
+    {
+     "tasca": "treure les escombraries",
+     "a_qui_li_toca": "Anna",
+     "per_a": "2026-12-19"
+    },
+    {
+     "tasca": "aspirar",
+     "a_qui_li_toca": "Anna",
+     "per_a": "2026-12-23"
+    },
+    {
+     "tasca": "fregar els plats",
+     "a_qui_li_toca": "Jordi",
+     "per_a": "2026-12-21"
+    }
+   ]
+  },
+  "tasques_fetes": {
+   "tool": "Tasques de casa",
+   "description": "Feines ja fetes, qui les ha fet i quan.",
+   "result": [
+    {
+     "tasca": "fregar els plats",
+     "feta_per": "Pau",
+     "data": "2026-12-15"
+    },
+    {
+     "tasca": "regar les plantes",
+     "feta_per": "Roger",
+     "data": "2026-12-12"
+    },
+    {
+     "tasca": "escombrar",
+     "feta_per": "Anna",
+     "data": "2026-12-12"
+    },
+    {
+     "tasca": "netejar el bany",
+     "feta_per": "Clara",
+     "data": "2026-12-16"
+    },
+    {
+     "tasca": "posar rentadores",
+     "feta_per": "Pau",
+     "data": "2026-12-12"
+    },
+    {
+     "tasca": "treure les escombraries",
+     "feta_per": "Anna",
+     "data": "2026-12-12"
+    }
+   ]
+  },
+  "compres": {
+   "tool": "Estoc de llenya",
+   "description": "Retorna cada compra amb el tipus de llenya, el proveïdor, els quilos, el preu en euros i la data.",
+   "result": [
+    {
+     "llenya": "Pi",
+     "proveidor": "Llenyes Casanovas",
+     "quilos": 250,
+     "euros": 55.0,
+     "data": "2027-01-15"
+    },
+    {
+     "llenya": "Faig",
+     "proveidor": "Llenyes Casanovas",
+     "quilos": 300,
+     "euros": 96.0,
+     "data": "2026-12-03"
+    },
+    {
+     "llenya": "Roure",
+     "proveidor": "Forn de Llenya Ponts",
+     "quilos": 400,
+     "euros": 110.0,
+     "data": "2026-12-17"
+    }
+   ]
+  },
+  "sessions_practica": {
+   "tool": "Pràctica de piano",
+   "description": "Retorna les sessions amb l'alumne, l'obra treballada, la data, els minuts practicats i la valoració del professor de l'1 al 5.",
+   "result": [
+    {
+     "alumne": "Èlia",
+     "obra": "Gymnopédie núm. 1",
+     "data": "2026-12-09",
+     "minuts": 50,
+     "valoracio": 5
+    },
+    {
+     "alumne": "Arnau",
+     "obra": "Sonatina de Clementi",
+     "data": "2026-12-05",
+     "minuts": 35,
+     "valoracio": 4
+    },
+    {
+     "alumne": "Èlia",
+     "obra": "Gymnopédie núm. 1",
+     "data": "2026-12-03",
+     "minuts": 45,
+     "valoracio": 4
+    },
+    {
+     "alumne": "Arnau",
+     "obra": "Per a Elisa",
+     "data": "2026-11-30",
+     "minuts": 40,
+     "valoracio": 3
+    },
+    {
+     "alumne": "Mariona",
+     "obra": "Minuet en sol",
+     "data": "2026-11-30",
+     "minuts": 25,
+     "valoracio": 4
+    },
+    {
+     "alumne": "Mariona",
+     "obra": "Minuet en sol",
+     "data": "2026-12-02",
+     "minuts": 30,
+     "valoracio": 5
+    }
+   ]
+  },
+  "comandes": {
+   "tool": "Cooperativa de consum",
+   "description": "Retorna cada producte demanat amb el productor, la categoria, la quantitat, el preu per unitat en euros i la data d'entrega.",
+   "result": [
+    {
+     "producte": "Formatge de cabra",
+     "productor": "Cabrals",
+     "categoria": "formatge",
+     "quantitat": 8,
+     "preu": 6.5,
+     "entrega": "2026-12-11"
+    },
+    {
+     "producte": "Pomes Gala",
+     "productor": "Fruits Ponent",
+     "categoria": "fruita",
+     "quantitat": 20,
+     "preu": 2.1,
+     "entrega": "2026-12-18"
+    },
+    {
+     "producte": "Mel de romaní",
+     "productor": "Apicultura Gorina",
+     "categoria": "mel",
+     "quantitat": 9,
+     "preu": 7.8,
+     "entrega": "2026-12-18"
+    },
+    {
+     "producte": "Ous de pagès",
+     "productor": "Granja Can Sala",
+     "categoria": "ous",
+     "quantitat": 12,
+     "preu": 3.2,
+     "entrega": "2026-12-04"
+    },
+    {
+     "producte": "Llegums de Tolosa",
+     "productor": "Mas Roig",
+     "categoria": "llegums",
+     "quantitat": 10,
+     "preu": 2.9,
+     "entrega": "2026-12-11"
+    }
+   ]
+  },
+  "objectes": {
+   "tool": "Objectes perduts",
+   "description": "Retorna cada objecte amb el tipus, el lloc on es va trobar, la data, qui el va trobar i si s'ha retornat.",
+   "result": [
+    {
+     "objecte": "Paraigua negre",
+     "tipus": "paraigües",
+     "lloc": "bar",
+     "data": "2026-12-07",
+     "trobat_per": "Maria",
+     "retornat": false
+    },
+    {
+     "objecte": "Bufanda blava",
+     "tipus": "roba",
+     "lloc": "sala gran",
+     "data": "2026-11-25",
+     "trobat_per": "Maria",
+     "retornat": true
+    },
+    {
+     "objecte": "Guants infantils",
+     "tipus": "roba",
+     "lloc": "pati",
+     "data": "2026-12-14",
+     "trobat_per": "Anton",
+     "retornat": true
+    },
+    {
+     "objecte": "Ulleres de sol",
+     "tipus": "complements",
+     "lloc": "sala gran",
+     "data": "2027-01-03",
+     "trobat_per": "Anton",
+     "retornat": false
+    }
+   ]
+  }
+ }
+}

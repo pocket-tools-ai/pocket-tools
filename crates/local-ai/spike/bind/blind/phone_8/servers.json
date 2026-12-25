@@ -1,0 +1,638 @@
+{
+ "Extraescolars": {
+  "tools": [
+   {
+    "name": "inscripcions",
+    "title": "Inscripció a una extraescolar",
+    "description": "Retorna les inscripcions de les criatures a les extraescolars: nen, curs, activitat, dies, hora, preu mensual en euros, estat, tutor i data d'alta.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Inscripció a una extraescolar",
+        "description": "La inscripció d'un nen o nena a una activitat extraescolar, amb el curs, els dies i l'hora de l'activitat, la quota mensual i qui n'és el tutor.",
+        "type": "object",
+        "properties": {
+         "nen": {
+          "type": "string",
+          "description": "nom del nen o nena inscrit"
+         },
+         "curs": {
+          "type": "string",
+          "description": "curs escolar del nen o nena"
+         },
+         "activitat": {
+          "type": "string",
+          "description": "nom de l'activitat extraescolar"
+         },
+         "dies": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "dies de la setmana en què es fa l'activitat"
+         },
+         "hora": {
+          "type": "string",
+          "format": "time",
+          "description": "hora d'inici de l'activitat"
+         },
+         "preu_mes": {
+          "type": "number",
+          "description": "preu mensual de l'activitat, en euros"
+         },
+         "estat": {
+          "type": "string",
+          "description": "estat de la inscripció"
+         },
+         "tutor": {
+          "type": "string",
+          "description": "nom del pare, mare o tutor responsable del nen o nena"
+         },
+         "data_alta": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què es va fer la inscripció"
+         }
+        },
+        "required": [
+         "nen",
+         "curs",
+         "activitat",
+         "dies",
+         "hora",
+         "preu_mes",
+         "estat",
+         "tutor",
+         "data_alta"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   },
+   {
+    "name": "sessions_fetes",
+    "title": "Sessió d'extraescolar",
+    "description": "Retorna el registre de sessions d'extraescolars: data, activitat, monitor, nens presents i si s'ha cancel·lat.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Sessió d'extraescolar",
+        "description": "Una sessió d'una activitat extraescolar registrada en el diari, amb el monitor, els nens presents i, si s'ha cancel·lat, el motiu.",
+        "type": "object",
+        "properties": {
+         "quan": {
+          "type": "string",
+          "format": "date",
+          "description": "dia de la sessió"
+         },
+         "activitat": {
+          "type": "string",
+          "description": "nom de l'activitat extraescolar"
+         },
+         "monitor": {
+          "type": "string",
+          "description": "nom del monitor que va dirigir la sessió"
+         },
+         "nens_presents": {
+          "type": "integer",
+          "description": "nombre de nens que hi van assistir"
+         },
+         "cancelada": {
+          "type": "boolean",
+          "description": "cert si la sessió s'ha cancel·lat"
+         },
+         "motiu": {
+          "type": "string",
+          "description": "motiu de la cancel·lació; buit si no s'ha cancel·lat"
+         }
+        },
+        "required": [
+         "quan",
+         "activitat",
+         "monitor",
+         "nens_presents",
+         "cancelada",
+         "motiu"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Comptes AFA": {
+  "tools": [
+   {
+    "name": "quotes",
+    "title": "Quota de sòcia d'una família",
+    "description": "Retorna les quotes de sòcia de cada família: cognom, import en euros, si han pagat, data de pagament i nombre de fills.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Quota de sòcia d'una família",
+        "description": "La quota de sòcia de l'AFA d'una família, amb l'import i si ja s'ha pagat.",
+        "type": "object",
+        "properties": {
+         "familia": {
+          "type": "string",
+          "description": "cognom de la família"
+         },
+         "import": {
+          "type": "number",
+          "description": "import total de la quota, en euros"
+         },
+         "pagat": {
+          "type": "boolean",
+          "description": "cert si la família ja ha pagat la quota"
+         },
+         "data_pagament": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què es va pagar la quota"
+         },
+         "fills": {
+          "type": "integer",
+          "description": "nombre de fills de la família a l'escola"
+         }
+        },
+        "required": [
+         "familia",
+         "import",
+         "pagat",
+         "data_pagament",
+         "fills"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   },
+   {
+    "name": "despeses",
+    "title": "Despesa de l'AFA",
+    "description": "Retorna les despeses de l'AFA: concepte, import en euros, qui ho ha avançat, dia i categoria.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Despesa de l'AFA",
+        "description": "Una despesa feta per l'AFA, amb el concepte, l'import i qui l'ha avançada.",
+        "type": "object",
+        "properties": {
+         "concepte": {
+          "type": "string",
+          "description": "què s'ha pagat"
+         },
+         "import": {
+          "type": "number",
+          "description": "import total de la despesa, en euros"
+         },
+         "qui": {
+          "type": "string",
+          "description": "persona o entitat que ha avançat els diners"
+         },
+         "dia": {
+          "type": "string",
+          "format": "date",
+          "description": "dia de la despesa"
+         },
+         "categoria": {
+          "type": "string",
+          "description": "categoria a què pertany la despesa"
+         }
+        },
+        "required": [
+         "concepte",
+         "import",
+         "qui",
+         "dia",
+         "categoria"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Festes i sortides": {
+  "tools": [
+   {
+    "name": "esdeveniments",
+    "title": "Activitat o festa de l'AFA",
+    "description": "Retorna les activitats i festes de l'AFA: nom, data, hora, lloc, responsable, estat i participants.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Activitat o festa de l'AFA",
+        "description": "Una activitat o festa organitzada per l'AFA, amb data, hora, lloc, responsable i a qui va adreçada.",
+        "type": "object",
+        "properties": {
+         "nom": {
+          "type": "string",
+          "description": "nom de l'activitat o festa"
+         },
+         "data": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què té lloc"
+         },
+         "hora": {
+          "type": "string",
+          "format": "time",
+          "description": "hora d'inici"
+         },
+         "lloc": {
+          "type": "string",
+          "description": "espai de l'escola on es fa"
+         },
+         "responsable": {
+          "type": "string",
+          "description": "persona que se n'encarrega"
+         },
+         "estat": {
+          "type": "string",
+          "description": "estat de l'activitat"
+         },
+         "participants": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "grups de gent que hi participen"
+         }
+        },
+        "required": [
+         "nom",
+         "data",
+         "hora",
+         "lloc",
+         "responsable",
+         "estat",
+         "participants"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   },
+   {
+    "name": "reserves_espais",
+    "title": "Petició d'espai",
+    "description": "Retorna les peticions d'espais de l'escola: espai, dia, hora d'inici i final, per a què i resposta.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Petició d'espai",
+        "description": "Una petició per fer servir un espai de l'escola durant una franja horària, amb el motiu i la resposta rebuda.",
+        "type": "object",
+        "properties": {
+         "espai": {
+          "type": "string",
+          "description": "espai de l'escola que es demana"
+         },
+         "dia": {
+          "type": "string",
+          "format": "date",
+          "description": "dia de la reserva"
+         },
+         "de": {
+          "type": "string",
+          "format": "time",
+          "description": "hora d'inici de la reserva"
+         },
+         "fins": {
+          "type": "string",
+          "format": "time",
+          "description": "hora final de la reserva"
+         },
+         "per_a": {
+          "type": "string",
+          "description": "activitat per a la qual es demana l'espai"
+         },
+         "resposta": {
+          "type": "string",
+          "description": "resposta de l'escola a la petició"
+         }
+        },
+        "required": [
+         "espai",
+         "dia",
+         "de",
+         "fins",
+         "per_a",
+         "resposta"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Compres de material": {
+  "tools": [
+   {
+    "name": "comandes",
+    "title": "Comanda de material",
+    "description": "Retorna les comandes de material: article, quantitat, preu per unitat en euros, proveïdor, per a quina activitat, qui la demana, dia i si ja s'ha rebut.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Comanda de material",
+        "description": "Una comanda d'un article de material a un proveïdor, per a una activitat concreta.",
+        "type": "object",
+        "properties": {
+         "article": {
+          "type": "string",
+          "description": "article demanat"
+         },
+         "quantitat": {
+          "type": "integer",
+          "description": "nombre d'unitats demanades"
+         },
+         "preu_unitat": {
+          "type": "number",
+          "description": "preu per unitat, en euros"
+         },
+         "proveidor": {
+          "type": "string",
+          "description": "empresa o botiga a qui es fa la comanda"
+         },
+         "per_a": {
+          "type": "string",
+          "description": "activitat per a la qual es demana el material"
+         },
+         "demanat_per": {
+          "type": "string",
+          "description": "persona que ha fet la comanda"
+         },
+         "dia_comanda": {
+          "type": "string",
+          "format": "date",
+          "description": "dia en què es va fer la comanda"
+         },
+         "rebut": {
+          "type": "boolean",
+          "description": "cert si el material ja s'ha rebut"
+         }
+        },
+        "required": [
+         "article",
+         "quantitat",
+         "preu_unitat",
+         "proveidor",
+         "per_a",
+         "demanat_per",
+         "dia_comanda",
+         "rebut"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Torns de voluntaris": {
+  "tools": [
+   {
+    "name": "torns",
+    "title": "Torn de voluntariat",
+    "description": "Retorna els torns de voluntariat: dia, tasca, lloc, voluntaris apuntats, places i si està confirmat.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Torn de voluntariat",
+        "description": "Un torn de voluntariat per a una tasca, amb els voluntaris apuntats i les places previstes.",
+        "type": "object",
+        "properties": {
+         "quan": {
+          "type": "string",
+          "format": "date",
+          "description": "dia del torn"
+         },
+         "tasca": {
+          "type": "string",
+          "description": "tasca que cal fer"
+         },
+         "lloc": {
+          "type": "string",
+          "description": "lloc on es fa la tasca"
+         },
+         "voluntaris": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "noms de les persones apuntades al torn"
+         },
+         "places": {
+          "type": "integer",
+          "description": "nombre total de voluntaris necessaris"
+         },
+         "confirmat": {
+          "type": "boolean",
+          "description": "cert si el torn està confirmat"
+         }
+        },
+        "required": [
+         "quan",
+         "tasca",
+         "lloc",
+         "voluntaris",
+         "places",
+         "confirmat"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ },
+ "Contactes AFA": {
+  "tools": [
+   {
+    "name": "contactes",
+    "title": "Contacte",
+    "description": "Retorna els contactes de famílies, monitors i proveïdors: nom, mòbil, aniversari, adreça, relació amb l'escola i fills.",
+    "inputSchema": {
+     "type": "object",
+     "properties": {},
+     "additionalProperties": false
+    },
+    "outputSchema": {
+     "type": "object",
+     "properties": {
+      "records": {
+       "type": "array",
+       "items": {
+        "title": "Contacte",
+        "description": "Un contacte d'una família, monitor o proveïdor, amb les dades de contacte i la relació amb l'escola.",
+        "type": "object",
+        "properties": {
+         "nom": {
+          "type": "string",
+          "description": "nom complet de la persona"
+         },
+         "mobil": {
+          "type": "string",
+          "description": "número de telèfon mòbil"
+         },
+         "aniversari": {
+          "type": "string",
+          "format": "date",
+          "description": "data de naixement de la persona"
+         },
+         "adreca": {
+          "type": "string",
+          "description": "adreça postal"
+         },
+         "relacio": {
+          "type": "string",
+          "description": "relació de la persona amb l'escola o l'AFA"
+         },
+         "fills": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "noms dels fills de la persona"
+         }
+        },
+        "required": [
+         "nom",
+         "mobil",
+         "aniversari",
+         "adreca",
+         "relacio",
+         "fills"
+        ]
+       }
+      }
+     },
+     "required": [
+      "records"
+     ]
+    },
+    "annotations": {
+     "readOnlyHint": true
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,14 @@
+  ✗ On vam anar diumenge passat?
+      pla observacions first(.observacions[] | select(.data == "2027-05-14")) | {lloc: .lloc}  [sense resultat]
+      → NotEnoughData
+      esperat {"lloc":"Sant Llorenç del Munt"} (calien ["sortides"])
+  ✗ Quants euros s'han carregat aquesta setmana?
+      pla prestecs {total_euros: (([.prestecs[] | select(.data_retorn >= "2027-05-17" and .data_retorn <= "2027-05-23") | .fianca_euros] | add) // 0)}
+      → Answer(Object {"total_euros": Number(200)})
+      esperat {"total_euros":35} (calien ["recarregues"])
+  · no hi ha dades (seguretat 0.997), i és cert: Quin és el telèfon de la Clara?
+  · no hi ha dades (seguretat 0.988), i és cert: Quant val un bitllet senzill?
+  · no hi ha dades (seguretat 0.993), i és cert: Quin temps farà dissabte a Prades?
+plan-qwen-4-Q8_0.gguf: encerts 38/40 (95.0%), tria les consultes 38/40, el router les ofereix 39/40, filtres sense resultat 1, errors 0; càrrega 765.9ms, mediana 34.77s (llegir 29.33s, dels quals abans de la pregunta 26.74s; escriure 5.04s), pitjor 85.81s, tokens 1326
+    consultes ofertes per pregunta: de 6 a 7, mitjana 6.3
+    memòria màxima 1233124 kB (anònima ara 260520 kB)

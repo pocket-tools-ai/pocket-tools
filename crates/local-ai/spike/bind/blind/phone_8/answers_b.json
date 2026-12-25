@@ -1,0 +1,697 @@
+{
+ "0": {
+  "answer": {
+   "total": 12
+  },
+  "rows": {
+   "inscripcions": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    6,
+    8,
+    9,
+    10,
+    11,
+    13,
+    14
+   ]
+  },
+  "note": "AMBIGU: compto les 'pendent de pagament' (Biel Mas, Marc Sala) com a apuntades; excloc llista d'espera i baixes (confirmades soles: 10)"
+ },
+ "1": {
+  "answer": {
+   "total_eur": 630
+  },
+  "rows": {
+   "quotes": [
+    0,
+    1,
+    2,
+    3,
+    5,
+    6,
+    8,
+    9,
+    10,
+    13,
+    14,
+    15
+   ]
+  },
+  "note": ""
+ },
+ "2": {
+  "answer": {
+   "nom": "Sortida al Parc de Céllecs",
+   "data": "2027-04-16"
+  },
+  "rows": {
+   "esdeveniments": [
+    4
+   ]
+  },
+  "note": ""
+ },
+ "3": {
+  "answer": {
+   "pendents": 5
+  },
+  "rows": {
+   "comandes": [
+    0,
+    9,
+    10,
+    14,
+    16
+   ]
+  },
+  "note": ""
+ },
+ "4": {
+  "answer": {
+   "tasques": 5
+  },
+  "rows": {
+   "torns": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ]
+  },
+  "note": ""
+ },
+ "5": {
+  "answer": {
+   "quota_maxima_eur": 90,
+   "monitor": "Sarah Doyle",
+   "material_mes_car": "Pantalla de projecció"
+  },
+  "rows": {
+   "quotes": [
+    1,
+    15
+   ],
+   "sessions_fetes": [
+    0
+   ],
+   "comandes": [
+    14
+   ]
+  },
+  "note": "AMBIGU: 'més car' llegit com a preu per unitat (Pantalla 89 EUR); pel total de la línia seria Cadires plegables (373,50). Monitor: qualsevol d'una activitat de tarda"
+ },
+ "6": {
+  "answer": {
+   "sortida": "Sortida al Parc de Céllecs",
+   "voluntaris": 3,
+   "criatures": 12
+  },
+  "rows": {
+   "esdeveniments": [
+    4
+   ],
+   "torns": [
+    6
+   ],
+   "inscripcions": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    6,
+    8,
+    9,
+    10,
+    11,
+    13,
+    14
+   ]
+  },
+  "note": "AMBIGU: criatures com a Q0 (12 comptant pendents de pagament; 10 si només confirmades)"
+ },
+ "7": {
+  "answer": {
+   "despesa_eur": 39.5,
+   "material": "Farmaciola de camp",
+   "torn": "2027-04-16"
+  },
+  "rows": {
+   "despeses": [
+    11
+   ],
+   "comandes": [
+    15
+   ],
+   "torns": [
+    6
+   ]
+  },
+  "note": "Últim material arribat per data de comanda (no hi ha data d'arribada)"
+ },
+ "8": {
+  "answer": {
+   "telefon_proveidor": "937 96 14 25",
+   "darrera_sessio": "2027-04-13",
+   "propera_festa": "Sant Jordi: paradeta de llibres"
+  },
+  "rows": {
+   "contactes": [
+    14
+   ],
+   "sessions_fetes": [
+    13
+   ],
+   "esdeveniments": [
+    3
+   ]
+  },
+  "note": "AMBIGU: 'festa' en sentit estricte (no la Sortida al Parc de Céllecs del 16/04, que és sortida); proveïdor: Floristeria Carme"
+ },
+ "9": {
+  "answer": {
+   "families_pagat": 2,
+   "compres": 7,
+   "sortides": 1
+  },
+  "rows": {
+   "quotes": [
+    14,
+    15
+   ],
+   "comandes": [
+    0,
+    1,
+    9,
+    10,
+    14,
+    15,
+    16
+   ],
+   "esdeveniments": [
+    4
+   ]
+  },
+  "note": ""
+ },
+ "10": {
+  "answer": {
+   "diferencia_eur": -1009.55
+  },
+  "rows": {
+   "quotes": [
+    0,
+    1,
+    2,
+    3,
+    5,
+    6,
+    8,
+    9,
+    10,
+    13,
+    14,
+    15
+   ],
+   "comandes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ]
+  },
+  "note": "AMBIGU: material = tota la tool de compres (rebudes o no); no hi sumo les despeses de categoria material (99,10)"
+ },
+ "11": {
+  "answer": {
+   "percentatge": 50.4
+  },
+  "rows": {
+   "comandes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "despeses": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ]
+  },
+  "note": "AMBIGU: denominador = despeses + compres de material; numerador només la tool de compres"
+ },
+ "12": {
+  "answer": {
+   "mitjana": 2.33
+  },
+  "rows": {
+   "esdeveniments": [
+    0,
+    2,
+    13
+   ],
+   "torns": [
+    0,
+    2,
+    3
+   ]
+  },
+  "note": "Festes fetes: Esmorzar solidari (3), Xocolatada (2), Carnestoltes (2); reunió de la junta no és festa ni sortida"
+ },
+ "13": {
+  "answer": {
+   "eur_per_criatura": 136.63
+  },
+  "rows": {
+   "comandes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "inscripcions": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    6,
+    8,
+    9,
+    10,
+    11,
+    13,
+    14
+   ]
+  },
+  "note": "AMBIGU: 12 criatures (amb pendents de pagament)"
+ },
+ "14": {
+  "answer": {
+   "pendent_eur": 90
+  },
+  "rows": {
+   "inscripcions": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    6,
+    8,
+    9,
+    10,
+    11,
+    13,
+    14
+   ],
+   "quotes": [
+    4,
+    11
+   ]
+  },
+  "note": "AMBIGU: quota més habitual 45; criatures apuntades amb família que no ha pagat: Biel Mas (Mas) i Marc Sala (Sala) = 2 x 45"
+ },
+ "15": {
+  "answer": {
+   "total_eur": 1955.5
+  },
+  "rows": {
+   "despeses": [
+    0,
+    1,
+    9,
+    10,
+    11
+   ],
+   "comandes": [
+    0,
+    1,
+    9,
+    10,
+    14,
+    15,
+    16
+   ]
+  },
+  "note": ""
+ },
+ "16": {
+  "answer": {
+   "persones": 15
+  },
+  "rows": {
+   "contactes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    14,
+    15
+   ]
+  },
+  "note": "Exclou 'Direcció de l'escola' (ni família, ni monitor ni proveïdor)"
+ },
+ "17": {
+  "answer": {
+   "total": 18
+  },
+  "rows": {
+   "esdeveniments": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    9,
+    10,
+    11,
+    12
+   ],
+   "torns": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "note": "AMBIGU: compto tots els esdeveniments no cancel·lats des d'avui (inclosos pendents de permís/data) i tots els torns; excloc la Jornada de portes obertes cancel·lada"
+ },
+ "18": {
+  "answer": {
+   "dies": [
+    "2027-04-08",
+    "2027-04-09",
+    "2027-04-13",
+    "2027-04-16",
+    "2027-04-21",
+    "2027-04-23",
+    "2027-04-29"
+   ]
+  },
+  "rows": {
+   "sessions_fetes": [
+    11,
+    12,
+    13
+   ],
+   "esdeveniments": [
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "note": "AMBIGU: només sessions registrades i esdeveniments; no compto l'horari setmanal ni reserves d'espais"
+ },
+ "19": {
+  "answer": {
+   "total_eur": 227.35
+  },
+  "rows": {
+   "despeses": [
+    4,
+    9,
+    13
+   ],
+   "comandes": [
+    8
+   ]
+  },
+  "note": "Menjar: despeses categoria menjar + xocolata a la tassa (vasos i globus no són menjar)"
+ },
+ "20": {
+  "answer": null,
+  "rows": {
+   "torns": [
+    6
+   ]
+  },
+  "note": "El proper torn (2027-04-16) té tres voluntaris de famílies diferents (L. Roca, Rosa Gómez, Eduard Camps): no hi ha una sola família"
+ },
+ "21": {
+  "answer": null,
+  "rows": {},
+  "note": "Cap contacte té correu electrònic"
+ },
+ "22": {
+  "answer": null,
+  "rows": {},
+  "note": "Cap eina guarda adreces d'espais (Pati gran / Parc de Céllecs)"
+ },
+ "23": {
+  "answer": null,
+  "rows": {
+   "comandes": [
+    14
+   ]
+  },
+  "note": "Últim material comprat (2027-04-13) a Electrònica Pla, que no és als contactes"
+ },
+ "24": {
+  "answer": null,
+  "rows": {
+   "quotes": [
+    15
+   ]
+  },
+  "note": "Última quota pagada: família Vila (2027-04-07), que no és als contactes: no hi ha telèfon"
+ },
+ "25": {
+  "answer": null,
+  "rows": {},
+  "note": "Empat: Núria, Marta, Carles i Pere Vidal amb 2 torns fets cadascun"
+ },
+ "26": {
+  "answer": null,
+  "rows": {},
+  "note": "Cap proveïdor té correu; el material més car és de Electrònica Pla, sense contacte"
+ },
+ "27": {
+  "answer": null,
+  "rows": {},
+  "note": "Només hi ha una sortida (Parc de Céllecs) i no hi ha cap adreça d'espais"
+ },
+ "28": {
+  "answer": null,
+  "rows": {},
+  "note": "Empat a sessions fetes (no cancel·lades), ja sigui aquest trimestre natural (1 cadascuna) o els darrers mesos (Futbol sala 3, Dansa 3)"
+ },
+ "29": {
+  "answer": {
+   "total_eur": 90
+  },
+  "rows": {
+   "inscripcions": [
+    0,
+    14
+   ],
+   "quotes": [
+    1
+   ]
+  },
+  "note": "Família Ferrer (Pau i Dani), quota 90 pagada"
+ },
+ "30": {
+  "answer": {
+   "activitat": "Teatre",
+   "criatures": 3
+  },
+  "rows": {
+   "inscripcions": [
+    1,
+    6,
+    13
+   ]
+  },
+  "note": ""
+ },
+ "31": {
+  "answer": null,
+  "rows": {},
+  "note": "Moltes famílies empaten amb 1 torn"
+ },
+ "32": {
+  "answer": {
+   "categoria": "material",
+   "total_eur": 1738.65
+  },
+  "rows": {
+   "comandes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "despeses": [
+    6,
+    12
+   ]
+  },
+  "note": "Compres de material comptades com a categoria material + despeses categoria material (31,80+67,30)"
+ },
+ "33": {
+  "answer": {
+   "mes": "2027-04",
+   "total_eur": 1153.9
+  },
+  "rows": {
+   "comandes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ]
+  },
+  "note": ""
+ },
+ "34": {
+  "answer": {
+   "proveidor": "Distribucions Vila",
+   "total_eur": 29
+  },
+  "rows": {
+   "comandes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ]
+  },
+  "note": ""
+ },
+ "35": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda el pressupost del curs que ve"
+ },
+ "36": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda notes"
+ },
+ "37": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda el temps"
+ },
+ "38": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda el nombre d'alumnes de l'escola"
+ },
+ "39": {
+  "answer": null,
+  "rows": {},
+  "note": "cap eina guarda dietes ni al·lèrgies"
+ }
+}

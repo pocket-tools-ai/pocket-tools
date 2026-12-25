@@ -1,0 +1,4101 @@
+{
+ "date": "2027-04-21",
+ "tools": [
+  {
+   "name": "Canguratges",
+   "queries": [
+    {
+     "name": "canguratges",
+     "description": "Llista de canguratges amb la data, qui fa de cangur, a quin infant cuida, les hores, els euros per hora i si ja s'ha pagat.",
+     "records": [
+      {
+       "data": "2027-03-14",
+       "cangur": "Marta",
+       "infant": "Pau",
+       "hores": 4,
+       "euros_hora": 8,
+       "pagat": true
+      },
+      {
+       "data": "2027-03-20",
+       "cangur": "Laia",
+       "infant": "Júlia",
+       "hores": 3,
+       "euros_hora": 9,
+       "pagat": true
+      },
+      {
+       "data": "2027-03-27",
+       "cangur": "Marta",
+       "infant": "Pau",
+       "hores": 5,
+       "euros_hora": 8,
+       "pagat": true
+      },
+      {
+       "data": "2027-04-03",
+       "cangur": "Joan",
+       "infant": "Martí",
+       "hores": 3,
+       "euros_hora": 10,
+       "pagat": true
+      },
+      {
+       "data": "2027-04-10",
+       "cangur": "Laia",
+       "infant": "Júlia",
+       "hores": 4,
+       "euros_hora": 9,
+       "pagat": true
+      },
+      {
+       "data": "2027-04-16",
+       "cangur": "Marta",
+       "infant": "Pau",
+       "hores": 3,
+       "euros_hora": 8,
+       "pagat": false
+      },
+      {
+       "data": "2027-04-20",
+       "cangur": "Joan",
+       "infant": "Martí",
+       "hores": 2,
+       "euros_hora": 10,
+       "pagat": false
+      },
+      {
+       "data": "2027-04-21",
+       "cangur": "Laia",
+       "infant": "Júlia",
+       "hores": 3,
+       "euros_hora": 9,
+       "pagat": false
+      },
+      {
+       "data": "2027-04-24",
+       "cangur": "Marta",
+       "infant": "Pau",
+       "hores": 5,
+       "euros_hora": 8,
+       "pagat": false
+      },
+      {
+       "data": "2027-04-30",
+       "cangur": "Núria",
+       "infant": "Martí",
+       "hores": 4,
+       "euros_hora": 10,
+       "pagat": false
+      },
+      {
+       "data": "2027-05-08",
+       "cangur": "Núria",
+       "infant": "Júlia",
+       "hores": 6,
+       "euros_hora": 10,
+       "pagat": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Visites a l'àvia",
+   "queries": [
+    {
+     "name": "visites_avia",
+     "description": "Llista de visites a l'àvia amb la data, qui hi va, la franja del dia, els minuts que s'hi ha estat i si li ha portat menjar.",
+     "records": [
+      {
+       "data": "2027-03-13",
+       "visitant": "Montse",
+       "franja": "matí",
+       "minuts": 90,
+       "porta_menjar": true
+      },
+      {
+       "data": "2027-03-17",
+       "visitant": "Jordi",
+       "franja": "tarda",
+       "minuts": 60,
+       "porta_menjar": false
+      },
+      {
+       "data": "2027-03-24",
+       "visitant": "Anna",
+       "franja": "tarda",
+       "minuts": 120,
+       "porta_menjar": true
+      },
+      {
+       "data": "2027-03-31",
+       "visitant": "Montse",
+       "franja": "matí",
+       "minuts": 75,
+       "porta_menjar": true
+      },
+      {
+       "data": "2027-04-04",
+       "visitant": "Pere",
+       "franja": "tarda",
+       "minuts": 45,
+       "porta_menjar": false
+      },
+      {
+       "data": "2027-04-11",
+       "visitant": "Anna",
+       "franja": "matí",
+       "minuts": 100,
+       "porta_menjar": true
+      },
+      {
+       "data": "2027-04-15",
+       "visitant": "Jordi",
+       "franja": "nit",
+       "minuts": 30,
+       "porta_menjar": false
+      },
+      {
+       "data": "2027-04-19",
+       "visitant": "Montse",
+       "franja": "tarda",
+       "minuts": 80,
+       "porta_menjar": true
+      },
+      {
+       "data": "2027-04-21",
+       "visitant": "Pere",
+       "franja": "matí",
+       "minuts": 60,
+       "porta_menjar": false
+      },
+      {
+       "data": "2027-04-23",
+       "visitant": "Anna",
+       "franja": "tarda",
+       "minuts": 110,
+       "porta_menjar": true
+      },
+      {
+       "data": "2027-04-25",
+       "visitant": "Jordi",
+       "franja": "matí",
+       "minuts": 60,
+       "porta_menjar": false
+      },
+      {
+       "data": "2027-04-28",
+       "visitant": "Montse",
+       "franja": "nit",
+       "minuts": 40,
+       "porta_menjar": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Voluntariat",
+   "queries": [
+    {
+     "name": "torns_voluntariat",
+     "description": "Llista de torns de voluntariat amb la data, el voluntari, el lloc, la tasca i les hores.",
+     "records": [
+      {
+       "data": "2027-03-15",
+       "voluntari": "Montse",
+       "lloc": "Banc d'Aliments",
+       "tasca": "classificar",
+       "hores": 3
+      },
+      {
+       "data": "2027-03-22",
+       "voluntari": "Marta",
+       "lloc": "Menjador Social",
+       "tasca": "servir",
+       "hores": 4
+      },
+      {
+       "data": "2027-03-29",
+       "voluntari": "Ramon",
+       "lloc": "Banc d'Aliments",
+       "tasca": "descarregar",
+       "hores": 2
+      },
+      {
+       "data": "2027-04-05",
+       "voluntari": "Marta",
+       "lloc": "Menjador Social",
+       "tasca": "cuinar",
+       "hores": 5
+      },
+      {
+       "data": "2027-04-12",
+       "voluntari": "Ramon",
+       "lloc": "Casal de Gent Gran",
+       "tasca": "acompanyar",
+       "hores": 3
+      },
+      {
+       "data": "2027-04-17",
+       "voluntari": "Montse",
+       "lloc": "Banc d'Aliments",
+       "tasca": "classificar",
+       "hores": 4
+      },
+      {
+       "data": "2027-04-21",
+       "voluntari": "Elisabet",
+       "lloc": "Menjador Social",
+       "tasca": "servir",
+       "hores": 3
+      },
+      {
+       "data": "2027-04-26",
+       "voluntari": "Ramon",
+       "lloc": "Banc d'Aliments",
+       "tasca": "descarregar",
+       "hores": 2
+      },
+      {
+       "data": "2027-05-03",
+       "voluntari": "Marta",
+       "lloc": "Casal de Gent Gran",
+       "tasca": "acompanyar",
+       "hores": 3
+      },
+      {
+       "data": "2027-05-10",
+       "voluntari": "Elisabet",
+       "lloc": "Menjador Social",
+       "tasca": "cuinar",
+       "hores": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Donació de sang",
+   "queries": [
+    {
+     "name": "jornades_sang",
+     "description": "Llista de jornades de donació de sang amb la data, el lloc, l'hora, les persones inscrites, les places i si és urgent.",
+     "records": [
+      {
+       "data": "2027-03-16",
+       "lloc": "Ajuntament",
+       "hora": "16:00",
+       "inscrits": [
+        "Laia",
+        "Marc",
+        "Pere"
+       ],
+       "places": 45,
+       "urgent": false
+      },
+      {
+       "data": "2027-03-30",
+       "lloc": "Escola Pia",
+       "hora": "17:30",
+       "inscrits": [
+        "Marc",
+        "Carla"
+       ],
+       "places": 25,
+       "urgent": false
+      },
+      {
+       "data": "2027-04-08",
+       "lloc": "Centre Cívic",
+       "hora": "10:00",
+       "inscrits": [
+        "Laia",
+        "Carla",
+        "Jordi",
+        "Gemma"
+       ],
+       "places": 30,
+       "urgent": false
+      },
+      {
+       "data": "2027-04-14",
+       "lloc": "Mercat Municipal",
+       "hora": "11:00",
+       "inscrits": [
+        "Pere"
+       ],
+       "places": 20,
+       "urgent": true
+      },
+      {
+       "data": "2027-04-21",
+       "lloc": "Ajuntament",
+       "hora": "16:00",
+       "inscrits": [
+        "Laia",
+        "Jordi"
+       ],
+       "places": 40,
+       "urgent": false
+      },
+      {
+       "data": "2027-04-28",
+       "lloc": "Escola Pia",
+       "hora": "17:30",
+       "inscrits": [
+        "Marc",
+        "Gemma",
+        "Pere",
+        "Carla"
+       ],
+       "places": 25,
+       "urgent": false
+      },
+      {
+       "data": "2027-05-06",
+       "lloc": "Centre Cívic",
+       "hora": "10:00",
+       "inscrits": [
+        "Laia",
+        "Gemma"
+       ],
+       "places": 30,
+       "urgent": true
+      },
+      {
+       "data": "2027-05-19",
+       "lloc": "Mercat Municipal",
+       "hora": "11:00",
+       "inscrits": [
+        "Jordi",
+        "Marc"
+       ],
+       "places": 15,
+       "urgent": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Intercanvi d'idiomes",
+   "queries": [
+    {
+     "name": "intercanvis_idiomes",
+     "description": "Llista de parelles d'intercanvi amb la persona, la seva parella, l'idioma, la darrera i la propera trobada i les sessions fetes.",
+     "records": [
+      {
+       "persona": "Laia",
+       "company": "Hugo",
+       "idioma": "francès",
+       "ultima_trobada": "2027-04-14",
+       "propera_trobada": "2027-04-28",
+       "sessions": 8
+      },
+      {
+       "persona": "Marc",
+       "company": "Sofia",
+       "idioma": "italià",
+       "ultima_trobada": "2027-04-09",
+       "propera_trobada": "2027-04-23",
+       "sessions": 5
+      },
+      {
+       "persona": "Carla",
+       "company": "Tom",
+       "idioma": "anglès",
+       "ultima_trobada": "2027-04-18",
+       "propera_trobada": "2027-04-25",
+       "sessions": 12
+      },
+      {
+       "persona": "Jordi",
+       "company": "Amina",
+       "idioma": "àrab",
+       "ultima_trobada": "2027-03-26",
+       "propera_trobada": "2027-04-22",
+       "sessions": 3
+      },
+      {
+       "persona": "Gemma",
+       "company": "Lena",
+       "idioma": "alemany",
+       "ultima_trobada": "2027-04-20",
+       "propera_trobada": "2027-04-27",
+       "sessions": 6
+      },
+      {
+       "persona": "Pere",
+       "company": "Ivan",
+       "idioma": "rus",
+       "ultima_trobada": "2027-03-15",
+       "propera_trobada": "2027-05-05",
+       "sessions": 2
+      },
+      {
+       "persona": "Laia",
+       "company": "Ana",
+       "idioma": "portuguès",
+       "ultima_trobada": "2027-04-11",
+       "propera_trobada": "2027-04-21",
+       "sessions": 4
+      },
+      {
+       "persona": "Marc",
+       "company": "Chen",
+       "idioma": "xinès",
+       "ultima_trobada": "2027-04-02",
+       "propera_trobada": "2027-05-02",
+       "sessions": 7
+      },
+      {
+       "persona": "Carla",
+       "company": "Yuki",
+       "idioma": "japonès",
+       "ultima_trobada": "2027-04-21",
+       "propera_trobada": "2027-05-12",
+       "sessions": 10
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Classes de reforç",
+   "queries": [
+    {
+     "name": "classes_reforc",
+     "description": "Llista de classes de reforç amb la data, l'alumne, l'assignatura, el professor, el preu en euros i si ja s'ha fet.",
+     "records": [
+      {
+       "data": "2027-03-15",
+       "alumne": "Pau",
+       "assignatura": "matemàtiques",
+       "professor": "Marta",
+       "euros": 15,
+       "feta": true
+      },
+      {
+       "data": "2027-03-22",
+       "alumne": "Júlia",
+       "assignatura": "anglès",
+       "professor": "Sergi",
+       "euros": 18,
+       "feta": true
+      },
+      {
+       "data": "2027-03-29",
+       "alumne": "Martí",
+       "assignatura": "matemàtiques",
+       "professor": "Neus",
+       "euros": 10,
+       "feta": true
+      },
+      {
+       "data": "2027-04-05",
+       "alumne": "Pau",
+       "assignatura": "matemàtiques",
+       "professor": "Marta",
+       "euros": 15,
+       "feta": true
+      },
+      {
+       "data": "2027-04-09",
+       "alumne": "Júlia",
+       "assignatura": "anglès",
+       "professor": "Sergi",
+       "euros": 18,
+       "feta": true
+      },
+      {
+       "data": "2027-04-14",
+       "alumne": "Martí",
+       "assignatura": "química",
+       "professor": "Neus",
+       "euros": 14,
+       "feta": true
+      },
+      {
+       "data": "2027-04-19",
+       "alumne": "Pau",
+       "assignatura": "física",
+       "professor": "Marta",
+       "euros": 15,
+       "feta": true
+      },
+      {
+       "data": "2027-04-21",
+       "alumne": "Júlia",
+       "assignatura": "anglès",
+       "professor": "Sergi",
+       "euros": 18,
+       "feta": false
+      },
+      {
+       "data": "2027-04-23",
+       "alumne": "Martí",
+       "assignatura": "matemàtiques",
+       "professor": "Neus",
+       "euros": 12,
+       "feta": false
+      },
+      {
+       "data": "2027-04-27",
+       "alumne": "Pau",
+       "assignatura": "matemàtiques",
+       "professor": "Marta",
+       "euros": 15,
+       "feta": false
+      },
+      {
+       "data": "2027-05-04",
+       "alumne": "Júlia",
+       "assignatura": "història",
+       "professor": "Neus",
+       "euros": 22,
+       "feta": false
+      },
+      {
+       "data": "2027-05-11",
+       "alumne": "Martí",
+       "assignatura": "química",
+       "professor": "Neus",
+       "euros": 14,
+       "feta": false
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "question": "Quantes hores es va quedar la Laia el 10 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "first(.canguratges[] | select((.cangur | ascii_downcase) == \"laia\" and .data == \"2027-04-10\")) | {hores: .hores}"
+  },
+  {
+   "question": "A qui cuidava el Joan el 3 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "infant": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "infant"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "first(.canguratges[] | select((.cangur | ascii_downcase) == \"joan\" and .data == \"2027-04-03\")) | {infant: .infant}"
+  },
+  {
+   "question": "El canguratge del 16 d'abril ja està pagat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "esta_pagat": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "esta_pagat"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "first(.canguratges[] | select(.data == \"2027-04-16\")) | {esta_pagat: .pagat}"
+  },
+  {
+   "question": "Quant cobra per hora la Núria?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros_per_hora": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros_per_hora"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "first(.canguratges[] | select((.cangur | ascii_downcase) == \"núria\")) | {euros_per_hora: .euros_hora}"
+  },
+  {
+   "question": "Qui es queda amb la Júlia el 8 de maig?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cangur": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "cangur"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "first(.canguratges[] | select((.infant | ascii_downcase) == \"júlia\" and .data == \"2027-05-08\")) | {cangur: .cangur}"
+  },
+  {
+   "question": "Quantes hores va fer la Marta el 27 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "first(.canguratges[] | select((.cangur | ascii_downcase) == \"marta\" and .data == \"2027-03-27\")) | {hores: .hores}"
+  },
+  {
+   "question": "Qui fa de cangur el 30 d'abril i quantes hores?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cangur": {
+      "type": "string"
+     },
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cangur",
+     "hores"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "first(.canguratges[] | select(.data == \"2027-04-30\")) | {cangur: .cangur, hores: .hores}"
+  },
+  {
+   "question": "Quin preu per hora té el canguratge del 24 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros_per_hora": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros_per_hora"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "first(.canguratges[] | select(.data == \"2027-04-24\")) | {euros_per_hora: .euros_hora}"
+  },
+  {
+   "question": "Quants canguratges hem fet en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{total: (.canguratges | length)}"
+  },
+  {
+   "question": "Quantes vegades s'ha quedat el Pau amb cangur?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{total: ([.canguratges[] | select((.infant | ascii_downcase) == \"pau\")] | length)}"
+  },
+  {
+   "question": "Quants canguratges falten per pagar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{total: ([.canguratges[] | select(.pagat == false)] | length)}"
+  },
+  {
+   "question": "Quantes hores de cangur ha fet la Marta en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{hores: (([.canguratges[] | select((.cangur | ascii_downcase) == \"marta\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quantes hores queden per pagar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{hores: (([.canguratges[] | select(.pagat == false) | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quant val de mitjana l'hora de cangur?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros_per_hora": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros_per_hora"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{euros_per_hora: ([.canguratges[] | .euros_hora] | add / length)}"
+  },
+  {
+   "question": "I el Joan, quantes hores ha fet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{hores: (([.canguratges[] | select((.cangur | ascii_downcase) == \"joan\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quins dies ha vingut la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{dies: [.canguratges[] | select((.cangur | ascii_downcase) == \"laia\") | .data]}"
+  },
+  {
+   "question": "Quins cangurs s'han quedat amb el Martí?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cangurs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "cangurs"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{cangurs: ([.canguratges[] | select((.infant | ascii_downcase) == \"martí\") | .cangur] | unique)}"
+  },
+  {
+   "question": "Digues-me els canguratges de més de 4 hores",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{dies: [.canguratges[] | select(.hores > 4) | .data]}"
+  },
+  {
+   "question": "Quins dies té pendent de cobrar la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{dies: [.canguratges[] | select((.cangur | ascii_downcase) == \"marta\" and .pagat == false) | .data]}"
+  },
+  {
+   "question": "Quin va ser el canguratge més llarg?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cangur": {
+      "type": "string"
+     },
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cangur",
+     "hores"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": ".canguratges | max_by(.hores) | {cangur: .cangur, hores: .hores}"
+  },
+  {
+   "question": "Quin és el més curt de tots?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cangur": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "cangur",
+     "data"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": ".canguratges | min_by(.hores) | {cangur: .cangur, data: .data}"
+  },
+  {
+   "question": "Qui ha fet l'últim canguratge fins ara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cangur": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "cangur"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "[.canguratges[] | select(.data <= \"2027-04-21\")] | max_by(.data) | {cangur: .cangur}"
+  },
+  {
+   "question": "Quants canguratges tenim aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{total: ([.canguratges[] | select(.data >= \"2027-04-19\" and .data <= \"2027-04-25\")] | length)}"
+  },
+  {
+   "question": "Qui va fer de cangur ahir?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "cangur": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "cangur"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "first(.canguratges[] | select(.data == \"2027-04-20\")) | {cangur: .cangur}"
+  },
+  {
+   "question": "Quantes hores de cangur toquen la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{hores: (([.canguratges[] | select(.data >= \"2027-04-26\" and .data <= \"2027-05-02\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quins dies hi ha hagut canguratge els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{dies: [.canguratges[] | select(.data >= \"2027-04-15\" and .data <= \"2027-04-21\") | .data]}"
+  },
+  {
+   "question": "Quantes hores ha fet la Laia i a quant l'hora cobra?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     },
+     "euros_per_hora": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores",
+     "euros_per_hora"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{hores: (([.canguratges[] | select((.cangur | ascii_downcase) == \"laia\") | .hores] | add) // 0), euros_per_hora: (first(.canguratges[] | select((.cangur | ascii_downcase) == \"laia\")) | .euros_hora)}"
+  },
+  {
+   "question": "Quants canguratges hi ha i quantes hores sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "hores"
+    ]
+   },
+   "queries": [
+    "canguratges"
+   ],
+   "filter": "{total: (.canguratges | length), hores: (([.canguratges[] | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quantes hores ha fet la Marta de cangur i quantes de voluntària?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores_cangur": {
+      "type": "integer"
+     },
+     "hores_voluntariat": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores_cangur",
+     "hores_voluntariat"
+    ]
+   },
+   "queries": [
+    "canguratges",
+    "torns_voluntariat"
+   ],
+   "filter": "{hores_cangur: (([.canguratges[] | select((.cangur | ascii_downcase) == \"marta\") | .hores] | add) // 0), hores_voluntariat: (([.torns_voluntariat[] | select((.voluntari | ascii_downcase) == \"marta\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quin és el telèfon de la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "telefon": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "telefon"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Qui va a veure l'àvia el 23 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visitant": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "visitant"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "first(.visites_avia[] | select(.data == \"2027-04-23\")) | {visitant: .visitant}"
+  },
+  {
+   "question": "Quants minuts es va quedar el Pere el 4 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "first(.visites_avia[] | select((.visitant | ascii_downcase) == \"pere\" and .data == \"2027-04-04\")) | {minuts: .minuts}"
+  },
+  {
+   "question": "El dia 19 li van portar menjar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "ha_portat_menjar": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ha_portat_menjar"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "first(.visites_avia[] | select(.data == \"2027-04-19\")) | {ha_portat_menjar: .porta_menjar}"
+  },
+  {
+   "question": "A quina franja del dia va anar la Montse el 31 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "franja": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "franja"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "first(.visites_avia[] | select((.visitant | ascii_downcase) == \"montse\" and .data == \"2027-03-31\")) | {franja: .franja}"
+  },
+  {
+   "question": "Quin dia hi va anar de nit el Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "first(.visites_avia[] | select((.visitant | ascii_downcase) == \"jordi\" and .franja == \"nit\")) | {data: .data}"
+  },
+  {
+   "question": "Qui hi va el 28 d'abril i quant de temps?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visitant": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "visitant",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "first(.visites_avia[] | select(.data == \"2027-04-28\")) | {visitant: .visitant, minuts: .minuts}"
+  },
+  {
+   "question": "La visita del 25 d'abril és de matí o de tarda?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "franja": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "franja"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "first(.visites_avia[] | select(.data == \"2027-04-25\")) | {franja: .franja}"
+  },
+  {
+   "question": "Quanta estona va estar-hi l'Anna el 24 de març?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "first(.visites_avia[] | select((.visitant | ascii_downcase) == \"anna\" and .data == \"2027-03-24\")) | {minuts: .minuts}"
+  },
+  {
+   "question": "Quantes visites hi ha apuntades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "{total: (.visites_avia | length)}"
+  },
+  {
+   "question": "Quantes vegades hi ha anat la Montse?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "{total: ([.visites_avia[] | select((.visitant | ascii_downcase) == \"montse\")] | length)}"
+  },
+  {
+   "question": "Quantes visites han estat de nit?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "{total: ([.visites_avia[] | select(.franja == \"nit\")] | length)}"
+  },
+  {
+   "question": "Quants minuts ha passat amb l'àvia l'Anna en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "{minuts: (([.visites_avia[] | select((.visitant | ascii_downcase) == \"anna\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quants minuts sumen les visites on s'ha portat menjar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "{minuts: (([.visites_avia[] | select(.porta_menjar == true) | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quant dura de mitjana una visita?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "{minuts: ([.visites_avia[] | .minuts] | add / length)}"
+  },
+  {
+   "question": "Quants minuts ha fet de visita el Jordi?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "{minuts: (([.visites_avia[] | select((.visitant | ascii_downcase) == \"jordi\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Quins dies ha anat el Pere?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "{dies: [.visites_avia[] | select((.visitant | ascii_downcase) == \"pere\") | .data]}"
+  },
+  {
+   "question": "Digues els dies que s'hi va a la tarda",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "{dies: [.visites_avia[] | select(.franja == \"tarda\") | .data]}"
+  },
+  {
+   "question": "Qui s'ha estat més d'una hora amb ella?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visitants": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "visitants"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "{visitants: ([.visites_avia[] | select(.minuts > 60) | .visitant] | unique)}"
+  },
+  {
+   "question": "Quines visites no han portat menjar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "{dies: [.visites_avia[] | select(.porta_menjar == false) | .data]}"
+  },
+  {
+   "question": "Qui ha fet la visita més curta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visitant": {
+      "type": "string"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "visitant",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": ".visites_avia | min_by(.minuts) | {visitant: .visitant, minuts: .minuts}"
+  },
+  {
+   "question": "Qui hi va la propera vegada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visitant": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "visitant",
+     "data"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "[.visites_avia[] | select(.data >= \"2027-04-21\")] | min_by(.data) | {visitant: .visitant, data: .data}"
+  },
+  {
+   "question": "Quan va ser l'última vegada que hi va anar l'Anna?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "[.visites_avia[] | select((.visitant | ascii_downcase) == \"anna\" and .data <= \"2027-04-21\")] | max_by(.data) | {data: .data}"
+  },
+  {
+   "question": "Quantes visites té aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "{total: ([.visites_avia[] | select(.data >= \"2027-04-19\" and .data <= \"2027-04-25\")] | length)}"
+  },
+  {
+   "question": "Qui hi va anar la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visitants": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "visitants"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "{visitants: [.visites_avia[] | select(.data >= \"2027-04-12\" and .data <= \"2027-04-18\") | .visitant]}"
+  },
+  {
+   "question": "Quants minuts de visita hi ha aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "minuts"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "{minuts: (([.visites_avia[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\") | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "Qui hi va avui i a quina franja?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visitant": {
+      "type": "string"
+     },
+     "franja": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "visitant",
+     "franja"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "first(.visites_avia[] | select(.data == \"2027-04-21\")) | {visitant: .visitant, franja: .franja}"
+  },
+  {
+   "question": "Quantes visites hi ha hagut i quants minuts sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "minuts": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "minuts"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "{total: (.visites_avia | length), minuts: (([.visites_avia[] | .minuts] | add) // 0)}"
+  },
+  {
+   "question": "El 28 d'abril qui hi va i li porta menjar?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visitant": {
+      "type": "string"
+     },
+     "porta_menjar": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "visitant",
+     "porta_menjar"
+    ]
+   },
+   "queries": [
+    "visites_avia"
+   ],
+   "filter": "first(.visites_avia[] | select(.data == \"2027-04-28\")) | {visitant: .visitant, porta_menjar: .porta_menjar}"
+  },
+  {
+   "question": "Quantes vegades ha vist l'àvia la Montse i quants torns de voluntariat ha fet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "visites": {
+      "type": "integer"
+     },
+     "torns": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "visites",
+     "torns"
+    ]
+   },
+   "queries": [
+    "visites_avia",
+    "torns_voluntariat"
+   ],
+   "filter": "{visites: ([.visites_avia[] | select((.visitant | ascii_downcase) == \"montse\")] | length), torns: ([.torns_voluntariat[] | select((.voluntari | ascii_downcase) == \"montse\")] | length)}"
+  },
+  {
+   "question": "Quant costa el menjar que li porten?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "On fa voluntariat la Montse el 17 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "first(.torns_voluntariat[] | select((.voluntari | ascii_downcase) == \"montse\" and .data == \"2027-04-17\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Què fa el Ramon el dia 26?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tasca": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tasca"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "first(.torns_voluntariat[] | select((.voluntari | ascii_downcase) == \"ramon\" and .data == \"2027-04-26\")) | {tasca: .tasca}"
+  },
+  {
+   "question": "Quantes hores fa la Marta el 5 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "first(.torns_voluntariat[] | select((.voluntari | ascii_downcase) == \"marta\" and .data == \"2027-04-05\")) | {hores: .hores}"
+  },
+  {
+   "question": "Qui fa de voluntari el 10 de maig?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "voluntari": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "voluntari"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "first(.torns_voluntariat[] | select(.data == \"2027-05-10\")) | {voluntari: .voluntari}"
+  },
+  {
+   "question": "El 12 d'abril on era el Ramon?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "first(.torns_voluntariat[] | select((.voluntari | ascii_downcase) == \"ramon\" and .data == \"2027-04-12\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Qui serveix avui al menjador?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "voluntari": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "voluntari"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "first(.torns_voluntariat[] | select((.lloc | ascii_downcase | contains(\"menjador\")) and .data == \"2027-04-21\")) | {voluntari: .voluntari}"
+  },
+  {
+   "question": "Què va fer la Marta el 22 de març i quantes hores?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "tasca": {
+      "type": "string"
+     },
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "tasca",
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "first(.torns_voluntariat[] | select((.voluntari | ascii_downcase) == \"marta\" and .data == \"2027-03-22\")) | {tasca: .tasca, hores: .hores}"
+  },
+  {
+   "question": "Quin dia cuina l'Elisabet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "first(.torns_voluntariat[] | select((.voluntari | ascii_downcase) == \"elisabet\" and .tasca == \"cuinar\")) | {data: .data}"
+  },
+  {
+   "question": "Quants torns de voluntariat hi ha?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{total: (.torns_voluntariat | length)}"
+  },
+  {
+   "question": "Quants torns ha fet el Ramon?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{total: ([.torns_voluntariat[] | select((.voluntari | ascii_downcase) == \"ramon\")] | length)}"
+  },
+  {
+   "question": "Quants torns hi ha hagut al menjador?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{total: ([.torns_voluntariat[] | select(.lloc | ascii_downcase | contains(\"menjador\"))] | length)}"
+  },
+  {
+   "question": "Quantes hores ha fet de voluntària la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{hores: (([.torns_voluntariat[] | select((.voluntari | ascii_downcase) == \"marta\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quantes hores s'han fet al banc d'aliments?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{hores: (([.torns_voluntariat[] | select(.lloc | ascii_downcase | contains(\"banc d'aliments\")) | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quantes hores dura de mitjana un torn?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{hores: ([.torns_voluntariat[] | .hores] | add / length)}"
+  },
+  {
+   "question": "Quantes hores suma en total el Ramon?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{hores: (([.torns_voluntariat[] | select((.voluntari | ascii_downcase) == \"ramon\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quins dies hi ha torn de cuina?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{dies: [.torns_voluntariat[] | select(.tasca == \"cuinar\") | .data]}"
+  },
+  {
+   "question": "Qui ha fet voluntariat al casal de gent gran?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "voluntaris": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "voluntaris"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{voluntaris: ([.torns_voluntariat[] | select(.lloc | ascii_downcase | contains(\"casal\")) | .voluntari] | unique)}"
+  },
+  {
+   "question": "A quins llocs hi ha torns de més de 3 hores?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "llocs"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{llocs: ([.torns_voluntariat[] | select(.hores > 3) | .lloc] | unique)}"
+  },
+  {
+   "question": "Digues els dies de la Montse",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{dies: [.torns_voluntariat[] | select((.voluntari | ascii_downcase) == \"montse\") | .data]}"
+  },
+  {
+   "question": "Qui ha fet el torn més llarg?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "voluntari": {
+      "type": "string"
+     },
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "voluntari",
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": ".torns_voluntariat | max_by(.hores) | {voluntari: .voluntari, hores: .hores}"
+  },
+  {
+   "question": "Quin és el pròxim torn?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "voluntari": {
+      "type": "string"
+     },
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "voluntari",
+     "lloc"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "[.torns_voluntariat[] | select(.data >= \"2027-04-21\")] | min_by(.data) | {data: .data, voluntari: .voluntari, lloc: .lloc}"
+  },
+  {
+   "question": "On va fer l'últim torn la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "[.torns_voluntariat[] | select((.voluntari | ascii_downcase) == \"marta\" and .data <= \"2027-04-21\")] | max_by(.data) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quants torns tenim aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{total: ([.torns_voluntariat[] | select(.data >= \"2027-04-19\" and .data <= \"2027-04-25\")] | length)}"
+  },
+  {
+   "question": "Quantes hores de voluntariat hi ha la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{hores: (([.torns_voluntariat[] | select(.data >= \"2027-04-26\" and .data <= \"2027-05-02\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Qui va fer voluntariat la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "voluntaris": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "voluntaris"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{voluntaris: [.torns_voluntariat[] | select(.data >= \"2027-04-12\" and .data <= \"2027-04-18\") | .voluntari]}"
+  },
+  {
+   "question": "Quantes hores de voluntariat hi ha aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{hores: (([.torns_voluntariat[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quants torns hi ha i quantes hores sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{total: (.torns_voluntariat | length), hores: (([.torns_voluntariat[] | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quants torns i quantes hores ha fet la Montse?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "torns": {
+      "type": "integer"
+     },
+     "hores": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "torns",
+     "hores"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat"
+   ],
+   "filter": "{torns: ([.torns_voluntariat[] | select((.voluntari | ascii_downcase) == \"montse\")] | length), hores: (([.torns_voluntariat[] | select((.voluntari | ascii_downcase) == \"montse\") | .hores] | add) // 0)}"
+  },
+  {
+   "question": "Quants torns de voluntariat i quantes jornades de sang hi ha aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "torns": {
+      "type": "integer"
+     },
+     "jornades": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "torns",
+     "jornades"
+    ]
+   },
+   "queries": [
+    "torns_voluntariat",
+    "jornades_sang"
+   ],
+   "filter": "{torns: ([.torns_voluntariat[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\")] | length), jornades: ([.jornades_sang[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\")] | length)}"
+  },
+  {
+   "question": "Quants voluntaris falten al banc d'aliments?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "voluntaris_que_falten": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "voluntaris_que_falten"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "A quina hora és la donació del 28 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "hora"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "first(.jornades_sang[] | select(.data == \"2027-04-28\")) | {hora: .hora}"
+  },
+  {
+   "question": "On és la jornada del 6 de maig?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "first(.jornades_sang[] | select(.data == \"2027-05-06\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quantes places hi ha el 14 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "places": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "places"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "first(.jornades_sang[] | select(.data == \"2027-04-14\")) | {places: .places}"
+  },
+  {
+   "question": "La jornada del 6 de maig és urgent?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "es_urgent": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "es_urgent"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "first(.jornades_sang[] | select(.data == \"2027-05-06\")) | {es_urgent: .urgent}"
+  },
+  {
+   "question": "Qui s'ha apuntat a la donació del 14 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "inscrits": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "inscrits"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "first(.jornades_sang[] | select(.data == \"2027-04-14\")) | {inscrits: .inscrits}"
+  },
+  {
+   "question": "Quan va ser la donació urgent al mercat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "first(.jornades_sang[] | select((.lloc | ascii_downcase | contains(\"mercat\")) and .urgent == true)) | {data: .data}"
+  },
+  {
+   "question": "Quanta gent s'ha apuntat el 8 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "apuntats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "apuntats"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "first(.jornades_sang[] | select(.data == \"2027-04-08\")) | {apuntats: (.inscrits | length)}"
+  },
+  {
+   "question": "On donem sang el 19 de maig i a quina hora?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     },
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc",
+     "hora"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "first(.jornades_sang[] | select(.data == \"2027-05-19\")) | {lloc: .lloc, hora: .hora}"
+  },
+  {
+   "question": "Quantes jornades de donació hi ha?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "{total: (.jornades_sang | length)}"
+  },
+  {
+   "question": "Quantes jornades són urgents?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "{total: ([.jornades_sang[] | select(.urgent == true)] | length)}"
+  },
+  {
+   "question": "A quantes jornades s'ha apuntat la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "{total: ([.jornades_sang[] | select(any(.inscrits[]; ascii_downcase == \"laia\"))] | length)}"
+  },
+  {
+   "question": "Quantes places hi ha en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "places": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "places"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "{places: (([.jornades_sang[] | .places] | add) // 0)}"
+  },
+  {
+   "question": "Quantes places té de mitjana cada jornada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "places": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "places"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "{places: ([.jornades_sang[] | .places] | add / length)}"
+  },
+  {
+   "question": "Quantes places sumen les jornades de l'Escola Pia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "places": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "places"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "{places: (([.jornades_sang[] | select(.lloc | ascii_downcase | contains(\"escola pia\")) | .places] | add) // 0)}"
+  },
+  {
+   "question": "Quanta gent apuntada hi ha entre totes les jornades?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "apuntats": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "apuntats"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "{apuntats: (([.jornades_sang[] | (.inscrits | length)] | add) // 0)}"
+  },
+  {
+   "question": "Quins dies hi ha jornada a l'ajuntament?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "{dies: [.jornades_sang[] | select(.lloc | ascii_downcase | contains(\"ajuntament\")) | .data]}"
+  },
+  {
+   "question": "Quines jornades són urgents?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "{dies: [.jornades_sang[] | select(.urgent == true) | .data]}"
+  },
+  {
+   "question": "En quines jornades hi és el Marc?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "{dies: [.jornades_sang[] | select(any(.inscrits[]; ascii_downcase == \"marc\")) | .data]}"
+  },
+  {
+   "question": "Quins llocs tenen 30 places o més?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "llocs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "llocs"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "{llocs: ([.jornades_sang[] | select(.places >= 30) | .lloc] | unique)}"
+  },
+  {
+   "question": "Quina jornada té més places?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "lloc": {
+      "type": "string"
+     },
+     "places": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "data",
+     "lloc",
+     "places"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": ".jornades_sang | max_by(.places) | {data: .data, lloc: .lloc, places: .places}"
+  },
+  {
+   "question": "Quina és la propera donació?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "lloc": {
+      "type": "string"
+     },
+     "hora": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "lloc",
+     "hora"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "[.jornades_sang[] | select(.data >= \"2027-04-21\")] | min_by(.data) | {data: .data, lloc: .lloc, hora: .hora}"
+  },
+  {
+   "question": "On hi ha menys places?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     },
+     "places": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "lloc",
+     "places"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": ".jornades_sang | min_by(.places) | {lloc: .lloc, places: .places}"
+  },
+  {
+   "question": "Hi ha donació aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "hi_ha_donacio": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "hi_ha_donacio"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "{hi_ha_donacio: ([.jornades_sang[] | select(.data >= \"2027-04-19\" and .data <= \"2027-04-25\")] | length > 0)}"
+  },
+  {
+   "question": "On és la donació de la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "lloc": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lloc"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "first(.jornades_sang[] | select(.data >= \"2027-04-26\" and .data <= \"2027-05-02\")) | {lloc: .lloc}"
+  },
+  {
+   "question": "Quantes jornades hi va haver la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "{total: ([.jornades_sang[] | select(.data >= \"2027-04-12\" and .data <= \"2027-04-18\")] | length)}"
+  },
+  {
+   "question": "Quantes jornades de sang tenim aquest mes?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "{total: ([.jornades_sang[] | select(.data >= \"2027-04-01\" and .data <= \"2027-04-30\")] | length)}"
+  },
+  {
+   "question": "Quantes places hi ha el 28 d'abril i qui s'hi ha apuntat?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "places": {
+      "type": "integer"
+     },
+     "inscrits": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "places",
+     "inscrits"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "first(.jornades_sang[] | select(.data == \"2027-04-28\")) | {places: .places, inscrits: .inscrits}"
+  },
+  {
+   "question": "Quantes jornades hi ha i quantes són urgents?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "urgents": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "urgents"
+    ]
+   },
+   "queries": [
+    "jornades_sang"
+   ],
+   "filter": "{total: (.jornades_sang | length), urgents: ([.jornades_sang[] | select(.urgent == true)] | length)}"
+  },
+  {
+   "question": "A quantes jornades de sang s'ha apuntat la Laia i quantes parelles d'intercanvi té?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "jornades": {
+      "type": "integer"
+     },
+     "parelles": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "jornades",
+     "parelles"
+    ]
+   },
+   "queries": [
+    "jornades_sang",
+    "intercanvis_idiomes"
+   ],
+   "filter": "{jornades: ([.jornades_sang[] | select(any(.inscrits[]; ascii_downcase == \"laia\"))] | length), parelles: ([.intercanvis_idiomes[] | select((.persona | ascii_downcase) == \"laia\")] | length)}"
+  },
+  {
+   "question": "Quin grup sanguini necessiten?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "grup_sanguini": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "grup_sanguini"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Amb qui fa l'intercanvi de francès la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "company": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "company"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "first(.intercanvis_idiomes[] | select((.persona | ascii_downcase) == \"laia\" and .idioma == \"francès\")) | {company: .company}"
+  },
+  {
+   "question": "Quan toca trobar-se el Jordi amb la seva parella?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "first(.intercanvis_idiomes[] | select((.persona | ascii_downcase) == \"jordi\")) | {data: .propera_trobada}"
+  },
+  {
+   "question": "Quantes sessions portem d'alemany?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sessions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sessions"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "first(.intercanvis_idiomes[] | select(.idioma == \"alemany\")) | {sessions: .sessions}"
+  },
+  {
+   "question": "Quin idioma practica el Pere?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "idioma": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "idioma"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "first(.intercanvis_idiomes[] | select((.persona | ascii_downcase) == \"pere\")) | {idioma: .idioma}"
+  },
+  {
+   "question": "Quan va ser l'última trobada de la Carla amb en Tom?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "first(.intercanvis_idiomes[] | select((.persona | ascii_downcase) == \"carla\" and (.company | ascii_downcase) == \"tom\")) | {data: .ultima_trobada}"
+  },
+  {
+   "question": "Qui és la parella de la Gemma?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "company": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "company"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "first(.intercanvis_idiomes[] | select((.persona | ascii_downcase) == \"gemma\")) | {company: .company}"
+  },
+  {
+   "question": "Amb qui practica xinès el Marc i quantes sessions porten?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "company": {
+      "type": "string"
+     },
+     "sessions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "company",
+     "sessions"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "first(.intercanvis_idiomes[] | select((.persona | ascii_downcase) == \"marc\" and .idioma == \"xinès\")) | {company: .company, sessions: .sessions}"
+  },
+  {
+   "question": "Quin dia es veuen la Carla i la Yuki la propera vegada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "first(.intercanvis_idiomes[] | select((.persona | ascii_downcase) == \"carla\" and (.company | ascii_downcase) == \"yuki\")) | {data: .propera_trobada}"
+  },
+  {
+   "question": "Quantes parelles d'intercanvi hi ha?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{total: (.intercanvis_idiomes | length)}"
+  },
+  {
+   "question": "Quantes parelles té la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{total: ([.intercanvis_idiomes[] | select((.persona | ascii_downcase) == \"laia\")] | length)}"
+  },
+  {
+   "question": "Quants intercanvis tenen més de 5 sessions?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{total: ([.intercanvis_idiomes[] | select(.sessions > 5)] | length)}"
+  },
+  {
+   "question": "Quantes sessions sumen totes les parelles?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sessions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sessions"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{sessions: (([.intercanvis_idiomes[] | .sessions] | add) // 0)}"
+  },
+  {
+   "question": "Quantes sessions porta de mitjana cada parella?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sessions": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "sessions"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{sessions: ([.intercanvis_idiomes[] | .sessions] | add / length)}"
+  },
+  {
+   "question": "Quantes sessions ha fet la Carla en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sessions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sessions"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{sessions: (([.intercanvis_idiomes[] | select((.persona | ascii_downcase) == \"carla\") | .sessions] | add) // 0)}"
+  },
+  {
+   "question": "Quantes sessions sumen les parelles del Marc?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "sessions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sessions"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{sessions: (([.intercanvis_idiomes[] | select((.persona | ascii_downcase) == \"marc\") | .sessions] | add) // 0)}"
+  },
+  {
+   "question": "Quins idiomes practica la Laia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "idiomes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "idiomes"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{idiomes: [.intercanvis_idiomes[] | select((.persona | ascii_downcase) == \"laia\") | .idioma]}"
+  },
+  {
+   "question": "Qui té més de 6 sessions?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{persones: ([.intercanvis_idiomes[] | select(.sessions > 6) | .persona] | unique)}"
+  },
+  {
+   "question": "Quins idiomes s'han practicat des del 16 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "idiomes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "idiomes"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{idiomes: [.intercanvis_idiomes[] | select(.ultima_trobada >= \"2027-04-16\") | .idioma]}"
+  },
+  {
+   "question": "Amb qui intercanvia idiomes el Marc?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "companys": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "companys"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{companys: [.intercanvis_idiomes[] | select((.persona | ascii_downcase) == \"marc\") | .company]}"
+  },
+  {
+   "question": "Quina parella porta més sessions?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     },
+     "company": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona",
+     "company"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": ".intercanvis_idiomes | max_by(.sessions) | {persona: .persona, company: .company}"
+  },
+  {
+   "question": "Quina és la propera trobada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     },
+     "company": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "persona",
+     "company",
+     "data"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "[.intercanvis_idiomes[] | select(.propera_trobada >= \"2027-04-21\")] | min_by(.propera_trobada) | {persona: .persona, company: .company, data: .propera_trobada}"
+  },
+  {
+   "question": "Qui s'ha trobat per última vegada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persona": {
+      "type": "string"
+     },
+     "company": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "persona",
+     "company"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "[.intercanvis_idiomes[] | select(.ultima_trobada <= \"2027-04-21\")] | max_by(.ultima_trobada) | {persona: .persona, company: .company}"
+  },
+  {
+   "question": "Qui s'ha trobat aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "persones": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "persones"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{persones: [.intercanvis_idiomes[] | select(.ultima_trobada >= \"2027-04-19\" and .ultima_trobada <= \"2027-04-25\") | .persona]}"
+  },
+  {
+   "question": "Quantes trobades hi ha la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{total: ([.intercanvis_idiomes[] | select(.propera_trobada >= \"2027-04-26\" and .propera_trobada <= \"2027-05-02\")] | length)}"
+  },
+  {
+   "question": "Amb qui s'han vist els últims 7 dies?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "companys": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "companys"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{companys: [.intercanvis_idiomes[] | select(.ultima_trobada >= \"2027-04-15\" and .ultima_trobada <= \"2027-04-21\") | .company]}"
+  },
+  {
+   "question": "Hi ha trobades demà?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{total: ([.intercanvis_idiomes[] | select(.propera_trobada == \"2027-04-22\")] | length)}"
+  },
+  {
+   "question": "Quantes parelles hi ha i quantes sessions sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "sessions": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "sessions"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "{total: (.intercanvis_idiomes | length), sessions: (([.intercanvis_idiomes[] | .sessions] | add) // 0)}"
+  },
+  {
+   "question": "Amb qui queda la Gemma i quan?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "company": {
+      "type": "string"
+     },
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "company",
+     "data"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes"
+   ],
+   "filter": "first(.intercanvis_idiomes[] | select((.persona | ascii_downcase) == \"gemma\")) | {company: .company, data: .propera_trobada}"
+  },
+  {
+   "question": "Quantes parelles d'intercanvi hi ha i quantes classes de reforç?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "intercanvis": {
+      "type": "integer"
+     },
+     "classes": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "intercanvis",
+     "classes"
+    ]
+   },
+   "queries": [
+    "intercanvis_idiomes",
+    "classes_reforc"
+   ],
+   "filter": "{intercanvis: (.intercanvis_idiomes | length), classes: (.classes_reforc | length)}"
+  },
+  {
+   "question": "Quin nivell d'idioma té el Marc?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nivell": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "nivell"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  },
+  {
+   "question": "Qui fa la classe de química del 14 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "professor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "professor"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "first(.classes_reforc[] | select(.assignatura == \"química\" and .data == \"2027-04-14\")) | {professor: .professor}"
+  },
+  {
+   "question": "Quant costa la classe del 27 d'abril?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "first(.classes_reforc[] | select(.data == \"2027-04-27\")) | {euros: .euros}"
+  },
+  {
+   "question": "De què té classe el Martí el 23?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatura": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "assignatura"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "first(.classes_reforc[] | select((.alumne | ascii_downcase) == \"martí\" and .data == \"2027-04-23\")) | {assignatura: .assignatura}"
+  },
+  {
+   "question": "La classe d'anglès del 9 d'abril ja s'ha fet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "feta": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "feta"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "first(.classes_reforc[] | select(.assignatura == \"anglès\" and .data == \"2027-04-09\")) | {feta: .feta}"
+  },
+  {
+   "question": "Qui fa classe a la Júlia el 4 de maig?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "professor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "professor"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "first(.classes_reforc[] | select((.alumne | ascii_downcase) == \"júlia\" and .data == \"2027-05-04\")) | {professor: .professor}"
+  },
+  {
+   "question": "Quin dia té història la Júlia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     }
+    },
+    "required": [
+     "data"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "first(.classes_reforc[] | select((.alumne | ascii_downcase) == \"júlia\" and .assignatura == \"història\")) | {data: .data}"
+  },
+  {
+   "question": "Quant paguem per la classe de física i qui la fa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     },
+     "professor": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "euros",
+     "professor"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "first(.classes_reforc[] | select(.assignatura == \"física\")) | {euros: .euros, professor: .professor}"
+  },
+  {
+   "question": "Què fa el Pau el 5 d'abril i quant val?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatura": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "assignatura",
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "first(.classes_reforc[] | select((.alumne | ascii_downcase) == \"pau\" and .data == \"2027-04-05\")) | {assignatura: .assignatura, euros: .euros}"
+  },
+  {
+   "question": "Quantes classes hi ha?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{total: (.classes_reforc | length)}"
+  },
+  {
+   "question": "Quantes classes dóna la Marta?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{total: ([.classes_reforc[] | select((.professor | ascii_downcase) == \"marta\")] | length)}"
+  },
+  {
+   "question": "Quantes classes encara no s'han fet?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{total: ([.classes_reforc[] | select(.feta == false)] | length)}"
+  },
+  {
+   "question": "Quants euros hem gastat en classes del Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{euros: (([.classes_reforc[] | select((.alumne | ascii_downcase) == \"pau\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant ha de cobrar la Neus en total?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{euros: (([.classes_reforc[] | select((.professor | ascii_downcase) == \"neus\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quant val de mitjana una classe?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{euros: ([.classes_reforc[] | .euros] | add / length)}"
+  },
+  {
+   "question": "Quant queda per pagar de les classes que falten?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{euros: (([.classes_reforc[] | select(.feta == false) | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Quines assignatures fa el Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatures": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "assignatures"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{assignatures: ([.classes_reforc[] | select((.alumne | ascii_downcase) == \"pau\") | .assignatura] | unique)}"
+  },
+  {
+   "question": "Quins dies té classe la Júlia?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{dies: [.classes_reforc[] | select((.alumne | ascii_downcase) == \"júlia\") | .data]}"
+  },
+  {
+   "question": "Quins professors cobren més de 15 euros per classe?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "professors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "professors"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{professors: ([.classes_reforc[] | select(.euros > 15) | .professor] | unique)}"
+  },
+  {
+   "question": "Quines classes de matemàtiques queden per fer?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "dies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "dies"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{dies: [.classes_reforc[] | select((.assignatura | ascii_downcase | contains(\"matemàtiques\")) and .feta == false) | .data]}"
+  },
+  {
+   "question": "Quina és la classe més cara?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatura": {
+      "type": "string"
+     },
+     "alumne": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "assignatura",
+     "alumne",
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": ".classes_reforc | max_by(.euros) | {assignatura: .assignatura, alumne: .alumne, euros: .euros}"
+  },
+  {
+   "question": "Quan és la propera classe?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "AAAA-MM-DD"
+     },
+     "alumne": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "data",
+     "alumne"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "[.classes_reforc[] | select(.data >= \"2027-04-21\")] | min_by(.data) | {data: .data, alumne: .alumne}"
+  },
+  {
+   "question": "Què va fer l'últim cop el Martí?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "assignatura": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "assignatura"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "[.classes_reforc[] | select((.alumne | ascii_downcase) == \"martí\" and .data <= \"2027-04-21\")] | max_by(.data) | {assignatura: .assignatura}"
+  },
+  {
+   "question": "Quantes classes tenim aquesta setmana?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{total: ([.classes_reforc[] | select(.data >= \"2027-04-19\" and .data <= \"2027-04-25\")] | length)}"
+  },
+  {
+   "question": "Quants euros de classes toquen la setmana que ve?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{euros: (([.classes_reforc[] | select(.data >= \"2027-04-26\" and .data <= \"2027-05-02\") | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Qui va tenir classe la setmana passada?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "alumnes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "alumnes"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{alumnes: [.classes_reforc[] | select(.data >= \"2027-04-12\" and .data <= \"2027-04-18\") | .alumne]}"
+  },
+  {
+   "question": "Quantes classes hi ha avui?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{total: ([.classes_reforc[] | select(.data == \"2027-04-21\")] | length)}"
+  },
+  {
+   "question": "Quantes classes tenim i quant sumen?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "total": {
+      "type": "integer"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "{total: (.classes_reforc | length), euros: (([.classes_reforc[] | .euros] | add) // 0)}"
+  },
+  {
+   "question": "Qui fa la classe de la Júlia avui i quant costa?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "professor": {
+      "type": "string"
+     },
+     "euros": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "professor",
+     "euros"
+    ]
+   },
+   "queries": [
+    "classes_reforc"
+   ],
+   "filter": "first(.classes_reforc[] | select((.alumne | ascii_downcase) == \"júlia\" and .data == \"2027-04-21\")) | {professor: .professor, euros: .euros}"
+  },
+  {
+   "question": "Quantes classes de reforç i quants canguratges hi ha apuntats?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "classes": {
+      "type": "integer"
+     },
+     "canguratges": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "classes",
+     "canguratges"
+    ]
+   },
+   "queries": [
+    "classes_reforc",
+    "canguratges"
+   ],
+   "filter": "{classes: (.classes_reforc | length), canguratges: (.canguratges | length)}"
+  },
+  {
+   "question": "Quina nota ha tret el Pau?",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "nota": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "nota"
+    ]
+   },
+   "queries": [],
+   "filter": null
+  }
+ ]
+}

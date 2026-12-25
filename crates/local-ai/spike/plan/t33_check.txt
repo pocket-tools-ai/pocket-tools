@@ -1,0 +1,179 @@
+0	OK 	On he de comprar els ous?	{"botiga":"Mercat de Sants"}
+1	OK 	Quant va costar el cafè?	{"euros":5.75}
+2	OK 	Qui ha demanat el formatge de cabra?	{"qui":"úrsula"}
+3	OK 	Quantes aigües amb gas he de portar?	{"unitats":8}
+4	OK 	Quin dia es van comprar els iogurts?	{"dia":"2026-11-11"}
+5	OK 	A quina botiga han anat a buscar la cervesa?	{"botiga":"Mercadona"}
+6	OK 	Ja s'ha comprat l'oli?	{"comprat":true}
+7	OK 	Falta el paper de cuina?	{"falta":true}
+8	OK 	Què ha pagat l'Íngrid?	{"producte":"Sabó"}
+9	OK 	Quantes coses queden?	{"total":9}
+10	OK 	Quantes coses hem comprat fins ara?	{"total":9}
+11	OK 	Quantes compres hi ha hagut aquesta setmana?	{"total":3}
+12	OK 	Quantes coses ha demanat l'Èlia?	{"total":2}
+13	OK 	Quant portem gastat?	{"euros":45.25}
+14	OK 	Quant ha gastat l'Àngel?	{"euros":5}
+15	OK 	Quant s'ha gastat al Mercadona aquest mes?	{"euros":14.5}
+16	OK 	Quant val de mitjana cada compra?	{"euros":5.027777777777778}
+17	OK 	Què falta del Bonpreu?	{"productes":["Detergent","Formatge de cabra","Paper de cuina"]}
+18	OK 	Què hem comprat els últims 7 dies?	{"productes":["Arròs","Cafè","Oli d'oliva","Pollastre","Iogurts","Fruita"]}
+19	OK 	Què han comprat dissabte passat?	{"productes":["Oli d'oliva"]}
+20	OK 	Quina ha estat la compra més cara?	{"producte":"Oli d'oliva","euros":9.5}
+21	OK 	Què s'ha comprat per últim?	{"producte":"Iogurts"}
+22	OK 	Què demanem en més unitats?	{"producte":"Ous","unitats":12}
+23	OK 	Què es va comprar abans-d'ahir?	{"producte":"Cafè"}
+24	OK 	Quant vam gastar a l'octubre?	{"euros":8.25}
+25	OK 	Què es va comprar el 28 d'octubre?	{"producte":"Sabó"}
+26	OK 	Quina ha estat la compra més barata i quant va costar?	{"producte":"Pasta","euros":1.75}
+27	OK 	Quantes coses falten i quantes unitats són en total?	{"total":9,"unitats":39}
+28	OK 	Quant hem gastat entre la compra i els pagaments del pis?	{"euros":1360.5}
+29	Quin és el telèfon del Bonpreu?	(sense resposta)
+30	OK 	Qui ha de passar l'aspiradora?	{"qui":"Núria"}
+31	OK 	Per quan s'ha de netejar el bany?	{"data":"2026-11-14"}
+32	OK 	Qui va netejar el bany?	{"qui":"íngrid"}
+33	OK 	Quant va durar la bugada?	{"minuts":60}
+34	OK 	On cal regar les plantes?	{"lloc":"Terrassa"}
+35	OK 	Ja està feta la nevera?	{"feta":false}
+36	OK 	Encara falta treure la brossa?	{"falta":true}
+37	OK 	A qui li toca el safareig?	{"qui":"àngel"}
+38	OK 	Quan es va netejar la cuina?	{"dia":"2026-11-08"}
+39	OK 	Quantes feines queden?	{"total":10}
+40	OK 	Quantes coses ha fet l'Àngel?	{"total":2}
+41	OK 	Quantes feines s'han de fer aquesta setmana?	{"total":5}
+42	OK 	Quants minuts hem dedicat a netejar en total?	{"minuts":270}
+43	OK 	Quants minuts ha treballat la Núria?	{"minuts":80}
+44	OK 	Quants minuts es van dedicar la setmana passada?	{"minuts":175}
+45	OK 	Què ha de fer l'Òscar?	{"tasques":["Netejar el bany","Fregar el terra"]}
+46	OK 	Què hi ha per fer a la cuina?	{"tasques":["Treure la brossa","Netejar la nevera","Fregar el terra","Ordenar el rebost"]}
+47	OK 	Què s'ha fet els últims 7 dies?	{"tasques":["Treure el pols","Fregar els plats","Netejar la cuina","Passar l'aspiradora","Fer la bugada","Treure la brossa"]}
+48	OK 	Què s'ha de fer a finals de mes?	{"tasques":["Netejar els vidres","Ordenar el rebost"]}
+49	OK 	Quina feina va portar més estona?	{"tasca":"Fer la bugada","minuts":60}
+50	OK 	Quina és la feina que caduca primer?	{"tasca":"Treure la brossa","data":"2026-11-11"}
+51	OK 	Qui ha fet l'última feina?	{"qui":"èlia"}
+52	OK 	Què s'ha de fer dilluns?	{"tasca":"Netejar la nevera"}
+53	OK 	Qui va fer feina dissabte passat?	{"qui":"òscar"}
+54	OK 	Què toca fer d'aquí a tres dies?	{"tasca":"Netejar el bany"}
+55	OK 	Quantes feines es van fer abans-d'ahir?	{"total":1}
+56	OK 	Què caduca la setmana que ve?	{"tasques":["Netejar la nevera","Canviar els llençols","Fregar el terra"]}
+57	OK 	Quantes feines queden i quantes n'hem fetes?	{"pendents":10,"fetes":9}
+58	OK 	Quan és l'excursió i qui ha de netejar el bany?	{"data":"2026-11-14","qui":"òscar"}
+59	Quant costa contractar una persona de neteja?	(sense resposta)
+60	OK 	Quant va costar la llum?	{"euros":62.5}
+61	OK 	Qui va pagar el lloguer?	{"qui":"òscar"}
+62	OK 	Quant deu l'Òscar?	{"euros":120}
+63	OK 	Fins quan té la Úrsula per pagar?	{"data":"2026-11-13"}
+64	OK 	Ja està al dia la Marta?	{"al_dia":false}
+65	OK 	Qui va pagar l'aigua?	{"qui":"Núria"}
+66	OK 	En quina categoria van les pizzes?	{"categoria":"menjar"}
+67	OK 	Quant ens deu l'Èlia?	{"euros":35.5}
+68	OK 	Encara deu alguna cosa la Núria?	{"deu":false}
+69	OK 	Quants pagaments hi ha apuntats?	{"total":10}
+70	OK 	Quanta gent deu diners?	{"total":5}
+71	OK 	Quants pagaments ha fet l'Àngel?	{"total":2}
+72	OK 	Quants pagaments s'han fet aquest mes?	{"total":7}
+73	OK 	Quant s'ha gastat en total?	{"euros":1315.25}
+74	OK 	Quant ens deuen entre tots?	{"euros":247.75}
+75	OK 	Quant hem pagat en subministraments?	{"euros":168.5}
+76	OK 	Quin és el pagament mitjà?	{"euros":131.525}
+77	OK 	Quant ha posat la Núria?	{"euros":91.75}
+78	OK 	Qui deu diners?	{"persones":["èlia","òscar","úrsula","íngrid","Marta"]}
+79	OK 	Què s'ha pagat els últims 7 dies?	{"conceptes":["Factura de la llum","Compra setmanal","Productes de neteja","Aigua","Pizzes"]}
+80	OK 	Quins pagaments són de menjar?	{"conceptes":["Compra setmanal","Pizzes"]}
+81	OK 	Qui deu més?	{"qui":"òscar"}
+82	OK 	Quin és l'últim pagament?	{"concepte":"Pizzes"}
+83	OK 	Què s'ha pagat ahir?	{"concepte":"Productes de neteja"}
+84	OK 	Quant es va pagar a l'octubre?	{"euros":198.75}
+85	OK 	Qui ha de pagar aquesta setmana?	{"persones":["èlia","úrsula"]}
+86	OK 	Què es va pagar dilluns passat?	{"concepte":"Aigua"}
+87	OK 	Quin pagament ha estat el més alt i qui el va fer?	{"concepte":"Lloguer de novembre","qui":"òscar"}
+88	OK 	Quant deu l'Òscar i què li hem deixat?	{"euros":120,"objecte":"Taladre"}
+89	Quin banc té el compte del pis?	(sense resposta)
+90	OK 	A quina hora és el cinema?	{"hora":"19:30"}
+91	OK 	On va ser la sortida en bici?	{"lloc":"Delta del Llobregat"}
+92	OK 	Amb qui anem a Montserrat?	{"persones":["Núria","àngel"]}
+93	OK 	Quan és el concert?	{"dia":"2026-11-20"}
+94	OK 	Qui juga el partit de bàsquet?	{"persones":["àngel","úrsula","òscar"]}
+95	OK 	Ja ha passat el teatre?	{"passat":true}
+96	OK 	Encara hem d'anar al metge?	{"pendent":true}
+97	OK 	On va ser el sopar de pizzes?	{"lloc":"Casa de l'íngrid"}
+98	OK 	Qui hi havia a la castanyada?	{"persones":["èlia","àngel","íngrid"]}
+99	OK 	Quants plans tenim?	{"total":9}
+100	OK 	Quants plans té l'Íngrid?	{"total":2}
+101	OK 	Quants plans hi ha la setmana que ve?	{"total":3}
+102	OK 	Quant costen per persona els plans d'aquesta setmana?	{"euros":26}
+103	OK 	Quin és el preu mitjà de les sortides que ja hem fet?	{"euros":7.75}
+104	OK 	Quants euros per cap sumen tots els plans que vénen?	{"euros":69}
+105	OK 	Què farem el cap de setmana?	{"plans":["Excursió a Montserrat","Partit de bàsquet"]}
+106	OK 	Quins plans té la Núria?	{"plans":["Excursió a Montserrat","Visita al metge","Dinar de família","Passeig per la Fira de Santa Llúcia"]}
+107	OK 	Què vam fer els últims 7 dies?	{"plans":["Sortida en bici","Dinar amb els cosins","Teatre","Sopar de pizzes","Cafè amb la Mireia"]}
+108	OK 	Què farem al desembre?	{"plans":["Passeig per la Fira de Santa Llúcia"]}
+109	OK 	Quin és el proper pla?	{"pla":"Visita al metge","data":"2026-11-11"}
+110	OK 	Quin va ser l'últim pla que vam fer?	{"pla":"Sopar de pizzes"}
+111	OK 	Quin és el pla més car?	{"pla":"Concert","euros":28}
+112	OK 	Què fem demà?	{"pla":"Sopar amb els avis"}
+113	OK 	Què vam fer dissabte passat?	{"pla":"Sortida en bici"}
+114	OK 	Què tenim divendres que ve?	{"pla":"Cinema"}
+115	OK 	Què vam fer abans-d'ahir?	{"pla":"Cafè amb la Mireia"}
+116	OK 	Què hi ha d'aquí a tres dies?	{"pla":"Excursió a Montserrat"}
+117	OK 	On és el concert i amb qui?	{"lloc":"Sala Apolo","persones":["íngrid","úrsula"]}
+118	OK 	Quin dia és el concert i quan venç la llum?	{"dia_concert":"2026-11-20","dia_llum":"2026-11-14"}
+119	Quin temps farà dissabte?	(sense resposta)
+120	OK 	Qui té el taladre?	{"qui":"òscar"}
+121	OK 	Quan s'ha de tornar la bicicleta?	{"data":"2026-11-12"}
+122	OK 	Qui va tornar l'altaveu?	{"qui":"àngel"}
+123	OK 	En quin estat va tornar el sac de dormir?	{"estat":"brut"}
+124	OK 	Ja ha tornat el projector?	{"tornat":true}
+125	OK 	Encara falta la tenda?	{"falta":true}
+126	OK 	Qui s'ha quedat l'escala?	{"qui":"úrsula"}
+127	OK 	Quan va tornar la Núria la novel·la?	{"dia":"2026-11-04"}
+128	OK 	Què se n'ha endut la Íngrid?	{"objecte":"Càmera de fotos"}
+129	OK 	Quina cosa ens han tornat feta malbé?	{"objecte":"Cassola"}
+130	OK 	Quantes coses tenim fora?	{"total":9}
+131	OK 	Quantes coses té l'Àngel?	{"total":2}
+132	OK 	Quantes coses ja haurien d'haver tornat?	{"total":2}
+133	OK 	Quantes coses ens tornen aquesta setmana?	{"total":3}
+134	OK 	Quant val tot el que tenim deixat?	{"euros":1080}
+135	OK 	Quants dies de mitjana tarden a tornar les coses?	{"dies":13.75}
+136	OK 	Quant val el que té l'Àngel?	{"euros":370}
+137	OK 	Què hem deixat a l'Àngel?	{"objectes":["Bicicleta","Tenda de campanya"]}
+138	OK 	Què s'ha de tornar la setmana que ve?	{"objectes":["Llibre de cuina","Paraigua"]}
+139	OK 	Què ha tornat els últims 7 dies?	{"objectes":["Tallagespa","Altaveu","Ordinador portàtil","Sac de dormir"]}
+140	OK 	Què s'ha de tornar a finals de mes?	{"objectes":["Càmera de fotos"]}
+141	OK 	Què és el més valuós que hem deixat?	{"objecte":"Càmera de fotos","euros":400}
+142	OK 	Qui va trigar més a tornar?	{"qui":"úrsula","dies":30}
+143	OK 	Quina és la propera cosa que ens han de tornar?	{"objecte":"Bicicleta","data":"2026-11-12"}
+144	OK 	Què es va tornar dissabte passat?	{"objecte":"Sac de dormir"}
+145	OK 	Què toca tornar divendres que ve?	{"objecte":"Taladre"}
+146	OK 	Què es va tornar el 22 d'octubre?	{"objecte":"Termo"}
+147	OK 	Qui té la càmera i fins quan?	{"qui":"íngrid","data":"2026-11-25"}
+148	OK 	Què té la Úrsula nostre i què ha demanat que comprem?	{"objecte":"Escala","producte":"Formatge de cabra"}
+149	De quin color és la bicicleta?	(sense resposta)
+150	OK 	Quan caduca la factura de la llum?	{"data":"2026-11-14"}
+151	OK 	Quant és l'assegurança del cotxe?	{"euros":340}
+152	OK 	A qui pagarem el gas?	{"empresa":"Naturgy"}
+153	OK 	Com es va pagar la comunitat?	{"forma":"efectiu"}
+154	OK 	Ja s'ha pagat la comunitat?	{"pagada":true}
+155	OK 	Falta pagar la taxa de residus?	{"falta":false}
+156	OK 	Encara ens falta l'impost de circulació?	{"falta":true}
+157	OK 	Quan vam pagar la taxa de residus?	{"dia":"2026-10-30"}
+158	OK 	Quant ens va costar el mòbil de l'octubre?	{"euros":15.5}
+159	OK 	Quantes factures queden?	{"total":9}
+160	OK 	Quantes factures venen aquesta setmana?	{"total":3}
+161	OK 	Quantes factures són de Mapfre?	{"total":2}
+162	OK 	Quant ens falta per pagar?	{"euros":870.5}
+163	OK 	Quant hem pagat en total?	{"euros":334.25}
+164	OK 	Quant s'ha de pagar a Mapfre en total?	{"euros":550}
+165	OK 	Quant vam pagar el mes passat?	{"euros":168.75}
+166	OK 	Què s'ha de pagar la setmana que ve?	{"conceptes":["Aigua","Impost de circulació","Telèfon mòbil"]}
+167	OK 	Quines factures van domiciliades?	{"conceptes":["Llum octubre","Aigua del trimestre","Gas octubre"]}
+168	OK 	Què hem de pagar al desembre?	{"conceptes":["Assegurança de la llar"]}
+169	OK 	Què cal pagar a finals de mes?	{"conceptes":["Gas","Assegurança del cotxe"]}
+170	OK 	Quina és la factura més grossa que falta?	{"concepte":"Assegurança del cotxe","euros":340}
+171	OK 	Quina és la propera a vèncer?	{"concepte":"Internet","data":"2026-11-12"}
+172	OK 	Què es va pagar ahir?	{"concepte":"Internet octubre"}
+173	OK 	Què venç demà?	{"concepte":"Internet"}
+174	OK 	Què cal pagar dilluns?	{"concepte":"Telèfon mòbil"}
+175	OK 	Què vam pagar el 14 d'octubre?	{"concepte":"Llum octubre"}
+176	OK 	Quantes en falten i quant sumen?	{"total":9,"euros":870.5}
+177	OK 	Quant falta per pagar de factures i quant ens deuen entre tots?	{"factures":870.5,"deutes":247.75}
+178	Quin és l'IBAN de la comunitat?	(sense resposta)

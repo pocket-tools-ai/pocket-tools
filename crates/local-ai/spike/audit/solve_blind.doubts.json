@@ -1,0 +1,18 @@
+[
+{"instruction":"Quantes coses ens falten encara per comprar?","doubt":"Could be 4 products or 16 units."},
+{"instruction":"Demà tinc alguna cosa programada? Què és?","doubt":"Depends on tomorrow being 2026-12-18 relative to the file's date, and on a single event being expected."},
+{"instruction":"Quant s'ha pagat en total aquest desembre?","doubt":"Excludes the November 30 payment; including it would give 237.65."},
+{"instruction":"A qui és que li deuen més diners al pis?","doubt":"Depends on positive balances meaning money owed to the person, which is not stated."},
+{"instruction":"Qui és que té diners a favor ara mateix?","doubt":"Sign convention of saldo_euros is not stated; negative might mean credit."},
+{"instruction":"Quina feina és la que corre més pressa, i per quin dia l'hem de tenir feta?","doubt":"Earliest due date is 2026-12-19, but one could argue the overdue-looking 2026-12-21 task or only dates from today count."},
+{"instruction":"Què es va fer el dissabte passat per casa?","doubt":"Last Saturday is taken as 2026-12-12; the order of the four tasks is not specified."},
+{"instruction":"Qui ha estat l'última persona en fer alguna feina?","doubt":"Takes done tasks only; the latest date is 2026-12-16 (Clara)."},
+{"instruction":"Quantes vegades hem comprat llenya a Llenyes Casanovas?","doubt":"One of the two purchases is dated 2027-01-15, in the future, so a person could say 1."},
+{"instruction":"La llenya que ha arribat avui, quina és i quant ha costat?","doubt":"Assumes today is 2026-12-17 and that the purchase date is arrival date."},
+{"instruction":"Quantes coses de la cooperativa ens arriben aquesta setmana?","doubt":"Could be counted as products (2) or units (29), and the week boundary is Monday-Sunday of 2026-12-14."},
+{"instruction":"Quant haurem de pagar pel que ens arriba el 18 de desembre?","doubt":"Assumes preu is per unit and total = quantity times price."},
+{"instruction":"Quantes coses encara no han tornat als seus amos?","doubt":"Includes the item dated 2027-01-03, in the future."},
+{"instruction":"Quin alumne va fer la darrera sessió?","doubt":"Latest session is 2026-12-09 (Èlia); no ties."},
+{"instruction":"Què és el darrer que s'ha comprat a casa?","doubt":"Could also be read from the pending list, but only the done list has dates."},
+{"instruction":"Qui va avançar els diners de la farmàcia?","doubt":"Single Farmàcia payment, but could be read as the payer or split participants."}
+]
