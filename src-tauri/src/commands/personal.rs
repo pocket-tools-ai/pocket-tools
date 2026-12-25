@@ -12,7 +12,7 @@ pub async fn installed_tools(
     Ok(tools.installed_tools().await)
 }
 
-/// Who the person is, or nothing if the identity tool could not be installed.
+/// Who the person is, or nothing where there never was an identity tool.
 #[tauri::command]
 #[specta::specta]
 pub async fn identity(tools: State<'_, ToolsRuntime>) -> Result<Option<Identity>, CommandError> {

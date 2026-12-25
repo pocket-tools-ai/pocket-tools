@@ -8,7 +8,7 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 export const commands = {
 	/**  The installed tools, the identity tool among them. */
 	installedTools: (options?: InvokeOptions) => __TAURI_INVOKE<InstalledTool[]>("installed_tools", undefined, options),
-	/**  Who the person is, or nothing if the identity tool could not be installed. */
+	/**  Who the person is, or nothing where there never was an identity tool. */
 	identity: (options?: InvokeOptions) => __TAURI_INVOKE<Identity | null>("identity", undefined, options),
 	tool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolInfo>("tool", { toolId }, options),
 	/**  The tool's versions, newest first, as its network last said. */

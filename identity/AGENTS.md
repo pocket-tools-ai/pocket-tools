@@ -16,5 +16,6 @@ in the launcher. It is not among their tools there, and can't be deleted: see
   definition is word for word that of every tool that asks: never change it,
   add another function beside it.
 
-For something else other tools could ask, such as a birthday, add its own
-operation and its own function: the person lets each tool know each thing.
+For whoever changes it in the app's repository: something else other tools could
+ask, such as a birthday, has its own operation and its own function, since the
+person lets each tool know each thing.

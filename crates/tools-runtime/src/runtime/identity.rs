@@ -79,7 +79,7 @@ impl ToolsRuntime {
         Ok(())
     }
 
-    /// Who the person is, or nothing where no identity tool is installed.
+    /// Who the person is, or nothing where there never was an identity tool.
     pub async fn identity(&self) -> Result<Option<Identity>, ToolsRuntimeError> {
         let Some(tool_id) = self.identity_tool_id() else {
             return Ok(None);
@@ -95,11 +95,14 @@ impl ToolsRuntime {
             })?;
         let deadline = Instant::now() + ANSWER_LIMIT;
         let output = self
-            .with_node(tool.clone(), async |node| {
+            .with_node_by(deadline, tool.clone(), async |node| {
                 node.execute_call(function, &json!({}), &RefusesCallsToOtherTools, deadline)
                     .await
             })
-            .await??;
+            .await?
+            .ok_or_else(|| {
+                ToolsRuntimeError::Refused("the identity tool took too long to open".to_string())
+            })??;
         let IdentityFunctionOutput { name, avatar } = serde_json::from_value(output)
             .map_err(|error| ToolsRuntimeError::Refused(error.to_string()))?;
         Ok(Some(Identity {

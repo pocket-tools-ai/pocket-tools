@@ -24,11 +24,16 @@
 	import { m } from '../lib/paraglide/messages.js';
 	import { getLocale } from '../lib/paraglide/runtime.js';
 	import { identityQuery } from '../lib/queries/identity';
+	import { toolQueries } from '../lib/queries/tools';
 	import { showTool } from '../lib/show-tool';
 
 	const credits = createQuery(() => creditsQuery());
 	const attempts = new Attempts();
 	const identity = createQuery(() => identityQuery());
+	const installed = createQuery(() => toolQueries.installed());
+	const identityTool = $derived(
+		installed.data?.find(({ isIdentityTool }) => isIdentityTool),
+	);
 
 	const day = (millis: number) =>
 		new Date(millis).toLocaleDateString(getLocale());
@@ -37,15 +42,15 @@
 <Page name="account" data-testid="account-page">
 	<Navbar title={m.account_title()} backLink transparent={!theme.ios} />
 
-	{#if identity.data}
-		{@const { toolId, name } = identity.data}
+	<!-- Also when who they are can't be read: it is the only way to say it again. -->
+	{#if identityTool}
 		<List insetIos strongIos mediaList>
 			<ListItem
 				link="#"
-				title={name}
+				title={identity.data?.name || identityTool.name}
 				subtitle={m.account_identity()}
 				data-testid="account-identity"
-				onClick={() => showTool(toolId)}
+				onClick={() => showTool(identityTool.id)}
 			>
 				{#snippet media()}<Avatar size={48} />{/snippet}
 			</ListItem>

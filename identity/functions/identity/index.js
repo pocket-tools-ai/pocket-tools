@@ -3,5 +3,16 @@ export function call(_input, ctx) {
 	const log = space && ctx.allLogsForTopic(space.id).find(({ author, length }) => author === ctx.me() && length > 0);
 	if (!log) return { name: '' };
 	const [{ payload, blobs }] = ctx.getLog(space.id, log.logId, log.length - 1, log.length);
-	return { name: payload.name.trim(), ...(blobs.length > 0 && { avatar: ctx.readBlob(blobs[0]) }) };
+	const avatar = blobs.length > 0 ? readBlobIfHere(ctx, blobs[0]) : null;
+	return { name: payload.name.trim(), ...(avatar && { avatar }) };
+}
+
+// The app being killed just after saving can lose the picture: the name is
+// still to be told.
+function readBlobIfHere(ctx, hash) {
+	try {
+		return ctx.readBlob(hash);
+	} catch {
+		return null;
+	}
 }

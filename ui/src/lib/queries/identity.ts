@@ -11,10 +11,13 @@ export interface Identity {
 	avatarUrl?: string;
 }
 
-/** Who the person is; null if the identity tool could not be installed. */
+/** Who the person is; null where there never was an identity tool. */
 export const identityQuery = () =>
 	queryOptions({
 		queryKey: keys.identity,
+		// The first screen waits for it to change with nothing showing it, for as
+		// long as the person takes.
+		gcTime: Infinity,
 		queryFn: async (): Promise<Identity | null> => {
 			const identity = await commands.identity();
 			if (!identity) return null;
@@ -44,12 +47,14 @@ export function refetchIdentityWhenItChanges() {
 	});
 }
 
-/** Resolves once the person has said who they are, or there is nowhere to
- * say it. */
+/** Resolves once the person has said who they are, or it can't be known: it
+ * is asked again the next time the app opens. */
 export function untilIdentityIsFilledIn(): Promise<void> {
 	const { queryKey } = identityQuery();
-	const isIdentityFilledIn = () =>
-		queryClient.getQueryData(queryKey)?.name !== '';
+	const isIdentityFilledIn = () => {
+		const state = queryClient.getQueryState(queryKey);
+		return state?.status === 'error' || state?.data?.name !== '';
+	};
 	return new Promise(resolve => {
 		if (isIdentityFilledIn()) return resolve();
 		const stop = queryClient.getQueryCache().subscribe(() => {

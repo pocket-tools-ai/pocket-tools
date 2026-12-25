@@ -40,8 +40,9 @@ tool. The tool keeps the copy up to date. Each time it opens it asks again, and
 writes only if the name or the picture is not the one in its copy: `storeBlob`
 gives the same hash for the same picture, outside private topics.
 
-- A tool asks the first time the person does something others see, never only
-  to look.
+- A tool asks the first time the person does something others see, not only to
+  look. One where people have to find each other, such as a chat or a game,
+  asks when it opens.
 - Without permission it lets them write a name by hand.
 - Taking the permission away stops the updates; the copy stays.
 - A copy is as old as the last time the tool was opened.
