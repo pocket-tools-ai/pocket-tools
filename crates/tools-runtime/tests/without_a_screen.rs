@@ -1,4 +1,4 @@
-//! A program with no screen, built on the runtime alone: it installs two
+//! A program with no screen, built on the runtime alone: it creates two
 //! tools, one calls the other, and what a person would be asked it decides
 //! by a rule of its own.
 
@@ -12,9 +12,9 @@ use tools_runtime::{
     BridgedCallError, CallingTool, DataFolder, DecisionNeeded, PermissionsDecision, ToolsRuntime,
 };
 
-async fn install(runtime: &ToolsRuntime, files: TestTool) -> NetworkId {
-    let checked = runtime.check(files.bundle()).await.unwrap().unwrap();
-    runtime.install(checked).await.unwrap()
+async fn create(runtime: &ToolsRuntime, files: TestTool) -> NetworkId {
+    let first_version = runtime.made_here(files.bundle()).unwrap();
+    runtime.create_tool(first_version).await.unwrap()
 }
 
 /// The rule: whichever tools can answer may, and nothing is ever changed or
@@ -43,14 +43,14 @@ async fn decide(runtime: &ToolsRuntime, needed: DecisionNeeded) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_program_without_a_screen_installs_tools_and_carries_calls_between_them() {
+async fn a_program_without_a_screen_creates_tools_and_carries_calls_between_them() {
     let folder = tempfile::tempdir().unwrap();
     let data_folder = DataFolder::new(folder.path().into()).unwrap();
     let (runtime, _) = ToolsRuntime::open_in(data_folder, None, None)
         .await
         .unwrap();
     let greeting = definition("greeting", json!({ "readOnlyHint": true }));
-    let greeter = install(
+    let greeter = create(
         &runtime,
         TestTool::new().name("Saluda").function(
             "greeting",
@@ -59,7 +59,7 @@ async fn a_program_without_a_screen_installs_tools_and_carries_calls_between_the
         ),
     )
     .await;
-    let caller = install(
+    let caller = create(
         &runtime,
         TestTool::new()
             .name("Pregunta")
