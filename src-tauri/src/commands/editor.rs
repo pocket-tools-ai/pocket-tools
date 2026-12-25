@@ -11,7 +11,8 @@ use super::{CommandError, changing_tools};
 use crate::{
     changed::{Changed, Mutated},
     editors::{
-        AgentRequest, AttemptStart, CommitOutcome, Editors, Finished, OpenedEditor, ShownDraft,
+        AgentRequest, AttemptStart, ChangedToolInfo, CommitOutcome, Editors, OpenedEditor,
+        ShownDraft,
     },
 };
 use tools_runtime::ToolsRuntime;
@@ -303,17 +304,69 @@ pub fn keep_conversation(
     Ok(editors.keep_conversation(&editor_id, conversation)?)
 }
 
-/// The person is done: the draft becomes one edit of the tool, or a new
-/// tool. Resolves with what became of it, or nothing if nothing was changed.
+/// The person is done with a tool that began from nothing: creates it, closes
+/// the editor and resolves with its id.
 #[tauri::command]
 #[specta::specta]
-pub async fn finish_editing(
+pub async fn create_tool(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
-) -> Result<Mutated<Option<Finished>>, CommandError> {
-    let finishing = editors.finish(&tools, &editor_id);
-    editing(&tools, &editors, &editor_id, finishing).await
+) -> Result<Mutated<NetworkId>, CommandError> {
+    let done = editors.create_tool(&tools, &editor_id);
+    editing(&tools, &editors, &editor_id, done).await
+}
+
+/// The person is done with a tool of their own: publishes the draft as its
+/// newest version, and closes the editor.
+#[tauri::command]
+#[specta::specta]
+pub async fn publish_new_version(
+    editors: State<'_, Editors>,
+    tools: State<'_, ToolsRuntime>,
+    editor_id: String,
+) -> Result<Mutated<()>, CommandError> {
+    let done = editors.publish_new_version(&tools, &editor_id);
+    editing(&tools, &editors, &editor_id, done).await
+}
+
+/// The person is done with someone else's tool: asks its author for the
+/// draft, and closes the editor.
+#[tauri::command]
+#[specta::specta]
+pub async fn create_change_request(
+    editors: State<'_, Editors>,
+    tools: State<'_, ToolsRuntime>,
+    editor_id: String,
+) -> Result<Mutated<()>, CommandError> {
+    let done = editors.create_change_request(&tools, &editor_id);
+    editing(&tools, &editors, &editor_id, done).await
+}
+
+/// Accepts the change request the editor tries, as the draft has it, and
+/// closes the editor.
+#[tauri::command]
+#[specta::specta]
+pub async fn accept_change_request(
+    editors: State<'_, Editors>,
+    tools: State<'_, ToolsRuntime>,
+    editor_id: String,
+) -> Result<Mutated<()>, CommandError> {
+    let done = editors.accept_change_request(&tools, &editor_id);
+    editing(&tools, &editors, &editor_id, done).await
+}
+
+/// The person is done with a draft that changed nothing but other tools: saves
+/// those, closes the editor and resolves with the ones it saved.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_other_tools(
+    editors: State<'_, Editors>,
+    tools: State<'_, ToolsRuntime>,
+    editor_id: String,
+) -> Result<Mutated<Vec<ChangedToolInfo>>, CommandError> {
+    let done = editors.save_other_tools(&tools, &editor_id);
+    editing(&tools, &editors, &editor_id, done).await
 }
 
 /// Drops the draft and the copy of the data it ran on.
@@ -355,6 +408,6 @@ pub async fn decline_change_request(
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
 ) -> Result<Mutated<()>, CommandError> {
-    let declining = editors.decline(&tools, &editor_id);
+    let declining = editors.decline_change_request(&tools, &editor_id);
     editing(&tools, &editors, &editor_id, declining).await
 }

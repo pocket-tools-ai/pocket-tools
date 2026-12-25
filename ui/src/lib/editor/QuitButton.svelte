@@ -15,7 +15,7 @@
 <!-- Quit, or decline a request being tried: always at the bottom left. -->
 <Link
 	iconOnly
-	onclick={() => finishing.quit()}
+	onclick={() => (declines ? finishing.decline() : finishing.quit())}
 	{disabled}
 	aria-label={declines ? m.editor_decline() : m.editor_close()}
 	data-testid={declines ? 'editor-decline' : 'editor-discard'}

@@ -143,10 +143,30 @@ export const commands = {
 	conversation: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Value | null>("conversation", { editorId }, options),
 	keepConversation: (editorId: string, conversation: Value | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("keep_conversation", { editorId, conversation }, options),
 	/**
-	 *  The person is done: the draft becomes one edit of the tool, or a new
-	 *  tool. Resolves with what became of it, or nothing if nothing was changed.
+	 *  The person is done with a tool that began from nothing: creates it, closes
+	 *  the editor and resolves with its id.
 	 */
-	finishEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Finished | null>>("finish_editing", { editorId }, options),
+	createTool: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("create_tool", { editorId }, options),
+	/**
+	 *  The person is done with a tool of their own: publishes the draft as its
+	 *  newest version, and closes the editor.
+	 */
+	publishNewVersion: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("publish_new_version", { editorId }, options),
+	/**
+	 *  The person is done with someone else's tool: asks its author for the
+	 *  draft, and closes the editor.
+	 */
+	createChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("create_change_request", { editorId }, options),
+	/**
+	 *  Accepts the change request the editor tries, as the draft has it, and
+	 *  closes the editor.
+	 */
+	acceptChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("accept_change_request", { editorId }, options),
+	/**
+	 *  The person is done with a draft that changed nothing but other tools: saves
+	 *  those, closes the editor and resolves with the ones it saved.
+	 */
+	saveOtherTools: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<ChangedToolInfo[]>>("save_other_tools", { editorId }, options),
 	/**  Drops the draft and the copy of the data it ran on. */
 	discardEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("discard_editing", { editorId }, options),
 	/**  None in a build without an agent gateway to reach the models through. */
@@ -358,20 +378,6 @@ export type EphemeralMessage = {
 	type: string,
 	payload: Value,
 };
-
-/**  What became of a draft when the person was done. */
-export type Finished = 
-/**  It began from nothing: it is a new tool of this device's. */
-{ kind: "created"; toolId: string } | 
-/**  The author's edit: it is the tool's newest version. */
-{ kind: "published" } | 
-/**
- *  Anyone else's: it went to the author as a change request, and runs
- *  nowhere until the author accepts it.
- */
-{ kind: "requested" } | 
-/**  A change request the author tried: it is the tool's newest version. */
-{ kind: "accepted" };
 
 export type GoogleClient = {
 	id: string,
