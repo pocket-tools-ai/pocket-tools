@@ -36,6 +36,7 @@ pub fn read_only(call: NodeCall) -> ReadOnly {
         // topic, whose data it would then show to anyone.
         HostCall::MyKeyBundle {}
         | HostCall::StoreBlob { .. }
+        | HostCall::ReadBlob { .. }
         | HostCall::CreateOperation { .. }
         | HostCall::SendEphemeral { .. }
         | HostCall::CreateSpace { .. }

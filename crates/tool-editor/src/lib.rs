@@ -28,4 +28,4 @@ pub use naming::renamed;
 pub use only_adds::NotAnAddition;
 pub use render::{PageFinding, PageShown, RenderReport};
 pub use simulated_backend::{AnswerWithEvents, SimulatedBackend, SimulatedBackendError};
-pub use templates::{Template, blank};
+pub use templates::{Template, blank, files_in_embedded_dir};

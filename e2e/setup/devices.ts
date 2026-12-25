@@ -5,7 +5,7 @@ import { after, before, it } from 'node:test';
 
 import { App } from './app.ts';
 import { Desktop } from './desktop.ts';
-import { agreeToInstall, untilToolShown } from './gestures.ts';
+import { agreeToInstall, fillInIdentity, untilToolShown } from './gestures.ts';
 import { type Relay, SYNC_TIMEOUT, localRelay } from './relay.ts';
 import { Screen } from './screen.ts';
 
@@ -16,6 +16,7 @@ export function temporaryDevices() {
 	let relay: Relay;
 	let screen: Screen | undefined;
 	const running = new Map<string, App>();
+	const withIdentityFilledIn = new Set<string>();
 	// A person's desktop outlives their app: it is still theirs reopened.
 	const desktops = new Map<string, Desktop>();
 	let failed = false;
@@ -55,6 +56,10 @@ export function temporaryDevices() {
 		await mkdir(device, { recursive: true });
 		const app = await App.launch(device, relay, await desktop(person), args);
 		running.set(person, app);
+		if (!withIdentityFilledIn.has(person)) {
+			await fillInIdentity(app, person);
+			withIdentityFilledIn.add(person);
+		}
 		return app;
 	}
 

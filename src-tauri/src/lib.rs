@@ -6,6 +6,7 @@ mod commands;
 mod editors;
 mod error_reports;
 mod filesystem;
+mod identity_tool;
 mod links;
 mod logging;
 mod notifications;

@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use tool::{
     Author, BlobHash, NetworkId, Op, OpHash, Tool, TopicId,
     api::{
-        Access, CallToOtherTools, CalledTool, CalledToolResult, HostCall, Member, NodeCall,
+        Access, Base64, CallToOtherTools, CalledTool, CalledToolResult, HostCall, Member, NodeCall,
         NotStoredForPrivateTopic,
     },
     functions::{CallError, OtherToolsError, ToolFunction},
@@ -302,6 +302,10 @@ impl SimulatedBackend {
                 mime,
                 options,
             } => json!(self.store_blob(bytes.0, mime, options.topic)?),
+            HostCall::ReadBlob { hash } => match self.blob(&hash) {
+                Some((bytes, _)) => json!(Base64(bytes)),
+                None => return refused(format!("the blob {hash} is not on this device")),
+            },
             HostCall::CreateOperation {
                 topic_id,
                 op_type,

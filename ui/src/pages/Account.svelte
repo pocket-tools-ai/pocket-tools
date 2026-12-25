@@ -1,7 +1,7 @@
 <script lang="ts">
-	// Who is signed in at the agent gateway, and what their plan has left:
-	// the gateway says, and refuses whoever is not signed in. It keeps no
-	// email or name, so nobody is shown by one.
+	// Who the person is, as their identity tool says, and what their plan at
+	// the agent gateway has left: the gateway says, and refuses whoever is not
+	// signed in. It keeps no email or name, and is told none.
 	import { createQuery } from '@tanstack/svelte-query';
 	import {
 		Block,
@@ -17,14 +17,18 @@
 	} from 'framework7-svelte';
 
 	import AccessStep from '../lib/AccessStep.svelte';
+	import Avatar from '../lib/Avatar.svelte';
 	import { Attempts, done } from '../lib/attempts.svelte';
 	import { messageOf } from '../lib/errors';
 	import { NoGateway, creditsQuery, refusedOf, signOut } from '../lib/gateway';
 	import { m } from '../lib/paraglide/messages.js';
 	import { getLocale } from '../lib/paraglide/runtime.js';
+	import { identityQuery } from '../lib/queries/identity';
+	import { showTool } from '../lib/show-tool';
 
 	const credits = createQuery(() => creditsQuery());
 	const attempts = new Attempts();
+	const identity = createQuery(() => identityQuery());
 
 	const day = (millis: number) =>
 		new Date(millis).toLocaleDateString(getLocale());
@@ -32,6 +36,21 @@
 
 <Page name="account" data-testid="account-page">
 	<Navbar title={m.account_title()} backLink transparent={!theme.ios} />
+
+	{#if identity.data}
+		{@const { toolId, name } = identity.data}
+		<List insetIos strongIos mediaList>
+			<ListItem
+				link="#"
+				title={name}
+				subtitle={m.account_identity()}
+				data-testid="account-identity"
+				onClick={() => showTool(toolId)}
+			>
+				{#snippet media()}<Avatar size={48} />{/snippet}
+			</ListItem>
+		</List>
+	{/if}
 
 	{#if credits.isPending}
 		<Block class="text-align-center"><Preloader /></Block>

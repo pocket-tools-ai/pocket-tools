@@ -121,6 +121,7 @@
 	"editor_request_left_out": "These files of the change could not be brought over: {files}. Ask for them, or decline it.",
 	"tool_change_request_declined": "Declined",
 	"account_title": "Account",
+	"account_identity": "Your name and photo",
 	"account_signed_out": "You are not signed in. Sign in to make tools by talking, with a plan that is yours on any of your devices.",
 	"account_no_plan": "You have no plan. A plan pays for the AI models that change a tool by talking.",
 	"account_no_gateway": "This build makes no tools by talking.",

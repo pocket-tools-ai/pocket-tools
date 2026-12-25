@@ -6,8 +6,10 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
-	/**  The installed tools as the launcher lists them. */
+	/**  The installed tools, the identity tool among them. */
 	installedTools: (options?: InvokeOptions) => __TAURI_INVOKE<InstalledTool[]>("installed_tools", undefined, options),
+	/**  Who the person is, or nothing if the identity tool could not be installed. */
+	identity: (options?: InvokeOptions) => __TAURI_INVOKE<Identity | null>("identity", undefined, options),
 	tool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolInfo>("tool", { toolId }, options),
 	/**  The tool's versions, newest first, as its network last said. */
 	toolVersions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<VersionInfo[]>("tool_versions", { toolId }, options),
@@ -391,6 +393,13 @@ export type GoogleClient = {
 	secret: string | null,
 };
 
+export type Identity = {
+	toolId: string,
+	/**  Empty until the person says it. */
+	name: string,
+	avatarJpegBase64: string | null,
+};
+
 export type InstalledTool = {
 	id: string,
 	/**
@@ -400,6 +409,7 @@ export type InstalledTool = {
 	manifest: Manifest | null,
 	/**  What it runs, until it moves to another version. */
 	bundle: string,
+	isIdentityTool: boolean,
 };
 
 export type LoggedOp = {

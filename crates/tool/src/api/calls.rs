@@ -8,7 +8,7 @@
 //! whoever has the person's other tools.
 
 use base64::Engine;
-use serde::{Deserialize, Deserializer, de::DeserializeOwned};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de::DeserializeOwned};
 use serde_json::{Value, json};
 
 use super::Access;
@@ -69,6 +69,11 @@ pub enum HostCall {
         bytes: Base64,
         mime: String,
         options: StoreBlobOptions,
+    },
+    /// Gives the bytes of a blob the tool shows, for the code of a function,
+    /// which has no page to show it in.
+    ReadBlob {
+        hash: BlobHash,
     },
     /// Writes an operation, if the tool's rules accept it; gives its
     /// hash.
@@ -175,9 +180,15 @@ fn read<C: DeserializeOwned>(method: &str, args: &[Value]) -> Result<C, String> 
     })
 }
 
-/// Bytes as they cross from the tool's sandbox.
+/// Bytes as they cross to and from the tool's sandbox.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Base64(pub Vec<u8>);
+
+impl Serialize for Base64 {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&base64::engine::general_purpose::STANDARD.encode(&self.0))
+    }
+}
 
 impl<'de> Deserialize<'de> for Base64 {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {

@@ -21,13 +21,14 @@ const MEMORY_BYTES: usize = 64 * 1024 * 1024;
 const MAX_OPERATIONS: usize = 100;
 
 /// What the `ctx` of any function has.
-const CTX_METHODS_THAT_READ: [&str; 8] = [
+const CTX_METHODS_THAT_READ: [&str; 9] = [
     "me",
     "topic",
     "listTopics",
     "allLogsForTopic",
     "getLog",
     "getLogByTimestamp",
+    "readBlob",
     "callOne",
     "callAll",
 ];

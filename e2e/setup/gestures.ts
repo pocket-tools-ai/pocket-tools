@@ -43,6 +43,18 @@ export async function goBack(app: App) {
 	await app.browser.$('.page-current .navbar .back').click();
 }
 
+/** The first time the app starts it asks the person who they are, in the
+ * identity tool, before anything else. */
+export async function fillInIdentity(app: App, name: string) {
+	await app.page('tool-page');
+	await app.browser.switchFrame(app.$('tool-frame'));
+	await app.browser.$('#name').waitForDisplayed({ timeout: UI_TIMEOUT });
+	await app.browser.$('#name').setValue(name);
+	await app.browser.$('#save:not(.disabled)').click();
+	await app.browser.switchFrame(null);
+	await app.page('launcher-page');
+}
+
 export function dialog(app: App) {
 	return app.browser.$('.dialog.modal-in');
 }

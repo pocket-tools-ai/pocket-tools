@@ -2,6 +2,7 @@ mod bridged_calls;
 mod change_requests;
 mod changes;
 mod editing;
+mod identity;
 mod networks;
 mod shared_bundles;
 mod versions;
@@ -23,6 +24,7 @@ pub use bridged_calls::{
 pub use change_requests::VersionInfo;
 pub use changes::{ToolsChange, ToolsSnapshot};
 pub use editing::DataCopy;
+pub use identity::Identity;
 pub use networks::{ToolEvent, ToolEventKind};
 pub use shared_bundles::SharingError;
 pub use versions::{PublishedCheck, PublishedTool};
@@ -102,6 +104,7 @@ pub struct InstalledTool {
     pub manifest: Option<Manifest>,
     /// What it runs, until it moves to another version.
     pub bundle: tool::BundleHash,
+    pub is_identity_tool: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -186,6 +189,11 @@ impl ToolsRuntime {
     /// kept, but for those something else keeps.
     pub async fn uninstall(&self, tool_id: NetworkId) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
+        if self.identity_tool_id() == Some(tool_id) {
+            return Err(ToolsRuntimeError::Refused(
+                "the identity tool comes with the app, and stays".to_string(),
+            ));
+        }
         // As recorded, so a tool whose files no longer compile can still go.
         self.record(tool_id)?;
         locked(&self.compiled).remove(&tool_id);
@@ -222,6 +230,7 @@ impl ToolsRuntime {
                 id: record.network_id,
                 manifest: self.blobs.manifest(record.bundle_hash).await,
                 bundle: record.bundle_hash,
+                is_identity_tool: self.identity_tool_id() == Some(record.network_id),
             });
         }
         installed
@@ -362,6 +371,7 @@ mod tests {
             id: compra,
             manifest: manifest.clone(),
             bundle: record(&marta, compra).bundle_hash,
+            is_identity_tool: false,
         };
         assert_eq!(marta.tools.installed_tools().await, vec![listed]);
         let about = ToolInfo {

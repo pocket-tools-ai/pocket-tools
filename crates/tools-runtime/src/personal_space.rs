@@ -89,6 +89,9 @@ impl DecidedPermissions {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub(crate) enum PersonalOp {
+    SetIdentityTool {
+        network_id: NetworkId,
+    },
     ToolInstalled(ToolRecord),
     ToolRemoved {
         network_id: NetworkId,
@@ -104,6 +107,7 @@ pub(crate) enum PersonalOp {
 pub(crate) struct PersonalSpaceContents {
     /// What a tool is called lives in its files, which can change.
     pub tools: Vec<ToolRecord>,
+    pub identity_tool_id: Option<NetworkId>,
     /// By the tool that calls and the function.
     pub decided_permissions: HashMap<(NetworkId, FunctionHash), DecidedPermissions>,
     // What this device publishes is applied as it is published, and then
@@ -124,6 +128,7 @@ impl PersonalSpaceContents {
             return false;
         }
         match op {
+            PersonalOp::SetIdentityTool { network_id } => self.identity_tool_id = Some(network_id),
             PersonalOp::ToolInstalled(record) => {
                 match self
                     .tools

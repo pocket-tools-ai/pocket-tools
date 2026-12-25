@@ -56,7 +56,8 @@ const toolApi = (toolId: string) => new ToolApi({ tool: toolId });
 // of, or the one the launcher lists.
 async function onlyToolId(): Promise<string> {
 	if (toolOfThisWindow) return toolOfThisWindow;
-	const [tool] = await queryClient.query(toolQueries.installed());
+	const installed = await queryClient.query(toolQueries.installed());
+	const tool = installed.find(({ isIdentityTool }) => !isIdentityTool);
 	if (!tool) throw new Error('there is no tool on this device');
 	return tool.id;
 }

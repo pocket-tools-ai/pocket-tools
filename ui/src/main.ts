@@ -7,6 +7,10 @@ import App from './App.svelte';
 import './app.css';
 import { useDeviceLocale } from './lib/locale';
 import { queryClient, readAgainAsTheAppChanges } from './lib/queries/client';
+import {
+	identityQuery,
+	refetchIdentityWhenItChanges,
+} from './lib/queries/identity';
 import { toolQueries } from './lib/queries/tools';
 import { toolOfThisWindow } from './lib/tool-window';
 
@@ -18,9 +22,15 @@ useDeviceLocale();
 // while they load.
 if (!toolOfThisWindow) {
 	await readAgainAsTheAppChanges();
-	await queryClient.query(toolQueries.installed()).catch(error => {
-		console.error('Could not list the installed tools', error);
-	});
+	await refetchIdentityWhenItChanges();
+	await Promise.all([
+		queryClient.query(toolQueries.installed()).catch(error => {
+			console.error('Could not list the installed tools', error);
+		}),
+		queryClient.query(identityQuery()).catch(error => {
+			console.error('Could not read who the person is', error);
+		}),
+	]);
 }
 // For trying the other platform's look from the inspector's console.
 if (import.meta.env.DEV) {

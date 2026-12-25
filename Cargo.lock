@@ -2245,6 +2245,7 @@ dependencies = [
  "android_logger",
  "cpal",
  "futures",
+ "include_dir",
  "jni 0.21.1",
  "log",
  "openssl-sys",

@@ -62,10 +62,17 @@ A function that is not in `external-functions/` can't be called.
 `index.js` runs in the sandbox the rules run in: no network, no clock, nothing
 kept between calls. All it has is `ctx`: this tool's own data, with the names
 the page knows (`me`, `topic`, `listTopics`, `allLogsForTopic`, `getLog`,
-`getLogByTimestamp`), and `callOne` and `callAll`.
+`getLogByTimestamp`), `readBlob`, and `callOne` and `callAll`.
 
 The target need not be open. Its network is opened for a moment, and it
 answers from what this device has.
+
+## Blobs in an answer
+
+A tool reads no blobs but its own, so the hash of one says nothing to another
+tool. A function answers with the bytes: `ctx.readBlob(hash)` gives them in
+base64, and the caller keeps them with `storeBlob`, which takes base64. It is for
+pictures and the like, not for what weighs many megabytes.
 
 ## Functions that write
 

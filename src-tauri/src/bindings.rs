@@ -10,6 +10,7 @@ pub fn typed() -> Builder<Wry> {
     Builder::new()
         .commands(collect_commands![
             commands::personal::installed_tools,
+            commands::personal::identity,
             commands::tools::tool,
             commands::tools::tool_versions,
             commands::tools::change_requests_to_answer,

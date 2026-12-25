@@ -17,6 +17,11 @@ function shown({ id, manifest }: Pick<InstalledTool, 'id' | 'manifest'>): Tool {
 	return { id, name: manifest.name, iconUrl: toolIconUrl(id, manifest.icon) };
 }
 
+export type InstalledTools = (Tool & {
+	bundle: string;
+	isIdentityTool: boolean;
+})[];
+
 export const toolQueries = {
 	installed: () =>
 		queryOptions({
@@ -26,6 +31,7 @@ export const toolQueries = {
 				(await commands.installedTools()).map(tool => ({
 					...shown(tool),
 					bundle: tool.bundle,
+					isIdentityTool: tool.isIdentityTool,
 				})),
 		}),
 	about: (toolId: string) =>

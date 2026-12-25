@@ -1,6 +1,5 @@
 <script lang="ts">
 	import {
-		mdiAccountCircleOutline,
 		mdiDeleteOutline,
 		mdiCogOutline,
 		mdiPencilOutline,
@@ -25,13 +24,18 @@
 
 	import { createQuery } from '@tanstack/svelte-query';
 
+	import Avatar from '../lib/Avatar.svelte';
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import WaitingBadge from '../lib/WaitingBadge.svelte';
 	import { commands } from '../lib/bindings';
 	import { alertOnFailure } from '../lib/dialogs';
 	import { installFromFile } from '../lib/links';
 	import { m } from '../lib/paraglide/messages.js';
-	import { type Tool, toolQueries } from '../lib/queries/tools';
+	import {
+		type InstalledTools,
+		type Tool,
+		toolQueries,
+	} from '../lib/queries/tools';
 	import { showEditor } from '../lib/show-editor';
 	import { showTool } from '../lib/show-tool';
 	import { tapHold } from '../lib/tap-hold';
@@ -42,7 +46,12 @@
 		showToolManagement,
 	} from '../lib/tool-actions';
 
-	const installed = createQuery(() => toolQueries.installed());
+	const installed = createQuery(() => ({
+		...toolQueries.installed(),
+		// Who the person is opens from their picture.
+		select: (tools: InstalledTools) =>
+			tools.filter(tool => !tool.isIdentityTool),
+	}));
 
 	let toolOfTheMenu = $state<Tool>();
 	const menuRequests = createQuery(() => ({
@@ -115,7 +124,7 @@
 				data-testid="launcher-account"
 				aria-label={m.account_title()}
 			>
-				<MdiIcon path={mdiAccountCircleOutline} size={26} />
+				<Avatar size={28} />
 			</Link>
 			{#if theme.ios}
 				<Link
