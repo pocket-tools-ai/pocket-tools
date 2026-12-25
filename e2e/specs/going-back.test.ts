@@ -3,8 +3,8 @@ import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
-import { standInVoice } from '../setup/editor.ts';
-import { standInGateway } from '../setup/gateway.ts';
+import { simulateVoice } from '../setup/editor.ts';
+import { simulateGateway } from '../setup/gateway.ts';
 import {
 	dialog,
 	leaveTool,
@@ -20,7 +20,7 @@ describe("Android's back, from wherever the person is", () => {
 	const { step } = devices;
 	let marta: App;
 
-	standInGateway(() => "D'acord.");
+	simulateGateway(() => "D'acord.");
 
 	const pressBack = () =>
 		marta.browser.execute(() => window.toolApiForTests.pressBack());
@@ -82,7 +82,7 @@ describe("Android's back, from wherever the person is", () => {
 	);
 
 	step('leaves the editor for the page it was opened from', async () => {
-		await standInVoice(marta, { said: 'Hola!' });
+		await simulateVoice(marta, { said: 'Hola!' });
 		await toolAction(marta, 'edit');
 		await marta.page('tool-editor-page');
 		await pressBack();

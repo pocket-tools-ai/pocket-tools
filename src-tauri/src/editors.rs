@@ -1,6 +1,6 @@
 //! The tool editor on this device. Each open editor has its draft of the
 //! tool's files, the coding agent's attempt at the request that runs, and
-//! a stand-in backend the draft runs on: a copy of the tool's data, judged
+//! a simulated backend the draft runs on: a copy of the tool's data, judged
 //! by the draft's rules, that nothing leaves. The interface runs the coding
 //! agent's loop and has the attempt do what the model asks for; the
 //! attempt's files become the draft's once the request finishes, and an
@@ -22,8 +22,8 @@ use tool::{
     api::{Access, Member},
 };
 use tool_editor::{
-    Answered, Attempt, AttemptError, ChangedTool, Conflict, Draft, INSTRUCTIONS, OtherTool,
-    Request, StandIn, StandInError, blank,
+    AnswerWithEvents, Attempt, AttemptError, ChangedTool, Conflict, Draft, INSTRUCTIONS, OtherTool,
+    Request, SimulatedBackend, SimulatedBackendError, blank,
 };
 use tool_store::Database;
 
@@ -47,7 +47,7 @@ pub enum EditorsError {
     #[error(transparent)]
     Manifest(#[from] Problem),
     #[error(transparent)]
-    StandIn(#[from] StandInError),
+    SimulatedBackend(#[from] SimulatedBackendError),
     #[error(transparent)]
     Tools(#[from] ToolsError),
 }
@@ -195,9 +195,9 @@ impl Edits {
     }
 }
 
-/// The copy of the stand-in backend a render of an attempt runs on, and the
+/// The copy of the simulated backend a render of an attempt runs on, and the
 /// files it was made for.
-type Rendered = Option<(BundleHash, StandIn)>;
+type Rendered = Option<(BundleHash, SimulatedBackend)>;
 
 /// The attempt at the request that runs, and what drops it: a tool still
 /// at work on it then stops.
@@ -217,7 +217,7 @@ struct Session {
     /// Kept with the draft for as long as it is, for the interface to show
     /// again: the interface's to say what it holds.
     conversation: Mutex<Option<Value>>,
-    backend: tokio::sync::Mutex<StandIn>,
+    backend: tokio::sync::Mutex<SimulatedBackend>,
 }
 
 impl Session {
@@ -249,7 +249,7 @@ impl Session {
         Ok(())
     }
 
-    /// The stand-in backend that a render of the attempt's files runs on,
+    /// The simulated backend that a render of the attempt's files runs on,
     /// made again whenever they change. The coding model sees what is on the
     /// screen, so it has only what the tool's scenarios write.
     async fn rendered<'a>(
@@ -262,17 +262,18 @@ impl Session {
         if rendered.as_ref().map(|(made_for, _)| *made_for) != Some(hash) {
             let next = locked(&self.draft).next_version_of(files);
             let tool = compiled(next).await?;
-            let stand_in = off_the_runtime(move || Ok(StandIn::on_scenarios(tool))).await??;
-            *rendered = Some((hash, stand_in));
+            let backend =
+                off_the_runtime(move || Ok(SimulatedBackend::with_scenario_data(tool))).await??;
+            *rendered = Some((hash, backend));
         }
         Ok(rendered)
     }
 }
 
-/// Which of an editor's stand-in backends answers the tool API: the one the
+/// Which of an editor's simulated backends answers the tool API: the one the
 /// draft on show runs on, or the one a check's render runs on.
 #[derive(Clone, Copy, Debug)]
-pub enum OfDraft {
+pub enum DraftBackend {
     Shown,
     Rendered,
 }
@@ -306,7 +307,7 @@ impl Editors {
         session.ok_or(EditorsError::NotEditing)
     }
 
-    fn start(&self, edits: Edits, draft: Draft, backend: StandIn) -> OpenedEditor {
+    fn start(&self, edits: Edits, draft: Draft, backend: SimulatedBackend) -> OpenedEditor {
         let editor_id = uuid::Uuid::new_v4().to_string();
         let mode = edits.mode();
         let session = Session {
@@ -385,7 +386,7 @@ impl Editors {
         let running = tools.get(tool_id).await?;
         let me = tools.me()?;
         let data = tools.data(tool_id).await?;
-        let mut backend = StandIn::new(me, running.clone(), data.store)?;
+        let mut backend = SimulatedBackend::new(me, running.clone(), data.store)?;
         for (topic_id, mut members) in data.members {
             // A private topic whose members are not at hand: in the editor
             // the person may still try everything in it.
@@ -428,8 +429,8 @@ impl Editors {
     /// person is done, which publishes its first version.
     pub async fn create(&self, tools: &Tools, name: &str) -> Result<OpenedEditor, EditorsError> {
         let made = compiled(tools.made_here(blank(&tool_name(name)?))?).await?;
-        let no_data = Database::open_in_memory().map_err(StandInError::from)?;
-        let backend = StandIn::new(tools.me()?, made.clone(), no_data)?;
+        let no_data = Database::open_in_memory().map_err(SimulatedBackendError::from)?;
+        let backend = SimulatedBackend::new(tools.me()?, made.clone(), no_data)?;
         // A tool made from nothing begins with a name for the time being.
         let draft = Draft::of_a_new_tool(made).with_placeholder_name();
         Ok(self.start(Edits::New, draft, backend))
@@ -475,7 +476,7 @@ impl Editors {
         self.session(editor_id).ok()?.edits.tool_id()
     }
 
-    /// A blob the draft stored in the editor's stand-in backend.
+    /// A blob the draft stored in the editor's simulated backend.
     pub async fn draft_blob(
         &self,
         editor_id: &str,
@@ -622,7 +623,7 @@ impl Editors {
     /// request the author tried is accepted, as the draft has it. The draft
     /// of a tool that began from nothing becomes a tool of this device's.
     /// Gives nothing if no change was made. What was written in the
-    /// editor's stand-in backend goes nowhere. If the draft is refused it
+    /// editor's simulated backend goes nowhere. If the draft is refused it
     /// stays, to try again or discard.
     pub async fn finish(
         &self,
@@ -711,8 +712,8 @@ impl Editors {
             return Err(AttemptError::NoSuchFunction(function_name.to_string()).into());
         };
         let trying = off_the_runtime(move || {
-            Ok(StandIn::on_scenarios(tool)
-                .and_then(|stand_in| stand_in.try_function(&function, &input)))
+            Ok(SimulatedBackend::with_scenario_data(tool)
+                .and_then(|backend| backend.try_function(&function, &input)))
         });
         Ok(trying.await??)
     }
@@ -722,34 +723,34 @@ impl Editors {
     pub async fn call_made_up_tool(
         &self,
         editor_id: &str,
-        stand_in: OfDraft,
+        draft_backend: DraftBackend,
         call: &CallToOtherTools,
     ) -> Result<Value, EditorsError> {
         let session = self.session(editor_id)?;
-        let answered = match stand_in {
-            OfDraft::Shown => session.backend.lock().await.call_made_up_tool(call),
-            OfDraft::Rendered => {
+        let answered = match draft_backend {
+            DraftBackend::Shown => session.backend.lock().await.call_made_up_tool(call),
+            DraftBackend::Rendered => {
                 let attempting = session.attempting()?;
                 let rendered = session.rendered(&attempting).await?;
-                let (_, stand_in) = rendered.as_ref().expect("it was just made");
-                stand_in.call_made_up_tool(call)
+                let (_, backend) = rendered.as_ref().expect("it was just made");
+                backend.call_made_up_tool(call)
             }
         };
         answered.map_err(EditorsError::Refused)
     }
 
-    /// Answers a call through the tool API, from the editor's stand-in
+    /// Answers a call through the tool API, from the editor's simulated
     /// backend: the draft on show's, or the copy a render runs on.
     pub async fn answer(
         &self,
         editor_id: &str,
-        stand_in: OfDraft,
+        draft_backend: DraftBackend,
         call: NodeCall,
-    ) -> Result<Answered, EditorsError> {
+    ) -> Result<AnswerWithEvents, EditorsError> {
         let session = self.session(editor_id)?;
-        let answered = match stand_in {
-            OfDraft::Shown => session.backend.lock().await.answer(call)?,
-            OfDraft::Rendered => {
+        let answered = match draft_backend {
+            DraftBackend::Shown => session.backend.lock().await.answer(call)?,
+            DraftBackend::Rendered => {
                 let attempting = session.attempting()?;
                 let mut rendered = session.rendered(&attempting).await?;
                 let (_, copy) = rendered.as_mut().expect("it was just made");

@@ -1,5 +1,5 @@
 // The tool editor's conversation and its coding agent's loop, against a
-// stand-in for the agent gateway that speaks the Messages API's stream, and
+// simulated agent gateway that speaks the Messages API's stream, and
 // an app the test stands in for: what is said as a request runs, ends, is
 // stopped, or is refused for want of a plan; that a change is done only
 // once it passes the check; and what the model is sent.
@@ -21,7 +21,7 @@ import { m } from '../src/lib/paraglide/messages.js';
 import { queryClient } from '../src/lib/queries/client.ts';
 import { editorQueries } from '../src/lib/queries/editor.ts';
 
-/** What the stand-in model does with one call: what it says or asks for,
+/** What the simulated model does with one call: what it says or asks for,
  * after it thought, if `thinks` says what; `stalls` if it never ends. */
 type Answer =
 	| ({ thinks?: string; stalls?: true } & (

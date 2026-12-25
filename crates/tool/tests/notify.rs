@@ -119,11 +119,11 @@ fn notifications_are_not_rules() {
 }
 
 fn marta() -> Author {
-    Author::stand_in("marta")
+    Author::fictional("marta")
 }
 
 fn guillem() -> Author {
-    Author::stand_in("guillem")
+    Author::fictional("guillem")
 }
 
 #[test]

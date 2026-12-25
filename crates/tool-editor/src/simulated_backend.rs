@@ -1,4 +1,4 @@
-//! A stand-in for a tool's host while it is edited: the tool on show in the
+//! A simulated backend for a tool while it is edited: the tool on show in the
 //! editor reads and writes here instead of in its network. It is the tool's
 //! own store, in memory: it starts as a copy of the data the tool has on
 //! this device, and what is written is validated by the draft's rules as
@@ -30,13 +30,13 @@ use tool_store::{
     Database, EphemeralRefusal, MAX_BLOB_BYTES, ReceivedOp, StoreError, ToolStore, Topic,
 };
 
-const KEY_BUNDLE_PREFIX: &str = "stand-in-key-bundle:";
+const KEY_BUNDLE_PREFIX: &str = "simulated-key-bundle:";
 
 /// How long the code of a function being tried may run.
 const TRIED_FUNCTION_LIMIT: Duration = Duration::from_secs(30);
 
 #[derive(thiserror::Error, Debug)]
-pub enum StandInError {
+pub enum SimulatedBackendError {
     #[error(transparent)]
     Store(#[from] StoreError),
     #[error(transparent)]
@@ -45,12 +45,12 @@ pub enum StandInError {
     Refused(String),
 }
 
-fn refused<T>(why: impl Into<String>) -> Result<T, StandInError> {
-    Err(StandInError::Refused(why.into()))
+fn refused<T>(why: impl Into<String>) -> Result<T, SimulatedBackendError> {
+    Err(SimulatedBackendError::Refused(why.into()))
 }
 
 #[derive(Clone)]
-struct HeldBlob {
+struct SimulatedBlob {
     bytes: Vec<u8>,
     /// What the tool said it is.
     mime: String,
@@ -59,20 +59,23 @@ struct HeldBlob {
     private_topic: Option<TopicId>,
 }
 
-pub struct StandIn {
+pub struct SimulatedBackend {
     me: Author,
     /// The tool's data as it was copied, which nothing is written to.
     copied: Database,
     /// The copy and what was written in the editor, by the draft's rules.
     store: ToolStore,
-    blobs: HashMap<BlobHash, HeldBlob>,
+    blobs: HashMap<BlobHash, SimulatedBlob>,
     members: HashMap<TopicId, Vec<Member>>,
     spaces_started: u64,
 }
 
 /// The store of `tool` over `data`. The tool's author publishes a draft's
 /// rules nowhere but here, so that what is written under them is valid.
-fn store_over(tool: Arc<Tool>, data: Database) -> Result<ToolStore, StandInError> {
+fn open_store_with_draft_rules(
+    tool: Arc<Tool>,
+    data: Database,
+) -> Result<ToolStore, SimulatedBackendError> {
     let store = ToolStore::new(tool, data)?;
     store.publish_unsigned_versions()?;
     Ok(store)
@@ -89,18 +92,22 @@ fn subscribe_again(store: &ToolStore, topic: &Topic) -> Result<Topic, StoreError
 
 /// What a call the draft made answered, and what it changed in the store as
 /// a tool's node would tell it.
-pub struct Answered {
+pub struct AnswerWithEvents {
     pub value: Value,
     pub events: Vec<NodeEvent>,
 }
 
-impl StandIn {
+impl SimulatedBackend {
     /// For `tool` as this device runs it, or as it made it, on `copied`, a copy
     /// of the data it has. `me` is the id of the person editing.
-    pub fn new(me: Author, tool: Arc<Tool>, copied: Database) -> Result<Self, StandInError> {
-        Ok(StandIn {
+    pub fn new(
+        me: Author,
+        tool: Arc<Tool>,
+        copied: Database,
+    ) -> Result<Self, SimulatedBackendError> {
+        Ok(SimulatedBackend {
             me,
-            store: store_over(tool, copied.copy_in_memory()?)?,
+            store: open_store_with_draft_rules(tool, copied.copy_in_memory()?)?,
             copied,
             blobs: HashMap::new(),
             members: HashMap::new(),
@@ -120,14 +127,14 @@ impl StandIn {
     // A tool on show holds the operations it has read and is only ever told
     // of new ones: whoever calls this with other rules must load the tool
     // again, or it goes on showing what is gone.
-    pub fn use_tool(&mut self, tool: Arc<Tool>) -> Result<(), StandInError> {
+    pub fn use_tool(&mut self, tool: Arc<Tool>) -> Result<(), SimulatedBackendError> {
         let rules_changed = tool.rules_hash() != self.store.tool().rules_hash();
         let data = if rules_changed {
             self.copied.copy_in_memory()?
         } else {
             self.store.copy_in_memory()?
         };
-        let store = store_over(tool, data)?;
+        let store = open_store_with_draft_rules(tool, data)?;
         if rules_changed {
             for topic in self.store.topics.subscribed()? {
                 // Unless the draft dropped its type.
@@ -141,15 +148,15 @@ impl StandIn {
     /// For what the coding model sees of `tool` as it runs, which is never
     /// the person's data: `tool` with what its scenarios write in the topic
     /// that everyone shares of each type, and nothing else.
-    pub fn on_scenarios(tool: Arc<Tool>) -> Result<StandIn, StandInError> {
-        let me = Author::stand_in("someone");
-        let stand_in = StandIn::new(me, tool.clone(), Database::open_in_memory()?)?;
+    pub fn with_scenario_data(tool: Arc<Tool>) -> Result<SimulatedBackend, SimulatedBackendError> {
+        let me = Author::fictional("someone");
+        let backend = SimulatedBackend::new(me, tool.clone(), Database::open_in_memory()?)?;
         for (topic_type, operations) in tool.scenario_operations() {
             // Those of a private topic would take members and a space.
             if tool.is_private(&topic_type) != Some(false) {
                 continue;
             }
-            let topic = stand_in.store.topics.topic(&topic_type, "")?;
+            let topic = backend.store.topics.topic(&topic_type, "")?;
             let mut log_lengths: HashMap<Author, u64> = HashMap::new();
             for (timestamp, (hash, written)) in (0..).zip(operations) {
                 let log_length = log_lengths.entry(written.author).or_default();
@@ -159,13 +166,13 @@ impl StandIn {
                     written,
                 };
                 let seq = *log_length;
-                stand_in
+                backend
                     .store
                     .receive(&topic.id(), &ReceivedOp { seq, op })?;
                 *log_length += 1;
             }
         }
-        Ok(stand_in)
+        Ok(backend)
     }
 
     /// The draft as it runs here.
@@ -179,7 +186,7 @@ impl StandIn {
         Some((blob.bytes.clone(), blob.mime.clone()))
     }
 
-    fn is_private(&self, topic_id: &TopicId) -> Result<bool, StandInError> {
+    fn is_private(&self, topic_id: &TopicId) -> Result<bool, SimulatedBackendError> {
         let topic_type = self.store.topics.topic_type(topic_id)?;
         let topic_type =
             topic_type.ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()))?;
@@ -193,14 +200,17 @@ impl StandIn {
     }
 
     /// Refused in a private topic this device may only read, or is not in.
-    fn writes_in(&self, topic_id: &TopicId) -> Result<(), StandInError> {
+    fn check_may_write(&self, topic_id: &TopicId) -> Result<(), SimulatedBackendError> {
         if self.is_private(topic_id)? && !self.access(topic_id).is_some_and(Access::may_write) {
             return refused("this device may not write in this private topic");
         }
         Ok(())
     }
 
-    fn managed(&mut self, topic_id: &TopicId) -> Result<&mut Vec<Member>, StandInError> {
+    fn members_if_manager(
+        &mut self,
+        topic_id: &TopicId,
+    ) -> Result<&mut Vec<Member>, SimulatedBackendError> {
         if self.access(topic_id) != Some(Access::Manage) {
             return refused("this device may not manage this private topic");
         }
@@ -232,20 +242,20 @@ impl StandIn {
     }
 
     /// Answers a call the draft makes through the tool API.
-    pub fn answer(&mut self, call: NodeCall) -> Result<Answered, StandInError> {
-        let mut heard = self.store.events();
+    pub fn answer(&mut self, call: NodeCall) -> Result<AnswerWithEvents, SimulatedBackendError> {
+        let mut store_events = self.store.events();
         let members_of = match &call {
             NodeCall::Host(
                 HostCall::AddMember { topic_id, .. } | HostCall::RemoveMember { topic_id, .. },
             ) => Some(*topic_id),
             _ => None,
         };
-        let value = self.answer_now(call)?;
-        let events = std::iter::from_fn(|| heard.try_recv().ok())
+        let value = self.answer_without_events(call)?;
+        let events = std::iter::from_fn(|| store_events.try_recv().ok())
             .map(NodeEvent::Store)
             .chain(members_of.map(NodeEvent::MembersChanged))
             .collect();
-        Ok(Answered { value, events })
+        Ok(AnswerWithEvents { value, events })
     }
 
     /// Runs the code of `function` on what is here, and gives its output.
@@ -253,28 +263,30 @@ impl StandIn {
         self,
         function: &ToolFunction,
         input: &Value,
-    ) -> Result<Value, StandInError> {
-        let stand_in = RefCell::new(self);
+    ) -> Result<Value, SimulatedBackendError> {
+        let backend = RefCell::new(self);
         let node = |call: NodeCall| {
-            let answered = stand_in.borrow_mut().answer_now(call);
+            let answered = backend.borrow_mut().answer_without_events(call);
             answered.map_err(|error| error.to_string())
         };
         let other_tools = |call: CallToOtherTools| {
-            let made_up = stand_in.borrow().call_made_up_tool(&call);
+            let made_up = backend.borrow().call_made_up_tool(&call);
             made_up.map_err(OtherToolsError::Failed)
         };
         let deadline = Instant::now() + TRIED_FUNCTION_LIMIT;
         let executed = function
             .execute(input, &node, &other_tools, deadline)
-            .map_err(|error| StandInError::Refused(error.to_string()))?;
+            .map_err(|error| SimulatedBackendError::Refused(error.to_string()))?;
         for operation in executed.operations_to_create {
             let create_operation = NodeCall::Host(operation.into());
-            stand_in.borrow_mut().answer_now(create_operation)?;
+            backend
+                .borrow_mut()
+                .answer_without_events(create_operation)?;
         }
         Ok(executed.output)
     }
 
-    fn answer_now(&mut self, call: NodeCall) -> Result<Value, StandInError> {
+    fn answer_without_events(&mut self, call: NodeCall) -> Result<Value, SimulatedBackendError> {
         let call = match call {
             NodeCall::Store(call) => return Ok(self.store.answer_store_call(call)?),
             NodeCall::Host(call) => call,
@@ -303,7 +315,7 @@ impl StandIn {
                 message_type,
                 payload,
             } => {
-                self.writes_in(&topic_id)?;
+                self.check_may_write(&topic_id)?;
                 self.store
                     .outgoing_ephemeral(&topic_id, &message_type, payload)?;
                 Value::Null
@@ -329,7 +341,7 @@ impl StandIn {
                 access,
             } => json!(self.add_member(&topic_id, &key_bundle, access)?),
             HostCall::RemoveMember { topic_id, member } => {
-                let members = self.managed(&topic_id)?;
+                let members = self.members_if_manager(&topic_id)?;
                 members.retain(|other| other.member != member);
                 Value::Null
             }
@@ -341,7 +353,7 @@ impl StandIn {
         bytes: Vec<u8>,
         mime: String,
         topic: Option<TopicId>,
-    ) -> Result<BlobHash, StandInError> {
+    ) -> Result<BlobHash, SimulatedBackendError> {
         if bytes.len() as u64 > MAX_BLOB_BYTES {
             return refused(format!("a blob may weigh {MAX_BLOB_BYTES} bytes"));
         }
@@ -350,7 +362,7 @@ impl StandIn {
             _ => None,
         };
         let hash = BlobHash::of(&bytes);
-        let blob = HeldBlob {
+        let blob = SimulatedBlob {
             bytes,
             mime,
             private_topic,
@@ -366,14 +378,14 @@ impl StandIn {
         op_type: &str,
         payload: Value,
         blobs: Vec<BlobHash>,
-    ) -> Result<OpHash, StandInError> {
-        self.writes_in(&topic_id)?;
+    ) -> Result<OpHash, SimulatedBackendError> {
+        self.check_may_write(&topic_id)?;
         let in_private_topic = self.is_private(&topic_id)?;
         for blob in &blobs {
-            let Some(held) = self.blobs.get(blob) else {
+            let Some(blob_here) = self.blobs.get(blob) else {
                 return refused(format!("the blob {blob} is not on this device"));
             };
-            if in_private_topic && held.private_topic != Some(topic_id) {
+            if in_private_topic && blob_here.private_topic != Some(topic_id) {
                 return refused(NotStoredForPrivateTopic(*blob).to_string());
             }
         }
@@ -381,9 +393,9 @@ impl StandIn {
         Ok(store.write_unsigned(&topic_id, &self.me, op_type, payload, blobs)?)
     }
 
-    fn create_space(&mut self, topic_type: &str) -> Result<TopicId, StandInError> {
+    fn create_space(&mut self, topic_type: &str) -> Result<TopicId, SimulatedBackendError> {
         self.spaces_started += 1;
-        let started = format!("stand-in-space:{}:{}", self.me, self.spaces_started);
+        let started = format!("simulated-space:{}:{}", self.me, self.spaces_started);
         let topic_id = TopicId::of(started.as_bytes());
         self.store.topics.space(topic_type, topic_id)?;
         let first = Member {
@@ -400,14 +412,14 @@ impl StandIn {
         topic_id: &TopicId,
         key_bundle: &str,
         access: Access,
-    ) -> Result<Author, StandInError> {
-        let members = self.managed(topic_id)?;
+    ) -> Result<Author, SimulatedBackendError> {
+        let members = self.members_if_manager(topic_id)?;
         let member = match key_bundle.strip_prefix(KEY_BUNDLE_PREFIX) {
             Some(member) => match member.parse() {
                 Ok(member) => member,
                 Err(_) => return refused("that is not a key bundle"),
             },
-            None => Author::stand_in(key_bundle),
+            None => Author::fictional(key_bundle),
         };
         members.retain(|other| other.member != member);
         members.push(Member { member, access });

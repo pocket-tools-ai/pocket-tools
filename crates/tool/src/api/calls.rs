@@ -2,7 +2,7 @@
 //! call a method's name and its arguments as JSON, in the order the tool
 //! gives them. Every call is described here and nowhere else.
 //!
-//! The tool's node answers a `NodeCall`, or a stand-in for it in a tool
+//! The tool's node answers a `NodeCall`, or a simulated backend in a tool
 //! editor: a `StoreCall` from the tool's store, the same wherever the tool
 //! runs, and a `HostCall` from its network. A `CallToOtherTools` takes
 //! whoever has the person's other tools.
@@ -212,7 +212,7 @@ mod tests {
     const TOPIC: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
 
     fn joans_log() -> LogId {
-        LogId::of_author(Author::stand_in("joan"))
+        LogId::of_author(Author::fictional("joan"))
     }
 
     #[test]

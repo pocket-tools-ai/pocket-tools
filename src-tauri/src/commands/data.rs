@@ -1,5 +1,5 @@
 //! What a tool on show asks for through the tool API, answered from the
-//! tool's network or, for a tool editor's draft, from the editor's stand-in
+//! tool's network or, for a tool editor's draft, from the editor's simulated
 //! backend. Which calls there are is `tool::api`'s to say.
 
 use serde::{Deserialize, Serialize};
@@ -12,12 +12,12 @@ use tool::{
     NetworkId,
     api::{ApiCall, NewOperations},
 };
-use tool_editor::Answered;
+use tool_editor::AnswerWithEvents;
 use tool_node::{EphemeralMessage, NodeEvent, TopicId};
 use tool_store::StoreEvent;
 
 use crate::{
-    editors::{Editors, OfDraft},
+    editors::{DraftBackend, Editors},
     tools::{AllowedForNow, BridgedCallError, CallingTool, DecisionNeeded, Tools, UndecidedCall},
 };
 
@@ -78,7 +78,7 @@ pub async fn tool_call(
     confirmed_target: Option<NetworkId>,
 ) -> Result<ToolCallAnswer, CommandError> {
     let call = ApiCall::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
-    let (editor_id, stand_in) = match &origin {
+    let (editor_id, draft_backend) = match &origin {
         CallOrigin::Tool(tool_id) => {
             // Only one that is open calls.
             let node = tools.node(*tool_id).await?;
@@ -104,19 +104,19 @@ pub async fn tool_call(
                 }
             };
         }
-        CallOrigin::Editor(editor_id) => (editor_id, OfDraft::Shown),
-        CallOrigin::Render(editor_id) => (editor_id, OfDraft::Rendered),
+        CallOrigin::Editor(editor_id) => (editor_id, DraftBackend::Shown),
+        CallOrigin::Render(editor_id) => (editor_id, DraftBackend::Rendered),
     };
     let call = match call {
         ApiCall::ToNode(call) => call,
         ApiCall::ToOtherTools(call) => {
-            let made_up = editors.call_made_up_tool(editor_id, stand_in, &call);
+            let made_up = editors.call_made_up_tool(editor_id, draft_backend, &call);
             return Ok(ToolCallAnswer::Value(made_up.await?));
         }
     };
-    // Nobody else is in an editor's stand-in backend: what a tool's network
+    // Nobody else is in an editor's simulated backend: what a tool's network
     // tells as it arrives is told here when the draft itself changes it.
-    let Answered { value, events } = editors.answer(editor_id, stand_in, call).await?;
+    let AnswerWithEvents { value, events } = editors.answer(editor_id, draft_backend, call).await?;
     for event in events {
         emit_heard(&app, &origin, event);
     }
@@ -153,7 +153,7 @@ pub struct EphemeralEvent {
     message: EphemeralMessage,
 }
 
-/// Tells the UI what the network of an open tool, or an editor's stand-in
+/// Tells the UI what the network of an open tool, or an editor's simulated
 /// backend, says, if a tool on show hears of it.
 pub fn emit_heard(app: &AppHandle, origin: &CallOrigin, event: NodeEvent) {
     let origin = origin.clone();

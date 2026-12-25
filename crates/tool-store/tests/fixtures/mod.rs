@@ -10,7 +10,7 @@ use tool_store::{Branch, ReceivedOp, ReceivedVersionOp, ToolStore, Version, Vers
 
 /// Whoever goes by this name in a test.
 pub fn author(name: &str) -> Author {
-    Author::stand_in(name)
+    Author::fictional(name)
 }
 
 /// The operation a test calls by this name.

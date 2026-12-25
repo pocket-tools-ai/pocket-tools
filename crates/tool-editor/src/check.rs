@@ -20,7 +20,7 @@ use tool_fuzzer::{
 use crate::{
     changed_tools::{ChangedTools, OtherTool, with_changes},
     render::{PageFinding, PageShown},
-    stand_in::{StandIn, StandInError},
+    simulated_backend::{SimulatedBackend, SimulatedBackendError},
 };
 
 /// The made-up operations are the same on every check, so a problem does not
@@ -117,8 +117,8 @@ fn run_function(
     tool: &Arc<Tool>,
     function: &ToolFunction,
     input: &Value,
-) -> Result<Value, StandInError> {
-    StandIn::on_scenarios(tool.clone())?.try_function(function, input)
+) -> Result<Value, SimulatedBackendError> {
+    SimulatedBackend::with_scenario_data(tool.clone())?.try_function(function, input)
 }
 
 fn problems_of_changed_tools(changed_tools: &ChangedTools) -> Vec<Finding> {

@@ -14,7 +14,7 @@ use tool::{
 use tool_editor::{Attempt, AttemptError, PageShown, RenderReport, Template};
 
 use super::{
-    Asked, ChangedToolInfo, Committed, EditorMode, Editors, EditorsError, Finished, OfDraft,
+    Asked, ChangedToolInfo, Committed, DraftBackend, EditorMode, Editors, EditorsError, Finished,
 };
 use crate::tools::Tools;
 use crate::tools::test_device::{
@@ -26,7 +26,7 @@ impl Editors {
     async fn call(
         &self,
         editor_id: &str,
-        stand_in: OfDraft,
+        draft_backend: DraftBackend,
         method: &str,
         args: &[Value],
     ) -> Result<Value, EditorsError> {
@@ -34,7 +34,7 @@ impl Editors {
             ApiCall::ToNode(call) => call,
             ApiCall::ToOtherTools(_) => panic!("{method} is not for the node"),
         };
-        Ok(self.answer(editor_id, stand_in, call).await?.value)
+        Ok(self.answer(editor_id, draft_backend, call).await?.value)
     }
 
     /// A change the coding agent makes with `work`, checked and finished
@@ -77,7 +77,7 @@ async fn items_topic(editors: &Editors, editor_id: &str) -> String {
     let topic = editors
         .call(
             editor_id,
-            OfDraft::Shown,
+            DraftBackend::Shown,
             "topic",
             &[json!("items"), json!("")],
         )
@@ -90,11 +90,11 @@ async fn items_topic(editors: &Editors, editor_id: &str) -> String {
 async fn items_in(
     editors: &Editors,
     editor_id: &str,
-    stand_in: OfDraft,
+    draft_backend: DraftBackend,
     topic: &str,
 ) -> Vec<String> {
     let logs = editors
-        .call(editor_id, stand_in, "allLogsForTopic", &[json!(topic)])
+        .call(editor_id, draft_backend, "allLogsForTopic", &[json!(topic)])
         .await
         .unwrap();
     let mut texts = Vec::new();
@@ -106,7 +106,7 @@ async fn items_in(
             log["length"].clone(),
         ];
         let ops = editors
-            .call(editor_id, stand_in, "getLog", &whole_log)
+            .call(editor_id, draft_backend, "getLog", &whole_log)
             .await
             .unwrap();
         for op in ops.as_array().unwrap() {
@@ -120,7 +120,7 @@ async fn items_in(
 /// What the draft on show sees in its shopping list: every item's text.
 async fn shown_items(editors: &Editors, editor_id: &str) -> Vec<String> {
     let topic = items_topic(editors, editor_id).await;
-    items_in(editors, editor_id, OfDraft::Shown, &topic).await
+    items_in(editors, editor_id, DraftBackend::Shown, &topic).await
 }
 
 /// Writes an item as the draft on show would.
@@ -132,7 +132,7 @@ async fn write_shown(
     let topic = items_topic(editors, editor_id).await;
     let args = [json!(topic), json!("add-item"), payload, json!({})];
     editors
-        .call(editor_id, OfDraft::Shown, "createOperation", &args)
+        .call(editor_id, DraftBackend::Shown, "createOperation", &args)
         .await
 }
 
@@ -162,7 +162,7 @@ async fn the_draft_reads_what_the_tool_had_and_what_each_call_added() {
     let topic = items_topic(&editors, &editor).await;
     editors.discard(&editor);
     let topic = [json!(topic)];
-    let gone = editors.call(&editor, OfDraft::Shown, "allLogsForTopic", &topic);
+    let gone = editors.call(&editor, DraftBackend::Shown, "allLogsForTopic", &topic);
     gone.await.unwrap_err();
     marta.close().await;
 }
@@ -427,7 +427,7 @@ async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
         .await;
     assert_eq!(shown_items(&editors, &editor).await, ["pomes"]);
     let refused = write_shown(&editors, &editor, json!({ "text": "b" })).await;
-    assert!(matches!(refused, Err(EditorsError::StandIn(_))));
+    assert!(matches!(refused, Err(EditorsError::SimulatedBackend(_))));
 
     // Being done publishes the files. What was written in the editor went
     // nowhere: the tool has what it had.
@@ -454,7 +454,9 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
         (EditorMode::Creating, "Compra")
     );
     let editor = opened.editor_id;
-    let called = editors.call(&editor, OfDraft::Shown, "manifest", &[]).await;
+    let called = editors
+        .call(&editor, DraftBackend::Shown, "manifest", &[])
+        .await;
     assert_eq!(called.unwrap()["name"], "Compra");
     assert!(marta.tools.recorded().is_empty());
 
@@ -601,7 +603,9 @@ async fn a_tool_made_from_nothing_is_made_with_the_name_it_was_given_last() {
     assert!(editors.rename(&editor, " ").await.is_err());
     let kept = editors.rename(&editor, " Compra ").await.unwrap();
     assert_eq!(kept, "Compra");
-    let called = editors.call(&editor, OfDraft::Shown, "manifest", &[]).await;
+    let called = editors
+        .call(&editor, DraftBackend::Shown, "manifest", &[])
+        .await;
     assert_eq!(called.unwrap()["name"], "Compra");
     let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
 
@@ -726,7 +730,7 @@ async fn a_render_never_has_the_persons_data() {
     let items = [json!("items"), json!("")];
     // Only an attempt's files are rendered.
     editors
-        .call(&editor, OfDraft::Rendered, "topic", &items)
+        .call(&editor, DraftBackend::Rendered, "topic", &items)
         .await
         .unwrap_err();
     assert_eq!(editors.rendered_file(&editor, "index.html").await, None);
@@ -740,7 +744,7 @@ async fn a_render_never_has_the_persons_data() {
     let page = editors.rendered_file(&editor, "index.html").await.unwrap();
     assert_eq!(page, b"<h1>Llista</h1>");
     let topic = editors
-        .call(&editor, OfDraft::Rendered, "topic", &items)
+        .call(&editor, DraftBackend::Rendered, "topic", &items)
         .await
         .unwrap();
     let topic = topic.as_str().unwrap();
@@ -751,10 +755,10 @@ async fn a_render_never_has_the_persons_data() {
         json!({}),
     ];
     editors
-        .call(&editor, OfDraft::Rendered, "createOperation", &args)
+        .call(&editor, DraftBackend::Rendered, "createOperation", &args)
         .await
         .unwrap();
-    let rendered = items_in(&editors, &editor, OfDraft::Rendered, topic).await;
+    let rendered = items_in(&editors, &editor, DraftBackend::Rendered, topic).await;
     assert_eq!(rendered, ["exemple", "llet"]);
     assert_eq!(shown_items(&editors, &editor).await, ["pomes"]);
 
@@ -762,7 +766,7 @@ async fn a_render_never_has_the_persons_data() {
     let renamed =
         async |attempt: &mut Attempt| attempt.edit_file(None, "ui/index.html", "Llista", "Mercat");
     editors.attempt(&editor, renamed).await.unwrap();
-    let rendered = items_in(&editors, &editor, OfDraft::Rendered, topic).await;
+    let rendered = items_in(&editors, &editor, DraftBackend::Rendered, topic).await;
     assert_eq!(rendered, ["exemple"]);
     marta.close().await;
 }
@@ -802,12 +806,18 @@ async fn call_the_list_as(
     )
 }
 
-async fn items_of_other_tools(editors: &Editors, editor: &str, stand_in: OfDraft) -> Value {
+async fn items_of_other_tools(
+    editors: &Editors,
+    editor: &str,
+    draft_backend: DraftBackend,
+) -> Value {
     let call = CallToOtherTools::CallAll {
         name: "items".to_string(),
         input: json!({}),
     };
-    let answers = editors.call_made_up_tool(editor, stand_in, &call).await;
+    let answers = editors
+        .call_made_up_tool(editor, draft_backend, &call)
+        .await;
     answers.unwrap()[0]["output"].clone()
 }
 
@@ -847,11 +857,11 @@ async fn another_tool_gets_the_function_that_the_edited_one_calls() {
     assert_eq!(failing.await.unwrap(), None);
     // ...nor what the draft gets of another tool.
     let made_up = json!({ "items": ["oli"] });
-    let rendered = items_of_other_tools(&editors, &editor, OfDraft::Rendered).await;
+    let rendered = items_of_other_tools(&editors, &editor, DraftBackend::Rendered).await;
     assert_eq!(rendered, made_up);
     assert!(editors.commit(&editor).await.unwrap().changed);
 
-    let shown = items_of_other_tools(&editors, &editor, OfDraft::Shown).await;
+    let shown = items_of_other_tools(&editors, &editor, DraftBackend::Shown).await;
     assert_eq!(shown, made_up);
 
     let shown = editors.draft(&editor).unwrap();

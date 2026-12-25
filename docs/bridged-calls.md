@@ -152,7 +152,7 @@ One call asks at a time: what the person says to one may settle the next.
 ## In the tool editor
 
 A draft never calls the person's other tools. What they hold is theirs, and
-the coding model sees what a draft shows. So the editor's stand-in backend
+the coding model sees what a draft shows. So the editor's simulated backend
 answers as one made-up tool would, with an output that fits the definition:
 the first of the `examples` in its output schema, or anything that fits. The
 person is asked nothing, and nothing is written.
@@ -172,7 +172,7 @@ person is asked nothing, and nothing is written.
 | `crates/tool`, `api` | Every call a tool can make: `NodeCall`, for its own node, and `CallToOtherTools` |
 | `crates/tool`, `functions` | Functions, the hash of their definition, and executing a call: what its code may call, that what goes in and out fits, and holding back the operations it creates |
 | `crates/tool-node`, `execute_call` | Executing it on a tool's data, and publishing what it wrote |
-| `crates/tool-editor`, `stand_in` | The made-up answers a draft gets |
+| `crates/tool-editor`, `simulated_backend` | The made-up answers a draft gets |
 | `src-tauri`, `tools/bridged_calls` | Carrying a call from one tool to another, and calls inside calls |
 | `src-tauri`, `tools/bridged_calls/permissions` | Which tools can answer, and which may |
 | `ui/src/lib/tool-api.ts` | Asking the person, and making the call again |

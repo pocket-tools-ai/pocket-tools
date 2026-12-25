@@ -57,7 +57,7 @@ struct OneOpPast;
 
 fn add_word(word: &str) -> WrittenOp {
     WrittenOp {
-        author: Author::stand_in("marta"),
+        author: Author::fictional("marta"),
         op_type: "add-word".to_string(),
         payload: json!({ "word": word }),
         blobs: Vec::new(),

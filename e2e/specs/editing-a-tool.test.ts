@@ -3,8 +3,8 @@ import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
-import { endTalk, standInVoice, typedBox } from '../setup/editor.ts';
-import { standInGateway } from '../setup/gateway.ts';
+import { endTalk, simulateVoice, typedBox } from '../setup/editor.ts';
+import { simulateGateway } from '../setup/gateway.ts';
 
 describe('the tool editor, talked and typed to', () => {
 	const { launch, step } = temporaryDevices();
@@ -12,7 +12,7 @@ describe('the tool editor, talked and typed to', () => {
 
 	// A change asked for in green keeps running, for it to be stopped. The
 	// whole request is matched: the editor's instructions say "verdict".
-	standInGateway(asked =>
+	simulateGateway(asked =>
 		asked.includes('Fes el fons verd')
 			? undefined
 			: 'De moment no he canviat res.',
@@ -42,7 +42,7 @@ describe('the tool editor, talked and typed to', () => {
 	step('a new tool starts in a live talk, asking which tool', async () => {
 		app = await launch('marta');
 		await app.page('launcher-empty');
-		await standInVoice(app, { said: 'Quina eina fem avui?' });
+		await simulateVoice(app, { said: 'Quina eina fem avui?' });
 		await app.$('launcher-make').click();
 		await app.page('tool-editor-page');
 		await app.$('editor-end-talk').waitForDisplayed();
@@ -71,7 +71,7 @@ describe('the tool editor, talked and typed to', () => {
 	});
 
 	step('a change asked for by voice runs until it is stopped', async () => {
-		await standInVoice(app, {
+		await simulateVoice(app, {
 			heard: 'Fes el fons verd',
 			requested: 'Fes el fons verd',
 		});

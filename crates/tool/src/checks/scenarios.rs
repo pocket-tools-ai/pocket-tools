@@ -145,7 +145,7 @@ fn play_topic<'a>(
             }
         };
         let op = WrittenOp {
-            author: Author::stand_in(author),
+            author: Author::fictional(author),
             op_type: step.op_type.clone(),
             payload,
             blobs: Vec::new(),

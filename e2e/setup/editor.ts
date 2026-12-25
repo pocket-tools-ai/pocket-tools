@@ -2,12 +2,12 @@ import type { ToolApiForTests } from '../../ui/src/lib/e2e.ts';
 import type { App } from './app.ts';
 
 /** The voice the next talk in the editor has, as `toolApiForTests` says. */
-export const standInVoice = (
+export const simulateVoice = (
 	app: App,
-	voice: Parameters<ToolApiForTests['standInVoice']>[0],
+	voice: Parameters<ToolApiForTests['simulateVoice']>[0],
 ) =>
 	app.browser.execute(
-		voice => window.toolApiForTests.standInVoice(voice),
+		voice => window.toolApiForTests.simulateVoice(voice),
 		voice,
 	);
 

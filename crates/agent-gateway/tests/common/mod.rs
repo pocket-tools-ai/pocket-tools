@@ -1,4 +1,4 @@
-//! What the gateway's tests stand on: stand-ins for a model's provider, for
+//! What the gateway's tests stand on: simulations of a model's provider, for
 //! those who sign people in and for RevenueCat.
 #![allow(dead_code)]
 
@@ -68,7 +68,7 @@ pub async fn post_json(url: &str, body: &Value) -> (StatusCode, Value) {
     post_as(url, None, body).await
 }
 
-/// What a stand-in was sent on one call.
+/// What a simulated service was sent on one call.
 #[derive(Clone)]
 pub struct Call {
     pub headers: HeaderMap,

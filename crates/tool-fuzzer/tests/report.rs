@@ -33,7 +33,7 @@ fn report_with(check_item: &str, scenarios: Option<&str>) -> Report {
     if let Some(scenarios) = scenarios {
         tool = tool.scenarios(scenarios);
     }
-    check(tool.bundle().made_by_stand_in("the author"), 1)
+    check(tool.bundle().made_by_fictional_author("the author"), 1)
 }
 
 fn kinds(findings: &[tool_fuzzer::Finding]) -> Vec<&str> {

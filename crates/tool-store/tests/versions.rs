@@ -25,7 +25,7 @@ const ANNA: &str = "anna";
 
 /// Whoever goes by this name.
 fn author(name: &str) -> Author {
-    Author::stand_in(name)
+    Author::fictional(name)
 }
 
 /// The operation these tests call by this name.

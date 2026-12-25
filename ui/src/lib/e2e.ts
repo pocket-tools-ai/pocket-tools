@@ -16,7 +16,7 @@ import { ToolApi } from './tool-api';
 import { toolFileUrl } from './tool-files';
 import { lastRoute } from './tool-routes';
 import { toolOfThisWindow } from './tool-window';
-import { standInVoice } from './voice/voice';
+import { simulateVoice } from './voice/voice';
 
 declare global {
 	interface Window {
@@ -80,14 +80,14 @@ const toolApiForTests = {
 	 * The voice hears someone talk, shows `heard` as what they said and
 	 * `said` as its answer, and asks for the change `requested`. It names
 	 * the tool `named`, as when someone says what it is called. */
-	standInVoice: ({
+	simulateVoice: ({
 		heard = '',
 		said = '',
 		requested = '',
 		named = '',
 	} = {}) => {
 		const talking = () => 0.45 + 0.25 * Math.sin(performance.now() / 180);
-		standInVoice(async (_session, options) => {
+		simulateVoice(async (_session, options) => {
 			setTimeout(() => {
 				if (heard) options.onHeard(heard, true);
 				if (said) options.onSaid(said, true);
@@ -105,7 +105,7 @@ const toolApiForTests = {
 			};
 		});
 	},
-	/** The name the stand-in voice last gave a tool, once it was given. */
+	/** The name the simulated voice last gave a tool, once it was given. */
 	lastNamed: () => lastNamed,
 	/** What signing in leaves the app with, without the provider's sheet. */
 	signInAs: keepSession,

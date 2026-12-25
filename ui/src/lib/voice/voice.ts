@@ -55,8 +55,8 @@ type StartVoice = (
 let start: StartVoice = startGeminiLive;
 
 /** For the end-to-end tests, which have no voice model to talk to. */
-export function standInVoice(standIn: StartVoice) {
-	start = standIn;
+export function simulateVoice(simulated: StartVoice) {
+	start = simulated;
 }
 
 /** Starts talking: resolves once the model listens. Rejects as `onClosed`

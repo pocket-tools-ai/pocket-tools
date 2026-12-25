@@ -5,7 +5,9 @@ use tool::{
 const MAX_UNPACKED_BYTES: u64 = 1024 * 1024;
 
 fn read(tool: TestTool) -> Result<Tool, ToolError> {
-    tool.bundle().made_by_stand_in("the author").compile()
+    tool.bundle()
+        .made_by_fictional_author("the author")
+        .compile()
 }
 
 fn problems(read: Result<Tool, ToolError>) -> Vec<Problem> {
@@ -108,7 +110,7 @@ fn changing_the_rules_changes_the_network() {
 
 #[test]
 fn a_zip_round_trips_and_is_reproducible() {
-    let bundle = word_list().bundle().made_by_stand_in("the author");
+    let bundle = word_list().bundle().made_by_fictional_author("the author");
     let zip = bundle.to_zip().unwrap();
     assert_eq!(zip, bundle.to_zip().unwrap());
     let reopened = ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES).unwrap();
@@ -121,7 +123,7 @@ fn a_zip_round_trips_and_is_reproducible() {
 
 #[test]
 fn a_tool_gives_back_its_bundle() {
-    let bundle = word_list().bundle().made_by_stand_in("the author");
+    let bundle = word_list().bundle().made_by_fictional_author("the author");
     assert_eq!(bundle.clone().compile().unwrap().bundle(), &bundle);
 }
 
@@ -326,7 +328,10 @@ mod functions {
     const SCRIPT: &str = "export function call() { return {}; }";
 
     fn problems(tool: TestTool) -> Vec<Problem> {
-        let Err(ToolError(problems)) = tool.bundle().made_by_stand_in("the author").compile()
+        let Err(ToolError(problems)) = tool
+            .bundle()
+            .made_by_fictional_author("the author")
+            .compile()
         else {
             panic!("it compiles");
         };

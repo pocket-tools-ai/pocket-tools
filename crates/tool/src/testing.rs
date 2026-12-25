@@ -158,7 +158,7 @@ impl TestTool {
 
     /// Compiled, made by someone made up: the same tool each time.
     pub fn compile(self) -> Tool {
-        let made = self.bundle().made_by_stand_in("the author");
+        let made = self.bundle().made_by_fictional_author("the author");
         made.compile().expect("a test's tool works")
     }
 }

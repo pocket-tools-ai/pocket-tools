@@ -15,7 +15,7 @@ export interface Credits {
 	renews: number | null;
 }
 
-/** What the stand-in does for a request: answers in words, after replacing
+/** What the simulated gateway does for a request: answers in words, after replacing
  * `old` with `new` in the draft's file at `path` if it is given an edit. */
 export type Answer = string | { edit: FileEdit; said: string };
 
@@ -38,7 +38,7 @@ function streamed(
 	response.writeHead(200, { 'content-type': 'text/event-stream' });
 	event(response, 'message_start', {
 		message: {
-			id: 'stand-in',
+			id: 'simulated',
 			type: 'message',
 			role: 'assistant',
 			content: [],
@@ -55,7 +55,7 @@ function streamed(
 			: [
 					{
 						type: 'tool_use',
-						id: 'stand-in-edit',
+						id: 'simulated-edit',
 						name: 'edit_file',
 						input: {},
 					},
@@ -76,7 +76,7 @@ function streamed(
 	response.end();
 }
 
-/** A stand-in for the agent gateway. Its coding model answers at the
+/** A simulated agent gateway. Its coding model answers at the
  * Messages API's own path, streaming: each request with what `answer` gives
  * for it, or never, for a change that keeps running, when `answer` gives
  * nothing. An answer with an edit first asks the editor to make it, as the
@@ -123,9 +123,9 @@ export async function startGateway(
 	};
 }
 
-/** For the spec being described: the app finds the stand-in as its agent
+/** For the spec being described: the app finds the simulated one as its agent
  * gateway from the spec's start to its end. */
-export function standInGateway(
+export function simulateGateway(
 	answer: (asked: string) => Answer | undefined,
 	options?: { credits?: Credits },
 ) {

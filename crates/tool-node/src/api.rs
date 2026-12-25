@@ -22,7 +22,7 @@ pub(crate) fn named(node: &ToolNode, topic_id: &TopicId) -> Result<Named, ToolNo
 
 impl ToolNode {
     /// Everything the tool's store holds on this device, copied to a
-    /// database in memory: what a tool editor's stand-in starts from.
+    /// database in memory: what a tool editor's simulated backend starts from.
     pub fn store_copy(&self) -> Result<Database, StoreError> {
         self.store.copy_in_memory()
     }
