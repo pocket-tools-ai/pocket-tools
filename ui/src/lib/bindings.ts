@@ -174,10 +174,10 @@ export const commands = {
 	/**  Keeps what the person decided of the targets they were shown. */
 	setBridgedCallPermissions: (caller: string, functionHash: string, shown: string[], decision: PermissionsDecision, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_bridged_call_permissions", { caller, functionHash, shown, decision }, options),
 	/**
-	 *  Answers `WhereInToolAsked` from the page of the tool on screen, with
+	 *  Answers `RouteOnScreenRequested` from the page of the tool on screen, with
 	 *  where in the tool it is.
 	 */
-	hereInTool: (asked: number, route: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("here_in_tool", { asked, route }, options),
+	answerRouteOnScreen: (requestId: number, route: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("answer_route_on_screen", { requestId, route }, options),
 };
 
 /** Events */
@@ -187,8 +187,8 @@ export const events = {
 	ephemeralMessage: makeEvent<EphemeralEvent, EphemeralEvent>("ephemeral-message"),
 	membersChanged: makeEvent<MembersChangedEvent, MembersChangedEvent>("members-changed"),
 	newOperations: makeEvent<NewOperationsEvent, NewOperationsEvent>("new-operations"),
+	routeOnScreenRequested: makeEvent<RouteOnScreenRequested, RouteOnScreenRequested>("route-on-screen-requested"),
 	toolClosed: makeEvent<ToolClosed, ToolClosed>("tool-closed"),
-	whereInToolAsked: makeEvent<WhereInToolAsked, WhereInToolAsked>("where-in-tool-asked"),
 };
 
 /* Types */
@@ -486,6 +486,15 @@ export type RenderReport = {
 /**  Where a change request stands. */
 export type RequestState = "waiting" | "accepted" | "declined";
 
+/**
+ *  The window is asked where in `tool_id` the person is, and answers with
+ *  `answer_route_on_screen` and the same `request_id`.
+ */
+export type RouteOnScreenRequested = {
+	requestId: number,
+	toolId: string,
+};
+
 export type ShownDraft = {
 	name: string,
 	/**  Other than what the editor opened on, also when only renamed. */
@@ -570,15 +579,6 @@ export type VersionInfo = {
 	hash: string,
 	/**  The one this device runs. */
 	running: boolean,
-};
-
-/**
- *  The window is asked where in `tool_id` the person is, and answers with
- *  `here_in_tool` and the same `asked`.
- */
-export type WhereInToolAsked = {
-	asked: number,
-	toolId: string,
 };
 
 export type WrittenOp = {

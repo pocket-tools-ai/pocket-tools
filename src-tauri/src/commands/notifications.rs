@@ -1,11 +1,15 @@
 use tauri::State;
 
-use crate::notifications::AskingWhere;
+use crate::notifications::RouteOnScreenRequests;
 
-/// Answers `WhereInToolAsked` from the page of the tool on screen, with
+/// Answers `RouteOnScreenRequested` from the page of the tool on screen, with
 /// where in the tool it is.
 #[tauri::command]
 #[specta::specta]
-pub fn here_in_tool(asking: State<'_, AskingWhere>, asked: u32, route: String) {
-    asking.answer(asked, route);
+pub fn answer_route_on_screen(
+    requests: State<'_, RouteOnScreenRequests>,
+    request_id: u32,
+    route: String,
+) {
+    requests.answer(request_id, route);
 }

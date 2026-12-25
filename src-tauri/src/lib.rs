@@ -111,7 +111,7 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             .map(|supabase| supabase.relays().blobs),
     );
     app.manage(pending_installs::PendingInstalls::default());
-    app.manage(notifications::AskingWhere::default());
+    app.manage(notifications::RouteOnScreenRequests::default());
     #[cfg(target_os = "linux")]
     app.manage(voice_sound::VoiceSound::default());
     #[cfg(desktop)]
