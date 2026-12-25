@@ -135,48 +135,31 @@ pub fn with_error_reporter(page: &[u8]) -> Vec<u8> {
     with_script_first(page, ERROR_REPORTER)
 }
 
-/// Puts `script` in a page before anything of the tool's: after the start of
-/// its `<head>`, or else of its `<html>`, or else after its doctype, so the
-/// page does not fall into quirks mode, and never before a byte order mark.
-/// Those tags are looked for only before the first script, style, comment or
-/// body: further on, `<head` may be text inside one of them, and the script
-/// put there would end the tool's own. The page's bytes are kept as they
-/// are, whatever its encoding.
+/// Puts `script` in a page before anything of the tool's: right after its
+/// doctype, which keeps the page out of quirks mode (a browser puts a script
+/// there in the page's head), or else after any byte order mark. A comment
+/// may come before the doctype. It is looked for only before the page's
+/// first script, style or body, where `<!doctype` can't be text inside one
+/// of them. The page's bytes are kept as they are, whatever its encoding.
 pub fn with_script_first(page: &[u8], script: &str) -> Vec<u8> {
     const BOM: &[u8] = b"\xEF\xBB\xBF";
-    fn after_tag(lowercase: &[u8], name: &[u8]) -> Option<usize> {
-        let mut from = 0;
-        while let Some(found) = find(&lowercase[from..], name) {
-            let start = from + found;
-            let next = lowercase.get(start + name.len());
-            if matches!(next, Some(c) if *c == b'>' || c.is_ascii_whitespace()) {
-                return Some(start + find(&lowercase[start..], b">")? + 1);
-            }
-            from = start + name.len();
-        }
-        None
-    }
-    fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-        haystack
-            .windows(needle.len())
-            .position(|window| window == needle)
-    }
     let lowercase = page.to_ascii_lowercase();
-    let first_of = |from: usize, tags: &[&[u8]]| {
-        let found = tags.iter().filter_map(|tag| find(&lowercase[from..], tag));
-        found.min().map_or(lowercase.len(), |at| from + at)
+    let find = |from: usize, needle: &[u8]| {
+        let mut windows = lowercase[from..].windows(needle.len());
+        windows
+            .position(|window| window == needle)
+            .map(|at| from + at)
     };
-    // A comment may come before the doctype, and the script must not.
-    let before_content = first_of(0, &[b"<script", b"<style", b"<body"]);
-    let after_doctype = after_tag(&lowercase[..before_content], b"<!doctype");
-    let from = after_doctype.unwrap_or(0);
-    let before_content = first_of(from, &[b"<script", b"<style", b"<!--", b"<body"]);
-    let head_or_html =
-        |name: &[u8]| after_tag(&lowercase[from..before_content], name).map(|at| from + at);
-    let at = head_or_html(b"<head")
-        .or_else(|| head_or_html(b"<html"))
-        .or(after_doctype)
-        .unwrap_or(if page.starts_with(BOM) { BOM.len() } else { 0 });
+    let first_content_at = [&b"<script"[..], b"<style", b"<body"]
+        .iter()
+        .filter_map(|tag| find(0, tag))
+        .min()
+        .unwrap_or(lowercase.len());
+    let end_of_doctype = find(0, b"<!doctype")
+        .filter(|at| *at < first_content_at)
+        .and_then(|at| find(at, b">"))
+        .map(|closing| closing + 1);
+    let at = end_of_doctype.unwrap_or(if page.starts_with(BOM) { BOM.len() } else { 0 });
     let tag = format!("<script>{script}</script>");
     [&page[..at], tag.as_bytes(), &page[at..]].concat()
 }
@@ -242,8 +225,8 @@ mod tests {
         );
         // Nor before a doctype that a comment comes before.
         assert_eq!(
-            first("<!-- made by Marta --><!DOCTYPE html><html><head></head></html>"),
-            "<!-- made by Marta --><!DOCTYPE html><html><head><script>x</script></head></html>"
+            first("<!-- made by Marta --><!DOCTYPE html><html></html>"),
+            "<!-- made by Marta --><!DOCTYPE html><script>x</script><html></html>"
         );
     }
 
@@ -261,20 +244,12 @@ mod tests {
     }
 
     #[test]
-    fn a_script_put_first_goes_before_anything_of_the_tools() {
+    fn a_script_put_first_goes_right_after_the_doctype() {
         let first =
             |page: &str| String::from_utf8(with_script_first(page.as_bytes(), "x")).unwrap();
-        assert!(first(
-            "<!DOCTYPE html>\n<HTML lang=\"ca\"><Head>\n<script type=\"module\" src=\"app.js\"></script></head></HTML>",
-        )
-        .starts_with("<!DOCTYPE html>\n<HTML lang=\"ca\"><Head><script>x</script>\n<script"));
-        assert!(
-            first("<!doctype html><html><header>x</header></html>")
-                .starts_with("<!doctype html><html><script>x</script><header>")
-        );
-        assert!(
-            first("<!doctype html><h1>Hola</h1>")
-                .starts_with("<!doctype html><script>x</script><h1>")
+        assert_eq!(
+            first("<!DOCTYPE html>\n<HTML lang=\"ca\"><Head></head></HTML>"),
+            "<!DOCTYPE html><script>x</script>\n<HTML lang=\"ca\"><Head></head></HTML>"
         );
         assert_eq!(first("<h1>Hola</h1>"), "<script>x</script><h1>Hola</h1>");
     }

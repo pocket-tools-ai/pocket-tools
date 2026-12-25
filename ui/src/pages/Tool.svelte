@@ -31,19 +31,22 @@
 	// network, and fail if it never opens. A tool's own window is destroyed
 	// without this page leaving, so the app closes its network itself.
 	let networkOpen = $state<Promise<unknown>>(new Promise(() => {}));
-	// The frame begins on the bundle the tool runs; one that opening moved it
-	// from shows again, on the new one.
-	let loadings = $state(0);
+	// The frame shows the bundle the tool runs, again each time that changes:
+	// opening may move it to its author's newest version, and so may the fix
+	// the person makes of it.
+	let reloads = $state(0);
 	let shownBundle: string | undefined;
 	let errorsSinceLoaded = $state<PageError[]>([]);
 	// Shown again, it opens where the person was.
-	let routeToShow = $state(untrack(() => f7route.query.route));
-	function reload() {
+	let routeToOpenAt = $state(untrack(() => f7route.query.route));
+	function showRunning(running: string | undefined) {
+		if (!running || running === shownBundle) return;
+		shownBundle = running;
 		errorsSinceLoaded = [];
-		routeToShow = saidRoute ?? routeToShow;
-		loadings += 1;
+		routeToOpenAt = saidRoute ?? routeToOpenAt;
+		reloads += 1;
 	}
-	const runningBundle = async (id: string) =>
+	const runningBundleOf = async (id: string) =>
 		(
 			await queryClient.fetchQuery({ ...toolQueries.installed(), staleTime: 0 })
 		).find(tool => tool.id === id)?.bundle;
@@ -56,8 +59,8 @@
 		networkOpen = opening;
 		Promise.all([begunOn, opening])
 			.then(([begun, running]) => {
-				shownBundle = running;
-				if (begun !== running) reload();
+				shownBundle = begun;
+				showRunning(running);
 			})
 			.catch(error => console.error(`Could not open ${opened}`, error));
 		// Left before it opened: closed once it has, or the close would come
@@ -82,7 +85,7 @@
 
 	let shown = $state<HTMLElement>();
 
-	let fixingIt = false;
+	let fixingInEditor = false;
 
 	// The page the router shows, one the person can see: another page of the
 	// same tool may be under it, at another place.
@@ -114,23 +117,19 @@
 	noNavbar
 	noToolbar
 	onPageBeforeIn={async () => {
-		// Back from fixing it: shown again only if the fix is what it runs
-		// now, which someone else's is not until its author takes it.
-		if (!fixingIt) return;
-		fixingIt = false;
-		const running = await runningBundle(toolId);
-		if (running === shownBundle) return;
-		shownBundle = running;
-		reload();
+		// Someone else's fix is not what it runs until its author takes it.
+		if (!fixingInEditor) return;
+		fixingInEditor = false;
+		showRunning(await runningBundleOf(toolId));
 	}}
 >
-	{#key loadings}
+	{#key reloads}
 		<div class="full-screen" bind:this={shown}>
 			<ToolFrame
 				{api}
 				ready={networkOpen}
 				src={toolFileUrl(toolId, 'index.html')}
-				route={routeToShow}
+				route={routeToOpenAt}
 				onRoute={route => {
 					saidRoute = route;
 					rememberRoute(toolId, route);
@@ -142,7 +141,7 @@
 		<FixItBar
 			{toolId}
 			errors={errorsSinceLoaded}
-			onEditorOpened={() => (fixingIt = true)}
+			onEditorOpened={() => (fixingInEditor = true)}
 		/>
 	{/key}
 	<!-- The tool fills the screen and swallows every touch, so the app keeps

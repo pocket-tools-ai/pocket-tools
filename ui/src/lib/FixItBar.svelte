@@ -21,11 +21,11 @@
 
 	let dismissed = $state(false);
 	// One editor for one tap: a second would ask, and pay, twice.
-	let opening = $state(false);
+	let openingEditor = $state(false);
 
 	async function fix() {
-		if (opening) return;
-		opening = true;
+		if (openingEditor) return;
+		openingEditor = true;
 		try {
 			const request = requestToFix(errors);
 			const opened = await alertOnFailure(m.editor_open_failed(), () =>
@@ -35,7 +35,7 @@
 			onEditorOpened?.();
 			await showEditor(opened, request);
 		} finally {
-			opening = false;
+			openingEditor = false;
 		}
 	}
 </script>
@@ -43,8 +43,12 @@
 {#if errors.length > 0 && !dismissed}
 	<div class="fix-it" role="alert" data-testid="fix-it-bar">
 		<span class="said">{m.tool_went_wrong()}</span>
-		<Button fill small disabled={opening} onClick={fix} data-testid="fix-it"
-			>{m.tool_fix_it()}</Button
+		<Button
+			fill
+			small
+			disabled={openingEditor}
+			onClick={fix}
+			data-testid="fix-it">{m.tool_fix_it()}</Button
 		>
 		<Button
 			small

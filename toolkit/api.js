@@ -38,14 +38,14 @@ function settleCall({ id, error, value, notTheToolsFault }) {
 // its answer arrived, which is the same for every call. `notTheToolsFault` when
 // changing the tool would not have helped.
 function callFailure({ method, calledFrom }, error, notTheToolsFault) {
-	const inTheTool = String(calledFrom.stack ?? '')
+	const toolStackLines = String(calledFrom.stack ?? '')
 		.split('\n')
 		.filter(
 			line =>
 				line.trim() && line.trim() !== 'Error' && !line.includes('__api.js'),
 		);
 	const failure = new Error(error);
-	failure.stack = [`Error: ${method} failed: ${error}`, ...inTheTool].join(
+	failure.stack = [`Error: ${method} failed: ${error}`, ...toolStackLines].join(
 		'\n',
 	);
 	if (notTheToolsFault) failure.notTheToolsFault = true;

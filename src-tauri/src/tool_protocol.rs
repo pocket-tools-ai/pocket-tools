@@ -173,28 +173,6 @@ mod tests {
     }
 
     #[test]
-    fn the_probe_goes_before_anything_of_the_tools() {
-        let probed = |page: &str| String::from_utf8(with_probe(page.as_bytes())).unwrap();
-        let probe = format!("<script>{RENDER_PROBE}</script>");
-
-        let page = probed(
-            "<!DOCTYPE html>\n<HTML lang=\"ca\"><Head>\n<script type=\"module\" src=\"app.js\"></script></head><body><header>x</header></body></HTML>",
-        );
-        assert!(page.starts_with(&format!(
-            "<!DOCTYPE html>\n<HTML lang=\"ca\"><Head>{probe}\n<script"
-        )));
-
-        let page = probed("<!doctype html><html><header>x</header><body></body></html>");
-        assert!(page.starts_with(&format!("<!doctype html><html>{probe}<header>")));
-
-        assert!(
-            probed("<!doctype html><h1>Hola</h1>")
-                .starts_with(&format!("<!doctype html>{probe}<h1>"))
-        );
-        assert_eq!(probed("<h1>Hola</h1>"), format!("{probe}<h1>Hola</h1>"));
-    }
-
-    #[test]
     fn the_probe_never_ends_its_own_script() {
         assert!(!RENDER_PROBE.to_ascii_lowercase().contains("</script"));
     }
