@@ -21,7 +21,7 @@ pub use bridged_calls::{
 };
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
 pub use editing::EditOutcome;
-pub use networks::{ToolEvent, ToolSaid};
+pub use networks::{ToolEvent, ToolEventKind};
 pub use versions::CheckedTool;
 
 use crate::{

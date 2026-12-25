@@ -73,7 +73,7 @@ impl ToolStore {
             stored_blobs: StoredBlobs::new(database.clone()),
             tool,
             database,
-            events: broadcast::channel(events::KEPT).0,
+            events: broadcast::channel(events::STORE_EVENTS_BUFFER).0,
         })
     }
 
