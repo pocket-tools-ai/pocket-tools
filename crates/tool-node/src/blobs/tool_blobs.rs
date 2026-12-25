@@ -2,15 +2,18 @@
 //! and shows, and the sync that keeps what its operations name (`sync.rs`),
 //! for as long as the node runs.
 
-use std::sync::{Arc, Mutex};
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use iroh_blobs::{
     BlobsProtocol,
     api::TempTag,
     provider::events::{ConnectMode, EventMask, EventSender, ObserveMode, RequestMode},
 };
-use tokio::sync::broadcast;
-use tool::{Author, BlobHash, BundleHash, TopicId};
+use tokio::sync::broadcast::{self, error::RecvError};
+use tool::{Author, BlobHash, BundleHash, ToolBundle, TopicId};
 use tool_relay::BlobRelay;
 use tool_store::{MAX_BLOB_BYTES, StoredBlob, ToolStore};
 
@@ -150,6 +153,29 @@ impl ToolBlobs {
     /// blobs and bundles are.
     pub fn device(&self) -> &Blobs {
         &self.sync.blobs
+    }
+
+    /// The bundle, once all of it is on this device: what a version or a
+    /// request names is fetched as the operation arrives, from whoever wrote
+    /// it or from the relay. Nothing if it takes longer than `patience`.
+    pub(crate) async fn bundle_once_arrived(
+        &self,
+        bundle: BundleHash,
+        patience: Duration,
+    ) -> Option<ToolBundle> {
+        // Listening before the first read, so nothing in between is missed.
+        let mut arrivals = self.arrived();
+        let arrived = async {
+            loop {
+                if let Ok(Some(files)) = self.device().read_bundle(bundle).await {
+                    return files;
+                }
+                if let Err(RecvError::Closed) = arrivals.recv().await {
+                    std::future::pending::<()>().await;
+                }
+            }
+        };
+        tokio::time::timeout(patience, arrived).await.ok()
     }
 
     /// Hands every blob of the bundle to the relay, whether the tool's

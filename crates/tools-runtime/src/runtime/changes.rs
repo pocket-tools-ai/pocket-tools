@@ -3,8 +3,9 @@
 use std::collections::HashMap;
 
 use tool::{FunctionHash, NetworkId};
+use tool_node::KnownVersions;
 
-use super::{ToolsRuntime, change_requests::KnownVersions};
+use super::ToolsRuntime;
 use crate::personal_space::{DecidedPermissions, ToolRecord};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

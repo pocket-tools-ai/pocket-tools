@@ -157,7 +157,9 @@ async fn nothing_is_published_if_it_may_not_write_in_one_of_the_topics() {
         dir: dir.path().to_path_buf(),
     });
     let node = node.await.unwrap();
-    let publishing = node.versions().publish_version(bundle, tool.rules_hash());
+    let publishing = node
+        .versions()
+        .publish_version_with_bundle(bundle, tool.rules_hash());
     publishing.await.unwrap();
     // Someone else's, where nobody has let this device in.
     let secrets = json!("00000000000000000000000000000000000000000000000000000000000000a2");

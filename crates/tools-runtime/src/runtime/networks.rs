@@ -511,7 +511,11 @@ mod tests {
         let compra = device.create(shopping_list()).await;
         let end = working_on(&device, compra).await;
         let renamed = shopping_list().ui("index.html", "<h1>Mercat</h1>");
-        device.tools.edit(compra, renamed.bundle()).await.unwrap();
+        device
+            .tools
+            .publish_new_version(compra, renamed.bundle())
+            .await
+            .unwrap();
 
         let tools = device.tools.clone();
         let opening = tokio::spawn(async move { tools.open(compra).await.unwrap() });

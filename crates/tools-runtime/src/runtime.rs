@@ -14,15 +14,15 @@ use std::{
 
 use serde::Serialize;
 use tool::{Author, BlobHash, BundleError, Manifest, NetworkId, Tool, ToolError};
-use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
+use tool_node::{Blobs, KnownVersions, RelayUrl, Relays, ShownBlob, ToolNodeError, VersionRefusal};
 
 pub use bridged_calls::{
     AllowedForNow, BridgedCallError, BridgedCallPermissions, CallTargets, CallingTool,
     DecisionNeeded, PermissionsDecision, UndecidedCall,
 };
-pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
+pub use change_requests::VersionInfo;
 pub use changes::{ToolsChange, ToolsSnapshot};
-pub use editing::{DataCopy, EditOutcome};
+pub use editing::DataCopy;
 pub use networks::{ToolEvent, ToolEventKind};
 pub use shared_bundles::SharingError;
 pub use versions::CheckedTool;
@@ -31,7 +31,6 @@ use crate::{
     data_folder::DataFolder,
     personal_space::{PersonalOp, PersonalSpace, PersonalSpaceError, ToolRecord},
 };
-use change_requests::KnownVersions;
 use networks::Networks;
 
 #[derive(thiserror::Error, Debug)]
@@ -55,9 +54,19 @@ pub enum ToolsRuntimeError {
     #[error(transparent)]
     Sharing(#[from] SharingError),
     #[error(transparent)]
-    ToolNode(#[from] tool_node::ToolNodeError),
+    ToolNode(ToolNodeError),
     #[error(transparent)]
     Store(#[from] tool_store::StoreError),
+}
+
+impl From<ToolNodeError> for ToolsRuntimeError {
+    fn from(error: ToolNodeError) -> Self {
+        match error {
+            ToolNodeError::Version(VersionRefusal::NotATool(error)) => error.into(),
+            ToolNodeError::Version(refusal) => ToolsRuntimeError::Refused(refusal.to_string()),
+            error => ToolsRuntimeError::ToolNode(error),
+        }
+    }
 }
 
 /// The tools on this device: the bundles they run, each compiled once, and the
@@ -382,7 +391,11 @@ mod tests {
 
         let before = marta.tools.snapshot();
         let renamed = shopping_list().ui("index.html", "<h1>Compra</h1>");
-        marta.tools.edit(compra, renamed.bundle()).await.unwrap();
+        marta
+            .tools
+            .publish_new_version(compra, renamed.bundle())
+            .await
+            .unwrap();
         let changed = marta.tools.snapshot().changed_since(&before);
         for expected in [
             ToolsChange::InstalledTools,

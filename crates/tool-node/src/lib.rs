@@ -31,4 +31,7 @@ pub use tool::api::{Access, Member};
 pub use tool::{OpHash, TopicId};
 pub use tool_relay::{BlobRelay, Relays};
 pub use topics::ToolTopic;
-pub use versions::{Unsound, Update, VersionsTopic, published_by_its_author};
+pub use versions::{
+    ChangeRequestInfo, KnownVersions, RequestBundles, ToolChangeRequests, Unsound, Update,
+    VersionRefusal, VersionsTopic, published_by_its_author,
+};

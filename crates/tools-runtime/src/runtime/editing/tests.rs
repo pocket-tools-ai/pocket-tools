@@ -9,7 +9,7 @@ use tool_node::OpHash;
 use tool_store::RequestState;
 
 use crate::{
-    EditOutcome, RequestBundles, ToolChangeRequests, ToolsChange, ToolsRuntimeError,
+    RequestBundles, ToolChangeRequests, ToolsChange, ToolsRuntimeError,
     testing::{
         Device, MemRelay, add_item, page_of, record, reopen_on_newer_version, restyled,
         shopping_list, told, until, until_items, with_quantities,
@@ -27,8 +27,8 @@ async fn ask_for(device: &Device, tool_id: NetworkId, files: TestTool) -> OpHash
     })
     .await;
     device.tools.close(tool_id).await;
-    let outcome = device.tools.edit(tool_id, files.bundle()).await.unwrap();
-    assert_eq!(outcome, EditOutcome::Requested);
+    let asking = device.tools.create_change_request(tool_id, files.bundle());
+    asking.await.unwrap();
     requests_of(device, tool_id).await.mine.unwrap().hash
 }
 
@@ -253,7 +253,7 @@ async fn a_request_made_before_the_rules_changed_keeps_the_new_rules() {
     // Marta changes the rules meanwhile.
     marta
         .tools
-        .edit(compra, with_quantities().bundle())
+        .publish_new_version(compra, with_quantities().bundle())
         .await
         .unwrap();
     let new_rules = marta.tools.get(compra).await.unwrap().rules_hash();
@@ -297,7 +297,7 @@ async fn a_request_on_top_of_another_is_accepted_after_it() {
     let (bundle, _kept) = joan.tools.blobs.put_bundle(&later).await.unwrap();
     let other = node
         .versions()
-        .create_change_request(bundle, rules, asked.version.hash())
+        .create_change_request_with_bundle(bundle, rules, asked.version.hash())
         .await
         .unwrap();
     joan.tools.close(joans).await;
@@ -326,7 +326,7 @@ async fn a_file_both_changed_is_left_for_the_coding_agent() {
     let another_look = shopping_list().ui("index.html", "<h1>Mercat</h1>");
     marta
         .tools
-        .edit(compra, another_look.bundle())
+        .publish_new_version(compra, another_look.bundle())
         .await
         .unwrap();
     until_requests(
@@ -412,8 +412,8 @@ async fn the_authors_edit_of_an_open_tool_applies_at_once() {
     let compra = marta.create(shopping_list()).await;
     add_item(&marta, compra, "pomes").await;
 
-    let published = marta.tools.edit(compra, restyled().bundle()).await.unwrap();
-    assert_eq!(published, EditOutcome::Published);
+    let publishing = marta.tools.publish_new_version(compra, restyled().bundle());
+    publishing.await.unwrap();
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
     add_item(&marta, compra, "pa").await;
     let martas_key = marta.author();

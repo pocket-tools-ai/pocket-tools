@@ -475,7 +475,7 @@ async fn open_list(
     .unwrap();
     if node.author() == author {
         node.versions()
-            .publish_version(bundle, rules)
+            .publish_version_with_bundle(bundle, rules)
             .await
             .unwrap();
     }

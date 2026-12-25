@@ -27,7 +27,7 @@ use tool_editor::{
 };
 use tool_store::Database;
 
-use tools_runtime::{EditOutcome, RequestBundles, ToolsRuntime, ToolsRuntimeError, run_blocking};
+use tools_runtime::{RequestBundles, ToolsRuntime, ToolsRuntimeError, run_blocking};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -114,15 +114,6 @@ pub enum Finished {
     Requested,
     /// A change request the author tried: it is the tool's newest version.
     Accepted,
-}
-
-impl From<EditOutcome> for Finished {
-    fn from(outcome: EditOutcome) -> Self {
-        match outcome {
-            EditOutcome::Published => Finished::Published,
-            EditOutcome::Requested => Finished::Requested,
-        }
-    }
 }
 
 /// What the interface asks the coding agent.
@@ -651,20 +642,26 @@ impl Editors {
             // Only others changed, or nothing did, also when changes undid
             // each other.
             _ if !draft.is_changed() => {
-                let one_is_the_persons = saved.contains(&EditOutcome::Published);
-                let outcome = if one_is_the_persons {
+                let one_is_the_persons = saved.contains(&Finished::Published);
+                let finished = if one_is_the_persons {
                     Finished::Published
                 } else {
                     Finished::Requested
                 };
-                (!saved.is_empty()).then_some(outcome)
+                (!saved.is_empty()).then_some(finished)
             }
             EditTarget::New => Some(Finished::Created {
                 tool_id: tools.install_made_here(draft.next_version()).await?,
             }),
-            EditTarget::Own(tool_id) | EditTarget::SomeoneElses(tool_id) => {
+            EditTarget::Own(tool_id) => {
                 let files = draft.files_on(&*tools.get(*tool_id).await?);
-                Some(tools.edit(*tool_id, files).await?.into())
+                tools.publish_new_version(*tool_id, files).await?;
+                Some(Finished::Published)
+            }
+            EditTarget::SomeoneElses(tool_id) => {
+                let files = draft.files_on(&*tools.get(*tool_id).await?);
+                tools.create_change_request(*tool_id, files).await?;
+                Some(Finished::Requested)
             }
         };
         self.discard(editor_id);
@@ -679,10 +676,10 @@ impl Editors {
         &self,
         tools: &ToolsRuntime,
         session: &Session,
-    ) -> Result<Vec<EditOutcome>, EditorsError> {
+    ) -> Result<Vec<Finished>, EditorsError> {
         let changed_tools: Vec<ChangedTool> =
             locked(&session.draft).changed_tools().cloned().collect();
-        let mut outcomes = Vec::new();
+        let mut saved = Vec::new();
         for changed in changed_tools {
             let tool_id = changed.before().tool.network_id();
             let now = match tools.get(tool_id).await {
@@ -695,10 +692,16 @@ impl Editors {
             if !merged.conflicts.is_empty() {
                 return Err(EditorsError::ToolChangedSince(now.name().to_string()));
             }
-            outcomes.push(tools.edit(tool_id, merged.files).await?);
+            if changed.before().is_mine {
+                tools.publish_new_version(tool_id, merged.files).await?;
+                saved.push(Finished::Published);
+            } else {
+                tools.create_change_request(tool_id, merged.files).await?;
+                saved.push(Finished::Requested);
+            }
             Arc::make_mut(&mut locked(&session.draft)).remove_changed_tool(&tool_id);
         }
-        Ok(outcomes)
+        Ok(saved)
     }
 
     /// Runs the code of `functions/<function_name>/` as the attempt has it, in

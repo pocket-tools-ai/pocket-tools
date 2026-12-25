@@ -1,23 +1,11 @@
-//! Editing a tool. Whoever has a tool can edit it, with the whole edited
-//! bundle a coding agent hands back. The author's edit is the tool's newest
-//! version, for everyone. Anyone else's goes to the author as a change
-//! request, and runs nowhere, not even on their own device, until the
-//! author accepts it and publishes it as a version.
+//! Publishing a new version of one of the tools or asking its author for a
+//! change, which its node does, and what the editor works on a copy of.
 
-use tool::{NetworkId, ToolBundle};
+use tool::{NetworkId, OpHash, ToolBundle};
 use tool_node::{Member, ToolNodeError, TopicId};
 use tool_store::{Database, Topic};
 
-use super::{ToolsRuntime, ToolsRuntimeError, versions::next_version};
-
-/// What became of an edit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EditOutcome {
-    /// The author's: it is the tool's newest version.
-    Published,
-    /// Anyone else's: it went to the author.
-    Requested,
-}
+use super::{ToolsRuntime, ToolsRuntimeError};
 
 /// What the tool has on this device, copied.
 pub struct DataCopy {
@@ -29,47 +17,44 @@ pub struct DataCopy {
 }
 
 impl ToolsRuntime {
-    /// Edits the tool with these files. The author's edit is published as
-    /// its newest version. Anyone else's goes to the author as a change
-    /// request, which says nothing of what changed: the author's own side
-    /// tells them. This device stays on the version it runs.
-    pub async fn edit(
+    /// Publishes these files as the tool's newest version, as its author, and
+    /// moves to it.
+    pub async fn publish_new_version(
         &self,
         tool_id: NetworkId,
         files: ToolBundle,
-    ) -> Result<EditOutcome, ToolsRuntimeError> {
+    ) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         let record = self.record(tool_id)?;
-        let current = self.get(tool_id).await?;
-        let next = next_version(files, &current, record.bundle_hash).await?;
-        if self.is_author(&current)? {
-            self.publish_next(record, &current, next, None).await?;
-            return Ok(EditOutcome::Published);
-        }
-        let running = record.bundle_hash;
-        let rules = next.rules_hash();
-        self.with_node(current, async |node| {
-                let versions = node.versions().list_versions()?;
-                let parent = versions
-                    .iter()
-                    .rev()
-                    .find(|version| version.bundle == running)
-                    .ok_or_else(|| {
-                        ToolsRuntimeError::Refused(
-                            "the version this device runs has not arrived from the tool's author yet: try again in a moment"
-                                .to_string(),
-                        )
-                    })?;
-                // Kept until the request names it, which takes it to the author.
-                let (bundle_hash, _kept) = self.blobs.put_bundle(next.bundle()).await?;
-                node.versions()
-                    .create_change_request(bundle_hash, rules, parent.hash())
-                    .await?;
+        let running = self.get(tool_id).await?;
+        let newest = self
+            .with_node(running, async |node| {
+                let newest = node.versions().publish_new_version(files).await?;
                 self.refresh_known_versions(node).await?;
-                Ok::<_, ToolsRuntimeError>(())
+                Ok::<_, ToolsRuntimeError>(newest)
             })
             .await??;
-        Ok(EditOutcome::Requested)
+        let bundle_hash = newest.bundle().hash();
+        self.move_to(record, newest, bundle_hash).await?;
+        Ok(())
+    }
+
+    /// Asks the tool's author for these files as its newest version, as anyone
+    /// but them. This device stays on the version it runs.
+    pub async fn create_change_request(
+        &self,
+        tool_id: NetworkId,
+        files: ToolBundle,
+    ) -> Result<OpHash, ToolsRuntimeError> {
+        // Not while the tool is removed or moves to another version.
+        let _changing = self.changing.lock().await;
+        let running = self.get(tool_id).await?;
+        self.with_node(running, async |node| {
+            let change_request = node.versions().create_change_request(files).await?;
+            self.refresh_known_versions(node).await?;
+            Ok::<_, ToolsRuntimeError>(change_request)
+        })
+        .await?
     }
 
     /// Everything the tool has on this device, private topics too: what the

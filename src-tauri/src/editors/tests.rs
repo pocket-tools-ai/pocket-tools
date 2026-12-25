@@ -954,7 +954,11 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
 
     // Its page changed since: both stay.
     let page = shopping_list().ui("index.html", "<h1>Mercat</h1>");
-    marta.tools.edit(compra, page.bundle()).await.unwrap();
+    marta
+        .tools
+        .publish_new_version(compra, page.bundle())
+        .await
+        .unwrap();
     let nothing = async |_: &mut Attempt| Ok(());
     editors.change(&marta.tools, &editor, nothing).await;
     assert_eq!(editors.draft(&editor).unwrap().changed_tools.len(), 1);
@@ -962,7 +966,11 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
     // The same function was given to it otherwise: that can't be decided here.
     let another = definition("items", json!({}));
     let function = shopping_list().function("items", &another, LISTS_ITEMS);
-    marta.tools.edit(compra, function.bundle()).await.unwrap();
+    marta
+        .tools
+        .publish_new_version(compra, function.bundle())
+        .await
+        .unwrap();
     let refused = editors.finish(&marta.tools, &editor).await;
     assert!(
         matches!(refused, Err(EditorsError::ToolChangedSince(_))),
@@ -1015,7 +1023,11 @@ async fn a_draft_keeps_what_its_tool_got_since() {
     let since = shopping_list()
         .function("items", &items, LISTS_ITEMS)
         .ui("index.html", "<h1>Mercat</h1>");
-    marta.tools.edit(compra, since.bundle()).await.unwrap();
+    marta
+        .tools
+        .publish_new_version(compra, since.bundle())
+        .await
+        .unwrap();
 
     let finished = editors.finish(&marta.tools, &editor).await.unwrap();
     assert_eq!(finished, Some(Finished::Published));

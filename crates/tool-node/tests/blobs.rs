@@ -335,7 +335,7 @@ async fn a_new_version_brings_only_the_files_that_changed() {
         .unwrap();
     marta
         .versions()
-        .publish_version(next_bundle, next.rules_hash())
+        .publish_version_with_bundle(next_bundle, next.rules_hash())
         .await
         .unwrap();
     let bundle = until("Joan has the new version's bundle", async || {
@@ -391,7 +391,7 @@ async fn a_change_request_brings_the_version_it_was_made_from() {
     let (next_bundle, kept) = blobs.put_bundle(next.bundle()).await.unwrap();
     marta
         .versions()
-        .publish_version(next_bundle, next.rules_hash())
+        .publish_version_with_bundle(next_bundle, next.rules_hash())
         .await
         .unwrap();
     blobs
@@ -411,7 +411,7 @@ async fn a_change_request_brings_the_version_it_was_made_from() {
     let edited = tool::ToolBundle::new(files).unwrap();
     let (asked, _kept) = joan.blobs().device().put_bundle(&edited).await.unwrap();
     joan.versions()
-        .create_change_request(asked, first.rules_hash(), parent)
+        .create_change_request_with_bundle(asked, first.rules_hash(), parent)
         .await
         .unwrap();
     until("Marta has both to compare", async || {
@@ -455,7 +455,7 @@ async fn a_version_that_lists_a_file_twice_is_refused() {
 
     marta
         .versions()
-        .publish_version(twice, next.rules_hash())
+        .publish_version_with_bundle(twice, next.rules_hash())
         .await
         .unwrap();
     let running = marta.tool().bundle().hash();
@@ -638,7 +638,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
         .await
         .unwrap();
     node.versions()
-        .publish_version(next_bundle, next.rules_hash())
+        .publish_version_with_bundle(next_bundle, next.rules_hash())
         .await
         .unwrap();
     let next_list = BlobHash::from(*next_bundle.as_bytes());
