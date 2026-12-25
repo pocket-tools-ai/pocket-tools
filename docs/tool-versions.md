@@ -242,7 +242,8 @@ waits under a number that means nothing else.
 ## Updates
 
 When a tool is opened, before it shows, the device looks at the author's
-versions it has. If the newest isn't the bundle the device runs:
+versions it has (`move_to_newest_version` in `crates/tools-runtime`: opening
+a tool alone never moves it). If the newest isn't the bundle the device runs:
 
 1. Take the bundle that version names, which the tool's node fetched when the
    version arrived, like any blob an operation names: only the files that

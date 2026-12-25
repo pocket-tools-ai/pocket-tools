@@ -2,7 +2,7 @@
 //! its author and publishes its first version; installing someone's tool
 //! checks that its author published exactly that bundle; the author
 //! publishes newer versions, and a tool moves to the newest one when it is
-//! opened.
+//! told to, which the app does as it opens it.
 //!
 //! What a version is, and what makes one sound, is the tool's node's to
 //! say. Here are the tool's bundle on this device and its record in the
