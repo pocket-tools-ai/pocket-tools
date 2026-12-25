@@ -39,7 +39,7 @@
 	let errorsSinceLoaded = $state<PageError[]>([]);
 	// Shown again, it opens where the person was.
 	let routeToOpenAt = $state(untrack(() => f7route.query.route));
-	function showRunning(running: string | undefined) {
+	function showRunningBundle(running: string | undefined) {
 		if (!running || running === shownBundle) return;
 		shownBundle = running;
 		errorsSinceLoaded = [];
@@ -60,7 +60,7 @@
 		Promise.all([begunOn, opening])
 			.then(([begun, running]) => {
 				shownBundle = begun;
-				showRunning(running);
+				showRunningBundle(running);
 			})
 			.catch(error => console.error(`Could not open ${opened}`, error));
 		// Left before it opened: closed once it has, or the close would come
@@ -120,7 +120,7 @@
 		// Someone else's fix is not what it runs until its author takes it.
 		if (!fixingInEditor) return;
 		fixingInEditor = false;
-		showRunning(await runningBundleOf(toolId));
+		showRunningBundle(await runningBundleOf(toolId));
 	}}
 >
 	{#key reloads}

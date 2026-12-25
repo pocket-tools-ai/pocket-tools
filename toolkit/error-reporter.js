@@ -30,7 +30,7 @@
 		window.parent.postMessage({ toolApi: true, kind: 'pageError', error }, '*');
 	}
 
-	const messageOf = value => {
+	const describe = value => {
 		if (value instanceof Error) return `${value.name}: ${value.message}`;
 		if (typeof value === 'string') return value;
 		try {
@@ -68,7 +68,7 @@
 				: '';
 			report(
 				'uncaught',
-				event.error ? messageOf(event.error) : event.message,
+				event.error ? describe(event.error) : event.message,
 				event.error?.stack || at,
 			);
 		},
@@ -79,6 +79,6 @@
 		// The tool API marks a call that failed on the device or on the way,
 		// or that the person said no to.
 		if (event.reason?.notTheToolsFault) return;
-		report('unhandledRejection', messageOf(event.reason), event.reason?.stack);
+		report('unhandledRejection', describe(event.reason), event.reason?.stack);
 	});
 })();

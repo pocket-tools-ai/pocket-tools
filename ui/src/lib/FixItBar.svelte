@@ -23,7 +23,7 @@
 	// One editor for one tap: a second would ask, and pay, twice.
 	let openingEditor = $state(false);
 
-	async function fix() {
+	async function openEditorToFix() {
 		if (openingEditor) return;
 		openingEditor = true;
 		try {
@@ -42,12 +42,12 @@
 
 {#if errors.length > 0 && !dismissed}
 	<div class="fix-it" role="alert" data-testid="fix-it-bar">
-		<span class="said">{m.tool_went_wrong()}</span>
+		<span class="message">{m.tool_went_wrong()}</span>
 		<Button
 			fill
 			small
 			disabled={openingEditor}
-			onClick={fix}
+			onClick={openEditorToFix}
 			data-testid="fix-it">{m.tool_fix_it()}</Button
 		>
 		<Button
@@ -76,7 +76,7 @@
 		box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
 	}
 
-	.said {
+	.message {
 		flex: 1;
 	}
 </style>
