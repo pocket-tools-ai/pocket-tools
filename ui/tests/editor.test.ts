@@ -13,7 +13,7 @@ import { type Asked, type JsonValue, commands } from '../src/lib/bindings.ts';
 import { Access } from '../src/lib/editor/access.svelte.ts';
 import {
 	MAX_TURNS,
-	forTheModel,
+	messagesForModel,
 	stepOf,
 } from '../src/lib/editor/coding-agent.ts';
 import { Conversation } from '../src/lib/editor/conversation.svelte.ts';
@@ -647,7 +647,7 @@ test('a request that was stopped or failed is not sent again, and every answered
 		opening('4', 'Change request: d'),
 	];
 
-	const shaped = forTheModel(messages);
+	const shaped = messagesForModel(messages);
 
 	assert.deepEqual(
 		shaped.map(message => message.id),

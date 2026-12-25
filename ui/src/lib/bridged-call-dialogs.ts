@@ -7,7 +7,7 @@ import {
 	type PermissionsDecision,
 	commands,
 } from './bindings';
-import { onceLeft, orTellWhy } from './dialogs';
+import { alertOnFailure, callOnceClosed } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { mutate } from './queries/client';
@@ -30,17 +30,20 @@ export const personOnScreen: Person = {
 		}
 		const decision = answer.decision;
 		const shown = targets.map(({ toolId }) => toolId);
-		const saved = await orTellWhy(m.bridged_call_save_failed(), async () => {
-			await mutate(
-				commands.setBridgedCallPermissions(
-					caller,
-					functionHash,
-					shown,
-					decision,
-				),
-			);
-			return true;
-		});
+		const saved = await alertOnFailure(
+			m.bridged_call_save_failed(),
+			async () => {
+				await mutate(
+					commands.setBridgedCallPermissions(
+						caller,
+						functionHash,
+						shown,
+						decision,
+					),
+				);
+				return true;
+			},
+		);
 		return saved ?? false;
 	},
 
@@ -54,7 +57,7 @@ export const personOnScreen: Person = {
 				m.bridged_call_confirm_title(),
 				() => resolve(true),
 			);
-			dismissQuestion = onceLeft(dialog, () => resolve(false));
+			dismissQuestion = callOnceClosed(dialog, () => resolve(false));
 		});
 	},
 };
@@ -155,7 +158,7 @@ function askForPermissions({
 				onChoose: choose,
 			},
 		});
-		dismissQuestion = onceLeft(dialog, () => {
+		dismissQuestion = callOnceClosed(dialog, () => {
 			resolve(null);
 			void unmount(targets);
 		});

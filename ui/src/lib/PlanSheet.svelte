@@ -73,7 +73,7 @@
 				</Link>
 			</p>
 		{/if}
-		{#if attempts.told}<p>{attempts.told}</p>{/if}
+		{#if attempts.failure}<p>{attempts.failure}</p>{/if}
 		<Button round large onClick={() => close(false)} disabled={attempts.busy}>
 			{m.plan_not_now()}
 		</Button>

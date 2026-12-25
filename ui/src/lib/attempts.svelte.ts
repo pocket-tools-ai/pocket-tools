@@ -4,7 +4,7 @@ import { messageOf } from './errors';
  * buying the plan, and why the last one did not work. */
 export class Attempts {
 	busy = $state(false);
-	told = $state('');
+	failure = $state('');
 
 	/** Does it, and says whether it worked; says why not under `failed`. */
 	async attempt(
@@ -12,12 +12,12 @@ export class Attempts {
 		failed: string,
 	): Promise<boolean> {
 		this.busy = true;
-		this.told = '';
+		this.failure = '';
 		try {
 			if (await doing()) return true;
-			this.told = failed;
+			this.failure = failed;
 		} catch (error) {
-			this.told = `${failed} (${messageOf(error)})`;
+			this.failure = `${failed} (${messageOf(error)})`;
 		} finally {
 			this.busy = false;
 		}

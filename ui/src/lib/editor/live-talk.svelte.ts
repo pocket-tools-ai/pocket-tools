@@ -17,7 +17,7 @@ import type { Conversation } from './conversation.svelte';
 import type { Draft } from './draft';
 
 /** A talk that lasted this long ran out of time, and is begun again. */
-const RENEWED_AFTER_MS = 60_000;
+const MIN_TALK_BEFORE_RENEWAL_MS = 60_000;
 
 export class LiveTalk {
 	/** `off` at home, with the text box; `muted` by the person. */
@@ -109,7 +109,8 @@ export class LiveTalk {
 					this.live = 'off';
 					const refused = refusedOf(ended);
 					if (refused) void this.beginOnceGranted(refused);
-					else if (Date.now() - startedAt > RENEWED_AFTER_MS) this.begin();
+					else if (Date.now() - startedAt > MIN_TALK_BEFORE_RENEWAL_MS)
+						this.begin();
 				},
 			});
 			// The person ended it, or left, while it was getting ready.
