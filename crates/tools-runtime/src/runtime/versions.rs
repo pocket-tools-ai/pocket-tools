@@ -114,25 +114,16 @@ impl ToolsRuntime {
         }
     }
 
-    /// Installs a tool this device made in its editor, from the files of
-    /// its first version, which must keep the scenarios they come with;
-    /// gives its id.
-    pub async fn install_made_here(
+    /// Creates a tool of this device's from the files of its first version,
+    /// as `made_here` gives them, which must keep the scenarios they come
+    /// with: publishes them and installs it. Gives its id.
+    pub async fn create_tool(
         &self,
-        first: ToolBundle,
+        first_version: ToolBundle,
     ) -> Result<NetworkId, ToolsRuntimeError> {
-        let made = keeping_its_scenarios(first).await?;
+        let made = keeping_its_scenarios(first_version).await?;
         let _changing = self.changing.lock().await;
         self.begin(Arc::new(made)).await
-    }
-
-    /// Makes a tool of this device's from these files, publishes its first
-    /// version and installs it; gives its id.
-    pub async fn create(&self, files: ToolBundle) -> Result<NetworkId, ToolsRuntimeError> {
-        let made = self.made_here(files)?;
-        let made = Arc::new(run_blocking(move || Ok(made.compile()?)).await?);
-        let _changing = self.changing.lock().await;
-        self.begin(made).await
     }
 
     /// Publishes the first version of a tool this device made, and installs
