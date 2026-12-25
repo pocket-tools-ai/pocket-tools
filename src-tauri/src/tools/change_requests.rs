@@ -1,7 +1,7 @@
 //! Change requests as this device knows them. A tool's network hears of
 //! requests and of the author's answers while it runs: while the tool is
 //! open, and during a catch-up, which opens every tool's network for a
-//! moment. What each of them last heard is kept until it hears more.
+//! moment. What this device knows of each is kept until more arrives.
 //!
 //! The author tries a request in the tool editor, on a draft that is the
 //! request brought onto the newest version, and accepts it, as the author
@@ -30,11 +30,16 @@ const CATCHING_UP_AT_ONCE: usize = 3;
 /// How long opening a change request waits for its bundle to arrive.
 const BUNDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// What a tool's network last said about its versions and change requests.
+/// The versions and change requests of a tool that this device knows of: read
+/// from its versions topic while its network runs, and kept once it closes, so
+/// that the interface can show them without opening it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Heard {
+pub(super) struct KnownVersions {
     pub(super) versions: Vec<Version>,
-    requests: Vec<ChangeRequest>,
+    change_requests: Vec<ChangeRequest>,
+    /// The bundles of the change requests that are on this device. Nothing
+    /// reads them: one more makes this differ from before, which is how the
+    /// interface is told that a request's files can be shown.
     arrived_bundles: HashSet<BundleHash>,
 }
 
@@ -118,30 +123,30 @@ impl Tools {
     }
 
     /// Keeps what `node` has now of the tool's versions and change
-    /// requests: it is heard again as blobs arrive, so a request's files
+    /// requests: they are read again as blobs arrive, so a request's files
     /// show once its bundle is here.
-    pub(super) async fn hear_versions(
+    pub(super) async fn refresh_known_versions(
         &self,
         node: &ToolNode,
     ) -> Result<(), tool_store::StoreError> {
         let versions = node.versions().list_versions()?;
-        let requests = node.versions().list_change_requests()?;
+        let change_requests = node.versions().list_change_requests()?;
         let tool_id = node.tool().network_id();
         let mut arrived_bundles = HashSet::new();
-        for request in &requests {
+        for request in &change_requests {
             for bundle in [request.version.bundle, request.merge_base.bundle] {
                 if self.blobs.bundle_files(bundle).await.is_some() {
                     arrived_bundles.insert(bundle);
                 }
             }
         }
-        let heard = Heard {
+        let known = KnownVersions {
             versions,
-            requests,
+            change_requests,
             arrived_bundles,
         };
-        self.versions_heard
-            .send_if_modified(|all| all.insert(tool_id, heard.clone()).as_ref() != Some(&heard));
+        self.known_versions
+            .send_if_modified(|all| all.insert(tool_id, known.clone()).as_ref() != Some(&known));
         Ok(())
     }
 
@@ -154,17 +159,17 @@ impl Tools {
         let me = self.me()?;
         let tool = self.get(tool_id).await?;
         let is_author = self.is_author(&tool)?;
-        let heard = self.versions_heard.borrow().get(&tool_id).cloned();
+        let known = self.known_versions.borrow().get(&tool_id).cloned();
         let mut requests = ToolChangeRequests::default();
-        let Some(Heard {
+        let Some(KnownVersions {
             versions,
-            requests: asked,
+            change_requests,
             ..
-        }) = heard
+        }) = known
         else {
             return Ok(requests);
         };
-        let newest_first = asked.iter().rev();
+        let newest_first = change_requests.iter().rev();
         if is_author {
             let waiting = newest_first.filter(|request| request.state == RequestState::Waiting);
             for request in waiting {
@@ -179,8 +184,10 @@ impl Tools {
     /// The tool's versions as its network last said, newest first.
     pub fn tool_versions(&self, tool_id: NetworkId) -> Result<Vec<VersionInfo>, ToolsError> {
         let running = self.record(tool_id)?.bundle_hash;
-        let heard = self.versions_heard.borrow();
-        let versions = heard.get(&tool_id).map(|heard| &heard.versions[..]);
+        let known_versions = self.known_versions.borrow();
+        let versions = known_versions
+            .get(&tool_id)
+            .map(|known| &known.versions[..]);
         Ok(versions
             .unwrap_or_default()
             .iter()
@@ -275,7 +282,7 @@ impl Tools {
             node.versions()
                 .decline_change_request(change_request)
                 .await?;
-            self.hear_versions(node).await?;
+            self.refresh_known_versions(node).await?;
             Ok::<_, ToolsError>(())
         })
         .await?

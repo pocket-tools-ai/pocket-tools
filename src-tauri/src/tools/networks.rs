@@ -376,7 +376,7 @@ impl Tools {
             }
             loop {
                 if versions_topic_changed {
-                    let listed = tools.hear_versions(&node).await;
+                    let listed = tools.refresh_known_versions(&node).await;
                     if let Err(error) = listed {
                         log::warn!("The versions of {tool_id} can't be read: {error}");
                         return;
