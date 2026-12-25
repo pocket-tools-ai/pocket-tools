@@ -1,23 +1,11 @@
-//! Editing a tool. Whoever has a tool can edit it, with the whole edited
-//! bundle a coding agent hands back. The author's edit is the tool's newest
-//! version, for everyone. Anyone else's goes to the author as a change
-//! request, and runs nowhere, not even on their own device, until the
-//! author accepts it and publishes it as a version.
+//! Editing one of the tools, which its node does, and what the editor works
+//! on a copy of.
 
 use tool::{NetworkId, ToolBundle};
-use tool_node::{Member, ToolNodeError, TopicId};
+use tool_node::{EditOutcome, Member, ToolNodeError, TopicId};
 use tool_store::{Database, Topic};
 
-use super::{ToolsRuntime, ToolsRuntimeError, versions::next_version};
-
-/// What became of an edit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EditOutcome {
-    /// The author's: it is the tool's newest version.
-    Published,
-    /// Anyone else's: it went to the author.
-    Requested,
-}
+use super::{ToolsRuntime, ToolsRuntimeError};
 
 /// What the tool has on this device, copied.
 pub struct DataCopy {
@@ -29,10 +17,9 @@ pub struct DataCopy {
 }
 
 impl ToolsRuntime {
-    /// Edits the tool with these files. The author's edit is published as
-    /// its newest version. Anyone else's goes to the author as a change
-    /// request, which says nothing of what changed: the author's own side
-    /// tells them. This device stays on the version it runs.
+    /// Edits the tool with these files. The author's edit is its newest
+    /// version, and this device moves to it. Anyone else's goes to the author
+    /// as a change request, and this device stays on the version it runs.
     pub async fn edit(
         &self,
         tool_id: NetworkId,
@@ -40,36 +27,19 @@ impl ToolsRuntime {
     ) -> Result<EditOutcome, ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         let record = self.record(tool_id)?;
-        let current = self.get(tool_id).await?;
-        let next = next_version(files, &current, record.bundle_hash).await?;
-        if self.is_author(&current)? {
-            self.publish_next(record, &current, next, None).await?;
-            return Ok(EditOutcome::Published);
-        }
-        let running = record.bundle_hash;
-        let rules = next.rules_hash();
-        self.with_node(current, async |node| {
-                let versions = node.versions().list_versions()?;
-                let parent = versions
-                    .iter()
-                    .rev()
-                    .find(|version| version.bundle == running)
-                    .ok_or_else(|| {
-                        ToolsRuntimeError::Refused(
-                            "the version this device runs has not arrived from the tool's author yet: try again in a moment"
-                                .to_string(),
-                        )
-                    })?;
-                // Kept until the request names it, which takes it to the author.
-                let (bundle_hash, _kept) = self.blobs.put_bundle(next.bundle()).await?;
-                node.versions()
-                    .create_change_request(bundle_hash, rules, parent.hash())
-                    .await?;
+        let running = self.get(tool_id).await?;
+        let outcome = self
+            .with_node(running, async |node| {
+                let outcome = node.versions().edit(files).await?;
                 self.refresh_known_versions(node).await?;
-                Ok::<_, ToolsRuntimeError>(())
+                Ok::<_, ToolsRuntimeError>(outcome)
             })
             .await??;
-        Ok(EditOutcome::Requested)
+        if let EditOutcome::Published(newest) = &outcome {
+            self.move_to(record, newest.clone(), newest.bundle().hash())
+                .await?;
+        }
+        Ok(outcome)
     }
 
     /// Everything the tool has on this device, private topics too: what the

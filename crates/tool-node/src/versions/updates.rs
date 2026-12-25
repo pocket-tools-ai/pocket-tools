@@ -15,7 +15,7 @@ use tokio::sync::broadcast::error::RecvError;
 use tool::{BundleHash, Problem, Tool, ToolError};
 use tool_store::{StoreEvent, Version};
 
-use super::VersionsTopic;
+use super::{VersionsTopic, compile};
 use crate::{NodeEvent, ToolNode, ToolNodeConfig, ToolNodeError};
 
 /// Where a device stands with the author's newest version.
@@ -98,10 +98,7 @@ impl VersionsTopic {
         };
         // The author named exactly these files: what is wrong with them is
         // theirs.
-        let compiled = tokio::task::spawn_blocking(move || bundle.compile())
-            .await
-            .map_err(ToolNodeError::blobs)?;
-        let tool = match compiled {
+        let tool = match compile(bundle).await? {
             Ok(tool) => tool,
             Err(ToolError(problems)) => return Ok(Update::Refused(Unsound::NotATool(problems))),
         };

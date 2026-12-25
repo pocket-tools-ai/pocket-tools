@@ -3,6 +3,8 @@ use tool::{
 };
 use tool_store::{EphemeralRefusal, MAX_BLOB_BYTES, StoreError};
 
+use crate::VersionRefusal;
+
 pub type Cause = Box<dyn std::error::Error + Send + Sync>;
 
 #[derive(thiserror::Error, Debug)]
@@ -56,6 +58,8 @@ pub enum ToolNodeError {
     NotAnEncryptedBlob,
     #[error(transparent)]
     Call(#[from] CallError),
+    #[error(transparent)]
+    Version(#[from] VersionRefusal),
     #[error(transparent)]
     Node(#[from] StoreError),
 }

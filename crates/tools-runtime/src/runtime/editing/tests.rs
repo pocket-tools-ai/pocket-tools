@@ -413,7 +413,7 @@ async fn the_authors_edit_of_an_open_tool_applies_at_once() {
     add_item(&marta, compra, "pomes").await;
 
     let published = marta.tools.edit(compra, restyled().bundle()).await.unwrap();
-    assert_eq!(published, EditOutcome::Published);
+    assert!(matches!(published, EditOutcome::Published(_)));
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
     add_item(&marta, compra, "pa").await;
     let martas_key = marta.author();

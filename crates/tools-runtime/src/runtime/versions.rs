@@ -10,10 +10,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use tool::{
-    BundleHash, GENESIS_PATH, GenesisNonce, NetworkId, OpHash, Tool, ToolBundle, ToolError,
-};
-use tool_store::MAX_BLOB_BYTES;
+use tool::{BundleHash, GENESIS_PATH, GenesisNonce, NetworkId, Tool, ToolBundle, ToolError};
 
 use super::{ToolsRuntime, ToolsRuntimeError, locked, run_blocking};
 use crate::personal_space::ToolRecord;
@@ -141,7 +138,15 @@ impl ToolsRuntime {
     /// Publishes the first version of a tool this device made, and installs
     /// it; gives its id. Whoever calls holds the tool's changes.
     async fn begin(&self, made: Arc<Tool>) -> Result<NetworkId, ToolsRuntimeError> {
-        let bundle_hash = self.publish(&made, &made, None).await?;
+        let bundle_hash = self
+            .with_node(made.clone(), async |node| {
+                let bundle_hash = node.versions().publish_first_version().await?;
+                // Read again at once, so that what it changed is told before
+                // this resolves.
+                self.refresh_known_versions(node).await?;
+                Ok::<_, ToolsRuntimeError>(bundle_hash)
+            })
+            .await??;
         self.keep(made, bundle_hash).await
     }
 
@@ -162,37 +167,6 @@ impl ToolsRuntime {
         Ok(network_id)
     }
 
-    /// Publishes `next` as the newest version of the tool this device runs
-    /// as `running`, in its network, saying which change request it takes
-    /// in if it does; gives the hash of its bundle, which the version names
-    /// and so takes to everyone who has the tool.
-    async fn publish(
-        &self,
-        running: &Arc<Tool>,
-        next: &Arc<Tool>,
-        accepted_request: Option<OpHash>,
-    ) -> Result<BundleHash, ToolsRuntimeError> {
-        // Kept until the version names it.
-        let (bundle_hash, _kept) = self.blobs.put_bundle(next.bundle()).await?;
-        let rules = next.rules_hash();
-        self.with_node(running.clone(), async |node| {
-            let versions = node.versions();
-            match accepted_request {
-                Some(change_request) => {
-                    versions
-                        .accept_change_request(change_request, bundle_hash, rules)
-                        .await?
-                }
-                None => versions.publish_version(bundle_hash, rules).await?,
-            };
-            // Read again at once, so that what it changed is told before this
-            // resolves.
-            self.refresh_known_versions(node).await?;
-            Ok::<_, ToolsRuntimeError>(bundle_hash)
-        })
-        .await?
-    }
-
     /// Makes sure the relay holds the bundle the tool runs; gives the hash a
     /// link names it by.
     pub async fn share(&self, tool_id: NetworkId) -> Result<BundleHash, ToolsRuntimeError> {
@@ -207,23 +181,6 @@ impl ToolsRuntime {
         self.with_node(tool, async |node| node.blobs().upload_bundle(bundle).await)
             .await??;
         Ok(bundle)
-    }
-
-    /// Publishes `next`, built on the version this device runs as `running`
-    /// and recorded as `record`, as the tool's newest version, as its author,
-    /// and moves to it; gives the hash of its bundle. `accepted_request` names the
-    /// change request it takes in, if it does. Whoever calls holds the
-    /// tool's changes.
-    pub(super) async fn publish_next(
-        &self,
-        record: ToolRecord,
-        running: &Arc<Tool>,
-        next: Arc<Tool>,
-        accepted_request: Option<OpHash>,
-    ) -> Result<BundleHash, ToolsRuntimeError> {
-        let bundle_hash = self.publish(running, &next, accepted_request).await?;
-        self.move_to(record, next, bundle_hash).await?;
-        Ok(bundle_hash)
     }
 
     /// Makes the tool run another bundle, which this device has, and keeps
@@ -245,30 +202,6 @@ impl ToolsRuntime {
         .await?;
         Ok(())
     }
-}
-
-/// These files as the version after `current`, the tool that runs the bundle
-/// `running`, compiled. Refused if it is that bundle again, or a file is
-/// larger than a blob may be.
-pub(super) async fn next_version(
-    files: ToolBundle,
-    current: &Tool,
-    running: BundleHash,
-) -> Result<Arc<Tool>, ToolsRuntimeError> {
-    let next = files.as_version_after(current);
-    if let Some((path, _)) = next
-        .files()
-        .iter()
-        .find(|(_, contents)| contents.len() as u64 > MAX_BLOB_BYTES)
-    {
-        return Err(ToolsRuntimeError::Refused(format!(
-            "{path} is larger than {MAX_BLOB_BYTES} bytes"
-        )));
-    }
-    if next.hash() == running {
-        return Err(ToolsRuntimeError::Refused("nothing changed".to_string()));
-    }
-    Ok(Arc::new(run_blocking(move || Ok(next.compile()?)).await?))
 }
 
 #[cfg(test)]

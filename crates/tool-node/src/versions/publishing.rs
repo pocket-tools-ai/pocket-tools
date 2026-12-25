@@ -1,5 +1,5 @@
 use tool::{BundleHash, OpHash, RulesHash, VersionHash};
-use tool_store::{Branch, Rejection, StoreError, Version, VersionOp, VersionRejection};
+use tool_store::{Branch, ChangeRequest, StoreError, Version, VersionOp};
 
 use super::VersionsTopic;
 use crate::{ToolNodeError, ingest::publish_and_ingest};
@@ -30,19 +30,12 @@ impl VersionsTopic {
 
     /// Merges a change request into `main`, as the tool's author. `bundle` is
     /// the result: what was requested, or that as the author changed it.
-    pub async fn accept_change_request(
+    pub(super) async fn merge_change_request(
         &self,
-        change_request: OpHash,
+        request: ChangeRequest,
         bundle: BundleHash,
         rules: RulesHash,
     ) -> Result<VersionHash, ToolNodeError> {
-        let request = self
-            .list_change_requests()?
-            .into_iter()
-            .find(|request| request.hash == change_request)
-            .ok_or_else(|| {
-                StoreError::Rejected(Rejection::from(VersionRejection::AnswersNothing))
-            })?;
         self.require_bundle(bundle).await?;
         let requested = request.version;
         self.copy_history_to_own_log(requested.hash()).await?;
@@ -60,7 +53,7 @@ impl VersionsTopic {
     }
 
     /// As the tool's author.
-    pub async fn decline_change_request(
+    pub(super) async fn publish_decline(
         &self,
         change_request: OpHash,
     ) -> Result<OpHash, ToolNodeError> {

@@ -1,13 +1,22 @@
 //! The node's side of a tool's versions: the topic where its author
-//! publishes them, publishing in it, and moving along them.
+//! publishes them, editing the tool, asking for changes and answering them,
+//! and moving along the versions.
 
+mod editing;
+mod known;
 mod publishing;
+mod refusal;
+mod trying;
 mod updates;
 
+pub use editing::EditOutcome;
+pub use known::{ChangeRequestInfo, KnownVersions, ToolChangeRequests};
+pub use refusal::VersionRefusal;
+pub use trying::RequestBundles;
 pub use updates::{Unsound, Update, published_by_its_author};
 
 use p2panda::{operation::Header, streams::StreamPublisher};
-use tool::{Author, TopicId};
+use tool::{Author, Tool, ToolBundle, ToolError, TopicId};
 use tool_store::{ChangeRequest, ReceivedVersionOp, StoreError, ToolStore, Version, VersionOp};
 
 use crate::{
@@ -78,6 +87,13 @@ impl VersionsTopic {
     pub(crate) async fn close(&self) {
         self.topic.close().await;
     }
+}
+
+/// Compiling loads each of the tool's scripts: off the async threads.
+async fn compile(bundle: ToolBundle) -> Result<Result<Tool, ToolError>, ToolNodeError> {
+    tokio::task::spawn_blocking(move || bundle.compile())
+        .await
+        .map_err(ToolNodeError::blobs)
 }
 
 fn ingest_version(

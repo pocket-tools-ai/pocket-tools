@@ -41,4 +41,7 @@ the frame's bridge is still written twice, in `ui/src/lib/ToolFrame.svelte`
 and `crates/tool-viewer/page/host.js`.
 
 Before the standalone app: the node moves along its tool's versions by
-itself, since there is no launcher to do it.
+itself, since there is no launcher to do it. What a version is worth, editing
+the tool, asking for changes and answering them is already the node's
+(`crates/tool-node`, `versions`): what is left is moving to the version it
+finds, which `crates/tools-runtime` does today.

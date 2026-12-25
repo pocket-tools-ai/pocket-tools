@@ -119,7 +119,7 @@ pub enum Finished {
 impl From<EditOutcome> for Finished {
     fn from(outcome: EditOutcome) -> Self {
         match outcome {
-            EditOutcome::Published => Finished::Published,
+            EditOutcome::Published(_) => Finished::Published,
             EditOutcome::Requested => Finished::Requested,
         }
     }
@@ -651,7 +651,9 @@ impl Editors {
             // Only others changed, or nothing did, also when changes undid
             // each other.
             _ if !draft.is_changed() => {
-                let one_is_the_persons = saved.contains(&EditOutcome::Published);
+                let one_is_the_persons = saved
+                    .iter()
+                    .any(|outcome| matches!(outcome, EditOutcome::Published(_)));
                 let outcome = if one_is_the_persons {
                     Finished::Published
                 } else {

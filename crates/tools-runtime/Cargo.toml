@@ -7,7 +7,6 @@ edition = "2024"
 async-stream = "0.3.6"
 blake3 = "1"
 futures = "0.3"
-iroh-blobs = { workspace = true }
 log = "0.4"
 p2panda = { workspace = true }
 p2panda-core = { workspace = true }

@@ -10047,7 +10047,6 @@ dependencies = [
  "async-stream",
  "blake3",
  "futures",
- "iroh-blobs",
  "log",
  "p2panda",
  "p2panda-core",
