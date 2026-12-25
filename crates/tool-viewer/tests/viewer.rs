@@ -279,7 +279,10 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
         policy.starts_with(&format!("default-src {folder} ")),
         "{policy}"
     );
-    assert_eq!(index.text().await.unwrap(), "<h1>Compra</h1>");
+    assert_eq!(
+        index.bytes().await.unwrap(),
+        tool_frame::with_error_reporter(b"<h1>Compra</h1>")
+    );
     let api = get(&format!("{folder}__api.js"))
         .await
         .text()

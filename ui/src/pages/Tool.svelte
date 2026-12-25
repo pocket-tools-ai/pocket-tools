@@ -1,13 +1,16 @@
 <script lang="ts">
 	import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 	import { Page } from 'framework7-svelte';
+	import { untrack } from 'svelte';
 
+	import FixItBar from '../lib/FixItBar.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { commands, events } from '../lib/bindings';
 	import {
 		dismissQuestions,
 		personOnScreen,
 	} from '../lib/bridged-call-dialogs';
+	import { type PageError, addedIfNew } from '../lib/page-errors';
 	import { queryClient } from '../lib/queries/client';
 	import { toolQueries } from '../lib/queries/tools';
 	import { ToolApi } from '../lib/tool-api';
@@ -28,9 +31,25 @@
 	// network, and fail if it never opens. A tool's own window is destroyed
 	// without this page leaving, so the app closes its network itself.
 	let networkOpen = $state<Promise<unknown>>(new Promise(() => {}));
-	// The frame begins on the bundle the tool runs; one that opening moved it
-	// from shows again, on the new one.
-	let loadings = $state(0);
+	// The frame shows the bundle the tool runs, again each time that changes:
+	// opening may move it to its author's newest version, and so may the fix
+	// the person makes of it.
+	let reloads = $state(0);
+	let shownBundle: string | undefined;
+	let errorsSinceLoaded = $state<PageError[]>([]);
+	// Shown again, it opens where the person was.
+	let routeToOpenAt = $state(untrack(() => f7route.query.route));
+	function showRunningBundle(running: string | undefined) {
+		if (!running || running === shownBundle) return;
+		shownBundle = running;
+		errorsSinceLoaded = [];
+		routeToOpenAt = saidRoute ?? routeToOpenAt;
+		reloads += 1;
+	}
+	const runningBundleOf = async (id: string) =>
+		(
+			await queryClient.fetchQuery({ ...toolQueries.installed(), staleTime: 0 })
+		).find(tool => tool.id === id)?.bundle;
 	$effect(() => {
 		const opened = toolId;
 		const begunOn = queryClient
@@ -40,7 +59,8 @@
 		networkOpen = opening;
 		Promise.all([begunOn, opening])
 			.then(([begun, running]) => {
-				if (begun !== running) loadings += 1;
+				shownBundle = begun;
+				showRunningBundle(running);
 			})
 			.catch(error => console.error(`Could not open ${opened}`, error));
 		// Left before it opened: closed once it has, or the close would come
@@ -64,6 +84,8 @@
 	});
 
 	let shown = $state<HTMLElement>();
+
+	let fixingInEditor = false;
 
 	// The page the router shows, one the person can see: another page of the
 	// same tool may be under it, at another place.
@@ -89,21 +111,43 @@
 	});
 </script>
 
-<Page name="tool" data-testid="tool-page" noNavbar noToolbar>
-	<div class="full-screen" bind:this={shown}>
-		{#key loadings}
+<Page
+	name="tool"
+	data-testid="tool-page"
+	noNavbar
+	noToolbar
+	onPageBeforeIn={async () => {
+		// What went wrong was asked about once: offered again, a second tap
+		// would pay for the same fix. If it goes wrong again, it says so
+		// again. Someone else's fix is not what it runs until its author
+		// takes it.
+		if (!fixingInEditor) return;
+		fixingInEditor = false;
+		errorsSinceLoaded = [];
+		showRunningBundle(await runningBundleOf(toolId));
+	}}
+>
+	{#key reloads}
+		<div class="full-screen" bind:this={shown}>
 			<ToolFrame
 				{api}
 				ready={networkOpen}
 				src={toolFileUrl(toolId, 'index.html')}
-				route={f7route.query.route}
+				route={routeToOpenAt}
 				onRoute={route => {
 					saidRoute = route;
 					rememberRoute(toolId, route);
 				}}
+				onPageError={error =>
+					(errorsSinceLoaded = addedIfNew(errorsSinceLoaded, error))}
 			/>
-		{/key}
-	</div>
+		</div>
+		<FixItBar
+			{toolId}
+			errors={errorsSinceLoaded}
+			onEditorOpened={() => (fixingInEditor = true)}
+		/>
+	{/key}
 	<!-- The tool fills the screen and swallows every touch, so the app keeps
 	     this strip for itself: a swipe that starts on it goes back. -->
 	<div class="back-edge" data-testid="tool-back-edge"></div>

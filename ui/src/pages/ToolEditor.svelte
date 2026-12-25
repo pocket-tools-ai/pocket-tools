@@ -20,9 +20,11 @@
 
 	let {
 		opened,
+		firstRequest,
 		f7router,
 	}: {
 		opened: OpenedEditor;
+		firstRequest?: string;
 		f7router: { back(): void };
 	} = $props();
 
@@ -70,15 +72,20 @@
 
 	// The editor starts in a live talk, a new tool's as an existing one's,
 	// once the plan the store has for whoever is signed in was handed over;
-	// a change request once the coding agent has said what it does.
+	// a change request once the coding agent has said what it does. One
+	// opened with a request of its own, such as fixing what went wrong,
+	// begins on that, with nothing to talk over it: if the gateway refuses
+	// it, the conversation says why.
 	// Leaving the editor any way drops the draft, unless the person was done.
 	onMount(() => {
 		let left = false;
+		const request = untrack(() => firstRequest);
 		(async () => {
 			await access.resume();
 			if (!left && mode === 'tryingRequest')
 				await conversation.introduceRequest();
-			talk.beginFirst();
+			if (!request) talk.beginFirst();
+			else if (!left) await conversation.askFirstRequest(request);
 		})();
 		return () => {
 			left = true;

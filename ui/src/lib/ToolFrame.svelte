@@ -1,18 +1,21 @@
 <script lang="ts">
 	import { messageOf } from './errors';
+	import { type PageError, checkedPageError } from './page-errors';
 	import { chosenTheme } from './theme';
 	import type { ToolApi } from './tool-api';
 
 	/** Shows the tool at `src`, at `route` inside it if given, and answers
 	 * its calls with `api` once `ready` resolves: the tool loads, and can show
 	 * that it does, before what answers it is there. `onRoute` hears where in
-	 * it the person is each time the tool says. */
+	 * it the person is each time the tool says, and `onPageError` what went
+	 * wrong in its page. */
 	let {
 		api,
 		ready = Promise.resolve(),
 		src,
 		route,
 		onRoute,
+		onPageError,
 		frame = $bindable(),
 	}: {
 		api: ToolApi;
@@ -20,6 +23,7 @@
 		src: string;
 		route?: string;
 		onRoute?: (route: string) => void;
+		onPageError?: (error: PageError) => void;
 		frame?: HTMLIFrameElement;
 	} = $props();
 
@@ -39,9 +43,12 @@
 		args: unknown[];
 	}
 
-	/** What the tool sends: a call to answer, or where in it the person is. */
+	/** What the tool sends: a call to answer, where in it the person is, or
+	 * what went wrong in it. */
 	type ToolMessage = { toolApi?: true } & (
-		({ kind: 'call' } & ToolCall) | { kind: 'route'; route: unknown }
+		| ({ kind: 'call' } & ToolCall)
+		| { kind: 'route'; route: unknown }
+		| { kind: 'pageError'; error: unknown }
 	);
 
 	function answer(message: object) {
@@ -67,6 +74,10 @@
 		if (message.kind === 'call') answerCall(message);
 		if (message.kind === 'route' && typeof message.route === 'string') {
 			onRoute?.(message.route);
+		}
+		if (message.kind === 'pageError') {
+			const error = checkedPageError(message.error);
+			if (error) onPageError?.(error);
 		}
 	}
 

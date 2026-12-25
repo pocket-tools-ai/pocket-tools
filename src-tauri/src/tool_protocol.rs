@@ -25,7 +25,6 @@ const DRAFT_SUFFIX: &str = ".draft";
 const RENDER_SUFFIX: &str = ".render";
 /// Runs first in the page a check renders, to tell the app what it found.
 const RENDER_PROBE: &str = include_str!("../../toolkit/render-probe.js");
-const RENDERED_PAGE: &str = "index.html";
 
 // Android and Windows serve custom schemes as http://<scheme>.localhost.
 #[cfg(all(any(windows, target_os = "android"), not(feature = "e2e-tests")))]
@@ -93,44 +92,20 @@ pub fn serve(
     found: Option<ShownBlob>,
 ) -> Response<Vec<u8>> {
     let found = found.map(|ShownBlob { bytes, mime }| match (request, folder) {
-        (FolderRequest::File(RENDERED_PAGE), Folder::RenderOfEditor(_)) => FolderFile {
-            bytes: with_probe(&bytes),
-            mime,
-        },
+        (FolderRequest::File(tool_frame::TOOL_PAGE_PATH), Folder::RenderOfEditor(_)) => {
+            FolderFile {
+                bytes: with_probe(&bytes),
+                mime,
+            }
+        }
         _ => FolderFile { bytes, mime },
     });
     let folder_url = format!("{FOLDERS_ROOT}/{folder}/");
     tool_frame::serve(&folder_url, DRIVER_SCRIPTS, request, found)
 }
 
-/// Puts the probe in a page before anything of the tool's: after the start
-/// of its `<head>`, or else of its `<html>`, or else after its doctype, so
-/// the page does not fall into quirks mode.
 fn with_probe(page: &[u8]) -> Vec<u8> {
-    fn after_tag(lowercase: &str, name: &str) -> Option<usize> {
-        let mut from = 0;
-        while let Some(found) = lowercase[from..].find(name) {
-            let start = from + found;
-            let next = lowercase[start + name.len()..].chars().next();
-            if matches!(next, Some(c) if c == '>' || c.is_ascii_whitespace()) {
-                return Some(start + lowercase[start..].find('>')? + 1);
-            }
-            from = start + name.len();
-        }
-        None
-    }
-    let page = String::from_utf8_lossy(page);
-    let lowercase = page.to_ascii_lowercase();
-    let at = after_tag(&lowercase, "<head")
-        .or_else(|| after_tag(&lowercase, "<html"))
-        .or_else(|| after_tag(&lowercase, "<!doctype"))
-        .unwrap_or(0);
-    format!(
-        "{}<script>{RENDER_PROBE}</script>{}",
-        &page[..at],
-        &page[at..]
-    )
-    .into_bytes()
+    tool_frame::with_tag_after_doctype(page, &format!("<script>{RENDER_PROBE}</script>"))
 }
 
 #[cfg(test)]
@@ -184,36 +159,17 @@ mod tests {
             Some(b"<h1>Hola</h1>"),
             None,
         );
-        let probe = format!("<script>{RENDER_PROBE}</script>");
-        assert!(page.body().starts_with(probe.as_bytes()));
+        let probed = tool_frame::with_error_reporter(&with_probe(b"<h1>Hola</h1>"));
+        assert_eq!(page.body(), &probed);
         let draft = served(
             "/some-editor.draft/index.html",
             Some(b"<h1>Hola</h1>"),
             None,
         );
-        assert_eq!(draft.body().as_slice(), b"<h1>Hola</h1>");
-    }
-
-    #[test]
-    fn the_probe_goes_before_anything_of_the_tools() {
-        let probed = |page: &str| String::from_utf8(with_probe(page.as_bytes())).unwrap();
-        let probe = format!("<script>{RENDER_PROBE}</script>");
-
-        let page = probed(
-            "<!DOCTYPE html>\n<HTML lang=\"ca\"><Head>\n<script type=\"module\" src=\"app.js\"></script></head><body><header>x</header></body></HTML>",
+        assert_eq!(
+            draft.body(),
+            &tool_frame::with_error_reporter(b"<h1>Hola</h1>")
         );
-        assert!(page.starts_with(&format!(
-            "<!DOCTYPE html>\n<HTML lang=\"ca\"><Head>{probe}\n<script"
-        )));
-
-        let page = probed("<!doctype html><html><header>x</header><body></body></html>");
-        assert!(page.starts_with(&format!("<!doctype html><html>{probe}<header>")));
-
-        assert!(
-            probed("<!doctype html><h1>Hola</h1>")
-                .starts_with(&format!("<!doctype html>{probe}<h1>"))
-        );
-        assert_eq!(probed("<h1>Hola</h1>"), format!("{probe}<h1>Hola</h1>"));
     }
 
     #[test]

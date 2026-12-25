@@ -30,7 +30,8 @@ async fn find(
     request: &FolderRequest<'_>,
 ) -> Option<ShownBlob> {
     match (request, folder) {
-        (FolderRequest::ToolApi, _) | (FolderRequest::Blob(_), Folder::Icon(_)) => None,
+        (FolderRequest::ToolApi | FolderRequest::ErrorReporter, _)
+        | (FolderRequest::Blob(_), Folder::Icon(_)) => None,
         (FolderRequest::File(_), Folder::Icon(tool_id)) => {
             tools.tool_icon(*tool_id).await.map(file)
         }
@@ -106,7 +107,10 @@ mod tests {
         let (device, compra) = with_tool().await;
         let response = respond(&device, &format!("/{compra}/index.html")).await;
         assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(response.body().as_slice(), b"<h1>Hola</h1>");
+        assert_eq!(
+            response.body(),
+            &tool_frame::with_error_reporter(b"<h1>Hola</h1>")
+        );
         // Its page's alone: what else is in its bundle is not the page's to
         // read.
         for path in ["rules/topics/items/topic.json", "genesis.json", "icon.svg"] {
