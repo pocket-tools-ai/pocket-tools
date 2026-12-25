@@ -8,8 +8,8 @@ use std::fmt;
 use tauri::http::Response;
 
 use tool::NetworkId;
-use tool_frame::Found;
-pub use tool_frame::{Asked, status};
+use tool_frame::FolderFile;
+pub use tool_frame::{FolderRequest, status};
 use tool_node::ShownBlob;
 
 pub const SCHEME: &str = "tool";
@@ -63,7 +63,7 @@ impl fmt::Display for Folder<'_> {
     }
 }
 
-pub fn parse(uri_path: &str) -> Option<(Folder<'_>, Asked<'_>)> {
+pub fn parse(uri_path: &str) -> Option<(Folder<'_>, FolderRequest<'_>)> {
     let (folder, file_path) = uri_path.trim_start_matches('/').split_once('/')?;
     let folder = if let Some(editor_id) = folder.strip_suffix(RENDER_SUFFIX) {
         Folder::RenderOfEditor(editor_id_in(editor_id)?)
@@ -74,7 +74,7 @@ pub fn parse(uri_path: &str) -> Option<(Folder<'_>, Asked<'_>)> {
     } else {
         Folder::Tool(folder.parse().ok()?)
     };
-    Some((folder, Asked::parse(file_path)?))
+    Some((folder, FolderRequest::parse(file_path)?))
 }
 
 // The folder's name goes into the policy, where nothing may end its source.
@@ -87,16 +87,20 @@ fn editor_id_in(name: &str) -> Option<&str> {
 /// the folder's files found for it: nothing for the tool API, which is the
 /// same in every folder. Not found, and a tool may try again, when nothing
 /// was.
-pub fn serve(folder: &Folder, asked: &Asked, found: Option<ShownBlob>) -> Response<Vec<u8>> {
-    let found = found.map(|ShownBlob { bytes, mime }| match (asked, folder) {
-        (Asked::File(RENDERED_PAGE), Folder::RenderOfEditor(_)) => Found {
+pub fn serve(
+    folder: &Folder,
+    request: &FolderRequest,
+    found: Option<ShownBlob>,
+) -> Response<Vec<u8>> {
+    let found = found.map(|ShownBlob { bytes, mime }| match (request, folder) {
+        (FolderRequest::File(RENDERED_PAGE), Folder::RenderOfEditor(_)) => FolderFile {
             bytes: with_probe(&bytes),
             mime,
         },
-        _ => Found { bytes, mime },
+        _ => FolderFile { bytes, mime },
     });
     let folder_url = format!("{FOLDERS_ROOT}/{folder}/");
-    tool_frame::serve(&folder_url, DRIVER_SCRIPTS, asked, found)
+    tool_frame::serve(&folder_url, DRIVER_SCRIPTS, request, found)
 }
 
 /// Puts the probe in a page before anything of the tool's: after the start
@@ -136,12 +140,12 @@ mod tests {
     use super::*;
 
     fn served(uri_path: &str, found: Option<&[u8]>, mime: Option<&str>) -> Response<Vec<u8>> {
-        let (folder, asked) = parse(uri_path).expect("a tool's address");
+        let (folder, request) = parse(uri_path).expect("a tool's address");
         let found = found.map(|bytes| ShownBlob {
             bytes: bytes.to_vec(),
             mime: mime.map(str::to_string),
         });
-        serve(&folder, &asked, found)
+        serve(&folder, &request, found)
     }
 
     #[test]

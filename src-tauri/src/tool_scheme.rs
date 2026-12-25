@@ -7,16 +7,16 @@ use tool_node::ShownBlob;
 
 use crate::{
     editors::Editors,
-    tool_protocol::{Asked, Folder, parse, serve, status},
+    tool_protocol::{Folder, FolderRequest, parse, serve, status},
     tools::Tools,
 };
 
 pub async fn respond(tools: &Tools, editors: &Editors, uri_path: &str) -> Response<Vec<u8>> {
-    let Some((folder, asked)) = parse(uri_path) else {
+    let Some((folder, request)) = parse(uri_path) else {
         return status(StatusCode::NOT_FOUND);
     };
-    let found = find(tools, editors, &folder, &asked).await;
-    serve(&folder, &asked, found)
+    let found = find(tools, editors, &folder, &request).await;
+    serve(&folder, &request, found)
 }
 
 fn file(bytes: Vec<u8>) -> ShownBlob {
@@ -27,14 +27,16 @@ async fn find(
     tools: &Tools,
     editors: &Editors,
     folder: &Folder<'_>,
-    asked: &Asked<'_>,
+    request: &FolderRequest<'_>,
 ) -> Option<ShownBlob> {
-    match (asked, folder) {
-        (Asked::ToolApi, _) | (Asked::Blob(_), Folder::Icon(_)) => None,
-        (Asked::File(_), Folder::Icon(tool_id)) => tools.tool_icon(*tool_id).await.map(file),
-        (Asked::Blob(hash), Folder::Tool(tool_id)) => tools.tool_blob(*tool_id, hash).await,
+    match (request, folder) {
+        (FolderRequest::ToolApi, _) | (FolderRequest::Blob(_), Folder::Icon(_)) => None,
+        (FolderRequest::File(_), Folder::Icon(tool_id)) => {
+            tools.tool_icon(*tool_id).await.map(file)
+        }
+        (FolderRequest::Blob(hash), Folder::Tool(tool_id)) => tools.tool_blob(*tool_id, hash).await,
         (
-            Asked::Blob(hash),
+            FolderRequest::Blob(hash),
             Folder::DraftOfEditor(editor_id) | Folder::RenderOfEditor(editor_id),
         ) => {
             if let Some(stored) = editors.draft_blob(editor_id, hash).await {
@@ -45,13 +47,13 @@ async fn find(
             let tool_id = editors.edited_tool(editor_id)?;
             tools.tool_blob(tool_id, hash).await
         }
-        (Asked::File(path), Folder::Tool(tool_id)) => {
+        (FolderRequest::File(path), Folder::Tool(tool_id)) => {
             tools.tool_file(*tool_id, path).await.map(file)
         }
-        (Asked::File(path), Folder::DraftOfEditor(editor_id)) => {
+        (FolderRequest::File(path), Folder::DraftOfEditor(editor_id)) => {
             editors.draft_file(editor_id, path).map(file)
         }
-        (Asked::File(path), Folder::RenderOfEditor(editor_id)) => {
+        (FolderRequest::File(path), Folder::RenderOfEditor(editor_id)) => {
             editors.rendered_file(editor_id, path).await.map(file)
         }
     }
