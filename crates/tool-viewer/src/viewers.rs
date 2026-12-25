@@ -15,7 +15,7 @@ use std::{
 };
 
 use tool::{BundleHash, GENESIS_PATH, NetworkId, Tool, ToolError};
-use tool_frame::{Asked, Found};
+use tool_frame::{FolderFile, FolderRequest};
 use tool_node::{Blobs, Credentials, ToolNode, ToolNodeConfig, ToolNodeError, Update};
 
 use crate::{Config, Limits};
@@ -284,18 +284,22 @@ impl Viewers {
 
     /// What the folder of a tool someone is looking at holds: its files, and
     /// the blobs of its topics in the open.
-    pub async fn find(&self, network: NetworkId, asked: &Asked<'_>) -> Option<Found> {
+    pub async fn find(
+        &self,
+        network: NetworkId,
+        request: &FolderRequest<'_>,
+    ) -> Option<FolderFile> {
         let slot = locked(&self.0.slots).get(&network).cloned()?;
         let node = slot.lock().await.as_ref()?.node.clone();
-        match asked {
-            Asked::ToolApi => None,
-            Asked::File(path) => node.tool().ui_file(path).map(|bytes| Found {
+        match request {
+            FolderRequest::ToolApi => None,
+            FolderRequest::File(path) => node.tool().ui_file(path).map(|bytes| FolderFile {
                 bytes: bytes.to_vec(),
                 mime: None,
             }),
-            Asked::Blob(hash) => {
+            FolderRequest::Blob(hash) => {
                 let shown = node.read_blob(hash).await.ok()??;
-                Some(Found {
+                Some(FolderFile {
                     bytes: shown.bytes,
                     mime: shown.mime,
                 })

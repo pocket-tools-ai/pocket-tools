@@ -14,32 +14,32 @@ pub const TOOL_API: &str = include_str!("../../../toolkit/api.js");
 /// A tool shows a blob through its own folder, since it can load nothing else.
 pub const TOOL_BLOBS_PREFIX: &str = "__blobs/";
 
-/// What a tool asks of its folder.
+/// What a tool's page asks for, by its path inside the tool's folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Asked<'a> {
+pub enum FolderRequest<'a> {
     ToolApi,
     Blob(BlobHash),
     File(&'a str),
 }
 
-impl<'a> Asked<'a> {
+impl<'a> FolderRequest<'a> {
     /// What the path inside the folder asks for; nothing for a blob that is
     /// no hash.
     pub fn parse(file_path: &'a str) -> Option<Self> {
         if file_path == TOOL_API_PATH {
-            return Some(Asked::ToolApi);
+            return Some(FolderRequest::ToolApi);
         }
         if let Some(hash) = file_path.strip_prefix(TOOL_BLOBS_PREFIX) {
-            return Some(Asked::Blob(hash.parse().ok()?));
+            return Some(FolderRequest::Blob(hash.parse().ok()?));
         }
-        Some(Asked::File(file_path))
+        Some(FolderRequest::File(file_path))
     }
 }
 
-/// What the folder holds for what was asked: its bytes, and what they are,
+/// What the folder has for a request: its bytes, and what they are,
 /// if that was said when they were stored.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Found {
+pub struct FolderFile {
     pub bytes: Vec<u8>,
     pub mime: Option<String>,
 }
@@ -55,11 +55,11 @@ pub fn content_security_policy(folder_url: &str, extra_scripts: &str) -> String 
 
 /// What was said of the contents, or else what the path says of a file,
 /// or else what the bytes look like.
-pub fn content_type(asked: &Asked, found: &Found) -> String {
+pub fn content_type(request: &FolderRequest, found: &FolderFile) -> String {
     if let Some(said) = found.mime.as_ref().filter(|said| !said.is_empty()) {
         return said.clone();
     }
-    if let Asked::File(path) = asked {
+    if let FolderRequest::File(path) = request {
         return mime_guess::from_path(path)
             .first_or_octet_stream()
             .to_string();
@@ -89,11 +89,11 @@ pub fn status(code: StatusCode) -> Response<Vec<u8>> {
 pub fn serve(
     folder_url: &str,
     extra_scripts: &str,
-    asked: &Asked,
-    found: Option<Found>,
+    request: &FolderRequest,
+    found: Option<FolderFile>,
 ) -> Response<Vec<u8>> {
-    let found = match (asked, found) {
-        (Asked::ToolApi, _) => Found {
+    let found = match (request, found) {
+        (FolderRequest::ToolApi, _) => FolderFile {
             bytes: TOOL_API.as_bytes().to_vec(),
             mime: Some("text/javascript".to_string()),
         },
@@ -101,7 +101,7 @@ pub fn serve(
         (_, None) => return status(StatusCode::NOT_FOUND),
     };
     Response::builder()
-        .header(header::CONTENT_TYPE, content_type(asked, &found))
+        .header(header::CONTENT_TYPE, content_type(request, &found))
         // The sandboxed frame has no origin, so even its own files are
         // cross-origin to it, and its module scripts are fetched as such.
         // Its policy is what keeps it to its own folder.
@@ -122,12 +122,12 @@ mod tests {
     const FOLDER: &str = "https://eina.example/__tool/abc/";
 
     fn served(file_path: &str, found: Option<&[u8]>, mime: Option<&str>) -> Response<Vec<u8>> {
-        let asked = Asked::parse(file_path).expect("a path in a folder");
-        let found = found.map(|bytes| Found {
+        let request = FolderRequest::parse(file_path).expect("a path in a folder");
+        let found = found.map(|bytes| FolderFile {
             bytes: bytes.to_vec(),
             mime: mime.map(str::to_string),
         });
-        serve(FOLDER, "", &asked, found)
+        serve(FOLDER, "", &request, found)
     }
 
     #[test]
@@ -169,6 +169,6 @@ mod tests {
         assert_eq!(said.headers()[header::CONTENT_TYPE], "image/png");
         let sniffed = served(&blob(&hash), Some(b"<svg/>"), Some(""));
         assert_eq!(sniffed.headers()[header::CONTENT_TYPE], "image/svg+xml");
-        assert!(Asked::parse(&blob("nope")).is_none());
+        assert!(FolderRequest::parse(&blob("nope")).is_none());
     }
 }
