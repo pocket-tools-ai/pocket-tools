@@ -12,7 +12,7 @@ use std::{
     time::Duration,
 };
 
-use agent_gateway::{Config, Issuer, Paying, RateLimit, RevenueCat, SignIn};
+use agent_gateway::{Config, Issuer, PaymentConfig, RateLimit, RevenueCat, SignIn};
 use axum::{
     Json, Router,
     body::Body,
@@ -427,7 +427,7 @@ impl Ledger {
         }))
     }
 
-    /// Serves RevenueCat's API as a gateway set up with `paying` calls it.
+    /// Serves RevenueCat's API as a gateway set up with `payment_config` calls it.
     pub async fn serve(&self) -> String {
         type Refused = (StatusCode, Json<Value>);
         fn secret(headers: &HeaderMap) -> Result<(), Refused> {
@@ -540,7 +540,7 @@ pub const UNHURRIED: RateLimit = RateLimit {
 
 /// A gateway's settings for who pays: whoever Google or Apple signs in,
 /// with their plans' credits in `ledger`.
-pub async fn paying(ledger: &Ledger) -> Paying {
+pub async fn payment_config(ledger: &Ledger) -> PaymentConfig {
     let secret = "a-secret-that-is-long-enough-to-sign-with";
     let mut signin = SignIn::new(secret.to_string());
     let mut google = Issuer::google(vec![CLIENT_ID.into(), DESKTOP_CLIENT_ID.into()]);
@@ -551,7 +551,7 @@ pub async fn paying(ledger: &Ledger) -> Paying {
     let mut revenuecat = RevenueCat::new("the-revenuecat-secret".into(), "the-project".into());
     revenuecat.api_url = ledger.serve().await;
     revenuecat.google_key = Some("the-google-app-key".to_string());
-    Paying { signin, revenuecat }
+    PaymentConfig { signin, revenuecat }
 }
 
 /// Signs `who` in at a gateway, as the app does with the token of the

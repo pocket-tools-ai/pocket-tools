@@ -30,26 +30,26 @@ use crate::{
 /// The version of the Gemini API the talk runs on.
 const API_VERSION: &str = "v1beta";
 /// How long a phone has to say whose talk it is and how it wants it.
-const TO_BEGIN: Duration = Duration::from_secs(15);
+const TALK_START_TIMEOUT: Duration = Duration::from_secs(15);
 /// How long a phone has to close a talk the gateway ended.
-const TO_CLOSE: Duration = Duration::from_secs(5);
+const TALK_CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long the model is listened to once the phone left, for what the
 /// turn it was saying cost.
-const TO_HEAR_THE_LAST_TURN: Duration = Duration::from_secs(5);
+const LAST_TURN_COST_TIMEOUT: Duration = Duration::from_secs(5);
 /// Sound comes in pieces far smaller than this.
 const MAX_MESSAGE_BYTES: usize = 1024 * 1024;
 
 /// The code a socket closes with when the model left without saying why.
-const MODEL_LEFT: u16 = 1000;
+const MODEL_LEFT_CLOSE_CODE: u16 = 1000;
 /// A refused talk closes with the status a refused call answers with, past
 /// the codes the WebSocket protocol keeps for itself.
-const REFUSED_FROM: u16 = 4000;
+const REFUSAL_CLOSE_CODES_START: u16 = 4000;
 
 /// What the phone is told a talk ended with: a code and why.
-type Ended = (u16, String);
+type TalkEnd = (u16, String);
 
-fn refused(refusal: Refusal) -> Ended {
-    let code = REFUSED_FROM + refusal.status().as_u16();
+fn refused(refusal: Refusal) -> TalkEnd {
+    let code = REFUSAL_CLOSE_CODES_START + refusal.status().as_u16();
     (code, refusal.words().to_string())
 }
 
@@ -71,14 +71,14 @@ pub(crate) async fn live(
             // off, and the phone may never hear why: it is listened to
             // until it has closed too.
             let closed = async { while let Some(Ok(_)) = phone.recv().await {} };
-            let _ = tokio::time::timeout(TO_CLOSE, closed).await;
+            let _ = tokio::time::timeout(TALK_CLOSE_TIMEOUT, closed).await;
         }
     }))
 }
 
 /// The next thing a phone says in words, as the JSON it is.
-async fn said(phone: &mut WebSocket) -> Result<Value, Ended> {
-    let next = tokio::time::timeout(TO_BEGIN, phone.recv()).await;
+async fn next_json_from_phone(phone: &mut WebSocket) -> Result<Value, TalkEnd> {
+    let next = tokio::time::timeout(TALK_START_TIMEOUT, phone.recv()).await;
     let Ok(Some(Ok(ToPhone::Text(text)))) = next else {
         return Err(refused(Refusal::TalkDidNotBegin));
     };
@@ -89,10 +89,10 @@ async fn said(phone: &mut WebSocket) -> Result<Value, Ended> {
 /// since a socket in a webview can send no header, and the Live API's
 /// `setup`, in which the model is the gateway's to say. It lasts until the
 /// phone leaves, or ends with what the phone is then told.
-async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
+async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), TalkEnd> {
     let voice = &state.config.voice;
 
-    let who = said(phone).await?;
+    let who = next_json_from_phone(phone).await?;
     // A talk is paid turn by turn, and ends when the credits do: it
     // reserves nothing, but begins only on credits no call has reserved.
     let unreserved = |credits: u64| match credits {
@@ -104,7 +104,7 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
         .await
         .map_err(refused)?
         .map(|(payer, ())| payer);
-    let mut setup = said(phone).await?;
+    let mut setup = next_json_from_phone(phone).await?;
     let Some(asked) = setup.get_mut("setup").and_then(Value::as_object_mut) else {
         return Err(refused(Refusal::TalkDidNotBegin));
     };
@@ -127,13 +127,13 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
         tracing::warn!("no talk with the voice model: {why}");
         refused(Refusal::VoiceModelUnreachable)
     };
-    let mut model = reach(voice).await.map_err(no_model)?;
+    let mut model = connect_to_voice_model(voice).await.map_err(no_model)?;
     model
         .send(ToModel::text(setup.to_string()))
         .await
         .map_err(no_model)?;
 
-    let (turns, mut ended) = bill(payer);
+    let (turns, mut ended) = charge_turns(payer);
     loop {
         tokio::select! {
             Some(ended) = ended.recv() => return Err(ended),
@@ -163,7 +163,7 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
                     Some(Ok(ToModel::Close(Some(why)))) => {
                         return Err((why.code.into(), why.reason.to_string()));
                     }
-                    _ => return Err((MODEL_LEFT, String::new())),
+                    _ => return Err((MODEL_LEFT_CLOSE_CODE, String::new())),
                 };
                 if let Some(usage) = usage {
                     let _ = turns.send(VOICE.credits_for(&usage));
@@ -189,7 +189,7 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
             }
         }
     };
-    let _ = tokio::time::timeout(TO_HEAR_THE_LAST_TURN, last_turn).await;
+    let _ = tokio::time::timeout(LAST_TURN_COST_TIMEOUT, last_turn).await;
     Ok(())
 }
 
@@ -197,7 +197,7 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
 /// talk, so that sound never waits on RevenueCat; turns that came while a
 /// charge was under way are taken together. Says why, once, if the talk is
 /// to end. Without a payer the talk is free, and nothing ever ends it.
-fn bill(payer: Option<Payer>) -> (mpsc::UnboundedSender<u64>, mpsc::Receiver<Ended>) {
+fn charge_turns(payer: Option<Payer>) -> (mpsc::UnboundedSender<u64>, mpsc::Receiver<TalkEnd>) {
     let (turns, mut owed) = mpsc::unbounded_channel::<u64>();
     let (end, ended) = mpsc::channel(1);
     tokio::spawn(async move {
@@ -220,7 +220,7 @@ fn bill(payer: Option<Payer>) -> (mpsc::UnboundedSender<u64>, mpsc::Receiver<End
 }
 
 /// Opens the Live API's socket, with the gateway's key.
-async fn reach(
+async fn connect_to_voice_model(
     voice: &ModelApi,
 ) -> Result<WebSocketStream<MaybeTlsStream<TcpStream>>, tungstenite::Error> {
     let socket = format!(

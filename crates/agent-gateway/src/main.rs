@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 
-use agent_gateway::{Config, Issuer, Paying, RevenueCat, SignIn, router};
+use agent_gateway::{Config, Issuer, PaymentConfig, RevenueCat, SignIn, router};
 use anyhow::bail;
 use clap::Parser;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
@@ -65,7 +65,7 @@ struct Args {
 }
 
 /// Who pays, as the options say; nobody if `--free`.
-fn paying(args: &Args) -> anyhow::Result<Option<Paying>> {
+fn payment_config(args: &Args) -> anyhow::Result<Option<PaymentConfig>> {
     let given = (
         &args.revenuecat_secret_key,
         &args.revenuecat_project,
@@ -102,7 +102,7 @@ fn paying(args: &Args) -> anyhow::Result<Option<Paying>> {
             "no store's purchases could be passed on: set REVENUECAT_GOOGLE_KEY or REVENUECAT_APPLE_KEY"
         );
     }
-    Ok(Some(Paying { signin, revenuecat }))
+    Ok(Some(PaymentConfig { signin, revenuecat }))
 }
 
 #[tokio::main]
@@ -128,8 +128,8 @@ async fn main() -> anyhow::Result<()> {
     if config.voice.api_key.is_none() {
         tracing::warn!("no GEMINI_API_KEY: voice is off");
     }
-    config.paying = paying(&args)?;
-    if config.paying.is_none() {
+    config.payment = payment_config(&args)?;
+    if config.payment.is_none() {
         tracing::warn!("--free: nobody is charged, and anybody may call");
     }
     let app = router(config);
