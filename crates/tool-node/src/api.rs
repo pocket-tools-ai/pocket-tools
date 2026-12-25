@@ -7,17 +7,20 @@ use tool_store::{Database, StoreError, StoredBlob};
 
 use crate::{ShownBlob, SpaceTopic, ToolNode, ToolNodeError, ToolTopic};
 
-/// A tool names a topic by its id alone, private or not.
-pub(crate) enum Named {
+/// What a topic id is of: a tool names a topic by its id alone, private or not.
+pub(crate) enum TopicOrSpace {
     Space(SpaceTopic),
     Topic(ToolTopic),
 }
 
-pub(crate) fn named(node: &ToolNode, topic_id: &TopicId) -> Result<Named, ToolNodeError> {
+pub(crate) fn topic_or_space(
+    node: &ToolNode,
+    topic_id: &TopicId,
+) -> Result<TopicOrSpace, ToolNodeError> {
     if let Some(space) = node.spaces.get(topic_id) {
-        return Ok(Named::Space(space));
+        return Ok(TopicOrSpace::Space(space));
     }
-    node.open_topic(topic_id).map(Named::Topic)
+    node.open_topic(topic_id).map(TopicOrSpace::Topic)
 }
 
 impl ToolNode {
@@ -101,17 +104,18 @@ impl ToolNode {
                 op_type,
                 payload,
                 options,
-            } => json!(match named(self, &topic_id)? {
-                Named::Space(space) => space.publish(&op_type, payload, options.blobs).await?,
-                Named::Topic(open) => open.publish(&op_type, payload, options.blobs).await?,
+            } => json!(match topic_or_space(self, &topic_id)? {
+                TopicOrSpace::Space(space) =>
+                    space.publish(&op_type, payload, options.blobs).await?,
+                TopicOrSpace::Topic(open) => open.publish(&op_type, payload, options.blobs).await?,
             }),
             HostCall::SendEphemeral {
                 topic_id,
                 message_type,
                 payload,
-            } => json!(match named(self, &topic_id)? {
-                Named::Space(space) => space.send_ephemeral(&message_type, payload).await?,
-                Named::Topic(open) => open.send_ephemeral(&message_type, payload).await?,
+            } => json!(match topic_or_space(self, &topic_id)? {
+                TopicOrSpace::Space(space) => space.send_ephemeral(&message_type, payload).await?,
+                TopicOrSpace::Topic(open) => open.send_ephemeral(&message_type, payload).await?,
             }),
             HostCall::CreateSpace { topic_type } => {
                 json!(self.create_space(&topic_type).await?.id())

@@ -12,9 +12,9 @@ use tool_store::{ChangeRequest, ReceivedVersionOp, StoreError, ToolStore, Versio
 
 use crate::{
     Blobs, ToolNodeError,
+    ingest::ingest_arriving_operations,
     open_topic::OpenTopic,
     p2panda_ids::{author, op_hash},
-    take_in::take_in_what_arrives,
 };
 
 /// The topic where the tool's author publishes its versions, and anyone
@@ -36,11 +36,11 @@ impl VersionsTopic {
         let (store, blobs) = (store.clone(), blobs.clone());
         let topic_id = store.tool().versions_topic_id();
         let (mut topic, operations) = OpenTopic::open(p2panda, topic_id).await?;
-        topic.attach(take_in_what_arrives(
+        topic.attach(ingest_arriving_operations(
             store.clone(),
             topic_id,
             operations,
-            take_in_version,
+            ingest_version,
         ));
         Ok(VersionsTopic {
             topic,
@@ -69,7 +69,7 @@ impl VersionsTopic {
         self.store.versions.can_write()
     }
 
-    /// What takes in operations of the versions topic that came some other
+    /// What ingests operations of the versions topic that came some other
     /// way than p2panda's own sync.
     pub(crate) fn importer(&self) -> StreamPublisher<VersionOp> {
         self.topic.importer()
@@ -80,7 +80,7 @@ impl VersionsTopic {
     }
 }
 
-fn take_in_version(
+fn ingest_version(
     store: &ToolStore,
     // Every one of them is of the tool's one versions topic.
     _: &TopicId,

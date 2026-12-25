@@ -126,7 +126,7 @@ above:
   of those logs and hands over what the relay lacks. A log the relay turns
   down is not handed to it again while the node runs. It asks every two
   seconds while operations come or go, and less and less often while none
-  do, down to every half minute; the store taking in an operation, a
+  do, down to every half minute; the store ingesting an operation, a
   topic opening and a private topic's members changing ask at once. A blob
   is asked of the relay in one request, which starts with its size and
   stops there if it is over the cap.

@@ -27,11 +27,11 @@ use tool_store::{StoreError, ToolStore, Topic};
 
 use crate::{
     Blobs, Envelope, NodeEvent, ToolNodeError, TopicId,
-    envelope::{draft, take_in_envelope},
+    envelope::{draft, ingest_envelope},
     ephemeral::listen,
+    ingest::{ingest_arriving_operations, publish_and_ingest},
     open_topic::{EphemeralSubscription, OpenTopics, Task, spawn},
     p2panda_ids::{author, verifying_key},
-    take_in::{publish_and_take_in, take_in_what_arrives},
 };
 
 /// A private topic as this device is subscribed to it: p2panda's space once this
@@ -218,11 +218,11 @@ impl ToolSpaces {
                 shown.show_members(members.clone());
             }
         });
-        open.attach(take_in_what_arrives(
+        open.attach(ingest_arriving_operations(
             self.store.clone(),
             topic.id(),
             operations,
-            take_in_envelope,
+            ingest_envelope,
         ));
         open.attach(self.tell_when_members_change(&space));
         let from_who_may_write =
@@ -288,7 +288,7 @@ impl SpaceTopic {
     }
 
     /// Publishes an operation as this device's author, once the tool's rules
-    /// accept it. Resolves with its hash after it has been taken in here, so
+    /// accept it. Resolves with its hash after it has been ingested here, so
     /// whoever reads right after sees it. Refused until the author's version
     /// with the rules of the bundle this device runs has arrived. Every blob
     /// it names must be on this device, stored for this topic: encrypted to
@@ -310,7 +310,7 @@ impl SpaceTopic {
         }
         let envelope = draft(&spaces.store, &spaces.me, &id, op_type, payload, blobs)?;
         let publishing = self.open.publish(envelope.clone());
-        publish_and_take_in(&spaces.store, &id, &envelope, take_in_envelope, publishing).await
+        publish_and_ingest(&spaces.store, &id, &envelope, ingest_envelope, publishing).await
     }
 
     /// Whether what this device publishes here would be accepted.

@@ -86,7 +86,7 @@ impl ToolStore {
         Ok(self.database.lock().copy_in_memory()?)
     }
 
-    /// Takes in an operation of one of the tool's own topics, whoever
+    /// Ingests an operation of one of the tool's own topics, whoever
     /// published it and in whatever order it arrives, and validates it and
     /// whatever was waiting for it. An operation this device already has
     /// changes nothing.
@@ -95,11 +95,11 @@ impl ToolStore {
             operations::receive(&self.tool, connection, topic, received)
         })?;
         self.tell(logs::grown(became_valid).map(StoreEvent::LogGrew));
-        self.tell([StoreEvent::OperationTakenIn]);
+        self.tell([StoreEvent::OperationIngested]);
         Ok(())
     }
 
-    /// Takes in an operation of the versions topic, whoever published it
+    /// Ingests an operation of the versions topic, whoever published it
     /// and in whatever order it arrives, and validates it and whatever was
     /// waiting for it, in the tool's own topics too. An operation this device
     /// already has changes nothing.
@@ -121,7 +121,7 @@ impl ToolStore {
         })?;
         self.tell(version_events);
         self.tell(logs::grown(operations).map(StoreEvent::LogGrew));
-        self.tell([StoreEvent::OperationTakenIn]);
+        self.tell([StoreEvent::OperationIngested]);
         Ok(())
     }
 

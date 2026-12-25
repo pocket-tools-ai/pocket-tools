@@ -536,7 +536,7 @@ impl TopicValidator for VersionsTopicValidator<'_> {
     }
 }
 
-/// Takes in an operation of the versions topic, whoever published it and in
+/// Ingests an operation of the versions topic, whoever published it and in
 /// whatever order it arrives, and validates everything that was waiting for
 /// it. Gives those that became valid, in the order they did. An operation
 /// this device already has changes nothing.
