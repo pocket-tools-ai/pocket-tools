@@ -7,10 +7,9 @@ use tauri_plugin_sentry_reporting::Config;
 
 use crate::filesystem::FileSystem;
 
-/// From now on a panic is kept for the next start to offer, and the
-/// interface can send what the person agrees to. Nothing in a build with no
-/// Sentry project to send it to.
-pub fn offer_to_send(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+/// Does nothing in a build with no `SENTRY_DSN`. Once registered, the plugin
+/// keeps any panic for the next start.
+pub fn register_sentry_reporting_plugin(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let Some(dsn) = crate::sentry_dsn() else {
         return Ok(());
     };

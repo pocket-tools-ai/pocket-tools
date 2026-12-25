@@ -228,7 +228,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .setup(move |app| {
             log_where_the_app_does(app.handle())?;
-            error_reports::offer_to_send(app.handle())?;
+            error_reports::register_sentry_reporting_plugin(app.handle())?;
             bindings.mount_events(app);
             // On Linux and Windows the link scheme is registered at run time.
             #[cfg(any(target_os = "linux", windows))]
