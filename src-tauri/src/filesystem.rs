@@ -53,4 +53,10 @@ impl FileSystem {
     pub fn notified_operations_path(&self) -> PathBuf {
         self.app_data_dir.join("notified-operations.db")
     }
+
+    /// The error reports that wait: for the person to say whether to send
+    /// them, or for a connection.
+    pub fn error_reports_dir(&self) -> PathBuf {
+        self.app_data_dir.join("error-reports")
+    }
 }

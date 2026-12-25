@@ -176,6 +176,8 @@ export const commands = {
 	 *  build that signs nobody in.
 	 */
 	googleClient: (options?: InvokeOptions) => __TAURI_INVOKE<GoogleClient | null>("google_client", undefined, options),
+	/**  Not in a build with no Sentry project to send them to. */
+	canSendErrorReports: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("can_send_error_reports", undefined, options),
 	/**
 	 *  Starts the tool's network, which runs until the tool is closed, and moves
 	 *  the tool to its author's newest version. Answers the bundle it runs then,
@@ -325,8 +327,13 @@ route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: stri
 export type CommandError = 
 /**  What was asked can't be done, as it is now. */
 { kind: "refused"; message: string } | 
-/**  Something on this device or on the way to another did not work. */
+/**  Something did not work, and should have. */
 { kind: "failed"; message: string } | 
+/**
+ *  The relay could not be reached or did not have what was asked of it,
+ *  as when there is no connection.
+ */
+{ kind: "notReached"; message: string } | 
 /**
  *  The message is the name of another tool that would change with the
  *  draft, and that itself changed since: the person can ask for it again.

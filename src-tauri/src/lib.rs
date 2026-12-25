@@ -4,6 +4,7 @@ mod changed;
 mod cloning;
 mod commands;
 mod editors;
+mod error_reports;
 mod filesystem;
 mod links;
 mod logging;
@@ -93,6 +94,23 @@ pub fn google_client() -> Option<GoogleClient> {
 pub struct GoogleClient {
     pub id: String,
     pub secret: Option<String>,
+}
+
+/// The Sentry project the reports the person sends go to. Set when the app is
+/// built, or run; without it the app offers to send none.
+pub fn sentry_dsn() -> Option<tauri_plugin_sentry_reporting::Dsn> {
+    let dsn = run_or_build_env!("SENTRY_DSN").filter(|dsn| !dsn.is_empty())?;
+    dsn.parse()
+        .inspect_err(|error| log::error!("SENTRY_DSN is no DSN: {error}"))
+        .ok()
+}
+
+/// Which of its environments Sentry keeps this build's reports under: the
+/// `ENV` that chose the settings it was built with.
+pub fn environment() -> &'static str {
+    option_env!("ENV")
+        .filter(|environment| !environment.is_empty())
+        .unwrap_or("development")
 }
 
 fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
@@ -210,6 +228,10 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .setup(move |app| {
             log_where_the_app_does(app.handle())?;
+            // The app is worth starting without it.
+            if let Err(error) = error_reports::register_sentry_reporting_plugin(app.handle()) {
+                log::error!("No error reports can be sent: {error}");
+            }
             bindings.mount_events(app);
             // On Linux and Windows the link scheme is registered at run time.
             #[cfg(any(target_os = "linux", windows))]
@@ -260,6 +282,10 @@ pub fn run() {
         });
 }
 
+/// What the log file may weigh before another begins. The one before it is
+/// kept, so an error report never comes with an empty log.
+const MAX_LOG_FILE_BYTES: u128 = 2 * 1024 * 1024;
+
 /// To the terminal and to a file in the app's log folder, which `DATA_DIR`
 /// keeps apart per instance: from now on, instead of wherever a push handled
 /// before the app started logged to (`logging.rs`).
@@ -270,6 +296,10 @@ fn log_where_the_app_does(app: &tauri::AppHandle) -> Result<(), Box<dyn std::err
         .filter(|metadata| {
             !metadata.target().starts_with("iroh") || metadata.level() <= log::Level::Warn
         })
+        .max_file_size(MAX_LOG_FILE_BYTES)
+        .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepSome(1))
+        // What a report the person sends carries.
+        .target(tauri_plugin_sentry_reporting::log_target(app))
         .split(app)?;
     logging::log_to(level, log);
     app.plugin(plugin)?;

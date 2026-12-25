@@ -5,6 +5,7 @@ pub mod bridged_calls;
 pub mod data;
 pub mod editor;
 mod error;
+pub mod error_reports;
 pub mod gateway;
 pub mod notifications;
 pub mod personal;
