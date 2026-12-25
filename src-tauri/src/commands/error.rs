@@ -3,6 +3,7 @@ use std::fmt::Display;
 use serde::Serialize;
 
 use crate::{editors::EditorsError, links::NotALink, opened_files::OpenedFileError};
+use tool_node::ToolNodeError;
 use tools_runtime::{SharingError, ToolsRuntimeError};
 
 /// What a command fails with: what kind of failure, for the interface to
@@ -12,8 +13,11 @@ use tools_runtime::{SharingError, ToolsRuntimeError};
 pub enum CommandError {
     /// What was asked can't be done, as it is now.
     Refused(String),
-    /// Something on this device or on the way to another did not work.
+    /// Something did not work, and should have.
     Failed(String),
+    /// The relay could not be reached or did not have what was asked of it,
+    /// as when there is no connection.
+    NotReached(String),
     /// The message is the name of another tool that would change with the
     /// draft, and that itself changed since: the person can ask for it again.
     ToolChangedSince(String),
@@ -36,11 +40,30 @@ impl From<ToolsRuntimeError> for CommandError {
             ToolsRuntimeError::NoBundle
             | ToolsRuntimeError::Io(_)
             | ToolsRuntimeError::PersonalSpace(_)
-            | ToolsRuntimeError::Sharing(_)
-            | ToolsRuntimeError::ToolNode(_)
             | ToolsRuntimeError::Store(_) => CommandError::Failed,
+            ToolsRuntimeError::Sharing(_) => CommandError::NotReached,
+            ToolsRuntimeError::ToolNode(error) => kind_of(error),
         };
         told(kind, error)
+    }
+}
+
+fn kind_of(error: &ToolNodeError) -> fn(String) -> CommandError {
+    match error {
+        ToolNodeError::Relay(_) | ToolNodeError::NoRelay => CommandError::NotReached,
+        _ => CommandError::Failed,
+    }
+}
+
+impl From<ToolNodeError> for CommandError {
+    fn from(error: ToolNodeError) -> Self {
+        told(kind_of(&error), error)
+    }
+}
+
+impl From<SharingError> for CommandError {
+    fn from(error: SharingError) -> Self {
+        told(CommandError::NotReached, error)
     }
 }
 
@@ -68,7 +91,10 @@ impl From<OpenedFileError> for CommandError {
 
 impl From<NotALink> for CommandError {
     fn from(error: NotALink) -> Self {
-        told(CommandError::Refused, error)
+        // The link stays out of the log, which goes with an error report:
+        // whoever has it can get the tool.
+        log::error!("What was opened is not a link to a tool");
+        CommandError::Refused(error.to_string())
     }
 }
 
@@ -88,10 +114,4 @@ macro_rules! failed {
     )*};
 }
 
-failed!(
-    String,
-    std::io::Error,
-    tauri::Error,
-    SharingError,
-    tool_node::ToolNodeError,
-);
+failed!(String, std::io::Error, tauri::Error,);
