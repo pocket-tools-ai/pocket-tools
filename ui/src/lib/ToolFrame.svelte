@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { isCommandError, messageOf } from './errors';
+	import { messageOf } from './errors';
 	import { type PageError, checkedPageError } from './page-errors';
 	import { chosenTheme } from './theme';
 	import type { ToolApi } from './tool-api';
@@ -56,20 +56,13 @@
 		frame?.contentWindow?.postMessage(message, '*');
 	}
 
-	// Only what the app refused may be the tool's doing, such as an operation
-	// its rules don't allow. Anything else failed on the device or on the
-	// way, or the person said no, and changing the tool would fix none of it.
-	const couldBeTheToolsFault = (error: unknown) =>
-		isCommandError(error) && error.kind === 'refused';
-
 	async function answerCall({ id, method, args }: ToolCall) {
 		try {
 			await ready;
 			const value = await api.call(method, args);
 			answer({ kind: 'result', id, value });
 		} catch (error) {
-			const notTheToolsFault = !couldBeTheToolsFault(error);
-			answer({ kind: 'result', id, error: messageOf(error), notTheToolsFault });
+			answer({ kind: 'result', id, error: messageOf(error) });
 		}
 	}
 

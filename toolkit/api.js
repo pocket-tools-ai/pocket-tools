@@ -25,19 +25,18 @@ window.addEventListener('message', event => {
 	}
 });
 
-function settleCall({ id, error, value, notTheToolsFault }) {
+function settleCall({ id, error, value }) {
 	const call = pendingCalls.get(id);
 	pendingCalls.delete(id);
 	if (!call) return;
 	if (error === undefined) call.resolve(value);
-	else call.reject(callFailure(call, error, notTheToolsFault === true));
+	else call.reject(callFailure(call, error));
 }
 
 // Its message is the app's, as it always was: tools may compare it. Its
 // stack says which call failed, and where in the tool it was made, not where
-// its answer arrived, which is the same for every call. `notTheToolsFault` when
-// changing the tool would not have helped.
-function callFailure({ method, calledFrom }, error, notTheToolsFault) {
+// its answer arrived, which is the same for every call.
+function callFailure({ method, calledFrom }, error) {
 	const toolStackLines = String(calledFrom.stack ?? '')
 		.split('\n')
 		.filter(
@@ -48,7 +47,6 @@ function callFailure({ method, calledFrom }, error, notTheToolsFault) {
 	failure.stack = [`Error: ${method} failed: ${error}`, ...toolStackLines].join(
 		'\n',
 	);
-	if (notTheToolsFault) failure.notTheToolsFault = true;
 	return failure;
 }
 

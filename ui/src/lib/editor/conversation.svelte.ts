@@ -501,13 +501,11 @@ export class Conversation {
 	}
 
 	/** Asked again once what the gateway refused it for, such as signing
-	 * in, is there. Says whether it was asked: not if that never came, and
-	 * then nothing of it shows. One that failed says so in the conversation. */
-	async askFirstRequest(request: string): Promise<boolean> {
+	 * in, is there. */
+	async askFirstRequest(request: string) {
 		this.running = 'change';
 		try {
-			const outcome = await this.askUntilAllowed({ kind: 'change', request });
-			return outcome !== 'refused';
+			await this.askUntilAllowed({ kind: 'change', request });
 		} finally {
 			this.running = undefined;
 		}

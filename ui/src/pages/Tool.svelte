@@ -10,7 +10,7 @@
 		dismissQuestions,
 		personOnScreen,
 	} from '../lib/bridged-call-dialogs';
-	import { type PageError, addedUnlessFull } from '../lib/page-errors';
+	import { type PageError, addedIfNew } from '../lib/page-errors';
 	import { queryClient } from '../lib/queries/client';
 	import { toolQueries } from '../lib/queries/tools';
 	import { ToolApi } from '../lib/tool-api';
@@ -135,7 +135,7 @@
 					rememberRoute(toolId, route);
 				}}
 				onPageError={error =>
-					(errorsSinceLoaded = addedUnlessFull(errorsSinceLoaded, error))}
+					(errorsSinceLoaded = addedIfNew(errorsSinceLoaded, error))}
 			/>
 		</div>
 		<FixItBar

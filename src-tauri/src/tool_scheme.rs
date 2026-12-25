@@ -30,7 +30,8 @@ async fn find(
     request: &FolderRequest<'_>,
 ) -> Option<ShownBlob> {
     match (request, folder) {
-        (FolderRequest::ToolApi, _) | (FolderRequest::Blob(_), Folder::Icon(_)) => None,
+        (FolderRequest::ToolApi | FolderRequest::ErrorReporter, _)
+        | (FolderRequest::Blob(_), Folder::Icon(_)) => None,
         (FolderRequest::File(_), Folder::Icon(tool_id)) => {
             tools.tool_icon(*tool_id).await.map(file)
         }

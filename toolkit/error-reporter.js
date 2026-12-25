@@ -5,8 +5,9 @@
 //
 // Only what the tool's code got wrong: an error it did not catch, a promise
 // it left rejected, or one of its scripts or stylesheets that is not there.
-// What the app or the network failed at, and the browser's own harmless
-// complaints, are the tool's to show if it wants, and nothing to fix.
+// A call to the app that failed is the tool's to handle, so one it left
+// rejected is its own mistake too. The browser's harmless complaints are
+// nothing to fix.
 (() => {
 	// Said of layouts that settle in a second pass; nothing is wrong.
 	const HARMLESS_MESSAGES = [/^ResizeObserver loop/];
@@ -76,9 +77,6 @@
 	);
 
 	window.addEventListener('unhandledrejection', event => {
-		// The tool API marks a call that failed on the device or on the way,
-		// or that the person said no to.
-		if (event.reason?.notTheToolsFault) return;
 		report('unhandledRejection', describe(event.reason), event.reason?.stack);
 	});
 })();

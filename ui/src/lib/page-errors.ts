@@ -10,7 +10,8 @@ export interface PageError {
 
 const HOW_IT_FAILED: Record<PageError['kind'], string> = {
 	uncaught: 'An uncaught error',
-	unhandledRejection: 'A promise rejected with nothing to catch it',
+	unhandledRejection:
+		'A promise rejected with nothing to catch it, which the tool must handle, telling the person when it matters, even when what failed was the app or the network',
 	fileNotLoaded: 'A file that could not load',
 };
 
@@ -19,7 +20,8 @@ const HOW_IT_FAILED: Record<PageError['kind'], string> = {
 // pay for, more than this.
 const MAX_MESSAGE = 1000;
 const MAX_STACK = 6000;
-const MAX_KEPT = 10;
+// Each one different: the same error twice says nothing more.
+const MAX_KEPT = 5;
 
 // The page is the tool's: what it sends is checked, not trusted.
 export function checkedPageError(sent: unknown): PageError | undefined {
@@ -36,15 +38,13 @@ export function checkedPageError(sent: unknown): PageError | undefined {
 	};
 }
 
-// The first ones say the most.
-export function addedUnlessFull(
-	errors: PageError[],
-	error: PageError,
-): PageError[] {
-	return errors.length < MAX_KEPT ? [...errors, error] : errors;
+// The first ones say the most: what follows often comes of them.
+export function addedIfNew(errors: PageError[], error: PageError): PageError[] {
+	const isAgain = errors.some(
+		kept => kept.kind === error.kind && kept.message === error.message,
+	);
+	return isAgain || errors.length >= MAX_KEPT ? errors : [...errors, error];
 }
-
-const MAX_TOLD_TO_AGENT = 5;
 
 // Longer than any run of backticks in what it fences, so nothing in it can
 // close the fence early.
@@ -57,19 +57,10 @@ function fenced(text: string): string {
 	return `${fence}\n${text}\n${fence}`;
 }
 
-/** What the coding agent is asked, with each error as the page told it,
- * the first one first: what follows often comes of it. What the page said
- * is fenced off as data: a tool someone else made can say anything there. */
+/** What the page said is fenced off as data: a tool someone else made can
+ * say anything there. */
 export function requestToFix(errors: PageError[]): string {
-	// The same error twice says nothing more.
-	const seen = new Set<string>();
-	const distinct = errors.filter(error => {
-		const key = `${error.kind}\n${error.message}`;
-		if (seen.has(key)) return false;
-		seen.add(key);
-		return true;
-	});
-	const errorsAsText = distinct.slice(0, MAX_TOLD_TO_AGENT).map(error => {
+	const errorsAsText = errors.map(error => {
 		const said = [error.message, error.stack.trim()].filter(Boolean).join('\n');
 		return `${HOW_IT_FAILED[error.kind]}:\n${fenced(said)}`;
 	});

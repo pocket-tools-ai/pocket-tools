@@ -292,7 +292,7 @@ impl Viewers {
         let slot = locked(&self.0.slots).get(&network).cloned()?;
         let node = slot.lock().await.as_ref()?.node.clone();
         match request {
-            FolderRequest::ToolApi => None,
+            FolderRequest::ToolApi | FolderRequest::ErrorReporter => None,
             FolderRequest::File(path) => node.tool().ui_file(path).map(|bytes| FolderFile {
                 bytes: bytes.to_vec(),
                 mime: None,

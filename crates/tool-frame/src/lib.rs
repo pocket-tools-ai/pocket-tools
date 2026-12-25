@@ -14,12 +14,14 @@ pub const TOOL_API: &str = include_str!("../../../toolkit/api.js");
 /// A tool shows a blob through its own folder, since it can load nothing else.
 pub const TOOL_BLOBS_PREFIX: &str = "__blobs/";
 pub const TOOL_PAGE_PATH: &str = "index.html";
+pub const ERROR_REPORTER_PATH: &str = "__error-reporter.js";
 const ERROR_REPORTER: &str = include_str!("../../../toolkit/error-reporter.js");
 
 /// What a tool's page asks for, by its path inside the tool's folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FolderRequest<'a> {
     ToolApi,
+    ErrorReporter,
     Blob(BlobHash),
     File(&'a str),
 }
@@ -30,6 +32,9 @@ impl<'a> FolderRequest<'a> {
     pub fn parse(file_path: &'a str) -> Option<Self> {
         if file_path == TOOL_API_PATH {
             return Some(FolderRequest::ToolApi);
+        }
+        if file_path == ERROR_REPORTER_PATH {
+            return Some(FolderRequest::ErrorReporter);
         }
         if let Some(hash) = file_path.strip_prefix(TOOL_BLOBS_PREFIX) {
             return Some(FolderRequest::Blob(hash.parse().ok()?));
@@ -62,14 +67,9 @@ pub fn content_type(request: &FolderRequest, found: &FolderFile) -> String {
         return said.clone();
     }
     if let FolderRequest::File(path) = request {
-        let guessed = mime_guess::from_path(path).first_or_octet_stream();
-        // A tool's files are text the editor wrote, always as UTF-8. Said
-        // here, a page needs no `<meta charset>` in its first 1024 bytes,
-        // which the error reporter put first may push it out of.
-        if guessed == mime_guess::mime::TEXT_HTML {
-            return "text/html; charset=utf-8".to_string();
-        }
-        return guessed.to_string();
+        return mime_guess::from_path(path)
+            .first_or_octet_stream()
+            .to_string();
     }
     let bytes = &found.bytes;
     if let Some(kind) = infer::get(bytes) {
@@ -104,6 +104,10 @@ pub fn serve(
             bytes: TOOL_API.as_bytes().to_vec(),
             mime: Some("text/javascript".to_string()),
         },
+        (FolderRequest::ErrorReporter, _) => FolderFile {
+            bytes: ERROR_REPORTER.as_bytes().to_vec(),
+            mime: Some("text/javascript".to_string()),
+        },
         (_, Some(found)) => found,
         (_, None) => return status(StatusCode::NOT_FOUND),
     };
@@ -131,17 +135,22 @@ pub fn serve(
         .expect("static headers and a body make a response")
 }
 
+// Loaded, not written into the page: its few bytes leave the page's own
+// `<meta charset>` within the first 1024, where a browser looks for it.
 pub fn with_error_reporter(page: &[u8]) -> Vec<u8> {
-    with_script_first(page, ERROR_REPORTER)
+    with_first(
+        page,
+        &format!("<script src=\"./{ERROR_REPORTER_PATH}\"></script>"),
+    )
 }
 
-/// Puts `script` in a page before anything of the tool's: right after its
+/// Puts `tag` in a page before anything of the tool's: right after its
 /// doctype, which keeps the page out of quirks mode (a browser puts a script
 /// there in the page's head), or else after any byte order mark. A comment
 /// may come before the doctype. It is looked for only before the page's
 /// first script, style or body, where `<!doctype` can't be text inside one
 /// of them. The page's bytes are kept as they are, whatever its encoding.
-pub fn with_script_first(page: &[u8], script: &str) -> Vec<u8> {
+pub fn with_first(page: &[u8], tag: &str) -> Vec<u8> {
     const BOM: &[u8] = b"\xEF\xBB\xBF";
     let lowercase = page.to_ascii_lowercase();
     let find = |from: usize, needle: &[u8]| {
@@ -160,7 +169,6 @@ pub fn with_script_first(page: &[u8], script: &str) -> Vec<u8> {
         .and_then(|at| find(at, b">"))
         .map(|closing| closing + 1);
     let at = end_of_doctype.unwrap_or(if page.starts_with(BOM) { BOM.len() } else { 0 });
-    let tag = format!("<script>{script}</script>");
     [&page[..at], tag.as_bytes(), &page[at..]].concat()
 }
 
@@ -183,12 +191,7 @@ mod tests {
     fn a_file_is_served_with_the_type_its_path_says() {
         let page = served("index.html", Some(b"<h1>Hola</h1>"), None);
         assert_eq!(page.status(), StatusCode::OK);
-        assert_eq!(
-            page.headers()[header::CONTENT_TYPE],
-            "text/html; charset=utf-8"
-        );
-        let style = served("style.css", Some(b"p {}"), None);
-        assert_eq!(style.headers()[header::CONTENT_TYPE], "text/css");
+        assert_eq!(page.headers()[header::CONTENT_TYPE], "text/html");
         assert_eq!(
             served("nope.js", None, None).status(),
             StatusCode::NOT_FOUND
@@ -198,60 +201,60 @@ mod tests {
     #[test]
     fn the_tools_page_reports_what_goes_wrong_in_it() {
         let page = served(TOOL_PAGE_PATH, Some(b"<h1>Hola</h1>"), None);
-        let reporter = format!("<script>{ERROR_REPORTER}</script>");
-        assert!(page.body().starts_with(reporter.as_bytes()));
+        let loading = format!("<script src=\"./{ERROR_REPORTER_PATH}\"></script>");
+        assert!(page.body().starts_with(loading.as_bytes()));
+        let reporter = served(ERROR_REPORTER_PATH, None, None);
+        assert_eq!(reporter.body().as_slice(), ERROR_REPORTER.as_bytes());
+        assert_eq!(reporter.headers()[header::CONTENT_TYPE], "text/javascript");
         // Its other files come as they are, also those it fetches as data.
         let script = served("app.js", Some(b"go()"), None);
         assert_eq!(script.body().as_slice(), b"go()");
         let fragment = served("help.html", Some(b"<p>Ajuda</p>"), None);
         assert_eq!(fragment.body().as_slice(), b"<p>Ajuda</p>");
-        assert!(!ERROR_REPORTER.to_ascii_lowercase().contains("</script"));
     }
 
     #[test]
-    fn a_script_put_first_never_goes_inside_the_tools_scripts_or_comments() {
-        let first =
-            |page: &str| String::from_utf8(with_script_first(page.as_bytes(), "x")).unwrap();
+    fn a_tag_put_first_never_goes_inside_the_tools_scripts_or_comments() {
+        let first = |page: &str| String::from_utf8(with_first(page.as_bytes(), "<x>")).unwrap();
         let in_a_string =
             r#"<!doctype html><body><script>f.srcdoc = "<html><head></head>";</script>"#;
         assert_eq!(
             first(in_a_string),
-            format!("<!doctype html><script>x</script>{}", &in_a_string[15..])
+            format!("<!doctype html><x>{}", &in_a_string[15..])
         );
         let in_a_comment = "<!doctype html><!-- <head> --><html><head></head></html>";
         assert_eq!(
             first(in_a_comment),
-            "<!doctype html><script>x</script><!-- <head> --><html><head></head></html>"
+            "<!doctype html><x><!-- <head> --><html><head></head></html>"
         );
         // Nor before a doctype that a comment comes before.
         assert_eq!(
             first("<!-- made by Marta --><!DOCTYPE html><html></html>"),
-            "<!-- made by Marta --><!DOCTYPE html><script>x</script><html></html>"
+            "<!-- made by Marta --><!DOCTYPE html><x><html></html>"
         );
     }
 
     #[test]
-    fn a_script_put_first_keeps_the_pages_bytes_and_byte_order_mark() {
+    fn a_tag_put_first_keeps_the_pages_bytes_and_byte_order_mark() {
         // "què" in windows-1252, which is no UTF-8.
         let page = b"<!doctype html><meta charset=windows-1252><p>qu\xE8</p>";
-        let scripted = with_script_first(page, "x");
+        let scripted = with_first(page, "<x>");
         assert_eq!(
             scripted,
-            b"<!doctype html><script>x</script><meta charset=windows-1252><p>qu\xE8</p>"
+            b"<!doctype html><x><meta charset=windows-1252><p>qu\xE8</p>"
         );
-        let with_bom = with_script_first(b"\xEF\xBB\xBF<h1>Hola</h1>", "x");
-        assert_eq!(with_bom, b"\xEF\xBB\xBF<script>x</script><h1>Hola</h1>");
+        let with_bom = with_first(b"\xEF\xBB\xBF<h1>Hola</h1>", "<x>");
+        assert_eq!(with_bom, b"\xEF\xBB\xBF<x><h1>Hola</h1>");
     }
 
     #[test]
-    fn a_script_put_first_goes_right_after_the_doctype() {
-        let first =
-            |page: &str| String::from_utf8(with_script_first(page.as_bytes(), "x")).unwrap();
+    fn a_tag_put_first_goes_right_after_the_doctype() {
+        let first = |page: &str| String::from_utf8(with_first(page.as_bytes(), "<x>")).unwrap();
         assert_eq!(
             first("<!DOCTYPE html>\n<HTML lang=\"ca\"><Head></head></HTML>"),
-            "<!DOCTYPE html><script>x</script>\n<HTML lang=\"ca\"><Head></head></HTML>"
+            "<!DOCTYPE html><x>\n<HTML lang=\"ca\"><Head></head></HTML>"
         );
-        assert_eq!(first("<h1>Hola</h1>"), "<script>x</script><h1>Hola</h1>");
+        assert_eq!(first("<h1>Hola</h1>"), "<x><h1>Hola</h1>");
     }
 
     #[test]
