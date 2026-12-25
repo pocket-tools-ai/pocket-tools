@@ -114,8 +114,7 @@
             pkgs.skopeo
           ];
 
-          # Links with mold: the tests are some forty binaries.
-          devShells.ci = devShell [ rustForCi pkgs.mold ];
+          devShells.ci = devShell [ rustForCi ];
 
           devShells.androidDev = pkgs.mkShell (compilerCache // {
             packages = [

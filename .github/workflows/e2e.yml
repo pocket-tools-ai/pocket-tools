@@ -46,6 +46,16 @@ jobs:
       - name: Run the specs
         run: just e2e
 
+      - name: Say what the apps of a failed run warned of
+        if: failure()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for log in /tmp/{,nix-shell.*/}eines-e2e-*/*/app.log; do
+            echo "::group::$log"
+            grep -E 'WARN|ERROR' "$log" | tail -n 40 || true
+            echo "::endgroup::"
+          done
       # Each spec keeps its devices' logs and a screenshot at the failure in
       # a temporary folder of its own.
       - name: Keep the logs of a failed run

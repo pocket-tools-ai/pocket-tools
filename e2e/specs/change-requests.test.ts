@@ -57,6 +57,14 @@ describe('a change someone asks the author for, from editing to everyone having 
 		return again;
 	};
 
+	/** As a person comes back to the app, which then looks again for change
+	 * requests and their answers: it looks only for a moment each time, and
+	 * what someone else did may take longer to arrive. */
+	const comeBack = (app: App) =>
+		app.browser.execute(() => {
+			document.dispatchEvent(new Event('visibilitychange'));
+		});
+
 	// The name alone: a change request's badge is on the same tile.
 	const tileName = async (app: App) =>
 		(await app.$('tool-tile').$('.name').getText()).trim();
@@ -155,9 +163,13 @@ describe('a change someone asks the author for, from editing to everyone having 
 	async function martaOpensChangeRequests() {
 		marta = await relaunch('marta');
 		await marta.browser.waitUntil(
-			async () =>
-				(await marta.$('tool-tile-badge').isExisting()) &&
-				(await marta.$('tool-tile-badge').getText()).trim() === '1',
+			async () => {
+				await comeBack(marta);
+				return (
+					(await marta.$('tool-tile-badge').isExisting()) &&
+					(await marta.$('tool-tile-badge').getText()).trim() === '1'
+				);
+			},
 			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the request never arrived' },
 		);
 		await toolAction(marta, 'manage');
@@ -166,6 +178,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 
 	/** What the tool's manage page says of the suggestion Joan made. */
 	async function joansRequestState() {
+		await comeBack(joan);
 		await toolAction(joan, 'manage');
 		await joan.page('tool-manage-page');
 		const state = await joan
