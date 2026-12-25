@@ -101,7 +101,7 @@ mod tests {
 
     fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> WrittenOp {
         WrittenOp {
-            author: Author::stand_in("marta"),
+            author: Author::fictional("marta"),
             op_type: op_type.to_string(),
             payload,
             blobs: Vec::new(),
@@ -121,7 +121,7 @@ mod tests {
                 return Err(MissingOp(*hash).into());
             }
             Ok(WrittenOp {
-                author: Author::stand_in("joan"),
+                author: Author::fictional("joan"),
                 op_type: "add-word".to_string(),
                 payload: json!({ "word": "poma" }),
                 blobs: Vec::new(),

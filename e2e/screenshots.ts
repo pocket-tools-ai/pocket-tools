@@ -6,7 +6,7 @@ import path from 'node:path';
 
 import { App } from './setup/app.ts';
 import { Desktop } from './setup/desktop.ts';
-import { endTalk, standInVoice, typedBox } from './setup/editor.ts';
+import { endTalk, simulateVoice, typedBox } from './setup/editor.ts';
 import { startGateway } from './setup/gateway.ts';
 import {
 	agreeToInstall,
@@ -71,7 +71,7 @@ async function screensIn(theme: 'md' | 'ios') {
 	};
 	try {
 		await shot('3-launcher-empty');
-		await standInVoice(app, { said: 'Quina eina fem avui?' });
+		await simulateVoice(app, { said: 'Quina eina fem avui?' });
 		await app.$('launcher-make').click();
 		await app.page('tool-editor-page');
 		await untilAnswers(app, 1);
@@ -102,7 +102,7 @@ async function screensIn(theme: 'md' | 'ios') {
 		app = await App.launch(device, relay, desktop);
 		await app.page('launcher-page');
 		await shotInBothModes('7-launcher');
-		await standInVoice(app, { said: 'Hola! Què hi vols canviar?' });
+		await simulateVoice(app, { said: 'Hola! Què hi vols canviar?' });
 		await toolAction(app, 'edit');
 		await app.page('tool-editor-page');
 		await untilAnswers(app, 1);
@@ -112,7 +112,7 @@ async function screensIn(theme: 'md' | 'ios') {
 		await untilAnswers(app, 2);
 		await shotInBothModes('10-tool-editor');
 
-		await standInVoice(app, {
+		await simulateVoice(app, {
 			heard: 'I posa-hi un botó per buidar la llista',
 			said: "D'acord. Hi poso un botó a sota de tot.",
 		});
@@ -121,7 +121,7 @@ async function screensIn(theme: 'md' | 'ios') {
 		await shotInBothModes('11-tool-editor-talking');
 
 		await endTalk(app);
-		await standInVoice(app, {
+		await simulateVoice(app, {
 			heard: 'Fes el fons verd',
 			requested: 'Fes el fons verd',
 		});

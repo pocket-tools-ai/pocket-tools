@@ -1,5 +1,5 @@
 //! Writing where there is no network to sign an operation and carry it, as
-//! in a tool editor's stand-in: a store nobody else reaches. What is
+//! in a tool editor's simulated backend: a store nobody else reaches. What is
 //! written is validated as anything this device writes, then taken in as
 //! if it had arrived, under a hash made up here.
 

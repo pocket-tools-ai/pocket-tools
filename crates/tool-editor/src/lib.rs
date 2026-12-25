@@ -16,7 +16,7 @@ mod merge;
 mod naming;
 mod only_adds;
 mod render;
-mod stand_in;
+mod simulated_backend;
 mod templates;
 mod text;
 
@@ -27,5 +27,5 @@ pub use merge::{Conflict, Merged, merge};
 pub use naming::renamed;
 pub use only_adds::NotAnAddition;
 pub use render::{PageFinding, PageShown, RenderReport};
-pub use stand_in::{Answered, StandIn, StandInError};
+pub use simulated_backend::{AnswerWithEvents, SimulatedBackend, SimulatedBackendError};
 pub use templates::{Template, blank};

@@ -105,8 +105,8 @@ without `genesis.json` and `history/`, which are the app's to write.
 
 ### What the draft runs on
 
-Not the tool's network: a **stand-in backend** in memory
-(`tool_editor::StandIn`), which answers every call of the tool API. It is
+Not the tool's network: a **simulated backend** in memory
+(`tool_editor::SimulatedBackend`), which answers every call of the tool API. It is
 the tool's own store (`tool_store::ToolStore`) on a database in memory, so
 what the draft writes is validated by the code that validates what the
 tool's node writes and receives. Only what a store does not hold is made up
@@ -118,8 +118,8 @@ can make, by name, and what each takes, in order. A call is read from its
 name and arguments there (`ApiCall::parse`), which is also where a malformed
 one is refused. The calls the store answers alone (`StoreCall`: the topics
 and their logs) are answered by `ToolStore`, the same for a tool's node and for
-the stand-in backend. The rest (`HostCall`) take someone to write as and a
-network or its stand-in: `ToolNode::answer` and `StandIn::answer` each
+the simulated backend. The rest (`HostCall`) take someone to write as and a
+network or the simulated backend: `ToolNode::answer` and `SimulatedBackend::answer` each
 answer them. The app has one command for it, `tool_call`, aimed at a tool
 or at an editor. The UI's `ToolApi` passes calls on without knowing their
 names, and the page that shows a tool only chooses which of the two
@@ -134,7 +134,7 @@ nobody else writes, so it is sent after each operation the draft writes.
 members of a private topic go the same way: a call, `getMembers`, an
 event, `members-changed`, and `topicMembers` to follow them.
 
-The stand-in backend drops what was written under rules a change replaced,
+The simulated backend drops what was written under rules a change replaced,
 and a tool is only ever told of new operations: so the editor loads the tool
 again after every change to the draft, which it does.
 
@@ -144,7 +144,7 @@ again after every change to the draft, which it does.
   tool's files, never its data.
 - What the person writes in the editor is validated by **the draft's
   rules**, as the version it would become, and kept next to the copy. So
-  new rules are tried by hand before anybody else has them. In the stand-in
+  new rules are tried by hand before anybody else has them. In the simulated
   the tool's author has published that version, which is what makes its
   rules ones to write under; nowhere else.
 - **Nothing written in the editor is kept.** Save publishes files; the
@@ -152,7 +152,7 @@ again after every change to the draft, which it does.
 - When a change alters the rules, what was written in the editor is gone.
   The copy always stays: it is what really exists, valid by the rules of its
   day. Topics started and members added in the editor stay too.
-- Pictures and files the draft stores (`storeBlob`) stay in the stand-in
+- Pictures and files the draft stores (`storeBlob`) stay in the simulated
   backend, in memory, and are shown from there; those the copied data
   names are shown from the device's blobs.
 - Nobody else is there. Short-lived messages are checked and go nowhere. A
@@ -163,7 +163,7 @@ again after every change to the draft, which it does.
 
 **+** opens the editor on a blank tool (`tool_editor::blank`): a name that
 only holds the place of one, "Eina nova", an icon with its first letter, and
-a plain page that shows the name. Its stand-in backend starts empty.
+a plain page that shows the name. Its simulated backend starts empty.
 
 The voice opens asking "Quina eina fem avui?"; with no voice, the line under
 the tool and the text box ask it. Once the person says what they want, the
@@ -334,7 +334,7 @@ Its tools:
   passed.
 - **The rendered page never has the person's data.** The coding model reads
   what is on the screen and what the errors say, so the page runs on a
-  stand-in backend of its own (`StandIn::on_scenarios`), which starts with
+  simulated backend of its own (`SimulatedBackend::with_scenario_data`), which starts with
   what the draft's `scenarios.json` writes, in the topic everyone shares of
   each type, and nothing else. It is made on the rules of the attempt's
   files and made again when they change: the draft on show still runs on
@@ -419,7 +419,7 @@ A talk is not cut short:
 
 ## Left out on purpose
 
-- **Other people in the stand-in backend.** Whatever a tool does when
+- **Other people in the simulated backend.** Whatever a tool does when
   someone else writes at the same time, or sends a short-lived message, is
   not seen in the editor.
 - **Undo.** A finished change stays in the draft; the only way back is

@@ -3,8 +3,8 @@ import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
-import { endTalk, standInVoice, typedBox } from '../setup/editor.ts';
-import { standInGateway } from '../setup/gateway.ts';
+import { endTalk, simulateVoice, typedBox } from '../setup/editor.ts';
+import { simulateGateway } from '../setup/gateway.ts';
 import {
 	dialog,
 	goBack,
@@ -16,7 +16,7 @@ import {
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
 import { toolFile, ui } from '../setup/tool-files.ts';
 
-/** What the stand-in coding agent tells the author a change request does. */
+/** What the simulated coding agent tells the author a change request does. */
 const DESCRIBED = "Canvia el nom de l'eina i la salutació.";
 
 describe('a change someone asks the author for, from editing to everyone having it', () => {
@@ -26,7 +26,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 	let marta: App;
 	let joan: App;
 
-	standInGateway(asked => {
+	simulateGateway(asked => {
 		// The author's coding agent says what a request does, from its files.
 		if (asked.includes('asks you, its author, to take in a change'))
 			return DESCRIBED;
@@ -78,7 +78,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 	/** Opens the editor by `opening` it, which starts a live talk, and ends
 	 * the talk to type. */
 	async function openEditorAtHome(app: App, opening: () => Promise<void>) {
-		await standInVoice(app, { said: 'Hola! Què hi vols canviar?' });
+		await simulateVoice(app, { said: 'Hola! Què hi vols canviar?' });
 		await opening();
 		await app.page('tool-editor-page');
 		await endTalk(app);
@@ -106,7 +106,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 	/** Says the tool is called `name`, in a talk, as nothing else renames it
 	 * in the editor, and goes back to typing. */
 	async function rename(app: App, name: string) {
-		await standInVoice(app, { named: name });
+		await simulateVoice(app, { named: name });
 		await app.$('editor-talk').click();
 		await app.browser.waitUntil(
 			async () =>

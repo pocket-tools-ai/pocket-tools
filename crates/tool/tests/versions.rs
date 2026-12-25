@@ -42,7 +42,7 @@ fn made_by(author: Author, nonce: GenesisNonce, files: TestTool) -> Tool {
 
 fn add_item(text: &str, rules: RulesHash) -> WrittenOp {
     WrittenOp {
-        author: Author::stand_in("anna"),
+        author: Author::fictional("anna"),
         op_type: "add-item".to_string(),
         payload: json!({ "text": text }),
         blobs: Vec::new(),

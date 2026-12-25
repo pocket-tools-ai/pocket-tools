@@ -42,7 +42,7 @@ fn a_file_no_tool_has_a_place_for_is_a_problem() {
         let Err(ToolError(problems)) = TestTool::new()
             .file(path, "")
             .bundle()
-            .made_by_stand_in("the author")
+            .made_by_fictional_author("the author")
             .compile()
         else {
             panic!("{path} is let through");

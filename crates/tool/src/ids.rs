@@ -131,10 +131,10 @@ hash_type!(FunctionHash);
 hex_type!(Author, 32);
 
 impl Author {
-    // A tool's scenarios and the editor's stand-in say who writes with
+    // A tool's scenarios and the editor's simulated backend say who writes with
     // words like `marta`: each is the same made-up key every time, which
     // nobody holds the secret of.
-    pub fn stand_in(name: &str) -> Self {
+    pub fn fictional(name: &str) -> Self {
         Self(*blake3::hash(name.as_bytes()).as_bytes())
     }
 }
@@ -228,8 +228,8 @@ mod tests {
     }
 
     #[test]
-    fn a_stand_in_author_is_the_same_for_the_same_name() {
-        assert_eq!(Author::stand_in("marta"), Author::stand_in("marta"));
-        assert_ne!(Author::stand_in("marta"), Author::stand_in("joan"));
+    fn a_fictional_author_is_the_same_for_the_same_name() {
+        assert_eq!(Author::fictional("marta"), Author::fictional("marta"));
+        assert_ne!(Author::fictional("marta"), Author::fictional("joan"));
     }
 }

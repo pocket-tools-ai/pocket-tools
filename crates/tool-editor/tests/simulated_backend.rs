@@ -6,17 +6,17 @@ use tool::{
     Author, GenesisNonce, HISTORY_DIR, Tool, ToolBundle, TopicId,
     testing::{TestTool, definition},
 };
-use tool_editor::{Draft, StandIn, blank};
+use tool_editor::{Draft, SimulatedBackend, blank};
 use tool_node::NodeEvent;
 use tool_store::{Database, StoreEvent, ToolStore};
 
 /// The person editing.
 fn me() -> Author {
-    Author::stand_in("me")
+    Author::fictional("me")
 }
 
 fn anna() -> Author {
-    Author::stand_in("anna")
+    Author::fictional("anna")
 }
 
 const THEIR_SPACE: &str = "00000000000000000000000000000000000000000000000000000000000000a2";
@@ -31,8 +31,8 @@ fn node_call(method: &str, args: &[Value]) -> Result<NodeCall, String> {
 
 /// A call the draft on show makes, as its page does: a method's name and its
 /// arguments.
-fn call(stand_in: &mut StandIn, method: &str, args: &[Value]) -> Result<Value, String> {
-    let answered = stand_in.answer(node_call(method, args)?);
+fn call(backend: &mut SimulatedBackend, method: &str, args: &[Value]) -> Result<Value, String> {
+    let answered = backend.answer(node_call(method, args)?);
     answered
         .map(|answered| answered.value)
         .map_err(|refusal| refusal.to_string())
@@ -65,33 +65,33 @@ const SOME_TEXT: &str = "export function validate(op) { return op.payload.text.l
 const LONG_TEXT: &str = "export function validate(op) { return op.payload.text.length > 4; }";
 
 /// A tool this device made and has not published, the draft of its first
-/// version, and the stand-in it runs on.
-fn made_just_now(files: ToolBundle) -> (StandIn, Draft) {
-    let made = Arc::new(files.made_by_stand_in("me").compile().unwrap());
+/// version, and the simulated backend it runs on.
+fn made_just_now(files: ToolBundle) -> (SimulatedBackend, Draft) {
+    let made = Arc::new(files.made_by_fictional_author("me").compile().unwrap());
     let empty = Database::open_in_memory().unwrap();
-    let stand_in = StandIn::new(me(), made.clone(), empty).unwrap();
-    (stand_in, Draft::of_a_new_tool(made))
+    let backend = SimulatedBackend::new(me(), made.clone(), empty).unwrap();
+    (backend, Draft::of_a_new_tool(made))
 }
 
-fn new_tool(validate: &str) -> (StandIn, Draft) {
+fn new_tool(validate: &str) -> (SimulatedBackend, Draft) {
     made_just_now(files(validate))
 }
 
 /// The draft becomes these files, as after a change in the editor.
-fn change_draft(stand_in: &mut StandIn, draft: &Draft, files: ToolBundle) {
+fn change_draft(backend: &mut SimulatedBackend, draft: &Draft, files: ToolBundle) {
     let next = draft.next_version_of(files).compile().unwrap();
-    stand_in.use_tool(Arc::new(next)).unwrap();
+    backend.use_tool(Arc::new(next)).unwrap();
 }
 
-fn items_topic(stand_in: &mut StandIn) -> String {
-    let items = call(stand_in, "topic", &[json!("items"), json!("")]).unwrap();
+fn items_topic(backend: &mut SimulatedBackend) -> String {
+    let items = call(backend, "topic", &[json!("items"), json!("")]).unwrap();
     items.as_str().unwrap().to_string()
 }
 
 /// Every operation of the topic, read as a tool reads it: each log's length,
 /// then all of each log. Oldest first by their authors' clocks.
-fn ops(stand_in: &mut StandIn, topic: &str) -> Vec<Value> {
-    let logs = call(stand_in, "allLogsForTopic", &[json!(topic)]).unwrap();
+fn ops(backend: &mut SimulatedBackend, topic: &str) -> Vec<Value> {
+    let logs = call(backend, "allLogsForTopic", &[json!(topic)]).unwrap();
     let mut ops = Vec::new();
     for log in logs.as_array().unwrap() {
         let whole_log = [
@@ -100,28 +100,28 @@ fn ops(stand_in: &mut StandIn, topic: &str) -> Vec<Value> {
             json!(0),
             log["length"].clone(),
         ];
-        let log = call(stand_in, "getLog", &whole_log).unwrap();
+        let log = call(backend, "getLog", &whole_log).unwrap();
         ops.extend(log.as_array().unwrap().iter().cloned());
     }
     ops.sort_by_key(|op| op["timestamp"].as_u64());
     ops
 }
 
-fn texts(stand_in: &mut StandIn, topic: &str) -> Vec<String> {
-    let ops = ops(stand_in, topic);
+fn texts(backend: &mut SimulatedBackend, topic: &str) -> Vec<String> {
+    let ops = ops(backend, topic);
     ops.iter()
         .map(|op| op["payload"]["text"].as_str().unwrap().to_string())
         .collect()
 }
 
-fn add(stand_in: &mut StandIn, topic: &str, text: &str) -> Result<Value, String> {
+fn add(backend: &mut SimulatedBackend, topic: &str, text: &str) -> Result<Value, String> {
     let args = [
         json!(topic),
         json!("add-item"),
         json!({ "text": text }),
         json!({}),
     ];
-    call(stand_in, "createOperation", &args)
+    call(backend, "createOperation", &args)
 }
 
 /// A shopping list someone made, as a device that has it holds it: with
@@ -144,47 +144,47 @@ fn real_list() -> (Arc<Tool>, ToolStore, TopicId) {
     (running, real, items)
 }
 
-fn on_a_copy_of(running: &Arc<Tool>, real: &ToolStore) -> (StandIn, Draft) {
+fn on_a_copy_of(running: &Arc<Tool>, real: &ToolStore) -> (SimulatedBackend, Draft) {
     let copied = real.copy_in_memory().unwrap();
-    let stand_in = StandIn::new(me(), running.clone(), copied).unwrap();
-    (stand_in, Draft::of(running.clone()))
+    let backend = SimulatedBackend::new(me(), running.clone(), copied).unwrap();
+    (backend, Draft::of(running.clone()))
 }
 
 #[test]
 fn what_is_written_is_validated_by_the_drafts_rules_and_kept_apart() {
-    let (mut stand_in, _) = new_tool(SOME_TEXT);
-    let items = items_topic(&mut stand_in);
+    let (mut backend, _) = new_tool(SOME_TEXT);
+    let items = items_topic(&mut backend);
 
-    add(&mut stand_in, &items, "pomes").unwrap();
-    let refused = add(&mut stand_in, &items, "").unwrap_err();
+    add(&mut backend, &items, "pomes").unwrap();
+    let refused = add(&mut backend, &items, "").unwrap_err();
     let misshapen = call(
-        &mut stand_in,
+        &mut backend,
         "createOperation",
         &[json!(items), json!("add-item"), json!({}), json!({})],
     );
 
     assert!(refused.contains("validate returned false"), "{refused}");
     assert!(misshapen.unwrap_err().contains("schema"));
-    assert_eq!(texts(&mut stand_in, &items), ["pomes"]);
-    assert_eq!(ops(&mut stand_in, &items)[0]["author"], json!(me()));
-    assert_eq!(call(&mut stand_in, "me", &[]).unwrap(), json!(me()));
+    assert_eq!(texts(&mut backend, &items), ["pomes"]);
+    assert_eq!(ops(&mut backend, &items)[0]["author"], json!(me()));
+    assert_eq!(call(&mut backend, "me", &[]).unwrap(), json!(me()));
     assert_eq!(
-        call(&mut stand_in, "listTopics", &[]).unwrap(),
+        call(&mut backend, "listTopics", &[]).unwrap(),
         json!([{ "kind": "open", "id": items, "topicType": "items", "key": "" }])
     );
 }
 
 #[test]
 fn a_tool_reads_each_log_by_position_and_by_time() {
-    let (mut stand_in, _) = new_tool(SOME_TEXT);
-    let items = items_topic(&mut stand_in);
+    let (mut backend, _) = new_tool(SOME_TEXT);
+    let items = items_topic(&mut backend);
     for text in ["pomes", "pa", "oli"] {
-        add(&mut stand_in, &items, text).unwrap();
+        add(&mut backend, &items, text).unwrap();
         // Each at a time of its own, as a person writes them.
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
-    let logs = call(&mut stand_in, "allLogsForTopic", &[json!(items)]).unwrap();
+    let logs = call(&mut backend, "allLogsForTopic", &[json!(items)]).unwrap();
     let my_log = json!(tool::LogId::of_author(me()));
     assert_eq!(
         logs,
@@ -201,35 +201,35 @@ fn a_tool_reads_each_log_by_position_and_by_time() {
     };
 
     let middle = [json!(items), my_log.clone(), json!(1), json!(2)];
-    let middle = call(&mut stand_in, "getLog", &middle).unwrap();
+    let middle = call(&mut backend, "getLog", &middle).unwrap();
     assert_eq!(texts_at(middle.clone()), [(1, "pa".to_string())]);
 
     let at = middle[0]["timestamp"].clone();
     let from_then = [json!(items), my_log.clone(), at.clone(), Value::Null];
-    let from_then = call(&mut stand_in, "getLogByTimestamp", &from_then).unwrap();
+    let from_then = call(&mut backend, "getLogByTimestamp", &from_then).unwrap();
     assert_eq!(
         texts_at(from_then),
         [(1, "pa".to_string()), (2, "oli".to_string())]
     );
     let before_then = [json!(items), my_log.clone(), Value::Null, at];
-    let before_then = call(&mut stand_in, "getLogByTimestamp", &before_then).unwrap();
+    let before_then = call(&mut backend, "getLogByTimestamp", &before_then).unwrap();
     assert_eq!(texts_at(before_then), [(0, "pomes".to_string())]);
 
     let no_end = [json!(items), my_log.clone(), json!(0)];
-    assert!(call(&mut stand_in, "getLog", &no_end).is_err());
+    assert!(call(&mut backend, "getLog", &no_end).is_err());
 }
 
 #[test]
 fn it_starts_with_a_copy_of_what_the_tool_has_and_nothing_written_leaves_it() {
     let (running, real, real_items) = real_list();
-    let (mut stand_in, _) = on_a_copy_of(&running, &real);
+    let (mut backend, _) = on_a_copy_of(&running, &real);
 
     // The tool finds its topic under the id it really has.
-    let items = items_topic(&mut stand_in);
+    let items = items_topic(&mut backend);
     assert_eq!(items, real_items.to_string());
-    add(&mut stand_in, &items, "pomes").unwrap();
+    add(&mut backend, &items, "pomes").unwrap();
 
-    assert_eq!(texts(&mut stand_in, &items), ["llet", "pomes"]);
+    assert_eq!(texts(&mut backend, &items), ["llet", "pomes"]);
     let really_there = real.logs.all_logs_for_topic(&real_items).unwrap();
     assert_eq!(really_there.len(), 1);
     assert_eq!(really_there[0].length, 1);
@@ -238,42 +238,42 @@ fn it_starts_with_a_copy_of_what_the_tool_has_and_nothing_written_leaves_it() {
 #[test]
 fn new_rules_clear_what_was_written_here_but_never_the_copy() {
     let (running, real, _) = real_list();
-    let (mut stand_in, draft) = on_a_copy_of(&running, &real);
-    let items = items_topic(&mut stand_in);
-    add(&mut stand_in, &items, "pomes").unwrap();
+    let (mut backend, draft) = on_a_copy_of(&running, &real);
+    let items = items_topic(&mut backend);
+    add(&mut backend, &items, "pomes").unwrap();
 
     // A change of the look alone clears nothing.
     let restyled = TestTool::from(&files(SOME_TEXT)).icon("<svg></svg>");
-    change_draft(&mut stand_in, &draft, restyled.bundle());
-    assert_eq!(texts(&mut stand_in, &items), ["llet", "pomes"]);
+    change_draft(&mut backend, &draft, restyled.bundle());
+    assert_eq!(texts(&mut backend, &items), ["llet", "pomes"]);
 
     // The draft now wants longer names, as the version after the running
     // one. "llet" is shorter, and stays: it is valid by the rules of its day.
-    change_draft(&mut stand_in, &draft, files(LONG_TEXT));
+    change_draft(&mut backend, &draft, files(LONG_TEXT));
 
-    assert_eq!(texts(&mut stand_in, &items), ["llet"]);
-    assert!(add(&mut stand_in, &items, "pa").is_err());
-    add(&mut stand_in, &items, "formatge").unwrap();
-    assert_eq!(texts(&mut stand_in, &items), ["llet", "formatge"]);
+    assert_eq!(texts(&mut backend, &items), ["llet"]);
+    assert!(add(&mut backend, &items, "pa").is_err());
+    add(&mut backend, &items, "formatge").unwrap();
+    assert_eq!(texts(&mut backend, &items), ["llet", "formatge"]);
 
     // And back to the rules the tool runs, which its author did publish.
-    change_draft(&mut stand_in, &draft, files(SOME_TEXT));
-    assert_eq!(texts(&mut stand_in, &items), ["llet"]);
-    add(&mut stand_in, &items, "pa").unwrap();
+    change_draft(&mut backend, &draft, files(SOME_TEXT));
+    assert_eq!(texts(&mut backend, &items), ["llet"]);
+    add(&mut backend, &items, "pa").unwrap();
 }
 
 #[test]
 fn a_new_tool_is_the_one_its_first_version_would_begin() {
-    let (mut stand_in, draft) = made_just_now(blank("Compra"));
-    assert!(call(&mut stand_in, "topic", &[json!("items"), json!("")]).is_err());
+    let (mut backend, draft) = made_just_now(blank("Compra"));
+    assert!(call(&mut backend, "topic", &[json!("items"), json!("")]).is_err());
 
-    change_draft(&mut stand_in, &draft, files(SOME_TEXT));
-    let items = items_topic(&mut stand_in);
-    add(&mut stand_in, &items, "pa").unwrap();
+    change_draft(&mut backend, &draft, files(SOME_TEXT));
+    let items = items_topic(&mut backend);
+    add(&mut backend, &items, "pa").unwrap();
     // The same rules: the same tool, with what was written in it.
-    change_draft(&mut stand_in, &draft, files(SOME_TEXT));
-    assert_eq!(items_topic(&mut stand_in), items);
-    assert_eq!(texts(&mut stand_in, &items), ["pa"]);
+    change_draft(&mut backend, &draft, files(SOME_TEXT));
+    assert_eq!(items_topic(&mut backend), items);
+    assert_eq!(texts(&mut backend, &items), ["pa"]);
 
     // Nothing was published under the rules it had, so with others it
     // begins with those, as its first version will: the same author's,
@@ -288,11 +288,11 @@ fn a_new_tool_is_the_one_its_first_version_would_begin() {
             .keys()
             .any(|path| path.starts_with(HISTORY_DIR))
     );
-    change_draft(&mut stand_in, &draft, files(LONG_TEXT));
-    let items_now = items_topic(&mut stand_in);
+    change_draft(&mut backend, &draft, files(LONG_TEXT));
+    let items_now = items_topic(&mut backend);
     assert_ne!(items_now, items);
-    assert!(texts(&mut stand_in, &items_now).is_empty());
-    add(&mut stand_in, &items_now, "formatge").unwrap();
+    assert!(texts(&mut backend, &items_now).is_empty());
+    add(&mut backend, &items_now, "formatge").unwrap();
 }
 
 #[test]
@@ -303,23 +303,23 @@ fn on_its_scenarios_a_tool_has_what_they_write_and_nothing_real() {
         { "author": "joan", "type": "add-item", "payload": { "text": "sal" } },
     ] });
     let tool = list(SOME_TEXT).scenarios(scenarios.to_string()).compile();
-    let mut stand_in = StandIn::on_scenarios(Arc::new(tool)).unwrap();
-    let items = items_topic(&mut stand_in);
-    let mut shown = texts(&mut stand_in, &items);
+    let mut backend = SimulatedBackend::with_scenario_data(Arc::new(tool)).unwrap();
+    let items = items_topic(&mut backend);
+    let mut shown = texts(&mut backend, &items);
     shown.sort();
     assert_eq!(shown, ["pa", "sal"]);
-    add(&mut stand_in, &items, "llet").unwrap();
-    assert_eq!(texts(&mut stand_in, &items).len(), 3);
+    add(&mut backend, &items, "llet").unwrap();
+    assert_eq!(texts(&mut backend, &items).len(), 3);
 }
 
 #[test]
 fn each_call_tells_what_it_changed_as_a_tools_node_would() {
-    let (mut stand_in, _) = new_tool(SOME_TEXT);
-    let items = items_topic(&mut stand_in);
-    let space = call(&mut stand_in, "createSpace", &[json!("secrets")]).unwrap();
+    let (mut backend, _) = new_tool(SOME_TEXT);
+    let items = items_topic(&mut backend);
+    let space = call(&mut backend, "createSpace", &[json!("secrets")]).unwrap();
     let mut changes = |method: &str, args: &[Value]| {
         let call = node_call(method, args).unwrap();
-        stand_in.answer(call).unwrap().events
+        backend.answer(call).unwrap().events
     };
 
     let args = [
@@ -344,21 +344,21 @@ fn each_call_tells_what_it_changed_as_a_tools_node_would() {
 
 #[test]
 fn short_lived_messages_are_validated_and_go_nowhere() {
-    let (mut stand_in, _) = new_tool(SOME_TEXT);
-    let items = json!(items_topic(&mut stand_in));
+    let (mut backend, _) = new_tool(SOME_TEXT);
+    let items = json!(items_topic(&mut backend));
 
     let sent = call(
-        &mut stand_in,
+        &mut backend,
         "sendEphemeral",
         &[items.clone(), json!("typing"), json!({ "who": "me" })],
     );
     let misshapen = call(
-        &mut stand_in,
+        &mut backend,
         "sendEphemeral",
         &[items.clone(), json!("typing"), json!({})],
     );
     let too_heavy = call(
-        &mut stand_in,
+        &mut backend,
         "sendEphemeral",
         &[items, json!("typing"), json!({ "who": "me".repeat(4096) })],
     );
@@ -374,52 +374,52 @@ fn short_lived_messages_are_validated_and_go_nowhere() {
 
 #[test]
 fn a_private_topic_has_members_and_only_they_write() {
-    let (mut stand_in, draft) = new_tool(SOME_TEXT);
-    assert!(call(&mut stand_in, "topic", &[json!("secrets"), json!("")]).is_err());
-    let space = call(&mut stand_in, "createSpace", &[json!("secrets")]).unwrap();
-    let write = |stand_in: &mut StandIn, topic: &Value| {
+    let (mut backend, draft) = new_tool(SOME_TEXT);
+    assert!(call(&mut backend, "topic", &[json!("secrets"), json!("")]).is_err());
+    let space = call(&mut backend, "createSpace", &[json!("secrets")]).unwrap();
+    let write = |backend: &mut SimulatedBackend, topic: &Value| {
         let args = [topic.clone(), json!("add-secret"), json!({}), json!({})];
-        call(stand_in, "createOperation", &args)
+        call(backend, "createOperation", &args)
     };
-    let members = |stand_in: &mut StandIn| {
-        let members = call(stand_in, "getMembers", std::slice::from_ref(&space)).unwrap();
+    let members = |backend: &mut SimulatedBackend| {
+        let members = call(backend, "getMembers", std::slice::from_ref(&space)).unwrap();
         members.as_array().unwrap().clone()
     };
 
-    write(&mut stand_in, &space).unwrap();
+    write(&mut backend, &space).unwrap();
     let joan = call(
-        &mut stand_in,
+        &mut backend,
         "addMember",
         &[space.clone(), json!("joan's key bundle"), json!("write")],
     )
     .unwrap();
 
-    let with_joan = members(&mut stand_in);
+    let with_joan = members(&mut backend);
     assert_eq!(with_joan.len(), 2);
     assert_eq!(with_joan[1], json!({ "member": joan, "access": "write" }));
 
     // The topic and who is in it outlast a change of the rules; what was
     // written in it does not.
-    change_draft(&mut stand_in, &draft, files(LONG_TEXT));
-    assert_eq!(members(&mut stand_in).len(), 2);
-    assert!(ops(&mut stand_in, space.as_str().unwrap()).is_empty());
-    write(&mut stand_in, &space).unwrap();
+    change_draft(&mut backend, &draft, files(LONG_TEXT));
+    assert_eq!(members(&mut backend).len(), 2);
+    assert!(ops(&mut backend, space.as_str().unwrap()).is_empty());
+    write(&mut backend, &space).unwrap();
 
-    call(&mut stand_in, "removeMember", &[space.clone(), joan]).unwrap();
-    assert_eq!(members(&mut stand_in).len(), 1);
+    call(&mut backend, "removeMember", &[space.clone(), joan]).unwrap();
+    assert_eq!(members(&mut backend).len(), 1);
 
     // One started elsewhere stays empty and closed: nobody is here to let
     // this device in.
     let theirs = call(
-        &mut stand_in,
+        &mut backend,
         "joinSpace",
         &[json!("secrets"), json!(THEIR_SPACE)],
     )
     .unwrap();
-    assert!(write(&mut stand_in, &theirs).is_err());
+    assert!(write(&mut backend, &theirs).is_err());
     // Group changes are never a tool's to write.
     let forged = call(
-        &mut stand_in,
+        &mut backend,
         "createOperation",
         &[space.clone(), json!("add-member"), json!({}), json!({})],
     );
@@ -430,7 +430,7 @@ fn a_private_topic_has_members_and_only_they_write() {
 fn the_blank_files_make_a_tool_once_someone_makes_one_of_them() {
     let blank = blank("Llista <de> la \"compra\"");
     assert!(!blank.files().contains_key("genesis.json"));
-    let tool = blank.made_by_stand_in("me").compile().unwrap();
+    let tool = blank.made_by_fictional_author("me").compile().unwrap();
 
     // The page asks what it is called.
     let index = std::str::from_utf8(tool.ui_file("index.html").unwrap()).unwrap();
@@ -440,39 +440,39 @@ fn the_blank_files_make_a_tool_once_someone_makes_one_of_them() {
 
 #[test]
 fn a_private_topic_only_names_blobs_stored_for_it() {
-    let (mut stand_in, _) = new_tool(SOME_TEXT);
-    let items = json!(items_topic(&mut stand_in));
-    let secrets = call(&mut stand_in, "createSpace", &[json!("secrets")]).unwrap();
+    let (mut backend, _) = new_tool(SOME_TEXT);
+    let items = json!(items_topic(&mut backend));
+    let secrets = call(&mut backend, "createSpace", &[json!("secrets")]).unwrap();
     // "foto", in base64.
     let picture = json!("Zm90bw==");
     let mut store = |options: Value| {
         let args = [picture.clone(), json!("image/png"), options];
-        call(&mut stand_in, "storeBlob", &args)
+        call(&mut backend, "storeBlob", &args)
     };
     let plain = store(json!({})).unwrap();
     assert_eq!(store(json!({ "topic": items })).unwrap(), plain);
     assert!(store(json!({ "topic": NOWHERE })).is_err());
     assert!(store(json!({ "topic": 7 })).is_err());
 
-    let add_secret = |stand_in: &mut StandIn, blob: &Value| {
+    let add_secret = |backend: &mut SimulatedBackend, blob: &Value| {
         let args = [
             secrets.clone(),
             json!("add-secret"),
             json!({}),
             json!({ "blobs": [blob] }),
         ];
-        call(stand_in, "createOperation", &args)
+        call(backend, "createOperation", &args)
     };
-    let refused = add_secret(&mut stand_in, &plain).unwrap_err();
+    let refused = add_secret(&mut backend, &plain).unwrap_err();
     assert!(refused.contains("was not stored for this private topic"));
     let never_stored = json!(NOWHERE);
-    let refused = add_secret(&mut stand_in, &never_stored).unwrap_err();
+    let refused = add_secret(&mut backend, &never_stored).unwrap_err();
     assert!(refused.contains("is not on this device"));
 
     let args = [picture, json!("image/png"), json!({ "topic": secrets })];
-    let for_secrets = call(&mut stand_in, "storeBlob", &args).unwrap();
-    add_secret(&mut stand_in, &for_secrets).unwrap();
-    let shown = stand_in.blob(&for_secrets.as_str().unwrap().parse().unwrap());
+    let for_secrets = call(&mut backend, "storeBlob", &args).unwrap();
+    add_secret(&mut backend, &for_secrets).unwrap();
+    let shown = backend.blob(&for_secrets.as_str().unwrap().parse().unwrap());
     assert_eq!(shown, Some((b"foto".to_vec(), "image/png".to_string())));
 }
 
@@ -486,9 +486,9 @@ fn other_tools_answer_with_made_up_data_that_fits() {
         .external_function("meals", &meals)
         .external_function("prices", &with_examples)
         .bundle();
-    let (stand_in, _) = made_just_now(files);
+    let (backend, _) = made_just_now(files);
     let answer = |method: &str, args: &[Value]| match ApiCall::parse(method, args) {
-        Ok(ApiCall::ToOtherTools(call)) => stand_in.call_made_up_tool(&call),
+        Ok(ApiCall::ToOtherTools(call)) => backend.call_made_up_tool(&call),
         other => panic!("{method} is not for other tools: {other:?}"),
     };
 

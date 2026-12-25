@@ -21,13 +21,13 @@ fn shopping_list() -> Arc<Tool> {
     let nonce = GenesisNonce::from([0xbb; 16]);
     let bundle = files
         .bundle()
-        .made_by(Author::stand_in("the author"), nonce);
+        .made_by(Author::fictional("the author"), nonce);
     Arc::new(bundle.compile().unwrap())
 }
 
 /// A tool made just now, still blank.
 fn blank_tool() -> Draft {
-    let blank = tool_editor::blank("Eina nova").made_by_stand_in("me");
+    let blank = tool_editor::blank("Eina nova").made_by_fictional_author("me");
     Draft::of_a_new_tool(Arc::new(blank.compile().unwrap()))
 }
 
@@ -414,7 +414,7 @@ fn every_template_passes_the_check_a_tool_must_pass() {
         let files = ToolBundle::new(template.files()).unwrap();
         assert!(files.files().contains_key("AGENTS.md"), "{template:?}");
         assert!(!files.files().contains_key("genesis.json"), "{template:?}");
-        let checked = tool_fuzzer::report::check(files.made_by_stand_in("me"), 1);
+        let checked = tool_fuzzer::report::check(files.made_by_fictional_author("me"), 1);
         assert!(checked.valid(), "{template:?}: {:?}", checked.problems);
     }
 }

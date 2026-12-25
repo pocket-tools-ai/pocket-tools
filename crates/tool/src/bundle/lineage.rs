@@ -60,8 +60,8 @@ impl ToolBundle {
 
     /// For whoever compiles files nobody made a tool of, to check them or
     /// to test with them: the same made-up tool each time.
-    pub fn made_by_stand_in(self, name: &str) -> Self {
-        self.made_by(Author::stand_in(name), GenesisNonce::from([0; 16]))
+    pub fn made_by_fictional_author(self, name: &str) -> Self {
+        self.made_by(Author::fictional(name), GenesisNonce::from([0; 16]))
     }
 
     /// These files as the version of the tool that comes after `previous`:

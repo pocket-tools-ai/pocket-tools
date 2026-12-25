@@ -3,7 +3,7 @@ import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
-import { standInGateway } from '../setup/gateway.ts';
+import { simulateGateway } from '../setup/gateway.ts';
 import { goBack } from '../setup/gestures.ts';
 
 describe('the account page, from the launcher', () => {
@@ -11,7 +11,7 @@ describe('the account page, from the launcher', () => {
 	const { step } = devices;
 	let marta: App;
 
-	standInGateway(() => undefined, {
+	simulateGateway(() => undefined, {
 		credits: { left: 40, renews: Date.UTC(2027, 0, 15) },
 	});
 
