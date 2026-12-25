@@ -105,7 +105,7 @@ pub fn serve(
 }
 
 fn with_probe(page: &[u8]) -> Vec<u8> {
-    tool_frame::with_first(page, &format!("<script>{RENDER_PROBE}</script>"))
+    tool_frame::with_tag_after_doctype(page, &format!("<script>{RENDER_PROBE}</script>"))
 }
 
 #[cfg(test)]

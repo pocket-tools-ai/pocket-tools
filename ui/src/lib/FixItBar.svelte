@@ -9,9 +9,8 @@
 	import { type PageError, requestToFix } from './page-errors';
 	import { showEditor } from './show-editor';
 
-	/** Offers to have what went wrong in the tool's page fixed, in the tool
-	 * editor: the author's fix is the tool's next version, anyone else's goes
-	 * to the author. `onEditorOpened` hears once the editor opens for it. */
+	// The editor opens as editing always does: the author's fix is the tool's
+	// next version, anyone else's goes to the author.
 	let {
 		toolId,
 		errors,

@@ -138,37 +138,44 @@ pub fn serve(
 // Loaded, not written into the page: its few bytes leave the page's own
 // `<meta charset>` within the first 1024, where a browser looks for it.
 pub fn with_error_reporter(page: &[u8]) -> Vec<u8> {
-    with_first(
+    with_tag_after_doctype(
         page,
         &format!("<script src=\"./{ERROR_REPORTER_PATH}\"></script>"),
     )
 }
 
-/// Puts `tag` in a page before anything of the tool's: right after its
-/// doctype, which keeps the page out of quirks mode (a browser puts a script
-/// there in the page's head), or else after any byte order mark. A comment
-/// may come before the doctype. It is looked for only before the page's
-/// first script, style or body, where `<!doctype` can't be text inside one
-/// of them. The page's bytes are kept as they are, whatever its encoding.
-pub fn with_first(page: &[u8], tag: &str) -> Vec<u8> {
+/// A browser keeps a page out of quirks mode only if its doctype comes first,
+/// after any byte order mark, whitespace and comments: so the doctype is
+/// looked for only there, and the tag goes after it, where a browser takes a
+/// script into the page's head. Without one, the tag goes after any byte
+/// order mark. The page must be UTF-8 or ASCII-compatible, as a tool's files
+/// always are; its bytes are otherwise kept as they are.
+pub fn with_tag_after_doctype(page: &[u8], tag: &str) -> Vec<u8> {
     const BOM: &[u8] = b"\xEF\xBB\xBF";
     let lowercase = page.to_ascii_lowercase();
-    let find = |from: usize, needle: &[u8]| {
-        let mut windows = lowercase[from..].windows(needle.len());
-        windows
-            .position(|window| window == needle)
-            .map(|at| from + at)
-    };
-    let first_content_at = [&b"<script"[..], b"<style", b"<body"]
-        .iter()
-        .filter_map(|tag| find(0, tag))
-        .min()
-        .unwrap_or(lowercase.len());
-    let end_of_doctype = find(0, b"<!doctype")
-        .filter(|at| *at < first_content_at)
-        .and_then(|at| find(at, b">"))
-        .map(|closing| closing + 1);
-    let at = end_of_doctype.unwrap_or(if page.starts_with(BOM) { BOM.len() } else { 0 });
+    let mut at = if page.starts_with(BOM) { BOM.len() } else { 0 };
+    let after_bom = at;
+    loop {
+        at += lowercase[at..]
+            .iter()
+            .take_while(|byte| byte.is_ascii_whitespace())
+            .count();
+        let rest = &lowercase[at..];
+        let Some(comment_end) = rest
+            .starts_with(b"<!--")
+            .then(|| rest.windows(3).position(|window| window == b"-->"))
+            .flatten()
+        else {
+            break;
+        };
+        at += comment_end + 3;
+    }
+    let end_of_doctype = lowercase[at..]
+        .starts_with(b"<!doctype")
+        .then(|| lowercase[at..].iter().position(|byte| *byte == b'>'))
+        .flatten()
+        .map(|closing| at + closing + 1);
+    let at = end_of_doctype.unwrap_or(after_bom);
     [&page[..at], tag.as_bytes(), &page[at..]].concat()
 }
 
@@ -214,8 +221,9 @@ mod tests {
     }
 
     #[test]
-    fn a_tag_put_first_never_goes_inside_the_tools_scripts_or_comments() {
-        let first = |page: &str| String::from_utf8(with_first(page.as_bytes(), "<x>")).unwrap();
+    fn a_tag_after_the_doctype_never_goes_inside_the_tools_scripts_or_comments() {
+        let first =
+            |page: &str| String::from_utf8(with_tag_after_doctype(page.as_bytes(), "<x>")).unwrap();
         let in_a_string =
             r#"<!doctype html><body><script>f.srcdoc = "<html><head></head>";</script>"#;
         assert_eq!(
@@ -232,24 +240,29 @@ mod tests {
             first("<!-- made by Marta --><!DOCTYPE html><html></html>"),
             "<!-- made by Marta --><!DOCTYPE html><x><html></html>"
         );
+        assert_eq!(
+            first("<!-- uses <script> modules -->\n<!DOCTYPE html><html></html>"),
+            "<!-- uses <script> modules -->\n<!DOCTYPE html><x><html></html>"
+        );
     }
 
     #[test]
-    fn a_tag_put_first_keeps_the_pages_bytes_and_byte_order_mark() {
+    fn a_tag_after_the_doctype_keeps_the_pages_bytes_and_byte_order_mark() {
         // "què" in windows-1252, which is no UTF-8.
         let page = b"<!doctype html><meta charset=windows-1252><p>qu\xE8</p>";
-        let scripted = with_first(page, "<x>");
+        let scripted = with_tag_after_doctype(page, "<x>");
         assert_eq!(
             scripted,
             b"<!doctype html><x><meta charset=windows-1252><p>qu\xE8</p>"
         );
-        let with_bom = with_first(b"\xEF\xBB\xBF<h1>Hola</h1>", "<x>");
+        let with_bom = with_tag_after_doctype(b"\xEF\xBB\xBF<h1>Hola</h1>", "<x>");
         assert_eq!(with_bom, b"\xEF\xBB\xBF<x><h1>Hola</h1>");
     }
 
     #[test]
-    fn a_tag_put_first_goes_right_after_the_doctype() {
-        let first = |page: &str| String::from_utf8(with_first(page.as_bytes(), "<x>")).unwrap();
+    fn a_tag_after_the_doctype_goes_right_after_the_doctype() {
+        let first =
+            |page: &str| String::from_utf8(with_tag_after_doctype(page.as_bytes(), "<x>")).unwrap();
         assert_eq!(
             first("<!DOCTYPE html>\n<HTML lang=\"ca\"><Head></head></HTML>"),
             "<!DOCTYPE html><x>\n<HTML lang=\"ca\"><Head></head></HTML>"

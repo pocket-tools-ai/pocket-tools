@@ -117,9 +117,13 @@
 	noNavbar
 	noToolbar
 	onPageBeforeIn={async () => {
-		// Someone else's fix is not what it runs until its author takes it.
+		// What went wrong was asked about once: offered again, a second tap
+		// would pay for the same fix. If it goes wrong again, it says so
+		// again. Someone else's fix is not what it runs until its author
+		// takes it.
 		if (!fixingInEditor) return;
 		fixingInEditor = false;
+		errorsSinceLoaded = [];
 		showRunningBundle(await runningBundleOf(toolId));
 	}}
 >
