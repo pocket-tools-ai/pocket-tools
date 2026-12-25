@@ -6,8 +6,10 @@
 
 	let { toolId }: { toolId: string } = $props();
 
-	const requests = createQuery(() => toolQueries.changeRequests(toolId));
-	const waiting = $derived(requests.data?.waiting.length ?? 0);
+	const requests = createQuery(() =>
+		toolQueries.changeRequestsToAnswer(toolId),
+	);
+	const waiting = $derived(requests.data?.length ?? 0);
 </script>
 
 {#if waiting > 0}

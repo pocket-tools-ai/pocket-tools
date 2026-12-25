@@ -2,12 +2,19 @@
 // whole makes all of it be read again.
 import type { Changed } from '../bindings';
 
+const toolChangeRequests = (toolId: string) =>
+	['tool', toolId, 'changeRequests'] as const;
+
 export const keys = {
 	installedTools: ['installedTools'] as const,
 	tool: (toolId: string) => ['tool', toolId] as const,
 	toolVersions: (toolId: string) => ['tool', toolId, 'versions'] as const,
-	toolChangeRequests: (toolId: string) =>
-		['tool', toolId, 'changeRequests'] as const,
+	/** Both of the next two. */
+	toolChangeRequests,
+	changeRequestsToAnswer: (toolId: string) =>
+		[...toolChangeRequests(toolId), 'toAnswer'] as const,
+	myNewestChangeRequest: (toolId: string) =>
+		[...toolChangeRequests(toolId), 'myNewest'] as const,
 	bridgedCallPermissions: (toolId: string) =>
 		['tool', toolId, 'bridged-call-permissions'] as const,
 	draft: (editorId: string) => ['draft', editorId] as const,

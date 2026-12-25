@@ -41,10 +41,15 @@ export const toolQueries = {
 			queryKey: keys.toolVersions(toolId),
 			queryFn: () => commands.toolVersions(toolId),
 		}),
-	changeRequests: (toolId: string) =>
+	changeRequestsToAnswer: (toolId: string) =>
 		queryOptions({
-			queryKey: keys.toolChangeRequests(toolId),
-			queryFn: () => commands.toolChangeRequests(toolId),
+			queryKey: keys.changeRequestsToAnswer(toolId),
+			queryFn: () => commands.changeRequestsToAnswer(toolId),
+		}),
+	myNewestChangeRequest: (toolId: string) =>
+		queryOptions({
+			queryKey: keys.myNewestChangeRequest(toolId),
+			queryFn: () => commands.myNewestChangeRequest(toolId),
 		}),
 	bridgedCallPermissions: (toolId: string) =>
 		queryOptions({

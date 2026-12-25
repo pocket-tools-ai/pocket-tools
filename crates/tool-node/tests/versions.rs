@@ -79,10 +79,11 @@ async fn anyone_else_creates_change_requests_and_the_author_answers_them() {
     }
     let waiting = until("both requests reach Marta", async || {
         let known = marta.versions().known_versions().await.unwrap();
-        let requests = known.change_requests(marta.blobs().device()).await;
-        let have_arrived = requests.waiting.len() == 2
-            && requests.waiting.iter().all(|it| it.changed_files.is_some());
-        have_arrived.then_some(requests.waiting)
+        let blobs = marta.blobs().device();
+        let waiting = known.change_requests_to_answer(blobs).await;
+        let have_arrived =
+            waiting.len() == 2 && waiting.iter().all(|it| it.changed_files.is_some());
+        have_arrived.then_some(waiting)
     })
     .await;
     let changed = waiting[0].changed_files.as_deref().unwrap();

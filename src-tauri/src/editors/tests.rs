@@ -238,8 +238,7 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
     assert_eq!(page_of(&joan, joans).await, "<h1>Hola</h1>");
     marta.tools.open(compra).await.unwrap();
     let asked = until("the change request reaches the author", async || {
-        let requests = marta.tools.tool_change_requests(compra).await.unwrap();
-        let waiting = requests.waiting;
+        let waiting = marta.tools.change_requests_to_answer(compra).await.unwrap();
         waiting
             .into_iter()
             .find(|request| request.changed_files.is_some())
@@ -658,8 +657,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
         marta.tools.open(compra).await.unwrap();
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
         marta.tools.close(compra).await;
-        let requests = marta.tools.tool_change_requests(compra).await.unwrap();
-        let waiting = requests.waiting;
+        let waiting = marta.tools.change_requests_to_answer(compra).await.unwrap();
         waiting.into_iter().next().map(|request| request.hash)
     })
     .await;
@@ -706,8 +704,8 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     assert_eq!(outcome, Some(Finished::Accepted));
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista del Mercat</h1>");
     until("accepting closes it", async || {
-        let requests = marta.tools.tool_change_requests(compra).await.unwrap();
-        requests.waiting.is_empty().then_some(())
+        let waiting = marta.tools.change_requests_to_answer(compra).await.unwrap();
+        waiting.is_empty().then_some(())
     })
     .await;
     marta.close().await;
@@ -911,8 +909,8 @@ async fn a_function_for_someone_elses_tool_is_suggested_to_them() {
     // His own is saved; hers waits for her.
     assert_eq!(finished, Some(Finished::Published));
     assert!(joan.tools.get(joans).await.unwrap().functions().is_empty());
-    let requests = joan.tools.tool_change_requests(joans).await.unwrap();
-    assert!(requests.mine.is_some());
+    let asked = joan.tools.my_newest_change_request(joans).await.unwrap();
+    assert!(asked.is_some());
     joan.close().await;
     marta.close().await;
 }

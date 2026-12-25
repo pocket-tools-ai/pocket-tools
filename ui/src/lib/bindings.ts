@@ -12,10 +12,12 @@ export const commands = {
 	/**  The tool's versions, newest first, as its network last said. */
 	toolVersions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<VersionInfo[]>("tool_versions", { toolId }, options),
 	/**
-	 *  The tool's change requests as this device is concerned with them: for
-	 *  the author those waiting for an answer, for anyone else their newest.
+	 *  The change requests that wait for the person to answer them, newest first:
+	 *  none for a tool of someone else's.
 	 */
-	toolChangeRequests: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolChangeRequests>("tool_change_requests", { toolId }, options),
+	changeRequestsToAnswer: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ChangeRequestInfo[]>("change_requests_to_answer", { toolId }, options),
+	/**  The newest change the person asked the tool's author for, if any. */
+	myNewestChangeRequest: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ChangeRequestInfo | null>("my_newest_change_request", { toolId }, options),
 	/**
 	 *  Removes the tool from this device, with its data, closing its window
 	 *  first where it has one.
@@ -535,14 +537,6 @@ export type Template = "app" | "game" | "page";
 export type ToolCallAnswer = ({ value: Value }) & { decisionNeeded?: never } | 
 /**  Nothing was done: once the person decides, the call is made again. */
 ({ decisionNeeded: DecisionNeeded }) & { value?: never };
-
-/**  A tool's change requests, as this device is concerned with them. */
-export type ToolChangeRequests = {
-	/**  For the author: the requests waiting for an answer, newest first. */
-	waiting: ChangeRequestInfo[],
-	/**  For anyone else: the newest they asked for. */
-	mine: ChangeRequestInfo | null,
-};
 
 /**  Tells the other windows that a tool's window, and its network, closed. */
 export type ToolClosed = string;
