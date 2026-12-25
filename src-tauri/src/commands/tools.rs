@@ -10,7 +10,7 @@ use crate::{
     links, opened_files,
     pending_installs::{PendingInstall, PendingInstalls},
 };
-use tools_runtime::{PublishedCheck, ToolChangeRequests, ToolInfo, ToolsRuntime, VersionInfo};
+use tools_runtime::{ChangeRequestInfo, PublishedCheck, ToolInfo, ToolsRuntime, VersionInfo};
 
 #[tauri::command]
 #[specta::specta]
@@ -31,15 +31,25 @@ pub fn tool_versions(
     Ok(tools.tool_versions(tool_id)?)
 }
 
-/// The tool's change requests as this device is concerned with them: for
-/// the author those waiting for an answer, for anyone else their newest.
+/// The change requests that wait for the person to answer them, newest first:
+/// none for a tool of someone else's.
 #[tauri::command]
 #[specta::specta]
-pub async fn tool_change_requests(
+pub async fn change_requests_to_answer(
     tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
-) -> Result<ToolChangeRequests, CommandError> {
-    Ok(tools.tool_change_requests(tool_id).await?)
+) -> Result<Vec<ChangeRequestInfo>, CommandError> {
+    Ok(tools.change_requests_to_answer(tool_id).await?)
+}
+
+/// The newest change the person asked the tool's author for, if any.
+#[tauri::command]
+#[specta::specta]
+pub async fn my_newest_change_request(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: NetworkId,
+) -> Result<Option<ChangeRequestInfo>, CommandError> {
+    Ok(tools.my_newest_change_request(tool_id).await?)
 }
 
 /// Removes the tool from this device, with its data, closing its window

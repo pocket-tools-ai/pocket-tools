@@ -108,7 +108,8 @@ export function deleteTool(tool: Tool, deleted?: () => void) {
 export async function showToolManagement(tool: Tool) {
 	await Promise.all([
 		queryClient.query(toolQueries.about(tool.id)),
-		queryClient.query(toolQueries.changeRequests(tool.id)),
+		queryClient.query(toolQueries.changeRequestsToAnswer(tool.id)),
+		queryClient.query(toolQueries.myNewestChangeRequest(tool.id)),
 	]).catch(error => console.error(`Could not read about ${tool.id}`, error));
 	f7.views.main.router.navigate(`/tool/${tool.id}/manage/`);
 }

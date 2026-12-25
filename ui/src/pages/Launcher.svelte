@@ -46,7 +46,7 @@
 
 	let toolOfTheMenu = $state<Tool>();
 	const menuRequests = createQuery(() => ({
-		...toolQueries.changeRequests(toolOfTheMenu?.id ?? ''),
+		...toolQueries.changeRequestsToAnswer(toolOfTheMenu?.id ?? ''),
 		enabled: toolOfTheMenu !== undefined,
 	}));
 
@@ -214,8 +214,8 @@
 				noChevron
 				popoverClose
 				title={m.tool_manage()}
-				after={menuRequests.data?.waiting.length
-					? String(menuRequests.data.waiting.length)
+				after={menuRequests.data?.length
+					? String(menuRequests.data.length)
 					: undefined}
 				data-testid="tool-menu-manage"
 				onClick={() => toolOfTheMenu && showToolManagement(toolOfTheMenu)}
