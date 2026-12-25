@@ -9,7 +9,11 @@ import { type ServerResponse, createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, beforeEach, test } from 'node:test';
 
-import { type Asked, type JsonValue, commands } from '../src/lib/bindings.ts';
+import {
+	type AgentRequest,
+	type JsonValue,
+	commands,
+} from '../src/lib/bindings.ts';
 import { Access } from '../src/lib/editor/access.svelte.ts';
 import {
 	MAX_TURNS,
@@ -224,7 +228,7 @@ beforeEach(() => {
 	editing = Promise.resolve();
 	session = 'maria';
 	commands.gatewayUrl = async () => url;
-	commands.attemptBegin = async (_, asked: Asked) => {
+	commands.attemptBegin = async (_, asked: AgentRequest) => {
 		done.push(`begin ${asked.kind}`);
 		const request =
 			'request' in asked

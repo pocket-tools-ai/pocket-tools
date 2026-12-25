@@ -14,7 +14,8 @@ use tool::{
 use tool_editor::{Attempt, AttemptError, PageShown, RenderReport, Template};
 
 use super::{
-    Asked, ChangedToolInfo, Committed, DraftBackend, EditorMode, Editors, EditorsError, Finished,
+    AgentRequest, ChangedToolInfo, CommitOutcome, DraftBackend, EditorMode, Editors, EditorsError,
+    Finished,
 };
 use crate::tools::Tools;
 use crate::tools::test_device::{
@@ -44,10 +45,10 @@ impl Editors {
         tools: &Tools,
         editor_id: &str,
         work: impl AsyncFnOnce(&mut Attempt) -> Result<(), AttemptError>,
-    ) -> Committed {
+    ) -> CommitOutcome {
         let request = "a change".to_string();
         let begun = self
-            .begin(tools, editor_id, Asked::Change { request })
+            .begin(tools, editor_id, AgentRequest::Change { request })
             .await
             .unwrap();
         assert!(begun.opening.starts_with("Change request: a change"));
@@ -261,7 +262,7 @@ async fn a_dropped_attempt_leaves_the_draft_as_it_was_and_stops_what_works_on_it
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     let request = "un títol més clar".to_string();
     editors
-        .begin(&marta.tools, &editor, Asked::Change { request })
+        .begin(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
     editors.attempt(&editor, retitle).await.unwrap();
@@ -273,8 +274,8 @@ async fn a_dropped_attempt_leaves_the_draft_as_it_was_and_stops_what_works_on_it
         }
     });
     until("the work is under way", async || {
-        let attempting = editors.session(&editor).unwrap().attempting().unwrap();
-        attempting.attempt.try_lock().is_err().then_some(())
+        let running_attempt = editors.session(&editor).unwrap().running_attempt().unwrap();
+        running_attempt.attempt.try_lock().is_err().then_some(())
     })
     .await;
 
@@ -293,7 +294,7 @@ async fn a_dropped_attempt_leaves_the_draft_as_it_was_and_stops_what_works_on_it
     // nothing changed changes nothing.
     let question = "què diu el títol?".to_string();
     editors
-        .begin(&marta.tools, &editor, Asked::Question { question })
+        .begin(&marta.tools, &editor, AgentRequest::Question { question })
         .await
         .unwrap();
     let read = editors.attempt(&editor, async |attempt| {
@@ -316,14 +317,14 @@ async fn a_request_begun_takes_the_place_of_one_that_did_not_finish() {
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     let request = "un títol més clar".to_string();
     editors
-        .begin(&marta.tools, &editor, Asked::Change { request })
+        .begin(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
     editors.attempt(&editor, retitle).await.unwrap();
 
     let question = "què diu el títol?".to_string();
     let begun = editors
-        .begin(&marta.tools, &editor, Asked::Question { question })
+        .begin(&marta.tools, &editor, AgentRequest::Question { question })
         .await;
 
     assert!(
@@ -348,7 +349,7 @@ async fn a_draft_renamed_while_a_change_runs_keeps_its_name() {
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     let request = "un títol més clar".to_string();
     editors
-        .begin(&marta.tools, &editor, Asked::Change { request })
+        .begin(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
     editors.attempt(&editor, retitle).await.unwrap();
@@ -521,7 +522,7 @@ async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it()
     // A new tool's first change starts it from a template.
     let request = "una llista".to_string();
     let begun = editors
-        .begin(&marta.tools, &editor, Asked::Change { request })
+        .begin(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
     assert!(begun.opening.contains("start_from_template"));
@@ -637,7 +638,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     editors.finish(&joan.tools, &joans_editor).await.unwrap();
     // Only an editor trying a change request has one to describe.
     let refused = editors
-        .begin(&joan.tools, &joans_editor, Asked::Description)
+        .begin(&joan.tools, &joans_editor, AgentRequest::Description)
         .await;
     assert!(matches!(refused, Err(EditorsError::NotEditing)));
 
@@ -645,7 +646,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     let martas_editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     assert!(matches!(
         editors
-            .begin(&marta.tools, &martas_editor, Asked::Description)
+            .begin(&marta.tools, &martas_editor, AgentRequest::Description)
             .await,
         Err(EditorsError::Refused(_))
     ));
@@ -678,7 +679,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
 
     // The coding agent says what it does from its files.
     let described = editors
-        .begin(&marta.tools, &editor, Asked::Description)
+        .begin(&marta.tools, &editor, AgentRequest::Description)
         .await
         .unwrap();
     assert!(described.opening.contains("## ui/index.html"));
@@ -686,7 +687,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     assert!(!editors.commit(&editor).await.unwrap().changed);
 
     let resolving = editors
-        .begin(&marta.tools, &editor, Asked::Resolution)
+        .begin(&marta.tools, &editor, AgentRequest::Resolution)
         .await
         .unwrap();
     assert!(resolving.opening.contains("<h1>Mercat</h1>"));
@@ -737,7 +738,7 @@ async fn a_render_never_has_the_persons_data() {
 
     let request = "un títol més clar".to_string();
     editors
-        .begin(&marta.tools, &editor, Asked::Change { request })
+        .begin(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
     editors.attempt(&editor, retitle).await.unwrap();
@@ -833,7 +834,7 @@ async fn another_tool_gets_the_function_that_the_edited_one_calls() {
 
     let request = "que digui què hi ha a la compra".to_string();
     editors
-        .begin(&marta.tools, &editor, Asked::Change { request })
+        .begin(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
     let working = editors.attempt(&editor, async |attempt| {
@@ -928,7 +929,7 @@ async fn an_attempt_dropped_leaves_the_other_tools_as_they_were() {
     let editor = editors.open(&marta.tools, summary).await.unwrap().editor_id;
     let request = "que digui què hi ha a la compra".to_string();
     editors
-        .begin(&marta.tools, &editor, Asked::Change { request })
+        .begin(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
     let working = editors.attempt(&editor, async |attempt| {
@@ -973,7 +974,7 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
 
     // A question leaves it as it was, to be refused again.
     let question = "què diu el títol?".to_string();
-    let asked = Asked::Question { question };
+    let asked = AgentRequest::Question { question };
     editors.begin(&marta.tools, &editor, asked).await.unwrap();
     editors.commit(&editor).await.unwrap();
     assert!(editors.finish(&marta.tools, &editor).await.is_err());
@@ -981,7 +982,7 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
     // Asked for again, the model is told, and starts from what the tool has
     // now. That one stays as it is.
     let request = "torna-hi".to_string();
-    let asked = Asked::Change { request };
+    let asked = AgentRequest::Change { request };
     let begun = editors.begin(&marta.tools, &editor, asked).await.unwrap();
     assert!(begun.opening.contains("\"Compra\" for this one is gone"));
     let again = editors.attempt(&editor, async |attempt| {

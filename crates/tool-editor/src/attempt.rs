@@ -9,7 +9,7 @@ use tool::{NetworkId, Problem, ToolBundle, is_kept_by_the_app};
 use crate::{
     changed_tools::{ChangedTool, ChangedTools, OtherTool, still_to_make, with_changes},
     check::check,
-    draft::{Began, Draft, own_files},
+    draft::{Draft, DraftBase, own_files},
     merge::Conflict,
     naming::{Naming, renamed},
     only_adds::{NotAnAddition, check_only_adds},
@@ -82,7 +82,7 @@ pub struct Attempt {
     /// Nothing changed since the check last passed, or since the request
     /// began.
     checked: bool,
-    began: Began,
+    base: DraftBase,
 }
 
 /// A file as the model is shown it: text, cut short past what is worth
@@ -216,7 +216,7 @@ impl Attempt {
             other_tools,
             was_called: draft.name(),
             checked: true,
-            began: draft.began.clone(),
+            base: draft.base.clone(),
         };
         let files = format!(
             "\n\nThe tool's files now:\n{}",
@@ -382,7 +382,7 @@ impl Attempt {
     /// next, for its code to be tried.
     pub fn next_version(&self, other_tool: Option<NetworkId>) -> Result<ToolBundle, AttemptError> {
         let Some(tool_id) = other_tool else {
-            return Ok(self.began.next_version(self.files.clone()));
+            return Ok(self.base.next_version(self.files.clone()));
         };
         match self.changed_tools.get(&tool_id) {
             Some(changed) => Ok(changed.next_version()),
@@ -399,8 +399,8 @@ impl Attempt {
     /// came of it.
     pub async fn check(&mut self, page: PageShown) -> Result<String, AttemptError> {
         self.refuse_in_a_question()?;
-        let next = self.began.next_version(self.files.clone());
-        let before = self.began.tool().clone();
+        let next = self.base.next_version(self.files.clone());
+        let before = self.base.tool().clone();
         let checked = check(before, next, &self.other_tools, &self.changed_tools, page);
         let checked = checked.await;
         self.checked = checked.report.valid();

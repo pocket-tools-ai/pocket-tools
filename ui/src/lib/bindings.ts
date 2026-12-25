@@ -87,7 +87,7 @@ export const commands = {
 	 *  place of anything asked before that did not finish. Resolves with what
 	 *  the coding model is sent first.
 	 */
-	attemptBegin: (editorId: string, asked: Asked, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Begun>>("attempt_begin", { editorId, asked }, options),
+	attemptBegin: (editorId: string, asked: AgentRequest, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<AttemptStart>>("attempt_begin", { editorId, asked }, options),
 	/**
 	 *  The person's other tools, and the functions each has and calls. In the
 	 *  commands after it, `other_tool` is one of them by its id, or nothing for
@@ -127,7 +127,7 @@ export const commands = {
 	 */
 	attemptFailingCheck: (editorId: string, page: PageShown, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("attempt_failing_check", { editorId, page }, options),
 	/**  The request finished: the attempt's files become the draft's. */
-	attemptCommit: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Committed>>("attempt_commit", { editorId }, options),
+	attemptCommit: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<CommitOutcome>>("attempt_commit", { editorId }, options),
 	/**
 	 *  Drops the attempt at the request that runs: nothing of it stays, and a
 	 *  tool still at work on it stops.
@@ -194,6 +194,17 @@ export const events = {
 /* Types */
 export type Access = "read" | "write" | "manage";
 
+/**  What the interface asks the coding agent. */
+export type AgentRequest = { kind: "change"; request: string } | { kind: "question"; question: string } | 
+/**  What the change request the editor tries does, from its files. */
+{ kind: "description" } | 
+/**
+ *  The change request's side of the files it and the newest version
+ *  both changed, brought into the draft. Only once: they are then as
+ *  the newest version has them, unless this finishes.
+ */
+{ kind: "resolution" };
+
 /**
  *  A call the person let go to `targets` only this time: until the tool that
  *  calls is closed, nothing kept.
@@ -208,22 +219,11 @@ export type AllowedForNow = {
 /**  Tells the UI to take what just arrived. */
 export type AppOpened = null;
 
-/**  What the interface asks the coding agent. */
-export type Asked = { kind: "change"; request: string } | { kind: "question"; question: string } | 
-/**  What the change request the editor tries does, from its files. */
-{ kind: "description" } | 
-/**
- *  The change request's side of the files it and the newest version
- *  both changed, brought into the draft. Only once: they are then as
- *  the newest version has them, unless this finishes.
- */
-{ kind: "resolution" };
-
 /**
  *  What the coding model is sent first for a request: its instructions,
  *  and the request with what it needs to begin.
  */
-export type Begun = {
+export type AttemptStart = {
 	instructions: string,
 	opening: string,
 };
@@ -305,7 +305,7 @@ export type CommandError =
  */
 { kind: "toolChangedSince"; message: string };
 
-export type Committed = {
+export type CommitOutcome = {
 	/**  Whether the draft is other than before. */
 	changed: boolean,
 };
