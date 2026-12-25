@@ -137,8 +137,7 @@ pub fn record(device: &Device, tool_id: NetworkId) -> ToolRecord {
     device.tools.record(tool_id).unwrap()
 }
 
-/// The node of the tool, as it is if the tool is open, or opened: which
-/// moves it to the author's newest version if it can.
+/// The node of the tool, as it is if the tool is open, or opened.
 async fn opened(device: &Device, tool_id: NetworkId) -> Arc<tool_node::ToolNode> {
     match device.tools.node(tool_id).await {
         Ok(node) => node,
@@ -233,12 +232,13 @@ pub async fn page_of(device: &Device, tool_id: NetworkId) -> String {
     String::from_utf8(page.to_vec()).unwrap()
 }
 
-/// Opens and closes the tool, as someone using it would, until it opens on
+/// Opens and closes the tool, as someone using it would, until it moves to
 /// a newer version. Gives the hash of the bundle it now runs.
 pub async fn reopen_on_newer_version(device: &Device, tool_id: NetworkId) -> tool::BundleHash {
     let before = record(device, tool_id).bundle_hash;
-    until("the tool opens on a newer version", async || {
+    until("the tool moves to a newer version", async || {
         device.tools.open(tool_id).await.unwrap();
+        device.tools.move_to_newest_version(tool_id).await.unwrap();
         // Time for the author's versions to arrive, for the next time.
         tokio::time::sleep(Duration::from_millis(500)).await;
         device.tools.close(tool_id).await;

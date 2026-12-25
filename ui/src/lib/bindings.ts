@@ -155,9 +155,9 @@ export const commands = {
 	 */
 	googleClient: (options?: InvokeOptions) => __TAURI_INVOKE<GoogleClient | null>("google_client", undefined, options),
 	/**
-	 *  Starts the tool's network; it runs until the tool is closed. Answers the
-	 *  bundle it runs then: opening moves it to its author's newest version
-	 *  first, whose files show instead of those that may have begun to.
+	 *  Starts the tool's network, which runs until the tool is closed, and moves
+	 *  the tool to its author's newest version. Answers the bundle it runs then,
+	 *  whose files show instead of those that may have begun to.
 	 */
 	openTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("open_tool", { toolId }, options),
 	closeTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_tool", { toolId }, options),

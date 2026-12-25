@@ -31,16 +31,20 @@ pub enum CallOrigin {
     Render(String),
 }
 
-/// Starts the tool's network; it runs until the tool is closed. Answers the
-/// bundle it runs then: opening moves it to its author's newest version
-/// first, whose files show instead of those that may have begun to.
+/// Starts the tool's network, which runs until the tool is closed, and moves
+/// the tool to its author's newest version. Answers the bundle it runs then,
+/// whose files show instead of those that may have begun to.
 #[tauri::command]
 #[specta::specta]
 pub async fn open_tool(
     tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
 ) -> Result<tool::BundleHash, CommandError> {
-    let node = tools.open(tool_id).await?;
+    // Open first, so that its network does not close in between only to open
+    // again.
+    tools.open(tool_id).await?;
+    tools.move_to_newest_version(tool_id).await?;
+    let node = tools.node(tool_id).await?;
     Ok(node.tool().bundle().hash())
 }
 

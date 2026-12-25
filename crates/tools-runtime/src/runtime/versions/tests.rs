@@ -294,6 +294,8 @@ async fn until_refused(device: &Device, tool_id: NetworkId, count: usize) {
         (arrived && refused).then_some(())
     })
     .await;
+    // Told to move, it stays where it is.
+    device.tools.move_to_newest_version(tool_id).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
