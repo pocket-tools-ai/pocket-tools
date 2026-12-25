@@ -5,16 +5,17 @@ use tool::NetworkId;
 use super::{CommandError, changing_tools};
 
 use crate::{
-    changed::Mutated,
-    links, opened_files,
+    changed::Mutated, cloning::clone_tool as clone_as, links, opened_files,
     pending_installs::PendingInstalls,
-    sharing::Sharing,
-    tools::{ToolChangeRequests, ToolInfo, Tools, VersionInfo},
 };
+use tools_runtime::{ToolChangeRequests, ToolInfo, ToolsRuntime, VersionInfo};
 
 #[tauri::command]
 #[specta::specta]
-pub async fn tool(tools: State<'_, Tools>, tool_id: NetworkId) -> Result<ToolInfo, CommandError> {
+pub async fn tool(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: NetworkId,
+) -> Result<ToolInfo, CommandError> {
     Ok(tools.tool_info(tool_id).await?)
 }
 
@@ -22,7 +23,7 @@ pub async fn tool(tools: State<'_, Tools>, tool_id: NetworkId) -> Result<ToolInf
 #[tauri::command]
 #[specta::specta]
 pub fn tool_versions(
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
 ) -> Result<Vec<VersionInfo>, CommandError> {
     Ok(tools.tool_versions(tool_id)?)
@@ -33,7 +34,7 @@ pub fn tool_versions(
 #[tauri::command]
 #[specta::specta]
 pub async fn tool_change_requests(
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
 ) -> Result<ToolChangeRequests, CommandError> {
     Ok(tools.tool_change_requests(tool_id).await?)
@@ -45,7 +46,7 @@ pub async fn tool_change_requests(
 #[specta::specta]
 pub async fn delete_tool(
     app: AppHandle,
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
 ) -> Result<Mutated<()>, CommandError> {
     #[cfg(desktop)]
@@ -68,7 +69,7 @@ pub struct ToolClosed(pub NetworkId);
 #[specta::specta]
 pub async fn show_tool_window(
     app: AppHandle,
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
     route: Option<String>,
 ) -> Result<bool, CommandError> {
@@ -115,16 +116,15 @@ pub enum Checked {
 #[specta::specta]
 pub async fn check_tool(
     app: AppHandle,
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     pending: State<'_, PendingInstalls>,
-    sharing: State<'_, Sharing>,
     url: String,
 ) -> Result<Checked, CommandError> {
     let (bundle, route) = match opened_files::tool_file_at(&url) {
         Some(file) => (opened_files::read(&app, file)?, None),
         None => {
             let link = links::link_in(&url)?;
-            (sharing.fetch(link.bundle).await?, link.route)
+            (tools.fetch_shared_bundle(link.bundle).await?, link.route)
         }
     };
     let checked = match tools.check(bundle).await? {
@@ -145,7 +145,7 @@ pub async fn check_tool(
 #[tauri::command]
 #[specta::specta]
 pub async fn install(
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     pending: State<'_, PendingInstalls>,
     pending_id: String,
 ) -> Result<Mutated<NetworkId>, CommandError> {
@@ -167,7 +167,7 @@ pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
 #[tauri::command]
 #[specta::specta]
 pub async fn share_tool(
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
     route: Option<String>,
 ) -> Result<String, CommandError> {
@@ -180,7 +180,7 @@ pub async fn share_tool(
 #[tauri::command]
 #[specta::specta]
 pub async fn save_tool_file(
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
     path: std::path::PathBuf,
 ) -> Result<(), CommandError> {
@@ -193,18 +193,20 @@ pub async fn save_tool_file(
 #[tauri::command]
 #[specta::specta]
 pub async fn clone_tool(
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
     name: String,
 ) -> Result<Mutated<NetworkId>, CommandError> {
-    changing_tools(&tools, tools.clone_tool(tool_id, &name)).await
+    changing_tools(&tools, clone_as(&tools, tool_id, &name)).await
 }
 
 /// Opens every tool's network for a moment, so that change requests and
 /// their answers come in, told as they do. Resolves once done.
 #[tauri::command]
 #[specta::specta]
-pub async fn catch_up_on_change_requests(tools: State<'_, Tools>) -> Result<(), CommandError> {
+pub async fn catch_up_on_change_requests(
+    tools: State<'_, ToolsRuntime>,
+) -> Result<(), CommandError> {
     tools.catch_up().await;
     Ok(())
 }

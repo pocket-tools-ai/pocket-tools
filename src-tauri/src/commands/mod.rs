@@ -14,13 +14,14 @@ pub mod voice;
 
 pub use error::CommandError;
 
-use crate::{changed::Mutated, tools::Tools};
+use crate::changed::Mutated;
+use tools_runtime::ToolsRuntime;
 
 /// Answers with what `work` gives and what it changed of the tools: what
 /// differs between before and after it. The interface hears of those as
 /// the tools change, whoever changes them.
 async fn changing_tools<T, E>(
-    tools: &Tools,
+    tools: &ToolsRuntime,
     work: impl Future<Output = Result<T, E>>,
 ) -> Result<Mutated<T>, CommandError>
 where
@@ -29,5 +30,6 @@ where
     let before = tools.snapshot();
     let value = work.await?;
     let changed = tools.snapshot().changed_since(&before);
+    let changed = changed.into_iter().map(Into::into).collect();
     Ok(Mutated { value, changed })
 }

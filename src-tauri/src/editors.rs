@@ -27,7 +27,7 @@ use tool_editor::{
 };
 use tool_store::Database;
 
-use crate::tools::{EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime};
+use tools_runtime::{EditOutcome, RequestBundles, ToolsRuntime, ToolsRuntimeError, run_blocking};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -49,7 +49,7 @@ pub enum EditorsError {
     #[error(transparent)]
     SimulatedBackend(#[from] SimulatedBackendError),
     #[error(transparent)]
-    Tools(#[from] ToolsError),
+    Tools(#[from] ToolsRuntimeError),
 }
 
 /// Whose draft an editor's is, which decides what being done makes of it.
@@ -263,7 +263,7 @@ impl Session {
             let next = locked(&self.draft).next_version_of(files);
             let tool = compiled(next).await?;
             let backend =
-                off_the_runtime(move || Ok(SimulatedBackend::with_scenario_data(tool))).await??;
+                run_blocking(move || Ok(SimulatedBackend::with_scenario_data(tool))).await??;
             *rendered = Some((hash, backend));
         }
         Ok(rendered)
@@ -293,7 +293,7 @@ fn tool_name(asked: &str) -> Result<String, EditorsError> {
 }
 
 async fn compiled(files: ToolBundle) -> Result<Arc<Tool>, EditorsError> {
-    let tool = off_the_runtime(move || Ok(files.compile()?)).await?;
+    let tool = run_blocking(move || Ok(files.compile()?)).await?;
     Ok(Arc::new(tool))
 }
 
@@ -352,7 +352,7 @@ impl Editors {
     /// on a copy of its data.
     pub async fn open(
         &self,
-        tools: &Tools,
+        tools: &ToolsRuntime,
         tool_id: NetworkId,
     ) -> Result<OpenedEditor, EditorsError> {
         self.open_on(tools, tool_id, None).await
@@ -363,7 +363,7 @@ impl Editors {
     /// tool's data.
     pub async fn open_change_request(
         &self,
-        tools: &Tools,
+        tools: &ToolsRuntime,
         tool_id: NetworkId,
         change_request: OpHash,
     ) -> Result<OpenedEditor, EditorsError> {
@@ -379,7 +379,7 @@ impl Editors {
 
     async fn open_on(
         &self,
-        tools: &Tools,
+        tools: &ToolsRuntime,
         tool_id: NetworkId,
         change_request: Option<TriedRequest>,
     ) -> Result<OpenedEditor, EditorsError> {
@@ -427,7 +427,11 @@ impl Editors {
     /// Starts editing a tool this device makes now: a blank one called
     /// `name`, with no data. Nothing of it leaves the editor until the
     /// person is done, which publishes its first version.
-    pub async fn create(&self, tools: &Tools, name: &str) -> Result<OpenedEditor, EditorsError> {
+    pub async fn create(
+        &self,
+        tools: &ToolsRuntime,
+        name: &str,
+    ) -> Result<OpenedEditor, EditorsError> {
         let made = compiled(tools.made_here(blank(&tool_name(name)?))?).await?;
         let no_data = Database::open_in_memory().map_err(SimulatedBackendError::from)?;
         let backend = SimulatedBackend::new(tools.me()?, made.clone(), no_data)?;
@@ -451,7 +455,7 @@ impl Editors {
         // With conflicts still to resolve it may not compile: what is on show
         // then goes on as it was.
         match session.run_draft().await {
-            Ok(()) | Err(EditorsError::Tools(ToolsError::Tool(_))) => Ok(name),
+            Ok(()) | Err(EditorsError::Tools(ToolsRuntimeError::Tool(_))) => Ok(name),
             Err(error) => Err(error),
         }
     }
@@ -492,7 +496,7 @@ impl Editors {
     /// files, in place of anything asked before that did not finish.
     pub async fn begin(
         &self,
-        tools: &Tools,
+        tools: &ToolsRuntime,
         editor_id: &str,
         asked: AgentRequest,
     ) -> Result<AttemptStart, EditorsError> {
@@ -602,7 +606,7 @@ impl Editors {
     }
 
     /// Turns down the change request the editor tries, and closes it.
-    pub async fn decline(&self, tools: &Tools, editor_id: &str) -> Result<(), EditorsError> {
+    pub async fn decline(&self, tools: &ToolsRuntime, editor_id: &str) -> Result<(), EditorsError> {
         let session = self.session(editor_id)?;
         let EditTarget::ChangeRequest { tool_id, tried, .. } = &session.target else {
             return Err(not_trying_a_request());
@@ -629,7 +633,7 @@ impl Editors {
     /// stays, to try again or discard.
     pub async fn finish(
         &self,
-        tools: &Tools,
+        tools: &ToolsRuntime,
         editor_id: &str,
     ) -> Result<Option<Finished>, EditorsError> {
         let session = self.session(editor_id)?;
@@ -673,7 +677,7 @@ impl Editors {
     /// twice.
     async fn save_changed_tools(
         &self,
-        tools: &Tools,
+        tools: &ToolsRuntime,
         session: &Session,
     ) -> Result<Vec<EditOutcome>, EditorsError> {
         let changed_tools: Vec<ChangedTool> =
@@ -684,7 +688,7 @@ impl Editors {
             let now = match tools.get(tool_id).await {
                 Ok(tool) => tool,
                 // Deleted since.
-                Err(ToolsError::UnknownTool(_)) => continue,
+                Err(ToolsRuntimeError::UnknownTool(_)) => continue,
                 Err(error) => return Err(error.into()),
             };
             let merged = changed.merge_into(&now);
@@ -717,7 +721,7 @@ impl Editors {
         let Some(function) = tool.functions().get(function_name).cloned() else {
             return Err(AttemptError::NoSuchFunction(function_name.to_string()).into());
         };
-        let trying = off_the_runtime(move || {
+        let trying = run_blocking(move || {
             Ok(SimulatedBackend::with_scenario_data(tool)
                 .and_then(|backend| backend.try_function(&function, &input)))
         });

@@ -7,6 +7,7 @@ use serde::Serialize;
 use tauri::AppHandle;
 use tauri_specta::Event;
 use tool::NetworkId;
+use tools_runtime::ToolsChange;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, specta::Type, tauri_specta::Event)]
 #[serde(
@@ -31,13 +32,24 @@ pub enum Changed {
     },
 }
 
+impl From<ToolsChange> for Changed {
+    fn from(change: ToolsChange) -> Self {
+        match change {
+            ToolsChange::InstalledTools => Changed::InstalledTools,
+            ToolsChange::Tool { tool_id } => Changed::Tool { tool_id },
+            ToolsChange::ToolVersions { tool_id } => Changed::ToolVersions { tool_id },
+            ToolsChange::ToolChangeRequests { tool_id } => Changed::ToolChangeRequests { tool_id },
+        }
+    }
+}
+
 #[derive(Serialize, specta::Type)]
 pub struct Mutated<T> {
     pub value: T,
     pub changed: Vec<Changed>,
 }
 
-pub fn tell(app: &AppHandle, changed: &[Changed]) {
+pub fn tell(app: &AppHandle, changed: impl IntoIterator<Item = Changed>) {
     for change in changed {
         if let Err(error) = change.clone().emit(app) {
             log::warn!("{change:?} could not be told: {error}");

@@ -16,9 +16,9 @@ use tool_editor::AnswerWithEvents;
 use tool_node::{EphemeralMessage, NodeEvent, TopicId};
 use tool_store::StoreEvent;
 
-use crate::{
-    editors::{DraftBackend, Editors},
-    tools::{AllowedForNow, BridgedCallError, CallingTool, DecisionNeeded, Tools, UndecidedCall},
+use crate::editors::{DraftBackend, Editors};
+use tools_runtime::{
+    AllowedForNow, BridgedCallError, CallingTool, DecisionNeeded, ToolsRuntime, UndecidedCall,
 };
 
 /// Where a call comes from: those of an open tool, of the draft on show in a
@@ -37,7 +37,7 @@ pub enum CallOrigin {
 #[tauri::command]
 #[specta::specta]
 pub async fn open_tool(
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
 ) -> Result<tool::BundleHash, CommandError> {
     let node = tools.open(tool_id).await?;
@@ -46,7 +46,10 @@ pub async fn open_tool(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn close_tool(tools: State<'_, Tools>, tool_id: NetworkId) -> Result<(), CommandError> {
+pub async fn close_tool(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: NetworkId,
+) -> Result<(), CommandError> {
     tools.close(tool_id).await;
     Ok(())
 }
@@ -68,7 +71,7 @@ pub enum ToolCallAnswer {
 #[expect(clippy::too_many_arguments, reason = "the interface names each")]
 pub async fn tool_call(
     app: AppHandle,
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     editors: State<'_, Editors>,
     origin: CallOrigin,
     method: String,

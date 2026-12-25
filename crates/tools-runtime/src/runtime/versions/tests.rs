@@ -8,9 +8,9 @@ use serde_json::{Value, json};
 use tool::{NetworkId, testing::TestTool};
 use tool_node::Update;
 
-use crate::tools::{
-    ToolsError,
-    test_device::{
+use crate::{
+    ToolsRuntimeError,
+    testing::{
         Device, MemRelay, add, add_item, bundle, items, page_of, record, reopen_on_newer_version,
         restyled, shopping_list, until, until_items, with_quantities,
     },
@@ -25,7 +25,7 @@ async fn a_tool_whose_rules_break_its_scenarios_is_not_installed() {
     let broken = shopping_list().scenarios(removes_nothing);
     let refused = joan.tools.check(broken.bundle()).await;
     assert!(
-        matches!(&refused, Err(ToolsError::Tool(tool::ToolError(problems)))
+        matches!(&refused, Err(ToolsRuntimeError::Tool(tool::ToolError(problems)))
             if problems[0].file == "scenarios.json"),
         "{refused:?}"
     );
@@ -71,7 +71,7 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
     let link = marta.share(compra).await;
-    let joans = joan.install_link(&link).await;
+    let joans = joan.install_shared(link).await;
     assert_eq!(
         record(&joan, joans).network_id,
         record(&marta, compra).network_id
@@ -103,7 +103,7 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    let joans = joan.install_link(&marta.share(compra).await).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
     add_item(&joan, joans, "pa").await;
     joan.tools.close(joans).await;
     until_items(&marta, compra, &[(joan.author(), "pa")]).await;
@@ -138,7 +138,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    let joans = joan.install_link(&marta.share(compra).await).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
     add_item(&marta, compra, "pomes").await;
     add_item(&joan, joans, "pa").await;
     let (martas_key, joans_key) = (marta.author(), joan.author());
@@ -251,7 +251,7 @@ async fn only_the_author_publishes_versions() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    let joans = joan.install_link(&marta.share(compra).await).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
 
     // Going around the app: the tool's network refuses it before it is
     // signed.
@@ -293,7 +293,7 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    let joans = joan.install_link(&marta.share(compra).await).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
     marta
         .tools
         .edit(compra, with_quantities().bundle())
@@ -346,7 +346,7 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
             .collect(),
     );
     let rules = forgetful.rules_hash();
-    let (hash, _kept) = marta.blobs.put_bundle(&forgetful).await.unwrap();
+    let (hash, _kept) = marta.tools.blobs.put_bundle(&forgetful).await.unwrap();
     let node = marta.tools.open(compra).await.unwrap();
     node.versions().publish_version(hash, rules).await.unwrap();
 
@@ -370,14 +370,14 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    let joans = joan.install_link(&marta.share(compra).await).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
     let before = record(&joan, joans);
     let current = marta.tools.get(compra).await.unwrap();
 
     // New rules, published as if they were the old ones.
     let relabelled = with_quantities().bundle().as_version_after(&current);
     let misnamed = current.rules_hash();
-    let (hash, _kept) = marta.blobs.put_bundle(&relabelled).await.unwrap();
+    let (hash, _kept) = marta.tools.blobs.put_bundle(&relabelled).await.unwrap();
     {
         let node = marta.tools.open(compra).await.unwrap();
         node.versions()
@@ -409,7 +409,7 @@ async fn a_version_with_another_genesis_is_refused() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    let joans = joan.install_link(&marta.share(compra).await).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
     let before = record(&joan, joans);
     let current = marta.tools.get(compra).await.unwrap();
     let rules = current.rules_hash();
@@ -427,7 +427,7 @@ async fn a_version_with_another_genesis_is_refused() {
         "genesis.json".to_string(),
         serde_json::to_vec(&genesis).unwrap(),
     );
-    let (hash, _kept) = marta.blobs.put_bundle(&bundle(files)).await.unwrap();
+    let (hash, _kept) = marta.tools.blobs.put_bundle(&bundle(files)).await.unwrap();
     {
         let node = marta.tools.open(compra).await.unwrap();
         node.versions().publish_version(hash, rules).await.unwrap();
@@ -488,10 +488,10 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
         pere.tools.check(another_look),
         pere.tools.check(another_author),
     );
-    assert!(matches!(first, Err(ToolsError::Refused(_))));
-    assert!(matches!(second, Err(ToolsError::Refused(_))));
+    assert!(matches!(first, Err(ToolsRuntimeError::Refused(_))));
+    assert!(matches!(second, Err(ToolsRuntimeError::Refused(_))));
     assert!(pere.tools.recorded().is_empty());
-    assert!(networks_on(&pere).is_empty(), "{:?}", networks_on(&pere));
+    assert!(pere.network_dirs().is_empty(), "{:?}", pere.network_dirs());
     marta.close().await;
     pere.close().await;
 }
@@ -505,28 +505,8 @@ async fn uninstalling_takes_the_tool_and_its_data_away() {
     marta.tools.close(compra).await;
     marta.tools.uninstall(compra).await.unwrap();
     assert!(marta.tools.record(compra).is_err());
-    assert!(
-        !marta
-            .files
-            .network_dir(compra)
-            .unwrap()
-            .join("data.db")
-            .exists()
-    );
+    assert!(marta.network_dirs().is_empty());
     marta.close().await;
-}
-
-/// What the device stores of networks, by folder name.
-fn networks_on(device: &Device) -> Vec<String> {
-    let anywhere = device.files.passing_network_dir().unwrap();
-    let networks = anywhere.parent().unwrap();
-    std::fs::remove_dir(&anywhere).unwrap();
-    let mut names: Vec<String> = std::fs::read_dir(networks)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .collect();
-    names.sort();
-    names
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -541,7 +521,7 @@ async fn a_tool_looked_at_and_not_installed_leaves_nothing_behind() {
     // Checked, and then the person does not install it.
     let checked = pere.tools.check(files).await.unwrap().unwrap();
     assert_eq!(checked.tool().name(), "Compra");
-    assert!(networks_on(&pere).is_empty(), "{:?}", networks_on(&pere));
+    assert!(pere.network_dirs().is_empty(), "{:?}", pere.network_dirs());
     assert!(pere.tools.recorded().is_empty());
     marta.close().await;
     pere.close().await;
@@ -553,7 +533,7 @@ async fn a_new_name_is_a_new_version_like_any_other() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    joan.install_link(&marta.share(compra).await).await;
+    joan.install_shared(marta.share(compra).await).await;
 
     let mercat = shopping_list().name("Mercat");
     let edited = marta.tools.edit(compra, mercat.clone().bundle()).await;

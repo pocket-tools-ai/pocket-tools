@@ -1,5 +1,5 @@
-//! The app's own node, running as long as the app does. It holds the
-//! personal space: what this person has, encrypted, with only them in it.
+//! The personal space: what this person has, encrypted, with only them in it.
+//! It is in a network of its own, whose node runs as long as the runtime does.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -28,11 +28,11 @@ const NETWORK_DATABASE: &str = "network.db";
 const PERSONAL_SPACE_ID: &str = "personal-space-id";
 
 #[derive(thiserror::Error, Debug)]
-pub enum AppNodeError {
-    #[error("the app's node could not start: {0}")]
+pub enum PersonalSpaceError {
+    #[error("the personal space's node could not start: {0}")]
     Spawn(String),
     #[error("the personal space could not be opened: {0}")]
-    PersonalSpace(String),
+    Unreadable(String),
     #[error("the operation could not be published: {0}")]
     Publish(String),
 }
@@ -49,10 +49,10 @@ pub struct ToolRecord {
     pub bundle_hash: BundleHash,
 }
 
-/// A tool that calls a function of another, through the app.
+/// A tool that calls a function of another.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct BridgedCall {
+pub(crate) struct BridgedCall {
     pub caller: NetworkId,
     pub function_hash: FunctionHash,
     pub target: NetworkId,
@@ -68,7 +68,7 @@ pub enum Permission {
 /// What the person has said of which tools answer a function that one of
 /// them calls.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct DecidedPermissions {
+pub(crate) struct DecidedPermissions {
     /// They have not decided on a tool that is not here.
     pub permissions: HashMap<NetworkId, Permission>,
     /// The one that answers when only one should.
@@ -88,7 +88,7 @@ impl DecidedPermissions {
 /// What can be published in the personal space.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
-pub enum PersonalOp {
+pub(crate) enum PersonalOp {
     ToolInstalled(ToolRecord),
     ToolRemoved {
         network_id: NetworkId,
@@ -101,7 +101,7 @@ pub enum PersonalOp {
 
 /// What the personal space holds, after every operation so far.
 #[derive(Clone, Debug, Default)]
-pub struct Personal {
+pub(crate) struct PersonalSpaceContents {
     /// What a tool is called lives in its files, which can change.
     pub tools: Vec<ToolRecord>,
     /// By the tool that calls and the function.
@@ -111,7 +111,7 @@ pub struct Personal {
     applied: HashSet<Hash>,
 }
 
-impl Personal {
+impl PersonalSpaceContents {
     fn decided_permissions_mut(&mut self, call: &BridgedCall) -> &mut DecidedPermissions {
         self.decided_permissions
             .entry((call.caller, call.function_hash))
@@ -157,24 +157,24 @@ impl Personal {
     }
 }
 
-pub struct AppNode {
+pub(crate) struct PersonalSpace {
     p2panda: p2panda::Node,
-    personal_space: Space<PersonalOp>,
-    personal: watch::Sender<Personal>,
+    space: Space<PersonalOp>,
+    contents: watch::Sender<PersonalSpaceContents>,
     /// Held by whoever publishes until what it published is applied, so
     /// this device's own operations are applied in the order of its log.
     publishing: Mutex<()>,
     applying: JoinHandle<()>,
 }
 
-/// The network every device of the app is in.
+/// The network the personal space of every device is in.
 fn network_id() -> [u8; 32] {
     *blake3::hash(b"app network").as_bytes()
 }
 
-impl AppNode {
+impl PersonalSpace {
     /// `dir` holds the node's database.
-    pub async fn open(credentials: Credentials, dir: &Path) -> Result<Self, AppNodeError> {
+    pub async fn open(credentials: Credentials, dir: &Path) -> Result<Self, PersonalSpaceError> {
         let database = dir.join(NETWORK_DATABASE);
         let p2panda = p2panda::Node::builder()
             .network_id(network_id())
@@ -182,43 +182,43 @@ impl AppNode {
             .database_url(&format!("sqlite://{}?mode=rwc", database.display()))
             .spawn()
             .await
-            .map_err(|error| AppNodeError::Spawn(error.to_string()))?;
+            .map_err(|error| PersonalSpaceError::Spawn(error.to_string()))?;
 
         let space_id_path = dir.join(PERSONAL_SPACE_ID);
         let space_id = std::fs::read_to_string(&space_id_path)
             .ok()
             .and_then(|hex| blake3::Hash::from_hex(hex.trim()).ok());
         let newly_created = space_id.is_none();
-        let (personal_space, mut ops) = if let Some(space_id) = space_id {
+        let (space, mut ops) = if let Some(space_id) = space_id {
             let (pending, ops) = p2panda
                 .space_from::<PersonalOp>(*space_id.as_bytes(), StreamFrom::Start, None)
                 .await
-                .map_err(|error| AppNodeError::PersonalSpace(error.to_string()))?;
+                .map_err(|error| PersonalSpaceError::Unreadable(error.to_string()))?;
             let space = pending
                 .joined()
                 .await
-                .map_err(|error| AppNodeError::PersonalSpace(error.to_string()))?;
+                .map_err(|error| PersonalSpaceError::Unreadable(error.to_string()))?;
             (space, ops)
         } else {
             let created = p2panda
                 .create_space::<PersonalOp>()
                 .await
-                .map_err(|error| AppNodeError::PersonalSpace(error.to_string()))?;
+                .map_err(|error| PersonalSpaceError::Unreadable(error.to_string()))?;
             std::fs::write(&space_id_path, created.0.id().to_hex().as_str())
-                .map_err(|error| AppNodeError::PersonalSpace(error.to_string()))?;
+                .map_err(|error| PersonalSpaceError::Unreadable(error.to_string()))?;
             created
         };
 
-        let personal = watch::Sender::new(Personal::default());
+        let contents = watch::Sender::new(PersonalSpaceContents::default());
         let (replayed, replay_ended) = tokio::sync::oneshot::channel();
-        let arriving = personal.clone();
+        let arriving = contents.clone();
         let applying = tokio::spawn(async move {
             let mut replayed = Some(replayed);
             while let Some(event) = ops.next().await {
                 match event {
                     StreamEvent::Processed { operation, .. } => {
                         let (id, op) = (operation.id(), operation.message().clone());
-                        arriving.send_if_modified(|personal| personal.apply(id, op));
+                        arriving.send_if_modified(|contents| contents.apply(id, op));
                     }
                     StreamEvent::ReplayEnded => {
                         if let Some(replayed) = replayed.take() {
@@ -233,31 +233,33 @@ impl AppNode {
         if !newly_created {
             tokio::time::timeout(REPLAY_TIMEOUT, replay_ended)
                 .await
-                .map_err(|_| AppNodeError::PersonalSpace("reading it took too long".to_string()))?
                 .map_err(|_| {
-                    AppNodeError::PersonalSpace("it stopped while being read".to_string())
+                    PersonalSpaceError::Unreadable("reading it took too long".to_string())
+                })?
+                .map_err(|_| {
+                    PersonalSpaceError::Unreadable("it stopped while being read".to_string())
                 })?;
         }
-        Ok(AppNode {
+        Ok(PersonalSpace {
             p2panda,
-            personal_space,
-            personal,
+            space,
+            contents,
             publishing: Mutex::default(),
             applying,
         })
     }
 
-    pub fn personal(&self) -> watch::Receiver<Personal> {
-        self.personal.subscribe()
+    pub fn contents(&self) -> watch::Receiver<PersonalSpaceContents> {
+        self.contents.subscribe()
     }
 
     /// Resolves once the operation is applied here, so whoever reads the
     /// personal space right after sees it.
-    pub async fn publish(&self, op: PersonalOp) -> Result<(), AppNodeError> {
-        let publish_error = |error: String| AppNodeError::Publish(error);
+    pub async fn publish(&self, op: PersonalOp) -> Result<(), PersonalSpaceError> {
+        let publish_error = |error: String| PersonalSpaceError::Publish(error);
         let _one_at_a_time = self.publishing.lock().await;
         let published = self
-            .personal_space
+            .space
             .publish(op.clone())
             .await
             .map_err(|error| publish_error(error.to_string()))?;
@@ -265,8 +267,8 @@ impl AppNode {
         published
             .await
             .map_err(|error| publish_error(error.to_string()))?;
-        self.personal
-            .send_if_modified(|personal| personal.apply(id, op));
+        self.contents
+            .send_if_modified(|contents| contents.apply(id, op));
         Ok(())
     }
 
@@ -301,27 +303,28 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let credentials = Credentials::generate();
 
-        let node = AppNode::open(credentials.clone(), dir.path())
+        let personal_space = PersonalSpace::open(credentials.clone(), dir.path())
             .await
             .unwrap();
-        node.publish(PersonalOp::ToolInstalled(record()))
+        personal_space
+            .publish(PersonalOp::ToolInstalled(record()))
             .await
             .unwrap();
         // There as soon as it is published.
-        assert_eq!(node.personal().borrow().tools, vec![record()]);
-        node.close().await;
+        assert_eq!(personal_space.contents().borrow().tools, vec![record()]);
+        personal_space.close().await;
 
         // Reopened, everything is there before anyone asks.
-        let node = AppNode::open(credentials, dir.path()).await.unwrap();
-        assert_eq!(node.personal().borrow().tools, vec![record()]);
-        node.close().await;
+        let personal_space = PersonalSpace::open(credentials, dir.path()).await.unwrap();
+        assert_eq!(personal_space.contents().borrow().tools, vec![record()]);
+        personal_space.close().await;
     }
 
     #[test]
     fn an_operation_that_arrives_again_changes_nothing() {
         let installed = Hash::digest(b"installed");
         let network_id = record().network_id;
-        let mut personal = Personal::default();
+        let mut personal = PersonalSpaceContents::default();
         assert!(personal.apply(installed, PersonalOp::ToolInstalled(record())));
         assert!(personal.apply(
             Hash::digest(b"removed"),

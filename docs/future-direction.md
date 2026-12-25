@@ -9,9 +9,13 @@ Today a tool only shows inside this app. We want to get to:
 
 1. **A standalone app for one tool.** A Tauri app that ships a single tool,
    built on `tool-node` the way this app is (one node per tool, so
-   `tool-node` must stay usable on its own). This app becomes the launcher
-   on top: installing, sharing, versions, change requests, the editor and
-   the personal space.
+   `tool-node` must stay usable on its own). This app is the launcher
+   on top. What it does with many tools (installing and removing them,
+   sharing, versions, change requests, the calls between them, and the
+   personal space that records it all) is already apart from it, in
+   `crates/tools-runtime`, which knows nothing of Tauri or of a screen: a
+   program with several tools and no app is built on that. The app keeps
+   the windows, the links, the notifications, the dialogs and the editor.
 2. **A tool opened from a website, read-only.** Built, differently than
    first thought: rather than reading the relay from the browser, which
    would mean the rules running there too, the tool viewer

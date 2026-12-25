@@ -20,6 +20,7 @@ tool = { path = "crates/tool" }
 tool-fuzzer = { path = "crates/tool-fuzzer" }
 tool-editor = { path = "crates/tool-editor" }
 tool-frame = { path = "crates/tool-frame" }
+tools-runtime = { path = "crates/tools-runtime" }
 tool-viewer = { path = "crates/tool-viewer" }
 supabase-relay = { path = "supabase-engine/crates/supabase-relay" }
 

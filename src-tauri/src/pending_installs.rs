@@ -1,6 +1,6 @@
 use std::{collections::HashMap, sync::Mutex};
 
-use crate::tools::CheckedTool;
+use tools_runtime::CheckedTool;
 
 /// Tools from links and files, checked, waiting for the person to agree to
 /// install them, or not.

@@ -1,7 +1,8 @@
 //! Between devices that only meet through a relay: someone clones a tool
 //! they have, and the clone is a tool of their own from then on.
 
-use crate::tools::test_device::{
+use super::clone_tool;
+use tools_runtime::testing::{
     Device, MemRelay, add_item, items, page_of, record, restyled, shopping_list, until_items,
 };
 
@@ -12,7 +13,7 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     let joan = Device::new(&relay).await;
     let pere = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    let joans = joan.install_link(&marta.share(compra).await).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
     add_item(&marta, compra, "pomes").await;
     add_item(&joan, joans, "pa").await;
     let (martas_key, joans_key) = (marta.author(), joan.author());
@@ -21,9 +22,7 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     joan.tools.close(joans).await;
     let original = record(&joan, joans);
 
-    let clone = joan
-        .tools
-        .clone_tool(joans, "  La meva compra ")
+    let clone = clone_tool(&joan.tools, joans, "  La meva compra ")
         .await
         .unwrap();
     assert_ne!(clone, joans);
@@ -51,12 +50,12 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     add_item(&joan, clone, "sal").await;
     joan.tools.close(clone).await;
     joan.tools.edit(clone, restyled().bundle()).await.unwrap();
-    let peres = pere.install_link(&joan.share(clone).await).await;
+    let peres = pere.install_shared(joan.share(clone).await).await;
     assert_eq!(page_of(&pere, peres).await, "<h1>Llista</h1>");
     until_items(&pere, peres, &[(joans_key, "sal")]).await;
 
     // An empty name is no name.
-    assert!(joan.tools.clone_tool(joans, "   ").await.is_err());
+    assert!(clone_tool(&joan.tools, joans, "   ").await.is_err());
     marta.close().await;
     joan.close().await;
     pere.close().await;
@@ -67,7 +66,7 @@ async fn a_clone_of_a_tool_with_a_letter_has_the_letter_of_its_own_name() {
     let marta = Device::new(&MemRelay::default()).await;
     let blank = marta.tools.made_here(tool_editor::blank("Compra")).unwrap();
     let compra = marta.tools.install_made_here(blank).await.unwrap();
-    let mercat = marta.tools.clone_tool(compra, "Mercat").await.unwrap();
+    let mercat = clone_tool(&marta.tools, compra, "Mercat").await.unwrap();
     let mercat = marta.tools.get(mercat).await.unwrap();
     assert!(mercat.icon().as_str().contains(">M</text>"));
     marta.close().await;

@@ -9,13 +9,10 @@ use tool_node::OpHash;
 use tool_store::RequestState;
 
 use crate::{
-    changed::Changed,
-    tools::{
-        EditOutcome, RequestBundles, ToolChangeRequests, ToolsError,
-        test_device::{
-            Device, MemRelay, add_item, page_of, record, reopen_on_newer_version, restyled,
-            shopping_list, told, until, until_items, with_quantities,
-        },
+    EditOutcome, RequestBundles, ToolChangeRequests, ToolsChange, ToolsRuntimeError,
+    testing::{
+        Device, MemRelay, add_item, page_of, record, reopen_on_newer_version, restyled,
+        shopping_list, told, until, until_items, with_quantities,
     },
 };
 
@@ -111,8 +108,8 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     let pere = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
     let link = marta.share(compra).await;
-    let joans = joan.install_link(&link).await;
-    let peres = pere.install_link(&link).await;
+    let joans = joan.install_shared(link).await;
+    let peres = pere.install_shared(link).await;
     add_item(&marta, compra, "pomes").await;
     marta.tools.close(compra).await;
     let martas_key = marta.author();
@@ -127,7 +124,7 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     // only what Joan asked for.
     assert_eq!(
         joan.tools.snapshot().changed_since(&joans_before),
-        vec![Changed::ToolChangeRequests { tool_id: joans }]
+        vec![ToolsChange::ToolChangeRequests { tool_id: joans }]
     );
     assert_eq!(record(&joan, joans), before);
     assert_eq!(page_of(&joan, joans).await, "<h1>Hola</h1>");
@@ -158,7 +155,7 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     .await;
     told(
         &mut martas_changes,
-        &[Changed::ToolChangeRequests { tool_id: compra }],
+        &[ToolsChange::ToolChangeRequests { tool_id: compra }],
     )
     .await;
     assert!(marta.tools.tool_info(compra).await.unwrap().is_author);
@@ -175,7 +172,7 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
         .tools
         .accept_change_request(peres, change_request, restyled().bundle())
         .await;
-    assert!(matches!(not_the_author, Err(ToolsError::Refused(_))));
+    assert!(matches!(not_the_author, Err(ToolsRuntimeError::Refused(_))));
     accept(&marta, compra, change_request).await;
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
     // Nothing was published since: it is the very version Joan made.
@@ -216,7 +213,7 @@ async fn someone_elses_change_of_the_rules_waits_for_the_author() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    let joans = joan.install_link(&marta.share(compra).await).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
     add_item(&joan, joans, "pa").await;
     joan.tools.close(joans).await;
     let before = record(&joan, joans);
@@ -250,7 +247,7 @@ async fn a_request_made_before_the_rules_changed_keeps_the_new_rules() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    let joans = joan.install_link(&marta.share(compra).await).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
     let change_request = ask_for(&joan, joans, restyled()).await;
 
     // Marta changes the rules meanwhile.
@@ -286,7 +283,7 @@ async fn a_request_on_top_of_another_is_accepted_after_it() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    let joans = joan.install_link(&marta.share(compra).await).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
     let one = ask_for(&joan, joans, restyled()).await;
 
     // Joan goes on from what was asked for, before Marta answers.
@@ -297,7 +294,7 @@ async fn a_request_on_top_of_another_is_accepted_after_it() {
         .bundle()
         .as_version_after(node.tool());
     let rules = later.rules_hash();
-    let (bundle, _kept) = joan.blobs.put_bundle(&later).await.unwrap();
+    let (bundle, _kept) = joan.tools.blobs.put_bundle(&later).await.unwrap();
     let other = node
         .versions()
         .create_change_request(bundle, rules, asked.version.hash())
@@ -322,7 +319,7 @@ async fn a_file_both_changed_is_left_for_the_coding_agent() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    let joans = joan.install_link(&marta.share(compra).await).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
     let change_request = ask_for(&joan, joans, restyled()).await;
 
     // Marta changes the same file meanwhile.
@@ -359,7 +356,7 @@ async fn a_declined_request_is_closed_for_everyone() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    let joans = joan.install_link(&marta.share(compra).await).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
     let change_request = ask_for(&joan, joans, restyled()).await;
     until_requests(
         &marta,
@@ -374,7 +371,7 @@ async fn a_declined_request_is_closed_for_everyone() {
         .tools
         .decline_change_request(joans, change_request)
         .await;
-    assert!(matches!(not_the_author, Err(ToolsError::Refused(_))));
+    assert!(matches!(not_the_author, Err(ToolsRuntimeError::Refused(_))));
     let before = record(&marta, compra);
     marta
         .tools
@@ -394,7 +391,7 @@ async fn a_declined_request_is_closed_for_everyone() {
         .tools
         .accept_change_request(compra, change_request, restyled().bundle())
         .await;
-    assert!(matches!(accepting, Err(ToolsError::Refused(_))));
+    assert!(matches!(accepting, Err(ToolsRuntimeError::Refused(_))));
 
     until_requests(&joan, joans, "Joan hears it was declined", |requests| {
         requests

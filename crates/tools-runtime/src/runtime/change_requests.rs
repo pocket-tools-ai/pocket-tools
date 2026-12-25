@@ -20,7 +20,7 @@ use tool::{BundleHash, NetworkId, OpHash, Tool, ToolBundle, VersionHash, is_kept
 use tool_node::ToolNode;
 use tool_store::{ChangeRequest, RequestState, Version};
 
-use super::{Tools, ToolsError, off_the_runtime, versions::next_version};
+use super::{ToolsRuntime, ToolsRuntimeError, run_blocking, versions::next_version};
 
 /// How long a catch-up keeps each tool's network open, for the relay to
 /// hand over what it holds.
@@ -80,7 +80,7 @@ pub struct VersionInfo {
     pub running: bool,
 }
 
-impl Tools {
+impl ToolsRuntime {
     async fn info(&self, request: &ChangeRequest, versions: &[Version]) -> ChangeRequestInfo {
         let ChangeRequest {
             merge_base,
@@ -155,7 +155,7 @@ impl Tools {
     pub async fn tool_change_requests(
         &self,
         tool_id: NetworkId,
-    ) -> Result<ToolChangeRequests, ToolsError> {
+    ) -> Result<ToolChangeRequests, ToolsRuntimeError> {
         let me = self.me()?;
         let tool = self.get(tool_id).await?;
         let is_author = self.is_author(&tool)?;
@@ -182,7 +182,7 @@ impl Tools {
     }
 
     /// The tool's versions as its network last said, newest first.
-    pub fn tool_versions(&self, tool_id: NetworkId) -> Result<Vec<VersionInfo>, ToolsError> {
+    pub fn tool_versions(&self, tool_id: NetworkId) -> Result<Vec<VersionInfo>, ToolsRuntimeError> {
         let running = self.record(tool_id)?.bundle_hash;
         let known_versions = self.known_versions.borrow();
         let versions = known_versions
@@ -228,7 +228,7 @@ impl Tools {
         &self,
         tool_id: NetworkId,
         change_request: OpHash,
-    ) -> Result<RequestBundles, ToolsError> {
+    ) -> Result<RequestBundles, ToolsRuntimeError> {
         let current = self.get(tool_id).await?;
         let request = self.waiting_request(&current, change_request).await?;
         let requested = self
@@ -236,10 +236,10 @@ impl Tools {
             .await?;
         let checked = {
             let as_asked = requested.clone();
-            off_the_runtime(move || Ok(as_asked.compile()?)).await?
+            run_blocking(move || Ok(as_asked.compile()?)).await?
         };
         if checked.rules_hash() != request.version.rules {
-            return Err(ToolsError::Refused(
+            return Err(ToolsRuntimeError::Refused(
                 "this change is not what it says: its rules are not the ones it names".to_string(),
             ));
         }
@@ -260,7 +260,7 @@ impl Tools {
         tool_id: NetworkId,
         change_request: OpHash,
         files: ToolBundle,
-    ) -> Result<BundleHash, ToolsError> {
+    ) -> Result<BundleHash, ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         let record = self.record(tool_id)?;
         let current = self.get(tool_id).await?;
@@ -275,7 +275,7 @@ impl Tools {
         &self,
         tool_id: NetworkId,
         change_request: OpHash,
-    ) -> Result<(), ToolsError> {
+    ) -> Result<(), ToolsRuntimeError> {
         let current = self.get(tool_id).await?;
         self.waiting_request(&current, change_request).await?;
         self.with_node(current, async |node| {
@@ -283,7 +283,7 @@ impl Tools {
                 .decline_change_request(change_request)
                 .await?;
             self.refresh_known_versions(node).await?;
-            Ok::<_, ToolsError>(())
+            Ok::<_, ToolsRuntimeError>(())
         })
         .await?
     }
@@ -293,9 +293,9 @@ impl Tools {
         &self,
         tool: &Arc<Tool>,
         change_request: OpHash,
-    ) -> Result<ChangeRequest, ToolsError> {
+    ) -> Result<ChangeRequest, ToolsRuntimeError> {
         if !self.is_author(tool)? {
-            return Err(ToolsError::Refused(
+            return Err(ToolsRuntimeError::Refused(
                 "only the tool's author answers changes asked for it".to_string(),
             ));
         }
@@ -310,7 +310,7 @@ impl Tools {
                 request.hash == change_request && request.state == RequestState::Waiting
             })
             .ok_or_else(|| {
-                ToolsError::Refused("that change is not waiting for an answer".to_string())
+                ToolsRuntimeError::Refused("that change is not waiting for an answer".to_string())
             })
     }
 
@@ -321,7 +321,7 @@ impl Tools {
         &self,
         tool: &Arc<Tool>,
         bundle: BundleHash,
-    ) -> Result<ToolBundle, ToolsError> {
+    ) -> Result<ToolBundle, ToolsRuntimeError> {
         let arrived = self
             .with_node(tool.clone(), async |node| {
                 // Listening before the first read, so nothing in between
@@ -341,7 +341,9 @@ impl Tools {
             })
             .await?;
         arrived.ok_or_else(|| {
-            ToolsError::Refused("the change has not arrived yet: try again in a moment".to_string())
+            ToolsRuntimeError::Refused(
+                "the change has not arrived yet: try again in a moment".to_string(),
+            )
         })
     }
 }

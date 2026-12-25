@@ -1,8 +1,9 @@
 mod bridged_calls;
 mod change_requests;
-mod cloning;
+mod changes;
 mod editing;
 mod networks;
+mod shared_bundles;
 mod versions;
 
 use std::{
@@ -12,28 +13,29 @@ use std::{
 };
 
 use serde::Serialize;
-use tool::{Author, BlobHash, BundleError, FunctionHash, Manifest, NetworkId, Tool, ToolError};
+use tool::{Author, BlobHash, BundleError, Manifest, NetworkId, Tool, ToolError};
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use bridged_calls::{
-    AllowedForNow, BridgedCallError, BridgedCallPermissions, CallingTool, DecisionNeeded,
-    PermissionsDecision, UndecidedCall,
+    AllowedForNow, BridgedCallError, BridgedCallPermissions, CallTargets, CallingTool,
+    DecisionNeeded, PermissionsDecision, UndecidedCall,
 };
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
-pub use editing::EditOutcome;
+pub use changes::{ToolsChange, ToolsSnapshot};
+pub use editing::{DataCopy, EditOutcome};
 pub use networks::{ToolEvent, ToolEventKind};
+pub use shared_bundles::SharingError;
 pub use versions::CheckedTool;
 
 use crate::{
-    app_node::{AppNode, AppNodeError, DecidedPermissions, PersonalOp, ToolRecord},
-    changed::Changed,
-    filesystem::FileSystem,
-    sharing::SharingError,
-    tools::{change_requests::KnownVersions, networks::Networks},
+    data_folder::DataFolder,
+    personal_space::{PersonalOp, PersonalSpace, PersonalSpaceError, ToolRecord},
 };
+use change_requests::KnownVersions;
+use networks::Networks;
 
 #[derive(thiserror::Error, Debug)]
-pub enum ToolsError {
+pub enum ToolsRuntimeError {
     #[error("{0} is not a tool on this device")]
     UnknownTool(NetworkId),
     #[error("tool {0} is not open")]
@@ -49,7 +51,7 @@ pub enum ToolsError {
     #[error(transparent)]
     Io(#[from] io::Error),
     #[error(transparent)]
-    Node(#[from] AppNodeError),
+    PersonalSpace(#[from] PersonalSpaceError),
     #[error(transparent)]
     Sharing(#[from] SharingError),
     #[error(transparent)]
@@ -60,12 +62,12 @@ pub enum ToolsError {
 
 /// The tools on this device: the bundles they run, each compiled once, and the
 /// record of them in the personal space.
-/// Cheap to clone: every clone is the same tools.
+/// Cheap to clone: every clone is the same runtime.
 #[derive(Clone)]
-pub struct Tools {
-    files: FileSystem,
+pub struct ToolsRuntime {
+    data_folder: DataFolder,
     blobs: Blobs,
-    node: Arc<AppNode>,
+    personal_space: Arc<PersonalSpace>,
     relays: Option<Relays>,
     iroh_relay: Option<RelayUrl>,
     networks: Arc<Networks>,
@@ -104,89 +106,29 @@ pub struct ToolInfo {
     pub is_author: bool,
 }
 
-/// Everything the interface shows of the tools comes from these: the
-/// record of each in the personal space, and what each one's network last
-/// said of its versions. Whatever differs between two of them is what
-/// changed.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Snapshot {
-    records: Vec<ToolRecord>,
-    decided_permissions: HashMap<(NetworkId, FunctionHash), DecidedPermissions>,
-    known_versions: HashMap<NetworkId, KnownVersions>,
-}
-
-impl Snapshot {
-    pub fn changed_since(&self, before: &Snapshot) -> Vec<Changed> {
-        let mut changed = Vec::new();
-        let mut tell = |change: Changed| {
-            if !changed.contains(&change) {
-                changed.push(change);
-            }
-        };
-        // The list shows what each tool is called, from the files of the
-        // version it runs.
-        if self.records != before.records {
-            tell(Changed::InstalledTools);
-        }
-        let record = |of: &Snapshot, tool_id: NetworkId| {
-            of.records
-                .iter()
-                .find(|record| record.network_id == tool_id)
-                .cloned()
-        };
-        for tool_id in self.records.iter().chain(&before.records) {
-            let tool_id = tool_id.network_id;
-            if record(self, tool_id) != record(before, tool_id) {
-                tell(Changed::Tool { tool_id });
-            }
-        }
-        let (now, then) = (&self.decided_permissions, &before.decided_permissions);
-        for call in now.keys().chain(then.keys()) {
-            if now.get(call) != then.get(call) {
-                let (caller, _) = *call;
-                tell(Changed::Tool { tool_id: caller });
-            }
-        }
-        for &tool_id in self
-            .known_versions
-            .keys()
-            .chain(before.known_versions.keys())
-        {
-            let (now, then) = (
-                self.known_versions.get(&tool_id),
-                before.known_versions.get(&tool_id),
-            );
-            if now == then {
-                continue;
-            }
-            // Whether a request is behind `main` depends on the versions too.
-            tell(Changed::ToolChangeRequests { tool_id });
-            if now.map(|known| &known.versions) != then.map(|known| &known.versions) {
-                tell(Changed::ToolVersions { tool_id });
-            }
-        }
-        changed
-    }
-}
-
-impl Tools {
-    /// The tools, and what the networks of the open ones say from now on,
-    /// for whoever shows them. `iroh_relay` is where tools' nodes reach
-    /// each other over the internet.
-    pub fn new(
-        files: FileSystem,
-        blobs: Blobs,
-        node: Arc<AppNode>,
+impl ToolsRuntime {
+    /// The tools whose data is in `data_folder`, and what the networks of the
+    /// open ones say from now on, for whoever shows them. They sync and are
+    /// shared through `relays`, and their nodes reach each other over the
+    /// internet at `iroh_relay`. Only one may have the same folder open.
+    pub async fn open_in(
+        data_folder: DataFolder,
         relays: Option<Relays>,
         iroh_relay: Option<RelayUrl>,
-    ) -> (Self, tokio::sync::mpsc::UnboundedReceiver<ToolEvent>) {
+    ) -> Result<(Self, tokio::sync::mpsc::UnboundedReceiver<ToolEvent>), ToolsRuntimeError> {
+        let personal_space = PersonalSpace::open(
+            data_folder.credentials()?,
+            &data_folder.personal_space_dir()?,
+        )
+        .await?;
+        let blobs = Blobs::open(&data_folder.blob_store_dir()).await?;
         // Without a limit: nothing an open tool's network says is dropped
         // on its way to whoever shows it, who only hands it on.
         let (sending, tool_events) = tokio::sync::mpsc::unbounded_channel();
-        let tools = Tools {
-            files,
+        let runtime = ToolsRuntime {
+            data_folder,
             blobs,
-            node,
+            personal_space: Arc::new(personal_space),
             relays,
             iroh_relay,
             networks: Arc::default(),
@@ -197,24 +139,31 @@ impl Tools {
             catching_up: Arc::default(),
             nodes_closed: Arc::new(tokio::sync::watch::Sender::new(())),
         };
-        (tools, tool_events)
+        Ok((runtime, tool_events))
     }
 
-    pub async fn get(&self, tool_id: NetworkId) -> Result<Arc<Tool>, ToolsError> {
+    /// As the program ends: lets every network go, waiting a little while
+    /// for what was written in them to be delivered.
+    pub async fn shut_down(&self) {
+        self.close_all().await;
+        self.personal_space.close().await;
+    }
+
+    pub async fn get(&self, tool_id: NetworkId) -> Result<Arc<Tool>, ToolsRuntimeError> {
         if let Some(tool) = locked(&self.compiled).get(&tool_id) {
             return Ok(tool.clone());
         }
         let bundle = self.bundle(tool_id).await?;
         // Compiling a tool loads each of its scripts: off the async threads, and
         // without holding up every other tool meanwhile.
-        let tool = Arc::new(off_the_runtime(move || Ok(bundle.compile()?)).await?);
+        let tool = Arc::new(run_blocking(move || Ok(bundle.compile()?)).await?);
         locked(&self.compiled).insert(tool_id, tool.clone());
         Ok(tool)
     }
 
     /// The person's tools but `tool_id`, and but those whose files no longer
     /// make a tool.
-    pub(crate) async fn tools_other_than(&self, tool_id: NetworkId) -> Vec<Arc<Tool>> {
+    pub async fn tools_other_than(&self, tool_id: NetworkId) -> Vec<Arc<Tool>> {
         let mut other_tools = Vec::new();
         for record in self.recorded() {
             if record.network_id != tool_id {
@@ -226,14 +175,14 @@ impl Tools {
 
     /// Removes the tool from this device, with its data and every blob it
     /// kept, but for those something else keeps.
-    pub async fn uninstall(&self, tool_id: NetworkId) -> Result<(), ToolsError> {
+    pub async fn uninstall(&self, tool_id: NetworkId) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         // As recorded, so a tool whose files no longer compile can still go.
         self.record(tool_id)?;
         locked(&self.compiled).remove(&tool_id);
         self.shut(tool_id).await;
-        fs::remove_dir_all(self.files.network_dir(tool_id)?)?;
-        self.node
+        fs::remove_dir_all(self.data_folder.network_dir(tool_id)?)?;
+        self.personal_space
             .publish(PersonalOp::ToolRemoved {
                 network_id: tool_id,
             })
@@ -243,18 +192,18 @@ impl Tools {
     }
 
     /// The bundle the tool runs as a `.tool` file: the zip of its files, to
-    /// carry it outside the app.
-    pub async fn zip(&self, tool_id: NetworkId) -> Result<Vec<u8>, ToolsError> {
+    /// carry it elsewhere.
+    pub async fn zip(&self, tool_id: NetworkId) -> Result<Vec<u8>, ToolsRuntimeError> {
         Ok(self.bundle(tool_id).await?.to_zip()?)
     }
 
     /// The bundle the tool runs.
-    pub async fn bundle(&self, tool_id: NetworkId) -> Result<tool::ToolBundle, ToolsError> {
+    pub async fn bundle(&self, tool_id: NetworkId) -> Result<tool::ToolBundle, ToolsRuntimeError> {
         let record = self.record(tool_id)?;
         self.blobs
             .read_bundle(record.bundle_hash)
             .await?
-            .ok_or(ToolsError::NoBundle)
+            .ok_or(ToolsRuntimeError::NoBundle)
     }
 
     pub async fn installed_tools(&self) -> Vec<InstalledTool> {
@@ -271,22 +220,22 @@ impl Tools {
 
     /// For each installed tool, the topics this device follows in it, read
     /// without opening any.
-    #[cfg(mobile)]
-    pub fn followed_topics(&self) -> Result<HashMap<NetworkId, Vec<tool::TopicId>>, ToolsError> {
+    pub fn followed_topics(
+        &self,
+    ) -> Result<HashMap<NetworkId, Vec<tool::TopicId>>, ToolsRuntimeError> {
         let mut followed = HashMap::new();
         for record in self.recorded() {
-            let dir = self.files.network_dir(record.network_id)?;
+            let dir = self.data_folder.network_dir(record.network_id)?;
             followed.insert(record.network_id, tool_node::subscribed_topics_in(&dir)?);
         }
         Ok(followed)
     }
 
-    #[cfg(mobile)]
     pub fn nodes_closed(&self) -> tokio::sync::watch::Receiver<()> {
         self.nodes_closed.subscribe()
     }
 
-    pub async fn tool_info(&self, tool_id: NetworkId) -> Result<ToolInfo, ToolsError> {
+    pub async fn tool_info(&self, tool_id: NetworkId) -> Result<ToolInfo, ToolsRuntimeError> {
         let record = self.record(tool_id)?;
         let is_author = match self.get(tool_id).await {
             Ok(tool) => self.is_author(&tool)?,
@@ -300,50 +249,17 @@ impl Tools {
         })
     }
 
-    pub fn snapshot(&self) -> Snapshot {
-        Snapshot {
-            records: self.recorded(),
-            decided_permissions: self.node.personal().borrow().decided_permissions.clone(),
-            known_versions: self.known_versions.borrow().clone(),
-        }
-    }
-
-    /// What changes from now on, each time it does: a tool is installed,
-    /// moves to another version or goes, here or on another of the
-    /// person's devices, or a tool's network hears of its versions and
-    /// change requests.
-    pub fn changes(&self) -> impl futures::Stream<Item = Vec<Changed>> + Send + use<> {
-        let tools = self.clone();
-        let mut personal = self.node.personal();
-        let mut known_versions = self.known_versions.subscribe();
-        let mut before = self.snapshot();
-        async_stream::stream! {
-            loop {
-                tokio::select! {
-                    changed = personal.changed() => if changed.is_err() { break },
-                    changed = known_versions.changed() => if changed.is_err() { break },
-                }
-                let now = tools.snapshot();
-                let changed = now.changed_since(&before);
-                before = now;
-                if !changed.is_empty() {
-                    yield changed;
-                }
-            }
-        }
-    }
-
     pub(crate) fn recorded(&self) -> Vec<ToolRecord> {
-        self.node.personal().borrow().tools.clone()
+        self.personal_space.contents().borrow().tools.clone()
     }
 
-    fn record(&self, tool_id: NetworkId) -> Result<ToolRecord, ToolsError> {
+    pub(crate) fn record(&self, tool_id: NetworkId) -> Result<ToolRecord, ToolsRuntimeError> {
         self.installed(tool_id)
-            .ok_or(ToolsError::UnknownTool(tool_id))
+            .ok_or(ToolsRuntimeError::UnknownTool(tool_id))
     }
 
     fn installed(&self, tool_id: NetworkId) -> Option<ToolRecord> {
-        let personal = self.node.personal();
+        let personal = self.personal_space.contents();
         let record = personal
             .borrow()
             .tools
@@ -355,23 +271,25 @@ impl Tools {
 
     /// This device's key: who it is in every tool, and the author of the
     /// tools it makes.
-    pub(crate) fn me(&self) -> Result<Author, ToolsError> {
+    pub fn me(&self) -> Result<Author, ToolsRuntimeError> {
         Ok(tool_node::author(
-            &self.files.credentials()?.verifying_key(),
+            &self.data_folder.credentials()?.verifying_key(),
         ))
     }
 
     /// Whether this device made the tool, and so alone publishes its
     /// versions.
-    pub(crate) fn is_author(&self, tool: &Tool) -> Result<bool, ToolsError> {
+    pub fn is_author(&self, tool: &Tool) -> Result<bool, ToolsRuntimeError> {
         let me = self.me()?;
         Ok(tool.genesis().author == me)
     }
 
-    async fn save_record(&self, record: ToolRecord) -> Result<(), ToolsError> {
+    async fn save_record(&self, record: ToolRecord) -> Result<(), ToolsRuntimeError> {
         // The record must never name a bundle the device could lose.
         self.blobs.persist().await?;
-        self.node.publish(PersonalOp::ToolInstalled(record)).await?;
+        self.personal_space
+            .publish(PersonalOp::ToolInstalled(record))
+            .await?;
         Ok(())
     }
 
@@ -404,21 +322,19 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-pub(crate) async fn off_the_runtime<T: Send + 'static>(
-    work: impl FnOnce() -> Result<T, ToolsError> + Send + 'static,
-) -> Result<T, ToolsError> {
+/// Runs `work`, which blocks, off the async threads.
+pub async fn run_blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, ToolsRuntimeError> + Send + 'static,
+) -> Result<T, ToolsRuntimeError> {
     tokio::task::spawn_blocking(work)
         .await
-        .map_err(|error| ToolsError::Io(io::Error::other(error)))?
+        .map_err(|error| ToolsRuntimeError::Io(io::Error::other(error)))?
 }
-
-#[cfg(test)]
-pub(crate) mod test_device;
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::test_device::{Device, MemRelay, record, shopping_list, told};
+    use crate::testing::{Device, MemRelay, record, shopping_list, told};
 
     #[tokio::test(flavor = "multi_thread")]
     async fn the_installed_tools_are_listed_with_their_names_and_icons() {
@@ -448,9 +364,9 @@ mod tests {
         told(
             &mut changes,
             &[
-                Changed::InstalledTools,
-                Changed::Tool { tool_id: compra },
-                Changed::ToolVersions { tool_id: compra },
+                ToolsChange::InstalledTools,
+                ToolsChange::Tool { tool_id: compra },
+                ToolsChange::ToolVersions { tool_id: compra },
             ],
         )
         .await;
@@ -469,10 +385,10 @@ mod tests {
         marta.tools.edit(compra, renamed.bundle()).await.unwrap();
         let changed = marta.tools.snapshot().changed_since(&before);
         for expected in [
-            Changed::InstalledTools,
-            Changed::Tool { tool_id: compra },
-            Changed::ToolVersions { tool_id: compra },
-            Changed::ToolChangeRequests { tool_id: compra },
+            ToolsChange::InstalledTools,
+            ToolsChange::Tool { tool_id: compra },
+            ToolsChange::ToolVersions { tool_id: compra },
+            ToolsChange::ToolChangeRequests { tool_id: compra },
         ] {
             assert!(
                 changed.contains(&expected),
@@ -485,7 +401,10 @@ mod tests {
         marta.tools.uninstall(mercat).await.unwrap();
         assert_eq!(
             marta.tools.snapshot().changed_since(&before),
-            vec![Changed::InstalledTools, Changed::Tool { tool_id: mercat }]
+            vec![
+                ToolsChange::InstalledTools,
+                ToolsChange::Tool { tool_id: mercat }
+            ]
         );
         marta.close().await;
     }

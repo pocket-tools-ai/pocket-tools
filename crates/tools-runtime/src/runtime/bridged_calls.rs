@@ -1,5 +1,4 @@
-//! A bridged call: one of the person's tools calls another, through the
-//! app. Which may is the person's to say (see `permissions`): a call that
+//! A bridged call: one of the person's tools calls another. Which may is the person's to say (see `permissions`): a call that
 //! needs them to decide something fails saying what, having done nothing,
 //! and is made again once they have. See `docs/bridged-calls.md`.
 
@@ -22,7 +21,7 @@ use tool::{
 };
 use tool_node::{OtherTools, ToolNodeError};
 
-use super::Tools;
+use super::ToolsRuntime;
 
 const MAX_DEPTH: usize = 5;
 /// How long a tool has to answer, with the time its network takes to open
@@ -99,7 +98,7 @@ impl From<String> for BridgedCallError {
 /// function as it answers another call.
 #[derive(Clone)]
 pub struct CallingTool {
-    tools: Tools,
+    tools: ToolsRuntime,
     tool: Arc<Tool>,
     left_undecided: Arc<[UndecidedCall]>,
     allowed_for_now: Arc<[AllowedForNow]>,
@@ -113,7 +112,7 @@ pub struct CallingTool {
 
 impl CallingTool {
     pub fn from_page(
-        tools: &Tools,
+        tools: &ToolsRuntime,
         tool: Arc<Tool>,
         left_undecided: Vec<UndecidedCall>,
         allowed_for_now: Vec<AllowedForNow>,
