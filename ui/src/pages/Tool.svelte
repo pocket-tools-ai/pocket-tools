@@ -9,7 +9,7 @@
 		dismissQuestions,
 		personOnScreen,
 	} from '../lib/bridged-call-dialogs';
-	import { type PageError, withError } from '../lib/page-errors';
+	import { type PageError, addedUnlessFull } from '../lib/page-errors';
 	import { queryClient } from '../lib/queries/client';
 	import { toolQueries } from '../lib/queries/tools';
 	import { ToolApi } from '../lib/tool-api';
@@ -33,6 +33,11 @@
 	// The frame begins on the bundle the tool runs; one that opening moved it
 	// from shows again, on the new one.
 	let loadings = $state(0);
+	let errorsSinceLoaded = $state<PageError[]>([]);
+	function reload() {
+		errorsSinceLoaded = [];
+		loadings += 1;
+	}
 	$effect(() => {
 		const opened = toolId;
 		const begunOn = queryClient
@@ -42,7 +47,7 @@
 		networkOpen = opening;
 		Promise.all([begunOn, opening])
 			.then(([begun, running]) => {
-				if (begun !== running) loadings += 1;
+				if (begun !== running) reload();
 			})
 			.catch(error => console.error(`Could not open ${opened}`, error));
 		// Left before it opened: closed once it has, or the close would come
@@ -66,13 +71,6 @@
 	});
 
 	let shown = $state<HTMLElement>();
-
-	let errorsSinceLoaded = $state<PageError[]>([]);
-	$effect(() => {
-		void loadings;
-		void toolId;
-		errorsSinceLoaded = [];
-	});
 
 	let reloadAfterFix = false;
 
@@ -108,11 +106,11 @@
 	onPageBeforeIn={() => {
 		if (!reloadAfterFix) return;
 		reloadAfterFix = false;
-		loadings += 1;
+		reload();
 	}}
 >
-	<div class="full-screen" bind:this={shown}>
-		{#key loadings}
+	{#key loadings}
+		<div class="full-screen" bind:this={shown}>
 			<ToolFrame
 				{api}
 				ready={networkOpen}
@@ -123,15 +121,13 @@
 					rememberRoute(toolId, route);
 				}}
 				onPageError={error =>
-					(errorsSinceLoaded = withError(errorsSinceLoaded, error))}
+					(errorsSinceLoaded = addedUnlessFull(errorsSinceLoaded, error))}
 			/>
-		{/key}
-	</div>
-	{#key `${toolId}:${loadings}`}
+		</div>
 		<FixItBar
 			{toolId}
 			errors={errorsSinceLoaded}
-			onFixing={() => (reloadAfterFix = true)}
+			onEditorOpened={() => (reloadAfterFix = true)}
 		/>
 	{/key}
 	<!-- The tool fills the screen and swallows every touch, so the app keeps

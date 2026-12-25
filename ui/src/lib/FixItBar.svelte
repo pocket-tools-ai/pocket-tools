@@ -6,17 +6,18 @@
 	import { commands } from './bindings';
 	import { alertOnFailure } from './dialogs';
 	import { m } from './paraglide/messages.js';
-	import { type PageError, fixRequest } from './page-errors';
+	import { type PageError, requestToFix } from './page-errors';
 	import { showEditor } from './show-editor';
 
 	/** Offers to have what went wrong in the tool's page fixed, in the tool
 	 * editor: the author's fix is the tool's next version, anyone else's goes
-	 * to the author. `onFixing` hears that the editor opens for it. */
+	 * to the author. `onEditorOpened` hears once the editor opens for it. */
 	let {
 		toolId,
 		errors,
-		onFixing,
-	}: { toolId: string; errors: PageError[]; onFixing?: () => void } = $props();
+		onEditorOpened,
+	}: { toolId: string; errors: PageError[]; onEditorOpened?: () => void } =
+		$props();
 
 	let dismissed = $state(false);
 	// One editor for one tap: a second would ask, and pay, twice.
@@ -26,13 +27,13 @@
 		if (opening) return;
 		opening = true;
 		try {
-			const change = fixRequest(errors);
+			const request = requestToFix(errors);
 			const opened = await alertOnFailure(m.editor_open_failed(), () =>
 				commands.openEditor(toolId),
 			);
 			if (!opened) return;
-			onFixing?.();
-			await showEditor(opened, change);
+			onEditorOpened?.();
+			await showEditor(opened, request);
 		} finally {
 			opening = false;
 		}

@@ -279,11 +279,9 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
         policy.starts_with(&format!("default-src {folder} ")),
         "{policy}"
     );
-    // With what reports anything that goes wrong in it, as in the app.
-    let reporter = format!("<script>{}</script>", tool_frame::ERROR_REPORTER);
     assert_eq!(
-        index.text().await.unwrap(),
-        format!("{reporter}<h1>Compra</h1>")
+        index.bytes().await.unwrap(),
+        tool_frame::with_error_reporter(b"<h1>Compra</h1>")
     );
     let api = get(&format!("{folder}__api.js"))
         .await

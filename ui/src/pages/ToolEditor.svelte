@@ -84,7 +84,7 @@
 			if (!left && mode === 'tryingRequest')
 				await conversation.introduceRequest();
 			if (!request) talk.beginFirst();
-			else if (!left) await conversation.askOnOpening(request);
+			else if (!left) await conversation.askFirstRequest(request);
 		})();
 		return () => {
 			left = true;

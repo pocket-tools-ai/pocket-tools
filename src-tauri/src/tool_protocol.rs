@@ -25,7 +25,6 @@ const DRAFT_SUFFIX: &str = ".draft";
 const RENDER_SUFFIX: &str = ".render";
 /// Runs first in the page a check renders, to tell the app what it found.
 const RENDER_PROBE: &str = include_str!("../../toolkit/render-probe.js");
-const RENDERED_PAGE: &str = tool_frame::TOOL_PAGE_PATH;
 
 // Android and Windows serve custom schemes as http://<scheme>.localhost.
 #[cfg(all(any(windows, target_os = "android"), not(feature = "e2e-tests")))]
@@ -93,10 +92,12 @@ pub fn serve(
     found: Option<ShownBlob>,
 ) -> Response<Vec<u8>> {
     let found = found.map(|ShownBlob { bytes, mime }| match (request, folder) {
-        (FolderRequest::File(RENDERED_PAGE), Folder::RenderOfEditor(_)) => FolderFile {
-            bytes: with_probe(&bytes),
-            mime,
-        },
+        (FolderRequest::File(tool_frame::TOOL_PAGE_PATH), Folder::RenderOfEditor(_)) => {
+            FolderFile {
+                bytes: with_probe(&bytes),
+                mime,
+            }
+        }
         _ => FolderFile { bytes, mime },
     });
     let folder_url = format!("{FOLDERS_ROOT}/{folder}/");
@@ -158,17 +159,16 @@ mod tests {
             Some(b"<h1>Hola</h1>"),
             None,
         );
-        let reporter = format!("<script>{}</script>", tool_frame::ERROR_REPORTER);
-        let probe = format!("<script>{RENDER_PROBE}</script>");
-        assert!(page.body().starts_with(format!("{reporter}{probe}").as_bytes()));
+        let probed = tool_frame::with_error_reporter(&with_probe(b"<h1>Hola</h1>"));
+        assert_eq!(page.body(), &probed);
         let draft = served(
             "/some-editor.draft/index.html",
             Some(b"<h1>Hola</h1>"),
             None,
         );
         assert_eq!(
-            draft.body().as_slice(),
-            format!("{reporter}<h1>Hola</h1>").as_bytes()
+            draft.body(),
+            &tool_frame::with_error_reporter(b"<h1>Hola</h1>")
         );
     }
 

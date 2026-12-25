@@ -25,20 +25,20 @@ window.addEventListener('message', event => {
 	}
 });
 
-function settleCall({ id, error, value, notTheTools }) {
+function settleCall({ id, error, value, notTheToolsFault }) {
 	const call = pendingCalls.get(id);
 	pendingCalls.delete(id);
 	if (!call) return;
 	if (error === undefined) call.resolve(value);
-	else call.reject(failed(call, error, notTheTools === true));
+	else call.reject(callFailure(call, error, notTheToolsFault === true));
 }
 
 // Its message is the app's, as it always was: tools may compare it. Its
 // stack says which call failed, and where in the tool it was made, not where
-// its answer arrived, which is the same for every call. `notTheTools` when
+// its answer arrived, which is the same for every call. `notTheToolsFault` when
 // changing the tool would not have helped.
-function failed({ method, asked }, error, notTheTools) {
-	const inTheTool = String(asked.stack ?? '')
+function callFailure({ method, calledFrom }, error, notTheToolsFault) {
+	const inTheTool = String(calledFrom.stack ?? '')
 		.split('\n')
 		.filter(
 			line =>
@@ -48,7 +48,7 @@ function failed({ method, asked }, error, notTheTools) {
 	failure.stack = [`Error: ${method} failed: ${error}`, ...inTheTool].join(
 		'\n',
 	);
-	if (notTheTools) failure.notTheTools = true;
+	if (notTheToolsFault) failure.notTheToolsFault = true;
 	return failure;
 }
 
@@ -57,10 +57,10 @@ function send(message) {
 }
 
 function call(method, ...args) {
-	const asked = new Error();
+	const calledFrom = new Error();
 	return new Promise((resolve, reject) => {
 		const id = ++lastId;
-		pendingCalls.set(id, { resolve, reject, method, asked });
+		pendingCalls.set(id, { resolve, reject, method, calledFrom });
 		send({ kind: 'call', id, method, args });
 	});
 }

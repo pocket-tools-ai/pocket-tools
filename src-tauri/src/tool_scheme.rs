@@ -106,11 +106,9 @@ mod tests {
         let (device, compra) = with_tool().await;
         let response = respond(&device, &format!("/{compra}/index.html")).await;
         assert_eq!(response.status(), StatusCode::OK);
-        // With what tells the app of anything that goes wrong in it first.
-        let reporter = format!("<script>{}</script>", tool_frame::ERROR_REPORTER);
         assert_eq!(
-            response.body().as_slice(),
-            format!("{reporter}<h1>Hola</h1>").as_bytes()
+            response.body(),
+            &tool_frame::with_error_reporter(b"<h1>Hola</h1>")
         );
         // Its page's alone: what else is in its bundle is not the page's to
         // read.

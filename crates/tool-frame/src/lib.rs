@@ -14,7 +14,7 @@ pub const TOOL_API: &str = include_str!("../../../toolkit/api.js");
 /// A tool shows a blob through its own folder, since it can load nothing else.
 pub const TOOL_BLOBS_PREFIX: &str = "__blobs/";
 pub const TOOL_PAGE_PATH: &str = "index.html";
-pub const ERROR_REPORTER: &str = include_str!("../../../toolkit/error-reporter.js");
+const ERROR_REPORTER: &str = include_str!("../../../toolkit/error-reporter.js");
 
 /// What a tool's page asks for, by its path inside the tool's folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,7 +106,7 @@ pub fn serve(
     // Only the page the frame loads: another of the tool's files may be
     // fetched as data, and must come as it is.
     let body = if *request == FolderRequest::File(TOOL_PAGE_PATH) {
-        with_script_first(&found.bytes, ERROR_REPORTER)
+        with_error_reporter(&found.bytes)
     } else {
         found.bytes
     };
@@ -123,6 +123,10 @@ pub fn serve(
         .header(header::CACHE_CONTROL, "no-store")
         .body(body)
         .expect("static headers and a body make a response")
+}
+
+pub fn with_error_reporter(page: &[u8]) -> Vec<u8> {
+    with_script_first(page, ERROR_REPORTER)
 }
 
 /// Puts `script` in a page before anything of the tool's: after the start of
@@ -194,8 +198,8 @@ mod tests {
 
     #[test]
     fn the_tools_page_reports_what_goes_wrong_in_it() {
-        let reporter = format!("<script>{ERROR_REPORTER}</script>");
         let page = served(TOOL_PAGE_PATH, Some(b"<h1>Hola</h1>"), None);
+        let reporter = format!("<script>{ERROR_REPORTER}</script>");
         assert!(page.body().starts_with(reporter.as_bytes()));
         // Its other files come as they are, also those it fetches as data.
         let script = served("app.js", Some(b"go()"), None);

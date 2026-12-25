@@ -476,11 +476,11 @@ export class Conversation {
 	async introduceRequest() {
 		this.running = 'introduction';
 		try {
-			if ((await this.introducing({ kind: 'description' })) === 'refused')
+			if ((await this.askUntilAllowed({ kind: 'description' })) === 'refused')
 				return;
 			const draft = await queryClient.query(editorQueries.draft(this.editorId));
 			if (draft.conflicts.length === 0) return;
-			const resolved = await this.introducing({ kind: 'resolution' });
+			const resolved = await this.askUntilAllowed({ kind: 'resolution' });
 			if (resolved === 'refused') return;
 			if (resolved === 'failed') this.unsayLast();
 			if (resolved === 'failed' || !resolved.changed) {
@@ -503,10 +503,10 @@ export class Conversation {
 	/** A change the editor was opened to make, such as fixing what went
 	 * wrong in the tool. Asked again once what the gateway refused it for,
 	 * such as signing in, is there. */
-	async askOnOpening(request: string) {
+	async askFirstRequest(request: string) {
 		this.running = 'change';
 		try {
-			await this.introducing({ kind: 'change', request });
+			await this.askUntilAllowed({ kind: 'change', request });
 		} finally {
 			this.running = undefined;
 		}
@@ -515,7 +515,7 @@ export class Conversation {
 	/** One step of what the editor asks by itself as it opens. A step the
 	 * gateway refused runs again once what was missing is there; `refused`
 	 * if it stays missing, and the rest would be refused too. */
-	private async introducing(asked: AgentRequest) {
+	private async askUntilAllowed(asked: AgentRequest) {
 		for (;;) {
 			try {
 				return await this.run(asked);
