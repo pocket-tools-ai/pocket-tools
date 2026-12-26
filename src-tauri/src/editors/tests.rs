@@ -8,7 +8,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use tool::{
     HISTORY_DIR, NetworkId,
-    api::{ApiCall, CallToOtherTools},
+    api::ApiCall,
     testing::{TestTool, definition},
 };
 use tool_editor::{Attempt, AttemptError, PageShown, RenderReport};
@@ -30,10 +30,7 @@ impl Editors {
         method: &str,
         args: &[Value],
     ) -> Result<Value, EditorsError> {
-        let call = match ApiCall::parse(method, args).map_err(EditorsError::Refused)? {
-            ApiCall::ToNode(call) => call,
-            ApiCall::ToOtherTools(_) => panic!("{method} is not for the node"),
-        };
+        let call = ApiCall::parse(method, args).map_err(EditorsError::Refused)?;
         Ok(self.answer(editor_id, draft_backend, call).await?.value)
     }
 
@@ -816,13 +813,8 @@ async fn items_of_other_tools(
     editor: &str,
     draft_backend: DraftBackend,
 ) -> Value {
-    let call = CallToOtherTools::CallAll {
-        name: "items".to_string(),
-        input: json!({}),
-    };
-    let answers = editors
-        .call_made_up_tool(editor, draft_backend, &call)
-        .await;
+    let args = [json!("items"), json!({})];
+    let answers = editors.call(editor, draft_backend, "callAll", &args).await;
     answers.unwrap()[0]["output"].clone()
 }
 

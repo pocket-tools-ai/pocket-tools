@@ -15,9 +15,6 @@ pub enum ToolsChange {
     Tool {
         tool_id: NetworkId,
     },
-    ToolVersions {
-        tool_id: NetworkId,
-    },
     ToolChangeRequests {
         tool_id: NetworkId,
     },
@@ -87,9 +84,6 @@ impl ToolsSnapshot {
             }
             // Whether a request is behind `main` depends on the versions too.
             tell(ToolsChange::ToolChangeRequests { tool_id });
-            if now.map(|known| &known.versions) != then.map(|known| &known.versions) {
-                tell(ToolsChange::ToolVersions { tool_id });
-            }
         }
         changed
     }

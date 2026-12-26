@@ -26,7 +26,7 @@ pub use credits::PaymentConfig;
 use refusal::Refusal;
 pub use revenuecat::RevenueCat;
 use serde_json::json;
-pub use signin::{Issuer, SignIn};
+pub use signin::{SignIn, SignInProvider};
 use tower_governor::{
     GovernorLayer, governor::GovernorConfigBuilder, key_extractor::SmartIpKeyExtractor,
 };

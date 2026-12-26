@@ -54,11 +54,6 @@ export const toolQueries = {
 				};
 			},
 		}),
-	versions: (toolId: string) =>
-		queryOptions({
-			queryKey: keys.toolVersions(toolId),
-			queryFn: () => commands.toolVersions(toolId),
-		}),
 	changeRequestsToAnswer: (toolId: string) =>
 		queryOptions({
 			queryKey: keys.changeRequestsToAnswer(toolId),

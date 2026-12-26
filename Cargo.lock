@@ -2286,6 +2286,7 @@ dependencies = [
  "tool-store",
  "tools-runtime",
  "uuid",
+ "webkit2gtk",
  "webrtc-audio-processing",
 ]
 

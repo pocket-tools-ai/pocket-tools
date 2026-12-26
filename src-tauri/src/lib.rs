@@ -207,6 +207,18 @@ pub fn run() {
                 _ => PermissionResponse::Default,
             }
         });
+    // Without any microphone the webview says so before it asks for permission,
+    // and a computer that runs the tests may have none.
+    #[cfg(all(target_os = "linux", feature = "e2e-tests"))]
+    let builder = builder.on_page_load(|webview, _| {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        let mocking = webview.with_webview(|webview| {
+            if let Some(settings) = webview.inner().settings() {
+                settings.set_enable_mock_capture_devices(true);
+            }
+        });
+        mocking.expect("the page has a webview");
+    });
     // Linux and Windows open a file with the app by passing it as an argument.
     let opened_queue = opened::OpenedQueue::default();
     if let Ok(cwd) = std::env::current_dir() {

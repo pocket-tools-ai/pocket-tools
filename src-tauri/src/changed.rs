@@ -21,9 +21,6 @@ pub enum Changed {
     Tool {
         tool_id: NetworkId,
     },
-    ToolVersions {
-        tool_id: NetworkId,
-    },
     ToolChangeRequests {
         tool_id: NetworkId,
     },
@@ -37,7 +34,6 @@ impl From<ToolsChange> for Changed {
         match change {
             ToolsChange::InstalledTools => Changed::InstalledTools,
             ToolsChange::Tool { tool_id } => Changed::Tool { tool_id },
-            ToolsChange::ToolVersions { tool_id } => Changed::ToolVersions { tool_id },
             ToolsChange::ToolChangeRequests { tool_id } => Changed::ToolChangeRequests { tool_id },
         }
     }

@@ -20,8 +20,8 @@ use serde_json::{Value, json};
 use tool::{
     Author, BlobHash, NetworkId, Op, OpHash, Tool, TopicId,
     api::{
-        Access, Base64, CallToOtherTools, CalledTool, CalledToolResult, HostCall, Member, NodeCall,
-        NotStoredForPrivateTopic,
+        Access, ApiCall, Base64, CallToOtherTools, CalledTool, CalledToolResult, HostCall, Member,
+        NodeCall, NotStoredForPrivateTopic,
     },
     functions::{CallError, OtherToolsError, ToolFunction},
 };
@@ -223,7 +223,7 @@ impl SimulatedBackend {
     /// What the draft gets for calling other tools, as one made-up tool answers:
     /// none of the person's data in the others comes into an editor, where
     /// the coding model could get to see it.
-    pub fn call_made_up_tool(&self, call: &CallToOtherTools) -> Result<Value, String> {
+    fn call_made_up_tool(&self, call: &CallToOtherTools) -> Result<Value, String> {
         let definition = self.tool().external_function_called(call)?;
         let (CallToOtherTools::CallOne { input, .. } | CallToOtherTools::CallAll { input, .. }) =
             call;
@@ -245,7 +245,19 @@ impl SimulatedBackend {
     }
 
     /// Answers a call the draft makes through the tool API.
-    pub fn answer(&mut self, call: NodeCall) -> Result<AnswerWithEvents, SimulatedBackendError> {
+    pub fn answer(&mut self, call: ApiCall) -> Result<AnswerWithEvents, SimulatedBackendError> {
+        let call = match call {
+            ApiCall::ToNode(call) => call,
+            ApiCall::ToOtherTools(call) => {
+                let value = self
+                    .call_made_up_tool(&call)
+                    .map_err(SimulatedBackendError::Refused)?;
+                return Ok(AnswerWithEvents {
+                    value,
+                    events: Vec::new(),
+                });
+            }
+        };
         let mut store_events = self.store.events();
         let members_of = match &call {
             NodeCall::Host(

@@ -15,7 +15,8 @@ use tool::{
     testing::{TestTool, definition},
 };
 use tool_node::{
-    Credentials, OtherTools, ToolNode, ToolNodeConfig, ToolNodeError, testing::ops_in,
+    Credentials, OtherTools, ToolNode, ToolNodeError,
+    testing::{open_node_of_installed_tool, ops_in},
 };
 
 /// Every other tool answers what it was called with.
@@ -146,24 +147,8 @@ async fn nothing_is_published_if_it_may_not_write_in_one_of_the_topics() {
     let tool = Arc::new(tool);
     let dir = tempfile::tempdir().unwrap();
     let blobs = blobs_in(dir.path()).await;
-    let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
-    blobs
-        .keep_running_bundle(tool.network_id(), bundle)
-        .await
-        .unwrap();
-    let node = ToolNode::open(ToolNodeConfig {
-        tool: tool.clone(),
-        credentials: me,
-        blobs,
-        relays: None,
-        iroh_relay: None,
-        dir: dir.path().to_path_buf(),
-    });
-    let node = node.await.unwrap();
-    let publishing = node
-        .versions()
-        .publish_version_with_bundle(bundle, tool.rules_hash());
-    publishing.await.unwrap();
+    let node = open_node_of_installed_tool(tool.clone(), &me, blobs, None, dir.path()).await;
+    node.versions().publish_first_version().await.unwrap();
     // Someone else's, where nobody has let this device in.
     let secrets = json!("00000000000000000000000000000000000000000000000000000000000000a2");
     let join = ApiCall::parse("joinSpace", &[json!("secrets"), secrets.clone()]);

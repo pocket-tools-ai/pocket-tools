@@ -7,8 +7,7 @@
 use std::{sync::atomic::Ordering, time::Duration};
 
 use futures::StreamExt;
-use serde::Serialize;
-use tool::{BundleHash, NetworkId, OpHash, ToolBundle, VersionHash};
+use tool::{BundleHash, NetworkId, OpHash, ToolBundle};
 use tool_node::{ChangeRequestInfo, KnownVersions, RequestBundles, ToolNode};
 
 use super::{ToolsRuntime, ToolsRuntimeError};
@@ -20,14 +19,6 @@ const CATCH_UP: Duration = Duration::from_secs(10);
 const CATCHING_UP_AT_ONCE: usize = 3;
 /// How long opening a change request waits for its bundle to arrive.
 const BUNDLE_TIMEOUT: Duration = Duration::from_secs(30);
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct VersionInfo {
-    pub hash: VersionHash,
-    /// The one this device runs.
-    pub running: bool,
-}
 
 impl ToolsRuntime {
     /// Keeps what `node` knows now of the tool's versions and change
@@ -73,24 +64,6 @@ impl ToolsRuntime {
     ) -> Result<Option<KnownVersions>, ToolsRuntimeError> {
         self.tool_record(tool_id)?;
         Ok(self.known_versions.borrow().get(&tool_id).cloned())
-    }
-
-    /// The tool's versions as its network last said, newest first.
-    pub fn tool_versions(&self, tool_id: NetworkId) -> Result<Vec<VersionInfo>, ToolsRuntimeError> {
-        let running = self.tool_record(tool_id)?.bundle_hash;
-        let known_versions = self.known_versions.borrow();
-        let versions = known_versions
-            .get(&tool_id)
-            .map(|known| &known.versions[..]);
-        Ok(versions
-            .unwrap_or_default()
-            .iter()
-            .rev()
-            .map(|version| VersionInfo {
-                hash: version.hash(),
-                running: version.bundle == running,
-            })
-            .collect())
     }
 
     /// Opens every tool's network for a moment, a few at a time, so that

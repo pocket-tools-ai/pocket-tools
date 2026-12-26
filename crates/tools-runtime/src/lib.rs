@@ -21,6 +21,6 @@ pub use runtime::{
     AllowedForNow, AvatarChange, BridgedCallError, BridgedCallPermissions, CallTargets,
     CallingTool, DataCopy, DecisionNeeded, FetchSharedBundleError, IdentityPermission,
     InstalledTool, PublishedCheck, PublishedTool, ToolEvent, ToolEventKind, ToolInfo, ToolsChange,
-    ToolsRuntime, ToolsRuntimeError, ToolsSnapshot, UndecidedCall, VersionInfo, run_blocking,
+    ToolsRuntime, ToolsRuntimeError, ToolsSnapshot, UndecidedCall, run_blocking,
 };
 pub use tool_node::{ChangeRequestInfo, RequestBundles};

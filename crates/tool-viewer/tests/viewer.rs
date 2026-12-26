@@ -10,8 +10,8 @@ use tokio::net::TcpStream;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
 use tool::{BundleHash, GenesisNonce, Tool, TopicId, testing::TestTool};
 use tool_node::{
-    Blobs, Credentials, ToolNode, ToolNodeConfig,
-    testing::{MemRelay, until},
+    Blobs, Credentials, ToolNode,
+    testing::{MemRelay, open_node_of_installed_tool, until},
 };
 use tool_viewer::{Config, Limits, NEEDS_THE_APP, OpenTools, router};
 
@@ -57,28 +57,13 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
     let credentials = Credentials::generate();
     let tool = list_of(&credentials);
     let blobs = Blobs::open(&dir.path().join("blobs")).await.unwrap();
-    let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
-    blobs
-        .keep_running_bundle(tool.network_id(), bundle)
-        .await
-        .unwrap();
-    let rules = tool.rules_hash();
-    std::fs::create_dir_all(dir.path().join("network")).unwrap();
-    let node = ToolNode::open(ToolNodeConfig {
-        tool,
-        credentials,
-        blobs,
-        relays: Some(relay.relays()),
-        iroh_relay: None,
-        dir: dir.path().join("network"),
-    })
-    .await
-    .unwrap();
+    let bundle = tool.bundle().hash();
+    let network_dir = dir.path().join("network");
+    std::fs::create_dir_all(&network_dir).unwrap();
+    let relays = Some(relay.relays());
+    let node = open_node_of_installed_tool(tool, &credentials, blobs, relays, &network_dir).await;
     if publish {
-        node.versions()
-            .publish_version_with_bundle(bundle, rules)
-            .await
-            .unwrap();
+        node.versions().publish_first_version().await.unwrap();
     }
     node.blobs().upload_bundle(bundle).await.unwrap();
     let items = node.subscribe_to_public_topic("items", "").await.unwrap();

@@ -114,13 +114,6 @@ pub async fn tool_call(
         CallOrigin::DraftOfEditor(editor_id) => (editor_id, DraftBackend::Shown),
         CallOrigin::RenderOfEditor(editor_id) => (editor_id, DraftBackend::Rendered),
     };
-    let call = match call {
-        ApiCall::ToNode(call) => call,
-        ApiCall::ToOtherTools(call) => {
-            let made_up = editors.call_made_up_tool(editor_id, draft_backend, &call);
-            return Ok(ToolCallAnswer::Value(made_up.await?));
-        }
-    };
     // Nobody else is in an editor's simulated backend: what a tool's network
     // tells as it arrives is told here when the draft itself changes it.
     let AnswerWithEvents { value, events } = editors.answer(editor_id, draft_backend, call).await?;
