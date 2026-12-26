@@ -5,7 +5,7 @@ use tool::{NetworkId, OpHash, ToolBundle};
 use tool_node::{Member, ToolNodeError, TopicId};
 use tool_store::{Database, Topic};
 
-use super::{ToolsRuntime, ToolsRuntimeError};
+use super::{ToolsRuntime, ToolsRuntimeError, versions::VERSIONS_TIMEOUT};
 
 /// What the tool has on this device, copied.
 pub struct DataCopy {
@@ -50,6 +50,11 @@ impl ToolsRuntime {
         let _changing = self.changing.lock().await;
         let running = self.get(tool_id).await?;
         self.with_node(running, async |node| {
+            // On a tool only just installed it may still be on its way. If it
+            // doesn't come, the request is refused for that.
+            let running = node.tool().bundle().hash();
+            node.published_by_its_author(running, VERSIONS_TIMEOUT)
+                .await;
             let change_request = node.versions().create_change_request(files).await?;
             self.refresh_known_versions(node).await?;
             Ok::<_, ToolsRuntimeError>(change_request)
