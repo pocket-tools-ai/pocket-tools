@@ -17,7 +17,7 @@ const NONCE_LEN: usize = 24;
 /// secret to encrypt with.
 const SECRET_WAIT: Duration = Duration::from_secs(10);
 /// How long this device may take to be in the space again after the node opens.
-const JOIN_WAIT: Duration = Duration::from_secs(10);
+pub(super) const JOIN_WAIT: Duration = Duration::from_secs(10);
 const AUTHENTICATION_TAG_LEN: usize = 16;
 
 fn failed(error: impl std::fmt::Display) -> ToolNodeError {

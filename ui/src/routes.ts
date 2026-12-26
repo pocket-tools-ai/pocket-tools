@@ -1,5 +1,6 @@
 import Account from './pages/Account.svelte';
 import BridgedCall from './pages/BridgedCall.svelte';
+import Identity from './pages/Identity.svelte';
 import Launcher from './pages/Launcher.svelte';
 import Tool from './pages/Tool.svelte';
 import ToolEditor from './pages/ToolEditor.svelte';
@@ -12,4 +13,5 @@ export default [
 	{ path: '/tool/:toolId/calls/:functionHash/', component: BridgedCall },
 	{ path: '/editor/:editorId/', component: ToolEditor },
 	{ path: '/account/', component: Account },
+	{ path: '/identity/', component: Identity },
 ];

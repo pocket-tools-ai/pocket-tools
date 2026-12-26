@@ -191,7 +191,7 @@ impl ToolsRuntime {
         let _changing = self.changing.lock().await;
         if self.identity_tool_id() == Some(tool_id) {
             return Err(ToolsRuntimeError::Refused(
-                "the identity tool comes with the app, and stays".to_string(),
+                "the app needs the identity tool".to_string(),
             ));
         }
         // As recorded, so a tool whose files no longer compile can still go.

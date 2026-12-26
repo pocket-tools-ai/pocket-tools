@@ -26,7 +26,7 @@
 	// Who the person is comes before their tools, which will ask.
 	const asksIdentityFirst = !toolOfThisWindow && identity?.name === '';
 	const firstPage = asksIdentityFirst
-		? `/tool/${identity.toolId}/`
+		? '/identity/'
 		: toolOfThisWindow
 			? `/tool/${toolOfThisWindow}/${at}`
 			: '/';

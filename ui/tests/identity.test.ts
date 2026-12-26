@@ -7,11 +7,11 @@ import { type Identity, commands } from '../src/lib/bindings.ts';
 import { queryClient } from '../src/lib/queries/client.ts';
 import {
 	identityQuery,
+	saveIdentity,
 	untilIdentityIsFilledIn,
 } from '../src/lib/queries/identity.ts';
 
 const nobodyYet: Identity = {
-	toolId: 'identity',
 	name: '',
 	avatarJpegBase64: null,
 };
@@ -43,10 +43,13 @@ test('the first screen waits for a name, however long the person takes', async t
 	await readIdentityAgain();
 	assert.equal(waiting.isOver, false);
 
-	commands.identity = async () => ({ ...nobodyYet, name: 'Marta' });
-	const read = readIdentityAgain();
+	commands.saveIdentity = async identity => {
+		commands.identity = async () => identity;
+		return null;
+	};
+	const saving = saveIdentity({ name: 'Marta' });
 	t.mock.timers.tick(1);
-	await read;
+	await saving;
 	assert.equal(waiting.isOver, true);
 });
 

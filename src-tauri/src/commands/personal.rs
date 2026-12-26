@@ -18,3 +18,12 @@ pub async fn installed_tools(
 pub async fn identity(tools: State<'_, ToolsRuntime>) -> Result<Option<Identity>, CommandError> {
     Ok(tools.identity().await?)
 }
+
+#[tauri::command]
+#[specta::specta]
+pub async fn save_identity(
+    tools: State<'_, ToolsRuntime>,
+    identity: Identity,
+) -> Result<(), CommandError> {
+    Ok(tools.save_identity(identity).await?)
+}
