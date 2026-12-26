@@ -42,23 +42,27 @@ async fn find(
             FolderRequest::Blob(hash),
             Folder::DraftOfEditor(editor_id) | Folder::RenderOfEditor(editor_id),
         ) => {
-            if let Some(stored) = editors.draft_blob(editor_id, hash).await {
+            let editor = editors.get(editor_id).ok()?;
+            if let Some(stored) = editor.draft_blob(hash).await {
                 return Some(stored);
             }
             // What the copy of the tool's data names, from the tool itself:
             // a draft sees no other tool's blobs.
-            let tool_id = editors.edited_tool(editor_id)?;
+            let tool_id = editor.installed_tool_id()?;
             tools.tool_blob(tool_id, hash).await
         }
         (FolderRequest::File(path), Folder::Tool(tool_id)) => {
             tools.tool_file(*tool_id, path).await.map(file)
         }
         (FolderRequest::File(path), Folder::DraftOfEditor(editor_id)) => {
-            editors.draft_file(editor_id, path).map(file)
+            editors.get(editor_id).ok()?.draft_file(path).map(file)
         }
-        (FolderRequest::File(path), Folder::RenderOfEditor(editor_id)) => {
-            editors.rendered_file(editor_id, path).await.map(file)
-        }
+        (FolderRequest::File(path), Folder::RenderOfEditor(editor_id)) => editors
+            .get(editor_id)
+            .ok()?
+            .rendered_file(path)
+            .await
+            .map(file),
     }
 }
 

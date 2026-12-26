@@ -58,12 +58,12 @@ pub struct Draft {
     pub(crate) base: DraftBase,
     // Never one the app keeps: the app puts those in when the draft becomes
     // a version.
-    files: ToolBundle,
+    pub(crate) files: ToolBundle,
     /// The person's other tools that change with this one, for it to call
     /// their functions.
     pub(crate) changed_tools: ChangedTools,
     /// Until it is renamed or changed, the first change names it too.
-    placeholder_name: bool,
+    pub(crate) has_placeholder_name: bool,
 }
 
 impl Draft {
@@ -83,7 +83,7 @@ impl Draft {
             files: own_files(base.tool().bundle()),
             base,
             changed_tools: ChangedTools::default(),
-            placeholder_name: false,
+            has_placeholder_name: false,
         }
     }
 
@@ -98,7 +98,7 @@ impl Draft {
     /// coding model names it with the first change, unless it is renamed
     /// first.
     pub fn with_placeholder_name(mut self) -> Self {
-        self.placeholder_name = true;
+        self.has_placeholder_name = true;
         self
     }
 
@@ -122,13 +122,7 @@ impl Draft {
     /// The draft as the version the tool would have next, with what the
     /// app keeps in it.
     pub fn next_version(&self) -> ToolBundle {
-        self.next_version_of(self.files.clone())
-    }
-
-    /// Other files, such as an attempt's, as the version the tool would
-    /// have next.
-    pub fn next_version_of(&self, files: ToolBundle) -> ToolBundle {
-        self.base.next_version(files)
+        self.base.next_version(self.files.clone())
     }
 
     /// The draft's files on the version that is on this device now: what the
@@ -157,10 +151,6 @@ impl Draft {
         matches!(self.base, DraftBase::Unpublished(_)) && blank::is_blank(&self.files)
     }
 
-    pub(crate) fn has_placeholder_name(&self) -> bool {
-        self.placeholder_name
-    }
-
     /// What a request that finished left of the draft. Says whether it is
     /// other than before.
     pub(crate) fn replace_files_and_changed_tools(
@@ -172,7 +162,7 @@ impl Draft {
         let changed = files != self.files;
         if changed {
             self.files = files;
-            self.placeholder_name = false;
+            self.has_placeholder_name = false;
         }
         changed
     }
@@ -190,7 +180,7 @@ impl Draft {
     /// At once: no model is asked.
     pub fn rename(&mut self, name: &str) -> Result<(), Problem> {
         self.files = renamed(&self.files, &self.name(), name)?;
-        self.placeholder_name = false;
+        self.has_placeholder_name = false;
         Ok(())
     }
 }
