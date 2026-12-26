@@ -9,16 +9,21 @@ Who the person is, the name they go by and their picture, is in a tool: the
 It is a tool like any other to the runtime's networks, versions and calls. The
 app treats it differently in four things:
 
-- **It comes with the app**, which installs it when it starts, and publishes
-  the files it carries as a new version when they are not those it runs
-  (`install_or_update_identity_tool`). Each device is the author of its own.
-- **It is filled in before anything else.** The first time, the app shows it
-  instead of the launcher until there is a name. A link that opened the app
-  waits for that too.
-- **It is not in the launcher.** It opens from the account page, behind the
-  person's picture. `InstalledTool.isIdentityTool` tells it apart.
-- **It can't be uninstalled.** What anyone changes in its files is gone the next
-  time the app starts, which its `AGENTS.md` tells the coding agent.
+- **The app makes it**, from the files in `identity/`, the first time it opens
+  (`create_identity_tool_once`). The person's device is its author, as of any
+  tool they make, and the app never changes its files again: a later version of
+  the app with other files in `identity/` leaves the ones already made alone.
+- **It has no page.** The app has the form for the name and the picture
+  (`ui/src/pages/Identity.svelte`), and writes them to the tool
+  (`save_identity`). The first time, the form comes before the launcher, until
+  there is a name, and a link that opened the app waits for that too. Later it
+  opens from the account page.
+- **It is not in the launcher.** `InstalledTool.isIdentityTool` tells it apart.
+- **It can't be uninstalled**: the form would have nowhere to write.
+
+The form and `identity`, the function, hold the app and the tool together: the app
+writes `set-identity` in a private topic of type `identity`, and reads what the
+function says.
 
 Which tool it is, `SetIdentityTool` says in the personal space.
 

@@ -11,6 +11,7 @@ pub fn typed() -> Builder<Wry> {
         .commands(collect_commands![
             commands::personal::installed_tools,
             commands::personal::identity,
+            commands::personal::save_identity,
             commands::tools::tool,
             commands::microphone::set_microphone_permission,
             commands::microphone::expect_microphone_request,

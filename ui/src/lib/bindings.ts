@@ -10,6 +10,7 @@ export const commands = {
 	installedTools: (options?: InvokeOptions) => __TAURI_INVOKE<InstalledTool[]>("installed_tools", undefined, options),
 	/**  Who the person is, or nothing where there never was an identity tool. */
 	identity: (options?: InvokeOptions) => __TAURI_INVOKE<Identity | null>("identity", undefined, options),
+	saveIdentity: (identity: Identity, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_identity", { identity }, options),
 	tool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolInfo>("tool", { toolId }, options),
 	setMicrophonePermission: (toolId: string, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_microphone_permission", { toolId, permission }, options),
 	/**  Lets this window's next request for the microphone through. */
@@ -403,7 +404,6 @@ export type GoogleClient = {
 };
 
 export type Identity = {
-	toolId: string,
 	/**  Empty until the person says it. */
 	name: string,
 	avatarJpegBase64: string | null,

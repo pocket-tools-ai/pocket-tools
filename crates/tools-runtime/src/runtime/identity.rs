@@ -1,5 +1,5 @@
-//! The identity tool: who the person is, in a tool of its own that comes
-//! with the app. It is one more tool to the others, which ask it with a
+//! The identity tool: who the person is, in a tool of their own that the app
+//! makes for them. It is one more tool to the others, which ask it with a
 //! bridged call; only here is it known to be special. See
 //! `docs/identity.md`.
 
@@ -12,20 +12,24 @@ use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tool::{
-    NetworkId, ToolBundle, api::CallToOtherTools, functions::OtherToolsError, is_kept_by_the_app,
+    NetworkId, ToolBundle,
+    api::{Base64, CallToOtherTools},
+    functions::OtherToolsError,
 };
-use tool_node::OtherTools;
+use tool_node::{OtherTools, ToolNode, ToolNodeError};
+use tool_store::Topic;
 
 use super::{ToolsRuntime, ToolsRuntimeError};
 use crate::personal_space::PersonalOp;
 
 const IDENTITY_FUNCTION_NAME: &str = "identity";
+const IDENTITY_TOPIC_TYPE: &str = "identity";
+const SET_IDENTITY_OP_TYPE: &str = "set-identity";
 const ANSWER_LIMIT: Duration = Duration::from_secs(30);
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Identity {
-    pub tool_id: NetworkId,
     /// Empty until the person says it.
     pub name: String,
     pub avatar_jpeg_base64: Option<String>,
@@ -50,22 +54,19 @@ impl OtherTools for RefusesCallsToOtherTools {
 }
 
 impl ToolsRuntime {
-    /// Installs the identity tool from the files the app carries, or moves
-    /// the one installed to them if they are not the ones it runs.
-    pub async fn install_or_update_identity_tool(
+    /// Makes the identity tool the first time, with this device as its author.
+    /// From then on it is the person's: it stays as they have it, whatever
+    /// files a later version of the app carries.
+    pub async fn create_identity_tool_once(
         &self,
-        shipped: ToolBundle,
+        files: ToolBundle,
     ) -> Result<(), ToolsRuntimeError> {
         if let Some(tool_id) = self.identity_tool_id()
             && self.installed(tool_id).is_some()
         {
-            let running = self.bundle(tool_id).await?;
-            if !have_same_files_except_those_the_app_writes(&running, &shipped) {
-                self.publish_new_version(tool_id, shipped).await?;
-            }
             return Ok(());
         }
-        let new_tool = self.check_new_tool(self.made_here(shipped)?).await?;
+        let new_tool = self.check_new_tool(self.made_here(files)?).await?;
         let _changing = self.changing.lock().await;
         // Said before it is installed: stopped in between, the next start
         // makes another, where the other way round this one would be left
@@ -76,6 +77,26 @@ impl ToolsRuntime {
             })
             .await?;
         self.begin(Arc::new(new_tool)).await?;
+        Ok(())
+    }
+
+    /// The whole of who the person is, in place of what they had said.
+    pub async fn save_identity(&self, identity: Identity) -> Result<(), ToolsRuntimeError> {
+        // One at a time: two first ones would each start a private topic.
+        let _changing = self.changing.lock().await;
+        let tool_id = self.identity_tool_id().ok_or_else(|| {
+            ToolsRuntimeError::Refused("there is no identity tool to save it in".to_string())
+        })?;
+        let avatar_jpeg = identity
+            .avatar_jpeg_base64
+            .map(|avatar| serde_json::from_value::<Base64>(json!(avatar)))
+            .transpose()
+            .map_err(|error| ToolsRuntimeError::Refused(error.to_string()))?;
+        let tool = self.get(tool_id).await?;
+        self.with_node(tool, async |node| {
+            publish_identity(node, &identity.name, avatar_jpeg).await
+        })
+        .await??;
         Ok(())
     }
 
@@ -106,7 +127,6 @@ impl ToolsRuntime {
         let IdentityFunctionOutput { name, avatar } = serde_json::from_value(output)
             .map_err(|error| ToolsRuntimeError::Refused(error.to_string()))?;
         Ok(Some(Identity {
-            tool_id,
             name,
             avatar_jpeg_base64: avatar,
         }))
@@ -117,14 +137,32 @@ impl ToolsRuntime {
     }
 }
 
-fn have_same_files_except_those_the_app_writes(one: &ToolBundle, other: &ToolBundle) -> bool {
-    let files_of_the_tool = |bundle: &ToolBundle| {
-        let files = bundle.files().clone().into_iter();
-        files
-            .filter(|(path, _)| !is_kept_by_the_app(path))
-            .collect::<Vec<_>>()
+async fn publish_identity(
+    node: &ToolNode,
+    name: &str,
+    avatar_jpeg: Option<Base64>,
+) -> Result<(), ToolNodeError> {
+    let started = node
+        .list_topics()?
+        .into_iter()
+        .find_map(|topic| match topic {
+            Topic::Space { id, topic_type } if topic_type == IDENTITY_TOPIC_TYPE => Some(id),
+            _ => None,
+        });
+    let private_topic = match started {
+        Some(id) => node.open_space(&id)?,
+        None => node.create_space(IDENTITY_TOPIC_TYPE).await?,
     };
-    files_of_the_tool(one) == files_of_the_tool(other)
+    private_topic.wait_until_joined().await?;
+    let mut blobs = Vec::new();
+    if let Some(Base64(jpeg)) = avatar_jpeg {
+        let topic = Some(private_topic.id());
+        blobs.push(node.store_blob(jpeg, "image/jpeg", topic).await?);
+    }
+    private_topic
+        .publish(SET_IDENTITY_OP_TYPE, json!({ "name": name }), blobs)
+        .await?;
+    Ok(())
 }
 
 #[cfg(test)]
