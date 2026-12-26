@@ -23,11 +23,18 @@
 	import { NoGateway, creditsQuery, refusedOf, signOut } from '../lib/gateway';
 	import { m } from '../lib/paraglide/messages.js';
 	import { getLocale } from '../lib/paraglide/runtime.js';
-	import { identityQuery } from '../lib/queries/identity';
+	import {
+		identityPermissionsQuery,
+		identityQuery,
+	} from '../lib/queries/identity';
 
 	const credits = createQuery(() => creditsQuery());
 	const attempts = new Attempts();
 	const identity = createQuery(() => identityQuery());
+	const permissions = createQuery(() => identityPermissionsQuery());
+	const toolsThatSeeIt = $derived(
+		permissions.data?.filter(({ permission }) => permission === 'granted'),
+	);
 
 	const day = (millis: number) =>
 		new Date(millis).toLocaleDateString(getLocale());
@@ -46,6 +53,16 @@
 			{#snippet media()}<Avatar size={48} />{/snippet}
 		</ListItem>
 	</List>
+	{#if permissions.data?.length}
+		<List insetIos strongIos>
+			<ListItem
+				link="/identity/permissions/"
+				title={m.identity_seen_by()}
+				after={String(toolsThatSeeIt?.length)}
+				data-testid="account-identity-permissions"
+			/>
+		</List>
+	{/if}
 
 	{#if credits.isPending}
 		<Block class="text-align-center"><Preloader /></Block>

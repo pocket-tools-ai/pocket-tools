@@ -5,6 +5,7 @@ import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
 	agreeToInstall,
+	goBack,
 	inTool,
 	overTool,
 	untilToolShown,
@@ -89,7 +90,7 @@ describe('who the person is, asked before anything else', () => {
 		});
 	}
 
-	step('a tool she lets see it is on her profile', async () => {
+	step('a tool she lets see it is told on her account page', async () => {
 		await marta.browser.execute(
 			file => void window.toolApiForTests.openToolFile(file),
 			toolFile('greeting', devices.dir),
@@ -104,9 +105,17 @@ describe('who the person is, asked before anything else', () => {
 		});
 		await untilGreeted('Hola, Marta Puig');
 
-		await marta.$('account-identity').$('.item-link').click();
-		await marta.page('identity-page');
-		await marta.$('identity-seen-by').waitForDisplayed();
+		// The account page reads again who asked when it opens.
+		await goBack(marta);
+		await marta.page('launcher-page');
+		await marta.$('launcher-account').click();
+		await marta.page('account-page');
+		// Framework7 follows no link while a page is still coming in.
+		await marta.browser
+			.$('[class*="router-transition"]')
+			.waitForExist({ reverse: true });
+		await marta.$('account-identity-permissions').$('.item-link').click();
+		await marta.page('identity-permissions-page');
 		assert.match(await marta.$('identity-seen-by').getText(), /Salutació/);
 	});
 
