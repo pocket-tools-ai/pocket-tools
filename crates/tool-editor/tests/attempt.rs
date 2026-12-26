@@ -1,8 +1,10 @@
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use serde_json::Value;
 use tool::{Author, GenesisNonce, Tool, ToolBundle, testing::TestTool};
-use tool_editor::{Attempt, AttemptError, Draft, PageShown, RenderReport, Request, Template};
+use tool_editor::{
+    Attempt, AttemptError, Draft, MAX_DRAFT_BYTES, PageShown, RenderReport, Request,
+};
 
 const VALIDATE: &str = "rules/topics/items/ops/add-item/validate.js";
 
@@ -23,6 +25,30 @@ fn shopping_list() -> Arc<Tool> {
         .bundle()
         .made_by(Author::fictional("the author"), nonce);
     Arc::new(bundle.compile().unwrap())
+}
+
+type Files = BTreeMap<String, Vec<u8>>;
+
+/// A small whole tool, as it is in the repository of examples.
+fn an_example() -> Files {
+    let example = TestTool::new()
+        .name("Tasques")
+        .ui("index.html", "<h1>Tasques</h1>")
+        .ui("lib/library.js", "a library")
+        .file("AGENTS.md", "How it is built")
+        .public_topic("comments")
+        .op(
+            "comments",
+            "add-comment",
+            "{}",
+            "export function validate() { return true; }",
+        );
+    example.bundle().files().clone()
+}
+
+fn only(files: Files, dir: &str) -> Files {
+    let in_dir = files.into_iter().filter(|(path, _)| path.starts_with(dir));
+    in_dir.collect()
 }
 
 /// A tool made just now, still blank.
@@ -191,7 +217,7 @@ async fn a_question_reads_and_cannot_change() {
         Err(AttemptError::AQuestion)
     );
     assert_eq!(
-        attempt.start_from_template(Template::App),
+        attempt.add_copied_files(an_example()),
         Err(AttemptError::AQuestion)
     );
     assert_eq!(
@@ -251,7 +277,7 @@ async fn an_attempt_may_not_fill_the_phone() {
     let draft = Draft::of(shopping_list());
     let (mut attempt, _) = change(&draft, "omple-ho");
 
-    let refused = attempt.write_file(None, "big.txt", &"x".repeat(5 * 1024 * 1024));
+    let refused = attempt.write_file(None, "big.txt", &"x".repeat(MAX_DRAFT_BYTES + 1));
 
     assert!(matches!(refused, Err(AttemptError::TooHeavy(_))));
     assert!(!attempt.list_files(None).unwrap().contains("big.txt"));
@@ -274,7 +300,7 @@ fn renaming_changes_only_the_manifest() {
 fn a_letter_follows_the_name_whoever_gives_it() {
     let mut draft = blank_tool();
     let (mut attempt, _) = change(&draft, "una llista");
-    attempt.start_from_template(Template::App).unwrap();
+    attempt.add_copied_files(an_example()).unwrap();
     draft.rename("Compra").unwrap();
     assert!(attempt.commit(&mut draft, Some("Compra")).unwrap());
     assert_eq!(draft.name(), "Compra");
@@ -348,36 +374,89 @@ fn a_tool_renamed_first_is_not_named_again() {
 }
 
 #[tokio::test]
-async fn a_blank_tool_starts_from_a_template_and_keeps_its_name() {
+async fn a_blank_tool_starts_as_a_copy_of_an_example_and_keeps_its_name() {
     let mut draft = blank_tool();
     draft.rename("Compra").unwrap();
     let (mut attempt, opening) = change(&draft, "una llista");
-    assert!(opening.contains("start_from_template"));
+    assert!(opening.contains("copy_from_repository"));
+    let mut example = an_example();
+    example.insert("genesis.json".to_string(), b"someone else's".to_vec());
 
-    let answered = attempt.start_from_template(Template::App).unwrap();
+    let answered = attempt.add_copied_files(example).unwrap();
 
     assert!(answered.contains("- AGENTS.md ("));
     assert!(attempt.commit(&mut draft, None).unwrap());
     assert_eq!(draft.name(), "Compra");
     assert!(file(&draft, "icon.svg").contains(">C</text>"));
-    let template = Template::App.files();
     let files = draft.files().files();
-    for path in ["ui/app.js", "AGENTS.md", "ui/lib/framework7-bundle.min.js"] {
-        assert_eq!(files[path], template[path], "{path}");
+    assert!(!files.contains_key("genesis.json"));
+    for path in ["ui/index.html", "AGENTS.md", "ui/lib/library.js"] {
+        assert_eq!(files[path], an_example()[path], "{path}");
     }
-    assert_eq!(files.len(), template.len());
 }
 
 #[test]
-fn a_tool_that_is_something_already_starts_from_no_template() {
+fn a_tool_that_is_something_already_is_not_replaced_by_an_example() {
     let draft = Draft::of(shopping_list());
     let (mut attempt, opening) = change(&draft, "fes-la de nou");
 
-    assert!(!opening.contains("start_from_template"));
+    assert!(!opening.contains("copy_from_repository"));
     assert_eq!(
-        attempt.start_from_template(Template::App),
-        Err(AttemptError::NoLongerBlank)
+        attempt.add_copied_files(an_example()),
+        Err(AttemptError::HasItsOwn("manifest.json".to_string()))
     );
+}
+
+#[tokio::test]
+async fn a_tool_takes_only_some_parts_of_an_example() {
+    let mut draft = Draft::of(shopping_list());
+    let (mut attempt, _) = change(&draft, "que s'hi pugui comentar");
+
+    let answered = attempt
+        .add_copied_files(only(an_example(), "rules/topics/comments/"))
+        .unwrap();
+
+    assert!(answered.contains("add-comment/validate.js"));
+    assert!(attempt.is_unchecked());
+    assert!(attempt.commit(&mut draft, None).unwrap());
+    assert_eq!(file(&draft, "ui/index.html"), "<h1>Hola</h1>");
+    let files = draft.files().files();
+    assert!(files.contains_key("rules/topics/comments/ops/add-comment/validate.js"));
+    assert!(files.contains_key(VALIDATE));
+}
+
+#[test]
+fn a_part_never_takes_the_place_of_what_the_tool_has() {
+    let draft = Draft::of(shopping_list());
+    let (mut attempt, _) = change(&draft, "que s'hi pugui comentar");
+
+    assert_eq!(
+        attempt.add_copied_files(only(an_example(), "ui/")),
+        Err(AttemptError::HasItsOwn("ui/index.html".to_string()))
+    );
+    assert!(!attempt.list_files(None).unwrap().contains("library.js"));
+
+    let library = only(an_example(), "ui/lib/");
+    attempt.add_copied_files(library.clone()).unwrap();
+    // Copied again as it is, it takes the place of nothing.
+    attempt.add_copied_files(library).unwrap();
+}
+
+#[test]
+fn an_example_can_not_bring_what_a_tool_may_not_have() {
+    let draft = Draft::of(shopping_list());
+    let (mut attempt, _) = change(&draft, "omple-ho");
+
+    let outside = Files::from([("../outside.txt".to_string(), Vec::new())]);
+    assert!(attempt.add_copied_files(outside).is_err());
+    let kept_by_the_app = Files::from([("genesis.json".to_string(), b"{}".to_vec())]);
+    let answered = attempt.add_copied_files(kept_by_the_app).unwrap();
+    assert!(!answered.contains("genesis.json"));
+    let heavy = Files::from([("ui/big.txt".to_string(), vec![0; MAX_DRAFT_BYTES + 1])]);
+    assert!(matches!(
+        attempt.add_copied_files(heavy),
+        Err(AttemptError::TooHeavy(_))
+    ));
 }
 
 #[test]
@@ -406,17 +485,6 @@ fn a_change_request_is_described_from_what_its_files_change() {
         attempt.delete_file(None, "ui/index.html"),
         Err(AttemptError::AQuestion)
     );
-}
-
-#[test]
-fn every_template_passes_the_check_a_tool_must_pass() {
-    for template in Template::ALL {
-        let files = ToolBundle::new(template.files()).unwrap();
-        assert!(files.files().contains_key("AGENTS.md"), "{template:?}");
-        assert!(!files.files().contains_key("genesis.json"), "{template:?}");
-        let checked = tool_fuzzer::report::check(files.made_by_fictional_author("me"), 1);
-        assert!(checked.valid(), "{template:?}: {:?}", checked.problems);
-    }
 }
 
 mod other_tools {

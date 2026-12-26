@@ -2,11 +2,12 @@
 //! asks for it: what it may read and do to them, each answered in words it
 //! reads. The files become the draft's only if the request finishes.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use tool::{NetworkId, Problem, ToolBundle, is_kept_by_the_app};
+use tool::{MANIFEST_PATH, NetworkId, Problem, ToolBundle, is_kept_by_the_app};
 
 use crate::{
+    blank,
     changed_tools::{ChangedTool, ChangedTools, OtherTool, still_to_make, with_changes},
     check::check,
     draft::{Draft, DraftBase, own_files},
@@ -14,14 +15,13 @@ use crate::{
     naming::{Naming, renamed},
     only_adds::{NotAnAddition, check_only_adds},
     render::PageShown,
-    templates::{self, Template},
     text::{self, OwnPath, TextError},
 };
 
 pub const INSTRUCTIONS: &str = include_str!("instructions.md");
 /// What the draft's own files may weigh together. The app's limits on a
 /// version are looser; this keeps a model from filling the phone.
-const MAX_DRAFT_BYTES: usize = 4 * 1024 * 1024;
+pub const MAX_DRAFT_BYTES: usize = 8 * 1024 * 1024;
 const START_IT: &str = include_str!("requests/start_it.md").trim_ascii_end();
 const NAME_IT: &str = include_str!("requests/name_it.md").trim_ascii_end();
 const DESCRIBE: &str = include_str!("requests/describe.md").trim_ascii_end();
@@ -58,8 +58,10 @@ pub enum AttemptError {
     AQuestion,
     #[error(transparent)]
     Manifest(#[from] Problem),
-    #[error("the tool is no longer blank: change it as it is, file by file")]
-    NoLongerBlank,
+    #[error(
+        "the tool has its own {0} already, and nothing was copied: name other files in `paths`, another place in `to`, or read it and bring over what the tool needs with edit_file"
+    )]
+    HasItsOwn(String),
     #[error("that would make the tool {0} bytes; it may weigh {MAX_DRAFT_BYTES}")]
     TooHeavy(usize),
     #[error("{0} is not one of the person's other tools: list_tools says which there are")]
@@ -190,16 +192,27 @@ impl Request<'_> {
     }
 }
 
-fn started_from_template(
-    blank: &ToolBundle,
-    template: Template,
-) -> Result<ToolBundle, AttemptError> {
-    if !templates::is_blank(blank) {
-        return Err(AttemptError::NoLongerBlank);
+fn refuse_too_heavy(files: &ToolBundle) -> Result<(), AttemptError> {
+    let bytes: usize = files.files().values().map(Vec::len).sum();
+    if bytes > MAX_DRAFT_BYTES {
+        return Err(AttemptError::TooHeavy(bytes));
     }
-    // All of the template but what it is called, which is what the tool is.
-    let template = ToolBundle::new(template.files()).expect("a template's paths are plain");
-    let mut files = Naming::of(&template)?.rest;
+    Ok(())
+}
+
+/// Whoever made the files chose their paths.
+fn bundle_of(files: BTreeMap<String, Vec<u8>>) -> Result<ToolBundle, AttemptError> {
+    for path in files.keys() {
+        if !tool::is_plain_relative_path(path) {
+            return Err(TextError::OutsideTheTool(path.clone()).into());
+        }
+    }
+    Ok(ToolBundle::new(files).expect("every path is plain"))
+}
+
+/// `copied` called as `blank` is.
+fn renamed_copy(blank: &ToolBundle, copied: &ToolBundle) -> Result<ToolBundle, AttemptError> {
+    let mut files = Naming::of(copied)?.rest;
     files.extend(Naming::of(blank)?.naming);
     Ok(ToolBundle::new(files).expect("every path came from a bundle"))
 }
@@ -223,7 +236,7 @@ impl Attempt {
             list_of_files(&attempt.files)
         );
         let begins = match attempt.mode {
-            Mode::Change if templates::is_blank(&attempt.files) => {
+            Mode::Change if blank::is_blank(&attempt.files) => {
                 format!("\n\n{START_IT}{files}")
             }
             _ => files,
@@ -290,16 +303,42 @@ impl Attempt {
         )?)
     }
 
-    /// Answers the files it starts with.
-    pub fn start_from_template(&mut self, template: Template) -> Result<String, AttemptError> {
+    /// Adds files made elsewhere to the tool, all of them or none: none if the
+    /// tool has another in the place of one. A blank tool has nothing worth
+    /// keeping but its name and icon, so it takes them over the rest.
+    pub fn add_copied_files(
+        &mut self,
+        copied: BTreeMap<String, Vec<u8>>,
+    ) -> Result<String, AttemptError> {
         self.refuse_in_a_question()?;
-        self.files = started_from_template(&self.files, template)?;
-        self.checked = false;
+        let copied = own_files(&bundle_of(copied)?);
+        let is_blank = blank::is_blank(&self.files);
+        let files = if is_blank && copied.files().contains_key(MANIFEST_PATH) {
+            renamed_copy(&self.files, &copied)?
+        } else {
+            let mut files = self.files.files().clone();
+            for (path, contents) in copied.files() {
+                match files.insert(path.clone(), contents.clone()) {
+                    Some(own) if own != *contents && !is_blank => {
+                        return Err(AttemptError::HasItsOwn(path.clone()));
+                    }
+                    _ => {}
+                }
+            }
+            ToolBundle::new(files).expect("every path came from a bundle")
+        };
+        self.replace_files(files)?;
         Ok(format!(
-            "The tool is now a copy of the {} template. Read AGENTS.md before changing it. Its files:\n{}",
-            template.folder(),
+            "Copied. The tool's files:\n{}",
             list_of_files(&self.files)
         ))
+    }
+
+    fn replace_files(&mut self, files: ToolBundle) -> Result<(), AttemptError> {
+        refuse_too_heavy(&files)?;
+        self.files = files;
+        self.checked = false;
+        Ok(())
     }
 
     /// The file is written whether it is new or replaces one.
@@ -349,10 +388,7 @@ impl Attempt {
             let before = self.other_tool(tool_id)?.tool.bundle();
             check_only_adds(before, &changed, path)?;
         }
-        let bytes: usize = changed.files().values().map(Vec::len).sum();
-        if bytes > MAX_DRAFT_BYTES {
-            return Err(AttemptError::TooHeavy(bytes));
-        }
+        refuse_too_heavy(&changed)?;
         match other_tool {
             None => self.files = changed,
             Some(tool_id) => {
@@ -441,21 +477,5 @@ impl Attempt {
             Mode::Question => draft.changed_tools.clone(),
         };
         Ok(draft.becomes(files, changed_tools))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn there_is_no_template_but_the_ones_offered() {
-        let refused = serde_json::from_value::<Template>(serde_json::json!("../crates"));
-        assert!(
-            refused
-                .unwrap_err()
-                .to_string()
-                .contains("`app`, `game`, `page`")
-        );
     }
 }

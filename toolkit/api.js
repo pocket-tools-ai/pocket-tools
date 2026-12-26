@@ -245,13 +245,24 @@ export function topicLogs(topicId, onLogs) {
 	let following = true;
 	let readAll = false;
 
+	// What fails in the tool is not a read that failed: it comes out as uncaught, for the app to see.
+	const callOnLogs = (all, inOrder) => {
+		try {
+			onLogs(all, inOrder);
+		} catch (error) {
+			setTimeout(() => {
+				throw error;
+			});
+		}
+	};
+
 	const tell = () => {
 		if (!following || !readAll) return;
 		const all = [...logs.values()].map(log => ({ ...log, ops: [...log.ops] }));
 		const inOrder = all
 			.flatMap(log => log.ops)
 			.sort((a, b) => a.timestamp - b.timestamp || a.hash.localeCompare(b.hash));
-		onLogs(all, inOrder);
+		callOnLogs(all, inOrder);
 	};
 
 	async function read({ logId, author, length }) {

@@ -2,7 +2,10 @@ use std::fmt::Display;
 
 use serde::Serialize;
 
-use crate::{editors::EditorsError, links::NotALink, opened_files::OpenedFileError};
+use crate::{
+    editors::EditorsError, github_repositories::RepositoryError, links::NotALink,
+    opened_files::OpenedFileError,
+};
 use tool_node::ToolNodeError;
 use tools_runtime::{SharingError, ToolsRuntimeError};
 
@@ -74,6 +77,16 @@ impl From<EditorsError> for CommandError {
             EditorsError::ToolChangedSince(name) => told(CommandError::ToolChangedSince, name),
             error => told(CommandError::Refused, error),
         }
+    }
+}
+
+impl From<RepositoryError> for CommandError {
+    fn from(error: RepositoryError) -> Self {
+        let kind = match &error {
+            RepositoryError::NotReached(_) => CommandError::NotReached,
+            _ => CommandError::Refused,
+        };
+        told(kind, error)
     }
 }
 

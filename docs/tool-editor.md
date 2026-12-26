@@ -186,35 +186,42 @@ Either way the name is for now: renaming is a word or a tap away. An icon
 that is still the blank's letter follows the name; with the first change
 the coding model draws the tool its own.
 
-### Templates
+### Example tools
 
-A blank tool becomes something by starting from a template: a small whole
-tool of a kind, in `templates/` of this repository.
+A blank tool becomes something by starting as a copy of an example: a small
+whole tool. They are in a repository of their own,
+[example-tools](https://github.com/pocket-tools-ai/example-tools), whose
+`index.json` says what each is for, so anyone can propose one and a new one
+needs no new version of the app. The app carries only the blank tool
+(`blank-tool/`).
 
-- `app`: lists, trackers and everyday tools, made of Framework7.
-- `game`: something playful on a canvas, with a lobby and turns.
-- `page`: plain HTML and CSS, with no libraries.
-
-The app carries them (`tool_editor::template`), so they reach a coding
-model that has no network and always match the app's tool API: a change to
-the API and to the templates is one commit. With the first change of a blank
-tool the coding model is told to call `start_from_template`, which copies
-the template over the draft and keeps the tool's name and icon. It is
-refused once the tool is anything other than blank.
+- **The app knows nothing of examples.** The coding model can read any public
+  repository on GitHub (`list_repository_files`, `read_repository_file`) and
+  copy files of it into a tool (`copy_from_repository`), a library too. Its
+  instructions say which repository has the examples, and to start from one.
+- Copying never writes over a file the tool has, but in a blank tool, which
+  keeps its name and icon.
+- The app fetches the files (`src-tauri/src/github_repositories.rs`), so a
+  library is copied without the model reading it. It keeps to the commit
+  there was when the repository was last listed whole.
+- What is copied is trusted no more than what the model writes: it weighs as
+  much at most, passes the same check and runs in the same frame.
+- Without GitHub a blank tool can't be started. A tool that is something
+  already is edited as ever.
 
 The app says nothing about how a tool is built beyond what is true of every
 tool (`crates/tool-editor/src/instructions.md`: the files, the rules, the
-tool API, the frame). Each template says the rest in its `AGENTS.md`, which
+tool API, the frame). Each example says the rest in its `AGENTS.md`, which
 stays in the tool for whoever changes it next, and the coding model is told
 to read it first and keep it true.
 
 The app serves a tool nothing but the files in its `ui/`, the tool API
 (`__api.js`) and its blobs.
 A tool carries the libraries it uses in its own `ui/lib/`, Framework7
-included: the `app` template's copy weighs about 1.5 MB. So a tool keeps
+included: its copy weighs about 1.5 MB. So a tool keeps
 looking as it was made whatever Framework7 the app moves to. The one thing
 the app passes is the look chosen in it, in the frame's address as
-`?theme=`, which the `app` template starts Framework7 with.
+`?theme=`, which the examples start Framework7 with.
 
 It is this device's from the moment it is created: its genesis names this
 device as its author, with a nonce of its own. It is nowhere but the editor

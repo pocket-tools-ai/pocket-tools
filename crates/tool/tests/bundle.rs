@@ -21,6 +21,7 @@ fn only_what_judges_operations_changes_the_rules() {
         list().ui("index.html", "<h1>Hola</h1>"),
         list().notify("items", "add-item", "x"),
         list().file("AGENTS.md", "Notes"),
+        list().file("README.md", "What it does"),
         list().scenarios("{}"),
     ] {
         assert_eq!(other.bundle().rules_hash(), was);

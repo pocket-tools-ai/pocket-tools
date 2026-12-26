@@ -4,11 +4,11 @@ import { type App, UI_TIMEOUT, untilRouterSettled } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import { inTool, sharedLink } from '../setup/gestures.ts';
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
-import { templateFile } from '../setup/tool-files.ts';
+import { sharedListFile } from '../setup/tool-files.ts';
 
 // The other specs call the tool API from outside a tool that shows nothing.
 // This one touches the screen of the tool a new one starts as.
-describe('the app template, used by two people', () => {
+describe('a shared list, used by two people', () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
 	let marta: App;
@@ -33,10 +33,7 @@ describe('the app template, used by two people', () => {
 	}
 
 	step('it installs and opens on an empty list', async () => {
-		marta = await devices.launchToInstall(
-			'marta',
-			templateFile('app', devices.dir),
-		);
+		marta = await devices.launchToInstall('marta', sharedListFile(devices.dir));
 		await untilShown(marta, '#empty', text => text.includes('buida'));
 	});
 

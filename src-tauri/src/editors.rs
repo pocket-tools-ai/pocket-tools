@@ -552,6 +552,20 @@ impl Editors {
         }
     }
 
+    /// Waits for something from outside for the attempt that runs, unless it is
+    /// dropped first. The attempt is free meanwhile.
+    pub async fn wait_for_attempt<T>(
+        &self,
+        editor_id: &str,
+        coming: impl Future<Output = T>,
+    ) -> Result<T, EditorsError> {
+        let running_attempt = self.session(editor_id)?.running_attempt()?;
+        tokio::select! {
+            came = coming => Ok(came),
+            () = running_attempt.dropped.cancelled() => Err(EditorsError::Stopped),
+        }
+    }
+
     /// The request finished: the attempt's files become the draft's, and
     /// the draft on show runs on them.
     pub async fn commit(&self, editor_id: &str) -> Result<CommitOutcome, EditorsError> {

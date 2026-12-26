@@ -6,7 +6,7 @@ import { type App, UI_TIMEOUT } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import { webLink } from '../setup/gestures.ts';
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
-import { templateFile } from '../setup/tool-files.ts';
+import { sharedListFile } from '../setup/tool-files.ts';
 import { Viewer, inViewedTool, phoneBrowser } from '../setup/viewer.ts';
 
 /** The link, or a failure once sharing takes longer than anyone would wait
@@ -26,7 +26,7 @@ async function sharedInTime(app: App): Promise<string> {
 	}
 }
 
-// As in `just dev`: a tool made from the app template, its link open in the
+// As in `just dev`: a shared list, its link open in the
 // viewer, and the app opened again, so the tool's node opens to share it.
 describe('a tool shared again after the app was reopened', () => {
 	const devices = temporaryDevices();
@@ -41,11 +41,8 @@ describe('a tool shared again after the app was reopened', () => {
 		viewer?.stop();
 	});
 
-	step('someone shares a tool made from the app template', async () => {
-		marta = await devices.launchToInstall(
-			'marta',
-			templateFile('app', devices.dir),
-		);
+	step('someone shares a shared list', async () => {
+		marta = await devices.launchToInstall('marta', sharedListFile(devices.dir));
 		link = await sharedInTime(marta);
 	});
 

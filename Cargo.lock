@@ -2281,6 +2281,7 @@ dependencies = [
  "tool",
  "tool-editor",
  "tool-frame",
+ "tool-fuzzer",
  "tool-node",
  "tool-store",
  "tools-runtime",

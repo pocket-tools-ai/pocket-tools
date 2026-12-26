@@ -11,7 +11,7 @@ use tool::{
     api::{ApiCall, CallToOtherTools},
     testing::{TestTool, definition},
 };
-use tool_editor::{Attempt, AttemptError, PageShown, RenderReport, Template};
+use tool_editor::{Attempt, AttemptError, PageShown, RenderReport};
 
 use super::{
     AgentRequest, ChangedToolInfo, CommitOutcome, DraftBackend, EditorMode, Editors, EditorsError,
@@ -281,9 +281,12 @@ async fn a_dropped_attempt_leaves_the_draft_as_it_was_and_stops_what_works_on_it
         running_attempt.attempt.try_lock().is_err().then_some(())
     })
     .await;
+    let from_outside = std::future::pending::<()>();
+    let waiting = editors.wait_for_attempt(&editor, from_outside);
 
-    editors.drop_attempt(&editor);
+    let (waited, ()) = tokio::join!(waiting, async { editors.drop_attempt(&editor) });
 
+    assert!(matches!(waited, Err(EditorsError::Stopped)));
     assert!(matches!(working.await.unwrap(), Err(EditorsError::Stopped)));
     assert_eq!(draft(&editors, &editor, "index.html"), "<h1>Hola</h1>");
     let gone = editors.attempt(&editor, async |attempt| attempt.list_files(None));
@@ -520,13 +523,13 @@ async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it()
         (opened.name.as_str(), opened.changed, opened.blank),
         ("Eina nova", false, true)
     );
-    // A new tool's first change starts it from a template.
+    // A new tool's first change starts it from an example.
     let request = "una llista".to_string();
     let begun = editors
         .begin(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
-    assert!(begun.opening.contains("start_from_template"));
+    assert!(begun.opening.contains("copy_from_repository"));
     editors.drop_attempt(&editor);
 
     // Named, nothing is made of it yet.
@@ -540,7 +543,7 @@ async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it()
 
     editors
         .change(&marta.tools, &editor, async |attempt| {
-            attempt.start_from_template(Template::Page).map(|_| ())
+            attempt.write_file(None, "ui/index.html", "<h1>Compra</h1>")
         })
         .await;
     let made = editors.draft(&editor).unwrap();
