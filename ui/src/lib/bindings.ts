@@ -11,6 +11,9 @@ export const commands = {
 	/**  Who the person is, or nothing where there never was an identity tool. */
 	identity: (options?: InvokeOptions) => __TAURI_INVOKE<Identity | null>("identity", undefined, options),
 	tool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolInfo>("tool", { toolId }, options),
+	setMicrophonePermission: (toolId: string, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_microphone_permission", { toolId, permission }, options),
+	/**  Lets this window's next request for the microphone through. */
+	expectMicrophoneRequest: (options?: InvokeOptions) => __TAURI_INVOKE<void>("expect_microphone_request", undefined, options),
 	/**  The tool's versions, newest first, as its network last said. */
 	toolVersions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<VersionInfo[]>("tool_versions", { toolId }, options),
 	/**
@@ -568,6 +571,8 @@ export type ToolInfo = {
 	 *  none.
 	 */
 	isAuthor: boolean,
+	/**  None until the tool asks for it and the person decides. */
+	microphonePermission: Permission | null,
 };
 
 export type TopicLog = {

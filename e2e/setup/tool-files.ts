@@ -166,6 +166,41 @@ document.getElementById('read').addEventListener('click', () => {
 });
 `;
 
+const LISTENING_PAGE = `<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<script type="module" src="app.js"></script>
+	</head>
+	<body>
+		<button id="listen" type="button">Escolta</button>
+		<button id="sneak" type="button">Escolta sense dir-ho</button>
+		<p id="heard"></p>
+	</body>
+</html>
+`;
+
+const LISTENING_SCRIPT = `import './__api.js';
+
+const microphones = navigator.mediaDevices;
+// As the browser has it, before the tool API wraps it.
+const unwrapped = Object.getPrototypeOf(microphones).getUserMedia.bind(microphones);
+
+async function show(listening) {
+	const heard = document.getElementById('heard');
+	heard.textContent = '';
+	try {
+		const stream = await listening;
+		heard.textContent = stream.getAudioTracks()[0].readyState;
+		for (const track of stream.getTracks()) track.stop();
+	} catch (error) {
+		heard.textContent = error.name + ': ' + error.message;
+	}
+}
+document.getElementById('listen').addEventListener('click', () => show(microphones.getUserMedia({ audio: true })));
+document.getElementById('sneak').addEventListener('click', () => show(unwrapped({ audio: true })));
+`;
+
 /** What each fixture tool changes in a copy of the shopping list's files,
  * the only fixture tool kept whole. */
 const CHANGES = {
@@ -227,6 +262,11 @@ const CHANGES = {
 		write(tool, 'external-functions/new-item.json', NEW_ITEM);
 		write(tool, ui('index.html'), ASKING_PAGE);
 		write(tool, ui('app.js'), ASKING_SCRIPT);
+	},
+	listening: tool => {
+		rename(tool, 'Escolta');
+		write(tool, ui('index.html'), LISTENING_PAGE);
+		write(tool, ui('app.js'), LISTENING_SCRIPT);
 	},
 } satisfies Record<string, (tool: string) => void>;
 

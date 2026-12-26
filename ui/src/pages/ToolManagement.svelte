@@ -15,6 +15,7 @@
 		ListItem,
 		Navbar,
 		Page,
+		Toggle,
 		f7,
 		theme,
 	} from 'framework7-svelte';
@@ -26,6 +27,7 @@
 		commands,
 	} from '../lib/bindings';
 	import { withPreloader } from '../lib/dialogs';
+	import { saveMicrophonePermission } from '../lib/microphone';
 	import { m } from '../lib/paraglide/messages.js';
 	import { showEditor } from '../lib/show-editor';
 	import {
@@ -104,6 +106,16 @@
 			.map(({ toolId }) => installed.data?.find(({ id }) => id === toolId))
 			.map(tool => tool?.name);
 		return names.join(', ') || m.bridged_calls_nobody();
+	}
+
+	/** The switch is drawn again when what it was moved to was not saved. */
+	let timesNotSaved = $state(0);
+
+	async function letItUseMicrophone(isLet: boolean) {
+		if (isLet === (tool?.microphonePermission === 'granted')) return;
+		const permission = isLet ? 'granted' : 'denied';
+		if (!(await saveMicrophonePermission(toolId, permission)))
+			timesNotSaved += 1;
 	}
 
 	/** Opens the request in the tool editor, on the newest version. */
@@ -222,6 +234,25 @@
 				{/each}
 			</List>
 			<BlockFooter>{m.bridged_calls_hint()}</BlockFooter>
+		{/if}
+
+		{#if tool.microphonePermission}
+			<BlockTitle>{m.microphone_title()}</BlockTitle>
+			<List insetIos strongIos dividersIos>
+				<ListItem
+					title={m.microphone_may_use()}
+					data-testid="tool-manage-microphone"
+				>
+					{#snippet after()}
+						{#key timesNotSaved}
+							<Toggle
+								checked={tool.microphonePermission === 'granted'}
+								onToggleChange={letItUseMicrophone}
+							/>
+						{/key}
+					{/snippet}
+				</ListItem>
+			</List>
 		{/if}
 
 		<!-- Handlers go in as onClick: an onclick would also land on the list

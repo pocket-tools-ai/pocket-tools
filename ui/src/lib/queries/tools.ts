@@ -39,7 +39,11 @@ export const toolQueries = {
 			queryKey: keys.tool(toolId),
 			queryFn: async () => {
 				const about = await commands.tool(toolId);
-				return { ...shown(about), isAuthor: about.isAuthor };
+				return {
+					...shown(about),
+					isAuthor: about.isAuthor,
+					microphonePermission: about.microphonePermission,
+				};
 			},
 		}),
 	versions: (toolId: string) =>

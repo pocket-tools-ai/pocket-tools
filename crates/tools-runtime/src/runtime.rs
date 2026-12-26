@@ -3,6 +3,7 @@ mod change_requests;
 mod changes;
 mod editing;
 mod identity;
+mod microphone;
 mod networks;
 mod shared_bundles;
 mod versions;
@@ -31,7 +32,7 @@ pub use versions::{PublishedCheck, PublishedTool};
 
 use crate::{
     data_folder::DataFolder,
-    personal_space::{PersonalOp, PersonalSpace, PersonalSpaceError, ToolRecord},
+    personal_space::{Permission, PersonalOp, PersonalSpace, PersonalSpaceError, ToolRecord},
 };
 use networks::Networks;
 
@@ -116,6 +117,8 @@ pub struct ToolInfo {
     /// This device made the tool: it answers change requests, and asks for
     /// none.
     pub is_author: bool,
+    /// None until the tool asks for it and the person decides.
+    pub microphone_permission: Option<Permission>,
 }
 
 impl ToolsRuntime {
@@ -264,6 +267,7 @@ impl ToolsRuntime {
             id: tool_id,
             manifest: self.blobs.manifest(record.bundle_hash).await,
             is_author,
+            microphone_permission: self.microphone_permission(tool_id),
         })
     }
 
@@ -378,6 +382,7 @@ mod tests {
             id: compra,
             manifest,
             is_author: true,
+            microphone_permission: None,
         };
         assert_eq!(marta.tools.tool_info(compra).await.unwrap(), about);
         told(

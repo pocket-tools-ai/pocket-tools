@@ -8,6 +8,7 @@
 		dismissQuestions,
 		personOnScreen,
 	} from '../lib/bridged-call-dialogs';
+	import { ToolMicrophone } from '../lib/microphone';
 	import { queryClient } from '../lib/queries/client';
 	import { toolQueries } from '../lib/queries/tools';
 	import { ToolApi } from '../lib/tool-api';
@@ -21,6 +22,7 @@
 
 	const toolId = $derived(f7route.params.toolId);
 	const api = $derived(new ToolApi({ tool: toolId }, personOnScreen));
+	const microphone = $derived(new ToolMicrophone(toolId));
 
 	// The tool's network runs only while the tool is on screen, and opening
 	// it moves the tool to its author's newest version first. The tool loads
@@ -57,8 +59,10 @@
 
 	$effect(() => {
 		const onScreen = api;
+		const itsMicrophone = microphone;
 		return () => {
 			onScreen.leave();
+			itsMicrophone.leave();
 			dismissQuestions();
 		};
 	});
@@ -97,6 +101,7 @@
 				ready={networkOpen}
 				src={toolFileUrl(toolId, 'index.html')}
 				route={f7route.query.route}
+				askForMicrophone={microphone.letToolRequestIt}
 				onRoute={route => {
 					saidRoute = route;
 					rememberRoute(toolId, route);

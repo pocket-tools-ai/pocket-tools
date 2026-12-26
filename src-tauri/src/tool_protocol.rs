@@ -1,11 +1,14 @@
-//! Where this app serves a tool's files: `tool://localhost/<folder>/<file
+//! Where this app serves a tool's files: `tool://<folder>.localhost/<file
 //! path>`, a folder for each tool's page, one for its icon, and one for each tool editor's draft and
 //! render. How a folder's files are served is `tool_frame`'s, the same
 //! wherever a tool is shown.
+//!
+//! Each folder is an origin of its own, which is what keeps a tool from the
+//! app and from the other tools: see `docs/microphone.md`.
 
 use std::fmt;
 
-use tauri::http::Response;
+use tauri::http::{Response, Uri};
 
 use tool::NetworkId;
 use tool_frame::FolderFile;
@@ -27,17 +30,8 @@ const RENDER_SUFFIX: &str = ".render";
 const RENDER_PROBE: &str = include_str!("../../toolkit/render-probe.js");
 const RENDERED_PAGE: &str = "index.html";
 
-// Android and Windows serve custom schemes as http://<scheme>.localhost.
-#[cfg(all(any(windows, target_os = "android"), not(feature = "e2e-tests")))]
-const FOLDERS_ROOT: &str = "http://tool.localhost";
-#[cfg(all(not(any(windows, target_os = "android")), not(feature = "e2e-tests")))]
-const FOLDERS_ROOT: &str = "tool://localhost";
-// End-to-end builds serve tools from the app's own origin, under this path,
-// only because WebKitGTK's driver can't enter a frame of another origin.
-#[cfg(all(windows, feature = "e2e-tests"))]
-const FOLDERS_ROOT: &str = "http://tauri.localhost/__tools";
-#[cfg(all(not(windows), feature = "e2e-tests"))]
-const FOLDERS_ROOT: &str = "tauri://localhost/__tools";
+/// What a tool's id is split at: a label of a host holds 63 characters.
+const LABEL_DIGITS: usize = 32;
 
 // Inside a frame the driver runs its scripts with the frame's own eval.
 #[cfg(feature = "e2e-tests")]
@@ -55,24 +49,72 @@ pub enum Folder<'a> {
 impl fmt::Display for Folder<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Folder::Tool(tool_id) => write!(f, "{tool_id}"),
-            Folder::Icon(tool_id) => write!(f, "{tool_id}{ICON_SUFFIX}"),
+            Folder::Tool(tool_id) => write!(f, "{}", labels_of(tool_id)),
+            Folder::Icon(tool_id) => write!(f, "{}{ICON_SUFFIX}", labels_of(tool_id)),
             Folder::DraftOfEditor(editor_id) => write!(f, "{editor_id}{DRAFT_SUFFIX}"),
             Folder::RenderOfEditor(editor_id) => write!(f, "{editor_id}{RENDER_SUFFIX}"),
         }
     }
 }
 
-pub fn parse(uri_path: &str) -> Option<(Folder<'_>, FolderRequest<'_>)> {
-    let (folder, file_path) = uri_path.trim_start_matches('/').split_once('/')?;
+fn labels_of(tool_id: &NetworkId) -> String {
+    let hex = tool_id.to_string();
+    let (start, end) = hex.split_at(LABEL_DIGITS);
+    format!("{start}.{end}")
+}
+
+fn tool_id_in(labels: &str) -> Option<NetworkId> {
+    let (start, end) = labels.split_once('.')?;
+    let is_whole = start.len() == LABEL_DIGITS;
+    is_whole.then(|| format!("{start}{end}").parse().ok())?
+}
+
+impl Folder<'_> {
+    // Android and Windows serve custom schemes as http://<scheme>.<host>.
+    // There Tauri takes a page at `<scheme>.localhost` for the app's own, and
+    // Android's webview gives every frame the means to call it: a tool must
+    // never be served there.
+    #[cfg(not(feature = "e2e-tests"))]
+    pub fn url(&self) -> String {
+        if cfg!(any(windows, target_os = "android")) {
+            format!("http://{SCHEME}.{self}.localhost/")
+        } else {
+            format!("{SCHEME}://{self}.localhost/")
+        }
+    }
+
+    // End-to-end builds serve tools from the app's own origin, under this
+    // path, only because WebKitGTK's driver can't enter a frame of another
+    // origin.
+    #[cfg(feature = "e2e-tests")]
+    pub fn url(&self) -> String {
+        if cfg!(windows) {
+            format!("http://tauri.localhost/__tools/{self}/")
+        } else {
+            format!("tauri://localhost/__tools/{self}/")
+        }
+    }
+}
+
+/// The name of the folder and the path in it that an address is of.
+pub fn folder_and_path(uri: &Uri) -> Option<(&str, &str)> {
+    let path = uri.path().trim_start_matches('/');
+    if cfg!(feature = "e2e-tests") {
+        return path.strip_prefix("__tools/")?.split_once('/');
+    }
+    // The webview gives those of Android and Windows as `tool://` too.
+    Some((uri.host()?.strip_suffix(".localhost")?, path))
+}
+
+pub fn parse<'a>(folder: &'a str, file_path: &'a str) -> Option<(Folder<'a>, FolderRequest<'a>)> {
     let folder = if let Some(editor_id) = folder.strip_suffix(RENDER_SUFFIX) {
         Folder::RenderOfEditor(editor_id_in(editor_id)?)
     } else if let Some(editor_id) = folder.strip_suffix(DRAFT_SUFFIX) {
         Folder::DraftOfEditor(editor_id_in(editor_id)?)
     } else if let Some(tool_id) = folder.strip_suffix(ICON_SUFFIX) {
-        Folder::Icon(tool_id.parse().ok()?)
+        Folder::Icon(tool_id_in(tool_id)?)
     } else {
-        Folder::Tool(folder.parse().ok()?)
+        Folder::Tool(tool_id_in(folder)?)
     };
     Some((folder, FolderRequest::parse(file_path)?))
 }
@@ -99,8 +141,7 @@ pub fn serve(
         },
         _ => FolderFile { bytes, mime },
     });
-    let folder_url = format!("{FOLDERS_ROOT}/{folder}/");
-    tool_frame::serve(&folder_url, DRIVER_SCRIPTS, request, found)
+    tool_frame::serve(&folder.url(), DRIVER_SCRIPTS, request, found)
 }
 
 /// Puts the probe in a page before anything of the tool's: after the start
@@ -139,8 +180,13 @@ mod tests {
 
     use super::*;
 
-    fn served(uri_path: &str, found: Option<&[u8]>, mime: Option<&str>) -> Response<Vec<u8>> {
-        let (folder, request) = parse(uri_path).expect("a tool's address");
+    fn served(
+        folder: Folder,
+        path: &str,
+        found: Option<&[u8]>,
+        mime: Option<&str>,
+    ) -> Response<Vec<u8>> {
+        let request = FolderRequest::parse(path).expect("a path in a folder");
         let found = found.map(|bytes| ShownBlob {
             bytes: bytes.to_vec(),
             mime: mime.map(str::to_string),
@@ -151,43 +197,96 @@ mod tests {
     #[test]
     fn a_tool_may_load_from_its_own_folder_alone() {
         let tool_id = NetworkId::of(b"compra");
-        let page = served(&format!("/{tool_id}/index.html"), Some(b""), None);
+        let page = served(Folder::Tool(tool_id), "index.html", Some(b""), None);
         let policy = page.headers()[header::CONTENT_SECURITY_POLICY]
             .to_str()
             .unwrap();
         assert!(
-            policy.starts_with(&format!("default-src {FOLDERS_ROOT}/{tool_id}/ ")),
+            policy.starts_with(&format!("default-src {} ", Folder::Tool(tool_id).url())),
             "{policy}"
         );
-        let draft = served("/some-editor.draft/index.html", Some(b""), None);
+        let draft = served(
+            Folder::DraftOfEditor("some-editor"),
+            "index.html",
+            Some(b""),
+            None,
+        );
         let policy = draft.headers()[header::CONTENT_SECURITY_POLICY]
             .to_str()
             .unwrap();
         assert!(
-            policy.starts_with(&format!("default-src {FOLDERS_ROOT}/some-editor.draft/ ")),
+            policy.starts_with(&format!(
+                "default-src {} ",
+                Folder::DraftOfEditor("some-editor").url()
+            )),
             "{policy}"
         );
     }
 
     #[test]
+    fn each_folder_is_found_again_from_its_address() {
+        let tool_id = NetworkId::of(b"compra");
+        for folder in [
+            Folder::Tool(tool_id),
+            Folder::Icon(tool_id),
+            Folder::DraftOfEditor("some-editor"),
+            Folder::RenderOfEditor("some-editor"),
+        ] {
+            let asked = format!("{}lib/a.js", folder.url());
+            let uri: Uri = asked.replace("http://tool.", "tool://").parse().unwrap();
+            let (name, path) = folder_and_path(&uri).unwrap();
+            let (found, request) = parse(name, path).unwrap();
+            assert_eq!(found.to_string(), folder.to_string());
+            assert_eq!(request, FolderRequest::File("lib/a.js"));
+        }
+    }
+
+    #[cfg(not(feature = "e2e-tests"))]
+    #[test]
+    fn no_tool_is_served_where_the_app_is_or_another_tool_is() {
+        let host = |folder: Folder| {
+            folder
+                .url()
+                .parse::<Uri>()
+                .unwrap()
+                .host()
+                .unwrap()
+                .to_string()
+        };
+        let compra = host(Folder::Tool(NetworkId::of(b"compra")));
+        for elsewhere in ["localhost", "tool.localhost", "tauri.localhost"] {
+            assert_ne!(compra, elsewhere);
+            assert!(
+                folder_and_path(&format!("tool://{elsewhere}/index.html").parse().unwrap())
+                    .and_then(|(folder, path)| parse(folder, path))
+                    .is_none()
+            );
+        }
+        assert_ne!(compra, host(Folder::Tool(NetworkId::of(b"menus"))));
+        assert!(compra.split('.').all(|label| label.len() <= 63));
+    }
+
+    #[test]
     fn no_folder_name_can_write_into_the_policy() {
-        assert!(parse("/a;script-src *.draft/index.html").is_none());
-        assert!(parse("/a b.render/index.html").is_none());
-        assert!(parse("/.draft/index.html").is_none());
-        assert!(parse("/../credentials.json").is_none());
+        assert!(parse("a;script-src *.draft", "index.html").is_none());
+        assert!(parse("a b.render", "index.html").is_none());
+        assert!(parse(".draft", "index.html").is_none());
+        assert!(parse("..", "credentials.json").is_none());
     }
 
     #[test]
     fn a_rendered_page_gets_the_probe() {
         let page = served(
-            "/some-editor.render/index.html",
+            Folder::RenderOfEditor("some-editor"),
+            "index.html",
             Some(b"<h1>Hola</h1>"),
             None,
         );
         let probe = format!("<script>{RENDER_PROBE}</script>");
         assert!(page.body().starts_with(probe.as_bytes()));
         let draft = served(
-            "/some-editor.draft/index.html",
+            Folder::DraftOfEditor("some-editor"),
+            "index.html",
             Some(b"<h1>Hola</h1>"),
             None,
         );
