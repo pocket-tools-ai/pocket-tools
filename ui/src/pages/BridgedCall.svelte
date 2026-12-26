@@ -14,6 +14,7 @@
 	import BridgedCallHint from '../lib/BridgedCallHint.svelte';
 	import { type Mutated, commands } from '../lib/bindings';
 	import { alertOnFailure } from '../lib/dialogs';
+	import { bridgedCallTitle } from '../lib/bridged-call-title';
 	import { m } from '../lib/paraglide/messages.js';
 	import { mutate } from '../lib/queries/client';
 	import { toolQueries } from '../lib/queries/tools';
@@ -99,7 +100,11 @@
 </script>
 
 <Page name="bridged-call" data-testid="bridged-call-page">
-	<Navbar title={permissions?.title} backLink transparent={!theme.ios} />
+	<Navbar
+		title={permissions && bridgedCallTitle(permissions, installed.data)}
+		backLink
+		transparent={!theme.ios}
+	/>
 
 	{#if permissions}
 		{#key timesNotSaved}

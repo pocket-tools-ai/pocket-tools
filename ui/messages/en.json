@@ -132,6 +132,8 @@
 	"identity_photo_failed": "This photo could not be opened",
 	"identity_save": "Save",
 	"identity_continue": "Continue",
+	"identity_read_failed": "Your profile could not be read: {why}",
+	"identity_permission_title": "Know your name and see your photo",
 	"identity_save_failed": "It could not be saved",
 	"account_signed_out": "You are not signed in. Sign in to make tools by talking, with a plan that is yours on any of your devices.",
 	"account_no_plan": "You have no plan. A plan pays for the AI models that change a tool by talking.",

@@ -7,8 +7,8 @@ export function call(_input, ctx) {
 	return { name: payload.name.trim(), ...(avatar && { avatar }) };
 }
 
-// The app being killed just after saving can lose the picture: the name is
-// still to be told.
+// The picture can't be read until the device is in the space again, which can
+// take too long: the name is still to be told.
 function readBlobIfHere(ctx, hash) {
 	try {
 		return ctx.readBlob(hash);

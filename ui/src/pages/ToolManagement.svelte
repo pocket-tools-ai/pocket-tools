@@ -28,6 +28,7 @@
 	} from '../lib/bindings';
 	import { withPreloader } from '../lib/dialogs';
 	import { saveMicrophonePermission } from '../lib/microphone';
+	import { bridgedCallTitle } from '../lib/bridged-call-title';
 	import { m } from '../lib/paraglide/messages.js';
 	import { showEditor } from '../lib/show-editor';
 	import {
@@ -227,7 +228,7 @@
 				{#each callPermissions.data as permissions (permissions.functionHash)}
 					<ListItem
 						link={`/tool/${toolId}/calls/${permissions.functionHash}/`}
-						title={permissions.title}
+						title={bridgedCallTitle(permissions, installed.data)}
 						text={namesOfGranted(permissions)}
 						data-testid="tool-manage-bridged-call"
 					/>

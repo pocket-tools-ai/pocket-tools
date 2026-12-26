@@ -18,9 +18,9 @@ pub mod testing;
 pub use data_folder::DataFolder;
 pub use personal_space::{Permission, PersonalSpaceError};
 pub use runtime::{
-    AllowedForNow, BridgedCallError, BridgedCallPermissions, CallTargets, CallingTool, DataCopy,
-    DecisionNeeded, Identity, IdentityPermission, InstalledTool, PublishedCheck, PublishedTool,
-    SharingError, ToolEvent, ToolEventKind, ToolInfo, ToolsChange, ToolsRuntime, ToolsRuntimeError,
-    ToolsSnapshot, UndecidedCall, VersionInfo, run_blocking,
+    AllowedForNow, AvatarChange, BridgedCallError, BridgedCallPermissions, CallTargets,
+    CallingTool, DataCopy, DecisionNeeded, IdentityPermission, InstalledTool, PublishedCheck,
+    PublishedTool, SharingError, ToolEvent, ToolEventKind, ToolInfo, ToolsChange, ToolsRuntime,
+    ToolsRuntimeError, ToolsSnapshot, UndecidedCall, VersionInfo, run_blocking,
 };
 pub use tool_node::{ChangeRequestInfo, RequestBundles};

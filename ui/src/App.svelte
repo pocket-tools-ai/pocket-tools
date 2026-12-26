@@ -9,7 +9,7 @@
 	import { m } from './lib/paraglide/messages.js';
 	import { queryClient } from './lib/queries/client';
 	import {
-		identityQuery,
+		identityNameQuery,
 		untilIdentityIsFilledIn,
 	} from './lib/queries/identity';
 	import { chosenTheme } from './lib/theme';
@@ -22,9 +22,9 @@
 	const at = routeOfThisWindow
 		? `?route=${encodeURIComponent(routeOfThisWindow)}`
 		: '';
-	const identity = queryClient.getQueryData(identityQuery().queryKey);
+	const identityName = queryClient.getQueryData(identityNameQuery().queryKey);
 	// Who the person is comes before their tools, which will ask.
-	const asksIdentityFirst = !toolOfThisWindow && identity?.name === '';
+	const asksIdentityFirst = !toolOfThisWindow && identityName === '';
 	const firstPage = asksIdentityFirst
 		? '/identity/'
 		: toolOfThisWindow

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { mdiCameraOutline } from '@mdi/js';
+	import { createQuery } from '@tanstack/svelte-query';
 	import {
 		Block,
 		Button,
@@ -7,31 +8,42 @@
 		ListInput,
 		Navbar,
 		Page,
+		Preloader,
 		f7,
 		theme,
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import { alertOnFailure } from '../lib/dialogs';
+	import { messageOf } from '../lib/errors';
 	import { m } from '../lib/paraglide/messages.js';
-	import { queryClient } from '../lib/queries/client';
-	import { identityQuery, saveIdentity } from '../lib/queries/identity';
+	import {
+		identityAvatarUrlQuery,
+		identityNameQuery,
+		saveIdentity,
+	} from '../lib/queries/identity';
 
 	const AVATAR_PIXELS = 512;
 	// As the identity tool's rules have it.
 	const NAME_MAX_LENGTH = 40;
 
-	const saved = queryClient.getQueryData(identityQuery().queryKey);
+	const savedName = createQuery(() => identityNameQuery());
+	const savedAvatarUrl = createQuery(() => identityAvatarUrlQuery());
 	// Then the app shows this before the launcher, and goes on by itself.
-	const isFirstTime = saved?.name === '';
+	const isFirstTime = savedName.data === '';
 
-	let name = $state(saved?.name ?? '');
-	let avatarUrl = $state(saved?.avatarUrl);
+	let typedName = $state<string>();
+	/** Null once they take it away. */
+	let chosenAvatarUrl = $state<string | null>();
+	const name = $derived(typedName ?? savedName.data ?? '');
+	const avatarUrl = $derived(
+		chosenAvatarUrl === undefined ? savedAvatarUrl.data : chosenAvatarUrl,
+	);
 	let saving = $state(false);
-	let photoInput: HTMLInputElement;
+	let photoInput = $state<HTMLInputElement>()!;
 
 	const isChanged = $derived(
-		name.trim() !== saved?.name || avatarUrl !== saved?.avatarUrl,
+		name.trim() !== savedName.data || chosenAvatarUrl !== undefined,
 	);
 	const canSave = $derived(name.trim() !== '' && isChanged && !saving);
 
@@ -64,7 +76,7 @@
 		const url = await alertOnFailure(m.identity_photo_failed(), () =>
 			middleSquareAsJpegUrl(photo),
 		);
-		if (url) avatarUrl = url;
+		if (url) chosenAvatarUrl = url;
 		// Or choosing the same one again would not count as a change.
 		photoInput.value = '';
 	}
@@ -73,11 +85,14 @@
 		if (!canSave) return;
 		saving = true;
 		const isSaved = await alertOnFailure(m.identity_save_failed(), async () => {
-			await saveIdentity({ name: name.trim(), avatarUrl });
+			await saveIdentity({ name: name.trim(), chosenAvatarUrl });
 			return true;
 		});
 		saving = false;
-		if (isSaved && !isFirstTime) f7.views.main.router.back();
+		const { router } = f7.views.main;
+		// They may have left while it was being saved.
+		const isStillHere = router.currentRoute.path === '/identity/';
+		if (isSaved && !isFirstTime && isStillHere) router.back();
 	}
 </script>
 
@@ -88,70 +103,81 @@
 		transparent={!theme.ios}
 	/>
 
-	<Block class="photo">
-		<button
-			type="button"
-			class="avatar"
-			aria-label={avatarUrl
-				? m.identity_photo_change()
-				: m.identity_photo_add()}
-			onclick={() => photoInput.click()}
-		>
-			{#if avatarUrl}
-				<img src={avatarUrl} alt="" data-testid="identity-avatar" />
-			{:else}
-				<MdiIcon path={mdiCameraOutline} size={48} />
-			{/if}
-		</button>
-		<input
-			bind:this={photoInput}
-			type="file"
-			accept="image/*"
-			hidden
-			data-testid="identity-photo-file"
-			onchange={choosePhoto}
-		/>
-		{#if avatarUrl}
-			<Button round onClick={() => (avatarUrl = undefined)}>
-				{m.identity_photo_remove()}
+	{#if savedName.isPending}
+		<Block class="text-align-center"><Preloader /></Block>
+	{:else if savedName.isError}
+		<Block data-testid="identity-read-failed">
+			<p>{m.identity_read_failed({ why: messageOf(savedName.error) })}</p>
+			<Button round large onClick={() => savedName.refetch()}>
+				{m.account_try_again()}
 			</Button>
-		{/if}
-	</Block>
+		</Block>
+	{:else}
+		<Block class="photo">
+			<button
+				type="button"
+				class="avatar"
+				aria-label={avatarUrl
+					? m.identity_photo_change()
+					: m.identity_photo_add()}
+				onclick={() => photoInput.click()}
+			>
+				{#if avatarUrl}
+					<img src={avatarUrl} alt="" data-testid="identity-avatar" />
+				{:else}
+					<MdiIcon path={mdiCameraOutline} size={48} />
+				{/if}
+			</button>
+			<input
+				bind:this={photoInput}
+				type="file"
+				accept="image/*"
+				hidden
+				data-testid="identity-photo-file"
+				onchange={choosePhoto}
+			/>
+			{#if avatarUrl}
+				<Button round onClick={() => (chosenAvatarUrl = null)}>
+					{m.identity_photo_remove()}
+				</Button>
+			{/if}
+		</Block>
 
-	<List
-		form
-		strongIos
-		insetIos
-		onSubmit={(event: SubmitEvent) => {
-			event.preventDefault();
-			save();
-		}}
-	>
-		<ListInput
-			type="text"
-			name="name"
-			label={m.identity_name()}
-			placeholder={m.identity_name_placeholder()}
-			autocomplete="name"
-			maxlength={NAME_MAX_LENGTH}
-			value={name}
-			onInput={(event: Event) =>
-				(name = (event.target as HTMLInputElement).value)}
-		/>
-	</List>
-
-	<Block>
-		<Button
-			fill
-			round
-			large
-			disabled={!canSave}
-			onClick={save}
-			data-testid="identity-save"
+		<List
+			form
+			strongIos
+			insetIos
+			onSubmit={(event: SubmitEvent) => {
+				event.preventDefault();
+				save();
+			}}
 		>
-			{isFirstTime ? m.identity_continue() : m.identity_save()}
-		</Button>
-	</Block>
+			<ListInput
+				type="text"
+				name="name"
+				label={m.identity_name()}
+				placeholder={m.identity_name_placeholder()}
+				autocomplete="name"
+				maxlength={NAME_MAX_LENGTH}
+				value={name}
+				onInput={(event: Event) =>
+					(typedName = (event.target as HTMLInputElement).value)}
+			/>
+		</List>
+
+		<Block>
+			<Button
+				fill
+				round
+				large
+				disabled={!canSave}
+				onClick={save}
+				data-testid="identity-save"
+			>
+				{isFirstTime ? m.identity_continue() : m.identity_save()}
+			</Button>
+		</Block>
+	{/if}
 </Page>
 
 <style>

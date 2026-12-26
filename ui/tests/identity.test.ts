@@ -3,28 +3,23 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
 import { call } from '../../identity/functions/identity/index.js';
-import { type Identity, commands } from '../src/lib/bindings.ts';
+import { type AvatarChange, commands } from '../src/lib/bindings.ts';
 import { queryClient } from '../src/lib/queries/client.ts';
 import {
-	identityQuery,
+	identityNameQuery,
 	saveIdentity,
 	untilIdentityIsFilledIn,
 } from '../src/lib/queries/identity.ts';
 
-const nobodyYet: Identity = {
-	name: '',
-	avatarJpegBase64: null,
-};
-
 const readIdentityAgain = () =>
 	queryClient.invalidateQueries({
-		queryKey: identityQuery().queryKey,
+		queryKey: identityNameQuery().queryKey,
 		refetchType: 'all',
 	});
 
 async function waitingFirstScreen() {
-	commands.identity = async () => nobodyYet;
-	await queryClient.query(identityQuery());
+	commands.identityName = async () => '';
+	await queryClient.query(identityNameQuery());
 	const waiting = { isOver: false };
 	void untilIdentityIsFilledIn().then(() => (waiting.isOver = true));
 	return waiting;
@@ -43,8 +38,8 @@ test('the first screen waits for a name, however long the person takes', async t
 	await readIdentityAgain();
 	assert.equal(waiting.isOver, false);
 
-	commands.saveIdentity = async identity => {
-		commands.identity = async () => identity;
+	commands.saveIdentity = async name => {
+		commands.identityName = async () => name;
 		return null;
 	};
 	const saving = saveIdentity({ name: 'Marta' });
@@ -55,12 +50,29 @@ test('the first screen waits for a name, however long the person takes', async t
 
 test('nobody is left on the first screen if who they are can not be read', async () => {
 	const waiting = await waitingFirstScreen();
-	commands.identity = async () => {
+	commands.identityName = async () => {
 		throw new Error('the disk failed');
 	};
 	await readIdentityAgain();
 	await new Promise(resolve => setTimeout(resolve));
 	assert.equal(waiting.isOver, true);
+});
+
+test('a picture is lost only if the person takes it away', async () => {
+	const saved: AvatarChange[] = [];
+	commands.saveIdentity = async (_name, avatar) => {
+		saved.push(avatar);
+		return null;
+	};
+	await saveIdentity({ name: 'Marta' });
+	await saveIdentity({ name: 'Marta', chosenAvatarUrl: null });
+	const chosenAvatarUrl = 'data:image/jpeg;base64,AAAA';
+	await saveIdentity({ name: 'Marta', chosenAvatarUrl });
+	assert.deepEqual(saved, [
+		{ kind: 'leftAsItWas' },
+		{ kind: 'removed' },
+		{ kind: 'replaced', jpegBase64: 'AAAA' },
+	]);
 });
 
 test('the name is told though the picture is not on the device', () => {

@@ -132,6 +132,8 @@
 	"identity_photo_failed": "No s'ha pogut obrir aquesta foto",
 	"identity_save": "Desa",
 	"identity_continue": "Continua",
+	"identity_read_failed": "No s'ha pogut llegir el teu perfil: {why}",
+	"identity_permission_title": "Saber com et dius i veure la teva foto",
 	"identity_save_failed": "No s'ha pogut desar",
 	"account_signed_out": "No has iniciat la sessió. Inicia-la per fer eines parlant, amb un pla que és teu en qualsevol dels teus dispositius.",
 	"account_no_plan": "No tens cap pla. Un pla paga els models d'IA que canvien una eina parlant.",
