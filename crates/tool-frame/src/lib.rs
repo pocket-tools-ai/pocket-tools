@@ -56,7 +56,7 @@ pub struct FolderFile {
 /// more script sources, such as a test driver's.
 pub fn content_security_policy(folder_url: &str, extra_scripts: &str) -> String {
     format!(
-        "default-src {folder_url} data: blob: 'unsafe-inline'{extra_scripts}; form-action 'none'"
+        "default-src {folder_url} data: blob: 'unsafe-inline' 'wasm-unsafe-eval'{extra_scripts}; form-action 'none'"
     )
 }
 
@@ -82,9 +82,12 @@ pub fn content_type(request: &FolderRequest, found: &FolderFile) -> String {
     "application/octet-stream".to_string()
 }
 
+/// With a policy too: a tool can put a frame of its own on an address with no
+/// file, a page of its origin whose `fetch` it could then use.
 pub fn status(code: StatusCode) -> Response<Vec<u8>> {
     Response::builder()
         .status(code)
+        .header(header::CONTENT_SECURITY_POLICY, "default-src 'none'")
         .body(Vec::new())
         .expect("a status and an empty body make a response")
 }
@@ -281,6 +284,20 @@ mod tests {
             "{policy}"
         );
         assert!(policy.ends_with("form-action 'none'"), "{policy}");
+    }
+
+    #[test]
+    fn a_missing_file_is_no_way_out_of_the_policy() {
+        let missing = served("nope", None, None);
+        let policy = &missing.headers()[header::CONTENT_SECURITY_POLICY];
+        assert_eq!(policy, "default-src 'none'");
+    }
+
+    #[test]
+    fn a_tool_may_run_webassembly_but_not_eval() {
+        let policy = content_security_policy(FOLDER, "");
+        assert!(policy.contains(" 'wasm-unsafe-eval'"), "{policy}");
+        assert!(!policy.contains(" 'unsafe-eval'"), "{policy}");
     }
 
     #[test]

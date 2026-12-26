@@ -165,7 +165,7 @@ impl Blobs {
     /// Keeps exactly the blobs the tool needs, here or still to come, and
     /// lets go of what it kept before and needs no more. The bundle it runs
     /// is kept apart, and stays.
-    pub(crate) async fn keep_only(
+    pub(crate) async fn keep_only_needed_blobs(
         &self,
         network: NetworkId,
         mut needed: HashSet<Hash>,
@@ -186,7 +186,11 @@ impl Blobs {
     }
 
     /// Keeps the bundle the tool runs, whatever names it.
-    pub async fn keep_running(&self, network: NetworkId, bundle: BundleHash) -> io::Result<()> {
+    pub async fn keep_running_bundle(
+        &self,
+        network: NetworkId,
+        bundle: BundleHash,
+    ) -> io::Result<()> {
         self.tag(
             running_tag(network),
             HashAndFormat::hash_seq(iroh_hash(bundle)),
@@ -209,7 +213,7 @@ impl Blobs {
     /// a device that only looks at a tool, which fetches them from the
     /// relay again the next time its node opens. The garbage collector
     /// frees what nothing else keeps.
-    pub async fn forget_needed(&self, network: NetworkId) -> io::Result<()> {
+    pub async fn release_needed_blobs(&self, network: NetworkId) -> io::Result<()> {
         self.store
             .tags()
             .delete_prefix(needed_prefix(network))

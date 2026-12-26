@@ -2245,6 +2245,7 @@ dependencies = [
  "android_logger",
  "cpal",
  "futures",
+ "include_dir",
  "jni 0.21.1",
  "log",
  "openssl-sys",
@@ -2280,10 +2281,12 @@ dependencies = [
  "tool",
  "tool-editor",
  "tool-frame",
+ "tool-fuzzer",
  "tool-node",
  "tool-store",
  "tools-runtime",
  "uuid",
+ "webkit2gtk",
  "webrtc-audio-processing",
 ]
 

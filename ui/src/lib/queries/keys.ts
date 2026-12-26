@@ -7,8 +7,12 @@ const toolChangeRequests = (toolId: string) =>
 
 export const keys = {
 	installedTools: ['installedTools'] as const,
+	/** Both of the next two. */
+	identity: ['identity'] as const,
+	identityName: ['identity', 'name'] as const,
+	identityAvatarUrl: ['identity', 'avatarUrl'] as const,
+	identityPermissions: ['identityPermissions'] as const,
 	tool: (toolId: string) => ['tool', toolId] as const,
-	toolVersions: (toolId: string) => ['tool', toolId, 'versions'] as const,
 	/** Both of the next two. */
 	toolChangeRequests,
 	changeRequestsToAnswer: (toolId: string) =>
@@ -26,8 +30,6 @@ export function keyOf(changed: Changed): readonly string[] {
 			return keys.installedTools;
 		case 'tool':
 			return keys.tool(changed.toolId);
-		case 'toolVersions':
-			return keys.toolVersions(changed.toolId);
 		case 'toolChangeRequests':
 			return keys.toolChangeRequests(changed.toolId);
 		case 'draft':

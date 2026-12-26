@@ -1,9 +1,13 @@
 // The live talk with the voice model: the tool editor opens in one, and the
 // person goes between it and the text box. What is said in it is written
 // in the conversation, and what the voice model asks for runs there.
-import type { Talk } from '../VoiceOrb.svelte';
+import type { OrbState } from '../VoiceOrb.svelte';
 import { toast } from '../dialogs';
-import { type Refused, gatewaySession, refusedOf } from '../gateway';
+import {
+	type GatewayRefusalReason,
+	gatewaySession,
+	refusedOf,
+} from '../gateway';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import {
@@ -21,7 +25,9 @@ const MIN_TALK_BEFORE_RENEWAL_MS = 60_000;
 
 export class LiveTalk {
 	/** `off` at home, with the text box; `muted` by the person. */
-	live = $state<'off' | 'connecting' | 'listening' | 'muted'>('connecting');
+	talkState = $state<'off' | 'connecting' | 'listening' | 'muted'>(
+		'connecting',
+	);
 	speaking = $state(false);
 	// The voice is no state of its own, only whether there is one.
 	voice = $state.raw<Voice>();
@@ -48,18 +54,22 @@ export class LiveTalk {
 
 	// A change is not talked over: only Stop interrupts it.
 	private get listening() {
-		return this.live === 'listening' && this.conversation.running !== 'change';
+		return (
+			this.talkState === 'listening' && this.conversation.running !== 'change'
+		);
 	}
 
 	private hear() {
 		this.voice?.setListening(this.listening);
 	}
 
-	get talking(): Talk {
+	get orbState(): OrbState {
 		if (this.conversation.running) return 'working';
 		if (this.speaking) return 'speaking';
-		const live = this.live;
-		return live === 'listening' || live === 'muted' ? live : 'connecting';
+		const talkState = this.talkState;
+		return talkState === 'listening' || talkState === 'muted'
+			? talkState
+			: 'connecting';
 	}
 
 	/** The first talk, unless the person began to type or left meanwhile. */
@@ -70,15 +80,16 @@ export class LiveTalk {
 	/** `asked` when the person asked for it, and is told if it can't be
 	 * had; otherwise the editor stays at home quietly. */
 	async begin(asked = false) {
-		if (this.voice || (this.live !== 'off' && !this.firstTalkPending)) return;
+		if (this.voice || (this.talkState !== 'off' && !this.firstTalkPending))
+			return;
 		this.firstTalkPending = false;
-		this.live = 'connecting';
+		this.talkState = 'connecting';
 		const startedAt = Date.now();
 		const { draft, conversation } = this;
 		try {
 			const [session, { name, blank }] = await Promise.all([
 				gatewaySession(),
-				draft.now(),
+				draft.readDraft(),
 			]);
 			const started = await startVoice(session, {
 				instructions: voiceInstructions(
@@ -103,10 +114,10 @@ export class LiveTalk {
 				onSpeaking: now => (this.speaking = now),
 				onClosed: ended => {
 					// The person ended it: it is not renewed.
-					if (this.live === 'off') return;
-					this.hungUp();
+					if (this.talkState === 'off') return;
+					this.clearEndedTalk();
 					if (this.left) return;
-					this.live = 'off';
+					this.talkState = 'off';
 					const refused = refusedOf(ended);
 					if (refused) void this.beginOnceGranted(refused);
 					else if (Date.now() - startedAt > MIN_TALK_BEFORE_RENEWAL_MS)
@@ -114,12 +125,12 @@ export class LiveTalk {
 				},
 			});
 			// The person ended it, or left, while it was getting ready.
-			if (this.left || this.live !== 'connecting') return started.close();
+			if (this.left || this.talkState !== 'connecting') return started.close();
 			this.voice = started;
 			this.talkedBefore = true;
-			this.live = 'listening';
+			this.talkState = 'listening';
 		} catch (error) {
-			this.live = 'off';
+			this.talkState = 'off';
 			if (asked) console.warn('The tool editor has no voice', error);
 			const refused = refusedOf(error);
 			if (refused) void this.beginOnceGranted(refused);
@@ -135,8 +146,9 @@ export class LiveTalk {
 
 	/** As the conversation's, and the person talks again once what was
 	 * missing is there. */
-	private async beginOnceGranted(refused: Refused) {
-		if (await this.conversation.refused(refused)) this.begin(true);
+	private async beginOnceGranted(refused: GatewayRefusalReason) {
+		if (await this.conversation.offerWhatIsMissingOrSayUsedUp(refused))
+			this.begin(true);
 	}
 
 	private answered<T>(asking: Promise<T>): Promise<T> {
@@ -154,11 +166,11 @@ export class LiveTalk {
 		}
 		const turn = this.turns[from];
 		if (newTurn || turn === undefined)
-			this.turns[from] = this.conversation.say(from, text);
-		else this.conversation.resay(turn, text);
+			this.turns[from] = this.conversation.addLineOnlyForPerson(from, text);
+		else this.conversation.replaceLineText(turn, text);
 	}
 
-	private hungUp() {
+	private clearEndedTalk() {
 		this.voice = undefined;
 		this.speaking = false;
 		this.turns = {};
@@ -170,15 +182,15 @@ export class LiveTalk {
 	end() {
 		// Typing before the first talk began: it does not begin.
 		this.firstTalkPending = false;
-		this.live = 'off';
+		this.talkState = 'off';
 		this.voice?.close();
-		this.hungUp();
+		this.clearEndedTalk();
 	}
 
 	toggleMute() {
-		const live = this.live;
-		if (live !== 'listening' && live !== 'muted') return;
-		this.live = live === 'listening' ? 'muted' : 'listening';
+		const talkState = this.talkState;
+		if (talkState !== 'listening' && talkState !== 'muted') return;
+		this.talkState = talkState === 'listening' ? 'muted' : 'listening';
 		// Within the person's tap, which is when a webview lets sound wake.
 		this.hear();
 	}

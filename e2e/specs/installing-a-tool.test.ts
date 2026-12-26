@@ -12,7 +12,7 @@ import {
 	toolAction,
 	untilToolShown,
 } from '../setup/gestures.ts';
-import { addItem, topicRef, untilTexts } from '../setup/tool-api.ts';
+import { addItem, topicId, untilTexts } from '../setup/tool-api.ts';
 import { toolFile } from '../setup/tool-files.ts';
 
 describe('a tool, from its link to everyone using it', () => {
@@ -45,21 +45,21 @@ describe('a tool, from its link to everyone using it', () => {
 
 	step('keeps what is added in the tool', async () => {
 		await openTool(marta);
-		await addItem(marta, await topicRef(marta, 'items'), 'pomes');
-		await untilTexts(marta, await topicRef(marta, 'items'), ['pomes'], 10_000);
+		await addItem(marta, await topicId(marta, 'items'), 'pomes');
+		await untilTexts(marta, await topicId(marta, 'items'), ['pomes'], 10_000);
 		await leaveTool(marta);
 		await marta.page('launcher-page');
 	});
 
 	step('someone else opening the same link sees what is in it', async () => {
 		joan = await devices.launchToInstall('joan', await sharedLink(marta));
-		await untilTexts(joan, await topicRef(joan, 'items'), ['pomes']);
+		await untilTexts(joan, await topicId(joan, 'items'), ['pomes']);
 	});
 
 	step('what one adds reaches the other', async () => {
 		await openTool(marta);
-		await addItem(joan, await topicRef(joan, 'items'), 'pa');
-		await untilTexts(marta, await topicRef(marta, 'items'), ['pa', 'pomes']);
+		await addItem(joan, await topicId(joan, 'items'), 'pa');
+		await untilTexts(marta, await topicId(marta, 'items'), ['pa', 'pomes']);
 	});
 
 	step('everything is still there after reopening the app', async () => {
@@ -69,7 +69,7 @@ describe('a tool, from its link to everyone using it', () => {
 		await openTool(marta);
 		await untilTexts(
 			marta,
-			await topicRef(marta, 'items'),
+			await topicId(marta, 'items'),
 			['pa', 'pomes'],
 			10_000,
 		);

@@ -23,7 +23,7 @@ pub use route_on_screen::{RouteOnScreenRequested, RouteOnScreenRequests};
 /// push's handler showed it already.
 pub async fn show(app: &AppHandle, tool_id: NetworkId, hash: &OpHash, notification: Notification) {
     if !claim_notification(&app.state::<NotifiedOperations>(), hash).await
-        || on_screen(app, tool_id, notification.route.as_deref()).await
+        || is_person_looking_at_route(app, tool_id, notification.route.as_deref()).await
     {
         return;
     }
@@ -45,7 +45,7 @@ pub async fn show(app: &AppHandle, tool_id: NetworkId, hash: &OpHash, notificati
         .title(&notification.title)
         .body(&notification.body)
         .auto_cancel();
-    for (key, value) in opens(tool_id, &notification) {
+    for (key, value) in tap_target_extra(tool_id, &notification) {
         shown = shown.extra(key, value);
     }
     if let Some(thread) = &notification.thread {
@@ -58,7 +58,10 @@ pub async fn show(app: &AppHandle, tool_id: NetworkId, hash: &OpHash, notificati
 
 /// What a notification carries for its tap to open the tool where it says:
 /// the same whoever shows it, the app or a push's handler.
-pub fn opens(tool_id: NetworkId, notification: &Notification) -> Vec<(&'static str, String)> {
+pub fn tap_target_extra(
+    tool_id: NetworkId,
+    notification: &Notification,
+) -> Vec<(&'static str, String)> {
     let mut extra = vec![("toolId", tool_id.to_string())];
     extra.extend(notification.route.clone().map(|route| ("route", route)));
     extra
@@ -76,7 +79,11 @@ pub async fn claim_notification(notified: &NotifiedOperations, hash: &OpHash) ->
 /// The person has the tool open at `route`, none being its start, in a
 /// window that has the focus on a desktop; on a phone, whose windows never
 /// say they have it, on a page the person can see, as the page says.
-pub async fn on_screen(app: &AppHandle, tool_id: NetworkId, route: Option<&str>) -> bool {
+pub async fn is_person_looking_at_route(
+    app: &AppHandle,
+    tool_id: NetworkId,
+    route: Option<&str>,
+) -> bool {
     if app.state::<ToolsRuntime>().node(tool_id).await.is_err() {
         return false;
     }
@@ -92,6 +99,7 @@ pub async fn on_screen(app: &AppHandle, tool_id: NetworkId, route: Option<&str>)
         .state::<RouteOnScreenRequests>()
         .route_on_screen(app, &window, tool_id)
         .await;
-    on_screen
-        .is_some_and(|on_screen| links::route_of(&on_screen) == route.and_then(links::route_of))
+    on_screen.is_some_and(|on_screen| {
+        links::normalize_route(&on_screen) == route.and_then(links::normalize_route)
+    })
 }

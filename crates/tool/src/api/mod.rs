@@ -36,7 +36,7 @@ impl TopicLog {
 // reads those it lacks with `getLog`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub struct NewOperations {
+pub struct GrownLog {
     pub topic_id: TopicId,
     #[serde(flatten)]
     pub log: TopicLog,

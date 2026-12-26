@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use tool::{ToolBundle, is_kept_by_the_app};
+use tool::{ToolBundle, is_written_only_by_the_app};
 
 /// A file the request and the newest version both changed, each its own way.
 /// `None` where that side has no such file.
@@ -37,7 +37,10 @@ pub fn merge(base: &ToolBundle, newest: &ToolBundle, request: &ToolBundle) -> Me
         .collect();
     let mut files = BTreeMap::new();
     let mut conflicts = Vec::new();
-    for path in paths.into_iter().filter(|path| !is_kept_by_the_app(path)) {
+    for path in paths
+        .into_iter()
+        .filter(|path| !is_written_only_by_the_app(path))
+    {
         let (was, now, asked) = (base.get(path), newest.get(path), request.get(path));
         let kept = if asked == was || asked == now {
             now

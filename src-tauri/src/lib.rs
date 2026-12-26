@@ -6,14 +6,17 @@ mod commands;
 mod editors;
 mod error_reports;
 mod filesystem;
+mod github_repositories;
+mod identity_tool;
 mod links;
 mod logging;
+mod microphone;
 mod notifications;
 mod opened;
 mod opened_files;
 mod pending_installs;
-mod tool_protocol;
-mod tool_scheme;
+mod tool_folder_addresses;
+mod tool_folder_files;
 #[cfg(desktop)]
 mod tool_windows;
 #[cfg(target_os = "linux")]
@@ -125,6 +128,7 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(tool_windows::ToolWindows::default());
     app.manage(state.tools.clone());
     app.manage(editors::Editors::default());
+    app.manage(github_repositories::GithubRepositories::default());
     app.manage(state.notified.clone());
     // Only now that what they read is managed: a push may have queued tool
     // events before the app started.
@@ -173,8 +177,8 @@ pub fn run() {
         |context, request, responder| {
             let app = context.app_handle().clone();
             tauri::async_runtime::spawn(async move {
-                let path = request.uri().path();
-                responder.respond(tool_scheme::respond_in_app_origin(&app, path).await);
+                responder
+                    .respond(tool_folder_files::respond_in_app_origin(&app, request.uri()).await);
             });
         },
     );
@@ -194,15 +198,26 @@ pub fn run() {
             }
         }))
     };
-    // WebKitGTK denies any permission nobody answers, so the tool editor's
-    // voice would never hear. Only the app's own window, not a tool's, gets it.
-    #[cfg(target_os = "linux")]
-    let builder = builder.on_permission_request(|webview, kind| {
-        use tauri::webview::{PermissionKind, PermissionResponse};
-        match kind {
-            PermissionKind::Microphone if webview.label() == "main" => PermissionResponse::Allow,
-            _ => PermissionResponse::Default,
-        }
+    let builder = builder
+        .manage(microphone::ExpectedMicrophoneRequests::default())
+        .on_permission_request(|webview, kind| {
+            use tauri::webview::{PermissionKind, PermissionResponse};
+            match kind {
+                PermissionKind::Microphone => microphone::answer_request(&webview),
+                _ => PermissionResponse::Default,
+            }
+        });
+    // Without any microphone the webview says so before it asks for permission,
+    // and a computer that runs the tests may have none.
+    #[cfg(all(target_os = "linux", feature = "e2e-tests"))]
+    let builder = builder.on_page_load(|webview, _| {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        let mocking = webview.with_webview(|webview| {
+            if let Some(settings) = webview.inner().settings() {
+                settings.set_enable_mock_capture_devices(true);
+            }
+        });
+        mocking.expect("the page has a webview");
     });
     // Linux and Windows open a file with the app by passing it as an argument.
     let opened_queue = opened::OpenedQueue::default();
@@ -246,19 +261,20 @@ pub fn run() {
             #[cfg(desktop)]
             if let Some(window) = app.get_webview_window("main") {
                 let theme = window.theme().unwrap_or(tauri::Theme::Light);
-                let _ = window.set_background_color(Some(tool_windows::ground(theme)));
+                let _ =
+                    window.set_background_color(Some(tool_windows::window_background_color(theme)));
             }
             manage_state(app)
         })
         .register_asynchronous_uri_scheme_protocol(
-            tool_protocol::SCHEME,
+            tool_folder_addresses::SCHEME,
             |context, request, responder| {
                 let app = context.app_handle().clone();
                 tauri::async_runtime::spawn(async move {
-                    let response = tool_scheme::respond(
+                    let response = tool_folder_files::respond(
                         &app.state::<tools_runtime::ToolsRuntime>(),
                         &app.state::<editors::Editors>(),
-                        request.uri().path(),
+                        request.uri(),
                     )
                     .await;
                     responder.respond(response);

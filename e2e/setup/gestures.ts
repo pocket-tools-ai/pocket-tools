@@ -43,6 +43,15 @@ export async function goBack(app: App) {
 	await app.browser.$('.page-current .navbar .back').click();
 }
 
+/** The first time the app starts it asks the person who they are, before
+ * anything else. */
+export async function fillInIdentity(app: App, name: string) {
+	await app.page('identity-page');
+	await app.browser.$('.page-current input[name="name"]').setValue(name);
+	await app.$('identity-save').click();
+	await app.page('launcher-page');
+}
+
 export function dialog(app: App) {
 	return app.browser.$('.dialog.modal-in');
 }
@@ -84,7 +93,7 @@ export async function openTool(app: App) {
 
 /** Does `use` in the tool's window, over the tool, and goes back to driving
  * the launcher's. */
-export async function overTool<T>(app: App, use: () => Promise<T>): Promise<T> {
+export async function inToolWindow<T>(app: App, use: () => Promise<T>): Promise<T> {
 	await app.browser.switchToWindow((await toolWindow(app))!);
 	try {
 		return await use();
@@ -95,8 +104,8 @@ export async function overTool<T>(app: App, use: () => Promise<T>): Promise<T> {
 
 /** Does `use` inside the tool itself, as a person touching its screen, and
  * goes back to driving the launcher's window. */
-export async function inTool<T>(app: App, use: () => Promise<T>): Promise<T> {
-	return overTool(app, async () => {
+export async function inToolFrame<T>(app: App, use: () => Promise<T>): Promise<T> {
+	return inToolWindow(app, async () => {
 		await app.browser.switchFrame(app.$('tool-frame'));
 		try {
 			return await use();

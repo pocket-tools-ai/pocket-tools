@@ -57,7 +57,10 @@ async fn until_ops_by_at_least(
 async fn a_published_operation_reaches_the_log_signed_by_this_device() {
     let dir = tempfile::tempdir().unwrap();
     let network = open(dir.path(), &Credentials::generate()).await;
-    let items = network.topic("items", "").await.unwrap();
+    let items = network
+        .subscribe_to_public_topic("items", "")
+        .await
+        .unwrap();
 
     let hash = items
         .publish("add-item", json!({ "text": "pomes" }), Vec::new())
@@ -76,7 +79,10 @@ async fn a_published_operation_reaches_the_log_signed_by_this_device() {
 async fn rules_reach_what_the_payload_refers_to() {
     let dir = tempfile::tempdir().unwrap();
     let network = open(dir.path(), &Credentials::generate()).await;
-    let items = network.topic("items", "").await.unwrap();
+    let items = network
+        .subscribe_to_public_topic("items", "")
+        .await
+        .unwrap();
     let pomes = items
         .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await
@@ -97,7 +103,7 @@ async fn rules_reach_what_the_payload_refers_to() {
         .await;
     assert!(matches!(
         unknown,
-        Err(ToolNodeError::Node(StoreError::NamesMissingOp(tool::MissingOp(missing)))) if missing == elsewhere
+        Err(ToolNodeError::Store(StoreError::NamesMissingOp(tool::MissingOp(missing)))) if missing == elsewhere
     ));
 
     let ops = ops_by(&network, items.id(), network.author());
@@ -109,25 +115,28 @@ async fn rules_reach_what_the_payload_refers_to() {
 async fn the_rules_refuse_before_anything_is_signed() {
     let dir = tempfile::tempdir().unwrap();
     let network = open(dir.path(), &Credentials::generate()).await;
-    let items = network.topic("items", "").await.unwrap();
+    let items = network
+        .subscribe_to_public_topic("items", "")
+        .await
+        .unwrap();
 
     let blank = items
         .publish("add-item", json!({ "text": "  " }), Vec::new())
         .await;
     assert!(matches!(
         blank,
-        Err(ToolNodeError::Node(StoreError::Rejected(Rejection::Rules(
-            tool::Rejection::NotTrue(_)
-        ))))
+        Err(ToolNodeError::Store(StoreError::Rejected(
+            Rejection::Rules(tool::Rejection::NotTrue(_))
+        )))
     ));
     let wrong_shape = items
         .publish("add-item", json!({ "text": 3 }), Vec::new())
         .await;
     assert!(matches!(
         wrong_shape,
-        Err(ToolNodeError::Node(StoreError::Rejected(Rejection::Rules(
-            tool::Rejection::Schema(_)
-        ))))
+        Err(ToolNodeError::Store(StoreError::Rejected(
+            Rejection::Rules(tool::Rejection::Schema(_))
+        )))
     ));
 
     assert_eq!(ops_by(&network, items.id(), network.author()), Vec::new());
@@ -140,7 +149,10 @@ async fn everything_is_still_there_after_reopening() {
     let credentials = Credentials::generate();
     {
         let network = open(dir.path(), &credentials).await;
-        let items = network.topic("items", "").await.unwrap();
+        let items = network
+            .subscribe_to_public_topic("items", "")
+            .await
+            .unwrap();
         items
             .publish("add-item", json!({ "text": "pomes" }), Vec::new())
             .await
@@ -149,7 +161,10 @@ async fn everything_is_still_there_after_reopening() {
     };
 
     let reopened = open(dir.path(), &credentials).await;
-    let items = reopened.topic("items", "").await.unwrap();
+    let items = reopened
+        .subscribe_to_public_topic("items", "")
+        .await
+        .unwrap();
     items
         .publish("add-item", json!({ "text": "pa" }), Vec::new())
         .await
@@ -178,13 +193,13 @@ async fn two_devices_catch_up_through_the_relay() {
     .await;
     until_writable(&joan).await;
 
-    let items = marta.topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
     items
         .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await
         .unwrap();
 
-    let joans_items = joan.topic("items", "").await.unwrap();
+    let joans_items = joan.subscribe_to_public_topic("items", "").await.unwrap();
     let seen = until_ops_by(&joan, joans_items.id(), marta.author()).await;
     assert_eq!(seen[0].written.payload, json!({ "text": "pomes" }));
     assert_eq!(seen[0].written.author, marta.author());
@@ -217,7 +232,7 @@ async fn what_was_published_reaches_the_relay_before_the_tool_closes() {
     let joans_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
     let marta = open_through(martas_dir.path(), &martas, &relay).await;
-    let items = marta.topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
     items
         .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await
@@ -236,7 +251,7 @@ async fn what_was_published_reaches_the_relay_before_the_tool_closes() {
         Some(relay.relays()),
     )
     .await;
-    let joans_items = joan.topic("items", "").await.unwrap();
+    let joans_items = joan.subscribe_to_public_topic("items", "").await.unwrap();
     let seen = until_ops_by(&joan, joans_items.id(), marta.author()).await;
     assert_eq!(seen[0].written.payload, json!({ "text": "pomes" }));
     joan.close().await;
@@ -251,13 +266,17 @@ async fn an_operation_replayed_into_another_topic_is_refused() {
     let joans_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
     let marta = open_through(martas_dir.path(), &martas, &relay).await;
-    let items = marta.topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
     items
         .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await
         .unwrap();
     let p2panda_topic = |id: tool_node::TopicId| p2panda::Topic::from(*id.as_bytes());
-    let weekend = marta.topic("items", "weekend").await.unwrap().id();
+    let weekend = marta
+        .subscribe_to_public_topic("items", "weekend")
+        .await
+        .unwrap()
+        .id();
     marta.close_once_delivered(Duration::from_secs(10)).await;
     let replayed = relay.operations_of(&p2panda_topic(items.id()));
     assert!(!replayed.is_empty());
@@ -273,7 +292,10 @@ async fn an_operation_replayed_into_another_topic_is_refused() {
     )
     .await;
     until_writable(&joan).await;
-    let joans_weekend = joan.topic("items", "weekend").await.unwrap();
+    let joans_weekend = joan
+        .subscribe_to_public_topic("items", "weekend")
+        .await
+        .unwrap();
     // Long enough for anything that could arrive to arrive.
     tokio::time::sleep(Duration::from_secs(3)).await;
     assert!(ops_by(&joan, joans_weekend.id(), marta.author()).is_empty());
@@ -405,11 +427,11 @@ async fn private_and_public_topics_are_reached_differently() {
     let node = open(dir.path(), &Credentials::generate()).await;
     assert!(matches!(
         node.create_space("items").await,
-        Err(ToolNodeError::Node(StoreError::PublicTopicType(_)))
+        Err(ToolNodeError::Store(StoreError::PublicTopicType(_)))
     ));
     assert!(matches!(
-        node.topic("secrets", "").await,
-        Err(ToolNodeError::Node(StoreError::PrivateTopicType(_)))
+        node.subscribe_to_public_topic("secrets", "").await,
+        Err(ToolNodeError::Store(StoreError::PrivateTopicType(_)))
     ));
     node.close().await;
 }
@@ -418,17 +440,17 @@ async fn private_and_public_topics_are_reached_differently() {
 async fn a_topic_left_is_neither_synced_nor_listed_until_opened_again() {
     let dir = tempfile::tempdir().unwrap();
     let node = open(dir.path(), &Credentials::generate()).await;
-    let items = node.topic("items", "").await.unwrap();
+    let items = node.subscribe_to_public_topic("items", "").await.unwrap();
     let secrets = node.create_space("secrets").await.unwrap();
     assert_eq!(node.list_topics().unwrap().len(), 2);
 
     node.leave(&items.id()).await.unwrap();
     node.leave(&secrets.id()).await.unwrap();
     assert!(node.list_topics().unwrap().is_empty());
-    assert!(node.open_topic(&items.id()).is_err());
-    assert!(node.open_space(&secrets.id()).is_err());
+    assert!(node.get_synced_public_topic(&items.id()).is_err());
+    assert!(node.get_synced_private_topic(&secrets.id()).is_err());
 
-    let again = node.topic("items", "").await.unwrap();
+    let again = node.subscribe_to_public_topic("items", "").await.unwrap();
     assert_eq!(again.id(), items.id());
     again
         .publish("add-item", json!({ "text": "pa" }), Vec::new())
@@ -446,14 +468,18 @@ async fn a_pushed_operation_is_brought_and_notified_with_its_topic_closed() {
     let joan = open_list_through(joans_dir.path(), &joans, &martas, Some(relay.relays())).await;
     until_writable(&joan).await;
     // Joan follows the list, then closes the tool.
-    let followed = joan.topic("items", "").await.unwrap().id();
+    let followed = joan
+        .subscribe_to_public_topic("items", "")
+        .await
+        .unwrap()
+        .id();
     joan.close().await;
     assert_eq!(
         tool_node::subscribed_topics_in(joans_dir.path()).unwrap(),
         [followed]
     );
 
-    let items = marta.topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
     let pomes = items
         .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await

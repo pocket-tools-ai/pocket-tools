@@ -69,14 +69,14 @@ impl<'de> Deserialize<'de> for AuthorLog {
 /// The highest sequence number held of each log.
 pub type Heights = BTreeMap<AuthorLog, SeqNum>;
 
-pub fn log(operation: &Operation) -> AuthorLog {
+pub fn author_log_of(operation: &Operation) -> AuthorLog {
     AuthorLog {
         author: operation.header.verifying_key,
         log_id: operation.header.extensions.log_id(),
     }
 }
 
-pub fn seq(operation: &Operation) -> SeqNum {
+pub fn seq_num_of(operation: &Operation) -> SeqNum {
     operation.header.seq_num
 }
 
@@ -85,14 +85,14 @@ pub fn seq(operation: &Operation) -> SeqNum {
 /// before it. `Change::default()` is before every change.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct Change(pub u64);
+pub struct ChangeNumber(pub u64);
 
 /// What changed of a topic's logs since a device last asked.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Changes {
     /// How far each log that changed is held now.
     pub heights: Heights,
-    pub last: Change,
+    pub last: ChangeNumber,
 }
 
 /// Why the relay turned down a log, from the operation at `seq` on: whatever
@@ -144,7 +144,7 @@ pub trait OperationRelay: Send + Sync + 'static {
     /// changes is answered with nothing.
     async fn changes(
         &self,
-        since: &BTreeMap<Topic, Change>,
+        since: &BTreeMap<Topic, ChangeNumber>,
     ) -> Result<BTreeMap<Topic, Changes>, anyhow::Error>;
 
     /// What the relay holds of the wanted logs above the heights given, by
@@ -175,7 +175,7 @@ pub trait BlobRelay: Send + Sync + 'static {
     /// The blob's encoding, unless the size at its front is over `max_size`:
     /// then only that front is taken. An encoding longer than a blob of that
     /// size has is refused.
-    async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<Got, anyhow::Error>;
+    async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<RelayBlob, anyhow::Error>;
 
     /// Whether the relay keeps the blob, without taking any of it: asked
     /// before `put`, since sending one it keeps costs its whole size.
@@ -188,7 +188,7 @@ pub trait BlobRelay: Send + Sync + 'static {
 
 /// What came of asking the relay for a blob.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Got {
+pub enum RelayBlob {
     Missing,
     /// The relay says the blob weighs this many bytes, more than was asked
     /// for: only its encoding would prove it.

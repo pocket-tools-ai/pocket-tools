@@ -7,7 +7,7 @@ import {
 	commands,
 	events,
 } from './bindings';
-import { keepSession } from './gateway';
+import { saveSession } from './gateway';
 import { installFromFile } from './links';
 import { queryClient } from './queries/client';
 import { toolQueries } from './queries/tools';
@@ -56,7 +56,8 @@ const toolApi = (toolId: string) => new ToolApi({ tool: toolId });
 // of, or the one the launcher lists.
 async function onlyToolId(): Promise<string> {
 	if (toolOfThisWindow) return toolOfThisWindow;
-	const [tool] = await queryClient.query(toolQueries.installed());
+	const installed = await queryClient.query(toolQueries.installed());
+	const tool = installed.find(({ isIdentityTool }) => !isIdentityTool);
 	if (!tool) throw new Error('there is no tool on this device');
 	return tool.id;
 }
@@ -108,7 +109,7 @@ const toolApiForTests = {
 	/** The name the simulated voice last gave a tool, once it was given. */
 	lastNamed: () => lastNamed,
 	/** What signing in leaves the app with, without the provider's sheet. */
-	signInAs: keepSession,
+	signInAs: saveSession,
 	/** The link the person gets when they share the tool: where they last
 	 * were in it. */
 	shareLink: async () => {

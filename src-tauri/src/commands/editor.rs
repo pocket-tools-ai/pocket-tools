@@ -5,37 +5,38 @@
 use serde_json::Value;
 use tauri::State;
 use tool::{NetworkId, OpHash};
-use tool_editor::{PageShown, Template};
+use tool_editor::PageShown;
 
-use super::{CommandError, changing_tools};
+use super::{CommandError, run_and_report_changed_tools};
 use crate::{
-    changed::{Changed, Mutated},
+    changed::{Changed, WithWhatChanged},
     editors::{
         AgentRequest, AttemptStart, ChangedToolInfo, CommitOutcome, Editors, OpenedEditor,
         ShownDraft,
     },
+    github_repositories::{GithubRepositories, in_folder},
 };
 use tools_runtime::ToolsRuntime;
 
 /// Answers with what `work` gives and what it changed: of the tools, and of
 /// the draft as it is shown.
-async fn editing<T, E>(
+async fn run_and_report_changed_tools_and_draft<T, E>(
     tools: &ToolsRuntime,
     editors: &Editors,
     editor_id: &str,
     work: impl Future<Output = Result<T, E>>,
-) -> Result<Mutated<T>, CommandError>
+) -> Result<WithWhatChanged<T>, CommandError>
 where
     CommandError: From<E>,
 {
     let draft = editors.draft(editor_id).ok();
-    let Mutated { value, mut changed } = changing_tools(tools, work).await?;
+    let WithWhatChanged { value, mut changed } = run_and_report_changed_tools(tools, work).await?;
     if editors.draft(editor_id).ok() != draft {
         changed.push(Changed::Draft {
             editor_id: editor_id.to_string(),
         });
     }
-    Ok(Mutated { value, changed })
+    Ok(WithWhatChanged { value, changed })
 }
 
 /// Starts editing the tool, on a draft of the version this device runs and
@@ -77,9 +78,9 @@ pub async fn rename_draft(
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
     name: String,
-) -> Result<Mutated<String>, CommandError> {
+) -> Result<WithWhatChanged<String>, CommandError> {
     let renaming = async { editors.rename(&editor_id, &name).await };
-    editing(&tools, &editors, &editor_id, renaming).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, renaming).await
 }
 
 /// Begins what is asked of the coding agent on a copy of the draft, in
@@ -92,9 +93,9 @@ pub async fn attempt_begin(
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
     asked: AgentRequest,
-) -> Result<Mutated<AttemptStart>, CommandError> {
-    let beginning = editors.begin(&tools, &editor_id, asked);
-    editing(&tools, &editors, &editor_id, beginning).await
+) -> Result<WithWhatChanged<AttemptStart>, CommandError> {
+    let beginning = editors.begin_attempt(&tools, &editor_id, asked);
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, beginning).await
 }
 
 /// The person's other tools, and the functions each has and calls. In the
@@ -106,7 +107,7 @@ pub async fn attempt_list_tools(
     editors: State<'_, Editors>,
     editor_id: String,
 ) -> Result<String, CommandError> {
-    let listing = editors.attempt(&editor_id, async |attempt| Ok(attempt.list_tools()));
+    let listing = editors.work_on_attempt(&editor_id, async |attempt| Ok(attempt.list_tools()));
     Ok(listing.await?)
 }
 
@@ -118,7 +119,8 @@ pub async fn attempt_list_files(
     editor_id: String,
     other_tool: Option<NetworkId>,
 ) -> Result<String, CommandError> {
-    let listing = editors.attempt(&editor_id, async |attempt| attempt.list_files(other_tool));
+    let listing =
+        editors.work_on_attempt(&editor_id, async |attempt| attempt.list_files(other_tool));
     Ok(listing.await?)
 }
 
@@ -130,24 +132,63 @@ pub async fn attempt_read_file(
     other_tool: Option<NetworkId>,
     path: String,
 ) -> Result<String, CommandError> {
-    let reading = editors.attempt(&editor_id, async |attempt| {
+    let reading = editors.work_on_attempt(&editor_id, async |attempt| {
         attempt.read_file(other_tool, &path)
     });
     Ok(reading.await?)
 }
 
-/// Makes a blank tool a copy of a template. Resolves with its files.
+/// What there is in a public repository on GitHub, or in a folder of it.
 #[tauri::command]
 #[specta::specta]
-pub async fn attempt_start_from_template(
+pub async fn attempt_list_repository_files(
     editors: State<'_, Editors>,
+    github: State<'_, GithubRepositories>,
     editor_id: String,
-    template: Template,
+    repository: String,
+    folder: Option<String>,
 ) -> Result<String, CommandError> {
-    let starting = editors.attempt(&editor_id, async |attempt| {
-        attempt.start_from_template(template)
-    });
-    Ok(starting.await?)
+    let listing = github.list(&repository, folder.as_deref());
+    Ok(editors.wait_for_attempt(&editor_id, listing).await??)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn attempt_read_repository_file(
+    editors: State<'_, Editors>,
+    github: State<'_, GithubRepositories>,
+    editor_id: String,
+    repository: String,
+    path: String,
+) -> Result<String, CommandError> {
+    let reading = github.read(&repository, &path);
+    Ok(editors.wait_for_attempt(&editor_id, reading).await??)
+}
+
+/// Copies what is in a folder of a repository, or only `paths` of it, into
+/// the folder `to` of the tool. Resolves with the tool's files.
+#[tauri::command]
+#[specta::specta]
+pub async fn attempt_copy_from_repository(
+    editors: State<'_, Editors>,
+    github: State<'_, GithubRepositories>,
+    editor_id: String,
+    repository: String,
+    folder: Option<String>,
+    paths: Option<Vec<String>>,
+    to: Option<String>,
+) -> Result<String, CommandError> {
+    let folder = folder.unwrap_or_default();
+    let downloading = github.files(&repository, &folder, paths.as_deref());
+    let files = editors.wait_for_attempt(&editor_id, downloading).await??;
+    let to = to.unwrap_or_default();
+    let copied = files
+        .into_iter()
+        .map(|(path, contents)| (in_folder(&to, &path), contents))
+        .collect();
+    let copying =
+        editors.work_on_attempt(&editor_id, async |attempt| attempt.add_copied_files(copied));
+    Ok(copying.await?)
 }
 
 #[tauri::command]
@@ -159,7 +200,7 @@ pub async fn attempt_write_file(
     path: String,
     contents: String,
 ) -> Result<(), CommandError> {
-    let writing = editors.attempt(&editor_id, async |attempt| {
+    let writing = editors.work_on_attempt(&editor_id, async |attempt| {
         attempt.write_file(other_tool, &path, &contents)
     });
     Ok(writing.await?)
@@ -176,7 +217,7 @@ pub async fn attempt_edit_file(
     old: String,
     replacement: String,
 ) -> Result<(), CommandError> {
-    let editing = editors.attempt(&editor_id, async |attempt| {
+    let editing = editors.work_on_attempt(&editor_id, async |attempt| {
         attempt.edit_file(other_tool, &path, &old, &replacement)
     });
     Ok(editing.await?)
@@ -190,7 +231,7 @@ pub async fn attempt_delete_file(
     other_tool: Option<NetworkId>,
     path: String,
 ) -> Result<(), CommandError> {
-    let deleting = editors.attempt(&editor_id, async |attempt| {
+    let deleting = editors.work_on_attempt(&editor_id, async |attempt| {
         attempt.delete_file(other_tool, &path)
     });
     Ok(deleting.await?)
@@ -223,7 +264,7 @@ pub async fn attempt_check(
     editor_id: String,
     page: PageShown,
 ) -> Result<String, CommandError> {
-    let checking = editors.attempt(&editor_id, async |attempt| attempt.check(page).await);
+    let checking = editors.work_on_attempt(&editor_id, async |attempt| attempt.check(page).await);
     Ok(checking.await?)
 }
 
@@ -235,7 +276,7 @@ pub async fn attempt_is_unchecked(
     editors: State<'_, Editors>,
     editor_id: String,
 ) -> Result<bool, CommandError> {
-    let asking = editors.attempt(&editor_id, async |attempt| Ok(attempt.is_unchecked()));
+    let asking = editors.work_on_attempt(&editor_id, async |attempt| Ok(attempt.is_unchecked()));
     Ok(asking.await?)
 }
 
@@ -249,7 +290,7 @@ pub async fn attempt_failing_check(
     editor_id: String,
     page: PageShown,
 ) -> Result<Option<String>, CommandError> {
-    let checking = editors.attempt(&editor_id, async |attempt| {
+    let checking = editors.work_on_attempt(&editor_id, async |attempt| {
         attempt.failing_check(page).await
     });
     Ok(checking.await?)
@@ -262,9 +303,9 @@ pub async fn attempt_commit(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
-) -> Result<Mutated<CommitOutcome>, CommandError> {
+) -> Result<WithWhatChanged<CommitOutcome>, CommandError> {
     let committing = editors.commit(&editor_id);
-    editing(&tools, &editors, &editor_id, committing).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, committing).await
 }
 
 /// Drops the attempt at the request that runs: nothing of it stays, and a
@@ -275,12 +316,12 @@ pub async fn attempt_abort(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
-) -> Result<Mutated<()>, CommandError> {
+) -> Result<WithWhatChanged<()>, CommandError> {
     let dropping = async {
         editors.drop_attempt(&editor_id);
         Ok::<_, CommandError>(())
     };
-    editing(&tools, &editors, &editor_id, dropping).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, dropping).await
 }
 
 /// What the interface kept of the editor's conversation, which lasts as
@@ -312,9 +353,9 @@ pub async fn create_tool(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
-) -> Result<Mutated<NetworkId>, CommandError> {
+) -> Result<WithWhatChanged<NetworkId>, CommandError> {
     let done = editors.create_tool(&tools, &editor_id);
-    editing(&tools, &editors, &editor_id, done).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
 /// The person is done with a tool of their own: publishes the draft as its
@@ -325,9 +366,9 @@ pub async fn publish_new_version(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
-) -> Result<Mutated<()>, CommandError> {
+) -> Result<WithWhatChanged<()>, CommandError> {
     let done = editors.publish_new_version(&tools, &editor_id);
-    editing(&tools, &editors, &editor_id, done).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
 /// The person is done with someone else's tool: asks its author for the
@@ -338,9 +379,9 @@ pub async fn create_change_request(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
-) -> Result<Mutated<()>, CommandError> {
+) -> Result<WithWhatChanged<()>, CommandError> {
     let done = editors.create_change_request(&tools, &editor_id);
-    editing(&tools, &editors, &editor_id, done).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
 /// Accepts the change request the editor tries, as the draft has it, and
@@ -351,9 +392,9 @@ pub async fn accept_change_request(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
-) -> Result<Mutated<()>, CommandError> {
+) -> Result<WithWhatChanged<()>, CommandError> {
     let done = editors.accept_change_request(&tools, &editor_id);
-    editing(&tools, &editors, &editor_id, done).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
 /// The person is done with a draft that changed nothing but other tools: saves
@@ -364,9 +405,9 @@ pub async fn save_other_tools(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
-) -> Result<Mutated<Vec<ChangedToolInfo>>, CommandError> {
+) -> Result<WithWhatChanged<Vec<ChangedToolInfo>>, CommandError> {
     let done = editors.save_other_tools(&tools, &editor_id);
-    editing(&tools, &editors, &editor_id, done).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
 /// Drops the draft and the copy of the data it ran on.
@@ -376,12 +417,12 @@ pub async fn discard_editing(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
-) -> Result<Mutated<()>, CommandError> {
+) -> Result<WithWhatChanged<()>, CommandError> {
     let discarding = async {
         editors.discard(&editor_id);
         Ok::<_, CommandError>(())
     };
-    editing(&tools, &editors, &editor_id, discarding).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, discarding).await
 }
 
 /// Starts trying a change request on the tool, as its author: a draft that is
@@ -407,7 +448,7 @@ pub async fn decline_change_request(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
-) -> Result<Mutated<()>, CommandError> {
+) -> Result<WithWhatChanged<()>, CommandError> {
     let declining = editors.decline_change_request(&tools, &editor_id);
-    editing(&tools, &editors, &editor_id, declining).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, declining).await
 }

@@ -6,16 +6,13 @@ use tool::{FunctionHash, NetworkId};
 use tool_node::KnownVersions;
 
 use super::ToolsRuntime;
-use crate::personal_space::{DecidedPermissions, ToolRecord};
+use crate::personal_space::{DecidedPermissions, Permission, ToolRecord};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ToolsChange {
     /// Which tools there are, or what one is called or looks like.
     InstalledTools,
     Tool {
-        tool_id: NetworkId,
-    },
-    ToolVersions {
         tool_id: NetworkId,
     },
     ToolChangeRequests {
@@ -31,6 +28,7 @@ pub enum ToolsChange {
 pub struct ToolsSnapshot {
     records: Vec<ToolRecord>,
     decided_permissions: HashMap<(NetworkId, FunctionHash), DecidedPermissions>,
+    microphone_permissions: HashMap<NetworkId, Permission>,
     known_versions: HashMap<NetworkId, KnownVersions>,
 }
 
@@ -66,6 +64,12 @@ impl ToolsSnapshot {
                 tell(ToolsChange::Tool { tool_id: caller });
             }
         }
+        let (now, then) = (&self.microphone_permissions, &before.microphone_permissions);
+        for tool_id in now.keys().chain(then.keys()) {
+            if now.get(tool_id) != then.get(tool_id) {
+                tell(ToolsChange::Tool { tool_id: *tool_id });
+            }
+        }
         for &tool_id in self
             .known_versions
             .keys()
@@ -80,9 +84,6 @@ impl ToolsSnapshot {
             }
             // Whether a request is behind `main` depends on the versions too.
             tell(ToolsChange::ToolChangeRequests { tool_id });
-            if now.map(|known| &known.versions) != then.map(|known| &known.versions) {
-                tell(ToolsChange::ToolVersions { tool_id });
-            }
         }
         changed
     }
@@ -91,12 +92,18 @@ impl ToolsSnapshot {
 impl ToolsRuntime {
     pub fn snapshot(&self) -> ToolsSnapshot {
         ToolsSnapshot {
-            records: self.recorded(),
+            records: self.tool_records(),
             decided_permissions: self
                 .personal_space
                 .contents()
                 .borrow()
                 .decided_permissions
+                .clone(),
+            microphone_permissions: self
+                .personal_space
+                .contents()
+                .borrow()
+                .microphone_permissions
                 .clone(),
             known_versions: self.known_versions.borrow().clone(),
         }

@@ -5,7 +5,7 @@
 // under a name is that blob, and nobody can take a name first with other
 // bytes.
 
-import { asService } from "../_shared/service.ts";
+import { postWithServiceKey } from "../_shared/service.ts";
 import { verifyBlob } from "../_shared/verifier.ts";
 
 const BUCKET = "blobs";
@@ -17,12 +17,13 @@ const MAX_BLOB_BYTES = 50 * 1024 * 1024;
 const LONGEST_ENCODING = MAX_BLOB_BYTES + 8 +
   (MAX_BLOB_BYTES / (16 * 1024)) * 64;
 
-// Storage answers within milliseconds, or not at all: see `stored`.
+// Storage answers within milliseconds, or not at all: see
+// `uploadBlobToBucket`.
 const STORAGE_PATIENCE_MS = 10_000;
 
 // Whether the bucket keeps the blob already. Its first byte is all that
 // comes; a HEAD of a missing one would be a bare 400.
-async function kept(name: string): Promise<boolean> {
+async function isBlobInBucket(name: string): Promise<boolean> {
   try {
     const answer = await fetch(
       `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/${BUCKET}/${name}`,
@@ -41,10 +42,13 @@ async function kept(name: string): Promise<boolean> {
 // only two first uploads of one blob at once to meet it; then the hung one
 // gives up, and the blob is either kept by now or stored over another
 // connection.
-async function stored(name: string, encoded: Uint8Array): Promise<Response> {
+async function uploadBlobToBucket(
+  name: string,
+  encoded: Uint8Array,
+): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
     try {
-      const answer = await asService(
+      const answer = await postWithServiceKey(
         `/storage/v1/object/${BUCKET}/${name}`,
         encoded,
         "application/octet-stream",
@@ -69,7 +73,7 @@ async function stored(name: string, encoded: Uint8Array): Promise<Response> {
         });
       }
     }
-    if (await kept(name)) return new Response(null, { status: 204 });
+    if (await isBlobInBucket(name)) return new Response(null, { status: 204 });
   }
 }
 
@@ -88,12 +92,12 @@ Deno.serve(async (request) => {
   if (encoded.length > LONGEST_ENCODING) {
     return new Response("longer than any blob's encoding", { status: 413 });
   }
-  if (await kept(name)) {
+  if (await isBlobInBucket(name)) {
     return new Response(null, { status: 204 });
   }
   const refusal = verifyBlob(name, encoded);
   if (refusal != null) {
     return Response.json({ refusal }, { status: 422 });
   }
-  return stored(name, encoded);
+  return uploadBlobToBucket(name, encoded);
 });

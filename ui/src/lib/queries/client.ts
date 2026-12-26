@@ -4,7 +4,7 @@
 // happens.
 import { QueryClient } from '@tanstack/query-core';
 
-import { type Changed, type Mutated, events } from '../bindings';
+import { type Changed, type WithWhatChanged, events } from '../bindings';
 import { keyOf } from './keys';
 
 // The app is no server: it is always there, and nothing changes behind its
@@ -32,7 +32,9 @@ function readAgain(changed: Changed[]) {
 
 /** Resolves with what the command gives once what it changed that is on
  * screen has been read again. */
-export async function mutate<T>(command: Promise<Mutated<T>>): Promise<T> {
+export async function mutate<T>(
+	command: Promise<WithWhatChanged<T>>,
+): Promise<T> {
 	const { value, changed } = await command;
 	await readAgain(changed);
 	return value;

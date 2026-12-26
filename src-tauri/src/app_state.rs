@@ -46,6 +46,11 @@ impl AppState {
         let relays = supabase.as_ref().map(supabase_relay::Supabase::relays);
         let (tools, tool_events) =
             ToolsRuntime::open_in(data_folder, relays, crate::iroh_relay()).await?;
+        // Without it the rest still works: the tools are there, and those that
+        // ask who the person is are told nobody answers.
+        if let Err(error) = crate::identity_tool::create_identity_tool_once(&tools).await {
+            log::error!("The identity tool could not be made: {error}");
+        }
         let notified = NotifiedOperations::open(&files.notified_operations_path()).await?;
         Ok(AppState {
             tools,

@@ -20,8 +20,8 @@ use serde_json::{Value, json};
 use tool::{
     Author, BlobHash, NetworkId, Op, OpHash, Tool, TopicId,
     api::{
-        Access, CallToOtherTools, CalledTool, CalledToolResult, HostCall, Member, NodeCall,
-        NotStoredForPrivateTopic,
+        Access, ApiCall, Base64, CallToOtherTools, CalledTool, CalledToolResult, HostCall, Member,
+        NodeCall, NotStoredForPrivateTopic,
     },
     functions::{CallError, OtherToolsError, ToolFunction},
 };
@@ -83,10 +83,10 @@ fn open_store_with_draft_rules(
 
 fn subscribe_again(store: &ToolStore, topic: &Topic) -> Result<Topic, StoreError> {
     match topic {
-        Topic::Space { id, topic_type } => store.topics.space(topic_type, *id),
-        Topic::Open {
+        Topic::Space { id, topic_type } => store.topics.subscribe_to_private_topic(topic_type, *id),
+        Topic::Public {
             topic_type, key, ..
-        } => store.topics.topic(topic_type, key),
+        } => store.topics.subscribe_to_public_topic(topic_type, key),
     }
 }
 
@@ -156,7 +156,10 @@ impl SimulatedBackend {
             if tool.is_private(&topic_type) != Some(false) {
                 continue;
             }
-            let topic = backend.store.topics.topic(&topic_type, "")?;
+            let topic = backend
+                .store
+                .topics
+                .subscribe_to_public_topic(&topic_type, "")?;
             let mut log_lengths: HashMap<Author, u64> = HashMap::new();
             for (timestamp, (hash, written)) in (0..).zip(operations) {
                 let log_length = log_lengths.entry(written.author).or_default();
@@ -220,7 +223,7 @@ impl SimulatedBackend {
     /// What the draft gets for calling other tools, as one made-up tool answers:
     /// none of the person's data in the others comes into an editor, where
     /// the coding model could get to see it.
-    pub fn call_made_up_tool(&self, call: &CallToOtherTools) -> Result<Value, String> {
+    fn call_made_up_tool(&self, call: &CallToOtherTools) -> Result<Value, String> {
         let definition = self.tool().external_function_called(call)?;
         let (CallToOtherTools::CallOne { input, .. } | CallToOtherTools::CallAll { input, .. }) =
             call;
@@ -242,7 +245,19 @@ impl SimulatedBackend {
     }
 
     /// Answers a call the draft makes through the tool API.
-    pub fn answer(&mut self, call: NodeCall) -> Result<AnswerWithEvents, SimulatedBackendError> {
+    pub fn answer(&mut self, call: ApiCall) -> Result<AnswerWithEvents, SimulatedBackendError> {
+        let call = match call {
+            ApiCall::ToNode(call) => call,
+            ApiCall::ToOtherTools(call) => {
+                let value = self
+                    .call_made_up_tool(&call)
+                    .map_err(SimulatedBackendError::Refused)?;
+                return Ok(AnswerWithEvents {
+                    value,
+                    events: Vec::new(),
+                });
+            }
+        };
         let mut store_events = self.store.events();
         let members_of = match &call {
             NodeCall::Host(
@@ -295,13 +310,22 @@ impl SimulatedBackend {
             HostCall::Me {} => json!(self.me),
             HostCall::Manifest {} => json!(self.store.tool().manifest()),
             HostCall::Topic { topic_type, key } => {
-                json!(self.store.topics.topic(&topic_type, &key)?.id())
+                json!(
+                    self.store
+                        .topics
+                        .subscribe_to_public_topic(&topic_type, &key)?
+                        .id()
+                )
             }
             HostCall::StoreBlob {
                 bytes,
                 mime,
                 options,
             } => json!(self.store_blob(bytes.0, mime, options.topic)?),
+            HostCall::ReadBlob { hash } => match self.blob(&hash) {
+                Some((bytes, _)) => json!(Base64(bytes)),
+                None => return refused(format!("the blob {hash} is not on this device")),
+            },
             HostCall::CreateOperation {
                 topic_id,
                 op_type,
@@ -326,7 +350,9 @@ impl SimulatedBackend {
                 topic_type,
                 topic_id,
             } => {
-                self.store.topics.space(&topic_type, topic_id)?;
+                self.store
+                    .topics
+                    .subscribe_to_private_topic(&topic_type, topic_id)?;
                 self.members.entry(topic_id).or_default();
                 json!(topic_id)
             }
@@ -397,7 +423,9 @@ impl SimulatedBackend {
         self.spaces_started += 1;
         let started = format!("simulated-space:{}:{}", self.me, self.spaces_started);
         let topic_id = TopicId::of(started.as_bytes());
-        self.store.topics.space(topic_type, topic_id)?;
+        self.store
+            .topics
+            .subscribe_to_private_topic(topic_type, topic_id)?;
         let first = Member {
             member: self.me,
             access: Access::Manage,

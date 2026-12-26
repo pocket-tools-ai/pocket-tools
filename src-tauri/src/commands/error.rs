@@ -2,9 +2,12 @@ use std::fmt::Display;
 
 use serde::Serialize;
 
-use crate::{editors::EditorsError, links::NotALink, opened_files::OpenedFileError};
+use crate::{
+    editors::EditorsError, github_repositories::RepositoryError, links::NotALink,
+    opened_files::OpenedFileError,
+};
 use tool_node::ToolNodeError;
-use tools_runtime::{SharingError, ToolsRuntimeError};
+use tools_runtime::{FetchSharedBundleError, ToolsRuntimeError};
 
 /// What a command fails with: what kind of failure, for the interface to
 /// act on, and its message, which it shows.
@@ -23,7 +26,7 @@ pub enum CommandError {
     ToolChangedSince(String),
 }
 
-fn told(kind: fn(String) -> CommandError, error: impl Display) -> CommandError {
+fn log_and_convert(kind: fn(String) -> CommandError, error: impl Display) -> CommandError {
     // Tools tend to show their own message instead of this one.
     log::error!("{error}");
     kind(error.to_string())
@@ -44,7 +47,7 @@ impl From<ToolsRuntimeError> for CommandError {
             ToolsRuntimeError::Sharing(_) => CommandError::NotReached,
             ToolsRuntimeError::ToolNode(error) => kind_of(error),
         };
-        told(kind, error)
+        log_and_convert(kind, error)
     }
 }
 
@@ -57,13 +60,13 @@ fn kind_of(error: &ToolNodeError) -> fn(String) -> CommandError {
 
 impl From<ToolNodeError> for CommandError {
     fn from(error: ToolNodeError) -> Self {
-        told(kind_of(&error), error)
+        log_and_convert(kind_of(&error), error)
     }
 }
 
-impl From<SharingError> for CommandError {
-    fn from(error: SharingError) -> Self {
-        told(CommandError::NotReached, error)
+impl From<FetchSharedBundleError> for CommandError {
+    fn from(error: FetchSharedBundleError) -> Self {
+        log_and_convert(CommandError::NotReached, error)
     }
 }
 
@@ -71,9 +74,21 @@ impl From<EditorsError> for CommandError {
     fn from(error: EditorsError) -> Self {
         match error {
             EditorsError::Tools(error) => error.into(),
-            EditorsError::ToolChangedSince(name) => told(CommandError::ToolChangedSince, name),
-            error => told(CommandError::Refused, error),
+            EditorsError::ToolChangedSince(name) => {
+                log_and_convert(CommandError::ToolChangedSince, name)
+            }
+            error => log_and_convert(CommandError::Refused, error),
         }
+    }
+}
+
+impl From<RepositoryError> for CommandError {
+    fn from(error: RepositoryError) -> Self {
+        let kind = match &error {
+            RepositoryError::NotReached(_) => CommandError::NotReached,
+            _ => CommandError::Refused,
+        };
+        log_and_convert(kind, error)
     }
 }
 
@@ -85,7 +100,7 @@ impl From<OpenedFileError> for CommandError {
             | OpenedFileError::TooLarge
             | OpenedFileError::NotATool(_) => CommandError::Refused,
         };
-        told(kind, error)
+        log_and_convert(kind, error)
     }
 }
 
@@ -100,7 +115,7 @@ impl From<NotALink> for CommandError {
 
 impl From<&str> for CommandError {
     fn from(refusal: &str) -> Self {
-        told(CommandError::Refused, refusal)
+        log_and_convert(CommandError::Refused, refusal)
     }
 }
 
@@ -108,7 +123,7 @@ macro_rules! failed {
     ($($error:ty),* $(,)?) => {$(
         impl From<$error> for CommandError {
             fn from(error: $error) -> Self {
-                told(CommandError::Failed, error)
+                log_and_convert(CommandError::Failed, error)
             }
         }
     )*};

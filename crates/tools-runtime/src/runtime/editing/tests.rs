@@ -19,14 +19,6 @@ use crate::{
 /// Edits the tool as someone who is not its author: the edit goes to the
 /// author. Gives the change request's hash.
 async fn ask_for(device: &Device, tool_id: NetworkId, files: TestTool) -> OpHash {
-    // The change request is made on the version the device runs, which has
-    // to have arrived from the author.
-    let node = device.tools.open(tool_id).await.unwrap();
-    until("the author's version reaches the device", async || {
-        node.versions().can_write().unwrap().then_some(())
-    })
-    .await;
-    device.tools.close(tool_id).await;
     let asking = device.tools.create_change_request(tool_id, files.bundle());
     asking.await.unwrap();
     my_newest_request(device, tool_id).await.hash

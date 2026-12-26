@@ -15,7 +15,8 @@ use tool::{
     testing::{TestTool, definition},
 };
 use tool_node::{
-    Credentials, OtherTools, ToolNode, ToolNodeConfig, ToolNodeError, testing::ops_in,
+    Credentials, OtherTools, ToolNode, ToolNodeError,
+    testing::{open_node_of_installed_tool, ops_in},
 };
 
 /// Every other tool answers what it was called with.
@@ -52,7 +53,7 @@ async fn list_with(items: &[&str]) -> (tempfile::TempDir, ToolNode) {
     let dir = tempfile::tempdir().unwrap();
     let me = Credentials::generate();
     let node = open_list(dir.path(), &me, &me).await;
-    let topic = node.topic("items", "").await.unwrap();
+    let topic = node.subscribe_to_public_topic("items", "").await.unwrap();
     for item in items {
         let payload = json!({ "text": item });
         topic
@@ -64,7 +65,7 @@ async fn list_with(items: &[&str]) -> (tempfile::TempDir, ToolNode) {
 }
 
 async fn items_of(node: &ToolNode) -> Vec<String> {
-    let topic = node.topic("items", "").await.unwrap();
+    let topic = node.subscribe_to_public_topic("items", "").await.unwrap();
     let ops = ops_in(node, topic.id());
     ops.iter()
         .map(|op| op.written.payload["text"].as_str().unwrap().to_string())
@@ -108,7 +109,7 @@ async fn what_the_code_writes_is_published_all_or_none() {
 
     let refused = ask(&node, &tool, json!({ "items": ["pa", ""] })).await;
     assert!(
-        matches!(refused, Err(ToolNodeError::Node(_))),
+        matches!(refused, Err(ToolNodeError::Store(_))),
         "{refused:?}"
     );
     assert_eq!(items_of(&node).await, Vec::<String>::new());
@@ -146,21 +147,8 @@ async fn nothing_is_published_if_it_may_not_write_in_one_of_the_topics() {
     let tool = Arc::new(tool);
     let dir = tempfile::tempdir().unwrap();
     let blobs = blobs_in(dir.path()).await;
-    let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
-    blobs.keep_running(tool.network_id(), bundle).await.unwrap();
-    let node = ToolNode::open(ToolNodeConfig {
-        tool: tool.clone(),
-        credentials: me,
-        blobs,
-        relays: None,
-        iroh_relay: None,
-        dir: dir.path().to_path_buf(),
-    });
-    let node = node.await.unwrap();
-    let publishing = node
-        .versions()
-        .publish_version_with_bundle(bundle, tool.rules_hash());
-    publishing.await.unwrap();
+    let node = open_node_of_installed_tool(tool.clone(), &me, blobs, None, dir.path()).await;
+    node.versions().publish_first_version().await.unwrap();
     // Someone else's, where nobody has let this device in.
     let secrets = json!("00000000000000000000000000000000000000000000000000000000000000a2");
     let join = ApiCall::parse("joinSpace", &[json!("secrets"), secrets.clone()]);

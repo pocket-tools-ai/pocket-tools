@@ -2,6 +2,8 @@ mod bridged_calls;
 mod change_requests;
 mod changes;
 mod editing;
+mod identity;
+mod microphone;
 mod networks;
 mod shared_bundles;
 mod versions;
@@ -20,16 +22,16 @@ pub use bridged_calls::{
     AllowedForNow, BridgedCallError, BridgedCallPermissions, CallTargets, CallingTool,
     DecisionNeeded, UndecidedCall,
 };
-pub use change_requests::VersionInfo;
 pub use changes::{ToolsChange, ToolsSnapshot};
 pub use editing::DataCopy;
+pub use identity::{AvatarChange, IdentityPermission};
 pub use networks::{ToolEvent, ToolEventKind};
-pub use shared_bundles::SharingError;
+pub use shared_bundles::FetchSharedBundleError;
 pub use versions::{PublishedCheck, PublishedTool};
 
 use crate::{
     data_folder::DataFolder,
-    personal_space::{PersonalOp, PersonalSpace, PersonalSpaceError, ToolRecord},
+    personal_space::{Permission, PersonalOp, PersonalSpace, PersonalSpaceError, ToolRecord},
 };
 use networks::Networks;
 
@@ -52,7 +54,7 @@ pub enum ToolsRuntimeError {
     #[error(transparent)]
     PersonalSpace(#[from] PersonalSpaceError),
     #[error(transparent)]
-    Sharing(#[from] SharingError),
+    Sharing(#[from] FetchSharedBundleError),
     #[error(transparent)]
     ToolNode(ToolNodeError),
     #[error(transparent)]
@@ -102,6 +104,7 @@ pub struct InstalledTool {
     pub manifest: Option<Manifest>,
     /// What it runs, until it moves to another version.
     pub bundle: tool::BundleHash,
+    pub is_identity_tool: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -113,6 +116,8 @@ pub struct ToolInfo {
     /// This device made the tool: it answers change requests, and asks for
     /// none.
     pub is_author: bool,
+    /// None until the tool asks for it and the person decides.
+    pub microphone_permission: Option<Permission>,
 }
 
 impl ToolsRuntime {
@@ -174,7 +179,7 @@ impl ToolsRuntime {
     /// make a tool.
     pub async fn tools_other_than(&self, tool_id: NetworkId) -> Vec<Arc<Tool>> {
         let mut other_tools = Vec::new();
-        for record in self.recorded() {
+        for record in self.tool_records() {
             if record.network_id != tool_id {
                 other_tools.extend(self.get(record.network_id).await.ok());
             }
@@ -186,10 +191,15 @@ impl ToolsRuntime {
     /// kept, but for those something else keeps.
     pub async fn uninstall(&self, tool_id: NetworkId) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
+        if self.identity_tool_id() == Some(tool_id) {
+            return Err(ToolsRuntimeError::Refused(
+                "the app needs the identity tool".to_string(),
+            ));
+        }
         // As recorded, so a tool whose files no longer compile can still go.
-        self.record(tool_id)?;
+        self.tool_record(tool_id)?;
         locked(&self.compiled).remove(&tool_id);
-        self.shut(tool_id).await;
+        self.close_and_wait(tool_id).await;
         fs::remove_dir_all(self.data_folder.network_dir(tool_id)?)?;
         self.personal_space
             .publish(PersonalOp::ToolRemoved {
@@ -208,7 +218,7 @@ impl ToolsRuntime {
 
     /// The bundle the tool runs.
     pub async fn bundle(&self, tool_id: NetworkId) -> Result<tool::ToolBundle, ToolsRuntimeError> {
-        let record = self.record(tool_id)?;
+        let record = self.tool_record(tool_id)?;
         self.blobs
             .read_bundle(record.bundle_hash)
             .await?
@@ -217,11 +227,12 @@ impl ToolsRuntime {
 
     pub async fn installed_tools(&self) -> Vec<InstalledTool> {
         let mut installed = Vec::new();
-        for record in self.recorded() {
+        for record in self.tool_records() {
             installed.push(InstalledTool {
                 id: record.network_id,
                 manifest: self.blobs.manifest(record.bundle_hash).await,
                 bundle: record.bundle_hash,
+                is_identity_tool: self.identity_tool_id() == Some(record.network_id),
             });
         }
         installed
@@ -233,7 +244,7 @@ impl ToolsRuntime {
         &self,
     ) -> Result<HashMap<NetworkId, Vec<tool::TopicId>>, ToolsRuntimeError> {
         let mut followed = HashMap::new();
-        for record in self.recorded() {
+        for record in self.tool_records() {
             let dir = self.data_folder.network_dir(record.network_id)?;
             followed.insert(record.network_id, tool_node::subscribed_topics_in(&dir)?);
         }
@@ -245,7 +256,7 @@ impl ToolsRuntime {
     }
 
     pub async fn tool_info(&self, tool_id: NetworkId) -> Result<ToolInfo, ToolsRuntimeError> {
-        let record = self.record(tool_id)?;
+        let record = self.tool_record(tool_id)?;
         let is_author = match self.get(tool_id).await {
             Ok(tool) => self.is_author(&tool)?,
             // Its files no longer make a tool: it is only there to delete.
@@ -255,19 +266,20 @@ impl ToolsRuntime {
             id: tool_id,
             manifest: self.blobs.manifest(record.bundle_hash).await,
             is_author,
+            microphone_permission: self.microphone_permission(tool_id),
         })
     }
 
-    pub(crate) fn recorded(&self) -> Vec<ToolRecord> {
+    pub(crate) fn tool_records(&self) -> Vec<ToolRecord> {
         self.personal_space.contents().borrow().tools.clone()
     }
 
-    pub(crate) fn record(&self, tool_id: NetworkId) -> Result<ToolRecord, ToolsRuntimeError> {
-        self.installed(tool_id)
+    pub(crate) fn tool_record(&self, tool_id: NetworkId) -> Result<ToolRecord, ToolsRuntimeError> {
+        self.find_tool_record(tool_id)
             .ok_or(ToolsRuntimeError::UnknownTool(tool_id))
     }
 
-    fn installed(&self, tool_id: NetworkId) -> Option<ToolRecord> {
+    fn find_tool_record(&self, tool_id: NetworkId) -> Option<ToolRecord> {
         let personal = self.personal_space.contents();
         let record = personal
             .borrow()
@@ -312,7 +324,7 @@ impl ToolsRuntime {
 
     /// The tool's icon, straight from the bundle it runs.
     pub async fn tool_icon(&self, tool_id: NetworkId) -> Option<Vec<u8>> {
-        let record = self.record(tool_id).ok()?;
+        let record = self.tool_record(tool_id).ok()?;
         self.blobs.icon(record.bundle_hash).await
     }
 
@@ -320,7 +332,7 @@ impl ToolsRuntime {
     /// straight from the bundle it runs: showing a tool needs its files, not
     /// its rules compiled.
     pub async fn tool_file(&self, tool_id: NetworkId, path: &str) -> Option<Vec<u8>> {
-        let record = self.record(tool_id).ok()?;
+        let record = self.tool_record(tool_id).ok()?;
         self.blobs.ui_file(record.bundle_hash, path).await
     }
 }
@@ -362,12 +374,14 @@ mod tests {
             id: compra,
             manifest: manifest.clone(),
             bundle: record(&marta, compra).bundle_hash,
+            is_identity_tool: false,
         };
         assert_eq!(marta.tools.installed_tools().await, vec![listed]);
         let about = ToolInfo {
             id: compra,
             manifest,
             is_author: true,
+            microphone_permission: None,
         };
         assert_eq!(marta.tools.tool_info(compra).await.unwrap(), about);
         told(
@@ -375,7 +389,6 @@ mod tests {
             &[
                 ToolsChange::InstalledTools,
                 ToolsChange::Tool { tool_id: compra },
-                ToolsChange::ToolVersions { tool_id: compra },
             ],
         )
         .await;
@@ -400,7 +413,6 @@ mod tests {
         for expected in [
             ToolsChange::InstalledTools,
             ToolsChange::Tool { tool_id: compra },
-            ToolsChange::ToolVersions { tool_id: compra },
             ToolsChange::ToolChangeRequests { tool_id: compra },
         ] {
             assert!(
@@ -408,7 +420,7 @@ mod tests {
                 "{expected:?} is not in {changed:?}"
             );
         }
-        assert_eq!(changed.len(), 4, "{changed:?}");
+        assert_eq!(changed.len(), 3, "{changed:?}");
 
         let before = marta.tools.snapshot();
         marta.tools.uninstall(mercat).await.unwrap();

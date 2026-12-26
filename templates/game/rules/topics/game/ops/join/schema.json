@@ -1,8 +1,0 @@
-{
-	"type": "object",
-	"required": ["start"],
-	"additionalProperties": false,
-	"properties": {
-		"start": { "type": "string", "minLength": 1, "maxLength": 128 }
-	}
-}

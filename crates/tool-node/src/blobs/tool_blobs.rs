@@ -33,7 +33,7 @@ pub struct ShownBlob {
 
 /// A blob as this device keeps it: one of a private topic is encrypted to
 /// the topic's space.
-pub(crate) struct KeptBlob {
+pub(crate) struct BlobAsStored {
     pub bytes: Vec<u8>,
     pub mime: Option<String>,
     pub of_topic: Option<TopicId>,
@@ -122,7 +122,10 @@ impl ToolBlobs {
     /// A blob the tool stored, or one an operation names, once it is on
     /// this device. The device's other blobs, other tools' among them, are
     /// none of the tool's.
-    pub(crate) async fn kept(&self, hash: &BlobHash) -> Result<Option<KeptBlob>, ToolNodeError> {
+    pub(crate) async fn read_stored_or_named(
+        &self,
+        hash: &BlobHash,
+    ) -> Result<Option<BlobAsStored>, ToolNodeError> {
         let store = &self.sync.store;
         let stored = store.stored_blobs.get(hash)?;
         let of_topic = match &stored {
@@ -137,7 +140,7 @@ impl ToolBlobs {
         let Some(bytes) = self.sync.blobs.read(hash).await else {
             return Ok(None);
         };
-        Ok(Some(KeptBlob {
+        Ok(Some(BlobAsStored {
             bytes,
             mime: stored.map(|stored| stored.mime),
             of_topic,
@@ -151,7 +154,7 @@ impl ToolBlobs {
 
     /// The blob store every tool on the device shares, where this tool's
     /// blobs and bundles are.
-    pub fn device(&self) -> &Blobs {
+    pub fn blobs_of_every_tool(&self) -> &Blobs {
         &self.sync.blobs
     }
 
@@ -167,7 +170,7 @@ impl ToolBlobs {
         let mut arrivals = self.arrived();
         let arrived = async {
             loop {
-                if let Ok(Some(files)) = self.device().read_bundle(bundle).await {
+                if let Ok(Some(files)) = self.blobs_of_every_tool().read_bundle(bundle).await {
                     return files;
                 }
                 if let Err(RecvError::Closed) = arrivals.recv().await {

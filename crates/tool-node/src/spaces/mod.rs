@@ -6,9 +6,12 @@ mod open_space;
 
 pub(crate) use open_space::OpenSpace;
 
-use std::sync::{
-    Arc, OnceLock,
-    atomic::{AtomicBool, Ordering},
+use std::{
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
 };
 
 use futures::StreamExt;
@@ -27,10 +30,10 @@ use tool_store::{StoreError, ToolStore, Topic};
 
 use crate::{
     Blobs, Envelope, NodeEvent, ToolNodeError, TopicId,
-    envelope::{draft, ingest_envelope},
+    envelope::{ingest_envelope, validated_envelope_to_publish},
     ephemeral::listen,
     ingest::{ingest_arriving_operations, publish_and_ingest},
-    open_topic::{EphemeralSubscription, OpenTopics, Task, spawn},
+    open_topic::{EphemeralSubscription, SyncingTopics, Task, spawn},
     p2panda_ids::{author, verifying_key},
 };
 
@@ -56,6 +59,24 @@ impl PrivateSpace {
     /// p2panda's space, once this device is in it.
     pub fn joined(&self) -> Result<&Space<Envelope>, ToolNodeError> {
         self.joined.get().ok_or(ToolNodeError::NotInTopicYet)
+    }
+
+    /// As `joined`, once this device is in it: also in a space it was in
+    /// before, that takes a moment each time the node opens.
+    pub async fn wait_until_joined(
+        &self,
+        limit: Duration,
+    ) -> Result<&Space<Envelope>, ToolNodeError> {
+        const CHECK_EVERY: Duration = Duration::from_millis(20);
+        let deadline = tokio::time::Instant::now() + limit;
+        loop {
+            let joined = self.joined();
+            let is_over = self.gave_up_joining() || tokio::time::Instant::now() >= deadline;
+            if joined.is_ok() || is_over {
+                return joined;
+            }
+            tokio::time::sleep(CHECK_EVERY).await;
+        }
     }
 
     pub async fn let_in(&self, space: Space<Envelope>) {
@@ -133,7 +154,7 @@ fn access_level(access: Access) -> AccessLevel {
 /// The tool's own private topics that this device syncs, with what it has
 /// of them.
 pub(crate) struct ToolSpaces {
-    pub(crate) open_spaces: OpenTopics<OpenSpace>,
+    pub(crate) open_spaces: SyncingTopics<OpenSpace>,
     pub(crate) p2panda: Arc<p2panda::Node>,
     /// p2panda's own store of the tool's logs, as signed.
     pub(crate) logs: SqliteStore,
@@ -155,7 +176,10 @@ impl ToolSpaces {
         }
         let (mut open, operations, ephemeral_messages) =
             OpenSpace::create(&self.p2panda, self.logs.clone()).await?;
-        let topic = self.store.topics.space(topic_type, open.space.topic)?;
+        let topic = self
+            .store
+            .topics
+            .subscribe_to_private_topic(topic_type, open.space.topic)?;
         self.attach_what_arrives(&mut open, &topic, operations, ephemeral_messages);
         let open = self
             .open_spaces
@@ -287,6 +311,15 @@ impl SpaceTopic {
         self.open.space.topic
     }
 
+    /// For whoever opens the node only to write in a private topic this device
+    /// was already in: it is in it again a moment after the node opens, and
+    /// until then what it publishes is refused.
+    pub async fn wait_until_joined(&self) -> Result<(), ToolNodeError> {
+        let space = &self.open.space;
+        space.wait_until_joined(blob_crypto::JOIN_WAIT).await?;
+        Ok(())
+    }
+
     /// Publishes an operation as this device's author, once the tool's rules
     /// accept it. Resolves with its hash after it has been ingested here, so
     /// whoever reads right after sees it. Refused until the author's version
@@ -308,7 +341,8 @@ impl SpaceTopic {
                 return Err(ToolNodeError::NotStoredForPrivateTopic(*blob));
             }
         }
-        let envelope = draft(&spaces.store, &spaces.me, &id, op_type, payload, blobs)?;
+        let envelope =
+            validated_envelope_to_publish(&spaces.store, &spaces.me, &id, op_type, payload, blobs)?;
         let publishing = self.open.publish(envelope.clone());
         publish_and_ingest(&spaces.store, &id, &envelope, ingest_envelope, publishing).await
     }

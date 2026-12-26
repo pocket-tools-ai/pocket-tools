@@ -8,8 +8,9 @@
 	import { commands, events } from '../lib/bindings';
 	import {
 		dismissQuestions,
-		personOnScreen,
+		bridgedCallDialogs,
 	} from '../lib/bridged-call-dialogs';
+	import { ToolMicrophone, toolsCanHaveMicrophone } from '../lib/microphone';
 	import { type PageError, addedIfNew } from '../lib/page-errors';
 	import { queryClient } from '../lib/queries/client';
 	import { toolQueries } from '../lib/queries/tools';
@@ -23,7 +24,17 @@
 		$props();
 
 	const toolId = $derived(f7route.params.toolId);
-	const api = $derived(new ToolApi({ tool: toolId }, personOnScreen));
+	const api = $derived(new ToolApi({ tool: toolId }, bridgedCallDialogs));
+	const microphone = $derived(
+		new ToolMicrophone(toolId, { isOutOfSight, unloadTool }),
+	);
+	let isUnloaded = $state(false);
+	function unloadTool() {
+		routeToOpenAt = saidRoute ?? routeToOpenAt;
+		errorsSinceLoaded = [];
+		isUnloaded = true;
+	}
+	const loadTool = () => (isUnloaded = false);
 
 	// The tool's network runs only while the tool is on screen, and opening
 	// it moves the tool to its author's newest version first. The tool loads
@@ -77,8 +88,10 @@
 
 	$effect(() => {
 		const onScreen = api;
+		const itsMicrophone = microphone;
 		return () => {
 			onScreen.leave();
+			itsMicrophone.leave();
 			dismissQuestions();
 		};
 	});
@@ -93,6 +106,14 @@
 		return (
 			document.visibilityState === 'visible' &&
 			shown?.closest('.page-current') != null
+		);
+	}
+
+	// One still coming in is not yet the router's current page.
+	function isOutOfSight() {
+		return (
+			document.visibilityState !== 'visible' ||
+			shown?.closest('.page-previous') != null
 		);
 	}
 
@@ -117,6 +138,7 @@
 	noNavbar
 	noToolbar
 	onPageBeforeIn={async () => {
+		loadTool();
 		// What went wrong was asked about once: offered again, a second tap
 		// would pay for the same fix. If it goes wrong again, it says so
 		// again. Someone else's fix is not what it runs until its author
@@ -126,22 +148,30 @@
 		errorsSinceLoaded = [];
 		showRunningBundle(await runningBundleOf(toolId));
 	}}
+	onPageAfterIn={loadTool}
 >
+	<div class="full-screen" bind:this={shown}>
+		{#key reloads}
+			{#if !isUnloaded}
+				<ToolFrame
+					{api}
+					ready={networkOpen}
+					src={toolFileUrl(toolId, 'index.html')}
+					route={routeToOpenAt}
+					askForMicrophone={toolsCanHaveMicrophone
+						? microphone.letToolRequestIt
+						: undefined}
+					onRoute={route => {
+						saidRoute = route;
+						rememberRoute(toolId, route);
+					}}
+					onPageError={error =>
+						(errorsSinceLoaded = addedIfNew(errorsSinceLoaded, error))}
+				/>
+			{/if}
+		{/key}
+	</div>
 	{#key reloads}
-		<div class="full-screen" bind:this={shown}>
-			<ToolFrame
-				{api}
-				ready={networkOpen}
-				src={toolFileUrl(toolId, 'index.html')}
-				route={routeToOpenAt}
-				onRoute={route => {
-					saidRoute = route;
-					rememberRoute(toolId, route);
-				}}
-				onPageError={error =>
-					(errorsSinceLoaded = addedIfNew(errorsSinceLoaded, error))}
-			/>
-		</div>
 		<FixItBar
 			{toolId}
 			errors={errorsSinceLoaded}

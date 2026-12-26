@@ -4,8 +4,8 @@
 use tauri::State;
 use tool::{FunctionHash, NetworkId};
 
-use super::{CommandError, changing_tools};
-use crate::changed::Mutated;
+use super::{CommandError, run_and_report_changed_tools};
+use crate::changed::WithWhatChanged;
 use tools_runtime::{BridgedCallPermissions, ToolsRuntime};
 
 /// For each external function of the tool of which the person has decided
@@ -29,9 +29,9 @@ pub async fn set_bridged_call_permissions(
     function_hash: FunctionHash,
     granted: Vec<NetworkId>,
     denied: Vec<NetworkId>,
-) -> Result<Mutated<()>, CommandError> {
+) -> Result<WithWhatChanged<()>, CommandError> {
     let setting = tools.set_bridged_call_permissions(caller, function_hash, granted, denied);
-    changing_tools(&tools, setting).await
+    run_and_report_changed_tools(&tools, setting).await
 }
 
 /// Keeps which of the tools granted answers when only one should.
@@ -42,7 +42,7 @@ pub async fn set_preferred_bridged_call_target(
     caller: NetworkId,
     function_hash: FunctionHash,
     target: NetworkId,
-) -> Result<Mutated<()>, CommandError> {
+) -> Result<WithWhatChanged<()>, CommandError> {
     let setting = tools.set_preferred_bridged_call_target(caller, function_hash, target);
-    changing_tools(&tools, setting).await
+    run_and_report_changed_tools(&tools, setting).await
 }

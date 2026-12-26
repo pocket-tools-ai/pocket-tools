@@ -33,14 +33,16 @@ pub(crate) fn dial_authors(
                 log::warn!("Could not reach {author} through the relay: {error}");
             }
         };
-        for author in dialed.not_yet(&store, &me) {
+        for author in dialed.mark_every_author_dialed_and_give_new(&store, &me) {
             dial(author).await;
         }
         loop {
             let authors = match events.recv().await {
-                Ok(StoreEvent::LogGrew(new)) => dialed.first_time(&[new.log.author], &me),
+                Ok(StoreEvent::LogGrew(new)) => {
+                    dialed.mark_dialed_and_give_new(&[new.log.author], &me)
+                }
                 Ok(StoreEvent::ChangeRequested(request)) => {
-                    dialed.first_time(&[request.author], &me)
+                    dialed.mark_dialed_and_give_new(&[request.author], &me)
                 }
                 // Only the tool's author publishes these, and whoever wrote
                 // an operation that is not valid yet is not dialed for it.
@@ -50,7 +52,9 @@ pub(crate) fn dial_authors(
                     | StoreEvent::OperationIngested,
                 ) => continue,
                 // Some went unheard: whoever wrote them is in the store.
-                Err(RecvError::Lagged(_)) => dialed.not_yet(&store, &me),
+                Err(RecvError::Lagged(_)) => {
+                    dialed.mark_every_author_dialed_and_give_new(&store, &me)
+                }
                 Err(RecvError::Closed) => break,
             };
             for author in authors {
@@ -68,7 +72,7 @@ struct Dialed(HashSet<Author>);
 impl Dialed {
     /// Those of `authors` still to dial, who from now on count as dialed.
     /// Never this device, and nobody whose bytes are not a key.
-    fn first_time(&mut self, authors: &[Author], me: &Author) -> Vec<VerifyingKey> {
+    fn mark_dialed_and_give_new(&mut self, authors: &[Author], me: &Author) -> Vec<VerifyingKey> {
         authors
             .iter()
             .filter(|author| *author != me && self.0.insert(**author))
@@ -77,9 +81,13 @@ impl Dialed {
     }
 
     /// Everyone who has written in the tool and is still to dial.
-    fn not_yet(&mut self, store: &ToolStore, me: &Author) -> Vec<VerifyingKey> {
+    fn mark_every_author_dialed_and_give_new(
+        &mut self,
+        store: &ToolStore,
+        me: &Author,
+    ) -> Vec<VerifyingKey> {
         match store.every_author() {
-            Ok(authors) => self.first_time(&authors, me),
+            Ok(authors) => self.mark_dialed_and_give_new(&authors, me),
             Err(error) => {
                 log::warn!("Could not read who has written in the tool: {error}");
                 Vec::new()
@@ -110,10 +118,10 @@ mod tests {
         let (me, marta, joan) = (someone(), someone(), someone());
         let mut dialed = Dialed::default();
 
-        let first = dialed.first_time(&[me, marta, marta], &me);
+        let first = dialed.mark_dialed_and_give_new(&[me, marta, marta], &me);
         assert_eq!(first, vec![verifying_key(&marta).unwrap()]);
 
-        let later = dialed.first_time(&[marta, not_a_key(), joan, me], &me);
+        let later = dialed.mark_dialed_and_give_new(&[marta, not_a_key(), joan, me], &me);
         assert_eq!(later, vec![verifying_key(&joan).unwrap()]);
     }
 }

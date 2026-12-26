@@ -58,7 +58,7 @@ pub(crate) struct BridgedCall {
     pub target: NetworkId,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum Permission {
     Granted,
@@ -89,6 +89,9 @@ impl DecidedPermissions {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub(crate) enum PersonalOp {
+    SetIdentityTool {
+        network_id: NetworkId,
+    },
     ToolInstalled(ToolRecord),
     ToolRemoved {
         network_id: NetworkId,
@@ -97,6 +100,10 @@ pub(crate) enum PersonalOp {
     DenyBridgedCallPermission(BridgedCall),
     /// Of those granted, the one that answers when only one should.
     SetPreferredBridgedCallTarget(BridgedCall),
+    SetMicrophonePermission {
+        network_id: NetworkId,
+        permission: Permission,
+    },
 }
 
 /// What the personal space holds, after every operation so far.
@@ -104,8 +111,10 @@ pub(crate) enum PersonalOp {
 pub(crate) struct PersonalSpaceContents {
     /// What a tool is called lives in its files, which can change.
     pub tools: Vec<ToolRecord>,
+    pub identity_tool_id: Option<NetworkId>,
     /// By the tool that calls and the function.
     pub decided_permissions: HashMap<(NetworkId, FunctionHash), DecidedPermissions>,
+    pub microphone_permissions: HashMap<NetworkId, Permission>,
     // What this device publishes is applied as it is published, and then
     // arrives like anyone's.
     applied: HashSet<Hash>,
@@ -124,6 +133,7 @@ impl PersonalSpaceContents {
             return false;
         }
         match op {
+            PersonalOp::SetIdentityTool { network_id } => self.identity_tool_id = Some(network_id),
             PersonalOp::ToolInstalled(record) => {
                 match self
                     .tools
@@ -140,6 +150,7 @@ impl PersonalSpaceContents {
                 // Installed again, it asks again.
                 self.decided_permissions
                     .retain(|(caller, _), _| *caller != network_id);
+                self.microphone_permissions.remove(&network_id);
             }
             PersonalOp::GrantBridgedCallPermission(call) => {
                 let decided = self.decided_permissions_mut(&call);
@@ -151,6 +162,12 @@ impl PersonalSpaceContents {
             }
             PersonalOp::SetPreferredBridgedCallTarget(call) => {
                 self.decided_permissions_mut(&call).preferred = Some(call.target);
+            }
+            PersonalOp::SetMicrophonePermission {
+                network_id,
+                permission,
+            } => {
+                self.microphone_permissions.insert(network_id, permission);
             }
         }
         true

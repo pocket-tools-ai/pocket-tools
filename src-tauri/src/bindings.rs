@@ -10,8 +10,14 @@ pub fn typed() -> Builder<Wry> {
     Builder::new()
         .commands(collect_commands![
             commands::personal::installed_tools,
+            commands::personal::identity_name,
+            commands::personal::identity_avatar_jpeg,
+            commands::personal::save_identity,
+            commands::personal::identity_permissions,
+            commands::personal::set_identity_permission,
             commands::tools::tool,
-            commands::tools::tool_versions,
+            commands::microphone::set_microphone_permission,
+            commands::microphone::expect_microphone_request,
             commands::tools::change_requests_to_answer,
             commands::tools::my_newest_change_request,
             commands::tools::delete_tool,
@@ -24,7 +30,7 @@ pub fn typed() -> Builder<Wry> {
             commands::tools::save_tool_file,
             commands::tools::catch_up_on_change_requests,
             commands::tools::clone_tool,
-            opened::take_opened,
+            opened::take_open_requests,
             commands::editor::open_editor,
             commands::editor::open_change_request,
             commands::editor::decline_change_request,
@@ -35,7 +41,9 @@ pub fn typed() -> Builder<Wry> {
             commands::editor::attempt_list_tools,
             commands::editor::attempt_list_files,
             commands::editor::attempt_read_file,
-            commands::editor::attempt_start_from_template,
+            commands::editor::attempt_list_repository_files,
+            commands::editor::attempt_read_repository_file,
+            commands::editor::attempt_copy_from_repository,
             commands::editor::attempt_write_file,
             commands::editor::attempt_edit_file,
             commands::editor::attempt_delete_file,
@@ -70,7 +78,7 @@ pub fn typed() -> Builder<Wry> {
             commands::data::MembersChangedEvent,
             commands::data::EphemeralEvent,
             commands::tools::ToolClosed,
-            opened::AppOpened,
+            opened::OpenRequestArrived,
             crate::notifications::RouteOnScreenRequested,
         ])
         // What `tool_call` answers as plain JSON: no typed command names
@@ -117,7 +125,7 @@ pub fn invoke_handler(
         #[cfg(target_os = "linux")]
         voice::play_voice,
         #[cfg(target_os = "linux")]
-        voice::hush_voice,
+        voice::stop_playing_voice,
         #[cfg(target_os = "linux")]
         voice::close_speaker,
     ];

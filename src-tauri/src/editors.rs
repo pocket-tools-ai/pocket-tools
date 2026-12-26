@@ -16,7 +16,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
-use tool::api::{CallToOtherTools, NodeCall};
+use tool::api::ApiCall;
 use tool::{
     BundleHash, NetworkId, OpHash, Problem, Tool, ToolBundle,
     api::{Access, Member},
@@ -376,7 +376,7 @@ impl Editors {
     ) -> Result<OpenedEditor, EditorsError> {
         let running = tools.get(tool_id).await?;
         let me = tools.me()?;
-        let data = tools.data(tool_id).await?;
+        let data = tools.copy_tool_data(tool_id).await?;
         let mut backend = SimulatedBackend::new(me, running.clone(), data.store)?;
         for (topic_id, mut members) in data.members {
             // A private topic whose members are not at hand: in the editor
@@ -423,7 +423,7 @@ impl Editors {
         tools: &ToolsRuntime,
         name: &str,
     ) -> Result<OpenedEditor, EditorsError> {
-        let made = compiled(tools.made_here(blank(&tool_name(name)?))?).await?;
+        let made = compiled(tools.add_genesis_by_this_device(blank(&tool_name(name)?))?).await?;
         let no_data = Database::open_in_memory().map_err(SimulatedBackendError::from)?;
         let backend = SimulatedBackend::new(tools.me()?, made.clone(), no_data)?;
         // A tool made from nothing begins with a name for the time being.
@@ -485,7 +485,7 @@ impl Editors {
 
     /// Begins what is asked of the coding agent, on a copy of the draft's
     /// files, in place of anything asked before that did not finish.
-    pub async fn begin(
+    pub async fn begin_attempt(
         &self,
         tools: &ToolsRuntime,
         editor_id: &str,
@@ -536,7 +536,7 @@ impl Editors {
     }
 
     /// Does `work` on the attempt that runs, unless it is dropped first.
-    pub async fn attempt<T>(
+    pub async fn work_on_attempt<T>(
         &self,
         editor_id: &str,
         work: impl AsyncFnOnce(&mut Attempt) -> Result<T, AttemptError>,
@@ -548,6 +548,20 @@ impl Editors {
         };
         tokio::select! {
             done = working => Ok(done?),
+            () = running_attempt.dropped.cancelled() => Err(EditorsError::Stopped),
+        }
+    }
+
+    /// Waits for something from outside for the attempt that runs, unless it is
+    /// dropped first. The attempt is free meanwhile.
+    pub async fn wait_for_attempt<T>(
+        &self,
+        editor_id: &str,
+        coming: impl Future<Output = T>,
+    ) -> Result<T, EditorsError> {
+        let running_attempt = self.session(editor_id)?.running_attempt()?;
+        tokio::select! {
+            came = coming => Ok(came),
             () = running_attempt.dropped.cancelled() => Err(EditorsError::Stopped),
         }
     }
@@ -791,34 +805,13 @@ impl Editors {
         Ok(trying.await??)
     }
 
-    /// What the draft gets for calling other tools, which are never the
-    /// person's.
-    pub async fn call_made_up_tool(
-        &self,
-        editor_id: &str,
-        draft_backend: DraftBackend,
-        call: &CallToOtherTools,
-    ) -> Result<Value, EditorsError> {
-        let session = self.session(editor_id)?;
-        let answered = match draft_backend {
-            DraftBackend::Shown => session.backend.lock().await.call_made_up_tool(call),
-            DraftBackend::Rendered => {
-                let running_attempt = session.running_attempt()?;
-                let rendered = session.rendered(&running_attempt).await?;
-                let (_, backend) = rendered.as_ref().expect("it was just made");
-                backend.call_made_up_tool(call)
-            }
-        };
-        answered.map_err(EditorsError::Refused)
-    }
-
     /// Answers a call through the tool API, from the editor's simulated
     /// backend: the draft on show's, or the copy a render runs on.
     pub async fn answer(
         &self,
         editor_id: &str,
         draft_backend: DraftBackend,
-        call: NodeCall,
+        call: ApiCall,
     ) -> Result<AnswerWithEvents, EditorsError> {
         let session = self.session(editor_id)?;
         let answered = match draft_backend {
