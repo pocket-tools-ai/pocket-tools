@@ -21,16 +21,9 @@
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import PermissionSwitch from '../lib/PermissionSwitch.svelte';
-	import {
-		type ChangeRequestInfo,
-		type BridgedCallPermissions,
-		commands,
-	} from '../lib/bindings';
-	import { withPreloader } from '../lib/dialogs';
 	import { saveMicrophonePermission } from '../lib/microphone';
-	import { bridgedCallTitle } from '../lib/bridged-call-title';
+	import { bridgedCallTitle, namesOfGranted } from '../lib/bridged-call-title';
 	import { m } from '../lib/paraglide/messages.js';
-	import { showEditor } from '../lib/show-editor';
 	import {
 		cloneTool,
 		deleteTool,
@@ -39,7 +32,6 @@
 		shareTool,
 	} from '../lib/tool-actions';
 	import { toolQueries } from '../lib/queries/tools';
-	import { shownPath } from '../lib/tool-files';
 
 	let {
 		f7route,
@@ -51,9 +43,6 @@
 
 	const toolId = $derived(f7route.params.toolId);
 	const toolQuery = createQuery(() => toolQueries.tool(toolId));
-	const requestsToAnswer = createQuery(() =>
-		toolQueries.changeRequestsToAnswer(toolId),
-	);
 	const myNewestRequest = createQuery(() =>
 		toolQueries.myNewestChangeRequest(toolId),
 	);
@@ -62,7 +51,6 @@
 		toolQueries.bridgedCallPermissions(toolId),
 	);
 	const tool = $derived(toolQuery.data);
-	const toAnswer = $derived(requestsToAnswer.data);
 	const myRequest = $derived(myNewestRequest.data);
 
 	// Only a desktop has where to put the file.
@@ -100,40 +88,6 @@
 				]
 			: [],
 	);
-
-	function namesOfGranted(permissions: BridgedCallPermissions) {
-		const names = permissions.targets
-			.filter(({ permission }) => permission === 'granted')
-			.map(({ toolId }) => installed.data?.find(({ id }) => id === toolId))
-			.map(tool => tool?.name);
-		return names.join(', ') || m.bridged_calls_nobody();
-	}
-
-	async function openChangeRequest(request: ChangeRequestInfo) {
-		const opened = await withPreloader(
-			m.change_request_opening(),
-			m.change_request_open_failed(),
-			() => commands.openChangeRequest(toolId, request.hash),
-		);
-		if (opened) showEditor(opened);
-	}
-
-	function sentDate(request: ChangeRequestInfo) {
-		// Operations are timed in microseconds.
-		return new Date(request.timestamp / 1000).toLocaleString(undefined, {
-			dateStyle: 'medium',
-			timeStyle: 'short',
-		});
-	}
-
-	function changeRequestFacts(request: ChangeRequestInfo) {
-		const facts = [];
-		if (request.changesRules) facts.push(m.change_request_changes_rules());
-		if (request.isBehindMain) facts.push(m.change_request_behind_main());
-		if (request.changedFiles)
-			facts.push(request.changedFiles.map(shownPath).join(', '));
-		return facts.join(' · ');
-	}
 </script>
 
 <Page name="tool-manage" data-testid="tool-manage-page">
@@ -164,33 +118,6 @@
 			{/each}
 		</div>
 
-		{#if tool.isAuthor && toAnswer}
-			<BlockTitle>{m.tool_change_requests_title()}</BlockTitle>
-			{#if toAnswer.length === 0}
-				<List insetIos strongIos dividersIos>
-					<ListItem
-						footer={m.change_requests_empty()}
-						data-testid="change-requests-empty"
-					/>
-				</List>
-			{:else}
-				<List mediaList insetIos strongIos dividersIos>
-					{#each toAnswer as request (request.hash)}
-						<ListItem
-							link="#"
-							title={m.change_request_title()}
-							after={sentDate(request)}
-							text={changeRequestFacts(request)}
-							data-testid="change-request"
-							data-behind-main={request.isBehindMain}
-							onClick={() => openChangeRequest(request)}
-						/>
-					{/each}
-				</List>
-				<BlockFooter>{m.change_requests_hint()}</BlockFooter>
-			{/if}
-		{/if}
-
 		{#if myRequest}
 			<List insetIos strongIos dividersIos>
 				<ListItem
@@ -216,7 +143,7 @@
 					<ListItem
 						link={`/tool/${toolId}/calls/${permissions.functionHash}/`}
 						title={bridgedCallTitle(permissions, installed.data)}
-						text={namesOfGranted(permissions)}
+						text={namesOfGranted(permissions, installed.data)}
 						data-testid="tool-manage-bridged-call"
 					/>
 				{/each}

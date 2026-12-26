@@ -228,6 +228,7 @@ pub fn run() {
         .plugin(tauri_plugin_iap::init())
         .plugin(tauri_plugin_sharekit::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_virtual_keyboard::init())
         .setup(move |app| {
             log_where_the_app_does(app.handle())?;
             // The app is worth starting without it.

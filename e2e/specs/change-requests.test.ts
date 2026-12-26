@@ -74,7 +74,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 
 	// An item is tapped on its link.
 	const tapRequest = (app: App) =>
-		app.browser.$('[data-testid="change-request"] .item-link').click();
+		app.browser.$('[data-testid="requests-request"] .item-link').click();
 
 	async function openEditorAtHome(app: App, opening: () => Promise<void>) {
 		await simulateVoice(app, { said: 'Hola! Què hi vols canviar?' });
@@ -153,8 +153,8 @@ describe('a change someone asks the author for, from editing to everyone having 
 			},
 			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the request never arrived' },
 		);
-		await toolAction(marta, 'manage');
-		await marta.untilPage('tool-manage-page');
+		await marta.$('home-tab-requests').click();
+		await marta.untilPage('requests-tab');
 	}
 
 	async function joansRequestState() {
@@ -197,10 +197,12 @@ describe('a change someone asks the author for, from editing to everyone having 
 	);
 
 	step(
-		'the author hears of it, and finds it on the change requests page',
+		'the author hears of it, and finds it among the changes proposed to her tools',
 		async () => {
 			await martaOpensChangeRequests();
-			const requests = await marta.browser.$$('[data-testid="change-request"]');
+			const requests = await marta.browser.$$(
+				'[data-testid="requests-request"]',
+			);
 			assert.equal(requests.length, 1);
 			// The files it changes, never what whoever asked says of it.
 			await marta.browser.waitUntil(
@@ -225,11 +227,11 @@ describe('a change someone asks the author for, from editing to everyone having 
 		},
 	);
 
-	step('accepting it publishes it, and the page has nothing left', async () => {
+	step('accepting it publishes it, and the tab has nothing left', async () => {
 		await untilIdle(marta);
 		await finishEditing(marta, 'editor-accept');
-		await marta.untilPage('tool-manage-page');
-		await marta.$('change-requests-empty').waitForDisplayed();
+		await marta.untilPage('requests-tab');
+		await marta.$('requests-empty').waitForDisplayed();
 		await goBack(marta);
 		await marta.untilPage('launcher-page');
 		assert.equal(await tileName(marta), 'Compra de la setmana');
@@ -264,12 +266,12 @@ describe('a change someone asks the author for, from editing to everyone having 
 			);
 
 			await martaOpensChangeRequests();
-			const request = marta.$('change-request');
+			const request = marta.$('requests-request');
 			assert.equal(await request.getAttribute('data-behind-main'), 'true');
 			await openEditorAtHome(marta, () => tapRequest(marta));
 			await untilIdle(marta);
 			await finishEditing(marta, 'editor-accept');
-			await marta.untilPage('tool-manage-page');
+			await marta.untilPage('requests-tab');
 			await goBack(marta);
 			await marta.untilPage('launcher-page');
 
@@ -286,8 +288,8 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await openEditorAtHome(marta, () => tapRequest(marta));
 		await untilIdle(marta);
 		await marta.$('editor-decline').click();
-		await marta.untilPage('tool-manage-page');
-		await marta.$('change-requests-empty').waitForDisplayed();
+		await marta.untilPage('requests-tab');
+		await marta.$('requests-empty').waitForDisplayed();
 
 		joan = await relaunch('joan');
 		await joan.browser.waitUntil(

@@ -213,7 +213,12 @@ export class Conversation {
 		return lines;
 	}
 
-	addLineOnlyForPerson(from: Line['from'], text: string): string {
+	/** It goes last, or just above the line `above`. */
+	addLineOnlyForPerson(
+		from: Line['from'],
+		text: string,
+		above?: string,
+	): string {
 		const id = `said-${crypto.randomUUID()}`;
 		const said: UIMessage = {
 			id,
@@ -226,7 +231,10 @@ export class Conversation {
 				},
 			],
 		};
-		this.chat.setMessages([...this.chat.messages, said]);
+		const messages = [...this.chat.messages];
+		const at = messages.findIndex(message => message.id === above);
+		messages.splice(at === -1 ? messages.length : at, 0, said);
+		this.chat.setMessages(messages);
 		return id;
 	}
 

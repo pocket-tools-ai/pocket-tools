@@ -34,11 +34,13 @@ pub(crate) const CODING_MODEL: CodingModel = CodingModel {
     dollars_per_web_search: 0.01,
 };
 
+/// Max, not Mini: Mini says it makes a change and never calls the function
+/// that would.
 pub(crate) const VOICE_MODEL: VoiceModel = VoiceModel {
-    name: "eleven_realtime_v1_mini",
+    name: "eleven_realtime_v1_max",
     dollars_per_minute: 0.08,
-    dollars_per_million_input_tokens: 0.2,
-    dollars_per_million_output_tokens: 6.0,
+    dollars_per_million_input_tokens: 1.8,
+    dollars_per_million_output_tokens: 9.0,
 };
 
 #[derive(Clone, Copy, Debug, Default, Deserialize)]

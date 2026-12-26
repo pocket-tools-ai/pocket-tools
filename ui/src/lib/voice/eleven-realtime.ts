@@ -15,8 +15,6 @@ const ANSWER_TO_SPEECH_TIMEOUT_MS = 2000;
 /** ElevenLabs now and then lets a request to speak go without a word. */
 const BEGINNING_TO_SPEAK_TIMEOUT_MS = 5000;
 const MOST_TIMES_ASKED_IN_VAIN = 3;
-/** What the person said mostly comes as text after its answer has begun. */
-const TRANSCRIPT_TIMEOUT_MS = 2000;
 
 export interface LiveSocket {
 	onopen: ((event: unknown) => void) | null;
@@ -183,12 +181,19 @@ export function startElevenRealtime(
 		let said = '';
 		let shown = '';
 		let isTranscriptDue = false;
-		let transcriptTimeout: ReturnType<typeof setTimeout> | undefined;
+		/** What the person said comes as text after the answer to it began to
+		 * show, mostly: it goes above that answer. */
+		let isAnswerShownBeforeHeard = false;
+		/** The response under way began a change or a question. */
 		let hasBegunRequest = false;
+		/** The response under way called a function. */
+		let hasCalled = false;
+		/** ElevenLabs answers a function's result with a response of its own,
+		 * unasked: after one that already said what it did, that one only says
+		 * it again, and is cancelled. */
+		let isFollowUpUnwanted = false;
 		let requestsUnderWay = 0;
 		let hushedResponseId: string | undefined;
-		/** It is telling how a request ended. */
-		let aboutRequest = false;
 		/** They are talking, or about to be answered. */
 		let personsTurn = false;
 		let personsTurnTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -212,7 +217,6 @@ export function startElevenRealtime(
 		const end = () => {
 			over = true;
 			clearTimeout(personsTurnTimeout);
-			stopWaitingForTranscript();
 			clearTimeout(askedToSpeakTimeout);
 			microphone?.stop();
 			speaker.close();
@@ -240,6 +244,7 @@ export function startElevenRealtime(
 			if (unspoken === 'nothing') return;
 			if (responding || askedToSpeakOf || personsTurn) return;
 			send({ type: 'response.create' });
+			isFollowUpUnwanted = false;
 			askedToSpeakOf = unspoken;
 			unspoken = 'nothing';
 			askedToSpeakTimeout = setTimeout(() => {
@@ -254,25 +259,13 @@ export function startElevenRealtime(
 			askedToSpeakOf = undefined;
 		}
 
+		// As it is said, also before what the person said comes as text.
 		function showWhatItSaid() {
 			const now = withoutVoiceTags(said);
 			if (now === shown) return;
-			if (isTranscriptDue) {
-				transcriptTimeout ??= setTimeout(
-					stopWaitingForTranscript,
-					TRANSCRIPT_TIMEOUT_MS,
-				);
-				return;
-			}
-			options.onSaid(now, shown === '', aboutRequest);
+			if (shown === '' && isTranscriptDue) isAnswerShownBeforeHeard = true;
+			options.onSaid(now, shown === '');
 			shown = now;
-		}
-
-		function stopWaitingForTranscript() {
-			clearTimeout(transcriptTimeout);
-			transcriptTimeout = undefined;
-			isTranscriptDue = false;
-			showWhatItSaid();
 		}
 
 		function tellModel(text: string) {
@@ -292,7 +285,11 @@ export function startElevenRealtime(
 			requestsUnderWay++;
 			const ended = (how: string) => {
 				requestsUnderWay--;
-				tellModel(`(${what} ended: ${how})`);
+				// Plainly not the person: told as they are, it answered as if they
+				// had proposed it.
+				tellModel(
+					`(Not the person: the editor tells you that ${what.toLowerCase()} ended: ${how})`,
+				);
 				unspoken = 'ended request';
 				speakOnceFree();
 			};
@@ -327,7 +324,8 @@ export function startElevenRealtime(
 		const isRequest = ({ name }: FunctionCall) =>
 			name === 'request_change' || name === 'ask_question';
 
-		async function answerCall(call: FunctionCall) {
+		/** `hasSaidIt`: the response that called it said what it was doing. */
+		async function answerCall(call: FunctionCall, hasSaidIt: boolean) {
 			let output: { result: string } | { error: string };
 			try {
 				output = { result: await runFunction(call) };
@@ -346,6 +344,7 @@ export function startElevenRealtime(
 				isRequest(call) ||
 				(call.name === 'stop_request' && requestsUnderWay > 0);
 			if (isToldLater && 'result' in output) return;
+			if (hasSaidIt && 'result' in output) return;
 			if (unspoken === 'nothing') unspoken = 'answer';
 			speakOnceFree();
 		}
@@ -396,8 +395,9 @@ export function startElevenRealtime(
 					break;
 				}
 				case 'input_audio_buffer.speech_started':
-					stopWaitingForTranscript();
 					isTranscriptDue = true;
+					isFollowUpUnwanted = false;
+					isAnswerShownBeforeHeard = false;
 					hushedResponseId = responseId;
 					speaker.hush();
 					clearTimeout(personsTurnTimeout);
@@ -413,14 +413,21 @@ export function startElevenRealtime(
 					break;
 				case 'conversation.item.input_audio_transcription.completed':
 					if (event.transcript?.trim()) {
-						options.onHeard(event.transcript.trim());
+						options.onHeard(event.transcript.trim(), isAnswerShownBeforeHeard);
 					}
-					stopWaitingForTranscript();
+					isTranscriptDue = false;
+					isAnswerShownBeforeHeard = false;
 					break;
 				case 'response.created':
-					if (said && shown !== withoutVoiceTags(said))
-						stopWaitingForTranscript();
-					aboutRequest = askedToSpeakOf === 'ended request';
+					if (isFollowUpUnwanted && !askedToSpeakOf && !personsTurn) {
+						// Neither played nor shown, and stopped.
+						hushedResponseId = event.response?.id;
+						send({ type: 'response.cancel' });
+						responding = true;
+						hasCalled = false;
+						hasBegunRequest = false;
+						break;
+					}
 					// Answering the person, it speaks of what it was told too.
 					if (!askedToSpeakOf) unspoken = 'nothing';
 					clearTimeout(askedToSpeakTimeout);
@@ -428,6 +435,7 @@ export function startElevenRealtime(
 					timesAskedInVain = 0;
 					responding = true;
 					hasBegunRequest = false;
+					hasCalled = false;
 					clearTimeout(personsTurnTimeout);
 					personsTurn = false;
 					responseId = event.response?.id;
@@ -445,10 +453,12 @@ export function startElevenRealtime(
 					break;
 				case 'response.function_call_arguments.done':
 					if (isRequest(event)) hasBegunRequest = true;
-					answerCall(event);
+					hasCalled = true;
+					answerCall(event, withoutVoiceTags(said) !== '');
 					break;
 				case 'response.done':
 					responding = false;
+					if (hasCalled && withoutVoiceTags(said)) isFollowUpUnwanted = true;
 					// It should say so as it begins one, and did not.
 					if (hasBegunRequest && !said && unspoken === 'nothing')
 						unspoken = 'answer';

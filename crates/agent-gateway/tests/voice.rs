@@ -133,7 +133,7 @@ async fn a_talk_is_passed_along_both_ways_with_the_gateways_key_model_and_voice(
 
     assert_eq!(*model.key.lock().unwrap(), "the-voice-key");
     let mut update = usual_update();
-    update["session"]["model"] = "eleven_realtime_v1_mini".into();
+    update["session"]["model"] = "eleven_realtime_v1_max".into();
     update["session"]["max_duration_seconds"] = 7200.into();
     update["session"]["output_modalities"] = json!(["audio"]);
     update["session"]["audio"]["output"]["voice"] = "the-voice".into();

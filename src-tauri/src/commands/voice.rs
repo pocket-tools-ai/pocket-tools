@@ -21,7 +21,7 @@ fn cancels_echo() -> bool {
         && std::env::var("VOICE_ECHO_CANCELLER").is_ok_and(|value| value == "off"))
 }
 
-/// `heard` gets 40 ms at a time, as 16-bit little-endian samples at 16 kHz.
+/// `heard` gets 40 ms at a time, as 16-bit little-endian samples at 24 kHz.
 #[tauri::command]
 pub fn open_microphone(
     webview: Webview,

@@ -143,10 +143,50 @@ body,
 }
 
 /* Framework7 leaves here the space it leaves between two groups. */
-.page-content > :is(.list, .block, .block-title):first-child {
+.page-content > :is(.list, .block, .block-title):first-child,
+.page-content > .column > :is(.list, .block, .block-title):first-child {
 	margin-block-start: 16px;
 }
 
-.md .page-content > :is(.list, .block, .block-title):first-child {
+.md .page-content > :is(.list, .block, .block-title):first-child,
+.md .page-content > .column > :is(.list, .block, .block-title):first-child {
 	margin-block-start: 8px;
+}
+
+/* Material marks no row that opens another screen; iOS marks it with a
+ * chevron, as Framework7 does on both. */
+.md {
+	--f7-list-chevron-icon-area: 0px;
+}
+
+.md .list .item-link .item-inner::before,
+.md .media-list .item-link .item-title-row::before,
+.md li.media-item .item-link .item-title-row::before,
+.md .links-list a::before {
+	display: none;
+}
+
+/* Framework7 cuts a label and a title just under their letters, and with
+ * them the tails of g, j, p and q. */
+.tabbar-icons .tabbar-label,
+.md .tabbar-label {
+	line-height: 1.4;
+}
+
+:root {
+	--f7-navbar-title-line-height: 1.4;
+}
+
+/* As in a phone's own app, what the app says is not selected by a press or
+ * a drag: only what is typed is. */
+body {
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+input,
+textarea,
+[contenteditable] {
+	-webkit-user-select: text;
+	user-select: text;
 }

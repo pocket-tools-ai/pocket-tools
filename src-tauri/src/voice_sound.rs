@@ -13,10 +13,12 @@ use std::time::Duration;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SampleFormat, SizedSample, StreamConfig, SupportedStreamConfig};
 
-use canceller::Canceller;
-pub use canceller::RATE as MICROPHONE_RATE;
+use canceller::{Canceller, RATE as CANCELLER_RATE};
 use resampler::Resampler;
 
+/// ElevenLabs refuses any other rate. The canceller works at its own, where
+/// it takes the echo out best.
+pub const MICROPHONE_RATE: u32 = 24_000;
 /// 40 ms.
 const CHUNK: usize = (MICROPHONE_RATE / 25) as usize;
 const VOICE_RATE: u32 = 24_000;
@@ -73,12 +75,12 @@ impl VoiceSound {
             let default = device
                 .default_input_config()
                 .map_err(|error| error.to_string())?;
-            let chosen = choose_config(supported, default, MICROPHONE_RATE);
+            let chosen = choose_config(supported, default, CANCELLER_RATE);
             let config = stream_config(&chosen);
             let channels = config.channels as usize;
             let rate = config.sample_rate;
             log::info!("The voice hears {} at {config:?}", described(&device));
-            let mut resampler = Resampler::new(rate, MICROPHONE_RATE);
+            let mut resampler = Resampler::new(rate, CANCELLER_RATE);
             let on_sound = move |mono: &[f32]| {
                 let mut at_rate = Vec::with_capacity(mono.len());
                 resampler.push(mono, &mut at_rate);
@@ -96,13 +98,17 @@ impl VoiceSound {
             .name("voice microphone".into())
             .spawn(move || {
                 let mut cleaned = Vec::new();
+                let mut to_model_rate = Resampler::new(CANCELLER_RATE, MICROPHONE_RATE);
+                let mut at_model_rate = Vec::new();
                 // Ends once the stream is dropped, and with it the sender.
                 while let Ok(heard_now) = captured.recv() {
                     let played_now: Vec<f32> = played.sound.lock().unwrap().drain(..).collect();
                     canceller.take_played_sound(played.rate.load(Ordering::Relaxed), &played_now);
                     canceller.remove_echo(&heard_now, &mut cleaned);
-                    while cleaned.len() >= CHUNK {
-                        heard(pcm16(cleaned.drain(..CHUNK)));
+                    to_model_rate.push(&cleaned, &mut at_model_rate);
+                    cleaned.clear();
+                    while at_model_rate.len() >= CHUNK {
+                        heard(pcm16(at_model_rate.drain(..CHUNK)));
                     }
                 }
             })

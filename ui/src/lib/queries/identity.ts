@@ -1,10 +1,13 @@
 import { queryOptions } from '@tanstack/svelte-query';
 
-import { type AvatarChange, type Permission, commands } from '../bindings';
-import { mutate, queryClient } from './client';
+import { type AvatarChange, commands } from '../bindings';
+import { queryClient } from './client';
 import { keys } from './keys';
 
 const JPEG_DATA_URL = 'data:image/jpeg;base64,';
+
+/** As the identity tool's rules have it. */
+export const NAME_MAX_LENGTH = 40;
 
 export const identityQueries = {
 	/** Empty until the person says it; null where there never was an identity
@@ -25,14 +28,6 @@ export const identityQueries = {
 				const jpegBase64 = await commands.identityAvatarJpeg();
 				return jpegBase64 && JPEG_DATA_URL + jpegBase64;
 			},
-		}),
-
-	permissions: () =>
-		queryOptions({
-			queryKey: keys.identityPermissions,
-			queryFn: () => commands.identityPermissions(),
-			// A tool can ask at any time.
-			staleTime: 0,
 		}),
 };
 
@@ -59,14 +54,6 @@ export async function saveIdentity({
 		// Also while nothing shows it, as before the launcher's first time.
 		refetchType: 'all',
 	});
-}
-
-export async function saveIdentityPermission(
-	toolId: string,
-	permission: Permission,
-) {
-	await mutate(commands.setIdentityPermission(toolId, permission));
-	await queryClient.invalidateQueries({ queryKey: keys.identityPermissions });
 }
 
 /** Also resolves if it can't be known: it is asked again the next time. */

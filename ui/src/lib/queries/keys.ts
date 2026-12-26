@@ -9,7 +9,6 @@ export const keys = {
 	identity: ['identity'] as const,
 	identityName: ['identity', 'name'] as const,
 	identityAvatarUrl: ['identity', 'avatarUrl'] as const,
-	identityPermissions: ['identityPermissions'] as const,
 	tool: (toolId: string) => ['tool', toolId] as const,
 	toolChangeRequests,
 	changeRequestsToAnswer: (toolId: string) =>

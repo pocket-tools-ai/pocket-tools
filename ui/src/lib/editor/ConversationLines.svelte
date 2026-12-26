@@ -14,6 +14,10 @@
 	} = $props();
 
 	const lines = $derived(conversation.lines);
+	// What is being done now goes under all that was said, also what was said
+	// after it began, as the voice goes on talking while a change runs.
+	const said = $derived(lines.filter(line => !line.isWorking));
+	const working = $derived(lines.filter(line => line.isWorking));
 
 	let scroller = $state<HTMLElement>();
 
@@ -28,10 +32,8 @@
 		for (const line of lines) if (line.isWorking) waited.add(line.id);
 	});
 
-	const sameAsBefore = (at: number) => lines[at - 1]?.from === lines[at].from;
-	// The working line is no bubble.
-	const sameAsAfter = (at: number) =>
-		lines[at + 1]?.from === lines[at].from && !lines[at + 1].isWorking;
+	const sameAsBefore = (at: number) => said[at - 1]?.from === said[at].from;
+	const sameAsAfter = (at: number) => said[at + 1]?.from === said[at].from;
 </script>
 
 <div
@@ -50,22 +52,21 @@
 				tail
 			/>
 		{/if}
-		{#each lines as line, at (line.isWorking ? `${line.id}-working` : line.id)}
-			{#if line.isWorking}
-				<WorkingLine text={line.text} />
-			{:else}
-				<Message
-					type={line.from === 'person' ? 'sent' : 'received'}
-					text={line.text}
-					first={!sameAsBefore(at)}
-					last={!sameAsAfter(at)}
-					tail={!sameAsAfter(at)}
-					class={waited.has(line.id) ? 'message-appear-from-bottom' : ''}
-					data-testid={line.from === 'person'
-						? 'editor-person-line'
-						: 'editor-agent-line'}
-				/>
-			{/if}
+		{#each said as line, at (line.id)}
+			<Message
+				type={line.from === 'person' ? 'sent' : 'received'}
+				text={line.text}
+				first={!sameAsBefore(at)}
+				last={!sameAsAfter(at)}
+				tail={!sameAsAfter(at)}
+				class={waited.has(line.id) ? 'message-appear-from-bottom' : ''}
+				data-testid={line.from === 'person'
+					? 'editor-person-line'
+					: 'editor-agent-line'}
+			/>
+		{/each}
+		{#each working as line (`${line.id}-working`)}
+			<WorkingLine text={line.text} />
 		{/each}
 	</Messages>
 </div>

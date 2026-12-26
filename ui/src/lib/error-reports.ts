@@ -97,3 +97,16 @@ async function sendAndTell(send: () => Promise<SendOutcome>) {
 		toast(m.error_report_failed());
 	}
 }
+
+/** What the person wrote from the help page, with the app's log: what
+ * happened before is mostly what we need to understand it. */
+export function sendFeedback(message: string): Promise<SendOutcome> {
+	return invoke('plugin:sentry-reporting|send_feedback', {
+		feedback: {
+			reason: 'feedback',
+			message,
+			screenshots: [],
+			includeLogs: true,
+		},
+	});
+}

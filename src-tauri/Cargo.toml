@@ -36,6 +36,9 @@ tauri-plugin-log = "2"
 tauri-plugin-notification = { git = "https://github.com/guillemcordoba/plugins-workspace", rev = "c31c614fa0dc9cf2f9df205de841ff180fe450c1", features = ["push-notifications-fcm"] }
 tauri-plugin-sentry-reporting = { git = "https://github.com/dash-chat/tauri-plugin-sentry-reporting", rev = "9926680bfe517d45aea35b2fe025a3101b457a3e" }
 tauri-plugin-store = "2"
+# Dash Chat's: the keyboard overlays the webview, and what rides above it glides
+# in step with it instead of jumping.
+tauri-plugin-virtual-keyboard = { git = "https://github.com/dash-chat/tauri-plugin-virtual-keyboard", rev = "cc8c6870f7255b9f06f428bac77ac77396e4eaaa" }
 tauri-specta = { workspace = true }
 thiserror = { workspace = true }
 tokio = { version = "1", features = ["sync", "time", "macros", "rt-multi-thread"] }

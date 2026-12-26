@@ -5,7 +5,7 @@ use webrtc_audio_processing::config::{
 
 use super::resampler::Resampler;
 
-/// The rate the voice models listen at.
+/// Where it takes the echo out best.
 pub const RATE: u32 = 16_000;
 /// WebRTC's audio processing takes 10 ms at a time.
 const FRAME: usize = (RATE / 100) as usize;

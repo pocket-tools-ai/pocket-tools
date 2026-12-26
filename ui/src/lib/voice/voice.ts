@@ -19,10 +19,11 @@ export interface VoiceOptions {
 	/** Such as `ca-ES`. */
 	language: string;
 	calls: VoiceCalls;
-	/** `text` is all of the model's turn so far. `aboutRequest` when it tells how a
-	 * change or a question ended. */
-	onSaid(text: string, newTurn: boolean, aboutRequest: boolean): void;
-	onHeard(text: string): void;
+	/** `text` is all of the model's turn so far. */
+	onSaid(text: string, newTurn: boolean): void;
+	/** `isAboveAnswer`: the answer to it began to show first, and it goes
+	 * above it. */
+	onHeard(text: string, isAboveAnswer: boolean): void;
 	onSpeaking(speaking: boolean): void;
 	/** Not called after `close`. A `GatewayRefused` if the gateway ended it. */
 	onClosed(ended: Error): void;

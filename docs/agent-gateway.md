@@ -255,9 +255,10 @@ And `--addr`, where it listens, `0.0.0.0:3000` unless told otherwise.
 
 What stays fixed in code, and changes with a new gateway: the models,
 Claude Sonnet 5.6 (`claude-sonnet-5-6`) coding, at `medium` effort, and Eleven
-Realtime Mini (`eleven_realtime_v1_mini`) talking; their prices, in dollars
+Realtime Max (`eleven_realtime_v1_max`) talking, since Mini calls none of the
+editor's functions; their prices, in dollars
 for a million tokens (coding: 2 read, 2.5 written to the cache, 0.1 read from
-it, 10 written; voice: 0.2 read, 6 written, and 0.08 a minute); how long a
+it, 10 written; voice: 1.8 read, 9 written, and 0.08 a minute); how long a
 talk may be (two hours, the most ElevenLabs takes) and how often it is
 charged; the `anthropic-version` the app reads answers in (`2023-06-01`), the `max_tokens` cap
 and the 1,000 tokens a call must be able to pay for, how often a charge is

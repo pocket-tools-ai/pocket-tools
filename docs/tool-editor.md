@@ -389,7 +389,7 @@ Tests stand in for the gateway.
   the plan.
 
 The models, written in the gateway's code: Claude Sonnet 5.6 codes, Eleven
-Realtime Mini talks.
+Realtime Max talks: Mini says it makes a change and never calls for it.
 
 ## The voice module
 
@@ -397,8 +397,8 @@ Realtime Mini talks.
 close, how loud the person and the voice are now, what each of them says as
 text, and the four calls a voice model may make. `eleven-realtime.ts` is the one
 implementation: a WebSocket through the agent gateway to ElevenLabs' Eleven
-Realtime, which speaks the protocol of OpenAI's Realtime API; the microphone
-as 16 kHz PCM going up, 24 kHz PCM coming down, the four calls declared as
+Realtime, which speaks the protocol of OpenAI's Realtime API; sound
+going up and coming down as 24 kHz PCM (ElevenLabs takes no other), the four calls declared as
 functions, and both sides transcribed by the model. The tags the model
 directs its voice with, such as `[cheerful]`, are left out of what is shown.
 How loud each side is comes from an analyser on the microphone and one on

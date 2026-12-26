@@ -1,8 +1,8 @@
 import { expectMicrophoneRequest } from '../microphone';
 import { downsample, toPcm16 } from './pcm';
 
-/** The rate voice models listen at. */
-export const MICROPHONE_RATE = 16000;
+/** The rate voice models listen at: ElevenLabs refuses any other. */
+export const MICROPHONE_RATE = 24000;
 const CHUNK_SAMPLES = 1024;
 
 const CHUNKS_WORKLET = `

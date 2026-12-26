@@ -14,18 +14,21 @@
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
+	import { aboveKeyboard } from '../lib/above-keyboard';
+	import { middleSquareAsJpegUrl } from '../lib/avatar-photo';
 	import { alertOnFailure, doneOrAlert } from '../lib/dialogs';
 	import { messageOf } from '../lib/errors';
 	import { m } from '../lib/paraglide/messages.js';
-	import { identityQueries, saveIdentity } from '../lib/queries/identity';
-
-	const AVATAR_PIXELS = 512;
-	// As the identity tool's rules have it.
-	const NAME_MAX_LENGTH = 40;
+	import {
+		NAME_MAX_LENGTH,
+		identityQueries,
+		saveIdentity,
+	} from '../lib/queries/identity';
 
 	const savedName = createQuery(() => identityQueries.name());
 	const savedAvatarUrl = createQuery(() => identityQueries.avatarUrl());
-	// Shown before the launcher, which App goes on to by itself.
+	// Shown before the tabs, which App goes on to by itself. Later the photo
+	// and the name change one by one in the settings.
 	const isFirstTime = savedName.data === '';
 
 	let typedName = $state<string>();
@@ -42,29 +45,6 @@
 		name.trim() !== savedName.data || chosenAvatarUrl !== undefined,
 	);
 	const canSave = $derived(name.trim() !== '' && isChanged && !saving);
-
-	async function middleSquareAsJpegUrl(photo: File) {
-		const picture = await createImageBitmap(photo);
-		const side = Math.min(picture.width, picture.height);
-		const left = (picture.width - side) / 2;
-		const top = (picture.height - side) / 2;
-		const canvas = document.createElement('canvas');
-		canvas.width = canvas.height = AVATAR_PIXELS;
-		canvas
-			.getContext('2d')!
-			.drawImage(
-				picture,
-				left,
-				top,
-				side,
-				side,
-				0,
-				0,
-				AVATAR_PIXELS,
-				AVATAR_PIXELS,
-			);
-		return canvas.toDataURL('image/jpeg', 0.85);
-	}
 
 	async function choosePhoto() {
 		const photo = photoInput.files?.[0];
@@ -98,84 +78,102 @@
 		transparent={!theme.ios}
 	/>
 
-	{#if savedName.isPending}
-		<Block class="text-align-center"><Preloader /></Block>
-	{:else if savedName.isError}
-		<Block data-testid="identity-read-failed">
-			<p>{m.identity_read_failed({ why: messageOf(savedName.error) })}</p>
-			<Button round large onClick={() => savedName.refetch()}>
-				{m.account_try_again()}
-			</Button>
-		</Block>
-	{:else}
-		<Block class="photo">
-			<button
-				type="button"
-				class="avatar"
-				aria-label={avatarUrl
-					? m.identity_photo_change()
-					: m.identity_photo_add()}
-				onclick={() => photoInput.click()}
-			>
-				{#if avatarUrl}
-					<img src={avatarUrl} alt="" data-testid="identity-avatar" />
-				{:else}
-					<MdiIcon path={mdiCameraOutline} size={48} />
-				{/if}
-			</button>
-			<input
-				bind:this={photoInput}
-				type="file"
-				accept="image/*"
-				hidden
-				data-testid="identity-photo-file"
-				onchange={choosePhoto}
-			/>
-			{#if avatarUrl}
-				<Button round onClick={() => (chosenAvatarUrl = null)}>
-					{m.identity_photo_remove()}
+	<div class="column">
+		{#if savedName.isPending}
+			<Block class="text-align-center"><Preloader /></Block>
+		{:else if savedName.isError}
+			<Block data-testid="identity-read-failed">
+				<p>{m.identity_read_failed({ why: messageOf(savedName.error) })}</p>
+				<Button round large onClick={() => savedName.refetch()}>
+					{m.account_try_again()}
 				</Button>
-			{/if}
-		</Block>
+			</Block>
+		{:else}
+			<Block class="photo">
+				<button
+					type="button"
+					class="avatar"
+					aria-label={avatarUrl
+						? m.identity_photo_change()
+						: m.identity_photo_add()}
+					onclick={() => photoInput.click()}
+				>
+					{#if avatarUrl}
+						<img src={avatarUrl} alt="" data-testid="identity-avatar" />
+					{:else}
+						<MdiIcon path={mdiCameraOutline} size={48} />
+					{/if}
+				</button>
+				<input
+					bind:this={photoInput}
+					type="file"
+					accept="image/*"
+					hidden
+					data-testid="identity-photo-file"
+					onchange={choosePhoto}
+				/>
+				{#if avatarUrl}
+					<Button round onClick={() => (chosenAvatarUrl = null)}>
+						{m.identity_photo_remove()}
+					</Button>
+				{/if}
+			</Block>
 
-		<List
-			form
-			strongIos
-			insetIos
-			onSubmit={(event: SubmitEvent) => {
-				event.preventDefault();
-				save();
-			}}
-		>
-			<ListInput
-				type="text"
-				name="name"
-				label={m.identity_name()}
-				placeholder={m.identity_name_placeholder()}
-				autocomplete="name"
-				maxlength={NAME_MAX_LENGTH}
-				value={name}
-				onInput={(event: Event) =>
-					(typedName = (event.target as HTMLInputElement).value)}
-			/>
-		</List>
-
-		<Block>
-			<Button
-				fill
-				round
-				large
-				disabled={!canSave}
-				onClick={save}
-				data-testid="identity-save"
+			<List
+				form
+				strongIos
+				insetIos
+				onSubmit={(event: SubmitEvent) => {
+					event.preventDefault();
+					save();
+				}}
 			>
-				{isFirstTime ? m.identity_continue() : m.identity_save()}
-			</Button>
-		</Block>
-	{/if}
+				<ListInput
+					type="text"
+					name="name"
+					label={m.identity_name()}
+					placeholder={m.identity_name_placeholder()}
+					autocomplete="name"
+					maxlength={NAME_MAX_LENGTH}
+					value={name}
+					onInput={(event: Event) =>
+						(typedName = (event.target as HTMLInputElement).value)}
+				/>
+			</List>
+
+			<div class="actions" use:aboveKeyboard>
+				<Block>
+					<Button
+						fill
+						round
+						large
+						disabled={!canSave}
+						onClick={save}
+						data-testid="identity-save"
+					>
+						{isFirstTime ? m.identity_continue() : m.identity_save()}
+					</Button>
+				</Block>
+			</div>
+		{/if}
+	</div>
 </Page>
 
 <style>
+	.column {
+		max-width: 480px;
+		margin-inline: auto;
+		min-height: 100%;
+		display: flex;
+		flex-direction: column;
+		box-sizing: border-box;
+		padding-bottom: var(--keyboard-safe-bottom, 0px);
+	}
+
+	.actions {
+		margin-top: auto;
+	}
+
 	:global(.photo) {
 		display: flex;
 		flex-direction: column;
@@ -189,6 +187,8 @@
 		border: 0;
 		border-radius: 50%;
 		padding: 0;
+		/* Or Framework7's touch ripple escapes the circle and spreads over the page. */
+		position: relative;
 		overflow: hidden;
 		display: grid;
 		place-items: center;

@@ -2272,6 +2272,7 @@ dependencies = [
  "tauri-plugin-sharekit",
  "tauri-plugin-single-instance",
  "tauri-plugin-store",
+ "tauri-plugin-virtual-keyboard",
  "tauri-plugin-wdio-webdriver",
  "tauri-specta",
  "tempfile",
@@ -9773,6 +9774,17 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "tauri-plugin-virtual-keyboard"
+version = "0.1.0"
+source = "git+https://github.com/dash-chat/tauri-plugin-virtual-keyboard?rev=cc8c6870f7255b9f06f428bac77ac77396e4eaaa#cc8c6870f7255b9f06f428bac77ac77396e4eaaa"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

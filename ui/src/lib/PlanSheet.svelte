@@ -39,7 +39,7 @@
 
 	function seeAccount() {
 		close(false);
-		f7.views.main.router.navigate('/account/');
+		f7.views.main.router.navigate('/usage/');
 	}
 </script>
 

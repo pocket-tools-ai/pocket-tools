@@ -115,12 +115,11 @@ export class LiveTalk {
 					nameTool: async asked =>
 						`The tool is now called "${await draft.rename(asked)}".`,
 				},
-				onSaid: (said, newTurn, aboutRequest) => {
-					// How a request ended is a line of the conversation already.
-					if (aboutRequest) this.lastActiveAt = Date.now();
-					else this.turnGrew('agent', said, newTurn);
-				},
-				onHeard: heard => this.turnGrew('person', heard, true),
+				// All it says is shown, also how a request ended, which the
+				// conversation has a line of already.
+				onSaid: (said, newTurn) => this.turnGrew('agent', said, newTurn),
+				onHeard: (heard, isAboveAnswer) =>
+					this.turnGrew('person', heard, true, isAboveAnswer),
 				onSpeaking: now => (this.speaking = now),
 				onClosed: ended => {
 					// The person ended it: it is not renewed.
@@ -173,13 +172,20 @@ export class LiveTalk {
 		if (await this.conversation.handleGatewayRefusal(refused)) this.begin(true);
 	}
 
-	private turnGrew(from: Line['from'], text: string, newTurn: boolean) {
+	private turnGrew(
+		from: Line['from'],
+		text: string,
+		newTurn: boolean,
+		isAboveAnswer = false,
+	) {
 		this.lastActiveAt = Date.now();
 		const turn = this.growingLineIds[from];
+		const above = isAboveAnswer ? this.growingLineIds.agent : undefined;
 		if (newTurn || turn === undefined)
 			this.growingLineIds[from] = this.conversation.addLineOnlyForPerson(
 				from,
 				text,
+				above,
 			);
 		else this.conversation.replaceLineText(turn, text);
 	}

@@ -89,7 +89,6 @@ function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 		questions: [] as string[],
 		names: [] as string[],
 		stops: 0,
-		saidAboutRequests: [] as string[],
 		said: [] as string[],
 		heardSaid: [] as string[],
 		turnsBegun: [] as string[],
@@ -115,14 +114,16 @@ function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 			stopRequest: () => heard.stops++,
 			...overrides,
 		},
-		onSaid: (text, newTurn, aboutRequest) => {
-			if (aboutRequest) return heard.saidAboutRequests.push(text);
+		onSaid: (text, newTurn) => {
 			heard.said.push(text);
 			if (newTurn) heard.turnsBegun.push(text);
 		},
-		onHeard: text => {
+		onHeard: (text, isAboveAnswer) => {
 			heard.heardSaid.push(text);
-			heard.turnsBegun.push(text);
+			const at = isAboveAnswer
+				? heard.turnsBegun.length - 1
+				: heard.turnsBegun.length;
+			heard.turnsBegun.splice(at, 0, text);
 		},
 		onSpeaking: () => {},
 		onClosed: ended =>
@@ -174,7 +175,7 @@ test('a session starts with who is signed in, the instructions and the calls', a
 	assert.equal(session.instructions, options.instructions);
 	assert.deepEqual(session.audio.input.format, {
 		type: 'audio/pcm',
-		rate: 16000,
+		rate: 24000,
 	});
 	assert.deepEqual(session.audio.input.transcription, { language: 'ca' });
 	assert.deepEqual(
@@ -338,6 +339,10 @@ test('the talk goes on while a change runs, and then the model says how it ended
 
 	assert.equal(timesAskedToSpeak(phone), 0);
 	assert.deepEqual(modelHears(phone), [1, 2]);
+	// The person talks meanwhile, and is answered.
+	phone.receive({ type: 'input_audio_buffer.speech_started' });
+	phone.receive(personSaid('Ja està?'));
+	phone.receive({ type: 'input_audio_buffer.speech_stopped' });
 	phone.receive({ type: 'response.created', response: { id: 'r2' } });
 	for (const event of says('r2', 'Encara hi treballo.')) phone.receive(event);
 	phone.receive({ type: 'response.done' });
@@ -349,7 +354,12 @@ test('the talk goes on while a change runs, and then the model says how it ended
 	phone.receive({ type: 'response.created', response: { id: 'r3' } });
 	for (const event of says('r3', 'Ja és verd.')) phone.receive(event);
 	phone.receive({ type: 'response.done' });
-	assert.deepEqual(heard.saidAboutRequests, ['Ja és verd.']);
+	// All it says is shown, also how a change ended.
+	assert.deepEqual(heard.said, [
+		"D'acord.",
+		'Encara hi treballo.',
+		'Ja és verd.',
+	]);
 	assert.equal(timesAskedToSpeak(phone), 1);
 });
 
@@ -536,7 +546,8 @@ test('what the person said is shown above the answer that came before its text',
 	phone.receive({ type: 'input_audio_buffer.speech_stopped' });
 	phone.receive({ type: 'response.created', response: { id: 'r1' } });
 	for (const event of says('r1', "D'acord.")) phone.receive(event);
-	assert.deepEqual(heard.turnsBegun, []);
+	// Shown as it is said, before the person's words come as text.
+	assert.deepEqual(heard.turnsBegun, ["D'acord."]);
 	assert.equal(phone.played.length, 1);
 
 	phone.receive(personSaid('Fes-ho verd'));
@@ -544,15 +555,11 @@ test('what the person said is shown above the answer that came before its text',
 	assert.deepEqual(heard.turnsBegun, ['Fes-ho verd', "D'acord."]);
 });
 
-test('an answer to what never came as text is shown soon all the same', async t => {
+test('an answer to what never came as text is shown as it is said', async () => {
 	const { phone, heard } = await talkWithASlowChange();
-	t.mock.timers.enable({ apis: ['setTimeout'] });
 	phone.receive({ type: 'input_audio_buffer.speech_started' });
 	phone.receive({ type: 'response.created', response: { id: 'r1' } });
 	for (const event of says('r1', 'Digues.')) phone.receive(event);
-	assert.deepEqual(heard.said, []);
-
-	t.mock.timers.tick(2000);
 
 	assert.deepEqual(heard.said, ['Digues.']);
 });
@@ -622,4 +629,49 @@ test('a change an earlier talk began is spoken of in the next', async () => {
 
 	assert.match(told(phone)[1], /ended: El títol ja és verd/);
 	assert.equal(timesAskedToSpeak(phone), 1);
+});
+
+test("ElevenLabs' own answer to a result is not heard after the model said what it did", async () => {
+	const { phone, heard } = await talkWithASlowChange();
+	phone.receive({ type: 'response.created', response: { id: 'r1' } });
+	for (const event of says('r1', 'De moment li dic «Compra».')) {
+		phone.receive(event);
+	}
+	phone.receive(calls('a', 'name_tool', { name: 'Compra' }));
+	phone.receive(calls('b', 'request_change', { request: 'una llista' }));
+	phone.receive({ type: 'response.done' });
+	await settle();
+	const playedBefore = phone.played.length;
+
+	// Unasked, it answers the results by saying it all again.
+	phone.receive({ type: 'response.created', response: { id: 'r2' } });
+	for (const event of says('r2', 'De moment li dic «Compra».')) {
+		phone.receive(event);
+	}
+	phone.receive({ type: 'response.done' });
+
+	assert.deepEqual(heard.said, ['De moment li dic «Compra».']);
+	assert.equal(phone.played.length, playedBefore);
+	assert.equal(phone.sentOf('response.cancel').length, 1);
+	// Nor is it asked to say what it said already.
+	assert.equal(timesAskedToSpeak(phone), 0);
+});
+
+test('a name given without a word is spoken of', async () => {
+	const { phone } = await talkWithASlowChange();
+	phone.receive({ type: 'response.created', response: { id: 'r1' } });
+	phone.receive(calls('a', 'name_tool', { name: 'Compra' }));
+	phone.receive({ type: 'response.done' });
+	await settle();
+
+	assert.equal(timesAskedToSpeak(phone), 1);
+	assert.equal(phone.sentOf('response.cancel').length, 0);
+});
+
+test('how a request ended is told as the editor, not as the person', async () => {
+	const { phone, finish } = await talkWithASlowChange();
+	phone.receive(calls('a', 'request_change', { request: 'verd' }));
+	await finish('Fet.');
+
+	assert.match(told(phone)[0], /^\(Not the person: the editor tells you/);
 });
