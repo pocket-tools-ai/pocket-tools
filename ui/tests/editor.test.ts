@@ -11,7 +11,7 @@ import { after, beforeEach, test } from 'node:test';
 
 import {
 	type AgentRequest,
-	type JsonValue,
+	type Value,
 	commands,
 } from '../src/lib/bindings.ts';
 import { Access } from '../src/lib/editor/access.svelte.ts';
@@ -214,7 +214,7 @@ Object.assign(globalThis, {
 let done: string[];
 /** What the app's check says of each change the model says it finished. */
 let failing: (string | null)[];
-let kept: JsonValue | null;
+let kept: Value | null;
 /** Holds the app's edits until the test lets them go. */
 let editing: Promise<void>;
 

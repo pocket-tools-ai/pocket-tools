@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
 import { type DecisionNeeded, commands } from '../src/lib/bindings.ts';
-import { type Person, ToolApi } from '../src/lib/tool-api.ts';
+import { type BridgedCallDecisions, ToolApi } from '../src/lib/tool-api.ts';
 
 const needsPermissions = (caller = 'recipes'): DecisionNeeded => ({
 	kind: 'permissions',
@@ -50,7 +50,7 @@ function app(answer: (...call: Parameters<ToolCall>) => DecisionNeeded | null) {
 	};
 }
 
-function person(says: boolean): Person {
+function person(says: boolean): BridgedCallDecisions {
 	return {
 		async decidePermissions() {
 			asked += 1;
@@ -123,7 +123,7 @@ test('what waited for the person is not done once they leave', async () => {
 	app((_origin, _method, _args, leftUndecided) =>
 		leftUndecided.length > 0 ? null : needsPermissions(),
 	);
-	const leaves: Person = {
+	const leaves: BridgedCallDecisions = {
 		...person(false),
 		async decidePermissions() {
 			asked += 1;
@@ -143,7 +143,7 @@ test('what is allowed only this time goes with every call, until the tool is ope
 	app((_origin, _method, _args, _left, allowedForNow) =>
 		allowedForNow.length > 0 ? null : needsPermissions(),
 	);
-	const once: Person = {
+	const once: BridgedCallDecisions = {
 		...person(true),
 		async decidePermissions() {
 			asked += 1;
