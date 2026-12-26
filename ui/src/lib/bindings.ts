@@ -112,8 +112,8 @@ export const commands = {
 	attemptListFiles: (editorId: string, otherTool: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_list_files", { editorId, otherTool }, options),
 	attemptReadFile: (editorId: string, otherTool: string | null, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_read_file", { editorId, otherTool, path }, options),
 	/**  What there is in a public repository on GitHub, or in a folder of it. */
-	listRepositoryFiles: (repository: string, folder: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("list_repository_files", { repository, folder }, options),
-	readRepositoryFile: (repository: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("read_repository_file", { repository, path }, options),
+	attemptListRepositoryFiles: (editorId: string, repository: string, folder: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_list_repository_files", { editorId, repository, folder }, options),
+	attemptReadRepositoryFile: (editorId: string, repository: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_read_repository_file", { editorId, repository, path }, options),
 	/**
 	 *  Copies what is in a folder of a repository, or only `paths` of it, into
 	 *  the folder `to` of the tool. Resolves with the tool's files.

@@ -281,9 +281,12 @@ async fn a_dropped_attempt_leaves_the_draft_as_it_was_and_stops_what_works_on_it
         running_attempt.attempt.try_lock().is_err().then_some(())
     })
     .await;
+    let from_outside = std::future::pending::<()>();
+    let waiting = editors.wait_for_attempt(&editor, from_outside);
 
-    editors.drop_attempt(&editor);
+    let (waited, ()) = tokio::join!(waiting, async { editors.drop_attempt(&editor) });
 
+    assert!(matches!(waited, Err(EditorsError::Stopped)));
     assert!(matches!(working.await.unwrap(), Err(EditorsError::Stopped)));
     assert_eq!(draft(&editors, &editor, "index.html"), "<h1>Hola</h1>");
     let gone = editors.attempt(&editor, async |attempt| attempt.list_files(None));
