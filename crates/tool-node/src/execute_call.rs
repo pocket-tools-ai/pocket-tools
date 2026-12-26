@@ -10,10 +10,7 @@ use tool::{
     functions::{ExecutedCall, OperationToCreate, OtherToolsError, ToolFunction},
 };
 
-use crate::{
-    ToolNode, ToolNodeError,
-    api::{TopicOrSpace, topic_or_space},
-};
+use crate::{ToolNode, ToolNodeError};
 
 /// The person's other tools, for the code of a function to call: a node is
 /// one tool's, and knows of no other.
@@ -89,9 +86,6 @@ impl ToolNode {
         let author = self.author();
         self.store
             .validate_op_to_write(topic_id, &author, op_type, payload.clone(), Vec::new())?;
-        match topic_or_space(self, topic_id)? {
-            TopicOrSpace::Space(space) => space.check_may_write(),
-            TopicOrSpace::Topic(_) => Ok(()),
-        }
+        self.get_open_topic(topic_id)?.check_may_write()
     }
 }

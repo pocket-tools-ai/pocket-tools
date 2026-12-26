@@ -25,7 +25,6 @@ use crate::{
     NodeEvent, ToolNodeError,
     open_topic::{Task, spawn},
     p2panda_ids::p2panda_topic,
-    spaces::ToolSpaces,
     topics::ToolTopics,
 };
 use sync::{RelayState, TopicHeights, holds_all_of, our_heights_of};
@@ -38,14 +37,12 @@ pub(crate) struct SyncedTopics {
     pub versions: StreamPublisher<VersionOp>,
     pub versions_id: TopicId,
     pub topics: Arc<ToolTopics>,
-    pub spaces: Arc<ToolSpaces>,
 }
 
 impl SyncedTopics {
     pub(crate) fn open_ids(&self) -> BTreeSet<TopicId> {
         let mut open = BTreeSet::from([self.versions_id]);
         open.extend(self.topics.open_topics.open_ids().borrow().iter());
-        open.extend(self.spaces.open_spaces.open_ids().borrow().iter());
         open
     }
 
@@ -61,9 +58,6 @@ impl SyncedTopics {
             return import(&self.versions, operations).await;
         }
         if let Some(open) = self.topics.open_topics.get(&topic_id) {
-            return import(&open.operations.importer(), operations).await;
-        }
-        if let Some(open) = self.spaces.open_spaces.get(&topic_id) {
             return import(&open.importer(), operations).await;
         }
         // Closed while the relay was being asked: it comes the next time
@@ -90,7 +84,6 @@ struct SyncTriggers {
     store: broadcast::Receiver<StoreEvent>,
     node: broadcast::Receiver<NodeEvent>,
     topics: watch::Receiver<BTreeSet<TopicId>>,
-    spaces: watch::Receiver<BTreeSet<TopicId>>,
 }
 
 impl SyncTriggers {
@@ -99,7 +92,6 @@ impl SyncTriggers {
         self.store = self.store.resubscribe();
         self.node = self.node.resubscribe();
         self.topics.mark_unchanged();
-        self.spaces.mark_unchanged();
     }
 
     /// Never once the node is gone.
@@ -118,10 +110,6 @@ impl SyncTriggers {
                     Err(RecvError::Closed) => std::future::pending::<()>().await,
                 },
                 opened = self.topics.changed() => match opened {
-                    Ok(()) => return,
-                    Err(_) => std::future::pending::<()>().await,
-                },
-                opened = self.spaces.changed() => match opened {
                     Ok(()) => return,
                     Err(_) => std::future::pending::<()>().await,
                 },
@@ -239,7 +227,6 @@ impl NodeRelay {
             store: store_events,
             node: node_events,
             topics: synced.topics.open_topics.open_ids(),
-            spaces: synced.spaces.open_spaces.open_ids(),
         };
         let syncing = Syncing {
             relay,
