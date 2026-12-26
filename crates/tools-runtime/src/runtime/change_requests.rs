@@ -37,13 +37,14 @@ impl ToolsRuntime {
         })
     }
 
-    pub async fn my_newest_change_request(
+    /// Newest first.
+    pub async fn my_change_requests(
         &self,
         tool_id: ToolId,
-    ) -> Result<Option<ChangeRequestInfo>, ToolsRuntimeError> {
+    ) -> Result<Vec<ChangeRequestInfo>, ToolsRuntimeError> {
         Ok(match self.known_versions_of(tool_id)? {
-            Some(known) => known.my_newest_change_request(&self.blobs).await,
-            None => None,
+            Some(known) => known.my_change_requests(&self.blobs).await,
+            None => Vec::new(),
         })
     }
 
@@ -94,6 +95,7 @@ impl ToolsRuntime {
         &self,
         tool_id: ToolId,
         files: ToolBundle,
+        summary: String,
     ) -> Result<OpHash, ToolsRuntimeError> {
         // Not while the tool is removed or moves to another version.
         let _changing = self.changing.lock().await;
@@ -104,7 +106,7 @@ impl ToolsRuntime {
             let running = node.tool().bundle().hash();
             node.wait_until_author_published_bundle(running, VERSIONS_TIMEOUT)
                 .await;
-            node.versions().create_change_request(files).await
+            node.versions().create_change_request(files, summary).await
         })
         .await
     }
@@ -127,6 +129,19 @@ impl ToolsRuntime {
         let bundle_hash = accepted.bundle().hash();
         self.set_installed_version(accepted).await?;
         Ok(bundle_hash)
+    }
+
+    pub async fn withdraw_change_request(
+        &self,
+        tool_id: ToolId,
+        change_request: OpHash,
+    ) -> Result<(), ToolsRuntimeError> {
+        let tool = self.compiled_tool(tool_id).await?;
+        self.change_versions(tool, async |node| {
+            node.versions().withdraw_change_request(change_request).await
+        })
+        .await?;
+        Ok(())
     }
 
     pub async fn decline_change_request(

@@ -325,42 +325,61 @@ impl Editor {
     }
 
     // Whichever way a draft is handed in, the other tools that change with it
-    // go first: once the tool calls their functions, they have them.
+    // go first: once the tool calls their functions, they have them. `summary` goes
+    // with each change request this makes, of this tool or of another.
 
-    pub async fn create_tool(&self, tools: &ToolsRuntime) -> Result<ToolId, EditorsError> {
+    pub async fn create_tool(
+        &self,
+        tools: &ToolsRuntime,
+        summary: &str,
+    ) -> Result<ToolId, EditorsError> {
         let EditTarget::New = &self.target else {
             return Err(not_of_a_new_tool());
         };
-        let draft = self.changed_draft_to_hand_in(tools).await?;
+        let draft = self.changed_draft_to_hand_in(tools, summary).await?;
         Ok(tools.create_tool(draft.next_version()).await?)
     }
 
-    pub async fn publish_new_version(&self, tools: &ToolsRuntime) -> Result<(), EditorsError> {
+    pub async fn publish_new_version(
+        &self,
+        tools: &ToolsRuntime,
+        summary: &str,
+    ) -> Result<(), EditorsError> {
         let EditTarget::Own = &self.target else {
             return Err(not_of_ones_own_tool());
         };
-        let draft = self.changed_draft_to_hand_in(tools).await?;
+        let draft = self.changed_draft_to_hand_in(tools, summary).await?;
         let files = draft.merge_onto_current_version(&*tools.compiled_tool(self.tool_id()).await?);
         tools.publish_new_version(self.tool_id(), files).await?;
         Ok(())
     }
 
-    pub async fn create_change_request(&self, tools: &ToolsRuntime) -> Result<(), EditorsError> {
+    pub async fn create_change_request(
+        &self,
+        tools: &ToolsRuntime,
+        summary: &str,
+    ) -> Result<(), EditorsError> {
         let EditTarget::SomeoneElses = &self.target else {
             return Err(not_of_someone_elses_tool());
         };
-        let draft = self.changed_draft_to_hand_in(tools).await?;
+        let draft = self.changed_draft_to_hand_in(tools, summary).await?;
         let files = draft.merge_onto_current_version(&*tools.compiled_tool(self.tool_id()).await?);
-        tools.create_change_request(self.tool_id(), files).await?;
+        tools
+            .create_change_request(self.tool_id(), files, summary.to_string())
+            .await?;
         Ok(())
     }
 
     /// As the draft has it, changed by the author or not.
-    pub async fn accept_change_request(&self, tools: &ToolsRuntime) -> Result<(), EditorsError> {
+    pub async fn accept_change_request(
+        &self,
+        tools: &ToolsRuntime,
+        summary: &str,
+    ) -> Result<(), EditorsError> {
         let EditTarget::ChangeRequest { tried, .. } = &self.target else {
             return Err(not_trying_a_request());
         };
-        self.save_changed_tools(tools).await?;
+        self.save_changed_tools(tools, summary).await?;
         let files = locked(&self.draft).files().clone();
         tools
             .accept_change_request(self.tool_id(), tried.hash, files)
@@ -381,23 +400,25 @@ impl Editor {
     pub async fn save_other_tools(
         &self,
         tools: &ToolsRuntime,
+        summary: &str,
     ) -> Result<Vec<ChangedToolInfo>, EditorsError> {
         if locked(&self.draft).is_changed() {
             return Err(EditorsError::Refused(
                 "the draft changed too, and would be lost".to_string(),
             ));
         }
-        self.save_changed_tools(tools).await
+        self.save_changed_tools(tools, summary).await
     }
 
     async fn changed_draft_to_hand_in(
         &self,
         tools: &ToolsRuntime,
+        summary: &str,
     ) -> Result<Arc<Draft>, EditorsError> {
         if !locked(&self.draft).is_changed() {
             return Err(EditorsError::Refused("nothing changed".to_string()));
         }
-        self.save_changed_tools(tools).await?;
+        self.save_changed_tools(tools, summary).await?;
         Ok(locked(&self.draft).clone())
     }
 
@@ -406,6 +427,7 @@ impl Editor {
     async fn save_changed_tools(
         &self,
         tools: &ToolsRuntime,
+        summary: &str,
     ) -> Result<Vec<ChangedToolInfo>, EditorsError> {
         let changed_tools: Vec<ChangedTool> =
             locked(&self.draft).changed_tools().cloned().collect();
@@ -425,7 +447,9 @@ impl Editor {
             if changed.before().is_author {
                 tools.publish_new_version(tool_id, merged.files).await?;
             } else {
-                tools.create_change_request(tool_id, merged.files).await?;
+                tools
+                    .create_change_request(tool_id, merged.files, summary.to_string())
+                    .await?;
             }
             saved.push(ChangedToolInfo::of(&changed));
             Arc::make_mut(&mut locked(&self.draft)).remove_changed_tool(&tool_id);

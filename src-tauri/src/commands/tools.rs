@@ -1,6 +1,6 @@
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tool::{ToolBundle, ToolId};
+use tool::{OpHash, ToolBundle, ToolId};
 
 use super::{CommandError, run_and_report_changed_tools};
 
@@ -31,11 +31,26 @@ pub async fn change_requests_to_answer(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn my_newest_change_request(
+/// Newest first.
+pub async fn my_change_requests(
     tools: State<'_, ToolsRuntime>,
     tool_id: ToolId,
-) -> Result<Option<ChangeRequestInfo>, CommandError> {
-    Ok(tools.my_newest_change_request(tool_id).await?)
+) -> Result<Vec<ChangeRequestInfo>, CommandError> {
+    Ok(tools.my_change_requests(tool_id).await?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn withdraw_change_request(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+    change_request: OpHash,
+) -> Result<WithWhatChanged<()>, CommandError> {
+    run_and_report_changed_tools(
+        &tools,
+        tools.withdraw_change_request(tool_id, change_request),
+    )
+    .await
 }
 
 #[tauri::command]

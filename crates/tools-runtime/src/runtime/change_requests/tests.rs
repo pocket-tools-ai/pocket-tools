@@ -11,7 +11,9 @@ use crate::{
 };
 
 async fn ask_for(device: &Device, tool_id: ToolId, files: TestTool) -> OpHash {
-    let asking = device.tools.create_change_request(tool_id, files.bundle());
+    let asking = device
+        .tools
+        .create_change_request(tool_id, files.bundle(), "Verd.".to_string());
     asking.await.unwrap();
     my_newest_request(device, tool_id).await.hash
 }
@@ -24,8 +26,8 @@ async fn newest_version_parent_count(device: &Device, tool_id: ToolId) -> usize 
 }
 
 async fn my_newest_request(device: &Device, tool_id: ToolId) -> ChangeRequestInfo {
-    let asked = device.tools.my_newest_change_request(tool_id).await;
-    asked.unwrap().expect("it asked for a change")
+    let mine = device.tools.my_change_requests(tool_id).await.unwrap();
+    mine.into_iter().next().expect("it asked for a change")
 }
 
 async fn open_until_versions_arrive(device: &Device, tool_id: ToolId) {
@@ -142,8 +144,8 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     )
     .await;
     assert!(marta.tools.tool_info(compra).await.unwrap().is_author);
-    let asked = marta.tools.my_newest_change_request(compra).await;
-    assert!(asked.unwrap().is_none());
+    let asked = marta.tools.my_change_requests(compra).await;
+    assert!(asked.unwrap().is_empty());
     let request = &to_answer[0];
     assert!(!request.changes_rules && !request.is_behind_main);
     assert_eq!(
@@ -254,7 +256,7 @@ async fn a_request_on_top_of_another_is_accepted_after_it() {
     let (bundle, _kept) = joan.tools.blobs.put_bundle(&later).await.unwrap();
     let other = node
         .versions()
-        .create_change_request_with_bundle(bundle, rules, asked.version.hash())
+        .create_change_request_with_bundle(bundle, rules, asked.version.hash(), String::new())
         .await
         .unwrap();
     joan.tools.close(joans).await;

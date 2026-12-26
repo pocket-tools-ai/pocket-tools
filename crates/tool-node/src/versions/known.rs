@@ -29,6 +29,8 @@ pub struct KnownVersions {
 pub struct ChangeRequestInfo {
     pub hash: OpHash,
     pub timestamp: u64,
+    /// What whoever asks says it does.
+    pub summary: String,
     pub state: RequestState,
     pub changes_rules: bool,
     /// The author has published other versions since it was made.
@@ -71,10 +73,16 @@ impl KnownVersions {
         to_answer
     }
 
-    pub async fn my_newest_change_request(&self, blobs: &Blobs) -> Option<ChangeRequestInfo> {
-        let mut newest_first = self.change_requests.iter().rev();
-        let mine = newest_first.find(|request| request.author == self.me)?;
-        Some(self.info(mine, blobs).await)
+    /// Newest first. One withdrawn was replaced, or taken back: it is not shown.
+    pub async fn my_change_requests(&self, blobs: &Blobs) -> Vec<ChangeRequestInfo> {
+        let mut mine = Vec::new();
+        let newest_first = self.change_requests.iter().rev();
+        for request in newest_first.filter(|request| {
+            request.author == self.me && request.state != RequestState::Withdrawn
+        }) {
+            mine.push(self.info(request, blobs).await);
+        }
+        mine
     }
 
     async fn info(&self, request: &ChangeRequest, blobs: &Blobs) -> ChangeRequestInfo {
@@ -87,6 +95,7 @@ impl KnownVersions {
         ChangeRequestInfo {
             hash: request.hash,
             timestamp: request.timestamp,
+            summary: request.summary.clone(),
             state: request.state,
             changes_rules: merge_base.rules != requested.rules,
             is_behind_main: newest.is_some_and(|newest| newest != merge_base),

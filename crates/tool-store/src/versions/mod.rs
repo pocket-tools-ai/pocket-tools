@@ -20,13 +20,17 @@ pub use store::{NeededBundle, VersionsStore};
 pub const VERSION_OP_TYPE: &str = "version";
 pub const SET_BRANCH_HEAD_OP_TYPE: &str = "set-branch-head";
 pub const CHANGE_REQUEST_OP_TYPE: &str = "change-request";
+/// A few sentences: what the person asked for, not a document.
+pub const MAX_SUMMARY_CHARS: usize = 2000;
 pub const DECLINE_OP_TYPE: &str = "decline";
+pub const WITHDRAW_OP_TYPE: &str = "withdraw";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChangeRequest {
     pub hash: OpHash,
     pub author: Author,
     pub timestamp: u64,
+    pub summary: String,
     pub version: Version,
     pub merge_base: Version,
     pub state: RequestState,
@@ -40,6 +44,7 @@ pub enum RequestState {
     Waiting,
     Accepted,
     Declined,
+    Withdrawn,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,10 +60,16 @@ pub enum VersionOp {
         branch: Branch,
         version: VersionHash,
     },
+    /// `summary` is the words of whoever asks, so it is shown as theirs.
     ChangeRequest {
         version: VersionHash,
+        summary: String,
     },
     Decline {
+        change_request: OpHash,
+    },
+    /// Only by whoever asked, while it waits.
+    Withdraw {
         change_request: OpHash,
     },
 }
@@ -79,6 +90,7 @@ impl VersionOp {
             VersionOp::SetBranchHead { .. } => SET_BRANCH_HEAD_OP_TYPE,
             VersionOp::ChangeRequest { .. } => CHANGE_REQUEST_OP_TYPE,
             VersionOp::Decline { .. } => DECLINE_OP_TYPE,
+            VersionOp::Withdraw { .. } => WITHDRAW_OP_TYPE,
         }
     }
 
@@ -88,10 +100,10 @@ impl VersionOp {
             VersionOp::Version(version) => {
                 &version.parents[..version.parents.len().min(MAX_PARENTS)]
             }
-            VersionOp::SetBranchHead { version, .. } | VersionOp::ChangeRequest { version } => {
+            VersionOp::SetBranchHead { version, .. } | VersionOp::ChangeRequest { version, .. } => {
                 std::slice::from_ref(version)
             }
-            VersionOp::Decline { .. } => &[],
+            VersionOp::Decline { .. } | VersionOp::Withdraw { .. } => &[],
         }
     }
 }
@@ -116,6 +128,10 @@ pub enum VersionRejection {
     NotADescendantOfTheFirstVersion,
     #[error("it answers something that is not a waiting change request")]
     AnswersNothing,
+    #[error("only whoever asked for a change withdraws it")]
+    NotWhoAsked,
+    #[error("a change request's summary is longer than MAX_SUMMARY_CHARS")]
+    SummaryTooLong,
     #[error("a tool's first version has the rules its genesis names, and these are others")]
     NotTheGenesisRules,
     #[error(

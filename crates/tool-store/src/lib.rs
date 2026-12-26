@@ -27,9 +27,10 @@ pub use status::Status;
 pub use stored_blobs::{MAX_BLOB_BYTES, StoredBlob, StoredBlobs};
 pub use topics::{Topic, Topics, subscribed_ids_in};
 pub use versions::{
-    Branch, BranchHistory, CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, NeededBundle,
-    ReceivedVersionOp, RequestState, SET_BRANCH_HEAD_OP_TYPE, VERSION_OP_TYPE, Version,
-    VersionGraph, VersionOp, VersionRejection, VersionsStore,
+    Branch, BranchHistory, CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE,
+    MAX_SUMMARY_CHARS, NeededBundle, ReceivedVersionOp, RequestState, SET_BRANCH_HEAD_OP_TYPE,
+    VERSION_OP_TYPE, Version, VersionGraph, VersionOp, VersionRejection, VersionsStore,
+    WITHDRAW_OP_TYPE,
 };
 
 use std::sync::Arc;

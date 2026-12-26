@@ -402,6 +402,7 @@ impl ToolsRuntime {
                                 StoreEvent::VersionPublished(_)
                                     | StoreEvent::ChangeRequested(_)
                                     | StoreEvent::ChangeRequestDeclined { .. }
+                                    | StoreEvent::ChangeRequestWithdrawn { .. }
                             )
                         );
                         (vec![event], of_the_versions_topic)

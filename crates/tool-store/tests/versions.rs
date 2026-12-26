@@ -9,8 +9,9 @@ use tool::{
     testing::TestTool,
 };
 use tool_store::{
-    Branch, Database, OwnPreviousOp, ReceivedOp, ReceivedVersionOp, RequestState, StoreError,
-    StoreEvent, ToolStore, Version, VersionOp, VersionRejection, WriteRejection,
+    Branch, Database, MAX_SUMMARY_CHARS, OwnPreviousOp, ReceivedOp, ReceivedVersionOp,
+    RequestState, StoreError, StoreEvent, ToolStore, Version, VersionOp, VersionRejection,
+    WriteRejection,
 };
 
 const AUTHOR: &str = "the author";
@@ -120,7 +121,15 @@ fn change_request_op(hash: &str, by: &str, seq: u64, version: &Version) -> Recei
     let version = version.hash();
     ReceivedVersionOp {
         timestamp: 100 + seq,
-        ..in_versions(hash, by, seq, VersionOp::ChangeRequest { version })
+        ..in_versions(
+            hash,
+            by,
+            seq,
+            VersionOp::ChangeRequest {
+                version,
+                summary: format!("Summary of {hash}"),
+            },
+        )
     }
 }
 
@@ -1139,4 +1148,110 @@ fn how_long_many_saves_take() {
         receive(&store, ops);
     }
     println!("400 more arriving takes {:?}", began.elapsed());
+}
+
+#[test]
+fn a_request_carries_what_whoever_asks_says_it_does() {
+    let store = store(first());
+    let one = release(&store, 0, &first());
+    let annas = edited_version("anna's", &[&one]);
+    receive(
+        &store,
+        [
+            version_op(ANNA, 0, &annas),
+            change_request_op("r1", ANNA, 1, &annas),
+        ],
+    );
+    let too_long = ReceivedVersionOp {
+        timestamp: 102,
+        ..in_versions(
+            "r2",
+            ANNA,
+            2,
+            VersionOp::ChangeRequest {
+                version: annas.hash(),
+                summary: "a".repeat(MAX_SUMMARY_CHARS + 1),
+            },
+        )
+    };
+
+    let requests = store.versions.change_requests().unwrap();
+    assert_eq!(requests[0].summary, "Summary of r1");
+    assert_eq!(
+        rejection_of(&store, ANNA, &too_long),
+        Some(VersionRejection::SummaryTooLong)
+    );
+}
+
+fn withdraw_op(hash: &str, by: &str, seq: u64, change_request: &str) -> ReceivedVersionOp {
+    let withdraw = VersionOp::Withdraw {
+        change_request: op_hash(change_request),
+    };
+    in_versions(hash, by, seq, withdraw)
+}
+
+#[test]
+fn only_whoever_asked_withdraws_a_request_and_accepted_wins() {
+    let store = store(first());
+    let one = release(&store, 0, &first());
+    let annas = edited_version("anna's", &[&one]);
+    let bernats = edited_version("bernat's", &[&one]);
+    receive(
+        &store,
+        [
+            version_op(ANNA, 0, &annas),
+            change_request_op("r1", ANNA, 1, &annas),
+            version_op("bernat", 0, &bernats),
+            change_request_op("r2", "bernat", 1, &bernats),
+        ],
+    );
+    let withdrawing =
+        |by: &str, request: &str| rejection_of(&store, by, &withdraw_op("w", by, 9, request));
+
+    assert_eq!(
+        withdrawing("bernat", "r1"),
+        Some(VersionRejection::NotWhoAsked)
+    );
+    assert_eq!(
+        withdrawing(AUTHOR, "r1"),
+        Some(VersionRejection::NotWhoAsked)
+    );
+    receive(&store, [withdraw_op("w1", ANNA, 2, "r1")]);
+    assert_eq!(
+        requests_in_state(&store, RequestState::Withdrawn),
+        op_hashes(&["r1"])
+    );
+    assert_eq!(
+        withdrawing(ANNA, "nothing"),
+        Some(VersionRejection::AnswersNothing)
+    );
+
+    // Withdrawn as the author takes it in: accepted, whichever arrives first.
+    for withdrawal_first in [true, false] {
+        let store = self::store(first());
+        release(&store, 0, &first());
+        receive(
+            &store,
+            [
+                version_op("bernat", 0, &bernats),
+                change_request_op("r2", "bernat", 1, &bernats),
+            ],
+        );
+        let withdrawal = withdraw_op("w2", "bernat", 2, "r2");
+        let taking_in = [
+            version_op(AUTHOR, 2, &bernats),
+            set_main_head_op(3, &bernats),
+        ];
+        if withdrawal_first {
+            receive(&store, [withdrawal]);
+            receive(&store, taking_in);
+        } else {
+            receive(&store, taking_in);
+            receive(&store, [withdrawal]);
+        }
+        assert_eq!(
+            requests_in_state(&store, RequestState::Accepted),
+            op_hashes(&["r2"])
+        );
+    }
 }

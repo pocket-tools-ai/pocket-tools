@@ -1,11 +1,8 @@
-//! A change request runs nowhere, not even on the device that asks, until the
-//! author accepts it.
-
 use std::sync::Arc;
 
 use iroh_blobs::api::TempTag;
 use tool::{BundleHash, OpHash, Tool, ToolBundle};
-use tool_store::{ChangeRequest, MAX_BLOB_BYTES, RequestState};
+use tool_store::{ChangeRequest, MAX_BLOB_BYTES, MAX_SUMMARY_CHARS, RequestState};
 
 use super::{VersionRefusal, VersionsTopic, compile};
 use crate::ToolNodeError;
@@ -34,11 +31,18 @@ impl VersionsTopic {
         Ok(next)
     }
 
-    /// It says nothing of what it changes: those words would be a stranger's, so
-    /// the author's own side tells them.
-    pub async fn create_change_request(&self, files: ToolBundle) -> Result<OpHash, ToolNodeError> {
+    /// `summary` is what whoever asks says it does. The author's own coding agent
+    /// still tells them from its files, since those words are a stranger's.
+    pub async fn create_change_request(
+        &self,
+        files: ToolBundle,
+        summary: String,
+    ) -> Result<OpHash, ToolNodeError> {
         if self.is_author() {
             return Err(VersionRefusal::TheAuthorAsksNobody.into());
+        }
+        if summary.chars().count() > MAX_SUMMARY_CHARS {
+            return Err(VersionRefusal::SummaryTooLong.into());
         }
         let next = self.next_version(files).await?;
         let running = self.store.tool().bundle().hash();
@@ -48,7 +52,7 @@ impl VersionsTopic {
             .rfind(|version| version.bundle == running)
             .ok_or(VersionRefusal::RunningVersionNotArrived)?;
         let (bundle, _kept) = self.store_bundle(&next).await?;
-        self.create_change_request_with_bundle(bundle, next.rules_hash(), parent.hash())
+        self.create_change_request_with_bundle(bundle, next.rules_hash(), parent.hash(), summary)
             .await
     }
 
@@ -72,6 +76,25 @@ impl VersionsTopic {
     ) -> Result<OpHash, ToolNodeError> {
         self.waiting_change_request(change_request)?;
         self.publish_decline(change_request).await
+    }
+
+    /// Only one this device asked for, while it waits for an answer.
+    pub async fn withdraw_change_request(
+        &self,
+        change_request: OpHash,
+    ) -> Result<OpHash, ToolNodeError> {
+        let request = self
+            .list_change_requests()?
+            .into_iter()
+            .find(|request| request.hash == change_request)
+            .ok_or(VersionRefusal::NotWaitingForAnAnswer)?;
+        if request.author != self.me {
+            return Err(VersionRefusal::NotWhoAsked.into());
+        }
+        if request.state != RequestState::Waiting {
+            return Err(VersionRefusal::NotWaitingForAnAnswer.into());
+        }
+        self.publish_withdrawal(change_request).await
     }
 
     pub(super) fn waiting_change_request(

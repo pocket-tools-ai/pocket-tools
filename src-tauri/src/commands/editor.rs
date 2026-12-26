@@ -340,9 +340,11 @@ pub async fn create_tool(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
+    summary: String,
 ) -> Result<WithWhatChanged<ToolId>, CommandError> {
-    let done =
-        editors.close_once_handed_in(&editor_id, async |editor| editor.create_tool(&tools).await);
+    let done = editors.close_once_handed_in(&editor_id, async |editor| {
+        editor.create_tool(&tools, &summary).await
+    });
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
@@ -352,9 +354,10 @@ pub async fn publish_new_version(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
+    summary: String,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     let done = editors.close_once_handed_in(&editor_id, async |editor| {
-        editor.publish_new_version(&tools).await
+        editor.publish_new_version(&tools, &summary).await
     });
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
@@ -365,9 +368,10 @@ pub async fn create_change_request(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
+    summary: String,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     let done = editors.close_once_handed_in(&editor_id, async |editor| {
-        editor.create_change_request(&tools).await
+        editor.create_change_request(&tools, &summary).await
     });
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
@@ -378,9 +382,10 @@ pub async fn accept_change_request(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
+    summary: String,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     let done = editors.close_once_handed_in(&editor_id, async |editor| {
-        editor.accept_change_request(&tools).await
+        editor.accept_change_request(&tools, &summary).await
     });
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
@@ -391,9 +396,10 @@ pub async fn save_other_tools(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
+    summary: String,
 ) -> Result<WithWhatChanged<Vec<ChangedToolInfo>>, CommandError> {
     let done = editors.close_once_handed_in(&editor_id, async |editor| {
-        editor.save_other_tools(&tools).await
+        editor.save_other_tools(&tools, &summary).await
     });
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }

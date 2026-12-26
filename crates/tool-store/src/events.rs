@@ -15,4 +15,7 @@ pub enum StoreEvent {
     ChangeRequestDeclined {
         request: OpHash,
     },
+    ChangeRequestWithdrawn {
+        request: OpHash,
+    },
 }

@@ -1,5 +1,5 @@
 use tool::ToolError;
-use tool_store::MAX_BLOB_BYTES;
+use tool_store::{MAX_BLOB_BYTES, MAX_SUMMARY_CHARS};
 
 #[derive(thiserror::Error, Debug)]
 pub enum VersionRefusal {
@@ -19,10 +19,14 @@ pub enum VersionRefusal {
     TheAuthorAsksNobody,
     #[error("only the tool's author answers changes asked for it")]
     NotTheAuthor,
+    #[error("only whoever asked for a change withdraws it")]
+    NotWhoAsked,
     #[error("that change is not waiting for an answer")]
     NotWaitingForAnAnswer,
     #[error("the change has not arrived yet: try again in a moment")]
     ChangeNotArrived,
     #[error("this change is not what it says: its rules are not the ones it names")]
     NotTheRulesItNames,
+    #[error("what the change does is told in more than {MAX_SUMMARY_CHARS} characters")]
+    SummaryTooLong,
 }

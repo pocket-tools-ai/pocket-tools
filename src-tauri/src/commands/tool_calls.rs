@@ -152,7 +152,8 @@ pub fn emit_node_event(app: &AppHandle, origin: &CallOrigin, event: NodeEvent) {
             StoreEvent::OperationIngested
             | StoreEvent::VersionPublished(_)
             | StoreEvent::ChangeRequested(_)
-            | StoreEvent::ChangeRequestDeclined { .. },
+            | StoreEvent::ChangeRequestDeclined { .. }
+            | StoreEvent::ChangeRequestWithdrawn { .. },
         ) => Ok(()),
     };
 }

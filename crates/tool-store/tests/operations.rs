@@ -469,6 +469,7 @@ async fn everyone_who_wrote_in_the_tool_is_one_of_its_authors() {
     };
     let request = VersionOp::ChangeRequest {
         version: version.hash(),
+        summary: "Verd".into(),
     };
     for (seq, op) in [(0, VersionOp::Version(version)), (1, request)] {
         let received = ReceivedVersionOp {

@@ -19,7 +19,9 @@ export const commands = {
 	expectMicrophoneRequest: (options?: InvokeOptions) => __TAURI_INVOKE<void>("expect_microphone_request", undefined, options),
 	/**  Empty for someone else's tool. */
 	changeRequestsToAnswer: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ChangeRequestInfo[]>("change_requests_to_answer", { toolId }, options),
-	myNewestChangeRequest: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ChangeRequestInfo | null>("my_newest_change_request", { toolId }, options),
+	/**  Newest first. */
+	myChangeRequests: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ChangeRequestInfo[]>("my_change_requests", { toolId }, options),
+	withdrawChangeRequest: (toolId: string, changeRequest: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("withdraw_change_request", { toolId, changeRequest }, options),
 	deleteTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("delete_tool", { toolId }, options),
 	/**  False on a phone, which shows the tool in the one window it has. */
 	showToolWindow: (toolId: string, route: string | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("show_tool_window", { toolId, route }, options),
@@ -66,11 +68,11 @@ export const commands = {
 	attemptAbort: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("attempt_abort", { editorId }, options),
 	conversation: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Value | null>("conversation", { editorId }, options),
 	keepConversation: (editorId: string, conversation: Value | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("keep_conversation", { editorId, conversation }, options),
-	createTool: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("create_tool", { editorId }, options),
-	publishNewVersion: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("publish_new_version", { editorId }, options),
-	createChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("create_change_request", { editorId }, options),
-	acceptChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("accept_change_request", { editorId }, options),
-	saveOtherTools: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<ChangedToolInfo[]>>("save_other_tools", { editorId }, options),
+	createTool: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("create_tool", { editorId, summary }, options),
+	publishNewVersion: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("publish_new_version", { editorId, summary }, options),
+	createChangeRequest: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("create_change_request", { editorId, summary }, options),
+	acceptChangeRequest: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("accept_change_request", { editorId, summary }, options),
+	saveOtherTools: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<ChangedToolInfo[]>>("save_other_tools", { editorId, summary }, options),
 	discardEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("discard_editing", { editorId }, options),
 	/**  `None` in a build without an agent gateway. */
 	gatewayUrl: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("gateway_url", undefined, options),
@@ -156,6 +158,8 @@ export type CallTargets = "one" | "all";
 export type ChangeRequestInfo = {
 	hash: string,
 	timestamp: number,
+	/**  What whoever asks says it does. */
+	summary: string,
 	state: RequestState,
 	changesRules: boolean,
 	/**  The author has published other versions since it was made. */
@@ -304,7 +308,7 @@ export type RenderReport = {
 };
 
 /**  Where a change request stands. */
-export type RequestState = "waiting" | "accepted" | "declined";
+export type RequestState = "waiting" | "accepted" | "declined" | "withdrawn";
 
 /**  Answered with `answer_route_on_screen` and the same `request_id`. */
 export type RouteOnScreenRequested = {
