@@ -16,7 +16,10 @@ export class GatewayAccess {
 	private offerAnswered?: Promise<boolean>;
 
 	async handOverPlanFromStore() {
-		this.planHandedOver = await handOverPlanFromStore();
+		this.planHandedOver = await handOverPlanFromStore().catch(error => {
+			console.info('No plan was handed over', error);
+			return false;
+		});
 	}
 
 	async offerMissingAccess(refused: GatewayRefusalReason): Promise<Refusal> {
@@ -28,7 +31,7 @@ export class GatewayAccess {
 	// The store's plan may never have reached the gateway.
 	private async offerPlanUnlessPaid(): Promise<Refusal> {
 		const handedOverBefore = this.planHandedOver;
-		this.planHandedOver = await handOverPlanFromStore();
+		await this.handOverPlanFromStore();
 		if (!this.planHandedOver) return this.offer('plan');
 		// It reached the gateway only now: nothing is missing any more.
 		if (!handedOverBefore) return { granted: Promise.resolve(true) };
@@ -50,7 +53,7 @@ export class GatewayAccess {
 		this.offering = undefined;
 		this.answerOffer = this.offerAnswered = undefined;
 		// A plan bought before signing in is handed over for whoever signed in.
-		if (granted) this.planHandedOver = await handOverPlanFromStore();
+		if (granted) await this.handOverPlanFromStore();
 		answer?.(granted);
 	}
 }

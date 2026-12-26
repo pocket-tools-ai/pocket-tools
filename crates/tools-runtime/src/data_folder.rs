@@ -21,15 +21,7 @@ impl DataFolder {
 
     // TODO: keep these in the device keystore too.
     pub fn credentials(&self) -> io::Result<tool_node::Credentials> {
-        let path = self.path.join("credentials.json");
-        if let Ok(stored) = fs::read(&path)
-            && let Ok(credentials) = serde_json::from_slice(&stored)
-        {
-            return Ok(credentials);
-        }
-        let credentials = tool_node::Credentials::generate();
-        fs::write(&path, serde_json::to_vec(&credentials)?)?;
-        Ok(credentials)
+        tool_node::load_or_create_credentials(&self.path)
     }
 
     pub(crate) fn network_dir(&self, tool_id: ToolId) -> io::Result<PathBuf> {
@@ -53,18 +45,5 @@ impl DataFolder {
 
     pub(crate) fn blob_store_dir(&self) -> PathBuf {
         self.path.join("blob-store")
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_device_keeps_its_credentials_between_launches() {
-        let folder = tempfile::tempdir().unwrap();
-        let data = DataFolder::new(folder.path().into()).unwrap();
-        let first = data.credentials().unwrap().verifying_key();
-        assert_eq!(data.credentials().unwrap().verifying_key(), first);
     }
 }

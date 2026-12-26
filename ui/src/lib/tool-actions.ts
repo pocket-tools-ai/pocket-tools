@@ -2,7 +2,13 @@ import { save } from '@tauri-apps/plugin-dialog';
 import { f7 } from 'framework7-svelte';
 
 import { commands } from './bindings';
-import { alertFailure, alertOnFailure, toast, withPreloader } from './dialogs';
+import {
+	alertFailure,
+	alertOnFailure,
+	doneOrAlert,
+	toast,
+	withPreloader,
+} from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { mutate, queryClient } from './queries/client';
@@ -63,7 +69,7 @@ export function cloneTool(tool: Tool) {
 			});
 		},
 		undefined,
-		m.tool_clone_default({ name: tool.name }),
+		escapeHtml(m.tool_clone_default({ name: tool.name })),
 	);
 }
 
@@ -72,8 +78,10 @@ export function deleteTool(tool: Tool, deleted?: () => void) {
 		m.tool_delete_confirm({ name: escapeHtml(tool.name) }),
 		m.tool_delete(),
 		async () => {
-			await mutate(commands.deleteTool(tool.id));
-			deleted?.();
+			const isDeleted = await doneOrAlert(m.tool_delete_failed(), () =>
+				mutate(commands.deleteTool(tool.id)),
+			);
+			if (isDeleted) deleted?.();
 		},
 	);
 }

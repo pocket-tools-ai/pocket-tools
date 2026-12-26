@@ -1,5 +1,6 @@
 mod api;
 mod blobs;
+mod credentials;
 mod envelope;
 mod ephemeral;
 mod error;
@@ -17,6 +18,7 @@ mod topics;
 mod versions;
 
 pub use blobs::{Blobs, ShownBlob, ToolBlobs, fetch_bundle_from_relay};
+pub use credentials::load_or_create_credentials;
 pub(crate) use envelope::Envelope;
 pub use ephemeral::EphemeralMessage;
 pub use error::ToolNodeError;

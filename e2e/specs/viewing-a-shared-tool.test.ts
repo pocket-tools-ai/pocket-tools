@@ -6,6 +6,7 @@ import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
 	inToolFrame,
+	inToolWindow,
 	installToolFile,
 	leaveTool,
 	openTool,
@@ -41,6 +42,7 @@ describe('a shared tool, opened from its link without the app', () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
 	let marta: App;
+	let joan: App;
 	let viewer: Viewer;
 	let browser: WebdriverIO.Browser;
 	let link: string;
@@ -142,13 +144,34 @@ describe('a shared tool, opened from its link without the app', () => {
 	step(
 		'the link opens the app where it is installed, at the same place',
 		async () => {
-			const joan = await devices.launchToInstall(
+			joan = await devices.launchToInstall(
 				'joan',
 				`einesdebutxaca://install?tool=${new URL(link).pathname.split('/')[1]}&route=${encodeURIComponent('/item/pomes/')}`,
 			);
 			await inToolFrame(joan, () =>
 				joan.browser
 					.$('#item-title=pomes')
+					.waitForDisplayed({ timeout: SYNC_TIMEOUT }),
+			);
+		},
+	);
+
+	step(
+		'a link to another place of a tool already open goes there',
+		async () => {
+			await joan.browser.execute(() =>
+				window.appForTests.showToolAt('/item/peres/'),
+			);
+			await inToolWindow(joan, async () => {
+				await joan.browser.waitUntil(
+					() => joan.browser.execute(() => location.search.includes('peres')),
+					{ timeoutMsg: 'the open window stayed where it was' },
+				);
+				await joan.$('tool-frame').waitForDisplayed();
+			});
+			await inToolFrame(joan, () =>
+				joan.browser
+					.$('#item-title=peres')
 					.waitForDisplayed({ timeout: SYNC_TIMEOUT }),
 			);
 		},
