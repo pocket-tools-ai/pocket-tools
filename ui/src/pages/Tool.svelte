@@ -76,7 +76,7 @@
 	let errorsSinceLoaded = $state<PageError[]>([]);
 	// Shown again, it opens where the person was.
 	let routeToOpenAt = $state(untrack(() => f7route.query.route));
-	// RequestInfo the tool may move it to its author's newest version, and so does
+	// Opening the tool may move it to its author's newest version, and so does
 	// saving a change to it, whose network then runs on the one before.
 	$effect(() => {
 		const running = runningBundle;

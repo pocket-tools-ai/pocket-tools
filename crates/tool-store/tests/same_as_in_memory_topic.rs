@@ -83,7 +83,7 @@ impl Written {
 }
 
 // Whoever is refused writes nothing after it: a device refuses the rest of
-// their log, and a in_memory_topic only keeps what was accepted.
+// their log, and an in-memory topic only keeps what was accepted.
 fn written_naming_what_was_accepted_and_refused() -> Vec<Written> {
     let adds = |text: &str| json!({ "text": text });
     let removes = |item: &str| json!({ "item": op_hash(item) });

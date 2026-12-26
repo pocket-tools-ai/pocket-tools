@@ -61,7 +61,7 @@ mod tests {
             serde_json::from_value(serde_json::json!({ "didNotFinishWithin": 10 })).unwrap();
         assert_eq!(unfinished, RenderOutcome::DidNotFinishWithin(10));
         let unshown: RenderOutcome =
-            serde_json::from_value(serde_json::json!({ "nothingShowedIt": "no" })).unwrap();
+            serde_json::from_value(serde_json::json!({ "couldNotRender": "no" })).unwrap();
         assert_eq!(unshown, RenderOutcome::CouldNotRender("no".to_string()));
     }
 }

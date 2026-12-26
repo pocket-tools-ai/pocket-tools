@@ -70,9 +70,9 @@ export async function untilToolShown(app: App, timeout = UI_TIMEOUT) {
 		async () => (await toolWindow(app)) !== undefined,
 		{ timeout, timeoutMsg: 'the tool never got its window' },
 	);
-	await app.browser.switchToWindow((await toolWindow(app))!);
-	await app.$('tool-frame').waitForDisplayed({ timeout });
-	await app.browser.switchToWindow(LAUNCHER_WINDOW);
+	await inToolWindow(app, () =>
+		app.$('tool-frame').waitForDisplayed({ timeout }),
+	);
 }
 
 /** As a person closes the tool's window. */

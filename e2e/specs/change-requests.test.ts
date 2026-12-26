@@ -71,7 +71,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 
 	/** The page of the app's only tool, as the version it runs has it. */
 	async function toolText(app: App): Promise<string> {
-		// RequestInfo it moves it to the newest version that arrived.
+		// Opening it moves it to the newest version that arrived.
 		await openTool(app);
 		await leaveTool(app);
 		return app.browser.execute(() => window.appForTests.toolFile('index.html'));
