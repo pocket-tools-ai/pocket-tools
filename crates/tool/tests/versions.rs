@@ -225,18 +225,18 @@ fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
     assert!(
         third
             .validate("items", &add_item(long, first_rules), &EmptyTopic)
-            .is_ok_and(|verdict| verdict.is_ok())
+            .is_accepted()
     );
     assert!(
         third
             .validate("items", &add_item(long, third.rules_hash()), &EmptyTopic)
-            .is_ok_and(|verdict| verdict.is_err())
+            .is_refused()
     );
     let never_the_tools = RulesHash::of(b"rules the tool never had");
     assert!(
         third
             .validate("items", &add_item(long, never_the_tools), &EmptyTopic)
-            .is_ok_and(|verdict| verdict.is_err())
+            .is_refused()
     );
 
     let came_back = list(ANY_TEXT).bundle().as_version_after(&third).compile();
@@ -388,6 +388,6 @@ fn every_tool_carries_the_rules_of_no_topics() {
                 &add_item("pa", topicless.rules_hash()),
                 &EmptyTopic
             )
-            .is_ok_and(|verdict| verdict.is_err())
+            .is_refused()
     );
 }

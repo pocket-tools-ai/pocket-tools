@@ -7,7 +7,8 @@ use rand_chacha::ChaCha8Rng;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tool::{
-    Author, InMemoryTopic, MissingOp, OpHash, RulesRejection, SandboxError, Schema, Tool, WrittenOp,
+    Author, InMemoryTopic, OpHash, RulesRejection, RulesVerdict, SandboxError, Schema, Tool,
+    WrittenOp,
 };
 
 const MAX_EXAMPLE_CHARS: usize = 200;
@@ -184,7 +185,7 @@ fn fuzz_topic(
 
         let first = topic.validate(&op);
         let second = topic.validate(&op);
-        if accepted(&first) != accepted(&second) {
+        if first.is_accepted() != second.is_accepted() {
             findings.problem(
                 format!("{op_type_description}/differs"),
                 Finding::new(
@@ -195,9 +196,9 @@ fn fuzz_topic(
             );
         }
         match &first {
-            Ok(Err(RulesRejection::Failed(
+            RulesVerdict::Refused(RulesRejection::Failed(
                 error @ (SandboxError::OutOfSteps | SandboxError::OutOfMemory),
-            ))) => {
+            )) => {
                 let (kind, what) = if *error == SandboxError::OutOfSteps {
                     (FindingKind::RanOutOfSteps, "steps")
                 } else {
@@ -213,7 +214,7 @@ fn fuzz_topic(
                 );
                 continue;
             }
-            Ok(Err(RulesRejection::Failed(error))) => {
+            RulesVerdict::Refused(RulesRejection::Failed(error)) => {
                 findings.note(
                     format!("{op_type_description}/threw"),
                     Finding::new(
@@ -224,19 +225,19 @@ fn fuzz_topic(
                 );
                 continue;
             }
-            Ok(Err(RulesRejection::NotTrue(verdict))) if !verdict.is_boolean() => {
+            RulesVerdict::Refused(RulesRejection::NotTrue(returned)) if !returned.is_boolean() => {
                 findings.note(
                     format!("{op_type_description}/not-boolean"),
                     Finding::new(
                         FindingKind::NotBoolean,
                         &op_rules.folder,
-                        format!("{op_type_description}: validate.js returned {verdict} for {example}, which refuses it: only exactly true accepts"),
+                        format!("{op_type_description}: validate.js returned {returned} for {example}, which refuses it: only exactly true accepts"),
                     ),
                 );
                 continue;
             }
-            Ok(Err(_)) | Err(_) => continue,
-            Ok(Ok(())) => {}
+            RulesVerdict::Refused(_) | RulesVerdict::NamesMissingOp(_) => continue,
+            RulesVerdict::Accepted => {}
         }
         tally.accepted += 1;
         topic.add_accepted_op(hash, op);
@@ -591,10 +592,6 @@ fn with_short_hashes(value: &Value) -> Value {
         ),
         other => other.clone(),
     }
-}
-
-fn accepted(verdict: &Result<Result<(), RulesRejection>, MissingOp>) -> bool {
-    matches!(verdict, Ok(Ok(())))
 }
 
 fn random_bytes(rng: &mut ChaCha8Rng) -> [u8; 32] {

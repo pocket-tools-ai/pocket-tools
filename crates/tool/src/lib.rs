@@ -31,7 +31,7 @@ pub use ids::{
 pub use operations::{
     notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError},
     op::{Op, WrittenOp},
-    validation::RulesRejection,
+    validation::{RulesRejection, RulesVerdict},
 };
 pub use rules::{
     GroupOp, Name, OpType, OpTypeLookup, Tool, TopicType, UnknownOpType, VERSIONS_TOPIC_TYPE,
