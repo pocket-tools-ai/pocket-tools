@@ -57,3 +57,34 @@ test('what changed a tool as a whole has everything about it read again, and not
 		[true, true, false],
 	);
 });
+
+test('what changes during its first read is read again once that ends', async () => {
+	let state = 'waiting';
+	let finishFirstRead = () => {};
+	const firstReadFinishes = new Promise<void>(
+		resolve => (finishFirstRead = resolve),
+	);
+	const onScreen = new QueryObserver(queryClient, {
+		queryKey: keys.myNewestChangeRequest('a'),
+		queryFn: async () => {
+			const read = state;
+			await firstReadFinishes;
+			return read;
+		},
+	});
+	const stopShowing = onScreen.subscribe(() => {});
+
+	state = 'declined';
+	const changed = mutate(
+		Promise.resolve({
+			value: null,
+			changed: [{ kind: 'toolChangeRequests' as const, toolId: 'a' }],
+		}),
+	);
+	await new Promise(resolve => setTimeout(resolve));
+	finishFirstRead();
+	await changed;
+
+	assert.equal(onScreen.getCurrentResult().data, 'declined');
+	stopShowing();
+});
