@@ -82,7 +82,7 @@ credits a week.
 | `POST /purchases` | Takes the plan a phone bought, `{ platform, token, product }`, for whoever is signed in, and passes it to RevenueCat, which checks it with the store, follows it there from then on, and gives the account its credits. `204`; `401` without a session; `400` for a store whose purchases the gateway has no key to pass on. |
 | `GET /credits` | What the plan of whoever is signed in has left, and when it renews: `{ left, renews }`, where `renews` is in milliseconds since the epoch, the soonest end of a period among the account's subscriptions that give access and renew, or `null`. `left` is what RevenueCat says now, less what is owed. `401` without a session, `503` while RevenueCat can't be asked. |
 | `POST /v1/messages` | Relays a [Messages API](https://platform.claude.com/docs/en/api/messages/create) call to the coding model at the API's own path (`?beta=true` too, as its clients call it), and streams back what it answers event by event as it comes, errors too. Of the body it passes on `system`, `messages`, `tools` and `tool_choice`; it picks the model, caps `max_tokens` at 32,000 and at what the credits left pay for, turns prompt caching on, and refuses tools the provider would run itself, but for searching the web and reading a page (`web_search` and `web_fetch`): those it passes on in the version the coding model takes, at most 3 searches and 3 pages of 10,000 tokens a call, and their worst case is reserved too. A search costs a cent on top of the tokens, taken from the `server_tool_use` the stream reports. `401` without a session, `402` without credits or with too few for 1,000 tokens, `502` if the provider refuses the gateway itself, `503` without a key, while RevenueCat can't be asked, or while an earlier call is owed. It reads the tokens used from the stream as it goes by, and takes their price once it ends. A refusal of the gateway's own says `x-should-retry: false`. |
-| `GET /voice/live` | A socket the phone talks to the voice model, the [Live API](https://ai.google.dev/api/live), through. The phone says `{ "session": … }` first, then the Live API's `setup`, whose tools may only be functions the phone answers itself; from then on everything is passed along both ways. The gateway opens the provider's socket with its key, says which model talks, and takes the price of the tokens the model reports as the talk goes on. It closes the socket with `4401` without a session, `4402` without credits or when they run out, `4400` if the talk began wrong, `1011` if the model can't be reached. `503` without a key. |
+| `GET /voice/live` | A socket the phone talks to the voice model, ElevenLabs' [Eleven Realtime](https://elevenlabs.io/docs/eleven-agents/guides/openai-realtime-compatibility), through. It speaks the protocol of OpenAI's Realtime API. The phone says `{ "session": … }` first, then the API's `session.update`, whose tools may only be functions the phone answers itself; from then on what the model says is passed along, and of the phone's its sound, its text, what its functions answered, and asking for a response or taking it back. The gateway opens the provider's socket with its key, says which model talks, with which voice and for how long at most, and takes the price of the talk as it goes on. It closes the socket with `4401` without a session, `4402` without credits or when they run out, `4400` if the talk began wrong or the phone said anything else, `4502` if the model can't be reached or refuses the gateway. `503` without a key. |
 | `GET /health` | `{ "status": "ok" }` |
 
 Sessions travel as `Authorization: Bearer …`. With `--free`, `/session`,
@@ -109,16 +109,22 @@ from the cache.
   and it is refused if that is fewer than 1,000. Calls side by side, of
   one phone or several, are let in while the credits cover them all. What
   a call reserved is let go when it ends, however it ends.
-- **A talk reserves nothing**: it is paid turn by turn, and begins only on
-  credits no call has reserved. It ends only when nothing at all is left:
-  what a coding call reserved is the most it may cost, not what it took.
-  Turns are charged beside the talk, never in the way of its sound, those
-  that come during a charge together, and a talk the credits ran out on is
-  ended from there. When the phone leaves, the model is listened to for
-  five seconds more, for what the turn it was saying cost.
+- **A talk reserves nothing**: it is paid every half a minute, and begins
+  only on credits no call has reserved. It ends only when nothing at all is
+  left: what a coding call reserved is the most it may cost, not what it
+  took. It is charged beside the talk, never in the way of its sound, and a
+  talk the credits ran out on is ended from there. However it ends, what was
+  not charged yet is, and the model is hung up on.
+- **What a talk is charged**: the time it is connected, whoever speaks, also
+  while a change is made; and the text the model reads and writes. ElevenLabs
+  says neither. The time is the gateway's to measure, and the text is guessed
+  at four bytes a token from what passes by: each response reads the whole
+  conversation again, priced as if none of it were cached. Each talk leaves
+  one line in the log as it ends, `a talk ended`: how long it was, those
+  guesses, and the credits it took.
 - **Taking credits** is one call to RevenueCat, which refuses it when there
   are not enough. Then the gateway takes what is left: only a call that
-  read far more than guessed, or a talk's last turn, goes over.
+  read far more than guessed, or a talk's last half a minute, goes over.
 - **What a call is charged**: the tokens the answer says it used; nothing
   if the provider refused it or was never reached; and the most it was let
   in for if it never said what it read. A phone that hangs up (its Stop)
@@ -203,8 +209,8 @@ stand in for all three, by their documentation.
   too few. The gateway reads `422` as that.
 - Whether RevenueCat can tell a charge tried again from a new one. If an
   answer is lost on its way back, the charge tried again takes twice.
-- Whether the Live API reports each turn's tokens once. The gateway takes
-  the price of every report it sees.
+- How near the guess of a talk's text is to what ElevenLabs charges. At the
+  price of the model used, the time is by far the most of it.
 - What the hop through the gateway does to the voice. Nobody measured it.
 - RevenueCat lets a project take credits 480 times a minute. Past that the
   gateway would add up an account's calls and take them in one go.
@@ -236,7 +242,8 @@ stand in for all three, by their documentation.
 
 | Variable | Is |
 | --- | --- |
-| `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` | The models' keys. |
+| `ANTHROPIC_API_KEY`, `ELEVENLABS_API_KEY` | The models' keys. |
+| `ELEVENLABS_VOICE` | The id of the voice the voice model talks with. Without it, ElevenLabs' own choice, an English one. |
 | `GOOGLE_CLIENT_ID` | The web application client id: the tokens of phones' sign-in must be for it. |
 | `GOOGLE_DESKTOP_CLIENT_ID` | The desktop app client id, if computers sign in: their tokens are for it. |
 | `APPLE_BUNDLE_ID` | The app's bundle id in the App Store: Apple's must be for it. One of the two is enough. |
@@ -247,12 +254,12 @@ stand in for all three, by their documentation.
 And `--addr`, where it listens, `0.0.0.0:3000` unless told otherwise.
 
 What stays fixed in code, and changes with a new gateway: the models,
-Claude Sonnet 5.6 (`claude-sonnet-5-6`) coding, at `medium` effort, and Gemini Live
-(`gemini-3.8-live`) talking; their prices, in dollars for a million tokens
-(coding: 2 read, 2.5 written to the cache, 0.1 read from it, 10 written;
-voice: 0.75 text in, 3 sound in, 4.5 text out, 12 sound out); the
-`anthropic-version` the app reads answers
-in (`2023-06-01`), the Gemini API version (`v1beta`), the `max_tokens` cap
+Claude Sonnet 5.6 (`claude-sonnet-5-6`) coding, at `medium` effort, and Eleven
+Realtime Mini (`eleven_realtime_v1_mini`) talking; their prices, in dollars
+for a million tokens (coding: 2 read, 2.5 written to the cache, 0.1 read from
+it, 10 written; voice: 0.2 read, 6 written, and 0.08 a minute); how long a
+talk may be (two hours, the most ElevenLabs takes) and how often it is
+charged; the `anthropic-version` the app reads answers in (`2023-06-01`), the `max_tokens` cap
 and the 1,000 tokens a call must be able to pay for, how often a charge is
 tried (three times),
 how long a coding call may take (5 minutes), how big a body may be (4 MB),

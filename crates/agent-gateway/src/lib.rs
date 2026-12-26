@@ -12,6 +12,7 @@ mod models;
 mod refusal;
 mod revenuecat;
 mod signin;
+mod talk_meter;
 mod voice;
 
 use std::{sync::Arc, time::Duration};
@@ -49,12 +50,22 @@ pub struct ModelApi {
     pub api_key: Option<String>,
 }
 
+/// ElevenLabs' Realtime API.
+#[derive(Clone, Debug)]
+pub struct VoiceApi {
+    pub api: ModelApi,
+    /// The id or the name of the voice it talks with. Without one,
+    /// ElevenLabs' own choice.
+    pub voice_name: Option<String>,
+    /// How often a talk is charged what it cost since the last time.
+    pub charged_every: Duration,
+}
+
 #[derive(Clone)]
 pub struct Config {
     /// The Messages API of whoever serves the coding model.
     pub coding: ModelApi,
-    /// Gemini's Live API.
-    pub voice: ModelApi,
+    pub voice: VoiceApi,
     /// Who signs in, and where their plans' credits are. Without it nobody
     /// is charged and anybody may call: for development only.
     pub payment: Option<PaymentConfig>,
@@ -64,15 +75,19 @@ pub struct Config {
 }
 
 impl Config {
-    pub fn new(anthropic_api_key: Option<String>, gemini_api_key: Option<String>) -> Self {
+    pub fn new(anthropic_api_key: Option<String>, elevenlabs_api_key: Option<String>) -> Self {
         Config {
             coding: ModelApi {
                 api_url: "https://api.anthropic.com".to_string(),
                 api_key: anthropic_api_key,
             },
-            voice: ModelApi {
-                api_url: "https://generativelanguage.googleapis.com".to_string(),
-                api_key: gemini_api_key,
+            voice: VoiceApi {
+                api: ModelApi {
+                    api_url: "https://api.elevenlabs.io".to_string(),
+                    api_key: elevenlabs_api_key,
+                },
+                voice_name: None,
+                charged_every: Duration::from_secs(30),
             },
             payment: None,
             // One change is a few dozen calls, a second or more apart.

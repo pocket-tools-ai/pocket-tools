@@ -8,7 +8,7 @@ setting; [the tool editor](../../docs/tool-editor.md) is what calls it.
 ## Running it
 
 ```bash
-ANTHROPIC_API_KEY=… GEMINI_API_KEY=… cargo run -p agent-gateway -- --free --addr 127.0.0.1:3002
+ANTHROPIC_API_KEY=… ELEVENLABS_API_KEY=… cargo run -p agent-gateway -- --free --addr 127.0.0.1:3002
 ```
 
 With `--free` nobody is charged and anybody may call: never where strangers

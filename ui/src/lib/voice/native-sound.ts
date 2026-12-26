@@ -4,7 +4,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 
 import type { Microphone } from './audio';
-import type { LiveSound } from './gemini-live';
+import type { LiveSound } from './sound';
 
 /** How loud 16-bit samples are, from 0 to 1, as the webview's microphone
  * measures it: speech reaches the top, a quiet room stays near the bottom. */

@@ -78,10 +78,12 @@ describe('the tool editor, talked and typed to', () => {
 		await app.$('editor-talk').click();
 		// The text bar has a stop of its own, there until it has faded out.
 		await typedBox(app).waitForExist({ reverse: true });
-		// While it runs, the mic is what stops it.
+		// The mic goes on listening while it runs: Stop is beside it, where
+		// Save was.
+		assert.ok(await app.$('editor-mute').isEnabled());
 		await app.$('editor-stop').waitForDisplayed();
 		await app.$('editor-stop').click();
-		await app.$('editor-stop').waitForExist({ reverse: true });
+		await app.$('editor-stop').waitForDisplayed({ reverse: true });
 		await untilLines([
 			['agent', 'Quina eina fem avui?'],
 			['person', 'Una llista de la compra amb preus'],

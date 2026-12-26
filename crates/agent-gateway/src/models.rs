@@ -2,17 +2,21 @@
 //! new app. A credit is a hundredth of a cent of what the models cost us; a
 //! price is what a provider lists, in dollars for a million tokens.
 
+use std::time::Duration;
+
 use serde::Deserialize;
-use serde_json::Value;
+
+// What a call reads is only known once the model has read it. Before, it
+// is guessed from its size at about what English and code take a token,
+// and priced as written to the cache, the dearest way to read. What a call
+// cut off wrote is guessed the same way from what came back of it, and so
+// is all the text of a talk, which the voice model never says.
+pub(crate) const ESTIMATED_BYTES_PER_TOKEN: u64 = 4;
 
 const CREDITS_PER_DOLLAR: f64 = 10_000.0;
 
 fn credits(dollars_for_a_million_times_tokens: f64) -> u64 {
     (dollars_for_a_million_times_tokens / 1_000_000.0 * CREDITS_PER_DOLLAR).ceil() as u64
-}
-
-fn count(usage: &Value, field: &str) -> f64 {
-    usage.get(field).and_then(Value::as_f64).unwrap_or(0.0)
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -37,11 +41,10 @@ pub(crate) const CODING: CodingModel = CodingModel {
 };
 
 pub(crate) const VOICE: VoiceModel = VoiceModel {
-    name: "gemini-3.8-live",
-    text_in: 0.75,
-    audio_in: 3.0,
-    text_out: 4.5,
-    audio_out: 12.0,
+    name: "eleven_realtime_v1_mini",
+    minute: 0.08,
+    input: 0.2,
+    output: 6.0,
 };
 
 /// As the Messages API reports it, under `usage`.
@@ -86,38 +89,30 @@ impl CodingModel {
     }
 }
 
-/// Sound costs more than text.
+/// A talk is paid for as long as it is connected, whoever speaks, and on top
+/// of that for the text the model reads and writes.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct VoiceModel {
     pub name: &'static str,
-    text_in: f64,
-    audio_in: f64,
-    text_out: f64,
-    audio_out: f64,
+    /// In dollars for each minute, not for a million.
+    minute: f64,
+    input: f64,
+    output: f64,
 }
 
-/// How many of the tokens counted in `details` were sound.
-fn audio(usage: &Value, details: &str) -> f64 {
-    let modalities = usage.get(details).and_then(Value::as_array);
-    let audio = modalities
-        .into_iter()
-        .flatten()
-        .filter(|one| one["modality"] == "AUDIO");
-    audio.map(|one| count(one, "tokenCount")).sum()
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct VoiceUsage {
+    pub connected: Duration,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
 }
 
 impl VoiceModel {
-    /// The credits the tokens in one `usageMetadata` of the Live API cost.
-    pub(crate) fn credits_for(&self, usage: &Value) -> u64 {
-        let audio_in = audio(usage, "promptTokensDetails");
-        let audio_out = audio(usage, "responseTokensDetails");
-        let all_in = count(usage, "promptTokenCount") + count(usage, "toolUsePromptTokenCount");
-        let all_out = count(usage, "responseTokenCount") + count(usage, "thoughtsTokenCount");
+    pub(crate) fn credits_for(&self, usage: &VoiceUsage) -> u64 {
         credits(
-            audio_in * self.audio_in
-                + (all_in - audio_in).max(0.0) * self.text_in
-                + audio_out * self.audio_out
-                + (all_out - audio_out).max(0.0) * self.text_out,
+            usage.connected.as_secs_f64() / 60.0 * self.minute * 1_000_000.0
+                + usage.input_tokens as f64 * self.input
+                + usage.output_tokens as f64 * self.output,
         )
     }
 }
