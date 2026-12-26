@@ -88,7 +88,7 @@ fn a_page_needs_no_topic_types() {
 fn changing_the_look_keeps_the_network() {
     let original = read(word_list()).unwrap();
     let restyled = read(word_list().ui("style.css", "h1 { color: red }")).unwrap();
-    assert_eq!(original.network_id(), restyled.network_id());
+    assert_eq!(original.id(), restyled.id());
 }
 
 #[test]
@@ -102,10 +102,10 @@ fn changing_the_rules_changes_the_network() {
     .unwrap();
     let made_private = read(word_list().private_topic("words")).unwrap();
     let with_notify_removed = read(word_list().without("notifications/words/add-word.js")).unwrap();
-    assert_ne!(original.network_id(), stricter.network_id());
-    assert_ne!(original.network_id(), made_private.network_id());
+    assert_ne!(original.id(), stricter.id());
+    assert_ne!(original.id(), made_private.id());
     // A notification is not a rule.
-    assert_eq!(original.network_id(), with_notify_removed.network_id());
+    assert_eq!(original.id(), with_notify_removed.id());
 }
 
 #[test]
@@ -116,8 +116,8 @@ fn a_zip_round_trips_and_is_reproducible() {
     let reopened = ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES).unwrap();
     assert_eq!(reopened, bundle);
     assert_eq!(
-        reopened.compile().unwrap().network_id(),
-        bundle.clone().compile().unwrap().network_id()
+        reopened.compile().unwrap().id(),
+        bundle.clone().compile().unwrap().id()
     );
 }
 

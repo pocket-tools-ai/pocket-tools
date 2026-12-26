@@ -24,7 +24,7 @@ const MAX_STACK = 6000;
 const MAX_KEPT = 5;
 
 // The page is the tool's: what it sends is checked, not trusted.
-export function checkedPageError(sent: unknown): PageError | undefined {
+export function parsePageError(sent: unknown): PageError | undefined {
 	if (typeof sent !== 'object' || sent === null) return undefined;
 	const { kind, message, stack } = sent as Record<string, unknown>;
 	if (typeof kind !== 'string' || !Object.hasOwn(HOW_IT_FAILED, kind))
@@ -39,7 +39,10 @@ export function checkedPageError(sent: unknown): PageError | undefined {
 }
 
 // The first ones say the most: what follows often comes of them.
-export function addedIfNew(errors: PageError[], error: PageError): PageError[] {
+export function withPageErrorAdded(
+	errors: PageError[],
+	error: PageError,
+): PageError[] {
 	const isAgain = errors.some(
 		kept => kept.kind === error.kind && kept.message === error.message,
 	);

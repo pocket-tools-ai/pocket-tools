@@ -71,7 +71,7 @@ function failed(error: unknown) {
 	void alertFailure(m.link_failed(), error);
 }
 
-async function follow(opened: OpenRequest) {
+async function handleOpenRequest(opened: OpenRequest) {
 	switch (opened.kind) {
 		case 'toolLink':
 			return installFromLink(opened.link);
@@ -88,12 +88,12 @@ async function follow(opened: OpenRequest) {
 // on whichever came last by chance.
 let following = Promise.resolve();
 
-function followWhatWaits() {
+function handlePendingOpenRequests() {
 	following = following.then(async () => {
 		for (const opened of await commands.takeOpenRequests()) {
 			// Each is handed out once: one that fails must not take the rest.
-			await follow(opened).catch(error =>
-				console.error('Could not follow what opened the app', error),
+			await handleOpenRequest(opened).catch(error =>
+				console.error('Could not handle what opened the app', error),
 			);
 		}
 	});
@@ -103,7 +103,7 @@ function followWhatWaits() {
  * install or open, and a tool's notification that was tapped; and a tool to
  * fix, from its own window. What it started with, and whatever comes while
  * it runs. */
-export async function followWhatOpensTheApp() {
-	await events.openRequestArrived.listen(followWhatWaits);
-	followWhatWaits();
+export async function handleOpenRequests() {
+	await events.openRequestArrived.listen(handlePendingOpenRequests);
+	handlePendingOpenRequests();
 }

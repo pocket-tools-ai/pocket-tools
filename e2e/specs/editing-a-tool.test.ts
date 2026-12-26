@@ -41,10 +41,10 @@ describe('the tool editor, talked and typed to', () => {
 
 	step('a new tool starts in a live talk, asking which tool', async () => {
 		app = await launch('marta');
-		await app.page('launcher-empty');
+		await app.untilPage('launcher-empty');
 		await simulateVoice(app, { said: 'Quina eina fem avui?' });
 		await app.$('launcher-make').click();
-		await app.page('tool-editor-page');
+		await app.untilPage('tool-editor-page');
 		await app.$('editor-end-talk').waitForDisplayed();
 		await untilLines([['agent', 'Quina eina fem avui?']]);
 	});

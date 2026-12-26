@@ -18,10 +18,10 @@
 	import { m } from './paraglide/messages.js';
 
 	let {
-		step,
+		missing,
 		onclose,
 	}: {
-		step: MissingAccess;
+		missing: MissingAccess;
 		/** `done` if it is no longer missing. */
 		onclose(done: boolean): void;
 	} = $props();
@@ -60,9 +60,9 @@
 >
 	<BlockTitle medium>{m.plan_title()}</BlockTitle>
 	<Block>
-		{#if step === 'sign-in'}<p>{m.plan_sign_in_text()}</p>{/if}
-		<AccessStep {step} {accountAction} ondone={() => close(true)} />
-		{#if step === 'plan'}
+		{#if missing === 'sign-in'}<p>{m.plan_sign_in_text()}</p>{/if}
+		<AccessStep {missing} {accountAction} ondone={() => close(true)} />
+		{#if missing === 'plan'}
 			<p class="account">
 				<Link
 					onClick={seeAccount}

@@ -36,7 +36,10 @@ impl<'a> ToolTopicsValidator<'a> {
     pub(crate) fn new(tool: &'a Tool, connection: &Connection) -> rusqlite::Result<Self> {
         Ok(ToolTopicsValidator {
             tool,
-            rules_oldest_first: versions::store::rules_in_order(connection, tool.genesis())?,
+            rules_oldest_first: versions::store::published_rules_oldest_first(
+                connection,
+                tool.genesis(),
+            )?,
         })
     }
 
@@ -81,7 +84,7 @@ impl<'a> ToolTopicsValidator<'a> {
         topic_type: &str,
         stored: &StoredOp,
     ) -> rusqlite::Result<Result<Verdict, MissingOp>> {
-        let verdict = ReadableOps::ask(
+        let verdict = ReadableOps::with_readable_ops(
             connection,
             &stored.topic,
             &self.rules_oldest_first,

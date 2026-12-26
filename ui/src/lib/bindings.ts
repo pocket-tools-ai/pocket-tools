@@ -137,7 +137,7 @@ export const commands = {
 	 *  report, for the coding model; fails with `stopped` if the attempt is
 	 *  dropped meanwhile.
 	 */
-	attemptCheck: (editorId: string, page: PageShown, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_check", { editorId, page }, options),
+	attemptCheck: (editorId: string, page: RenderOutcome, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_check", { editorId, page }, options),
 	/**
 	 *  Whether the attempt changed anything since the check last passed: only
 	 *  then is there anything for `attempt_failing_check` to render.
@@ -148,7 +148,7 @@ export const commands = {
 	 *  pass the check, with `page` as `attempt_check` takes it; nothing if it
 	 *  passes, or nothing changed.
 	 */
-	attemptFailingCheck: (editorId: string, page: PageShown, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("attempt_failing_check", { editorId, page }, options),
+	attemptFailingCheck: (editorId: string, page: RenderOutcome, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("attempt_failing_check", { editorId, page }, options),
 	/**  The request finished: the attempt's files become the draft's. */
 	attemptCommit: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<CommitOutcome>>("attempt_commit", { editorId }, options),
 	/**
@@ -332,7 +332,7 @@ export type Changed =
 export type ChangedToolInfo = {
 	name: string,
 	/**  Someone else's gets a change request. */
-	isMine: boolean,
+	isAuthor: boolean,
 };
 
 /**
@@ -493,14 +493,14 @@ export type PageFinding = {
 	message?: string,
 };
 
+export type Permission = "granted" | "denied";
+
 /**
  *  What the interface found when it rendered an attempt's files. A page
  *  that does not finish is the tool's to fix; nothing being there to show
  *  it is not.
  */
-export type PageShown = ({ rendered: RenderReport }) & { didNotFinishWithin?: never; nothingShowedIt?: never } | ({ didNotFinishWithin: number }) & { nothingShowedIt?: never; rendered?: never } | ({ nothingShowedIt: string }) & { didNotFinishWithin?: never; rendered?: never };
-
-export type Permission = "granted" | "denied";
+export type RenderOutcome = ({ rendered: RenderReport }) & { couldNotRender?: never; didNotFinishWithin?: never } | ({ didNotFinishWithin: number }) & { couldNotRender?: never; rendered?: never } | ({ couldNotRender: string }) & { didNotFinishWithin?: never; rendered?: never };
 
 /**  What the page showed once it had loaded and settled. */
 export type RenderReport = {

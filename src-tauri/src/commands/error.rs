@@ -3,8 +3,8 @@ use std::fmt::Display;
 use serde::Serialize;
 
 use crate::{
-    editors::EditorsError, github_repositories::RepositoryError, links::NotALink,
-    opened_files::OpenedFileError,
+    editors::EditorsError, github_repositories::RepositoryError, links::NotAToolLink,
+    tool_files_of_the_system::OpenedFileError,
 };
 use tool_node::ToolNodeError;
 use tools_runtime::{FetchSharedBundleError, ToolsRuntimeError};
@@ -104,8 +104,8 @@ impl From<OpenedFileError> for CommandError {
     }
 }
 
-impl From<NotALink> for CommandError {
-    fn from(error: NotALink) -> Self {
+impl From<NotAToolLink> for CommandError {
+    fn from(error: NotAToolLink) -> Self {
         // The link stays out of the log, which goes with an error report:
         // whoever has it can get the tool.
         log::error!("What was opened is not a link to a tool");

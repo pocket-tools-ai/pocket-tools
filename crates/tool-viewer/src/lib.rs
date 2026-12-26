@@ -29,14 +29,14 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::get,
 };
-use tool::NetworkId;
+use tool::ToolId;
 use tool_node::{RelayUrl, Relays};
 use tower_governor::{
     GovernorLayer, governor::GovernorConfigBuilder, key_extractor::SmartIpKeyExtractor,
 };
 use tower_http::{catch_panic::CatchPanicLayer, trace::TraceLayer};
 
-pub use read_only::{NEEDS_THE_APP, ReadOnly, read_only};
+pub use read_only::{NEEDS_THE_APP, ReadOnlyAnswer, decide_for_viewer};
 
 /// The bundle a link names, by its hash in base64url.
 fn bundle_in(named: &str) -> Option<tool::BundleHash> {
@@ -74,7 +74,7 @@ pub struct Limits {
     pub retention: Duration,
     /// How long to wait for the author's versions to show that the link
     /// names one of them.
-    pub versions_patience: Duration,
+    pub versions_timeout: Duration,
     /// How many tools' nodes may run at once.
     pub open_tools: usize,
     /// How many topics one page of a tool may have the viewer sync. A
@@ -88,7 +88,7 @@ impl Default for Limits {
         Limits {
             idle: Duration::from_secs(10 * 60),
             retention: Duration::from_secs(7 * 24 * 60 * 60),
-            versions_patience: Duration::from_secs(30),
+            versions_timeout: Duration::from_secs(30),
             open_tools: 64,
             topics_per_page: 64,
         }
@@ -122,7 +122,7 @@ pub async fn router(config: Config) -> anyhow::Result<(Router, OpenTools)> {
         .route("/health", get(async || "ok"))
         .route("/.well-known/{file}", get(well_known))
         .route("/__viewer/{file}", get(page::asset))
-        .route("/__tool/{network}/{*path}", get(tool_file))
+        .route("/__tool/{tool_id}/{*path}", get(tool_file))
         // Where inside the tool goes after a `#`, which browsers keep to
         // themselves: the path names the tool alone, maybe typed with a
         // slash after it.
@@ -182,16 +182,16 @@ async fn well_known(State(state): State<AppState>, Path(file): Path<String>) -> 
 /// policy that keeps the tool to its own folder.
 async fn tool_file(
     State(state): State<AppState>,
-    Path((network, path)): Path<(String, String)>,
+    Path((tool_id, path)): Path<(String, String)>,
 ) -> Response {
-    let Ok(network) = network.parse::<NetworkId>() else {
+    let Ok(tool_id) = tool_id.parse::<ToolId>() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let Some(request) = tool_frame::FolderRequest::parse(&path) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let found = state.viewers.find(network, &request).await;
-    let folder_url = format!("{}/__tool/{network}/", state.config.public_url);
+    let found = state.viewers.find(tool_id, &request).await;
+    let folder_url = format!("{}/__tool/{tool_id}/", state.config.public_url);
     tool_frame::serve(&folder_url, "", &request, found)
         .map(axum::body::Body::from)
         .into_response()

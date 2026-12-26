@@ -2,7 +2,7 @@
 //! `docs/bridged-calls.md`. The calls come through `tool_call`.
 
 use tauri::State;
-use tool::{FunctionHash, NetworkId};
+use tool::{FunctionHash, ToolId};
 
 use super::{CommandError, run_and_report_changed_tools};
 use crate::changed::WithWhatChanged;
@@ -14,7 +14,7 @@ use tools_runtime::{BridgedCallPermissions, ToolsRuntime};
 #[specta::specta]
 pub async fn get_bridged_call_permissions(
     tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
+    tool_id: ToolId,
 ) -> Result<Vec<BridgedCallPermissions>, CommandError> {
     Ok(tools.bridged_call_permissions(tool_id).await?)
 }
@@ -25,10 +25,10 @@ pub async fn get_bridged_call_permissions(
 #[specta::specta]
 pub async fn set_bridged_call_permissions(
     tools: State<'_, ToolsRuntime>,
-    caller: NetworkId,
+    caller: ToolId,
     function_hash: FunctionHash,
-    granted: Vec<NetworkId>,
-    denied: Vec<NetworkId>,
+    granted: Vec<ToolId>,
+    denied: Vec<ToolId>,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     let setting = tools.set_bridged_call_permissions(caller, function_hash, granted, denied);
     run_and_report_changed_tools(&tools, setting).await
@@ -39,9 +39,9 @@ pub async fn set_bridged_call_permissions(
 #[specta::specta]
 pub async fn set_preferred_bridged_call_target(
     tools: State<'_, ToolsRuntime>,
-    caller: NetworkId,
+    caller: ToolId,
     function_hash: FunctionHash,
-    target: NetworkId,
+    target: ToolId,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     let setting = tools.set_preferred_bridged_call_target(caller, function_hash, target);
     run_and_report_changed_tools(&tools, setting).await

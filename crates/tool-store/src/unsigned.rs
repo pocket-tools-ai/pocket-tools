@@ -81,7 +81,7 @@ impl ToolStore {
             version: version.hash(),
         };
         for op in [VersionOp::Version(version), head] {
-            self.versions.validate_draft(&author, &op)?;
+            self.versions.validate_version_op_to_write(&author, &op)?;
             let seq = self.versions.next_seq(&author)?;
             let timestamp = now_micros();
             self.receive_version(&ReceivedVersionOp {

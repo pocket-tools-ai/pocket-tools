@@ -2,7 +2,7 @@ use tauri::State;
 
 use super::{CommandError, run_and_report_changed_tools};
 use crate::changed::WithWhatChanged;
-use tool::NetworkId;
+use tool::ToolId;
 use tools_runtime::{AvatarChange, IdentityPermission, InstalledTool, Permission, ToolsRuntime};
 
 /// The installed tools, the identity tool among them.
@@ -55,7 +55,7 @@ pub async fn identity_permissions(
 #[specta::specta]
 pub async fn set_identity_permission(
     tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
+    tool_id: ToolId,
     permission: Permission,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     let said = IdentityPermission {

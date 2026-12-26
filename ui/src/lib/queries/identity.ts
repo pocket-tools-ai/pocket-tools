@@ -6,26 +6,36 @@ import { keys } from './keys';
 
 const JPEG_DATA_URL = 'data:image/jpeg;base64,';
 
-/** Empty until the person says it; null where there never was an identity
- * tool. */
-export const identityNameQuery = () =>
-	queryOptions({
-		queryKey: keys.identityName,
-		// The first screen waits for it to change with nothing showing it, for as
-		// long as the person takes.
-		gcTime: Infinity,
-		queryFn: () => commands.identityName(),
-	});
+export const identityQueries = {
+	/** Empty until the person says it; null where there never was an identity
+	 * tool. */
+	name: () =>
+		queryOptions({
+			queryKey: keys.identityName,
+			// The first screen waits for it to change with nothing showing it, for as
+			// long as the person takes.
+			gcTime: Infinity,
+			queryFn: () => commands.identityName(),
+		}),
 
-/** A square JPEG, in the address itself. */
-export const identityAvatarUrlQuery = () =>
-	queryOptions({
-		queryKey: keys.identityAvatarUrl,
-		queryFn: async () => {
-			const jpegBase64 = await commands.identityAvatarJpeg();
-			return jpegBase64 && JPEG_DATA_URL + jpegBase64;
-		},
-	});
+	/** A square JPEG, in the address itself. */
+	avatarUrl: () =>
+		queryOptions({
+			queryKey: keys.identityAvatarUrl,
+			queryFn: async () => {
+				const jpegBase64 = await commands.identityAvatarJpeg();
+				return jpegBase64 && JPEG_DATA_URL + jpegBase64;
+			},
+		}),
+
+	permissions: () =>
+		queryOptions({
+			queryKey: keys.identityPermissions,
+			queryFn: () => commands.identityPermissions(),
+			// A tool can ask at any time.
+			staleTime: 0,
+		}),
+};
 
 /** `chosenAvatarUrl` is null for no picture, and missing to leave it as it
  * was. */
@@ -54,14 +64,6 @@ export async function saveIdentity({
 	});
 }
 
-export const identityPermissionsQuery = () =>
-	queryOptions({
-		queryKey: keys.identityPermissions,
-		queryFn: () => commands.identityPermissions(),
-		// A tool can ask at any time.
-		staleTime: 0,
-	});
-
 export async function saveIdentityPermission(
 	toolId: string,
 	permission: Permission,
@@ -73,7 +75,7 @@ export async function saveIdentityPermission(
 /** Resolves once the person has said who they are, or it can't be known: it
  * is asked again the next time the app opens. */
 export function untilIdentityIsFilledIn(): Promise<void> {
-	const { queryKey } = identityNameQuery();
+	const { queryKey } = identityQueries.name();
 	const isIdentityFilledIn = () => {
 		const state = queryClient.getQueryState(queryKey);
 		return state?.status === 'error' || state?.data !== '';

@@ -3,7 +3,7 @@
 
 use super::clone_tool;
 use tools_runtime::testing::{
-    Device, MemRelay, add_item, items, page_of, record, restyled, shopping_list, until_items,
+    Device, MemRelay, add_item, page_of, read_items, record, restyled, shopping_list, until_items,
 };
 
 #[tokio::test(flavor = "multi_thread")]
@@ -26,19 +26,19 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
         .await
         .unwrap();
     assert_ne!(clone, joans);
-    let cloned = joan.tools.get(clone).await.unwrap();
+    let cloned = joan.tools.compiled_tool(clone).await.unwrap();
     assert_eq!(
-        joan.tools.get(clone).await.unwrap().name(),
+        joan.tools.compiled_tool(clone).await.unwrap().name(),
         "La meva compra"
     );
     assert_eq!(page_of(&joan, clone).await, page_of(&joan, joans).await);
     // It is Joan's, in a network of its own.
     assert_eq!(cloned.genesis().author, joans_key);
     let its_record = record(&joan, clone);
-    assert_ne!(its_record.network_id, original.network_id);
+    assert_ne!(its_record.tool_id, original.tool_id);
 
     // Nothing of the original's data comes with it.
-    assert!(items(&joan, clone).await.is_empty());
+    assert!(read_items(&joan, clone).await.is_empty());
 
     // The original is as it was, and nothing went back to it.
     assert_eq!(record(&joan, joans), original);
@@ -69,11 +69,11 @@ async fn a_clone_of_a_tool_with_a_letter_has_the_letter_of_its_own_name() {
     let marta = Device::new(&MemRelay::default()).await;
     let blank = marta
         .tools
-        .add_genesis_by_this_device(tool_editor::blank("Compra"))
+        .add_genesis_by_this_device(tool_editor::blank_tool_files("Compra"))
         .unwrap();
     let compra = marta.tools.create_tool(blank).await.unwrap();
     let mercat = clone_tool(&marta.tools, compra, "Mercat").await.unwrap();
-    let mercat = marta.tools.get(mercat).await.unwrap();
+    let mercat = marta.tools.compiled_tool(mercat).await.unwrap();
     assert!(mercat.icon().as_str().contains(">M</text>"));
     marta.close().await;
 }

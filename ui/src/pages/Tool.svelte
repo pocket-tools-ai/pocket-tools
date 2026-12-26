@@ -12,7 +12,7 @@
 		bridgedCallDialogs,
 	} from '../lib/bridged-call-dialogs';
 	import { ToolMicrophone, toolsCanHaveMicrophone } from '../lib/microphone';
-	import { type PageError, addedIfNew } from '../lib/page-errors';
+	import { type PageError, withPageErrorAdded } from '../lib/page-errors';
 	import { toolQueries } from '../lib/queries/tools';
 	import { ToolApi } from '../lib/tool-api';
 	import { toolFileUrl } from '../lib/tool-files';
@@ -165,7 +165,7 @@
 						rememberRoute(toolId, route);
 					}}
 					onPageError={error =>
-						(errorsSinceLoaded = addedIfNew(errorsSinceLoaded, error))}
+						(errorsSinceLoaded = withPageErrorAdded(errorsSinceLoaded, error))}
 				/>
 			{/if}
 		{/key}

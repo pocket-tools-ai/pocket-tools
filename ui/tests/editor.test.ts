@@ -14,11 +14,11 @@ import {
 	type Value,
 	commands,
 } from '../src/lib/bindings.ts';
-import { Access } from '../src/lib/editor/access.svelte.ts';
+import { GatewayAccess } from '../src/lib/editor/access.svelte.ts';
 import {
 	MAX_TURNS,
+	describeToolCall,
 	messagesForModel,
-	stepOf,
 } from '../src/lib/editor/coding-agent.ts';
 import { Conversation } from '../src/lib/editor/conversation.svelte.ts';
 import { m } from '../src/lib/paraglide/messages.js';
@@ -271,7 +271,7 @@ beforeEach(() => {
 });
 
 function anEditor() {
-	const access = new Access();
+	const access = new GatewayAccess();
 	return { access, conversation: new Conversation('e1', access) };
 }
 
@@ -307,7 +307,7 @@ test('what is typed waits for its answer in the conversation, and nothing else i
 	gateway.until = new Promise(resolve => (answer = resolve));
 	gateway.answers = [{ says: 'Fet.' }];
 	conversation.typed = ' Una llista ';
-	assert.ok(conversation.send());
+	assert.ok(conversation.sendTyped());
 
 	assert.equal(conversation.typed, '');
 	assert.equal(conversation.running, 'change');
@@ -316,7 +316,7 @@ test('what is typed waits for its answer in the conversation, and nothing else i
 		['agent', m.editor_changing(), 'change'],
 	]);
 	conversation.typed = 'i una altra';
-	assert.ok(!conversation.send());
+	assert.ok(!conversation.sendTyped());
 	await assert.rejects(conversation.ask('question', 'què té?'));
 
 	await until('the model is called', () => gateway.calls.length === 1);
@@ -482,15 +482,17 @@ test('what the model found on the web stays in the conversation, and the app run
 
 test('searching and reading the web say what they are at', () => {
 	assert.equal(
-		stepOf('web_search', { query: 'framework7 list view' }),
+		describeToolCall('web_search', { query: 'framework7 list view' }),
 		m.editor_step_searching({ query: 'framework7 list view' }),
 	);
 	assert.equal(
-		stepOf('web_fetch', { url: 'https://framework7.io/docs/list-view' }),
+		describeToolCall('web_fetch', {
+			url: 'https://framework7.io/docs/list-view',
+		}),
 		m.editor_step_fetching({ site: 'framework7.io' }),
 	);
 	assert.equal(
-		stepOf('web_fetch', { url: 'not a url' }),
+		describeToolCall('web_fetch', { url: 'not a url' }),
 		m.editor_step_fetching({ site: 'not a url' }),
 	);
 });
@@ -559,7 +561,7 @@ test('what was typed without a plan is back in the text box while the plan is of
 	const { conversation, access } = anEditor();
 	gateway.answers = [{ refuses: 402 }];
 	conversation.typed = 'Una llista';
-	assert.ok(conversation.send());
+	assert.ok(conversation.sendTyped());
 
 	await until('the plan is offered', () => access.offering === 'plan');
 	await until(
@@ -575,8 +577,8 @@ test('what was typed without a plan is back in the text box while the plan is of
 
 test('whoever was refused hears whether what was missing is there, once the offer is answered', async () => {
 	const { conversation, access } = anEditor();
-	const granted = conversation.offerWhatIsMissingOrSayUsedUp('unpaid');
-	const again = conversation.offerWhatIsMissingOrSayUsedUp('unpaid');
+	const granted = conversation.handleGatewayRefusal('unpaid');
+	const again = conversation.handleGatewayRefusal('unpaid');
 	await settled();
 
 	await access.closeOffer(false);
@@ -745,7 +747,7 @@ test('a change request whose introduction is refused, and stays so, is introduce
 	const { conversation, access } = anEditor();
 	gateway.answers = [{ refuses: 401 }];
 
-	const introducing = conversation.introduceRequest();
+	const introducing = conversation.introduceChangeRequest();
 	await until('sign-in is offered', () => access.offering === 'sign-in');
 	assert.equal(conversation.running, 'introduction');
 	await access.closeOffer(false);
@@ -779,7 +781,7 @@ test('a step of the introduction refused until someone signs in runs again once 
 		return { value: { changed: false }, changed: [] };
 	};
 
-	const introducing = conversation.introduceRequest();
+	const introducing = conversation.introduceChangeRequest();
 	await until('sign-in is offered', () => access.offering === 'sign-in');
 	await access.closeOffer(true);
 	await introducing;

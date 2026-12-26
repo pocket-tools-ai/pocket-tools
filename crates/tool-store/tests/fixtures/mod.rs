@@ -39,7 +39,7 @@ pub fn list_rules() -> RulesHash {
 fn authored_by(author: Author, files: TestTool) -> Tool {
     files
         .bundle()
-        .made_by(author, GenesisNonce::from([0; 16]))
+        .with_genesis_of(author, GenesisNonce::from([0; 16]))
         .compile()
         .unwrap()
 }

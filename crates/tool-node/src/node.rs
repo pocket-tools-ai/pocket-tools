@@ -99,7 +99,7 @@ async fn spawn_p2panda(
         builder = builder.relay_url(url.clone());
     }
     let p2panda = builder
-        .network_id(*tool.network_id().as_bytes())
+        .network_id(*tool.id().as_bytes())
         .credentials(credentials.clone())
         .database_pool(pool.clone())
         .mdns_mode(MdnsDiscoveryMode::Active)
@@ -172,7 +172,7 @@ impl ToolNode {
             };
             NodeRelay::start(
                 relays.operations,
-                store.tool().network_id(),
+                store.tool().id(),
                 &logs,
                 synced,
                 store.events(),
@@ -342,7 +342,7 @@ impl ToolNode {
     /// Stops syncing the topic, private or not, and unsubscribes from it:
     /// what this device has of it stays, and nothing more of it arrives.
     /// Handles to it already given out are of a topic that no longer syncs.
-    pub async fn leave(&self, topic_id: &TopicId) -> Result<(), ToolNodeError> {
+    pub async fn unsubscribe_from_topic(&self, topic_id: &TopicId) -> Result<(), ToolNodeError> {
         self.topics.close(topic_id).await;
         self.spaces.close(topic_id).await;
         Ok(self.store.topics.unsubscribe(topic_id)?)
@@ -420,7 +420,7 @@ impl ToolNode {
     /// Tells this node where another one of the tool's network is, as
     /// finding it on the local network would.
     #[cfg(feature = "testing")]
-    pub async fn meet_at(&self, addr: EndpointAddr) -> Result<(), ToolNodeError> {
+    pub async fn add_peer_address(&self, addr: EndpointAddr) -> Result<(), ToolNodeError> {
         let met = self.p2panda.insert_node_addr(addr).await;
         met.map_err(ToolNodeError::spawn)
     }

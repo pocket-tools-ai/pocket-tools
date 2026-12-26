@@ -115,7 +115,10 @@ impl ToolBlobs {
         let kept = kept.map_err(ToolNodeError::blobs)?;
         let hash = blob_hash(kept.hash());
         self.stored().push(kept);
-        self.sync.store.stored_blobs.remember(&hash, stored)?;
+        self.sync
+            .store
+            .stored_blobs
+            .save_stored_blob(&hash, stored)?;
         Ok(hash)
     }
 
@@ -160,11 +163,11 @@ impl ToolBlobs {
 
     /// The bundle, once all of it is on this device: what a version or a
     /// request names is fetched as the operation arrives, from whoever wrote
-    /// it or from the relay. Nothing if it takes longer than `patience`.
+    /// it or from the relay. Nothing if it takes longer than `timeout`.
     pub(crate) async fn bundle_once_arrived(
         &self,
         bundle: BundleHash,
-        patience: Duration,
+        timeout: Duration,
     ) -> Option<ToolBundle> {
         // Listening before the first read, so nothing in between is missed.
         let mut arrivals = self.arrived();
@@ -178,7 +181,7 @@ impl ToolBlobs {
                 }
             }
         };
-        tokio::time::timeout(patience, arrived).await.ok()
+        tokio::time::timeout(timeout, arrived).await.ok()
     }
 
     /// Hands every blob of the bundle to the relay, whether the tool's

@@ -61,9 +61,9 @@ pub enum SandboxError {
 /// valid operation of the topic. Anything else stops the rule, which never
 /// sees it. What a rule asks for that is not the hash of an operation never
 /// gets here: the sandbox refuses it itself.
-pub trait TopicContext {
-    fn get(&self, hash: &OpHash) -> Result<WrittenOp, Unanswered>;
-    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, Unanswered>;
+pub trait OperationLookup {
+    fn get(&self, hash: &OpHash) -> Result<WrittenOp, LookupError>;
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, LookupError>;
 }
 
 // Every device must reach the same verdict, and one that lacks an operation,
@@ -86,7 +86,7 @@ pub enum InvalidReference {
 }
 
 #[derive(thiserror::Error, Debug, Clone, PartialEq, Eq)]
-pub enum Unanswered {
+pub enum LookupError {
     #[error(transparent)]
     Missing(#[from] MissingOp),
     #[error(transparent)]
@@ -98,14 +98,14 @@ pub(crate) type AnswerMethod<'a> = dyn Fn(&str, Vec<Value>) -> Result<Value, Str
 
 /// A topic with nothing in it to look up: whatever a rule names, it waits
 /// for.
-pub struct NoContext;
+pub struct EmptyTopic;
 
-impl TopicContext for NoContext {
-    fn get(&self, hash: &OpHash) -> Result<WrittenOp, Unanswered> {
+impl OperationLookup for EmptyTopic {
+    fn get(&self, hash: &OpHash) -> Result<WrittenOp, LookupError> {
         Err(MissingOp(*hash).into())
     }
 
-    fn get_log(&self, hash: &OpHash, _max_ops: usize) -> Result<Vec<WrittenOp>, Unanswered> {
+    fn get_log(&self, hash: &OpHash, _max_ops: usize) -> Result<Vec<WrittenOp>, LookupError> {
         Err(MissingOp(*hash).into())
     }
 }
@@ -139,9 +139,9 @@ impl Script {
         function: &str,
         args: &Value,
         ctx_values: &Map<String, Value>,
-        context: &dyn TopicContext,
+        context: &dyn OperationLookup,
         limits: Limits,
-    ) -> Result<Result<Value, SandboxError>, Unanswered> {
+    ) -> Result<Result<Value, SandboxError>, LookupError> {
         quickjs::call(&self.bytecode, function, args, ctx_values, context, limits)
     }
 

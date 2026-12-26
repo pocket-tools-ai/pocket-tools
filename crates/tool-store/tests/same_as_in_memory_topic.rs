@@ -1,4 +1,4 @@
-//! A tool's scenarios and checks play its rules in a `Playground`, and a
+//! A tool's scenarios and checks play its rules in a `InMemoryTopic`, and a
 //! device applies them in a `ToolStore`: a rule must see the same earlier
 //! operations in both, or a tool that passes its checks does something else
 //! once installed.
@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use fixtures::{author, op_hash, released, the_tools_author, whole_logs};
 use serde_json::{Value, json};
-use tool::{GenesisNonce, Op, OpHash, Playground, Tool, WrittenOp, testing::TestTool};
+use tool::{GenesisNonce, InMemoryTopic, Op, OpHash, Tool, WrittenOp, testing::TestTool};
 use tool_store::{Database, ReceivedOp, ToolStore};
 
 const SCHEMA: &str = r#"{ "type": "object" }"#;
@@ -43,7 +43,7 @@ fn list_with_thanks() -> Arc<Tool> {
             }",
         )
         .bundle()
-        .made_by(the_tools_author(), GenesisNonce::from([0; 16]))
+        .with_genesis_of(the_tools_author(), GenesisNonce::from([0; 16]))
         .compile()
         .unwrap();
     Arc::new(tool)
@@ -83,7 +83,7 @@ impl Written {
 }
 
 // Whoever is refused writes nothing after it: a device refuses the rest of
-// their log, and a playground only keeps what was accepted.
+// their log, and an in-memory topic only keeps what was accepted.
 fn written_naming_what_was_accepted_and_refused() -> Vec<Written> {
     let adds = |text: &str| json!({ "text": text });
     let removes = |item: &str| json!({ "item": op_hash(item) });
@@ -109,17 +109,17 @@ fn written_naming_what_was_accepted_and_refused() -> Vec<Written> {
     ]
 }
 
-fn accepted_by_a_playground(tool: &Tool, written: &[Written]) -> Vec<bool> {
-    let mut playground = Playground::new(tool, "items");
+fn accepted_by_an_in_memory_topic(tool: &Tool, written: &[Written]) -> Vec<bool> {
+    let mut in_memory_topic = InMemoryTopic::new(tool, "items");
     written
         .iter()
         .map(|written| {
             let ReceivedOp { op, .. } = written.as_received(tool);
-            let accepted = playground.validate(&op.written) == Ok(Ok(()));
+            let accepted = in_memory_topic.validate(&op.written) == Ok(Ok(()));
             if accepted {
-                playground.add_accepted_op(op.hash, op.written);
+                in_memory_topic.add_accepted_op(op.hash, op.written);
             } else {
-                playground.record_refused_op(op.hash);
+                in_memory_topic.record_refused_op(op.hash);
             }
             accepted
         })
@@ -153,12 +153,12 @@ fn accepted_by_a_device<'a>(
 }
 
 #[test]
-fn a_playground_and_a_device_accept_the_same_operations() {
+fn an_in_memory_topic_and_a_device_accept_the_same_operations() {
     let tool = list_with_thanks();
     let written = written_naming_what_was_accepted_and_refused();
     let meant: Vec<bool> = written.iter().map(|written| written.accepted).collect();
 
-    assert_eq!(accepted_by_a_playground(&tool, &written), meant);
+    assert_eq!(accepted_by_an_in_memory_topic(&tool, &written), meant);
     assert_eq!(accepted_by_a_device(&tool, &written, written.iter()), meant);
     assert_eq!(
         accepted_by_a_device(&tool, &written, written.iter().rev()),

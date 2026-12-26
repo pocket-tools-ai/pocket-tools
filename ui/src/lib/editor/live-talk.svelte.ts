@@ -181,8 +181,7 @@ export class LiveTalk {
 	/** As the conversation's, and the person talks again once what was
 	 * missing is there. */
 	private async beginOnceGranted(refused: GatewayRefusalReason) {
-		if (await this.conversation.offerWhatIsMissingOrSayUsedUp(refused))
-			this.begin(true);
+		if (await this.conversation.handleGatewayRefusal(refused)) this.begin(true);
 	}
 
 	private turnGrew(from: Line['from'], text: string, newTurn: boolean) {

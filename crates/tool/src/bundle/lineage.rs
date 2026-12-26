@@ -6,7 +6,7 @@ use super::{
     ToolBundle,
     layout::{self, GENESIS_PATH, HISTORY_DIR, RULES_DIR, TOPICS_DIR, parse_json},
 };
-use crate::{Author, GenesisNonce, NetworkId, Problem, ProblemKind, RulesHash, Tool};
+use crate::{Author, GenesisNonce, Problem, ProblemKind, RulesHash, Tool, ToolId};
 
 /// What a tool is from the day it is made, and never changes: the contents
 /// of its `genesis.json`, which every version's bundle carries as it was
@@ -28,7 +28,7 @@ impl Genesis {
     // same genesis written with other spaces is the same tool, in the same
     // network, and every part has a fixed length, so none runs into the
     // next.
-    pub fn network_id(&self) -> NetworkId {
+    pub fn tool_id(&self) -> ToolId {
         let mut hasher = blake3::Hasher::new();
         hasher.update(self.author.as_bytes());
         hasher.update(self.nonce.as_bytes());
@@ -49,7 +49,7 @@ impl ToolBundle {
     /// as, by writing its genesis. It begins with none of the past the files
     /// carried, since its data starts empty. `nonce` tells it apart from
     /// another the same author makes with the same rules.
-    pub fn made_by(mut self, author: Author, nonce: GenesisNonce) -> Self {
+    pub fn with_genesis_of(mut self, author: Author, nonce: GenesisNonce) -> Self {
         self.files.retain(|path, _| !path.starts_with(HISTORY_DIR));
         let genesis = Genesis {
             author,
@@ -67,7 +67,7 @@ impl ToolBundle {
     /// For whoever compiles files nobody made a tool of, to check them or
     /// to test with them: the same made-up tool each time.
     pub fn made_by_fictional_author(self, name: &str) -> Self {
-        self.made_by(Author::fictional(name), GenesisNonce::from([0; 16]))
+        self.with_genesis_of(Author::fictional(name), GenesisNonce::from([0; 16]))
     }
 
     /// These files as the version of the tool that comes after `previous`:

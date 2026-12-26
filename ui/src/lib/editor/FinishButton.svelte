@@ -5,14 +5,14 @@
 	import MdiIcon from '../MdiIcon.svelte';
 	import type { EditorMode } from '../bindings';
 	import { m } from '../paraglide/messages.js';
-	import type { Finishing } from './finishing';
+	import type { EditorExit } from './editor-exit';
 
 	let {
-		finishing,
+		editorExit,
 		disabled,
 		away = false,
 	}: {
-		finishing: Finishing;
+		editorExit: EditorExit;
 		disabled: boolean;
 		/** Out of the way of the bar's other buttons. */
 		away?: boolean;
@@ -25,7 +25,7 @@
 		tryingRequest: m.editor_accept,
 	};
 
-	const accepts = $derived(finishing.mode === 'tryingRequest');
+	const accepts = $derived(editorExit.mode === 'tryingRequest');
 </script>
 
 <!-- Save, suggest or accept: always at the bottom right. -->
@@ -33,10 +33,10 @@
 	iconOnly
 	class={away ? 'save swap away' : 'save swap'}
 	inert={away}
-	onclick={() => finishing.finish()}
+	onclick={() => editorExit.confirmAndHandIn()}
 	{disabled}
-	aria-label={LABELS[finishing.mode]()}
-	data-testid={accepts ? 'editor-accept' : 'editor-done'}
+	aria-label={LABELS[editorExit.mode]()}
+	data-testid={accepts ? 'editor-accept' : 'editor-hand-in'}
 >
 	<!-- Accepting a request is not saving one's own work. -->
 	<MdiIcon path={accepts ? mdiCheck : mdiContentSave} />

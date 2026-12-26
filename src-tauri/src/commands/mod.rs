@@ -2,14 +2,14 @@
 //! to the shell, through the tool API.
 
 pub mod bridged_calls;
-pub mod data;
 pub mod editor;
 mod error;
 pub mod error_reports;
 pub mod gateway;
+pub mod identity;
 pub mod microphone;
 pub mod notifications;
-pub mod personal;
+pub mod tool_calls;
 pub mod tools;
 #[cfg(target_os = "linux")]
 pub mod voice;

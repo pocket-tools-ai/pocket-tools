@@ -59,7 +59,7 @@ impl Refusal {
         }
     }
 
-    pub fn words(self) -> &'static str {
+    pub fn message(self) -> &'static str {
         match self {
             Refusal::SignedOut => "sign in first",
             Refusal::SignInNotTaken => "that sign-in was not taken",
@@ -93,7 +93,7 @@ impl Refusal {
 
 impl IntoResponse for Refusal {
     fn into_response(self) -> Response {
-        let body = json!({ "error": self.words(), "kind": self });
+        let body = json!({ "error": self.message(), "kind": self });
         // The Messages API's clients ask again on some of these statuses
         // unless told not to: asking again changes nothing here.
         let not_again = [("x-should-retry", "false")];

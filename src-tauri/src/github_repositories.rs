@@ -130,7 +130,7 @@ fn inside_folder<'a>(folder: &str, path: &'a str) -> Option<&'a str> {
     path.strip_prefix(folder)?.strip_prefix('/')
 }
 
-pub fn in_folder(folder: &str, path: &str) -> String {
+pub fn join_folder(folder: &str, path: &str) -> String {
     match folder.trim_matches('/') {
         "" => path.to_string(),
         folder => format!("{folder}/{path}"),
@@ -281,7 +281,7 @@ impl GithubRepositories {
                 .iter()
                 .find(|path| !files.keys().any(|file| is_at(file, path)));
             if let Some(missing) = missing {
-                return Err(snapshot.has_no(&in_folder(folder, missing)));
+                return Err(snapshot.has_no(&join_folder(folder, missing)));
             }
             files.retain(|file, _| paths.iter().any(|path| is_at(file, path)));
         }
@@ -292,7 +292,7 @@ impl GithubRepositories {
         let downloads = files.into_keys().map(str::to_owned).map(|path| {
             let snapshot = &snapshot;
             async move {
-                let contents = self.download(snapshot, &in_folder(folder, &path)).await?;
+                let contents = self.download(snapshot, &join_folder(folder, &path)).await?;
                 Ok::<_, RepositoryError>((path, contents))
             }
         });
@@ -307,7 +307,7 @@ impl GithubRepositories {
         let seen = self.seen.lock().unwrap().get(repository).cloned();
         match seen {
             Some(snapshot) => Ok(snapshot),
-            None => self.look_again(repository).await,
+            None => self.fetch_snapshot(repository).await,
         }
     }
 
@@ -316,7 +316,7 @@ impl GithubRepositories {
         &self,
         repository: &Repository,
     ) -> Result<Arc<Snapshot>, RepositoryError> {
-        match self.look_again(repository).await {
+        match self.fetch_snapshot(repository).await {
             Err(RepositoryError::AskedTooMuch | RepositoryError::NotReached(_)) => {
                 self.snapshot(repository).await
             }
@@ -324,7 +324,10 @@ impl GithubRepositories {
         }
     }
 
-    async fn look_again(&self, repository: &Repository) -> Result<Arc<Snapshot>, RepositoryError> {
+    async fn fetch_snapshot(
+        &self,
+        repository: &Repository,
+    ) -> Result<Arc<Snapshot>, RepositoryError> {
         let Repository { owner, name } = repository;
         let commit = at_path(&self.api, ["repos", owner, name, "commits", "HEAD"]);
         let asking = self

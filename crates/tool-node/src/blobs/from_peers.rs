@@ -10,14 +10,14 @@ use iroh_blobs::{
     protocol::{ChunkRanges, ChunkRangesExt, ChunkRangesSeq, GetRequest},
     util::connection_pool,
 };
-use tool::{Author, NetworkId};
+use tool::{Author, ToolId};
 use tool_store::{MAX_BLOB_BYTES, ToolStore};
 
 use super::needed::NamedIn;
 use crate::{Blobs, p2panda_ids::endpoint_id};
 
 /// Why a blob could not be fetched from someone.
-pub(crate) enum Missed {
+pub(crate) enum PeerFetchError {
     /// Larger than any blob may be, by a size checked against its hash:
     /// nobody is asked for it again.
     TooLarge(u64),
@@ -30,29 +30,29 @@ const FETCH_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// As p2panda names every protocol of a network, so the downloader reaches
 /// the same protocol the tool's nodes serve their blobs on.
-fn blobs_alpn_in(network: NetworkId) -> Vec<u8> {
-    p2panda_core::Hash::digest([iroh_blobs::ALPN, network.as_bytes().as_slice()].concat())
+fn blobs_alpn_in(tool_id: ToolId) -> Vec<u8> {
+    p2panda_core::Hash::digest([iroh_blobs::ALPN, tool_id.as_bytes().as_slice()].concat())
         .as_bytes()
         .to_vec()
 }
 
 /// Dials only within the tool's network, on the node's own endpoint.
-pub(super) fn downloader_in(
-    network: NetworkId,
-    blobs: &Blobs,
-    iroh: &iroh::Endpoint,
-) -> Downloader {
+pub(super) fn downloader_in(tool_id: ToolId, blobs: &Blobs, iroh: &iroh::Endpoint) -> Downloader {
     let mut dialing = connection_pool::Options::default();
     dialing.connect_timeout = CONNECT_TIMEOUT;
     Downloader::builder(blobs.store(), iroh)
-        .alpn(blobs_alpn_in(network))
+        .alpn(blobs_alpn_in(tool_id))
         .pool_options(dialing)
         .build()
 }
 
 /// The author of the operation that names the blob, then everyone else who
 /// wrote in its topic.
-pub(super) fn who_may_have(store: &ToolStore, me: &Author, named_in: &NamedIn) -> Vec<EndpointId> {
+pub(super) fn list_peers_that_may_have_blob(
+    store: &ToolStore,
+    me: &Author,
+    named_in: &NamedIn,
+) -> Vec<EndpointId> {
     let mut authors = vec![named_in.author];
     if let Ok(others) = store.authors(&named_in.topic) {
         authors.extend(others);
@@ -68,13 +68,13 @@ pub(super) fn who_may_have(store: &ToolStore, me: &Author, named_in: &NamedIn) -
 /// Fetches the blob into `blobs` from the first of `peers` that serves it.
 /// Its last chunk comes first: it says how large the blob is, verified
 /// against the hash, so nobody can fill this device.
-pub(super) async fn fetch_capped(
+pub(super) async fn fetch_blob_from_peers(
     downloader: &Downloader,
     blobs: &Blobs,
     hash: Hash,
     peers: Vec<EndpointId>,
-) -> Result<(), Missed> {
-    let failed = |error: String| Missed::Failed(error);
+) -> Result<(), PeerFetchError> {
+    let failed = |error: String| PeerFetchError::Failed(error);
     let last_chunk = GetRequest::new(
         hash,
         ChunkRangesSeq::from_ranges([ChunkRanges::last_chunk()]),
@@ -89,7 +89,7 @@ pub(super) async fn fetch_capped(
         .validated_size()
         .ok_or_else(|| failed("nobody said its size".to_string()))?;
     if size > MAX_BLOB_BYTES {
-        return Err(Missed::TooLarge(size));
+        return Err(PeerFetchError::TooLarge(size));
     }
     tokio::time::timeout(FETCH_TIMEOUT, downloader.download(hash, peers))
         .await
@@ -138,15 +138,15 @@ mod tests {
         let downloader = Downloader::new(blobs.store(), &me);
         let peers = vec![provider.id()];
 
-        let refused = fetch_capped(&downloader, &blobs, kept.hash(), peers.clone()).await;
-        assert!(matches!(refused, Err(Missed::TooLarge(_))));
+        let refused = fetch_blob_from_peers(&downloader, &blobs, kept.hash(), peers.clone()).await;
+        assert!(matches!(refused, Err(PeerFetchError::TooLarge(_))));
         assert!(!blobs.has(kept.hash()).await);
         // Only its last chunk came.
         let held = blobs.store().observe(kept.hash()).await.unwrap();
         assert!(!held.is_complete());
 
         assert!(
-            fetch_capped(&downloader, &blobs, fits.hash(), peers)
+            fetch_blob_from_peers(&downloader, &blobs, fits.hash(), peers)
                 .await
                 .is_ok()
         );

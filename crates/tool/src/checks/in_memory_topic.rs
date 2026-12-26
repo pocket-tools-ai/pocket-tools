@@ -4,34 +4,34 @@ use std::{
 };
 
 use crate::{
-    Author, InvalidReference, MissingOp, OpHash, Rejection, Tool, TopicContext, Unanswered,
-    WrittenOp,
+    Author, InvalidReference, LookupError, MissingOp, OpHash, OperationLookup, RulesRejection,
+    Tool, WrittenOp,
 };
 
 /// A tool's rules applied to one topic kept in memory, its operations
 /// arriving one after the other: each validated as a device validates it,
 /// then kept or refused by whoever plays it.
-pub struct Playground<'a> {
+pub struct InMemoryTopic<'a> {
     tool: &'a Tool,
     topic_type: String,
     ops: Vec<(OpHash, WrittenOp)>,
-    kept_by_hash: HashMap<OpHash, Kept>,
+    accepted_by_hash: HashMap<OpHash, AcceptedOpPosition>,
     logs: HashMap<Author, Vec<OpHash>>,
     refused: HashSet<OpHash>,
 }
 
-struct Kept {
+struct AcceptedOpPosition {
     index: usize,
     seq: u64,
 }
 
-impl<'a> Playground<'a> {
+impl<'a> InMemoryTopic<'a> {
     pub fn new(tool: &'a Tool, topic_type: &str) -> Self {
-        Playground {
+        InMemoryTopic {
             tool,
             topic_type: topic_type.to_string(),
             ops: Vec::new(),
-            kept_by_hash: HashMap::new(),
+            accepted_by_hash: HashMap::new(),
             logs: HashMap::new(),
             refused: HashSet::new(),
         }
@@ -39,7 +39,7 @@ impl<'a> Playground<'a> {
 
     /// The verdict on the operation, keeping nothing: none while it names
     /// one that was neither kept nor refused, which a device waits for.
-    pub fn validate(&self, op: &WrittenOp) -> Result<Result<(), Rejection>, MissingOp> {
+    pub fn validate(&self, op: &WrittenOp) -> Result<Result<(), RulesRejection>, MissingOp> {
         self.tool.validate(&self.topic_type, op, self)
     }
 
@@ -47,8 +47,8 @@ impl<'a> Playground<'a> {
     /// `ctx.getLog`, in order, up to the first that is not kept: the rules
     /// stop there.
     pub fn hashes_looked_up_by_rules(&self, op: &WrittenOp) -> Vec<OpHash> {
-        let watching = Watching {
-            playground: self,
+        let watching = LookupRecorder {
+            in_memory_topic: self,
             asked: RefCell::default(),
         };
         let _ = self.tool.validate(&self.topic_type, op, &watching);
@@ -60,9 +60,9 @@ impl<'a> Playground<'a> {
         let log = self.logs.entry(op.author).or_default();
         let seq = log.len() as u64;
         log.push(hash);
-        self.kept_by_hash.insert(
+        self.accepted_by_hash.insert(
             hash,
-            Kept {
+            AcceptedOpPosition {
                 index: self.ops.len(),
                 seq,
             },
@@ -81,8 +81,8 @@ impl<'a> Playground<'a> {
         &self.ops
     }
 
-    fn kept(&self, hash: &OpHash) -> Result<(&WrittenOp, u64), Unanswered> {
-        match self.kept_by_hash.get(hash) {
+    fn kept(&self, hash: &OpHash) -> Result<(&WrittenOp, u64), LookupError> {
+        match self.accepted_by_hash.get(hash) {
             Some(kept) => Ok((&self.ops[kept.index].1, kept.seq)),
             None if self.refused.contains(hash) => {
                 Err(InvalidReference::NamesRejectedOp(*hash).into())
@@ -92,34 +92,34 @@ impl<'a> Playground<'a> {
     }
 }
 
-impl TopicContext for Playground<'_> {
-    fn get(&self, hash: &OpHash) -> Result<WrittenOp, Unanswered> {
+impl OperationLookup for InMemoryTopic<'_> {
+    fn get(&self, hash: &OpHash) -> Result<WrittenOp, LookupError> {
         Ok(self.kept(hash)?.0.clone())
     }
 
-    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, Unanswered> {
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, LookupError> {
         let (newest, seq) = self.kept(hash)?;
         let up_to_newest = &self.logs[&newest.author][..=seq as usize];
         Ok(up_to_newest[up_to_newest.len().saturating_sub(max_ops)..]
             .iter()
-            .map(|logged| self.ops[self.kept_by_hash[logged].index].1.clone())
+            .map(|logged| self.ops[self.accepted_by_hash[logged].index].1.clone())
             .collect())
     }
 }
 
-struct Watching<'a> {
-    playground: &'a Playground<'a>,
+struct LookupRecorder<'a> {
+    in_memory_topic: &'a InMemoryTopic<'a>,
     asked: RefCell<Vec<OpHash>>,
 }
 
-impl TopicContext for Watching<'_> {
-    fn get(&self, hash: &OpHash) -> Result<WrittenOp, Unanswered> {
+impl OperationLookup for LookupRecorder<'_> {
+    fn get(&self, hash: &OpHash) -> Result<WrittenOp, LookupError> {
         self.asked.borrow_mut().push(*hash);
-        self.playground.get(hash)
+        self.in_memory_topic.get(hash)
     }
 
-    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, Unanswered> {
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, LookupError> {
         self.asked.borrow_mut().push(*hash);
-        self.playground.get_log(hash, max_ops)
+        self.in_memory_topic.get_log(hash, max_ops)
     }
 }

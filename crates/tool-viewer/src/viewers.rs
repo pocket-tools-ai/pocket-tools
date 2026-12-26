@@ -14,7 +14,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-use tool::{BundleHash, NetworkId, Tool, ToolError};
+use tool::{BundleHash, Tool, ToolError, ToolId};
 use tool_frame::{FolderFile, FolderRequest};
 use tool_node::{Blobs, Credentials, NewestVersionCheck, ToolNode, ToolNodeConfig, ToolNodeError};
 
@@ -46,19 +46,19 @@ pub enum ViewError {
 
 /// Who is looking at a tool right now, and since when nobody is.
 #[derive(Default)]
-struct Presence {
+struct ViewerCount {
     watching: usize,
     nobody_since: Option<Instant>,
 }
 
-struct Open {
+struct OpenTool {
     node: Arc<ToolNode>,
-    presence: Arc<Mutex<Presence>>,
+    presence: Arc<Mutex<ViewerCount>>,
 }
 
 // Each network is locked on its own: opening one, which may wait for its
 // author's versions, holds up no other.
-type Slot = Arc<tokio::sync::Mutex<Option<Open>>>;
+type Slot = Arc<tokio::sync::Mutex<Option<OpenTool>>>;
 
 /// Cheap to clone: every clone is the same viewers.
 #[derive(Clone)]
@@ -71,9 +71,9 @@ struct Inner {
     iroh_relay: Option<tool_node::RelayUrl>,
     networks_dir: PathBuf,
     limits: Limits,
-    slots: Mutex<HashMap<NetworkId, Slot>>,
+    slots: Mutex<HashMap<ToolId, Slot>>,
     /// Which network each bundle a link named is of, once fetched.
-    bundles: Mutex<HashMap<BundleHash, NetworkId>>,
+    bundles: Mutex<HashMap<BundleHash, ToolId>>,
     open: AtomicUsize,
 }
 
@@ -109,12 +109,12 @@ fn last_viewed(dir: &Path) -> Option<SystemTime> {
 }
 
 /// Someone looking at a tool: its node stays open while this is held.
-pub struct Watching {
+pub struct ViewerGuard {
     pub node: Arc<ToolNode>,
-    presence: Arc<Mutex<Presence>>,
+    presence: Arc<Mutex<ViewerCount>>,
 }
 
-impl Drop for Watching {
+impl Drop for ViewerGuard {
     fn drop(&mut self) {
         let mut presence = locked(&self.presence);
         presence.watching -= 1;
@@ -141,36 +141,36 @@ impl OpenTools {
         })))
     }
 
-    fn slot(&self, network: NetworkId) -> Slot {
-        locked(&self.0.slots).entry(network).or_default().clone()
+    fn slot(&self, tool_id: ToolId) -> Slot {
+        locked(&self.0.slots).entry(tool_id).or_default().clone()
     }
 
-    fn all_slots(&self) -> Vec<(NetworkId, Slot)> {
+    fn all_slots(&self) -> Vec<(ToolId, Slot)> {
         locked(&self.0.slots)
             .iter()
-            .map(|(network, slot)| (*network, slot.clone()))
+            .map(|(tool_id, slot)| (*tool_id, slot.clone()))
             .collect()
     }
 
-    fn network_dir(&self, network: NetworkId) -> PathBuf {
-        self.0.networks_dir.join(network.to_string())
+    fn network_dir(&self, tool_id: ToolId) -> PathBuf {
+        self.0.networks_dir.join(tool_id.to_string())
     }
 
     /// The node of the tool whose bundle a link names, opened for the first
     /// person to look: open for as long as what this gives is held, and a
     /// while after.
-    pub async fn open_tool_for_viewer(&self, bundle: BundleHash) -> Result<Watching, ViewError> {
+    pub async fn open_tool_for_viewer(&self, bundle: BundleHash) -> Result<ViewerGuard, ViewError> {
         let known = locked(&self.0.bundles).get(&bundle).copied();
-        let (network, tool) = match known {
-            Some(network) => (network, None),
+        let (tool_id, tool) = match known {
+            Some(tool_id) => (tool_id, None),
             None => {
                 let tool = self.fetch(bundle).await?;
-                let network = tool.network_id();
-                locked(&self.0.bundles).insert(bundle, network);
-                (network, Some(tool))
+                let tool_id = tool.id();
+                locked(&self.0.bundles).insert(bundle, tool_id);
+                (tool_id, Some(tool))
             }
         };
-        let slot = self.slot(network);
+        let slot = self.slot(tool_id);
         let mut open = slot.lock().await;
         if open.is_none() {
             let tool = match tool {
@@ -184,7 +184,7 @@ impl OpenTools {
         let mut presence = locked(&open.presence);
         presence.watching += 1;
         presence.nobody_since = None;
-        Ok(Watching {
+        Ok(ViewerGuard {
             node: open.node.clone(),
             presence: open.presence.clone(),
         })
@@ -211,7 +211,7 @@ impl OpenTools {
 
     /// Opens the tool's node, once it is sure its author published this
     /// bundle, and on the author's newest version if it is another.
-    async fn start(&self, tool: Tool, bundle: BundleHash) -> Result<Open, ViewError> {
+    async fn start(&self, tool: Tool, bundle: BundleHash) -> Result<OpenTool, ViewError> {
         let limit = self.0.limits.open_tools;
         let counted = self
             .0
@@ -229,13 +229,13 @@ impl OpenTools {
         started
     }
 
-    async fn start_counted(&self, tool: Tool, bundle: BundleHash) -> Result<Open, ViewError> {
-        let network = tool.network_id();
-        let synced_before = self.network_dir(network).exists();
+    async fn start_counted(&self, tool: Tool, bundle: BundleHash) -> Result<OpenTool, ViewError> {
+        let tool_id = tool.id();
+        let synced_before = self.network_dir(tool_id).exists();
         let node = self.open_node(Arc::new(tool), bundle).await?;
-        let patience = self.0.limits.versions_patience;
+        let timeout = self.0.limits.versions_timeout;
         if !node
-            .wait_until_author_published_bundle(bundle, patience)
+            .wait_until_author_published_bundle(bundle, timeout)
             .await
         {
             node.close().await;
@@ -243,37 +243,37 @@ impl OpenTools {
             // kept no longer than it took to find out. What was synced of the
             // network before stays: the relay may only have been slow.
             if !synced_before {
-                self.delete_tool_data(network).await;
+                self.delete_tool_data(tool_id).await;
             }
             return Err(ViewError::NotPublished);
         }
         let node = match node.versions().check_newest_version(bundle).await? {
             NewestVersionCheck::Ready { tool, bundle } => {
                 node.close().await;
-                locked(&self.0.bundles).insert(bundle, network);
+                locked(&self.0.bundles).insert(bundle, tool_id);
                 self.open_node(tool, bundle).await?
             }
             NewestVersionCheck::Refused(reason) => {
-                tracing::warn!(%network, %reason, "the newest version is refused");
+                tracing::warn!(%tool_id, %reason, "the newest version is refused");
                 node
             }
             NewestVersionCheck::UpToDate | NewestVersionCheck::BundleNotArrivedYet => node,
         };
-        tracing::info!(%network, "opened");
-        Ok(Open {
+        tracing::info!(%tool_id, "opened");
+        Ok(OpenTool {
             node: Arc::new(node),
             presence: Arc::default(),
         })
     }
 
     async fn open_node(&self, tool: Arc<Tool>, bundle: BundleHash) -> Result<ToolNode, ViewError> {
-        let network = tool.network_id();
-        let dir = self.network_dir(network);
+        let tool_id = tool.id();
+        let dir = self.network_dir(tool_id);
         touch(&dir)?;
         // As on a device that has the tool installed.
         let blobs = &self.0.blobs;
         let (_, _kept) = blobs.put_bundle(tool.bundle()).await?;
-        blobs.keep_running_bundle(network, bundle).await?;
+        blobs.keep_running_bundle(tool_id, bundle).await?;
         Ok(ToolNode::open(ToolNodeConfig {
             tool,
             credentials: self.0.credentials.clone(),
@@ -287,12 +287,8 @@ impl OpenTools {
 
     /// What the folder of a tool someone is looking at holds: its files, and
     /// the blobs of its topics in the open.
-    pub async fn find(
-        &self,
-        network: NetworkId,
-        request: &FolderRequest<'_>,
-    ) -> Option<FolderFile> {
-        let slot = locked(&self.0.slots).get(&network).cloned()?;
+    pub async fn find(&self, tool_id: ToolId, request: &FolderRequest<'_>) -> Option<FolderFile> {
+        let slot = locked(&self.0.slots).get(&tool_id).cloned()?;
         let node = slot.lock().await.as_ref()?.node.clone();
         match request {
             FolderRequest::ToolApi | FolderRequest::ErrorReporter => None,
@@ -330,7 +326,7 @@ impl OpenTools {
     /// what fills the disk the most, go with it: the next node fetches them
     /// again. Its operations stay, so the next visit is quick.
     pub async fn close_idle(&self) {
-        for (network, slot) in self.all_slots() {
+        for (tool_id, slot) in self.all_slots() {
             // One that is opening, which may take a while, isn't idle.
             let Ok(mut open) = slot.try_lock() else {
                 continue;
@@ -346,25 +342,25 @@ impl OpenTools {
                 continue;
             }
             let closing = open.take().expect("open");
-            self.close(network, &closing).await;
+            self.close(tool_id, &closing).await;
         }
     }
 
-    async fn close(&self, network: NetworkId, open: &Open) {
+    async fn close(&self, tool_id: ToolId, open: &OpenTool) {
         // What it syncs next time is what its pages read then: the topics
         // of this visit's pages are let go, keeping what they hold.
         if let Ok(topics) = open.node.list_topics() {
             for topic in topics {
-                let _ = open.node.leave(&topic.id()).await;
+                let _ = open.node.unsubscribe_from_topic(&topic.id()).await;
             }
         }
         open.node.close().await;
         self.0.open.fetch_sub(1, Ordering::SeqCst);
-        if let Err(error) = self.0.blobs.release_needed_blobs(network).await {
-            tracing::warn!(%network, %error, "its blobs could not be let go");
+        if let Err(error) = self.0.blobs.release_needed_blobs(tool_id).await {
+            tracing::warn!(%tool_id, %error, "its blobs could not be let go");
         }
-        let _ = touch(&self.network_dir(network));
-        tracing::info!(%network, "closed");
+        let _ = touch(&self.network_dir(tool_id));
+        tracing::info!(%tool_id, "closed");
     }
 
     /// Lets go of everything of each tool nobody has looked at for
@@ -375,48 +371,48 @@ impl OpenTools {
         };
         let retention = self.0.limits.retention;
         for dir in dirs.flatten() {
-            let Some(network) = dir.file_name().to_str().and_then(|name| name.parse().ok()) else {
+            let Some(tool_id) = dir.file_name().to_str().and_then(|name| name.parse().ok()) else {
                 continue;
             };
             let forgotten = last_viewed(&dir.path())
                 .is_none_or(|viewed| viewed.elapsed().unwrap_or_default() >= retention);
             if forgotten {
-                self.delete_tool_unless_open(network).await;
+                self.delete_tool_unless_open(tool_id).await;
             }
         }
     }
 
     // Its slot stays: someone may be waiting on it to open the tool again,
     // and would open it in a slot nobody else sees.
-    async fn delete_tool_unless_open(&self, network: NetworkId) {
-        let slot = self.slot(network);
+    async fn delete_tool_unless_open(&self, tool_id: ToolId) {
+        let slot = self.slot(tool_id);
         // One that is opening is being looked at.
         let Ok(open) = slot.try_lock() else {
             return;
         };
         if open.is_none() {
-            self.delete_tool_data(network).await;
-            tracing::info!(%network, "let go");
+            self.delete_tool_data(tool_id).await;
+            tracing::info!(%tool_id, "let go");
         }
     }
 
     /// Everything kept of the network, whose node is not open: whoever
     /// discards holds its slot.
-    async fn delete_tool_data(&self, network: NetworkId) {
-        locked(&self.0.bundles).retain(|_, of| *of != network);
-        if let Err(error) = self.0.blobs.forget_tool(network).await {
-            tracing::warn!(%network, %error, "its blobs could not be let go");
+    async fn delete_tool_data(&self, tool_id: ToolId) {
+        locked(&self.0.bundles).retain(|_, of| *of != tool_id);
+        if let Err(error) = self.0.blobs.forget_tool(tool_id).await {
+            tracing::warn!(%tool_id, %error, "its blobs could not be let go");
         }
-        if let Err(error) = std::fs::remove_dir_all(self.network_dir(network)) {
-            tracing::warn!(%network, %error, "its folder could not be removed");
+        if let Err(error) = std::fs::remove_dir_all(self.network_dir(tool_id)) {
+            tracing::warn!(%tool_id, %error, "its folder could not be removed");
         }
     }
 
     /// Closes every node, as the viewer stops.
     pub async fn close_all(&self) {
-        for (network, slot) in self.all_slots() {
+        for (tool_id, slot) in self.all_slots() {
             if let Some(open) = slot.lock().await.take() {
-                self.close(network, &open).await;
+                self.close(tool_id, &open).await;
             }
         }
     }

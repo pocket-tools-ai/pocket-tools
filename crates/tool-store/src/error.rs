@@ -4,9 +4,9 @@ use super::versions::VersionRejection;
 
 /// Why an operation this device is about to write is refused.
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
-pub enum Rejection {
+pub enum WriteRejection {
     #[error(transparent)]
-    Rules(#[from] tool::Rejection),
+    Rules(#[from] tool::RulesRejection),
     #[error(transparent)]
     Version(#[from] VersionRejection),
     #[error(transparent)]
@@ -41,7 +41,7 @@ pub enum StoreError {
     #[error(transparent)]
     UnknownTopicType(#[from] UnknownOpType),
     #[error("the tool's rules refuse it: {0}")]
-    Rejected(#[from] Rejection),
+    Rejected(#[from] WriteRejection),
     #[error("the tool's rules can't judge it yet: {0}")]
     NamesMissingOp(#[from] tool::MissingOp),
     #[error(

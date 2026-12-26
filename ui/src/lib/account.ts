@@ -4,7 +4,7 @@ import { signIn as signInWithGoogle } from '@choochmeque/tauri-plugin-google-aut
 import { invoke } from '@tauri-apps/api/core';
 
 import { commands } from './bindings';
-import { openSession } from './gateway';
+import { signInWithToken } from './gateway';
 
 export type Provider = 'google' | 'apple';
 
@@ -13,7 +13,7 @@ export type Provider = 'google' | 'apple';
 export async function signIn(provider: Provider): Promise<void> {
 	const token =
 		provider === 'google' ? await googleToken() : await appleToken();
-	await openSession(provider, token);
+	await signInWithToken(provider, token);
 }
 
 async function googleToken(): Promise<string> {

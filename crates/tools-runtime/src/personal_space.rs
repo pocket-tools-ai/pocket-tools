@@ -19,7 +19,7 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_stream::StreamExt;
-use tool::{BundleHash, FunctionHash, NetworkId};
+use tool::{BundleHash, FunctionHash, ToolId};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
@@ -42,9 +42,10 @@ pub enum PersonalSpaceError {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolRecord {
-    /// Named after its genesis, the same whatever version it runs. A tool
-    /// and its network are one: written as hex, this is the tool's id.
-    pub network_id: NetworkId,
+    /// Named after its genesis, the same whatever version it runs.
+    // As the records already in personal spaces have it.
+    #[serde(rename = "networkId")]
+    pub tool_id: ToolId,
     /// The bundle the tool runs.
     pub bundle_hash: BundleHash,
 }
@@ -53,9 +54,9 @@ pub struct ToolRecord {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct BridgedCall {
-    pub caller: NetworkId,
+    pub caller: ToolId,
     pub function_hash: FunctionHash,
-    pub target: NetworkId,
+    pub target: ToolId,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
@@ -70,14 +71,14 @@ pub enum Permission {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct DecidedPermissions {
     /// They have not decided on a tool that is not here.
-    pub permissions: HashMap<NetworkId, Permission>,
+    pub permissions: HashMap<ToolId, Permission>,
     /// The one that answers when only one should.
-    pub preferred: Option<NetworkId>,
+    pub preferred: Option<ToolId>,
 }
 
 impl DecidedPermissions {
     /// Whether they are still on this device or not.
-    pub fn granted(&self) -> impl Iterator<Item = NetworkId> {
+    pub fn granted(&self) -> impl Iterator<Item = ToolId> {
         self.permissions
             .iter()
             .filter(|(_, permission)| **permission == Permission::Granted)
@@ -90,18 +91,21 @@ impl DecidedPermissions {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub(crate) enum PersonalOp {
     SetIdentityTool {
-        network_id: NetworkId,
+        #[serde(rename = "network_id")]
+        tool_id: ToolId,
     },
     ToolInstalled(ToolRecord),
     ToolRemoved {
-        network_id: NetworkId,
+        #[serde(rename = "network_id")]
+        tool_id: ToolId,
     },
     GrantBridgedCallPermission(BridgedCall),
     DenyBridgedCallPermission(BridgedCall),
     /// Of those granted, the one that answers when only one should.
     SetPreferredBridgedCallTarget(BridgedCall),
     SetMicrophonePermission {
-        network_id: NetworkId,
+        #[serde(rename = "network_id")]
+        tool_id: ToolId,
         permission: Permission,
     },
 }
@@ -111,10 +115,10 @@ pub(crate) enum PersonalOp {
 pub(crate) struct PersonalSpaceContents {
     /// What a tool is called lives in its files, which can change.
     pub tools: Vec<ToolRecord>,
-    pub identity_tool_id: Option<NetworkId>,
+    pub identity_tool_id: Option<ToolId>,
     /// By the tool that calls and the function.
-    pub decided_permissions: HashMap<(NetworkId, FunctionHash), DecidedPermissions>,
-    pub microphone_permissions: HashMap<NetworkId, Permission>,
+    pub decided_permissions: HashMap<(ToolId, FunctionHash), DecidedPermissions>,
+    pub microphone_permissions: HashMap<ToolId, Permission>,
     // What this device publishes is applied as it is published, and then
     // arrives like anyone's.
     applied: HashSet<Hash>,
@@ -133,24 +137,23 @@ impl PersonalSpaceContents {
             return false;
         }
         match op {
-            PersonalOp::SetIdentityTool { network_id } => self.identity_tool_id = Some(network_id),
+            PersonalOp::SetIdentityTool { tool_id } => self.identity_tool_id = Some(tool_id),
             PersonalOp::ToolInstalled(record) => {
                 match self
                     .tools
                     .iter_mut()
-                    .find(|installed| installed.network_id == record.network_id)
+                    .find(|installed| installed.tool_id == record.tool_id)
                 {
                     Some(installed) => *installed = record,
                     None => self.tools.push(record),
                 }
             }
-            PersonalOp::ToolRemoved { network_id } => {
-                self.tools
-                    .retain(|installed| installed.network_id != network_id);
+            PersonalOp::ToolRemoved { tool_id } => {
+                self.tools.retain(|installed| installed.tool_id != tool_id);
                 // Installed again, it asks again.
                 self.decided_permissions
-                    .retain(|(caller, _), _| *caller != network_id);
-                self.microphone_permissions.remove(&network_id);
+                    .retain(|(caller, _), _| *caller != tool_id);
+                self.microphone_permissions.remove(&tool_id);
             }
             PersonalOp::GrantBridgedCallPermission(call) => {
                 let decided = self.decided_permissions_mut(&call);
@@ -164,10 +167,10 @@ impl PersonalSpaceContents {
                 self.decided_permissions_mut(&call).preferred = Some(call.target);
             }
             PersonalOp::SetMicrophonePermission {
-                network_id,
+                tool_id,
                 permission,
             } => {
-                self.microphone_permissions.insert(network_id, permission);
+                self.microphone_permissions.insert(tool_id, permission);
             }
         }
         true
@@ -306,12 +309,29 @@ async fn close_connection(node: &p2panda::Node) {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     fn record() -> ToolRecord {
         ToolRecord {
-            network_id: "b".repeat(64).parse().unwrap(),
+            tool_id: "b".repeat(64).parse().unwrap(),
             bundle_hash: "a".repeat(64).parse().unwrap(),
+        }
+    }
+
+    #[test]
+    fn operations_already_in_personal_spaces_are_still_read() {
+        let (tool, bundle) = ("b".repeat(64), "a".repeat(64));
+        let written = [
+            json!({ "type": "setIdentityTool", "network_id": tool }),
+            json!({ "type": "toolInstalled", "networkId": tool, "bundleHash": bundle }),
+            json!({ "type": "toolRemoved", "network_id": tool }),
+            json!({ "type": "setMicrophonePermission", "network_id": tool, "permission": "granted" }),
+        ];
+        for op in written {
+            let read: PersonalOp = serde_json::from_value(op.clone()).unwrap();
+            assert_eq!(serde_json::to_value(read).unwrap(), op);
         }
     }
 
@@ -340,12 +360,12 @@ mod tests {
     #[test]
     fn an_operation_that_arrives_again_changes_nothing() {
         let installed = Hash::digest(b"installed");
-        let network_id = record().network_id;
+        let tool_id = record().tool_id;
         let mut personal = PersonalSpaceContents::default();
         assert!(personal.apply(installed, PersonalOp::ToolInstalled(record())));
         assert!(personal.apply(
             Hash::digest(b"removed"),
-            PersonalOp::ToolRemoved { network_id }
+            PersonalOp::ToolRemoved { tool_id }
         ));
         // This device's own, back from the personal space after the tool
         // went.

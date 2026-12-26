@@ -6,7 +6,7 @@ use std::{collections::HashMap, time::Duration};
 
 use futures::StreamExt;
 use supabase_relay::Supabase;
-use tool::{NetworkId, TopicId};
+use tool::{ToolId, TopicId};
 
 use tools_runtime::ToolsRuntime;
 
@@ -26,7 +26,7 @@ pub async fn keep_followed_topics_pushed(tools: ToolsRuntime, supabase: Supabase
     let mut told = None;
     let mut retry = SHORTEST_RETRY;
     loop {
-        let retrying = match tell_followed(&tools, &supabase, &mut told).await {
+        let retrying = match send_followed_topics(&tools, &supabase, &mut told).await {
             Ok(()) => {
                 retry = SHORTEST_RETRY;
                 None
@@ -57,10 +57,10 @@ async fn sleep_if(retrying: Option<Duration>) {
 /// Tells the relay the topics followed in every tool, unless it was told
 /// them as they are: the first time replaces whatever it kept from before,
 /// in tools no longer here too.
-async fn tell_followed(
+async fn send_followed_topics(
     tools: &ToolsRuntime,
     supabase: &Supabase,
-    told: &mut Option<HashMap<NetworkId, Vec<TopicId>>>,
+    told: &mut Option<HashMap<ToolId, Vec<TopicId>>>,
 ) -> Result<(), Error> {
     let followed = tools.followed_topics()?;
     if told.as_ref() == Some(&followed) {

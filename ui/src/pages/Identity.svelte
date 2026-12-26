@@ -17,18 +17,14 @@
 	import { alertOnFailure } from '../lib/dialogs';
 	import { messageOf } from '../lib/errors';
 	import { m } from '../lib/paraglide/messages.js';
-	import {
-		identityAvatarUrlQuery,
-		identityNameQuery,
-		saveIdentity,
-	} from '../lib/queries/identity';
+	import { identityQueries, saveIdentity } from '../lib/queries/identity';
 
 	const AVATAR_PIXELS = 512;
 	// As the identity tool's rules have it.
 	const NAME_MAX_LENGTH = 40;
 
-	const savedName = createQuery(() => identityNameQuery());
-	const savedAvatarUrl = createQuery(() => identityAvatarUrlQuery());
+	const savedName = createQuery(() => identityQueries.name());
+	const savedAvatarUrl = createQuery(() => identityQueries.avatarUrl());
 	// Then the app shows this before the launcher, and goes on by itself.
 	const isFirstTime = savedName.data === '';
 

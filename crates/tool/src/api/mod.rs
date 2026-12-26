@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use serde_json::Value;
 
-use crate::{Author, BlobHash, LogId, NetworkId, Op, TopicId};
+use crate::{Author, BlobHash, LogId, Op, ToolId, TopicId};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -104,7 +104,7 @@ pub struct CalledToolResult {
 /// What the caller is told of a tool it called.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct CalledTool {
-    pub id: NetworkId,
+    pub id: ToolId,
     pub name: String,
 }
 
@@ -126,7 +126,7 @@ mod tests {
 
     #[test]
     fn a_result_has_an_output_or_an_error() {
-        let id = NetworkId::of(b"a list");
+        let id = ToolId::of(b"a list");
         let as_json = |result| {
             let name = "Compra".to_string();
             let tool = CalledTool { id, name };

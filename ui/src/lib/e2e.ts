@@ -20,7 +20,7 @@ import { simulateVoice } from './voice/voice';
 
 declare global {
 	interface Window {
-		toolApiForTests: ToolApiForTests;
+		appForTests: ToolApiForTests;
 	}
 }
 
@@ -63,7 +63,7 @@ async function onlyToolId(): Promise<string> {
 }
 
 /** What the end-to-end tests do with the device's only tool. */
-const toolApiForTests = {
+const appForTests = {
 	/** As the system hands the running app a tool file the person opened. */
 	openToolFile: installFromFile,
 	/** A file of the version of the tool this device runs. */
@@ -154,13 +154,13 @@ const toolApiForTests = {
 		])) as Member[],
 };
 
-export type ToolApiForTests = typeof toolApiForTests;
+export type ToolApiForTests = typeof appForTests;
 
 /** The end-to-end tests reach a tool's data the way the tool itself does,
  * from the launcher's window: without entering the tool's own window and
  * frame, which a desktop shows only while the tool is open. */
-export function exposeToolApiToTests() {
-	window.toolApiForTests = toolApiForTests;
+export function exposeAppToTests() {
+	window.appForTests = appForTests;
 	events.toolClosed.listen(({ payload: toolId }) => {
 		for (const watched of watchedByTool.get(toolId)?.values() ?? []) {
 			watched.stop();

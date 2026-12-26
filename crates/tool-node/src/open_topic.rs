@@ -45,7 +45,7 @@ pub(crate) fn spawn(task: impl Future<Output = ()> + Send + 'static) -> Task {
 /// device's own operations in the order of its log.
 pub(crate) struct Published<'a> {
     pub header: Header,
-    pub in_log_order: MutexGuard<'a, ()>,
+    pub publishing_lock: MutexGuard<'a, ()>,
 }
 
 /// Raw bytes, since p2panda's subscription stalls on anything that does not
@@ -121,7 +121,7 @@ impl<M: Payload> SyncingPublicTopic<M> {
 
     /// Signs the message as this device's author.
     pub(crate) async fn publish(&self, message: M) -> Result<Published<'_>, ToolNodeError> {
-        let in_log_order = self.publishing.lock().await;
+        let publishing_lock = self.publishing.lock().await;
         let processed = self
             .publisher
             .publish(message)
@@ -134,7 +134,7 @@ impl<M: Payload> SyncingPublicTopic<M> {
         }
         Ok(Published {
             header: processed.header().clone(),
-            in_log_order,
+            publishing_lock,
         })
     }
 

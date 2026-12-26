@@ -135,7 +135,7 @@ impl Sessions {
     }
 
     /// The account of whoever a signer signed this token for, in this app.
-    async fn account_at(&self, signer: &Signer, token: &str) -> Result<String, Error> {
+    async fn verify_token(&self, signer: &Signer, token: &str) -> Result<String, Error> {
         let unsigned = || Error::NotSignedForTheApp(signer.provider.name);
         let header = decode_header(token).map_err(|_| unsigned())?;
         // Signed with one of the signer's published keys, never with a
@@ -159,8 +159,9 @@ impl Sessions {
     pub async fn sign_in(&self, provider_name: &str, token: &str) -> Result<String, Error> {
         let mut signers = self.signers.iter();
         let signer = signers.find(|signer| signer.provider.name == provider_name);
-        let signer = signer.ok_or_else(|| Error::NobodySignsInWith(provider_name.to_string()))?;
-        let account = self.account_at(signer, token).await?;
+        let signer =
+            signer.ok_or_else(|| Error::UnknownSignInProvider(provider_name.to_string()))?;
+        let account = self.verify_token(signer, token).await?;
         let now = UNIX_EPOCH.elapsed()?;
         let session = Claims {
             sub: account,

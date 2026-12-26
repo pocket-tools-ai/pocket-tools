@@ -10,7 +10,7 @@ use std::fmt;
 
 use tauri::http::{Response, Uri};
 
-use tool::NetworkId;
+use tool::ToolId;
 use tool_frame::FolderFile;
 pub use tool_frame::{FolderRequest, status};
 use tool_node::ShownBlob;
@@ -39,8 +39,8 @@ const DRIVER_SCRIPTS: &str = " 'unsafe-eval'";
 const DRIVER_SCRIPTS: &str = "";
 
 pub enum Folder<'a> {
-    Tool(NetworkId),
-    Icon(NetworkId),
+    Tool(ToolId),
+    Icon(ToolId),
     DraftOfEditor(&'a str),
     RenderOfEditor(&'a str),
 }
@@ -56,13 +56,13 @@ impl fmt::Display for Folder<'_> {
     }
 }
 
-fn labels_of(tool_id: &NetworkId) -> String {
+fn labels_of(tool_id: &ToolId) -> String {
     let hex = tool_id.to_string();
     let (start, end) = hex.split_at(LABEL_DIGITS);
     format!("{start}.{end}")
 }
 
-fn tool_id_in(labels: &str) -> Option<NetworkId> {
+fn tool_id_in(labels: &str) -> Option<ToolId> {
     let (start, end) = labels.split_once('.')?;
     let is_whole = start.len() == LABEL_DIGITS;
     is_whole.then(|| format!("{start}{end}").parse().ok())?
@@ -171,7 +171,7 @@ mod tests {
 
     #[test]
     fn a_tool_may_load_from_its_own_folder_alone() {
-        let tool_id = NetworkId::of(b"compra");
+        let tool_id = ToolId::of(b"compra");
         let page = served(Folder::Tool(tool_id), "index.html", Some(b""), None);
         let policy = page.headers()[header::CONTENT_SECURITY_POLICY]
             .to_str()
@@ -200,7 +200,7 @@ mod tests {
 
     #[test]
     fn each_folder_is_found_again_from_its_address() {
-        let tool_id = NetworkId::of(b"compra");
+        let tool_id = ToolId::of(b"compra");
         for folder in [
             Folder::Tool(tool_id),
             Folder::Icon(tool_id),
@@ -228,7 +228,7 @@ mod tests {
                 .unwrap()
                 .to_string()
         };
-        let compra = host(Folder::Tool(NetworkId::of(b"compra")));
+        let compra = host(Folder::Tool(ToolId::of(b"compra")));
         for elsewhere in ["localhost", "tool.localhost", "tauri.localhost"] {
             assert_ne!(compra, elsewhere);
             assert!(
@@ -237,7 +237,7 @@ mod tests {
                     .is_none()
             );
         }
-        assert_ne!(compra, host(Folder::Tool(NetworkId::of(b"menus"))));
+        assert_ne!(compra, host(Folder::Tool(ToolId::of(b"menus"))));
         assert!(compra.split('.').all(|label| label.len() <= 63));
     }
 

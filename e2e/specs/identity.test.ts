@@ -23,18 +23,18 @@ describe('who the person is, asked before anything else', () => {
 	step('she says it once, and its tool is not among hers', async () => {
 		// Launching the first time introduces her.
 		marta = await devices.launch('marta');
-		await marta.page('launcher-empty');
+		await marta.untilPage('launcher-empty');
 		marta = await devices.launch('marta');
-		await marta.page('launcher-empty');
+		await marta.untilPage('launcher-empty');
 	});
 
 	step('her account page has her name, which opens to change it', async () => {
 		await marta.$('launcher-account').click();
-		await marta.page('account-page');
+		await marta.untilPage('account-page');
 		assert.equal(await nameOnAccountPage(), 'marta');
 
 		await marta.$('account-identity').$('.item-link').click();
-		await marta.page('identity-page');
+		await marta.untilPage('identity-page');
 		await marta.browser
 			.$('.page-current input[name="name"]')
 			.setValue('Marta Puig');
@@ -57,7 +57,7 @@ describe('who the person is, asked before anything else', () => {
 		});
 		await marta.$('identity-avatar').waitForDisplayed();
 		await marta.$('identity-save').click();
-		await marta.page('account-page');
+		await marta.untilPage('account-page');
 	});
 
 	step('the app shows the new name and her picture at once', async () => {
@@ -80,11 +80,11 @@ describe('who the person is, asked before anything else', () => {
 	step('changing only her name keeps her picture', async () => {
 		await untilNoPageIsComingIn();
 		await marta.$('account-identity').$('.item-link').click();
-		await marta.page('identity-page');
+		await marta.untilPage('identity-page');
 		await marta.$('identity-avatar').waitForDisplayed();
 		await marta.browser.$('.page-current input[name="name"]').setValue('Marta');
 		await marta.$('identity-save').click();
-		await marta.page('account-page');
+		await marta.untilPage('account-page');
 		await marta.browser.waitUntil(
 			async () => (await nameOnAccountPage()) === 'Marta',
 			{ timeoutMsg: 'the account page kept the old name' },
@@ -113,7 +113,7 @@ describe('who the person is, asked before anything else', () => {
 
 	step('a tool she lets see it is told on her account page', async () => {
 		await marta.browser.execute(
-			file => void window.toolApiForTests.openToolFile(file),
+			file => void window.appForTests.openToolFile(file),
 			toolFile('greeting', devices.dir),
 		);
 		await agreeToInstall(marta);
@@ -128,12 +128,12 @@ describe('who the person is, asked before anything else', () => {
 
 		// The account page reads again who asked when it opens.
 		await goBack(marta);
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 		await marta.$('launcher-account').click();
-		await marta.page('account-page');
+		await marta.untilPage('account-page');
 		await untilNoPageIsComingIn();
 		await marta.$('account-identity-permissions').$('.item-link').click();
-		await marta.page('identity-permissions-page');
+		await marta.untilPage('identity-permissions-page');
 		assert.match(await marta.$('identity-seen-by').getText(), /Salutació/);
 	});
 

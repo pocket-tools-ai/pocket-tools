@@ -15,7 +15,7 @@ pub struct Report {
 }
 
 impl Report {
-    pub fn refusing(finding: Finding) -> Self {
+    pub fn with_problem(finding: Finding) -> Self {
         Report {
             problems: vec![finding],
             notes: Vec::new(),

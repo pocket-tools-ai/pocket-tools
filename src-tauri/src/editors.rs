@@ -18,16 +18,16 @@ use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 use tool::api::ApiCall;
 use tool::{
-    BundleHash, NetworkId, OpHash, Problem, Tool, ToolBundle,
+    BundleHash, OpHash, Problem, Tool, ToolBundle, ToolId,
     api::{Access, Member},
 };
 use tool_editor::{
     AnswerWithEvents, Attempt, AttemptError, ChangedTool, Conflict, Draft, INSTRUCTIONS, OtherTool,
-    Request, SimulatedBackend, SimulatedBackendError, blank,
+    Request, SimulatedBackend, SimulatedBackendError, blank_tool_files,
 };
 use tool_store::Database;
 
-use tools_runtime::{RequestBundles, ToolsRuntime, ToolsRuntimeError, run_blocking};
+use tools_runtime::{ChangeRequestBundles, ToolsRuntime, ToolsRuntimeError, run_blocking};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -97,15 +97,15 @@ pub struct ShownDraft {
 pub struct ChangedToolInfo {
     pub name: String,
     /// Someone else's gets a change request.
-    pub is_mine: bool,
+    pub is_author: bool,
 }
 
 impl ChangedToolInfo {
     fn of(changed: &ChangedTool) -> Self {
-        let OtherTool { tool, is_mine } = changed.before();
+        let OtherTool { tool, is_author } = changed.before();
         ChangedToolInfo {
             name: tool.name().to_string(),
-            is_mine: *is_mine,
+            is_author: *is_author,
         }
     }
 }
@@ -145,16 +145,16 @@ pub struct CommitOutcome {
 
 struct TriedRequest {
     hash: OpHash,
-    bundles: RequestBundles,
+    bundles: ChangeRequestBundles,
 }
 
 /// What an editor edits, which decides what being done makes of the draft.
 enum EditTarget {
     New,
-    Own(NetworkId),
-    SomeoneElses(NetworkId),
+    Own(ToolId),
+    SomeoneElses(ToolId),
     ChangeRequest {
-        tool_id: NetworkId,
+        tool_id: ToolId,
         tried: TriedRequest,
         conflicts: Mutex<Vec<Conflict>>,
     },
@@ -170,7 +170,7 @@ impl EditTarget {
         }
     }
 
-    fn tool_id(&self) -> Option<NetworkId> {
+    fn tool_id(&self) -> Option<ToolId> {
         match self {
             EditTarget::New => None,
             EditTarget::Own(tool_id)
@@ -220,7 +220,7 @@ impl Session {
     }
 
     /// The tool that is edited, also before it is one of this device's.
-    fn tool_id(&self) -> NetworkId {
+    fn tool_id(&self) -> ToolId {
         locked(&self.draft).tool_id()
     }
 
@@ -230,7 +230,7 @@ impl Session {
         // last leaves it on the newest.
         let mut backend = self.backend.lock().await;
         let next = locked(&self.draft).next_version();
-        backend.use_tool(compiled(next).await?)?;
+        backend.switch_to_version(compiled(next).await?)?;
         Ok(())
     }
 
@@ -344,7 +344,7 @@ impl Editors {
     pub async fn open(
         &self,
         tools: &ToolsRuntime,
-        tool_id: NetworkId,
+        tool_id: ToolId,
     ) -> Result<OpenedEditor, EditorsError> {
         self.open_on(tools, tool_id, None).await
     }
@@ -355,7 +355,7 @@ impl Editors {
     pub async fn open_change_request(
         &self,
         tools: &ToolsRuntime,
-        tool_id: NetworkId,
+        tool_id: ToolId,
         change_request: OpHash,
     ) -> Result<OpenedEditor, EditorsError> {
         let bundles = tools
@@ -371,10 +371,10 @@ impl Editors {
     async fn open_on(
         &self,
         tools: &ToolsRuntime,
-        tool_id: NetworkId,
+        tool_id: ToolId,
         change_request: Option<TriedRequest>,
     ) -> Result<OpenedEditor, EditorsError> {
-        let running = tools.get(tool_id).await?;
+        let running = tools.compiled_tool(tool_id).await?;
         let me = tools.me()?;
         let data = tools.copy_tool_data(tool_id).await?;
         let mut backend = SimulatedBackend::new(me, running.clone(), data.store)?;
@@ -392,7 +392,7 @@ impl Editors {
         let mut draft = Draft::of(running.clone());
         let target = match change_request {
             Some(tried) => {
-                let RequestBundles {
+                let ChangeRequestBundles {
                     merge_base,
                     requested,
                 } = &tried.bundles;
@@ -401,7 +401,7 @@ impl Editors {
                 // Until its conflicts are resolved it may not compile: it then
                 // runs on the version's rules.
                 if let Ok(next) = compiled(draft.next_version()).await {
-                    backend.use_tool(next)?;
+                    backend.switch_to_version(next)?;
                 }
                 EditTarget::ChangeRequest {
                     tool_id,
@@ -423,7 +423,8 @@ impl Editors {
         tools: &ToolsRuntime,
         name: &str,
     ) -> Result<OpenedEditor, EditorsError> {
-        let made = compiled(tools.add_genesis_by_this_device(blank(&tool_name(name)?))?).await?;
+        let made = compiled(tools.add_genesis_by_this_device(blank_tool_files(&tool_name(name)?))?)
+            .await?;
         let no_data = Database::open_in_memory().map_err(SimulatedBackendError::from)?;
         let backend = SimulatedBackend::new(tools.me()?, made.clone(), no_data)?;
         // A tool made from nothing begins with a name for the time being.
@@ -467,7 +468,7 @@ impl Editors {
         attempt.files().ui_file(path).cloned()
     }
 
-    pub fn edited_tool(&self, editor_id: &str) -> Option<NetworkId> {
+    pub fn edited_tool(&self, editor_id: &str) -> Option<ToolId> {
         self.session(editor_id).ok()?.target.tool_id()
     }
 
@@ -495,8 +496,8 @@ impl Editors {
         session.drop_attempt();
         let mut other_tools = Vec::new();
         for tool in tools.tools_other_than(session.tool_id()).await {
-            let is_mine = tools.is_author(&tool)?;
-            other_tools.push(OtherTool { tool, is_mine });
+            let is_author = tools.is_author(&tool)?;
+            other_tools.push(OtherTool { tool, is_author });
         }
         let draft = locked(&session.draft).clone();
         let resolved;
@@ -504,7 +505,7 @@ impl Editors {
             (AgentRequest::Change { request }, _) => Request::Change(request),
             (AgentRequest::Question { question }, _) => Request::Question(question),
             (AgentRequest::Description, EditTarget::ChangeRequest { tried, .. }) => {
-                let RequestBundles {
+                let ChangeRequestBundles {
                     merge_base,
                     requested,
                 } = &tried.bundles;
@@ -597,11 +598,11 @@ impl Editors {
     }
 
     /// What the interface kept of the editor's conversation.
-    pub fn conversation(&self, editor_id: &str) -> Result<Option<Value>, EditorsError> {
+    pub fn stored_conversation(&self, editor_id: &str) -> Result<Option<Value>, EditorsError> {
         Ok(locked(&self.session(editor_id)?.conversation).clone())
     }
 
-    pub fn keep_conversation(
+    pub fn store_conversation(
         &self,
         editor_id: &str,
         conversation: Option<Value>,
@@ -645,7 +646,7 @@ impl Editors {
         &self,
         tools: &ToolsRuntime,
         editor_id: &str,
-    ) -> Result<NetworkId, EditorsError> {
+    ) -> Result<ToolId, EditorsError> {
         let session = self.session(editor_id)?;
         let EditTarget::New = &session.target else {
             return Err(not_of_a_new_tool());
@@ -667,7 +668,7 @@ impl Editors {
             return Err(not_of_ones_own_tool());
         };
         let draft = self.changed_draft_to_hand_in(tools, &session).await?;
-        let files = draft.files_on(&*tools.get(*tool_id).await?);
+        let files = draft.files_on(&*tools.compiled_tool(*tool_id).await?);
         tools.publish_new_version(*tool_id, files).await?;
         self.discard(editor_id);
         Ok(())
@@ -685,7 +686,7 @@ impl Editors {
             return Err(not_of_someone_elses_tool());
         };
         let draft = self.changed_draft_to_hand_in(tools, &session).await?;
-        let files = draft.files_on(&*tools.get(*tool_id).await?);
+        let files = draft.files_on(&*tools.compiled_tool(*tool_id).await?);
         tools.create_change_request(*tool_id, files).await?;
         self.discard(editor_id);
         Ok(())
@@ -756,8 +757,8 @@ impl Editors {
             locked(&session.draft).changed_tools().cloned().collect();
         let mut saved = Vec::new();
         for changed in changed_tools {
-            let tool_id = changed.before().tool.network_id();
-            let now = match tools.get(tool_id).await {
+            let tool_id = changed.before().tool.id();
+            let now = match tools.compiled_tool(tool_id).await {
                 Ok(tool) => tool,
                 // Deleted since.
                 Err(ToolsRuntimeError::UnknownTool(_)) => continue,
@@ -767,7 +768,7 @@ impl Editors {
             if !merged.conflicts.is_empty() {
                 return Err(EditorsError::ToolChangedSince(now.name().to_string()));
             }
-            if changed.before().is_mine {
+            if changed.before().is_author {
                 tools.publish_new_version(tool_id, merged.files).await?;
             } else {
                 tools.create_change_request(tool_id, merged.files).await?;
@@ -784,7 +785,7 @@ impl Editors {
     pub async fn try_function(
         &self,
         editor_id: &str,
-        other_tool: Option<NetworkId>,
+        other_tool: Option<ToolId>,
         function_name: &str,
         input: Value,
     ) -> Result<Value, EditorsError> {

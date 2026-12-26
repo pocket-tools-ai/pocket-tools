@@ -53,7 +53,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 
 	const relaunch = async (person: string) => {
 		const again = await devices.launch(person);
-		await again.page('launcher-page');
+		await again.untilPage('launcher-page');
 		return again;
 	};
 
@@ -74,9 +74,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		// Opening it moves it to the newest version that arrived.
 		await openTool(app);
 		await leaveTool(app);
-		return app.browser.execute(() =>
-			window.toolApiForTests.toolFile('index.html'),
-		);
+		return app.browser.execute(() => window.appForTests.toolFile('index.html'));
 	}
 
 	// An item is tapped on its link, as a menu item is.
@@ -88,7 +86,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 	async function openEditorAtHome(app: App, opening: () => Promise<void>) {
 		await simulateVoice(app, { said: 'Hola! Què hi vols canviar?' });
 		await opening();
-		await app.page('tool-editor-page');
+		await app.untilPage('tool-editor-page');
 		await endTalk(app);
 	}
 
@@ -118,9 +116,8 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await app.$('editor-talk').click();
 		await app.browser.waitUntil(
 			async () =>
-				(await app.browser.execute(() =>
-					window.toolApiForTests.lastNamed(),
-				)) === name,
+				(await app.browser.execute(() => window.appForTests.lastNamed())) ===
+				name,
 			{ timeoutMsg: `the tool was never called ${name}` },
 		);
 		await endTalk(app);
@@ -151,11 +148,11 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await openEditorAtHome(joan, () => toolAction(joan, 'edit'));
 		await edit(joan);
 		assert.equal(
-			await joan.$('editor-done').getAttribute('aria-label'),
+			await joan.$('editor-hand-in').getAttribute('aria-label'),
 			'Proposa el canvi',
 		);
-		await finishEditing(joan, 'editor-done');
-		await joan.page('launcher-page');
+		await finishEditing(joan, 'editor-hand-in');
+		await joan.untilPage('launcher-page');
 	}
 
 	/** Marta's app starts, hears of the request on its own, and she opens
@@ -173,19 +170,19 @@ describe('a change someone asks the author for, from editing to everyone having 
 			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the request never arrived' },
 		);
 		await toolAction(marta, 'manage');
-		await marta.page('tool-manage-page');
+		await marta.untilPage('tool-manage-page');
 	}
 
 	/** What the tool's manage page says of the suggestion Joan made. */
 	async function joansRequestState() {
 		await comeBack(joan);
 		await toolAction(joan, 'manage');
-		await joan.page('tool-manage-page');
+		await joan.untilPage('tool-manage-page');
 		const state = await joan
 			.$('tool-manage-my-request')
 			.getAttribute('data-state');
 		await goBack(joan);
-		await joan.page('launcher-page');
+		await joan.untilPage('launcher-page');
 		return state;
 	}
 
@@ -195,13 +192,13 @@ describe('a change someone asks the author for, from editing to everyone having 
 			toolFile('shopping-list', devices.dir),
 		);
 		await leaveTool(marta);
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 	});
 
 	step('someone else installs it from the author', async () => {
 		joan = await devices.launchToInstall('joan', await sharedLink(marta));
 		await leaveTool(joan);
-		await joan.page('launcher-page');
+		await joan.untilPage('launcher-page');
 	});
 
 	step(
@@ -248,10 +245,10 @@ describe('a change someone asks the author for, from editing to everyone having 
 	step('accepting it publishes it, and the page has nothing left', async () => {
 		await untilIdle(marta);
 		await finishEditing(marta, 'editor-accept');
-		await marta.page('tool-manage-page');
+		await marta.untilPage('tool-manage-page');
 		await marta.$('change-requests-empty').waitForDisplayed();
 		await goBack(marta);
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 		assert.equal(await tileName(marta), 'Compra de la setmana');
 		assert.ok(!(await marta.$('tool-tile-badge').isExisting()));
 	});
@@ -276,8 +273,8 @@ describe('a change someone asks the author for, from editing to everyone having 
 			// Meanwhile the author changes the tool herself.
 			await openEditorAtHome(marta, () => toolAction(marta, 'edit'));
 			await rename(marta, 'Compra i sopar');
-			await finishEditing(marta, 'editor-done');
-			await marta.page('launcher-page');
+			await finishEditing(marta, 'editor-hand-in');
+			await marta.untilPage('launcher-page');
 			// Published once the tile says so: she is not to be relaunched
 			// while it publishes.
 			await marta.browser.waitUntil(
@@ -293,9 +290,9 @@ describe('a change someone asks the author for, from editing to everyone having 
 			// The draft is the request on the newest version: her name stays, as
 			// the tile says once it is accepted.
 			await finishEditing(marta, 'editor-accept');
-			await marta.page('tool-manage-page');
+			await marta.untilPage('tool-manage-page');
 			await goBack(marta);
-			await marta.page('launcher-page');
+			await marta.untilPage('launcher-page');
 
 			assert.equal(await tileName(marta), 'Compra i sopar');
 			const text = await toolText(marta);
@@ -310,7 +307,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await openEditorAtHome(marta, () => tapRequest(marta));
 		await untilIdle(marta);
 		await marta.$('editor-decline').click();
-		await marta.page('tool-manage-page');
+		await marta.untilPage('tool-manage-page');
 		await marta.$('change-requests-empty').waitForDisplayed();
 
 		joan = await relaunch('joan');

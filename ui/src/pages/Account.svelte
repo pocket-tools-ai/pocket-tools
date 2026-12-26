@@ -23,15 +23,12 @@
 	import { NoGateway, creditsQuery, refusedOf, signOut } from '../lib/gateway';
 	import { m } from '../lib/paraglide/messages.js';
 	import { getLocale } from '../lib/paraglide/runtime.js';
-	import {
-		identityNameQuery,
-		identityPermissionsQuery,
-	} from '../lib/queries/identity';
+	import { identityQueries } from '../lib/queries/identity';
 
 	const credits = createQuery(() => creditsQuery());
 	const accountAction = new AccountAction();
-	const identityName = createQuery(() => identityNameQuery());
-	const permissions = createQuery(() => identityPermissionsQuery());
+	const identityName = createQuery(() => identityQueries.name());
+	const permissions = createQuery(() => identityQueries.permissions());
 	const toolsThatSeeIt = $derived(
 		permissions.data?.filter(({ permission }) => permission === 'granted'),
 	);
@@ -69,7 +66,7 @@
 	{:else if refusedOf(credits.error) === 'signedOut'}
 		<Block data-testid="account-signed-out">
 			<p>{m.account_signed_out()}</p>
-			<AccessStep step="sign-in" {accountAction} />
+			<AccessStep missing="sign-in" {accountAction} />
 		</Block>
 	{:else if credits.isError && !(credits.error instanceof NoGateway)}
 		<Block data-testid="account-failed">
@@ -104,7 +101,7 @@
 		{:else}
 			<BlockFooter>{m.account_no_plan()}</BlockFooter>
 			<Block data-testid="account-no-plan">
-				<AccessStep step="plan" {accountAction} />
+				<AccessStep missing="plan" {accountAction} />
 			</Block>
 		{/if}
 	{/if}

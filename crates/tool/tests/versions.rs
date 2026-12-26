@@ -4,8 +4,8 @@
 
 use serde_json::json;
 use tool::{
-    Author, Genesis, GenesisNonce, HISTORY_DIR, NetworkId, NoContext, ProblemKind, RulesHash, Tool,
-    ToolBundle, ToolError, WrittenOp, testing::TestTool,
+    Author, EmptyTopic, Genesis, GenesisNonce, HISTORY_DIR, ProblemKind, RulesHash, Tool,
+    ToolBundle, ToolError, ToolId, WrittenOp, testing::TestTool,
 };
 
 fn list(validate: &str) -> TestTool {
@@ -37,7 +37,11 @@ fn authored(files: TestTool) -> Tool {
 }
 
 fn made_by(author: Author, nonce: GenesisNonce, files: TestTool) -> Tool {
-    files.bundle().made_by(author, nonce).compile().unwrap()
+    files
+        .bundle()
+        .with_genesis_of(author, nonce)
+        .compile()
+        .unwrap()
 }
 
 fn add_item(text: &str, rules: RulesHash) -> WrittenOp {
@@ -59,7 +63,7 @@ fn a_tool_is_named_after_its_genesis() {
         rules: first.rules_hash(),
     };
     assert_eq!(first.genesis(), &genesis);
-    assert_eq!(first.network_id(), genesis.network_id());
+    assert_eq!(first.id(), genesis.tool_id());
     // However its file is spelled.
     let mut respelled = first.bundle().files().clone();
     respelled.insert(
@@ -71,10 +75,10 @@ fn a_tool_is_named_after_its_genesis() {
         first.bundle().files()["genesis.json"]
     );
     let respelled = ToolBundle::new(respelled).unwrap().compile().unwrap();
-    assert_eq!(respelled.network_id(), first.network_id());
+    assert_eq!(respelled.id(), first.id());
     assert_ne!(
-        first.network_id(),
-        NetworkId::of(&first.bundle().files()["genesis.json"])
+        first.id(),
+        ToolId::of(&first.bundle().files()["genesis.json"])
     );
 
     // Every later version carries the genesis as it was written, so it is in
@@ -89,7 +93,7 @@ fn a_tool_is_named_after_its_genesis() {
         first.bundle().files()["genesis.json"]
     );
     assert_eq!(stricter.genesis(), &genesis);
-    assert_eq!(first.network_id(), stricter.network_id());
+    assert_eq!(first.id(), stricter.id());
     assert_eq!(first.versions_topic_id(), stricter.versions_topic_id());
     assert_ne!(first.rules_hash(), stricter.rules_hash());
 
@@ -99,14 +103,11 @@ fn a_tool_is_named_after_its_genesis() {
     let other_nonce = made_by(author(), GenesisNonce::from([0; 16]), list(ANY_TEXT));
     let other_rules = made_by(author(), nonce(), list(SHORT_TEXT));
     for other in [&someone_elses, &other_nonce, &other_rules] {
-        assert_ne!(other.network_id(), first.network_id());
+        assert_ne!(other.id(), first.id());
     }
     // The same genesis with another look is the same tool.
     let restyled = list(ANY_TEXT).ui("index.html", "<h1>Llista</h1>");
-    assert_eq!(
-        made_by(author(), nonce(), restyled).network_id(),
-        first.network_id()
-    );
+    assert_eq!(made_by(author(), nonce(), restyled).id(), first.id());
 }
 
 #[test]
@@ -185,7 +186,7 @@ fn a_clone_is_a_tool_of_its_own() {
     let clone = stricter
         .bundle()
         .clone()
-        .made_by(cloner, GenesisNonce::from([0; 16]))
+        .with_genesis_of(cloner, GenesisNonce::from([0; 16]))
         .compile()
         .unwrap();
     let genesis = clone.genesis();
@@ -199,7 +200,7 @@ fn a_clone_is_a_tool_of_its_own() {
             .keys()
             .any(|path| path.starts_with(HISTORY_DIR))
     );
-    assert_ne!(clone.network_id(), stricter.network_id());
+    assert_ne!(clone.id(), stricter.id());
 }
 
 #[test]
@@ -241,18 +242,18 @@ fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
     let long = "massa llarg";
     assert!(
         third
-            .validate("items", &add_item(long, first_rules), &NoContext)
+            .validate("items", &add_item(long, first_rules), &EmptyTopic)
             .is_ok_and(|verdict| verdict.is_ok())
     );
     assert!(
         third
-            .validate("items", &add_item(long, third.rules_hash()), &NoContext)
+            .validate("items", &add_item(long, third.rules_hash()), &EmptyTopic)
             .is_ok_and(|verdict| verdict.is_err())
     );
     let never_the_tools = RulesHash::of(b"rules the tool never had");
     assert!(
         third
-            .validate("items", &add_item(long, never_the_tools), &NoContext)
+            .validate("items", &add_item(long, never_the_tools), &EmptyTopic)
             .is_ok_and(|verdict| verdict.is_err())
     );
 
@@ -361,7 +362,7 @@ fn a_tool_that_began_with_no_topics_can_get_one() {
     );
     let with_a_topic = with_a_topic.compile().unwrap();
     assert_eq!(with_a_topic.genesis(), page.genesis());
-    assert_eq!(with_a_topic.network_id(), page.network_id());
+    assert_eq!(with_a_topic.id(), page.id());
     assert!(with_a_topic.topic_id("items", "").is_ok());
     assert!(
         with_a_topic
@@ -411,7 +412,11 @@ fn every_tool_carries_the_rules_of_no_topics() {
     assert_eq!(topicless.rules_hash(), RulesHash::of_no_files());
     assert!(
         topicless
-            .validate("items", &add_item("pa", topicless.rules_hash()), &NoContext)
+            .validate(
+                "items",
+                &add_item("pa", topicless.rules_hash()),
+                &EmptyTopic
+            )
             .is_ok_and(|verdict| verdict.is_err())
     );
 }

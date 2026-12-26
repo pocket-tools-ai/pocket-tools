@@ -7,8 +7,8 @@ import App from './App.svelte';
 import './app.css';
 import { useDeviceLocale } from './lib/locale';
 import { m } from './lib/paraglide/messages.js';
-import { queryClient, readAgainAsTheAppChanges } from './lib/queries/client';
-import { identityNameQuery } from './lib/queries/identity';
+import { queryClient, refetchOnAppChanges } from './lib/queries/client';
+import { identityQueries } from './lib/queries/identity';
 import { toolQueries } from './lib/queries/tools';
 import { toolOfThisWindow } from './lib/tool-window';
 import { isWebviewTooOld } from './lib/webview-too-old';
@@ -21,7 +21,7 @@ if (isWebviewTooOld()) {
 	throw new Error('the webview is too old to keep tools from the app');
 }
 
-await readAgainAsTheAppChanges();
+await refetchOnAppChanges();
 // A tool's own window shows the tool alone, and none of the app's data.
 // The launcher shows once the installed tools are known, never as empty
 // while they load.
@@ -30,7 +30,7 @@ if (!toolOfThisWindow) {
 		queryClient.query(toolQueries.installed()).catch(error => {
 			console.error('Could not list the installed tools', error);
 		}),
-		queryClient.query(identityNameQuery()).catch(error => {
+		queryClient.query(identityQueries.name()).catch(error => {
 			console.error('Could not read who the person is', error);
 		}),
 	]);
@@ -41,8 +41,8 @@ if (import.meta.env.DEV) {
 	Object.assign(window, { setTheme });
 }
 if (import.meta.env.E2E_BUILD) {
-	const { exposeToolApiToTests } = await import('./lib/e2e');
-	exposeToolApiToTests();
+	const { exposeAppToTests } = await import('./lib/e2e');
+	exposeAppToTests();
 }
 
 mount(App, { target: document.getElementById('app')! });

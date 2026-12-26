@@ -13,7 +13,7 @@ use p2panda::{
     operation::{Extensions, Header, Operation},
 };
 use p2panda_core::Body;
-use tool::{Author, BlobHash, NetworkId};
+use tool::{Author, BlobHash, ToolId};
 
 use crate::{
     AuthorLog, BlobRelay, ChangeNumber, Changes, OperationRelay, Refusal, RefusedLog, RelayBlob,
@@ -85,7 +85,7 @@ impl MemRelay {
     }
 
     /// How many operations the relay holds of `author`, in any topic.
-    pub fn held_by(&self, author: &Author) -> usize {
+    pub fn count_operations_of(&self, author: &Author) -> usize {
         self.held
             .lock()
             .unwrap()
@@ -112,7 +112,7 @@ impl MemRelay {
 
     /// Keeps the operations in the topic whatever they are, as a relay that
     /// does not check them would.
-    pub fn hold_as_is(&self, topic: Topic, operations: Vec<Operation>) {
+    pub fn insert_unchecked(&self, topic: Topic, operations: Vec<Operation>) {
         let mut held = self.held.lock().unwrap();
         for operation in operations {
             held.keep(topic, operation);
@@ -130,7 +130,7 @@ impl MemRelay {
 
     /// Keeps the bytes under the name whatever they are, as a relay that
     /// does not check them would.
-    pub fn hold_blob_as_is(&self, blob: BlobHash, encoded: Bytes) {
+    pub fn insert_blob_unchecked(&self, blob: BlobHash, encoded: Bytes) {
         self.blobs.lock().unwrap().insert(blob, encoded);
     }
 }
@@ -195,7 +195,7 @@ impl OperationRelay for MemRelay {
 
     async fn store(
         &self,
-        _network: &NetworkId,
+        _network: &ToolId,
         operations: BTreeMap<Topic, Vec<Operation>>,
     ) -> Result<Vec<RefusedLog>, anyhow::Error> {
         let mut held = self.held.lock().unwrap();

@@ -4,8 +4,8 @@
 
 use serde_json::Value;
 use tauri::State;
-use tool::{NetworkId, OpHash};
-use tool_editor::PageShown;
+use tool::{OpHash, ToolId};
+use tool_editor::RenderOutcome;
 
 use super::{CommandError, run_and_report_changed_tools};
 use crate::{
@@ -14,7 +14,7 @@ use crate::{
         AgentRequest, AttemptStart, ChangedToolInfo, CommitOutcome, Editors, OpenedEditor,
         ShownDraft,
     },
-    github_repositories::{GithubRepositories, in_folder},
+    github_repositories::{GithubRepositories, join_folder},
 };
 use tools_runtime::ToolsRuntime;
 
@@ -46,7 +46,7 @@ where
 pub async fn open_editor(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
+    tool_id: ToolId,
 ) -> Result<OpenedEditor, CommandError> {
     Ok(editors.open(&tools, tool_id).await?)
 }
@@ -117,7 +117,7 @@ pub async fn attempt_list_tools(
 pub async fn attempt_list_files(
     editors: State<'_, Editors>,
     editor_id: String,
-    other_tool: Option<NetworkId>,
+    other_tool: Option<ToolId>,
 ) -> Result<String, CommandError> {
     let listing =
         editors.work_on_attempt(&editor_id, async |attempt| attempt.list_files(other_tool));
@@ -129,7 +129,7 @@ pub async fn attempt_list_files(
 pub async fn attempt_read_file(
     editors: State<'_, Editors>,
     editor_id: String,
-    other_tool: Option<NetworkId>,
+    other_tool: Option<ToolId>,
     path: String,
 ) -> Result<String, CommandError> {
     let reading = editors.work_on_attempt(&editor_id, async |attempt| {
@@ -184,7 +184,7 @@ pub async fn attempt_copy_from_repository(
     let to = to.unwrap_or_default();
     let copied = files
         .into_iter()
-        .map(|(path, contents)| (in_folder(&to, &path), contents))
+        .map(|(path, contents)| (join_folder(&to, &path), contents))
         .collect();
     let copying =
         editors.work_on_attempt(&editor_id, async |attempt| attempt.add_copied_files(copied));
@@ -196,7 +196,7 @@ pub async fn attempt_copy_from_repository(
 pub async fn attempt_write_file(
     editors: State<'_, Editors>,
     editor_id: String,
-    other_tool: Option<NetworkId>,
+    other_tool: Option<ToolId>,
     path: String,
     contents: String,
 ) -> Result<(), CommandError> {
@@ -212,7 +212,7 @@ pub async fn attempt_write_file(
 pub async fn attempt_edit_file(
     editors: State<'_, Editors>,
     editor_id: String,
-    other_tool: Option<NetworkId>,
+    other_tool: Option<ToolId>,
     path: String,
     old: String,
     replacement: String,
@@ -228,7 +228,7 @@ pub async fn attempt_edit_file(
 pub async fn attempt_delete_file(
     editors: State<'_, Editors>,
     editor_id: String,
-    other_tool: Option<NetworkId>,
+    other_tool: Option<ToolId>,
     path: String,
 ) -> Result<(), CommandError> {
     let deleting = editors.work_on_attempt(&editor_id, async |attempt| {
@@ -244,7 +244,7 @@ pub async fn attempt_delete_file(
 pub async fn attempt_try_function(
     editors: State<'_, Editors>,
     editor_id: String,
-    other_tool: Option<NetworkId>,
+    other_tool: Option<ToolId>,
     function_name: String,
     input: Value,
 ) -> Result<String, CommandError> {
@@ -262,7 +262,7 @@ pub async fn attempt_try_function(
 pub async fn attempt_check(
     editors: State<'_, Editors>,
     editor_id: String,
-    page: PageShown,
+    page: RenderOutcome,
 ) -> Result<String, CommandError> {
     let checking = editors.work_on_attempt(&editor_id, async |attempt| attempt.check(page).await);
     Ok(checking.await?)
@@ -288,7 +288,7 @@ pub async fn attempt_is_unchecked(
 pub async fn attempt_failing_check(
     editors: State<'_, Editors>,
     editor_id: String,
-    page: PageShown,
+    page: RenderOutcome,
 ) -> Result<Option<String>, CommandError> {
     let checking = editors.work_on_attempt(&editor_id, async |attempt| {
         attempt.failing_check(page).await
@@ -332,7 +332,7 @@ pub fn conversation(
     editors: State<'_, Editors>,
     editor_id: String,
 ) -> Result<Option<Value>, CommandError> {
-    Ok(editors.conversation(&editor_id)?)
+    Ok(editors.stored_conversation(&editor_id)?)
 }
 
 #[tauri::command]
@@ -342,7 +342,7 @@ pub fn keep_conversation(
     editor_id: String,
     conversation: Option<Value>,
 ) -> Result<(), CommandError> {
-    Ok(editors.keep_conversation(&editor_id, conversation)?)
+    Ok(editors.store_conversation(&editor_id, conversation)?)
 }
 
 /// The person is done with a tool that began from nothing: creates it, closes
@@ -353,7 +353,7 @@ pub async fn create_tool(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
-) -> Result<WithWhatChanged<NetworkId>, CommandError> {
+) -> Result<WithWhatChanged<ToolId>, CommandError> {
     let done = editors.create_tool(&tools, &editor_id);
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
@@ -433,7 +433,7 @@ pub async fn discard_editing(
 pub async fn open_change_request(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
+    tool_id: ToolId,
     change_request: OpHash,
 ) -> Result<OpenedEditor, CommandError> {
     Ok(editors

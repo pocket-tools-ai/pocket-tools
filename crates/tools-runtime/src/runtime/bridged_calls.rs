@@ -15,7 +15,7 @@ use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tool::{
-    FunctionHash, NetworkId, Tool,
+    FunctionHash, Tool, ToolId,
     api::{CallToOtherTools, CalledTool, CalledToolResult},
     functions::{CallError, FunctionDefinition, OtherToolsError},
 };
@@ -44,12 +44,12 @@ pub enum DecisionNeeded {
         permissions: BridgedCallPermissions,
         call_targets: CallTargets,
         /// Those it would go to as things are.
-        targets_to_call: Vec<NetworkId>,
+        targets_to_call: Vec<ToolId>,
     },
     /// Whether `target` may do this now: if so, it is the `confirmed_target`.
     Confirmation {
         title: String,
-        target: NetworkId,
+        target: ToolId,
         target_name: String,
     },
 }
@@ -59,7 +59,7 @@ pub enum DecisionNeeded {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct UndecidedCall {
-    pub caller: NetworkId,
+    pub caller: ToolId,
     pub function_hash: FunctionHash,
     pub call_targets: CallTargets,
 }
@@ -69,10 +69,10 @@ pub struct UndecidedCall {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AllowedForNow {
-    pub caller: NetworkId,
+    pub caller: ToolId,
     pub function_hash: FunctionHash,
     pub call_targets: CallTargets,
-    pub targets: Vec<NetworkId>,
+    pub targets: Vec<ToolId>,
 }
 
 #[derive(thiserror::Error, Clone, Debug, PartialEq)]
@@ -104,9 +104,9 @@ pub struct CallingTool {
     left_undecided: Arc<[UndecidedCall]>,
     allowed_for_now: Arc<[AllowedForNow]>,
     /// The one the person let make a change, with this call only.
-    confirmed_target: Option<NetworkId>,
+    confirmed_target: Option<ToolId>,
     /// The tools called to get here, this one the last: none for a page.
-    call_chain: Vec<NetworkId>,
+    call_chain: Vec<ToolId>,
     /// When the first of them has to have answered.
     deadline: Option<Instant>,
 }
@@ -117,7 +117,7 @@ impl CallingTool {
         tool: Arc<Tool>,
         left_undecided: Vec<UndecidedCall>,
         allowed_for_now: Vec<AllowedForNow>,
-        confirmed_target: Option<NetworkId>,
+        confirmed_target: Option<ToolId>,
     ) -> Self {
         CallingTool {
             tools: tools.clone(),
@@ -158,7 +158,7 @@ impl CallingTool {
 
     async fn call_one(
         &self,
-        target: NetworkId,
+        target: ToolId,
         definition: &FunctionDefinition,
         input: &Value,
     ) -> Result<Value, BridgedCallError> {
@@ -167,24 +167,24 @@ impl CallingTool {
                 DecisionNeeded::Confirmation {
                     title: definition.title.clone(),
                     target,
-                    target_name: self.tool_called(target).await?.name().to_string(),
+                    target_name: self.compiled_target(target).await?.name().to_string(),
                 },
             )));
         }
-        let tool = self.tool_called(target).await?;
+        let tool = self.compiled_target(target).await?;
         self.execute_on_target(tool, definition, input).await
     }
 
     async fn call_all(
         &self,
-        targets: &[NetworkId],
+        targets: &[ToolId],
         definition: &FunctionDefinition,
         input: &Value,
     ) -> Result<Value, BridgedCallError> {
         let mut results = Vec::new();
         for &id in targets {
             // Deleted since: it is not one of them any more.
-            let Ok(target) = self.tools.get(id).await else {
+            let Ok(target) = self.tools.compiled_tool(id).await else {
                 continue;
             };
             let name = target.name().to_string();
@@ -203,7 +203,7 @@ impl CallingTool {
         &self,
         definition: &FunctionDefinition,
         call_targets: CallTargets,
-    ) -> Result<Vec<NetworkId>, BridgedCallError> {
+    ) -> Result<Vec<ToolId>, BridgedCallError> {
         let permissions = self.tools.permissions_of_call(&self.tool, definition).await;
         let targets_to_call = permissions.targets_to_call(call_targets);
         let this_call = UndecidedCall {
@@ -233,8 +233,8 @@ impl CallingTool {
         )))
     }
 
-    async fn tool_called(&self, target: NetworkId) -> Result<Arc<Tool>, BridgedCallError> {
-        let tool = self.tools.get(target).await;
+    async fn compiled_target(&self, target: ToolId) -> Result<Arc<Tool>, BridgedCallError> {
+        let tool = self.tools.compiled_tool(target).await;
         tool.map_err(|error| error.to_string().into())
     }
 
@@ -245,7 +245,7 @@ impl CallingTool {
         input: &Value,
     ) -> Result<Value, BridgedCallError> {
         // One waiting for itself would never answer.
-        if self.call_chain.contains(&target.network_id()) {
+        if self.call_chain.contains(&target.id()) {
             return Err("it is already answering what led to this".into());
         }
         let Some(function) = target.function(&definition.hash) else {
@@ -257,7 +257,7 @@ impl CallingTool {
         let target_as_it_calls = CallingFunction {
             tool: CallingTool {
                 tool: target.clone(),
-                call_chain: [self.call_chain.as_slice(), &[target.network_id()]].concat(),
+                call_chain: [self.call_chain.as_slice(), &[target.id()]].concat(),
                 deadline: Some(deadline),
                 ..self.clone()
             },

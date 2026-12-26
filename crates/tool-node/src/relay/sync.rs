@@ -73,41 +73,49 @@ async fn operations_after(
 
 /// What a device knows of the relay from one exchange to the next.
 #[derive(Default)]
-pub(crate) struct Known {
+pub(crate) struct RelayState {
     /// What the relay holds of each topic open.
-    pub held: TopicHeights,
+    pub relay_heights: TopicHeights,
     /// The last change of each topic open the relay told of.
-    pub seen: BTreeMap<Topic, ChangeNumber>,
+    pub last_changes: BTreeMap<Topic, ChangeNumber>,
     /// Logs the relay turned down: not handed to it again while the node
     /// runs.
     pub refused: BTreeSet<(Topic, AuthorLog)>,
 }
 
-impl Known {
+impl RelayState {
     /// Forgets what it knew of topics no longer open: if one opens again,
     /// the relay is asked about it from the start.
     pub(crate) fn keep_only(&mut self, open: &BTreeSet<Topic>) {
-        self.held.retain(|topic, _| open.contains(topic));
-        self.seen.retain(|topic, _| open.contains(topic));
+        self.relay_heights.retain(|topic, _| open.contains(topic));
+        self.last_changes.retain(|topic, _| open.contains(topic));
     }
 
     /// Asks what changed of the open topics since the last time.
-    pub(crate) async fn catch_up(
+    pub(crate) async fn fetch_changes(
         &mut self,
         relay: &dyn OperationRelay,
         open: &BTreeSet<Topic>,
     ) -> Result<(), ToolNodeError> {
         let since = open
             .iter()
-            .map(|topic| (*topic, self.seen.get(topic).copied().unwrap_or_default()))
+            .map(|topic| {
+                (
+                    *topic,
+                    self.last_changes.get(topic).copied().unwrap_or_default(),
+                )
+            })
             .collect();
         let changes = relay.changes(&since).await.map_err(ToolNodeError::relay)?;
         for topic in open {
-            self.held.entry(*topic).or_default();
+            self.relay_heights.entry(*topic).or_default();
         }
         for (topic, changes) in changes {
-            self.held.entry(topic).or_default().extend(changes.heights);
-            self.seen.insert(topic, changes.last);
+            self.relay_heights
+                .entry(topic)
+                .or_default()
+                .extend(changes.heights);
+            self.last_changes.insert(topic, changes.last);
         }
         Ok(())
     }
@@ -116,7 +124,7 @@ impl Known {
     /// ends.
     pub(crate) fn wanted(&self, ours: &TopicHeights) -> Wanted {
         let mut wanted = Wanted::new();
-        for (topic, held) in &self.held {
+        for (topic, held) in &self.relay_heights {
             let ours = ours.get(topic);
             for (log, height) in held {
                 let our_height = ours.and_then(|ours| ours.get(log)).copied();
@@ -137,7 +145,7 @@ impl Known {
     ) -> Result<BTreeMap<Topic, Vec<Operation>>, ToolNodeError> {
         let mut missing = BTreeMap::new();
         for (topic, ours) in ours {
-            let held = self.held.get(topic);
+            let held = self.relay_heights.get(topic);
             let mut missing_of_topic = Vec::new();
             for (log, height) in ours {
                 if self.refused.contains(&(*topic, *log)) {
@@ -173,7 +181,7 @@ impl Known {
             self.refused.insert((refused.topic, refused.log));
         }
         for (topic, operations) in handed {
-            let held = self.held.entry(*topic).or_default();
+            let held = self.relay_heights.entry(*topic).or_default();
             for operation in operations {
                 if self.refused.contains(&(*topic, author_log_of(operation))) {
                     continue;

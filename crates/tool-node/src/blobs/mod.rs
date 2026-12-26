@@ -33,7 +33,7 @@ use iroh_blobs::{
         fs::{FsStore, options::Options},
     },
 };
-use tool::{BlobHash, BundleHash, MANIFEST_PATH, Manifest, NetworkId, ToolBundle, ui_path};
+use tool::{BlobHash, BundleHash, MANIFEST_PATH, Manifest, ToolBundle, ToolId, ui_path};
 
 use crate::ToolNodeError;
 
@@ -73,16 +73,16 @@ pub(crate) fn blob_hash(hash: Hash) -> BlobHash {
 /// A named tag is what keeps a blob: one per tool for each blob it needs,
 /// and one for the bundle each tool runs. What nothing keeps, the garbage
 /// collector frees.
-fn tool_prefix(network: NetworkId) -> String {
-    format!("tool/{network}/")
+fn tool_prefix(tool_id: ToolId) -> String {
+    format!("tool/{tool_id}/")
 }
 
-fn needed_prefix(network: NetworkId) -> String {
-    format!("{}needed/", tool_prefix(network))
+fn needed_prefix(tool_id: ToolId) -> String {
+    format!("{}needed/", tool_prefix(tool_id))
 }
 
-fn running_tag(network: NetworkId) -> String {
-    format!("{}running", tool_prefix(network))
+fn running_tag(tool_id: ToolId) -> String {
+    format!("{}running", tool_prefix(tool_id))
 }
 
 /// Cheap to clone: every clone is the same store.
@@ -115,7 +115,7 @@ impl Blobs {
 
     /// Writes to disk what the store holds so far: until then the app being
     /// killed loses it, whatever already names it.
-    pub async fn persist(&self) -> io::Result<()> {
+    pub async fn flush_to_disk(&self) -> io::Result<()> {
         self.store.sync_db().await.map_err(io::Error::other)
     }
 
@@ -167,10 +167,10 @@ impl Blobs {
     /// is kept apart, and stays.
     pub(crate) async fn keep_only_needed_blobs(
         &self,
-        network: NetworkId,
+        tool_id: ToolId,
         mut needed: HashSet<Hash>,
     ) -> io::Result<()> {
-        let prefix = needed_prefix(network);
+        let prefix = needed_prefix(tool_id);
         let tags = self.store.tags();
         let kept = tags.list_prefix(&prefix).await.map_err(io::Error::other)?;
         let kept: Vec<_> = kept.try_collect().await.map_err(io::Error::other)?;
@@ -186,13 +186,9 @@ impl Blobs {
     }
 
     /// Keeps the bundle the tool runs, whatever names it.
-    pub async fn keep_running_bundle(
-        &self,
-        network: NetworkId,
-        bundle: BundleHash,
-    ) -> io::Result<()> {
+    pub async fn keep_running_bundle(&self, tool_id: ToolId, bundle: BundleHash) -> io::Result<()> {
         self.tag(
-            running_tag(network),
+            running_tag(tool_id),
             HashAndFormat::hash_seq(iroh_hash(bundle)),
         )
         .await
@@ -200,10 +196,10 @@ impl Blobs {
 
     /// Lets go of everything the tool kept: the blobs it needs and the
     /// bundle it runs. The garbage collector frees what nothing else keeps.
-    pub async fn forget_tool(&self, network: NetworkId) -> io::Result<()> {
+    pub async fn forget_tool(&self, tool_id: ToolId) -> io::Result<()> {
         self.store
             .tags()
-            .delete_prefix(tool_prefix(network))
+            .delete_prefix(tool_prefix(tool_id))
             .await
             .map_err(io::Error::other)?;
         Ok(())
@@ -213,10 +209,10 @@ impl Blobs {
     /// a device that only looks at a tool, which fetches them from the
     /// relay again the next time its node opens. The garbage collector
     /// frees what nothing else keeps.
-    pub async fn release_needed_blobs(&self, network: NetworkId) -> io::Result<()> {
+    pub async fn release_needed_blobs(&self, tool_id: ToolId) -> io::Result<()> {
         self.store
             .tags()
-            .delete_prefix(needed_prefix(network))
+            .delete_prefix(needed_prefix(tool_id))
             .await
             .map_err(io::Error::other)?;
         Ok(())

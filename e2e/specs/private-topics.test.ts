@@ -4,14 +4,14 @@ import { describe } from 'node:test';
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import { sharedLink } from '../setup/gestures.ts';
-import { holdsInTheClear } from '../setup/relay.ts';
+import { relayHasUnencrypted } from '../setup/relay.ts';
 import {
 	addItem,
 	callTool,
-	texts,
+	itemTexts,
 	sendEphemeralUntilHeard,
+	untilItemTexts,
 	untilMembers,
-	untilTexts,
 } from '../setup/tool-api.ts';
 import { toolFile } from '../setup/tool-files.ts';
 
@@ -58,10 +58,10 @@ describe('a private topic, between the people in it', () => {
 
 	step('both read and write in it', async () => {
 		await addItem(marta, martasList, 'regal per la Laia');
-		await untilTexts(joan, joansList, ['regal per la Laia']);
+		await untilItemTexts(joan, joansList, ['regal per la Laia']);
 		await untilMembers(joan, joansList, 2);
 		await addItem(joan, joansList, 'pastís');
-		await untilTexts(marta, martasList, ['pastís', 'regal per la Laia']);
+		await untilItemTexts(marta, martasList, ['pastís', 'regal per la Laia']);
 	});
 
 	step('both hear what the other sends while they have it open', async () => {
@@ -81,14 +81,14 @@ describe('a private topic, between the people in it', () => {
 		await callTool(marta, 'removeMember', martasList, joansId);
 		await untilMembers(marta, martasList, 1);
 		await addItem(marta, martasList, 'només per a mi');
-		await untilTexts(marta, martasList, [
+		await untilItemTexts(marta, martasList, [
 			'només per a mi',
 			'pastís',
 			'regal per la Laia',
 		]);
 		await addItem(marta, ourList, 'per a tots dos');
-		await untilTexts(joan, ourList, ['per a tots dos']);
-		assert.deepEqual(await texts(joan, joansList), [
+		await untilItemTexts(joan, ourList, ['per a tots dos']);
+		assert.deepEqual(await itemTexts(joan, joansList), [
 			'pastís',
 			'regal per la Laia',
 		]);
@@ -97,7 +97,7 @@ describe('a private topic, between the people in it', () => {
 	step('the relay never holds what was written', async () => {
 		for (const text of ['regal per la Laia', 'pastís', 'només per a mi']) {
 			assert.equal(
-				await holdsInTheClear(devices.relay, text),
+				await relayHasUnencrypted(devices.relay, text),
 				false,
 				`the relay holds "${text}" in the clear`,
 			);

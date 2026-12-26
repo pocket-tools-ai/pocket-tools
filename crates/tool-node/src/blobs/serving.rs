@@ -16,7 +16,7 @@ impl BlobSync {
         if self.store.topic_naming_blob(&blob_hash(hash))?.is_some() {
             return Ok(true);
         }
-        for wanted in self.store.versions.bundles_wanted(&self.me)? {
+        for wanted in self.store.versions.list_needed_bundles(&self.me)? {
             if self.blobs.bundle_blobs(wanted.bundle).await.contains(&hash) {
                 return Ok(true);
             }
@@ -24,7 +24,10 @@ impl BlobSync {
         Ok(false)
     }
 
-    async fn verdict(&self, asked: impl IntoIterator<Item = Hash>) -> Result<(), AbortReason> {
+    async fn check_all_needed(
+        &self,
+        asked: impl IntoIterator<Item = Hash>,
+    ) -> Result<(), AbortReason> {
         for hash in asked {
             if !self
                 .needs(hash)
@@ -45,7 +48,7 @@ impl BlobSync {
                     // Asked as a list, a blob would bring along whatever it
                     // names, needed or not.
                     let verdict = if request.ranges.is_blob() {
-                        self.verdict([request.hash]).await
+                        self.check_all_needed([request.hash]).await
                     } else {
                         Err(AbortReason::Permission)
                     };
@@ -53,11 +56,11 @@ impl BlobSync {
                 }
                 ProviderMessage::GetManyRequestReceived(asked) => {
                     let hashes = asked.inner.request.hashes.iter().copied();
-                    let verdict = self.verdict(hashes).await;
+                    let verdict = self.check_all_needed(hashes).await;
                     asked.tx.send(verdict).await.ok();
                 }
                 ProviderMessage::ObserveRequestReceived(asked) => {
-                    let verdict = self.verdict([asked.inner.request.hash]).await;
+                    let verdict = self.check_all_needed([asked.inner.request.hash]).await;
                     asked.tx.send(verdict).await.ok();
                 }
                 // Nobody writes into this device's store.

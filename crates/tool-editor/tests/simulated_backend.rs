@@ -6,7 +6,7 @@ use tool::{
     Author, GenesisNonce, HISTORY_DIR, Tool, ToolBundle, TopicId,
     testing::{TestTool, definition},
 };
-use tool_editor::{Draft, SimulatedBackend, blank};
+use tool_editor::{Draft, SimulatedBackend, blank_tool_files};
 use tool_node::NodeEvent;
 use tool_store::{Database, StoreEvent, ToolStore};
 
@@ -73,7 +73,7 @@ fn new_tool(validate: &str) -> (SimulatedBackend, Draft) {
 /// The draft becomes these files, as after a change in the editor.
 fn change_draft(backend: &mut SimulatedBackend, draft: &Draft, files: ToolBundle) {
     let next = draft.next_version_of(files).compile().unwrap();
-    backend.use_tool(Arc::new(next)).unwrap();
+    backend.switch_to_version(Arc::new(next)).unwrap();
 }
 
 fn items_topic(backend: &mut SimulatedBackend) -> String {
@@ -121,7 +121,10 @@ fn add(backend: &mut SimulatedBackend, topic: &str, text: &str) -> Result<Value,
 /// "llet", which Anna wrote under the rules of its first version.
 fn real_list() -> (Arc<Tool>, ToolStore, TopicId) {
     let nonce = GenesisNonce::from([0; 16]);
-    let running = files(SOME_TEXT).made_by(anna(), nonce).compile().unwrap();
+    let running = files(SOME_TEXT)
+        .with_genesis_of(anna(), nonce)
+        .compile()
+        .unwrap();
     let running = Arc::new(running);
     let real = ToolStore::new(running.clone(), Database::open_in_memory().unwrap()).unwrap();
     real.publish_unsigned_versions().unwrap();
@@ -261,7 +264,7 @@ fn new_rules_clear_what_was_written_here_but_never_the_copy() {
 
 #[test]
 fn a_new_tool_is_the_one_its_first_version_would_begin() {
-    let (mut backend, draft) = made_just_now(blank("Compra"));
+    let (mut backend, draft) = made_just_now(blank_tool_files("Compra"));
     assert!(call(&mut backend, "topic", &[json!("items"), json!("")]).is_err());
 
     change_draft(&mut backend, &draft, files(SOME_TEXT));
@@ -425,7 +428,7 @@ fn a_private_topic_has_members_and_only_they_write() {
 
 #[test]
 fn the_blank_files_make_a_tool_once_someone_makes_one_of_them() {
-    let blank = blank("Llista <de> la \"compra\"");
+    let blank = blank_tool_files("Llista <de> la \"compra\"");
     assert!(!blank.files().contains_key("genesis.json"));
     let tool = blank.made_by_fictional_author("me").compile().unwrap();
 

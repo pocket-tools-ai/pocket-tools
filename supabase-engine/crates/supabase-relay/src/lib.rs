@@ -24,7 +24,7 @@ use p2panda_core::Body;
 use reqwest::StatusCode;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::json;
-use tool::{BlobHash, NetworkId, TopicId};
+use tool::{BlobHash, ToolId, TopicId};
 use tool_relay::{
     BlobRelay, ChangeNumber, Changes, OperationRelay, RefusedLog, RelayBlob, Relays, Wanted,
     encoded_length, size_at_front,
@@ -218,7 +218,7 @@ impl Supabase {
     /// networks it no longer names too.
     pub async fn set_push_subscriptions(
         &self,
-        followed: &HashMap<NetworkId, Vec<TopicId>>,
+        followed: &HashMap<ToolId, Vec<TopicId>>,
     ) -> Result<(), SupabaseError> {
         let followed: HashMap<String, Vec<String>> = followed
             .iter()
@@ -356,7 +356,7 @@ impl OperationRelay for Supabase {
 
     async fn store(
         &self,
-        network: &NetworkId,
+        network: &ToolId,
         operations: BTreeMap<Topic, Vec<Operation>>,
     ) -> Result<Vec<RefusedLog>, anyhow::Error> {
         let mut refused = Vec::new();

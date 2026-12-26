@@ -6,7 +6,7 @@
 use serde::Serialize;
 use tauri::AppHandle;
 use tauri_specta::Event;
-use tool::NetworkId;
+use tool::ToolId;
 use tools_runtime::ToolsChange;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, specta::Type, tauri_specta::Event)]
@@ -19,10 +19,10 @@ pub enum Changed {
     /// Which tools there are, or what one is called or looks like.
     InstalledTools,
     Tool {
-        tool_id: NetworkId,
+        tool_id: ToolId,
     },
     ToolChangeRequests {
-        tool_id: NetworkId,
+        tool_id: ToolId,
     },
     Draft {
         editor_id: String,
@@ -45,7 +45,7 @@ pub struct WithWhatChanged<T> {
     pub changed: Vec<Changed>,
 }
 
-pub fn tell(app: &AppHandle, changed: impl IntoIterator<Item = Changed>) {
+pub fn emit_changes(app: &AppHandle, changed: impl IntoIterator<Item = Changed>) {
     for change in changed {
         if let Err(error) = change.clone().emit(app) {
             log::warn!("{change:?} could not be told: {error}");

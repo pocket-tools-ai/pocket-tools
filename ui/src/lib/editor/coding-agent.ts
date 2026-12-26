@@ -6,7 +6,7 @@ import { type UIMessage, toolDefinition } from '@tanstack/ai';
 import { createAnthropicChat } from '@tanstack/ai-anthropic';
 import { webFetchTool, webSearchTool } from '@tanstack/ai-anthropic/tools';
 
-import { renderAttempt } from '../ToolRenderer.svelte';
+import { renderAttempt } from '../AttemptRenderer.svelte';
 import { type AgentRequest, type Value, commands } from '../bindings';
 import { messageOf } from '../errors';
 import { fetchGateway, gatewaySession } from '../gateway';
@@ -22,16 +22,16 @@ export const NOTHING_SAID = 'Done.';
 export type Work = 'change' | 'question' | 'introduction';
 
 /** How a request ended: answered, or not, which leaves nothing of it. */
-export type Ended =
+export type RequestEnd =
 	{ answered: string } | { stopped: true } | { failed: string };
 
 /** What the message a request opens with says of it, beyond what the model
  * is sent. */
-export interface Opening {
+export interface RequestInfo {
 	asked: AgentRequest['kind'];
 	/** What the person typed, when they typed it. */
 	typed?: string;
-	ended?: Ended;
+	ended?: RequestEnd;
 }
 
 export function workOf(asked: AgentRequest['kind']): Work {
@@ -43,7 +43,7 @@ export function workOf(asked: AgentRequest['kind']): Work {
 export const readsOnly = (asked: AgentRequest['kind']) =>
 	asked === 'question' || asked === 'description';
 
-export const openingOf = (message: UIMessage): Opening | undefined =>
+export const requestInfoOf = (message: UIMessage): RequestInfo | undefined =>
 	message.role === 'user' ? message.metadata?.opening : undefined;
 
 const repositoryProperty = {
@@ -91,7 +91,7 @@ const webTools = () => [
  * refuses them on its attempt. Each of the app's is done on the attempt at
  * the request, which a stop drops, a check under way with it. */
 export function attemptTools(editorId: string) {
-	const stopping = (context?: { abortSignal?: AbortSignal }) =>
+	const abortAttemptOnStop = (context?: { abortSignal?: AbortSignal }) =>
 		context?.abortSignal?.addEventListener(
 			'abort',
 			() => mutate(commands.attemptAbort(editorId)).catch(() => {}),
@@ -348,7 +348,7 @@ export function attemptTools(editorId: string) {
 				'Runs every check the tool must pass before the person can see the change: its files make a tool, its rules compile, its scenarios hold, made-up operations do not trip its rules, and its page loads on a phone-sized screen without errors. Answers { valid, problems, notes, on_screen }: errors on the page, and a page that does not finish loading in time, are problems; what the layout looks like (text something covers, the page wider than the screen, text cut short, small tap targets) are notes, since some are on purpose; on_screen lists the visible elements with their boxes.',
 			inputSchema: { type: 'object', properties: {} },
 		}).server(async (_input: unknown, context) => {
-			stopping(context);
+			abortAttemptOnStop(context);
 			const page = await renderAttempt(editorId, context?.abortSignal);
 			const report = await withErrorMessage(
 				commands.attemptCheck(editorId, page),
@@ -357,7 +357,7 @@ export function attemptTools(editorId: string) {
 			return report;
 		}),
 	];
-	return tools.map(timed);
+	return tools.map(withDurationLogged);
 }
 
 /** Logs what a check found, by kind, to see what makes a change take
@@ -380,7 +380,7 @@ function logFindings(report: string) {
 
 /** Logs how long a tool the app runs took, to see where a request's time
  * goes beside the model's own. */
-function timed<Tool extends { name: string; execute?: unknown }>(
+function withDurationLogged<Tool extends { name: string; execute?: unknown }>(
 	tool: Tool,
 ): Tool {
 	const execute = tool.execute;
@@ -402,7 +402,7 @@ function timed<Tool extends { name: string; execute?: unknown }>(
 
 /** What to tell the model when what the attempt changed does not pass the
  * check; nothing if it passes, or nothing changed, which needs no render. */
-export async function failingCheck(editorId: string) {
+export async function checkFailureMessage(editorId: string) {
 	if (!(await commands.attemptIsUnchecked(editorId))) return null;
 	return commands.attemptFailingCheck(editorId, await renderAttempt(editorId));
 }
@@ -418,7 +418,10 @@ function siteOf(url: string): string {
 
 /** What a tool the model asked for is doing, for the person: a line short
  * enough to stand in for the answer while it is on its way. */
-export function stepOf(name: string, input: Record<string, unknown>): string {
+export function describeToolCall(
+	name: string,
+	input: Record<string, unknown>,
+): string {
 	const path = shownPath(String(input.path ?? ''));
 	switch (name) {
 		case 'list_tools':
@@ -476,7 +479,8 @@ interface Exchange {
 export function messagesForModel(messages: readonly UIMessage[]): UIMessage[] {
 	const exchanges: Exchange[] = [];
 	for (const message of messages) {
-		if (openingOf(message)) exchanges.push({ opening: message, messages: [] });
+		if (requestInfoOf(message))
+			exchanges.push({ opening: message, messages: [] });
 		else if (message.role === 'user' || message.role === 'assistant')
 			exchanges.at(-1)?.messages.push(message);
 	}
@@ -484,7 +488,8 @@ export function messagesForModel(messages: readonly UIMessage[]): UIMessage[] {
 	if (!current) return [];
 	const answered = exchanges.filter(
 		({ opening }) =>
-			openingOf(opening)?.ended && 'answered' in openingOf(opening)!.ended!,
+			requestInfoOf(opening)?.ended &&
+			'answered' in requestInfoOf(opening)!.ended!,
 	);
 	return [...answered, current].flatMap(({ opening, messages }) => [
 		opening,

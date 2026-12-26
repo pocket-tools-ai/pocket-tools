@@ -34,7 +34,7 @@ function query(sql: string, variables: Record<string, string> = {}): string[] {
 
 /** Whether the relay keeps the text as it was written: in an operation, or
  * in one of the blobs most recently handed to it. */
-export async function holdsInTheClear(
+export async function relayHasUnencrypted(
 	relay: Relay,
 	text: string,
 ): Promise<boolean> {

@@ -8,10 +8,10 @@ use serde::{Deserialize, Serialize};
 /// it is not.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub enum PageShown {
+pub enum RenderOutcome {
     Rendered(RenderReport),
     DidNotFinishWithin(u64),
-    NothingShowedIt(String),
+    CouldNotRender(String),
 }
 
 /// What the page showed once it had loaded and settled.
@@ -45,7 +45,7 @@ mod tests {
 
     #[test]
     fn the_interface_answers_in_camel_case() {
-        let shown: PageShown = serde_json::from_value(serde_json::json!({
+        let shown: RenderOutcome = serde_json::from_value(serde_json::json!({
             "rendered": {
                 "errors": [{ "kind": "unhandled-rejection", "at": "app.js:4", "message": "nope" }],
                 "layout": [],
@@ -53,15 +53,15 @@ mod tests {
             }
         }))
         .unwrap();
-        let PageShown::Rendered(report) = shown else {
+        let RenderOutcome::Rendered(report) = shown else {
             panic!("it was rendered");
         };
         assert_eq!(report.errors[0].at, "app.js:4");
-        let unfinished: PageShown =
+        let unfinished: RenderOutcome =
             serde_json::from_value(serde_json::json!({ "didNotFinishWithin": 10 })).unwrap();
-        assert_eq!(unfinished, PageShown::DidNotFinishWithin(10));
-        let unshown: PageShown =
-            serde_json::from_value(serde_json::json!({ "nothingShowedIt": "no" })).unwrap();
-        assert_eq!(unshown, PageShown::NothingShowedIt("no".to_string()));
+        assert_eq!(unfinished, RenderOutcome::DidNotFinishWithin(10));
+        let unshown: RenderOutcome =
+            serde_json::from_value(serde_json::json!({ "couldNotRender": "no" })).unwrap();
+        assert_eq!(unshown, RenderOutcome::CouldNotRender("no".to_string()));
     }
 }

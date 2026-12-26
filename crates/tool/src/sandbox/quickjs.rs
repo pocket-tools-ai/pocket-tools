@@ -14,7 +14,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use super::{
-    AnswerMethod, InvalidReference, Limits, MAX_LOG_OPS, SandboxError, TopicContext, Unanswered,
+    AnswerMethod, InvalidReference, Limits, LookupError, MAX_LOG_OPS, OperationLookup, SandboxError,
 };
 use crate::OpHash;
 
@@ -37,7 +37,7 @@ type CallIntrinsics = (
     intrinsic::Promise,
 );
 
-type Stopped = Rc<RefCell<Option<Unanswered>>>;
+type LookupErrorSlot = Rc<RefCell<Option<LookupError>>>;
 
 // QuickJS counts its memory by what the platform's malloc says it handed
 // out, plus an overhead that differs between Apple's platforms and the
@@ -138,7 +138,7 @@ enum RanOutOf {
 /// running out apart from what the module threw.
 fn in_fresh_runtime<T>(
     limits: Limits,
-    stopped: &Stopped,
+    stopped: &LookupErrorSlot,
     body: impl for<'js> FnOnce(&Ctx<'js>) -> rquickjs::Result<T>,
 ) -> Result<T, SandboxError> {
     // A fresh runtime per call: nothing a module keeps in memory survives
@@ -194,13 +194,13 @@ pub(super) fn call(
     function: &str,
     args: &Value,
     ctx_values: &Map<String, Value>,
-    context: &dyn TopicContext,
+    context: &dyn OperationLookup,
     limits: Limits,
-) -> Result<Result<Value, SandboxError>, Unanswered> {
+) -> Result<Result<Value, SandboxError>, LookupError> {
     // SAFETY: rquickjs only accepts host functions that could outlive this
     // call, but the runtime that owns them is dropped before it returns.
-    let context: &'static dyn TopicContext = unsafe { std::mem::transmute(context) };
-    let stopped = Stopped::default();
+    let context: &'static dyn OperationLookup = unsafe { std::mem::transmute(context) };
+    let stopped = LookupErrorSlot::default();
     let returned = in_fresh_runtime(limits, &stopped, |ctx| {
         run(ctx, bytecode, function, args, |ctx| {
             ctx_object(ctx, ctx_values, context, &stopped)
@@ -223,11 +223,11 @@ pub(super) fn call_with_methods(
 ) -> Result<Value, SandboxError> {
     // SAFETY: as in `call`.
     let answer: &'static AnswerMethod<'static> = unsafe { std::mem::transmute(answer) };
-    let returned = in_fresh_runtime(limits, &Stopped::default(), |ctx| {
+    let returned = in_fresh_runtime(limits, &LookupErrorSlot::default(), |ctx| {
         run(ctx, bytecode, function, args, |ctx| {
             let called = Object::new(ctx.clone())?;
             for &method in methods {
-                called.set(method, passed_on(ctx, method, answer)?)?;
+                called.set(method, host_function(ctx, method, answer)?)?;
             }
             Ok(called)
         })
@@ -237,7 +237,7 @@ pub(super) fn call_with_methods(
 
 /// A function that hands its arguments to `answer`, as JSON, and gives what
 /// it answers.
-fn passed_on<'js>(
+fn host_function<'js>(
     ctx: &Ctx<'js>,
     method: &'static str,
     answer: &'static AnswerMethod<'static>,
@@ -268,7 +268,7 @@ fn json_of<'js>(ctx: &Ctx<'js>, value: rquickjs::Value<'js>) -> rquickjs::Result
 
 /// Whether the module loads and exports `function`, without calling it.
 pub(super) fn exports(bytecode: &[u8], function: &str, limits: Limits) -> Result<(), SandboxError> {
-    let exported = in_fresh_runtime(limits, &Stopped::default(), |ctx| {
+    let exported = in_fresh_runtime(limits, &LookupErrorSlot::default(), |ctx| {
         let module = evaluate(ctx, bytecode)?;
         let exported = module.get::<_, rquickjs::Value>(function)?;
         let Some(exported) = exported.as_function() else {
@@ -355,9 +355,9 @@ fn is_thenable(returned: &rquickjs::Value<'_>) -> rquickjs::Result<bool> {
 /// the first such answer kept.
 fn look_up<'js, T: Serialize>(
     ctx: &Ctx<'js>,
-    stopped: &Stopped,
+    stopped: &LookupErrorSlot,
     named: Opt<Coerced<String>>,
-    lookup: impl FnOnce(&OpHash) -> Result<T, Unanswered>,
+    lookup: impl FnOnce(&OpHash) -> Result<T, LookupError>,
 ) -> rquickjs::Result<rquickjs::Value<'js>> {
     if stopped.borrow().is_none() {
         let named = named
@@ -381,8 +381,8 @@ fn look_up<'js, T: Serialize>(
 fn ctx_object<'js>(
     ctx: &Ctx<'js>,
     ctx_values: &Map<String, Value>,
-    host: &'static dyn TopicContext,
-    stopped: &Stopped,
+    host: &'static dyn OperationLookup,
+    stopped: &LookupErrorSlot,
 ) -> rquickjs::Result<Object<'js>> {
     let values_json = Value::Object(ctx_values.clone()).to_string();
     let lookups: Object = ctx.json_parse(values_json)?.get()?;

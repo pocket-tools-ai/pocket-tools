@@ -4,18 +4,18 @@
 //! upstream. Its data starts empty: nothing of the original's is carried
 //! over.
 
-use tool::{NetworkId, ToolError, tool_name};
+use tool::{ToolError, ToolId, tool_name};
 use tools_runtime::{ToolsRuntime, ToolsRuntimeError};
 
 /// Clones the tool as a new one called `name`; gives the clone's id.
 pub async fn clone_tool(
     tools: &ToolsRuntime,
-    tool_id: NetworkId,
+    tool_id: ToolId,
     name: &str,
-) -> Result<NetworkId, ToolsRuntimeError> {
+) -> Result<ToolId, ToolsRuntimeError> {
     let name = tool_name(name)
         .ok_or_else(|| ToolsRuntimeError::Refused("a clone needs a name".to_string()))?;
-    let original = tools.get(tool_id).await?;
+    let original = tools.compiled_tool(tool_id).await?;
     let renamed = tool_editor::renamed(original.bundle(), original.name(), &name)
         .map_err(|problem| ToolError(vec![problem]))?;
     tools

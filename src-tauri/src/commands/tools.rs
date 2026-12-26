@@ -1,14 +1,15 @@
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tool::{NetworkId, ToolBundle};
+use tool::{ToolBundle, ToolId};
 
 use super::{CommandError, run_and_report_changed_tools};
 
 use crate::{
     changed::WithWhatChanged,
     cloning::clone_tool as clone_as,
-    links, opened_files,
+    links,
     pending_installs::{PendingInstall, PendingInstalls},
+    tool_files_of_the_system,
 };
 use tools_runtime::{ChangeRequestInfo, PublishedCheck, ToolInfo, ToolsRuntime};
 
@@ -16,7 +17,7 @@ use tools_runtime::{ChangeRequestInfo, PublishedCheck, ToolInfo, ToolsRuntime};
 #[specta::specta]
 pub async fn tool(
     tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
+    tool_id: ToolId,
 ) -> Result<ToolInfo, CommandError> {
     Ok(tools.tool_info(tool_id).await?)
 }
@@ -27,7 +28,7 @@ pub async fn tool(
 #[specta::specta]
 pub async fn change_requests_to_answer(
     tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
+    tool_id: ToolId,
 ) -> Result<Vec<ChangeRequestInfo>, CommandError> {
     Ok(tools.change_requests_to_answer(tool_id).await?)
 }
@@ -37,7 +38,7 @@ pub async fn change_requests_to_answer(
 #[specta::specta]
 pub async fn my_newest_change_request(
     tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
+    tool_id: ToolId,
 ) -> Result<Option<ChangeRequestInfo>, CommandError> {
     Ok(tools.my_newest_change_request(tool_id).await?)
 }
@@ -49,7 +50,7 @@ pub async fn my_newest_change_request(
 pub async fn delete_tool(
     app: AppHandle,
     tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
+    tool_id: ToolId,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     #[cfg(desktop)]
     crate::tool_windows::close(&app, tool_id);
@@ -63,7 +64,7 @@ pub async fn delete_tool(
 // events everywhere.
 #[cfg_attr(mobile, allow(dead_code))]
 #[derive(Serialize, Clone, specta::Type, tauri_specta::Event)]
-pub struct ToolClosed(pub NetworkId);
+pub struct ToolClosed(pub ToolId);
 
 /// Shows the tool in a window of its own and answers true, where there are
 /// windows; a phone answers false and shows it in the one it has.
@@ -72,12 +73,12 @@ pub struct ToolClosed(pub NetworkId);
 pub async fn show_tool_window(
     app: AppHandle,
     tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
+    tool_id: ToolId,
     route: Option<String>,
 ) -> Result<bool, CommandError> {
     #[cfg(desktop)]
     {
-        let tool = tools.get(tool_id).await?;
+        let tool = tools.compiled_tool(tool_id).await?;
         crate::tool_windows::show(&app, tool_id, tool.name(), route.as_deref()).await?;
         Ok(true)
     }
@@ -105,7 +106,7 @@ pub enum ToolToInstallCheck {
         route: Option<String>,
     },
     AlreadyInstalled {
-        tool_id: NetworkId,
+        tool_id: ToolId,
         route: Option<String>,
     },
 }
@@ -134,7 +135,7 @@ pub async fn check_tool_file(
     pending: State<'_, PendingInstalls>,
     file: String,
 ) -> Result<ToolToInstallCheck, CommandError> {
-    let bundle = opened_files::read(&app, &file)?;
+    let bundle = tool_files_of_the_system::read(&app, &file)?;
     check_and_wait_for_agreement(&tools, &pending, bundle, None).await
 }
 
@@ -162,7 +163,7 @@ async fn check_and_wait_for_agreement(
     let name = tool.name().to_string();
     let icon = tool.icon().as_str().into();
     Ok(ToolToInstallCheck::Pending {
-        pending_id: pending.keep(install),
+        pending_id: pending.add(install),
         name,
         icon,
         route,
@@ -175,7 +176,7 @@ pub async fn install(
     tools: State<'_, ToolsRuntime>,
     pending: State<'_, PendingInstalls>,
     pending_id: String,
-) -> Result<WithWhatChanged<NetworkId>, CommandError> {
+) -> Result<WithWhatChanged<ToolId>, CommandError> {
     let install = pending
         .take(&pending_id)
         .ok_or("that install is no longer pending")?;
@@ -201,10 +202,10 @@ pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
 #[specta::specta]
 pub async fn share_tool(
     tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
+    tool_id: ToolId,
     route: Option<String>,
 ) -> Result<String, CommandError> {
-    let hash = tools.share(tool_id).await?;
+    let hash = tools.upload_running_bundle(tool_id).await?;
     Ok(links::share_link(&hash, route.as_deref()))
 }
 
@@ -214,10 +215,10 @@ pub async fn share_tool(
 #[specta::specta]
 pub async fn save_tool_file(
     tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
+    tool_id: ToolId,
     path: std::path::PathBuf,
 ) -> Result<(), CommandError> {
-    std::fs::write(path, tools.zip(tool_id).await?)?;
+    std::fs::write(path, tools.pack_as_tool_file(tool_id).await?)?;
     Ok(())
 }
 
@@ -227,9 +228,9 @@ pub async fn save_tool_file(
 #[specta::specta]
 pub async fn clone_tool(
     tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
+    tool_id: ToolId,
     name: String,
-) -> Result<WithWhatChanged<NetworkId>, CommandError> {
+) -> Result<WithWhatChanged<ToolId>, CommandError> {
     run_and_report_changed_tools(&tools, clone_as(&tools, tool_id, &name)).await
 }
 
@@ -240,6 +241,6 @@ pub async fn clone_tool(
 pub async fn catch_up_on_change_requests(
     tools: State<'_, ToolsRuntime>,
 ) -> Result<(), CommandError> {
-    tools.catch_up().await;
+    tools.fetch_change_requests_of_all_tools().await;
     Ok(())
 }

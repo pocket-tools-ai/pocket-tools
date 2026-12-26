@@ -9,10 +9,10 @@
 	import ConversationLines from '../lib/editor/ConversationLines.svelte';
 	import TalkBar from '../lib/editor/TalkBar.svelte';
 	import TextBar from '../lib/editor/TextBar.svelte';
-	import { Access } from '../lib/editor/access.svelte';
+	import { GatewayAccess } from '../lib/editor/access.svelte';
 	import { Conversation } from '../lib/editor/conversation.svelte';
 	import { Draft } from '../lib/editor/draft';
-	import { Finishing } from '../lib/editor/finishing';
+	import { EditorExit } from '../lib/editor/editor-exit';
 	import { LiveTalk } from '../lib/editor/live-talk.svelte';
 	import { mutate } from '../lib/queries/client';
 	import type { FirstRequest } from '../lib/show-editor';
@@ -34,10 +34,10 @@
 	const { editorId, mode } = draft;
 	const api = new ToolApi({ draftOfEditor: editorId });
 
-	const access = new Access();
+	const access = new GatewayAccess();
 	const conversation = new Conversation(editorId, access);
 	const talk = new LiveTalk(draft, conversation);
-	const finishing = new Finishing(draft, () => f7router.back());
+	const editorExit = new EditorExit(draft, () => f7router.back());
 
 	const changing = $derived(conversation.running === 'change');
 	const busy = $derived(conversation.running !== undefined);
@@ -84,7 +84,7 @@
 		(async () => {
 			await access.handOverPlanFromStore();
 			if (!left && mode === 'tryingRequest')
-				await conversation.introduceRequest();
+				await conversation.introduceChangeRequest();
 			if (!request) talk.beginFirst();
 			else if (!left && (await conversation.askFirstRequest(request.text)))
 				request.onAnswered?.();
@@ -94,7 +94,7 @@
 			// Its call to the model would go on, and be paid for.
 			conversation.stop();
 			talk.leave();
-			if (!finishing.isHandingInOrDeclining)
+			if (!editorExit.isHandingInOrDeclining)
 				mutate(commands.discardEditing(editorId)).catch(error =>
 					console.error('Could not discard the draft', error),
 				);
@@ -130,7 +130,7 @@
 
 		{#if access.offering}
 			<PlanSheet
-				step={access.offering}
+				missing={access.offering}
 				onclose={done => access.closeOffer(done)}
 			/>
 		{/if}
@@ -143,7 +143,7 @@
 		<div class="bar" transition:fade={{ duration: switching }}>
 			<TextBar
 				{conversation}
-				{finishing}
+				{editorExit}
 				{busy}
 				isBlank={draft.isBlank}
 				ontalk={talkInstead}
@@ -151,7 +151,7 @@
 		</div>
 	{:else}
 		<div class="bar" transition:fade={{ duration: switching }}>
-			<TalkBar {talk} {conversation} {finishing} {busy} ontype={typeInstead} />
+			<TalkBar {talk} {conversation} {editorExit} {busy} ontype={typeInstead} />
 		</div>
 	{/if}
 </Page>

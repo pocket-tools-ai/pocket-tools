@@ -1,6 +1,6 @@
 use serde_json::json;
 use tool::{
-    Author, LargeIcon, NoContext, NotifyError, Op, OpHash, Tool, WrittenOp, testing::TestTool,
+    Author, EmptyTopic, LargeIcon, NotifyError, Op, OpHash, Tool, WrittenOp, testing::TestTool,
 };
 
 /// A list of words that tells of each word someone else adds.
@@ -60,7 +60,7 @@ fn sees_what_the_signature_gave_the_operation() {
         .compile();
     let learned = op(&tool, "mark-learned", json!({ "word": "x" }));
     let shown = tool
-        .notify("words", &learned, &NoContext, &guillem())
+        .notify("words", &learned, &EmptyTopic, &guillem())
         .unwrap()
         .unwrap();
     assert_eq!(shown.title, learned.hash.to_string());
@@ -112,7 +112,7 @@ fn notifications_are_not_rules() {
     );
     let earlier = op(&tool, "add-word", json!({ "word": "poma" }));
     let shown = later
-        .notify("words", &earlier, &NoContext, &guillem())
+        .notify("words", &earlier, &EmptyTopic, &guillem())
         .unwrap()
         .unwrap();
     assert_eq!(shown.title, "Ara");
@@ -131,7 +131,7 @@ fn shows_what_the_tool_returns() {
     let tool = word_list(false).compile();
     let word = op(&tool, "add-word", json!({ "word": "poma" }));
     let notification = tool
-        .notify("words", &word, &NoContext, &guillem())
+        .notify("words", &word, &EmptyTopic, &guillem())
         .unwrap()
         .unwrap();
     assert_eq!(notification.title, "Paraules");
@@ -146,7 +146,7 @@ fn shows_what_the_tool_returns() {
 fn can_stay_silent_for_your_own_ops() {
     let tool = word_list(false).compile();
     let word = op(&tool, "add-word", json!({ "word": "poma" }));
-    let shown = tool.notify("words", &word, &NoContext, &marta());
+    let shown = tool.notify("words", &word, &EmptyTopic, &marta());
     assert_eq!(shown, Ok(None));
 }
 
@@ -154,7 +154,7 @@ fn can_stay_silent_for_your_own_ops() {
 fn an_op_type_without_notify_shows_nothing() {
     let tool = word_list(false).compile();
     let learned = op(&tool, "mark-learned", json!({ "word": "x" }));
-    let shown = tool.notify("words", &learned, &NoContext, &guillem());
+    let shown = tool.notify("words", &learned, &EmptyTopic, &guillem());
     assert_eq!(shown, Ok(None));
 }
 
@@ -162,7 +162,7 @@ fn an_op_type_without_notify_shows_nothing() {
 fn a_malformed_notification_is_an_error() {
     let tool = word_list(false).compile();
     let word = op(&tool, "add-word", json!({ "word": "trencat" }));
-    let shown = tool.notify("words", &word, &NoContext, &guillem());
+    let shown = tool.notify("words", &word, &EmptyTopic, &guillem());
     assert!(matches!(shown, Err(NotifyError::NotANotification(_))));
 }
 
@@ -179,7 +179,7 @@ fn a_tool_can_notify_group_ops() {
         .notify(
             "words",
             &op(&tool, "add-member", json!({})),
-            &NoContext,
+            &EmptyTopic,
             &guillem(),
         )
         .unwrap()
@@ -197,7 +197,7 @@ fn an_icon_names_a_blob_by_its_hash() {
             .notify("words", "mark-learned", &notify)
             .compile();
         let learned = op(&tool, "mark-learned", json!({ "word": "x" }));
-        tool.notify("words", &learned, &NoContext, &guillem())
+        tool.notify("words", &learned, &EmptyTopic, &guillem())
     };
     let picture = tool::BlobHash::of(b"a picture");
     let shown = pictured(json!(picture)).unwrap().unwrap();

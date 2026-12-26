@@ -44,11 +44,8 @@ async function screensIn(theme: 'md' | 'ios') {
 
 	let app = await App.launch(device, relay, desktop);
 	await fillInIdentity(app, 'Marta');
-	await app.page('launcher-empty');
-	await app.browser.execute(
-		theme => window.toolApiForTests.setTheme(theme),
-		theme,
-	);
+	await app.untilPage('launcher-empty');
+	await app.browser.execute(theme => window.appForTests.setTheme(theme), theme);
 	// Framework7 marks the page with the look it started in.
 	await app.browser.waitUntil(() =>
 		app.browser.execute(
@@ -56,7 +53,7 @@ async function screensIn(theme: 'md' | 'ios') {
 			theme,
 		),
 	);
-	await app.page('launcher-empty');
+	await app.untilPage('launcher-empty');
 	const shot = async (name: string) => {
 		await settle();
 		await app.browser.saveScreenshot(path.join(out, `${name}.png`));
@@ -75,7 +72,7 @@ async function screensIn(theme: 'md' | 'ios') {
 		await shot('3-launcher-empty');
 		await simulateVoice(app, { said: 'Quina eina fem avui?' });
 		await app.$('launcher-make').click();
-		await app.page('tool-editor-page');
+		await app.untilPage('tool-editor-page');
 		await untilAnswers(app, 1);
 		await shotInBothModes('4-new-tool-editor');
 		await app.quit();
@@ -92,7 +89,7 @@ async function screensIn(theme: 'md' | 'ios') {
 			await app.quit();
 		}
 		app = await App.launch(device, relay, desktop);
-		await app.page('launcher-page');
+		await app.untilPage('launcher-page');
 		await shot('7-launcher');
 		await openToolMenu(app);
 		await shot('8-tool-actions');
@@ -102,11 +99,11 @@ async function screensIn(theme: 'md' | 'ios') {
 		await app.quit();
 
 		app = await App.launch(device, relay, desktop);
-		await app.page('launcher-page');
+		await app.untilPage('launcher-page');
 		await shotInBothModes('7-launcher');
 		await simulateVoice(app, { said: 'Hola! Què hi vols canviar?' });
 		await toolAction(app, 'edit');
-		await app.page('tool-editor-page');
+		await app.untilPage('tool-editor-page');
 		await untilAnswers(app, 1);
 		await endTalk(app);
 		await typedBox(app).setValue('Fes el títol més gran');

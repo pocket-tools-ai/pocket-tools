@@ -133,7 +133,7 @@ impl ToolFunction {
                         op_type,
                         payload,
                     };
-                    hold_back(&operations_to_create, operation)
+                    add_operation_to_create(&operations_to_create, operation)
                 }
                 ApiCall::ToNode(call) => node(call),
             }
@@ -159,7 +159,7 @@ impl ToolFunction {
     }
 }
 
-fn hold_back(
+fn add_operation_to_create(
     operations_to_create: &RefCell<Vec<OperationToCreate>>,
     operation: OperationToCreate,
 ) -> Result<Value, String> {

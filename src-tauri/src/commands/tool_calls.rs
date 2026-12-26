@@ -9,7 +9,7 @@ use tauri_specta::Event;
 
 use super::CommandError;
 use tool::{
-    NetworkId,
+    ToolId,
     api::{ApiCall, GrownLog},
 };
 use tool_editor::AnswerWithEvents;
@@ -26,7 +26,7 @@ use tools_runtime::{
 #[derive(Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum CallOrigin {
-    Tool(NetworkId),
+    Tool(ToolId),
     DraftOfEditor(String),
     RenderOfEditor(String),
 }
@@ -38,7 +38,7 @@ pub enum CallOrigin {
 #[specta::specta]
 pub async fn open_tool(
     tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
+    tool_id: ToolId,
 ) -> Result<tool::BundleHash, CommandError> {
     // Open first, so that its network does not close in between only to open
     // again.
@@ -52,7 +52,7 @@ pub async fn open_tool(
 #[specta::specta]
 pub async fn close_tool(
     tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
+    tool_id: ToolId,
 ) -> Result<(), CommandError> {
     tools.close(tool_id).await;
     Ok(())
@@ -82,7 +82,7 @@ pub async fn tool_call(
     args: Vec<Value>,
     left_undecided: Vec<UndecidedCall>,
     allowed_for_now: Vec<AllowedForNow>,
-    confirmed_target: Option<NetworkId>,
+    confirmed_target: Option<ToolId>,
 ) -> Result<ToolCallAnswer, CommandError> {
     let call = ApiCall::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
     let (editor_id, draft_backend) = match &origin {
@@ -95,7 +95,7 @@ pub async fn tool_call(
                 }
                 ApiCall::ToOtherTools(call) => call,
             };
-            let tool = tools.get(*tool_id).await?;
+            let tool = tools.compiled_tool(*tool_id).await?;
             let calling_tool = CallingTool::from_page(
                 &tools,
                 tool,

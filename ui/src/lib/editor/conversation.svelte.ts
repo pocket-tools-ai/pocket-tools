@@ -26,21 +26,21 @@ import { mutate, queryClient } from '../queries/client';
 import { editorQueries } from '../queries/editor';
 import { shownPath } from '../tool-files';
 import type { Line } from '../voice/voice';
-import type { Access } from './access.svelte';
+import type { GatewayAccess } from './access.svelte';
 import {
-	type Ended,
 	MAX_TURNS,
 	NOTHING_SAID,
-	type Opening,
+	type RequestEnd,
+	type RequestInfo,
 	type Work,
 	attemptTools,
+	checkFailureMessage,
 	codingModel,
-	failingCheck,
+	describeToolCall,
 	failureReason,
 	messagesForModel,
-	openingOf,
 	readsOnly,
-	stepOf,
+	requestInfoOf,
 	textOf,
 	workOf,
 } from './coding-agent';
@@ -78,7 +78,7 @@ interface ShownOnlyLine {
 
 type Outcome =
 	| { answered: string; changed: boolean }
-	| { ended: Exclude<Ended, { answered: string }> }
+	| { ended: Exclude<RequestEnd, { answered: string }> }
 	| { refused: Promise<boolean> };
 
 /** A request on its way to the coding model, before the message it opens
@@ -114,12 +114,12 @@ function progressOf(asked: AgentRequest['kind'], after: UIMessage[]) {
 		} catch {
 			// Its arguments are still coming.
 		}
-		return stepOf(part.name, input ?? {});
+		return describeToolCall(part.name, input ?? {});
 	}
 	return readsOnly(asked) ? '' : m.editor_changing();
 }
 
-function endedText(ended: Ended): string {
+function endedText(ended: RequestEnd): string {
 	if ('answered' in ended) return ended.answered;
 	if ('stopped' in ended) return m.editor_stopped();
 	return m.editor_failed({ why: ended.failed });
@@ -162,14 +162,14 @@ export class Conversation {
 	lines = $derived(this.currentLines());
 	private asking = $state<Asking>();
 	private editorId: string;
-	private access: Access;
+	private access: GatewayAccess;
 	private instructions = '';
 	private turnsLeft = 0;
 	private turnsTaken = 0;
 	private stopping = false;
 
 	/** Within a component, which the conversation is shown in. */
-	constructor(editorId: string, access: Access) {
+	constructor(editorId: string, access: GatewayAccess) {
 		this.editorId = editorId;
 		this.access = access;
 		this.chat = createChat({
@@ -184,11 +184,11 @@ export class Conversation {
 	private currentLines(): ConversationLine[] {
 		const messages = this.chat.messages;
 		const lines: ConversationLine[] = [];
-		const last = messages.filter(message => openingOf(message)).at(-1);
+		const last = messages.filter(message => requestInfoOf(message)).at(-1);
 		messages.forEach((message, at) => {
 			const said = shownOnlyLineOf(message);
 			if (said) return lines.push({ id: message.id, ...said });
-			const opening = openingOf(message);
+			const opening = requestInfoOf(message);
 			if (!opening) return;
 			if (opening.typed)
 				lines.push({
@@ -264,10 +264,10 @@ export class Conversation {
 	}
 
 	/** The request the opening `id` opened ended so. */
-	private end(id: string, ended: Ended) {
+	private markRequestEnded(id: string, ended: RequestEnd) {
 		this.chat.setMessages(
 			this.chat.messages.map(message => {
-				const opening = openingOf(message);
+				const opening = requestInfoOf(message);
 				if (message.id !== id || !opening) return message;
 				return {
 					...message,
@@ -287,10 +287,8 @@ export class Conversation {
 	/** The gateway refused a call: what is missing is offered, or the person
 	 * is told their plan's credits are used up. Resolves with whether what
 	 * was missing is there, once the person answered. */
-	offerWhatIsMissingOrSayUsedUp(
-		refused: GatewayRefusalReason,
-	): Promise<boolean> {
-		return this.access.offerWhatIsMissing(refused).then(refusal => {
+	handleGatewayRefusal(refused: GatewayRefusalReason): Promise<boolean> {
+		return this.access.offerMissingAccess(refused).then(refusal => {
 			if ('granted' in refusal) return refusal.granted;
 			const { renews } = refusal.usedUp;
 			this.addLineOnlyForPerson(
@@ -375,7 +373,7 @@ export class Conversation {
 		);
 		this.asking = undefined;
 		if ('answered' in outcome) {
-			this.end(id, { answered: outcome.answered });
+			this.markRequestEnded(id, { answered: outcome.answered });
 			return outcome;
 		}
 		await mutate(commands.attemptAbort(this.editorId)).catch(() => {});
@@ -383,7 +381,7 @@ export class Conversation {
 			this.removeRequest(id);
 			throw new RequestRefused(outcome.refused);
 		}
-		this.end(id, outcome.ended);
+		this.markRequestEnded(id, outcome.ended);
 		throw new Error(
 			'stopped' in outcome.ended ? STOPPED : outcome.ended.failed,
 		);
@@ -399,7 +397,7 @@ export class Conversation {
 		const begun = await mutate(commands.attemptBegin(editorId, asked));
 		if (this.stopping) return stopped;
 		this.instructions = begun.instructions;
-		const opening: Opening = { asked: asked.kind, typed };
+		const opening: RequestInfo = { asked: asked.kind, typed };
 		let sending = chat.sendMessage({
 			id,
 			content: begun.opening,
@@ -415,12 +413,12 @@ export class Conversation {
 			if (error) {
 				const refused = refusedOf(error);
 				return refused
-					? { refused: this.offerWhatIsMissingOrSayUsedUp(refused) }
+					? { refused: this.handleGatewayRefusal(refused) }
 					: { ended: { failed: failureReason(error) } };
 			}
 			if (this.turnsLeft <= 0) return { ended: { failed: TOO_MANY_STEPS } };
 			// It says it is done. It is, once what it changed passes.
-			const failing = await failingCheck(editorId);
+			const failing = await checkFailureMessage(editorId);
 			if (this.stopping) return stopped;
 			if (!failing) break;
 			sending = chat.sendMessage(failing);
@@ -451,7 +449,7 @@ export class Conversation {
 
 	/** Asks for what is typed, as a change. Says whether there was anything
 	 * to send. */
-	send(): boolean {
+	sendTyped(): boolean {
 		const asked = this.typed.trim();
 		if (!asked || this.running) return false;
 		this.typed = '';
@@ -474,14 +472,19 @@ export class Conversation {
 	/** A change request opens with the coding agent saying what it does, from
 	 * its files, and then bringing over what it and the newest version both
 	 * changed. */
-	async introduceRequest() {
+	async introduceChangeRequest() {
 		this.running = 'introduction';
 		try {
-			if ((await this.askUntilAllowed({ kind: 'description' })) === 'refused')
+			if (
+				(await this.askRetryingOnceGranted({ kind: 'description' })) ===
+				'refused'
+			)
 				return;
 			const draft = await queryClient.query(editorQueries.draft(this.editorId));
 			if (draft.conflicts.length === 0) return;
-			const resolved = await this.askUntilAllowed({ kind: 'resolution' });
+			const resolved = await this.askRetryingOnceGranted({
+				kind: 'resolution',
+			});
 			if (resolved === 'refused') return;
 			if (resolved === 'failed') this.removeLastRequest();
 			if (resolved === 'failed' || !resolved.changed) {
@@ -499,7 +502,7 @@ export class Conversation {
 	/** Takes back the last request, which came to nothing. */
 	private removeLastRequest() {
 		const last = this.chat.messages
-			.filter(message => openingOf(message))
+			.filter(message => requestInfoOf(message))
 			.at(-1);
 		if (last) this.removeRequest(last.id);
 	}
@@ -509,7 +512,10 @@ export class Conversation {
 	async askFirstRequest(request: string): Promise<boolean> {
 		this.running = 'change';
 		try {
-			const outcome = await this.askUntilAllowed({ kind: 'change', request });
+			const outcome = await this.askRetryingOnceGranted({
+				kind: 'change',
+				request,
+			});
 			if (outcome === 'refused')
 				this.addLineOnlyForPerson('agent', m.editor_fix_not_asked());
 			return typeof outcome === 'object';
@@ -521,7 +527,7 @@ export class Conversation {
 	/** One step of what the editor asks by itself as it opens. A step the
 	 * gateway refused runs again once what was missing is there; `refused`
 	 * if it stays missing, and the rest would be refused too. */
-	private async askUntilAllowed(asked: AgentRequest) {
+	private async askRetryingOnceGranted(asked: AgentRequest) {
 		for (;;) {
 			try {
 				return await this.run(asked);

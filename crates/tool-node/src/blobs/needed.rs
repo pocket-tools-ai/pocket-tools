@@ -33,7 +33,7 @@ pub(super) async fn needed(
         });
     }
     let versions_topic = store.tool().versions_topic_id();
-    for wanted in store.versions.bundles_wanted(me)? {
+    for wanted in store.versions.list_needed_bundles(me)? {
         for blob in blobs.bundle_blobs(wanted.bundle).await {
             needed.entry(blob).or_insert(NamedIn {
                 topic: versions_topic,

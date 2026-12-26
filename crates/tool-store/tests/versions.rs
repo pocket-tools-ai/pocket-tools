@@ -15,8 +15,8 @@ use tool::{
     testing::TestTool,
 };
 use tool_store::{
-    Branch, Database, OwnPreviousOp, ReceivedOp, ReceivedVersionOp, Rejection, RequestState,
-    StoreError, StoreEvent, ToolStore, Version, VersionOp, VersionRejection,
+    Branch, Database, OwnPreviousOp, ReceivedOp, ReceivedVersionOp, RequestState, StoreError,
+    StoreEvent, ToolStore, Version, VersionOp, VersionRejection, WriteRejection,
 };
 
 /// Who made the list.
@@ -62,7 +62,7 @@ fn first() -> Arc<Tool> {
     Arc::new(
         list(ANY_TEXT, "<h1>Hola</h1>")
             .bundle()
-            .made_by(author(AUTHOR), GenesisNonce::from([0; 16]))
+            .with_genesis_of(author(AUTHOR), GenesisNonce::from([0; 16]))
             .compile()
             .unwrap(),
     )
@@ -169,9 +169,12 @@ fn release(store: &ToolStore, version_index: u64, tool: &Tool) -> Version {
 }
 
 fn rejection_of(store: &ToolStore, by: &str, op: &ReceivedVersionOp) -> Option<VersionRejection> {
-    match store.versions.validate_draft(&author(by), &op.op) {
+    match store
+        .versions
+        .validate_version_op_to_write(&author(by), &op.op)
+    {
         Ok(()) => None,
-        Err(StoreError::Rejected(Rejection::Version(rejection))) => Some(rejection),
+        Err(StoreError::Rejected(WriteRejection::Version(rejection))) => Some(rejection),
         Err(error) => panic!("{error}"),
     }
 }
@@ -496,13 +499,13 @@ fn each_operation_is_validated_by_the_rules_it_names() {
     };
     assert!(matches!(
         draft("pau", long),
-        Err(StoreError::Rejected(Rejection::Rules(_)))
+        Err(StoreError::Rejected(WriteRejection::Rules(_)))
     ));
     assert!(draft("pau", "pa").is_ok());
     // Whatever anna writes comes after her refused operation.
     assert!(matches!(
         draft(ANNA, "pa"),
-        Err(StoreError::Rejected(Rejection::AfterOwnPreviousOp(
+        Err(StoreError::Rejected(WriteRejection::AfterOwnPreviousOp(
             OwnPreviousOp::Refused
         )))
     ));
@@ -1083,7 +1086,7 @@ fn a_topic_type_the_rules_dropped_can_not_be_opened() {
 fn a_device_wants_the_newest_bundle_and_the_requests_that_are_its_business() {
     let store = store(first());
     let wanted = |me: &str| -> Vec<(BundleHash, Author)> {
-        let wanted = store.versions.bundles_wanted(&author(me)).unwrap();
+        let wanted = store.versions.list_needed_bundles(&author(me)).unwrap();
         wanted
             .into_iter()
             .map(|wanted| (wanted.bundle, wanted.author))
@@ -1162,10 +1165,13 @@ fn what_a_device_stored_is_remembered_with_its_type_and_its_private_topic() {
         mime: "image/jpeg".to_string(),
         private_topic: Some(secrets),
     };
-    store.stored_blobs.remember(&plain, &in_the_open).unwrap();
     store
         .stored_blobs
-        .remember(&encrypted, &for_the_topic)
+        .save_stored_blob(&plain, &in_the_open)
+        .unwrap();
+    store
+        .stored_blobs
+        .save_stored_blob(&encrypted, &for_the_topic)
         .unwrap();
     assert_eq!(store.stored_blobs.get(&plain).unwrap(), Some(in_the_open));
     assert_eq!(
@@ -1215,7 +1221,7 @@ fn how_long_many_saves_take() {
     assert_eq!(store.versions.change_requests().unwrap().len(), 20);
     println!("listing 20 change requests takes {:?}", began.elapsed());
     let began = std::time::Instant::now();
-    store.versions.bundles_wanted(&author(AUTHOR)).unwrap();
+    store.versions.list_needed_bundles(&author(AUTHOR)).unwrap();
     println!("what the author's device keeps takes {:?}", began.elapsed());
     let began = std::time::Instant::now();
     for nth in 20..420 {

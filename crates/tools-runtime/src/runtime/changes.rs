@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use tool::{FunctionHash, NetworkId};
+use tool::{FunctionHash, ToolId};
 use tool_node::KnownVersions;
 
 use super::ToolsRuntime;
@@ -13,10 +13,10 @@ pub enum ToolsChange {
     /// Which tools there are, or what one is called or looks like.
     InstalledTools,
     Tool {
-        tool_id: NetworkId,
+        tool_id: ToolId,
     },
     ToolChangeRequests {
-        tool_id: NetworkId,
+        tool_id: ToolId,
     },
 }
 
@@ -27,9 +27,9 @@ pub enum ToolsChange {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ToolsSnapshot {
     records: Vec<ToolRecord>,
-    decided_permissions: HashMap<(NetworkId, FunctionHash), DecidedPermissions>,
-    microphone_permissions: HashMap<NetworkId, Permission>,
-    known_versions: HashMap<NetworkId, KnownVersions>,
+    decided_permissions: HashMap<(ToolId, FunctionHash), DecidedPermissions>,
+    microphone_permissions: HashMap<ToolId, Permission>,
+    known_versions: HashMap<ToolId, KnownVersions>,
 }
 
 impl ToolsSnapshot {
@@ -45,14 +45,14 @@ impl ToolsSnapshot {
         if self.records != before.records {
             tell(ToolsChange::InstalledTools);
         }
-        let record = |of: &ToolsSnapshot, tool_id: NetworkId| {
+        let record = |of: &ToolsSnapshot, tool_id: ToolId| {
             of.records
                 .iter()
-                .find(|record| record.network_id == tool_id)
+                .find(|record| record.tool_id == tool_id)
                 .cloned()
         };
         for tool_id in self.records.iter().chain(&before.records) {
-            let tool_id = tool_id.network_id;
+            let tool_id = tool_id.tool_id;
             if record(self, tool_id) != record(before, tool_id) {
                 tell(ToolsChange::Tool { tool_id });
             }

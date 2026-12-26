@@ -12,7 +12,7 @@ import {
 	toolAction,
 	untilToolShown,
 } from '../setup/gestures.ts';
-import { addItem, topicId, untilTexts } from '../setup/tool-api.ts';
+import { addItem, topicId, untilItemTexts } from '../setup/tool-api.ts';
 import { toolFile } from '../setup/tool-files.ts';
 
 describe('a tool, from its link to everyone using it', () => {
@@ -24,14 +24,14 @@ describe('a tool, from its link to everyone using it', () => {
 	/** As a person opens a tool file while the app runs. */
 	async function openToolFile(app: App, file: string) {
 		await app.browser.execute(
-			opened => void window.toolApiForTests.openToolFile(opened),
+			opened => void window.appForTests.openToolFile(opened),
 			file,
 		);
 	}
 
 	step('a new person gets an empty launcher', async () => {
 		marta = await devices.launch('marta');
-		await marta.page('launcher-empty');
+		await marta.untilPage('launcher-empty');
 	});
 
 	step('adds a tool from its file', async () => {
@@ -39,42 +39,47 @@ describe('a tool, from its link to everyone using it', () => {
 		await agreeToInstall(marta);
 		await untilToolShown(marta, 30_000);
 		await leaveTool(marta);
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 		assert.equal((await marta.$('tool-tile').getText()).trim(), 'Compra');
 	});
 
 	step('keeps what is added in the tool', async () => {
 		await openTool(marta);
 		await addItem(marta, await topicId(marta, 'items'), 'pomes');
-		await untilTexts(marta, await topicId(marta, 'items'), ['pomes'], 10_000);
+		await untilItemTexts(
+			marta,
+			await topicId(marta, 'items'),
+			['pomes'],
+			10_000,
+		);
 		await leaveTool(marta);
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 	});
 
 	step('someone else opening the same link sees what is in it', async () => {
 		joan = await devices.launchToInstall('joan', await sharedLink(marta));
-		await untilTexts(joan, await topicId(joan, 'items'), ['pomes']);
+		await untilItemTexts(joan, await topicId(joan, 'items'), ['pomes']);
 	});
 
 	step('what one adds reaches the other', async () => {
 		await openTool(marta);
 		await addItem(joan, await topicId(joan, 'items'), 'pa');
-		await untilTexts(marta, await topicId(marta, 'items'), ['pa', 'pomes']);
+		await untilItemTexts(marta, await topicId(marta, 'items'), ['pa', 'pomes']);
 	});
 
 	step('everything is still there after reopening the app', async () => {
 		marta = await devices.launch('marta');
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 		assert.equal((await marta.$('tool-tile').getText()).trim(), 'Compra');
 		await openTool(marta);
-		await untilTexts(
+		await untilItemTexts(
 			marta,
 			await topicId(marta, 'items'),
 			['pa', 'pomes'],
 			10_000,
 		);
 		await leaveTool(marta);
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 	});
 
 	step(
@@ -104,9 +109,9 @@ describe('a tool, from its link to everyone using it', () => {
 	step('a deleted tool stays deleted', async () => {
 		await toolAction(marta, 'delete');
 		await dialog(marta).$$('.dialog-button')[1].click();
-		await marta.page('launcher-empty');
+		await marta.untilPage('launcher-empty');
 		marta = await devices.launch('marta');
-		await marta.page('launcher-empty');
+		await marta.untilPage('launcher-empty');
 	});
 
 	step('a tool file opened with the app is installed', async () => {
@@ -115,7 +120,7 @@ describe('a tool, from its link to everyone using it', () => {
 			toolFile('shopping-list', devices.dir),
 		);
 		await leaveTool(marta);
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 		assert.equal((await marta.$('tool-tile').getText()).trim(), 'Compra');
 	});
 });

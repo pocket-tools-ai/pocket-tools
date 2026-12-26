@@ -18,7 +18,7 @@ use std::{
 
 use serde_json::{Value, json};
 use tool::{
-    Author, BlobHash, NetworkId, Op, OpHash, Tool, TopicId,
+    Author, BlobHash, Op, OpHash, Tool, ToolId, TopicId,
     api::{
         Access, ApiCall, Base64, CallToOtherTools, CalledTool, CalledToolResult, HostCall, Member,
         NodeCall, NotStoredForPrivateTopic,
@@ -67,7 +67,7 @@ pub struct SimulatedBackend {
     store: ToolStore,
     blobs: HashMap<BlobHash, SimulatedBlob>,
     members: HashMap<TopicId, Vec<Member>>,
-    spaces_started: u64,
+    created_private_topics_count: u64,
 }
 
 /// The store of `tool` over `data`. The tool's author publishes a draft's
@@ -111,7 +111,7 @@ impl SimulatedBackend {
             copied,
             blobs: HashMap::new(),
             members: HashMap::new(),
-            spaces_started: 0,
+            created_private_topics_count: 0,
         })
     }
 
@@ -127,7 +127,7 @@ impl SimulatedBackend {
     // A tool on show holds the operations it has read and is only ever told
     // of new ones: whoever calls this with other rules must load the tool
     // again, or it goes on showing what is gone.
-    pub fn use_tool(&mut self, tool: Arc<Tool>) -> Result<(), SimulatedBackendError> {
+    pub fn switch_to_version(&mut self, tool: Arc<Tool>) -> Result<(), SimulatedBackendError> {
         let rules_changed = tool.rules_hash() != self.store.tool().rules_hash();
         let data = if rules_changed {
             self.copied.copy_in_memory()?
@@ -237,7 +237,7 @@ impl SimulatedBackend {
             return Ok(output);
         }
         let tool = CalledTool {
-            id: NetworkId::of(b"made-up tool"),
+            id: ToolId::of(b"made-up tool"),
             name: "Exemple".to_string(),
         };
         let result = Ok(output);
@@ -420,8 +420,11 @@ impl SimulatedBackend {
     }
 
     fn create_space(&mut self, topic_type: &str) -> Result<TopicId, SimulatedBackendError> {
-        self.spaces_started += 1;
-        let started = format!("simulated-space:{}:{}", self.me, self.spaces_started);
+        self.created_private_topics_count += 1;
+        let started = format!(
+            "simulated-space:{}:{}",
+            self.me, self.created_private_topics_count
+        );
         let topic_id = TopicId::of(started.as_bytes());
         self.store
             .topics

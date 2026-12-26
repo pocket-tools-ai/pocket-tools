@@ -12,9 +12,9 @@ mod links;
 mod logging;
 mod microphone;
 mod notifications;
-mod opened;
-mod opened_files;
+mod open_requests;
 mod pending_installs;
+mod tool_files_of_the_system;
 mod tool_folder_addresses;
 mod tool_folder_files;
 #[cfg(desktop)]
@@ -138,8 +138,8 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             while let Some(tools_runtime::ToolEvent { tool_id, kind }) = tool_events.recv().await {
                 match kind {
                     tools_runtime::ToolEventKind::Node(event) => {
-                        let origin = commands::data::CallOrigin::Tool(tool_id);
-                        commands::data::emit_node_event(&shown_in, &origin, event)
+                        let origin = commands::tool_calls::CallOrigin::Tool(tool_id);
+                        commands::tool_calls::emit_node_event(&shown_in, &origin, event)
                     }
                     tools_runtime::ToolEventKind::Notification { hash, notification } => {
                         notifications::show(&shown_in, tool_id, &hash, notification).await
@@ -149,13 +149,13 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         });
     }
     #[cfg(mobile)]
-    notifications::push::keep_registered(app.handle(), state);
+    notifications::push::start_push_registration(app.handle(), state);
     let mut changes = Box::pin(state.tools.changes());
-    let told_in = app.handle().clone();
+    let app_handle = app.handle().clone();
     tauri::async_runtime::spawn(async move {
         use futures::StreamExt;
         while let Some(changed) = changes.next().await {
-            changed::tell(&told_in, changed.into_iter().map(Into::into));
+            changed::emit_changes(&app_handle, changed.into_iter().map(Into::into));
         }
     });
     Ok(())
@@ -191,7 +191,10 @@ pub fn run() {
     } else {
         builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             let cwd = std::path::Path::new(&cwd);
-            opened::files_arrived(app, opened_files::in_args(argv.into_iter().skip(1), cwd));
+            open_requests::queue_tool_files(
+                app,
+                tool_files_of_the_system::tool_files_in_args(argv.into_iter().skip(1), cwd),
+            );
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
@@ -220,9 +223,12 @@ pub fn run() {
         mocking.expect("the page has a webview");
     });
     // Linux and Windows open a file with the app by passing it as an argument.
-    let opened_queue = opened::OpenedQueue::default();
+    let opened_queue = open_requests::OpenRequestQueue::default();
     if let Ok(cwd) = std::env::current_dir() {
-        opened_queue.add_files(opened_files::in_args(std::env::args().skip(1), &cwd));
+        opened_queue.add_files(tool_files_of_the_system::tool_files_in_args(
+            std::env::args().skip(1),
+            &cwd,
+        ));
     }
     let bindings = bindings::typed();
     let invoke_handler = bindings::invoke_handler(&bindings);
@@ -256,7 +262,7 @@ pub fn run() {
                     log::error!("Could not register the link scheme: {error}");
                 }
             }
-            opened::queue_what_arrives(app.handle());
+            open_requests::start_queueing_open_requests(app.handle());
             // Its pages' ground until the interface draws, as a tool's window.
             #[cfg(desktop)]
             if let Some(window) = app.get_webview_window("main") {
@@ -292,7 +298,7 @@ pub fn run() {
             // How macOS, iOS and Android open a file with the app.
             #[cfg(any(target_os = "macos", mobile))]
             tauri::RunEvent::Opened { urls } => {
-                opened::files_arrived(app, urls);
+                open_requests::queue_tool_files(app, urls);
             }
             _ => {}
         });

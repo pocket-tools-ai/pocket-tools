@@ -9,8 +9,8 @@ use super::{
     VersionGraph, VersionOp, VersionRejection,
 };
 use crate::{
-    Rejection, Status, StoreError, StoreEvent,
-    database::{SharedDatabase, hex_column, not_as_written},
+    Status, StoreError, StoreEvent, WriteRejection,
+    database::{SharedDatabase, corrupt_column_error, hex_column},
     validation_order::{TopicValidator, Verdict, validate_with_dependents},
 };
 
@@ -76,7 +76,7 @@ fn version_from_columns(row: &Row<'_>, first_column: usize) -> rusqlite::Result<
         bundle: hex_column(row, first_column)?,
         rules: hex_column(row, first_column + 1)?,
         parents: serde_json::from_str(&parents)
-            .map_err(|error| not_as_written(first_column + 2, error))?,
+            .map_err(|error| corrupt_column_error(first_column + 2, error))?,
     })
 }
 
@@ -94,7 +94,7 @@ fn stored_op_from_row(row: &Row<'_>) -> rusqlite::Result<Stored> {
         DECLINE_OP_TYPE => VersionOp::Decline {
             change_request: hex_column(row, 10)?,
         },
-        _ => return Err(not_as_written(5, NotAVersionOp)),
+        _ => return Err(corrupt_column_error(5, NotAVersionOp)),
     };
     Ok(Stored {
         received: ReceivedVersionOp {
@@ -221,7 +221,7 @@ fn dependencies_have_arrived(
 /// Each set of rules the tool has had, oldest first. Rules never come back
 /// once replaced, so each has one place here, but for the rules of no
 /// files, under which nothing is written.
-pub(crate) fn rules_in_order(
+pub(crate) fn published_rules_oldest_first(
     connection: &Connection,
     genesis: &Genesis,
 ) -> rusqlite::Result<Vec<RulesHash>> {
@@ -239,7 +239,7 @@ fn distinct_rules_in_order(published: &[Version]) -> Vec<RulesHash> {
 /// Whether this device can write: the author has published a version with
 /// the rules of the bundle it runs, which is what it writes under.
 pub(crate) fn can_write(connection: &Connection, tool: &Tool) -> rusqlite::Result<bool> {
-    Ok(rules_in_order(connection, tool.genesis())?.contains(&tool.rules_hash()))
+    Ok(published_rules_oldest_first(connection, tool.genesis())?.contains(&tool.rules_hash()))
 }
 
 fn declined_change_requests(
@@ -596,7 +596,7 @@ pub(crate) fn receive(
     )
 }
 
-pub(crate) fn events_for(
+pub(crate) fn events_of_valid_version_ops(
     connection: &Connection,
     genesis: &Genesis,
     newly_valid_ops: Vec<ReceivedVersionOp>,
@@ -670,10 +670,14 @@ impl VersionsStore {
     /// Validates what `author` is about to publish in the versions topic,
     /// before it is signed: once it is in their log it can't be taken back,
     /// and everything they write after a refused operation is refused too.
-    pub fn validate_draft(&self, author: &Author, draft: &VersionOp) -> Result<(), StoreError> {
+    pub fn validate_version_op_to_write(
+        &self,
+        author: &Author,
+        draft: &VersionOp,
+    ) -> Result<(), StoreError> {
         let database = self.database.lock();
         validate(&database.connection, self.tool.genesis(), author, draft)?
-            .map_err(|rejection| StoreError::Rejected(Rejection::from(rejection)))
+            .map_err(|rejection| StoreError::Rejected(WriteRejection::from(rejection)))
     }
 
     /// Where the author's next operation goes in their log of the versions
@@ -690,12 +694,12 @@ impl VersionsStore {
     /// The bundles this device fetches and keeps. A waiting change request
     /// brings its merge base too: the author compares the two, and may no
     /// longer have the older one, which whoever asks does.
-    pub fn bundles_wanted(&self, me: &Author) -> Result<Vec<WantedBundle>, StoreError> {
+    pub fn list_needed_bundles(&self, me: &Author) -> Result<Vec<NeededBundle>, StoreError> {
         let genesis = self.tool.genesis();
         let database = self.database.lock();
         let mut wanted = Vec::new();
         if let Some(newest) = heads_of_main_oldest_first(&database.connection, genesis)?.pop() {
-            wanted.push(WantedBundle {
+            wanted.push(NeededBundle {
                 bundle: newest.bundle,
                 author: genesis.author,
             });
@@ -703,7 +707,7 @@ impl VersionsStore {
         let concerns_me =
             |request: &ReceivedVersionOp| *me == genesis.author || *me == request.author;
         for request in change_requests_oldest_first(&database.connection, genesis, concerns_me)? {
-            let from_requester = |bundle| WantedBundle {
+            let from_requester = |bundle| NeededBundle {
                 bundle,
                 author: request.author,
             };
@@ -732,7 +736,7 @@ impl VersionsStore {
 /// A bundle this device should hold, and who published the operation that
 /// names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct WantedBundle {
+pub struct NeededBundle {
     pub bundle: BundleHash,
     pub author: Author,
 }

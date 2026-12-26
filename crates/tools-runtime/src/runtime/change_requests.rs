@@ -7,14 +7,14 @@
 use std::{sync::atomic::Ordering, time::Duration};
 
 use futures::StreamExt;
-use tool::{BundleHash, NetworkId, OpHash, ToolBundle};
-use tool_node::{ChangeRequestInfo, KnownVersions, RequestBundles, ToolNode};
+use tool::{BundleHash, OpHash, ToolBundle, ToolId};
+use tool_node::{ChangeRequestBundles, ChangeRequestInfo, KnownVersions, ToolNode};
 
 use super::{ToolsRuntime, ToolsRuntimeError};
 
 /// How long a catch-up keeps each tool's network open, for the relay to
 /// hand over what it holds.
-const CATCH_UP: Duration = Duration::from_secs(10);
+const TIME_OPEN_PER_TOOL: Duration = Duration::from_secs(10);
 /// How many networks a catch-up opens at once.
 const CATCHING_UP_AT_ONCE: usize = 3;
 /// How long opening a change request waits for its bundle to arrive.
@@ -28,7 +28,7 @@ impl ToolsRuntime {
         node: &ToolNode,
     ) -> Result<(), tool_store::StoreError> {
         let known = node.versions().known_versions().await?;
-        let tool_id = node.tool().network_id();
+        let tool_id = node.tool().id();
         self.known_versions
             .send_if_modified(|all| all.insert(tool_id, known.clone()).as_ref() != Some(&known));
         Ok(())
@@ -38,7 +38,7 @@ impl ToolsRuntime {
     /// them, as its author, newest first, as its network last said.
     pub async fn change_requests_to_answer(
         &self,
-        tool_id: NetworkId,
+        tool_id: ToolId,
     ) -> Result<Vec<ChangeRequestInfo>, ToolsRuntimeError> {
         Ok(match self.known_versions_of(tool_id)? {
             Some(known) => known.change_requests_to_answer(&self.blobs).await,
@@ -50,7 +50,7 @@ impl ToolsRuntime {
     /// network last said.
     pub async fn my_newest_change_request(
         &self,
-        tool_id: NetworkId,
+        tool_id: ToolId,
     ) -> Result<Option<ChangeRequestInfo>, ToolsRuntimeError> {
         Ok(match self.known_versions_of(tool_id)? {
             Some(known) => known.my_newest_change_request(&self.blobs).await,
@@ -60,7 +60,7 @@ impl ToolsRuntime {
 
     fn known_versions_of(
         &self,
-        tool_id: NetworkId,
+        tool_id: ToolId,
     ) -> Result<Option<KnownVersions>, ToolsRuntimeError> {
         self.tool_record(tool_id)?;
         Ok(self.known_versions.borrow().get(&tool_id).cloned())
@@ -69,17 +69,18 @@ impl ToolsRuntime {
     /// Opens every tool's network for a moment, a few at a time, so that
     /// change requests and their answers come in from the relay. One
     /// catch-up at a time: asking for another meanwhile does nothing.
-    pub async fn catch_up(&self) {
+    pub async fn fetch_change_requests_of_all_tools(&self) {
         if self.catching_up.swap(true, Ordering::SeqCst) {
             return;
         }
         futures::stream::iter(self.tool_records())
             .for_each_concurrent(CATCHING_UP_AT_ONCE, |record| async move {
-                let tool_id = record.network_id;
-                let Ok(tool) = self.get(tool_id).await else {
+                let tool_id = record.tool_id;
+                let Ok(tool) = self.compiled_tool(tool_id).await else {
                     return;
                 };
-                let held = self.with_node(tool, async |_| tokio::time::sleep(CATCH_UP).await);
+                let held =
+                    self.with_node(tool, async |_| tokio::time::sleep(TIME_OPEN_PER_TOOL).await);
                 if let Err(error) = held.await {
                     log::warn!("Could not catch up on {tool_id}: {error}");
                 }
@@ -92,10 +93,10 @@ impl ToolsRuntime {
     /// the version it was made on.
     pub async fn change_request_bundles(
         &self,
-        tool_id: NetworkId,
+        tool_id: ToolId,
         change_request: OpHash,
-    ) -> Result<RequestBundles, ToolsRuntimeError> {
-        let tool = self.get(tool_id).await?;
+    ) -> Result<ChangeRequestBundles, ToolsRuntimeError> {
+        let tool = self.compiled_tool(tool_id).await?;
         let bundles = self.with_node(tool, async |node| {
             node.change_request_bundles(change_request, BUNDLE_TIMEOUT)
                 .await
@@ -108,13 +109,13 @@ impl ToolsRuntime {
     /// version they make. Gives its bundle hash.
     pub async fn accept_change_request(
         &self,
-        tool_id: NetworkId,
+        tool_id: ToolId,
         change_request: OpHash,
         files: ToolBundle,
     ) -> Result<BundleHash, ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         let record = self.tool_record(tool_id)?;
-        let running = self.get(tool_id).await?;
+        let running = self.compiled_tool(tool_id).await?;
         let accepted = self
             .with_node(running, async |node| {
                 let versions = node.versions();
@@ -133,10 +134,10 @@ impl ToolsRuntime {
     /// Turns a waiting change request down, as the tool's author.
     pub async fn decline_change_request(
         &self,
-        tool_id: NetworkId,
+        tool_id: ToolId,
         change_request: OpHash,
     ) -> Result<(), ToolsRuntimeError> {
-        let tool = self.get(tool_id).await?;
+        let tool = self.compiled_tool(tool_id).await?;
         self.with_node(tool, async |node| {
             let versions = node.versions();
             versions.decline_change_request(change_request).await?;

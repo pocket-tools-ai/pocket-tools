@@ -99,7 +99,7 @@ export async function saveSession(session: string | null) {
 }
 
 /** Signs in whoever `provider`'s own sheet gave `token` for. */
-export async function openSession(provider: Provider, token: string) {
+export async function signInWithToken(provider: Provider, token: string) {
 	const { session } = await ask<{ session: string }>('/session', {
 		provider,
 		token,

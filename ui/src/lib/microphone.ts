@@ -76,7 +76,7 @@ export class ToolMicrophone {
 
 	private async isAllowed() {
 		if (this.allowedForNow) return true;
-		const tool = await queryClient.query(toolQueries.about(this.toolId));
+		const tool = await queryClient.query(toolQueries.tool(this.toolId));
 		if (tool.microphonePermission)
 			return tool.microphonePermission === 'granted';
 		if (this.hasLeft) return false;

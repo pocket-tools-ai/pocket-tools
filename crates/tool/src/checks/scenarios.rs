@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::{
-    Author, OpHash, OpTypeLookup, Playground, Problem, ProblemKind, Tool, WrittenOp,
+    Author, InMemoryTopic, OpHash, OpTypeLookup, Problem, ProblemKind, Tool, WrittenOp,
     bundle::layout::SCENARIOS_PATH,
 };
 use serde::Deserialize;
@@ -96,9 +96,9 @@ fn play_topic<'a>(
     tool: &'a Tool,
     topic_type: &str,
     steps: &[Step],
-) -> (Playground<'a>, Vec<Problem>) {
+) -> (InMemoryTopic<'a>, Vec<Problem>) {
     let mut problems = Vec::new();
-    let mut playground = Playground::new(tool, topic_type);
+    let mut in_memory_topic = InMemoryTopic::new(tool, topic_type);
     let mut hash_by_name: HashMap<String, OpHash> = HashMap::new();
     for (index, step) in steps.iter().enumerate() {
         let author = step.author.as_deref().unwrap_or("someone");
@@ -132,7 +132,7 @@ fn play_topic<'a>(
             Some(name) => OpHash::of(format!("{topic_type} step {name:?}").as_bytes()),
             None => OpHash::of(format!("{topic_type} step {index}").as_bytes()),
         };
-        let payload = match naming_hashes(&step.payload, &hash_by_name) {
+        let payload = match replace_step_names_with_hashes(&step.payload, &hash_by_name) {
             Ok(payload) => payload,
             Err(UnknownStep(name)) => {
                 problems.push(Problem::new(
@@ -155,10 +155,10 @@ fn play_topic<'a>(
         if let Some(name) = &step.name {
             hash_by_name.insert(name.clone(), hash);
         }
-        match (playground.validate(&op), step.refused) {
-            (Ok(Ok(())), false) => playground.add_accepted_op(hash, op),
+        match (in_memory_topic.validate(&op), step.refused) {
+            (Ok(Ok(())), false) => in_memory_topic.add_accepted_op(hash, op),
             (Ok(Ok(())), true) => {
-                playground.record_refused_op(hash);
+                in_memory_topic.record_refused_op(hash);
                 problems.push(Problem::new(
                     SCENARIOS_PATH,
                     ProblemKind::ScenarioAccepted(format!(
@@ -167,7 +167,7 @@ fn play_topic<'a>(
                 ));
             }
             (Ok(Err(refusal)), refused) => {
-                playground.record_refused_op(hash);
+                in_memory_topic.record_refused_op(hash);
                 if !refused {
                     problems.push(Problem::new(
                         SCENARIOS_PATH,
@@ -187,10 +187,10 @@ fn play_topic<'a>(
             )),
             // Never accepted, as it says: what names it is refused, as it
             // would be on a device where it never got a verdict either.
-            (Err(_), true) => playground.record_refused_op(hash),
+            (Err(_), true) => in_memory_topic.record_refused_op(hash),
         }
     }
-    (playground, problems)
+    (in_memory_topic, problems)
 }
 
 struct UnknownStep(String);
@@ -198,7 +198,7 @@ struct UnknownStep(String);
 /// The payload as the rules get it: each `{ "$step": name }` replaced by the
 /// hash of the earlier step with that name, as it would be written in the
 /// app. Any other text stays as it is, whatever it says.
-fn naming_hashes(
+fn replace_step_names_with_hashes(
     payload: &Value,
     hash_by_name: &HashMap<String, OpHash>,
 ) -> Result<Value, UnknownStep> {
@@ -212,13 +212,18 @@ fn naming_hashes(
             }
             None => fields
                 .iter()
-                .map(|(field, value)| Ok((field.clone(), naming_hashes(value, hash_by_name)?)))
+                .map(|(field, value)| {
+                    Ok((
+                        field.clone(),
+                        replace_step_names_with_hashes(value, hash_by_name)?,
+                    ))
+                })
                 .collect::<Result<Map<String, Value>, _>>()?
                 .into(),
         },
         Value::Array(items) => items
             .iter()
-            .map(|item| naming_hashes(item, hash_by_name))
+            .map(|item| replace_step_names_with_hashes(item, hash_by_name))
             .collect::<Result<_, _>>()?,
         _ => payload.clone(),
     })

@@ -82,7 +82,7 @@ impl CodingModel {
 
     /// The most output tokens `credits` pay for, on top of what `reading`
     /// costs.
-    pub(crate) fn most_output_for(&self, credits: u64, reading: &CodingUsage) -> u64 {
+    pub(crate) fn max_output_tokens_for(&self, credits: u64, reading: &CodingUsage) -> u64 {
         let affordable = credits as f64 / CREDITS_PER_DOLLAR * 1_000_000.0
             - self.dollars_for_a_million_times(reading);
         (affordable / self.output).floor().max(0.0) as u64

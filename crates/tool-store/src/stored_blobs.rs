@@ -43,7 +43,7 @@ impl StoredBlobs {
         StoredBlobs { database }
     }
 
-    pub fn remember(&self, blob: &BlobHash, stored: &StoredBlob) -> Result<(), StoreError> {
+    pub fn save_stored_blob(&self, blob: &BlobHash, stored: &StoredBlob) -> Result<(), StoreError> {
         self.database.lock().connection.execute(
             "INSERT OR REPLACE INTO stored_blobs (blob, mime, private_topic) VALUES (?1, ?2, ?3)",
             params![

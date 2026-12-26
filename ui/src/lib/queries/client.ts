@@ -26,7 +26,7 @@ function readAgain(changed: Changed[]) {
 	return Promise.all(
 		changed.map(async change => {
 			const whatChanged = { queryKey: keyOf(change) };
-			await untilReadsThatGoOnEnd(whatChanged);
+			await untilRunningReadsEnd(whatChanged);
 			await queryClient.invalidateQueries(whatChanged);
 		}),
 	);
@@ -35,7 +35,7 @@ function readAgain(changed: Changed[]) {
 // TanStack Query begins no other read of what is being read for the first
 // time, or is not on screen, and takes what that read brings as up to date:
 // it may be from before the change.
-async function untilReadsThatGoOnEnd(whatChanged: QueryFilters) {
+async function untilRunningReadsEnd(whatChanged: QueryFilters) {
 	const reading = queryClient
 		.getQueryCache()
 		.findAll({ ...whatChanged, fetchStatus: 'fetching' })
@@ -53,6 +53,6 @@ export async function mutate<T>(
 	return value;
 }
 
-export function readAgainAsTheAppChanges() {
+export function refetchOnAppChanges() {
 	return events.changed.listen(({ payload }) => readAgain([payload]));
 }
