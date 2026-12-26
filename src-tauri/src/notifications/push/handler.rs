@@ -98,7 +98,7 @@ async fn notification_to_show_for_push(
     data_dir: PathBuf,
 ) -> Result<Option<NotificationData>, Error> {
     let state = AppState::get_or_open(FileSystem::from_app_data_dir(data_dir)?).await?;
-    let tool = state.tools.get(pushed.tool_id).await?;
+    let tool = state.tools.compiled_tool(pushed.tool_id).await?;
     let bringing = state
         .tools
         .with_node(tool, async |node| {
