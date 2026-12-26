@@ -1,13 +1,16 @@
 <script lang="ts">
 	import { mdiCameraOutline } from '@mdi/js';
+	import { createQuery } from '@tanstack/svelte-query';
 	import {
 		Block,
-		BlockFooter,
+		BlockTitle,
 		Button,
 		List,
 		ListInput,
+		ListItem,
 		Navbar,
 		Page,
+		Toggle,
 		f7,
 		theme,
 	} from 'framework7-svelte';
@@ -16,7 +19,13 @@
 	import { alertOnFailure } from '../lib/dialogs';
 	import { m } from '../lib/paraglide/messages.js';
 	import { queryClient } from '../lib/queries/client';
-	import { identityQuery, saveIdentity } from '../lib/queries/identity';
+	import {
+		identityPermissionsQuery,
+		identityQuery,
+		saveIdentity,
+		saveIdentityPermission,
+	} from '../lib/queries/identity';
+	import { toolQueries } from '../lib/queries/tools';
 
 	const AVATAR_PIXELS = 512;
 	// As the identity tool's rules have it.
@@ -70,6 +79,27 @@
 		photoInput.value = '';
 	}
 
+	const installed = createQuery(() => toolQueries.installed());
+	const permissions = createQuery(() => identityPermissionsQuery());
+	const toolsThatAsked = $derived(
+		(permissions.data ?? []).map(({ toolId, permission }) => ({
+			toolId,
+			maySeeIt: permission === 'granted',
+			tool: installed.data?.find(({ id }) => id === toolId),
+		})),
+	);
+	/** The switches are drawn again when what one was moved to was not
+	 * saved. */
+	let timesNotSaved = $state(0);
+
+	async function letToolSeeIt(toolId: string, maySeeIt: boolean) {
+		const isSaved = await alertOnFailure(m.identity_save_failed(), async () => {
+			await saveIdentityPermission(toolId, maySeeIt ? 'granted' : 'denied');
+			return true;
+		});
+		if (!isSaved) timesNotSaved += 1;
+	}
+
 	async function save() {
 		if (!canSave) return;
 		saving = true;
@@ -84,7 +114,7 @@
 
 <Page name="identity" data-testid="identity-page">
 	<Navbar
-		title={isFirstTime ? m.identity_welcome() : m.identity_title()}
+		title={m.identity_title()}
 		backLink={!isFirstTime}
 		transparent={!theme.ios}
 	/>
@@ -140,7 +170,6 @@
 				(name = (event.target as HTMLInputElement).value)}
 		/>
 	</List>
-	<BlockFooter>{m.identity_hint()}</BlockFooter>
 
 	<Block>
 		<Button
@@ -154,6 +183,33 @@
 			{isFirstTime ? m.identity_continue() : m.identity_save()}
 		</Button>
 	</Block>
+
+	{#if toolsThatAsked.length > 0}
+		<BlockTitle>{m.identity_seen_by()}</BlockTitle>
+		{#key timesNotSaved}
+			<List insetIos strongIos dividersIos>
+				{#each toolsThatAsked as { toolId, maySeeIt, tool } (toolId)}
+					<ListItem title={tool?.name} data-testid="identity-seen-by">
+						{#snippet media()}
+							{#if tool?.iconUrl}<img
+									class="tool-icon"
+									src={tool.iconUrl}
+									alt=""
+								/>{/if}
+						{/snippet}
+						{#snippet after()}
+							<Toggle
+								checked={maySeeIt}
+								onToggleChange={now => {
+									if (now !== maySeeIt) letToolSeeIt(toolId, now);
+								}}
+							/>
+						{/snippet}
+					</ListItem>
+				{/each}
+			</List>
+		{/key}
+	{/if}
 </Page>
 
 <style>
@@ -175,6 +231,12 @@
 		place-items: center;
 		background: rgb(from var(--f7-theme-color) r g b / 14%);
 		color: var(--f7-theme-color);
+	}
+
+	.tool-icon {
+		width: 28px;
+		height: 28px;
+		border-radius: 7px;
 	}
 
 	.avatar img {

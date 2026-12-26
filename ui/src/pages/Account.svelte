@@ -54,11 +54,7 @@
 			<p>{m.account_signed_out()}</p>
 			<AccessStep step="sign-in" {attempts} />
 		</Block>
-	{:else if credits.error instanceof NoGateway}
-		<Block data-testid="account-no-gateway">
-			<p>{m.account_no_gateway()}</p>
-		</Block>
-	{:else if credits.isError}
+	{:else if credits.isError && !(credits.error instanceof NoGateway)}
 		<Block data-testid="account-failed">
 			<p>{m.account_failed({ why: messageOf(credits.error) })}</p>
 			<Button round large onClick={() => credits.refetch()}>
