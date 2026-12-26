@@ -110,9 +110,15 @@ async fn in_a_private_topic_only_those_who_may_write_send() {
     let (marta, martas) = open(dirs[0].path()).await;
     let joan = open_of(dirs[1].path(), &martas).await;
     let pere = open_of(dirs[2].path(), &martas).await;
-    let secrets = marta.create_space("secrets").await.unwrap();
-    let joans_secrets = joan.join_space("secrets", secrets.id()).await.unwrap();
-    let peres_secrets = pere.join_space("secrets", secrets.id()).await.unwrap();
+    let secrets = marta.create_private_topic("secrets").await.unwrap();
+    let joans_secrets = joan
+        .join_private_topic("secrets", secrets.id())
+        .await
+        .unwrap();
+    let peres_secrets = pere
+        .join_private_topic("secrets", secrets.id())
+        .await
+        .unwrap();
 
     let refused = peres_secrets
         .send_ephemeral("typing", json!({ "text": "hola" }))
@@ -126,7 +132,7 @@ async fn in_a_private_topic_only_those_who_may_write_send() {
         .add_member(&joan.key_bundle().await.unwrap(), Access::Write)
         .await
         .unwrap();
-    let mut joans_members = joans_secrets.members();
+    let mut joans_members = joans_secrets.members().unwrap();
     tokio::time::timeout(
         Duration::from_secs(30),
         joans_members.wait_for(|members| members.len() == 2),

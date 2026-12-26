@@ -26,10 +26,8 @@ impl ToolsRuntime {
                 let Topic::Space { id, .. } = topic else {
                     continue;
                 };
-                let in_it = match node.get_synced_private_topic(&id) {
-                    Ok(space) => space.members().borrow().clone(),
-                    Err(_) => Vec::new(),
-                };
+                let in_it = node.get_open_topic(&id).and_then(|topic| topic.members());
+                let in_it = in_it.map_or_else(|_| Vec::new(), |members| members.borrow().clone());
                 members.push((id, in_it));
             }
             let store = node.store_copy()?;

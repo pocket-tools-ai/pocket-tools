@@ -5,24 +5,7 @@ use tool::api::{Base64, HostCall, NodeCall};
 use tool::{BlobHash, TopicId};
 use tool_store::{Database, StoreError, StoredBlob};
 
-use crate::{ShownBlob, SpaceTopic, ToolNode, ToolNodeError, ToolTopic};
-
-/// What a topic id is of: a tool names a topic by its id alone, private or not.
-pub(crate) enum TopicOrSpace {
-    Space(SpaceTopic),
-    Topic(ToolTopic),
-}
-
-pub(crate) fn topic_or_space(
-    node: &ToolNode,
-    topic_id: &TopicId,
-) -> Result<TopicOrSpace, ToolNodeError> {
-    if let Some(space) = node.spaces.get(topic_id) {
-        return Ok(TopicOrSpace::Space(space));
-    }
-    node.get_synced_public_topic(topic_id)
-        .map(TopicOrSpace::Topic)
-}
+use crate::{ShownBlob, ToolNode, ToolNodeError};
 
 impl ToolNode {
     /// Everything the tool's store holds on this device, copied to a
@@ -43,23 +26,21 @@ impl ToolNode {
         mime: &str,
         topic: Option<TopicId>,
     ) -> Result<BlobHash, ToolNodeError> {
-        let space = match &topic {
+        let private_topic = match &topic {
             None => None,
-            Some(topic) => match self.spaces.get(topic) {
-                Some(space) => Some(space),
-                // What is stored for an operation in a topic in the open
-                // stays as it is.
+            Some(topic) => match self.topics.get(topic) {
+                Some(open) => open.is_private().then_some(open),
                 None if self.store.topics.topic_type(topic)?.is_some() => None,
                 None => return Err(StoreError::UnknownTopic(topic.to_string()).into()),
             },
         };
-        let bytes = match &space {
-            Some(space) => space.encrypt_blob(&bytes).await?,
+        let bytes = match &private_topic {
+            Some(topic) => topic.membership()?.encrypt_blob(&bytes).await?,
             None => bytes,
         };
         let stored = StoredBlob {
             mime: mime.to_string(),
-            private_topic: space.map(|space| space.id()),
+            private_topic: private_topic.map(|topic| topic.id()),
         };
         self.blobs().store(bytes, &stored).await
     }
@@ -71,13 +52,12 @@ impl ToolNode {
         let Some(kept) = self.blobs().read_stored_or_named(hash).await? else {
             return Ok(None);
         };
-        let space = match kept.of_topic {
-            Some(topic) => self.spaces.get(&topic),
-            None => None,
-        };
-        let bytes = match space {
-            Some(space) => space.decrypt_blob(&kept.bytes).await?,
-            None => kept.bytes,
+        let topic = kept.of_topic.and_then(|topic| self.topics.get(&topic));
+        let bytes = match topic {
+            Some(topic) if topic.is_private() => {
+                topic.membership()?.decrypt_blob(&kept.bytes).await?
+            }
+            _ => kept.bytes,
         };
         Ok(Some(ShownBlob {
             bytes,
@@ -113,29 +93,28 @@ impl ToolNode {
                 op_type,
                 payload,
                 options,
-            } => json!(match topic_or_space(self, &topic_id)? {
-                TopicOrSpace::Space(space) =>
-                    space.publish(&op_type, payload, options.blobs).await?,
-                TopicOrSpace::Topic(open) => open.publish(&op_type, payload, options.blobs).await?,
-            }),
+            } => {
+                let topic = self.get_open_topic(&topic_id)?;
+                json!(topic.publish(&op_type, payload, options.blobs).await?)
+            }
             HostCall::SendEphemeral {
                 topic_id,
                 message_type,
                 payload,
-            } => json!(match topic_or_space(self, &topic_id)? {
-                TopicOrSpace::Space(space) => space.send_ephemeral(&message_type, payload).await?,
-                TopicOrSpace::Topic(open) => open.send_ephemeral(&message_type, payload).await?,
-            }),
+            } => {
+                let topic = self.get_open_topic(&topic_id)?;
+                json!(topic.send_ephemeral(&message_type, payload).await?)
+            }
             HostCall::CreateSpace { topic_type } => {
-                json!(self.create_space(&topic_type).await?.id())
+                json!(self.create_private_topic(&topic_type).await?.id())
             }
             HostCall::JoinSpace {
                 topic_type,
                 topic_id,
-            } => json!(self.join_space(&topic_type, topic_id).await?.id()),
+            } => json!(self.join_private_topic(&topic_type, topic_id).await?.id()),
             HostCall::GetMembers { topic_id } => {
-                let space = self.get_synced_private_topic(&topic_id)?;
-                let members = space.members().borrow().clone();
+                let topic = self.get_open_topic(&topic_id)?;
+                let members = topic.members()?.borrow().clone();
                 json!(members)
             }
             HostCall::MyKeyBundle {} => json!(self.key_bundle().await?),
@@ -144,12 +123,12 @@ impl ToolNode {
                 key_bundle,
                 access,
             } => {
-                let space = self.get_synced_private_topic(&topic_id)?;
-                json!(space.add_member(&key_bundle, access).await?)
+                let topic = self.get_open_topic(&topic_id)?;
+                json!(topic.add_member(&key_bundle, access).await?)
             }
             HostCall::RemoveMember { topic_id, member } => {
-                let space = self.get_synced_private_topic(&topic_id)?;
-                json!(space.remove_member(&member).await?)
+                let topic = self.get_open_topic(&topic_id)?;
+                json!(topic.remove_member(&member).await?)
             }
         })
     }

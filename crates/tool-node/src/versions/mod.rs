@@ -23,7 +23,7 @@ use tool_store::{ChangeRequest, ReceivedVersionOp, StoreError, ToolStore, Versio
 use crate::{
     Blobs, ToolNodeError,
     ingest::ingest_arriving_operations,
-    open_topic::SyncingPublicTopic,
+    open_topic::{SyncingPublicTopic, Task},
     p2panda_ids::{author, op_hash},
 };
 
@@ -31,6 +31,7 @@ use crate::{
 /// asks them for changes, with what this device has of it.
 pub struct VersionsTopic {
     topic: SyncingPublicTopic<VersionOp>,
+    _ingesting: Task,
     store: ToolStore,
     blobs: Blobs,
     me: Author,
@@ -45,15 +46,12 @@ impl VersionsTopic {
     ) -> Result<Self, ToolNodeError> {
         let (store, blobs) = (store.clone(), blobs.clone());
         let topic_id = store.tool().versions_topic_id();
-        let (mut topic, operations) = SyncingPublicTopic::open(p2panda, topic_id).await?;
-        topic.attach(ingest_arriving_operations(
-            store.clone(),
-            topic_id,
-            operations,
-            ingest_version,
-        ));
+        let (topic, operations) = SyncingPublicTopic::open(p2panda, topic_id).await?;
+        let ingesting =
+            ingest_arriving_operations(store.clone(), topic_id, operations, ingest_version);
         Ok(VersionsTopic {
             topic,
+            _ingesting: ingesting,
             store,
             blobs,
             me,

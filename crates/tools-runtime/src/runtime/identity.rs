@@ -10,7 +10,7 @@ use serde_json::json;
 use tool::{
     FunctionHash, Op, Tool, ToolBundle, ToolId, TopicId, api::Base64, functions::ToolFunction,
 };
-use tool_node::{SpaceTopic, ToolNode, ToolNodeError};
+use tool_node::{ToolNode, ToolNodeError, ToolTopic};
 use tool_store::Topic;
 
 use super::{ToolsRuntime, ToolsRuntimeError};
@@ -238,10 +238,10 @@ fn topic_id_of_identity(node: &ToolNode) -> Result<Option<TopicId>, ToolNodeErro
 }
 
 /// Made the first time the person says who they are.
-async fn private_topic_of_identity(node: &ToolNode) -> Result<SpaceTopic, ToolNodeError> {
+async fn private_topic_of_identity(node: &ToolNode) -> Result<ToolTopic, ToolNodeError> {
     let private_topic = match topic_id_of_identity(node)? {
-        Some(id) => node.get_synced_private_topic(&id)?,
-        None => node.create_space(IDENTITY_TOPIC_TYPE).await?,
+        Some(id) => node.get_open_topic(&id)?,
+        None => node.create_private_topic(IDENTITY_TOPIC_TYPE).await?,
     };
     private_topic.wait_until_joined().await?;
     Ok(private_topic)

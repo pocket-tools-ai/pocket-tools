@@ -6,7 +6,7 @@ use fixtures::{open_list, open_list_through, until_writable};
 use serde_json::json;
 use tool::{Author, Op, TopicId};
 use tool_node::{
-    Access, Credentials, NodeEvent, SpaceTopic, ToolNode, ToolNodeError,
+    Access, Credentials, NodeEvent, ToolNode, ToolNodeError, ToolTopic,
     testing::{MemRelay, ops_in},
 };
 use tool_store::{StoreError, WriteRejection};
@@ -324,8 +324,8 @@ async fn until_texts(node: &ToolNode, topic: TopicId, author: Author, expected: 
     .expect("the texts arrived in time");
 }
 
-async fn until_members(space: &SpaceTopic, expected: usize) {
-    let mut members = space.members();
+async fn until_members(space: &ToolTopic, expected: usize) {
+    let mut members = space.members().unwrap();
     tokio::time::timeout(
         Duration::from_secs(10),
         members.wait_for(|members| members.len() == expected),
@@ -358,10 +358,16 @@ async fn a_private_topic_reaches_only_its_members() {
     until_writable(&joan).await;
     until_writable(&pere).await;
 
-    let secrets = marta.create_space("secrets").await.unwrap();
+    let secrets = marta.create_private_topic("secrets").await.unwrap();
     // Marta shares the ref however the tool chooses to.
-    let joans_secrets = joan.join_space("secrets", secrets.id()).await.unwrap();
-    let peres_secrets = pere.join_space("secrets", secrets.id()).await.unwrap();
+    let joans_secrets = joan
+        .join_private_topic("secrets", secrets.id())
+        .await
+        .unwrap();
+    let peres_secrets = pere
+        .join_private_topic("secrets", secrets.id())
+        .await
+        .unwrap();
     let joans_bundle = joan.key_bundle().await.unwrap();
     secrets
         .add_member(&joans_bundle, Access::Write)
@@ -412,7 +418,7 @@ async fn a_private_topic_reaches_only_its_members() {
             .is_empty()
     );
     assert!(
-        peres_secrets.members().borrow().is_empty(),
+        peres_secrets.members().unwrap().borrow().is_empty(),
         "Pere was never let in"
     );
 
@@ -426,13 +432,17 @@ async fn private_and_public_topics_are_reached_differently() {
     let dir = tempfile::tempdir().unwrap();
     let node = open(dir.path(), &Credentials::generate()).await;
     assert!(matches!(
-        node.create_space("items").await,
+        node.create_private_topic("items").await,
         Err(ToolNodeError::Store(StoreError::PublicTopicType(_)))
     ));
     assert!(matches!(
         node.subscribe_to_public_topic("secrets", "").await,
         Err(ToolNodeError::Store(StoreError::PrivateTopicType(_)))
     ));
+    let items = node.subscribe_to_public_topic("items", "").await.unwrap();
+    assert!(matches!(items.members(), Err(ToolNodeError::NotPrivate(_))));
+    let nobody = items.remove_member(&node.author()).await;
+    assert!(matches!(nobody, Err(ToolNodeError::NotPrivate(_))));
     node.close().await;
 }
 
@@ -441,14 +451,14 @@ async fn a_topic_left_is_neither_synced_nor_listed_until_opened_again() {
     let dir = tempfile::tempdir().unwrap();
     let node = open(dir.path(), &Credentials::generate()).await;
     let items = node.subscribe_to_public_topic("items", "").await.unwrap();
-    let secrets = node.create_space("secrets").await.unwrap();
+    let secrets = node.create_private_topic("secrets").await.unwrap();
     assert_eq!(node.list_topics().unwrap().len(), 2);
 
     node.unsubscribe_from_topic(&items.id()).await.unwrap();
     node.unsubscribe_from_topic(&secrets.id()).await.unwrap();
     assert!(node.list_topics().unwrap().is_empty());
-    assert!(node.get_synced_public_topic(&items.id()).is_err());
-    assert!(node.get_synced_private_topic(&secrets.id()).is_err());
+    assert!(node.get_open_topic(&items.id()).is_err());
+    assert!(node.get_open_topic(&secrets.id()).is_err());
 
     let again = node.subscribe_to_public_topic("items", "").await.unwrap();
     assert_eq!(again.id(), items.id());

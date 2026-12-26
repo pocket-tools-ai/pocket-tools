@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use iroh_blobs::api::TempTag;
 use tool::{BundleHash, OpHash, Tool, ToolBundle};
 use tool_store::{ChangeRequest, MAX_BLOB_BYTES, RequestState};
 
@@ -22,12 +23,7 @@ impl VersionsTopic {
     /// made it; gives the hash of its bundle.
     pub async fn publish_first_version(&self) -> Result<BundleHash, ToolNodeError> {
         let tool = self.store.tool();
-        // Kept until the version names it.
-        let (bundle, _kept) = self
-            .blobs
-            .put_bundle(tool.bundle())
-            .await
-            .map_err(ToolNodeError::blobs)?;
+        let (bundle, _kept) = self.store_bundle(tool).await?;
         self.publish_version_with_bundle(bundle, tool.rules_hash())
             .await?;
         Ok(bundle)
@@ -40,11 +36,7 @@ impl VersionsTopic {
             return Err(VersionRefusal::OnlyTheAuthorPublishes.into());
         }
         let next = self.next_version(files).await?;
-        let (bundle, _kept) = self
-            .blobs
-            .put_bundle(next.bundle())
-            .await
-            .map_err(ToolNodeError::blobs)?;
+        let (bundle, _kept) = self.store_bundle(&next).await?;
         self.publish_version_with_bundle(bundle, next.rules_hash())
             .await?;
         Ok(next)
@@ -64,11 +56,7 @@ impl VersionsTopic {
             .into_iter()
             .rfind(|version| version.bundle == running)
             .ok_or(VersionRefusal::RunningVersionNotArrived)?;
-        let (bundle, _kept) = self
-            .blobs
-            .put_bundle(next.bundle())
-            .await
-            .map_err(ToolNodeError::blobs)?;
+        let (bundle, _kept) = self.store_bundle(&next).await?;
         self.create_change_request_with_bundle(bundle, next.rules_hash(), parent.hash())
             .await
     }
@@ -84,11 +72,7 @@ impl VersionsTopic {
     ) -> Result<Arc<Tool>, ToolNodeError> {
         let request = self.waiting_change_request(change_request)?;
         let next = self.next_version(files).await?;
-        let (bundle, _kept) = self
-            .blobs
-            .put_bundle(next.bundle())
-            .await
-            .map_err(ToolNodeError::blobs)?;
+        let (bundle, _kept) = self.store_bundle(&next).await?;
         self.merge_change_request(request, bundle, next.rules_hash())
             .await?;
         Ok(next)
@@ -116,6 +100,12 @@ impl VersionsTopic {
         };
         let request = self.list_change_requests()?.into_iter().find(is_it);
         Ok(request.ok_or(VersionRefusal::NotWaitingForAnAnswer)?)
+    }
+
+    /// Kept until what this gives is dropped: by then a version has to name it.
+    async fn store_bundle(&self, tool: &Tool) -> Result<(BundleHash, TempTag), ToolNodeError> {
+        let stored = self.blobs.put_bundle(tool.bundle()).await;
+        stored.map_err(ToolNodeError::blobs)
     }
 
     /// These files as the version after the one this device runs. Refused if

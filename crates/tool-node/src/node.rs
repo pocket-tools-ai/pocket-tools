@@ -14,14 +14,12 @@ use tool::{Author, Notification, Op, OpHash, Tool, TopicId, api::GrownLog};
 use tool_store::{Database, StoreError, StoreEvent, ToolStore, Topic};
 
 use crate::{
-    Blobs, NodeEvent, NodeEvents, Relays, SpaceTopic, ToolBlobs, ToolNodeError, ToolTopic,
-    VersionsTopic,
+    Blobs, NodeEvent, NodeEvents, Relays, ToolBlobs, ToolNodeError, ToolTopic, VersionsTopic,
     events::NODE_EVENTS_BUFFER,
-    open_topic::{SyncingTopics, Task},
+    open_topic::{OpenTopics, Task},
     p2panda_ids::author,
     peers::dial_authors,
     relay::{NodeRelay, SyncedTopics},
-    spaces::ToolSpaces,
     topics::ToolTopics,
 };
 
@@ -49,8 +47,7 @@ pub struct ToolNode {
     credentials: Credentials,
     pub(crate) store: ToolStore,
     versions: VersionsTopic,
-    topics: Arc<ToolTopics>,
-    pub(crate) spaces: Arc<ToolSpaces>,
+    pub(crate) topics: Arc<ToolTopics>,
     blobs: ToolBlobs,
     relay: Option<NodeRelay>,
     node_events: broadcast::Sender<NodeEvent>,
@@ -147,15 +144,7 @@ impl ToolNode {
         let versions =
             VersionsTopic::open(&p2panda, &store, blobs.blobs_of_every_tool(), me).await?;
         let topics = Arc::new(ToolTopics {
-            open_topics: SyncingTopics::default(),
-            p2panda: p2panda.clone(),
-            store: store.clone(),
-            blobs: blobs.blobs_of_every_tool().clone(),
-            me,
-            events: node_events.clone(),
-        });
-        let spaces = Arc::new(ToolSpaces {
-            open_spaces: SyncingTopics::default(),
+            open_topics: OpenTopics::default(),
             p2panda: p2panda.clone(),
             logs: logs.clone(),
             store: store.clone(),
@@ -168,7 +157,6 @@ impl ToolNode {
                 versions: versions.importer(),
                 versions_id: store.tool().versions_topic_id(),
                 topics: topics.clone(),
-                spaces: spaces.clone(),
             };
             NodeRelay::start(
                 relays.operations,
@@ -187,7 +175,6 @@ impl ToolNode {
             store,
             versions,
             topics,
-            spaces,
             blobs,
             relay,
             node_events,
@@ -196,18 +183,11 @@ impl ToolNode {
         };
         for topic in node.store.topics.subscribed()? {
             // One topic that does not open keeps none of the others shut.
-            if let Err(error) = node.open_subscribed(&topic).await {
+            if let Err(error) = node.topics.open(&topic).await {
                 log::warn!("Could not open topic {}: {error}", topic.id());
             }
         }
         Ok(node)
-    }
-
-    async fn open_subscribed(&self, topic: &Topic) -> Result<(), ToolNodeError> {
-        match topic {
-            Topic::Public { .. } => self.topics.open(topic).await.map(drop),
-            Topic::Space { .. } => self.spaces.wait_to_join(topic).await.map(drop),
-        }
     }
 
     /// This device's author, as it appears on every operation it signs.
@@ -262,10 +242,7 @@ impl ToolNode {
         let Some(topic) = subscribed.into_iter().find(|topic| topic.id() == *topic_id) else {
             return Ok(None);
         };
-        match topic {
-            Topic::Public { .. } => drop(self.topics.open(&topic).await?),
-            Topic::Space { .. } => drop(self.spaces.wait_to_join(&topic).await?),
-        }
+        self.topics.open(&topic).await?;
         let me = self.author();
         loop {
             if let Some(op) = self.store.valid_op(topic_id, hash)? {
@@ -299,44 +276,30 @@ impl ToolNode {
         self.topics.open(&topic).await
     }
 
-    /// A topic in the open that this device already syncs.
-    pub fn get_synced_public_topic(&self, topic_id: &TopicId) -> Result<ToolTopic, ToolNodeError> {
+    /// A topic, public or private, that this device already syncs.
+    pub fn get_open_topic(&self, topic_id: &TopicId) -> Result<ToolTopic, ToolNodeError> {
         let open = self.topics.get(topic_id);
         open.ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()).into())
     }
 
     /// Starts a private topic of this type, with this device as its first
-    /// member, able to add others. p2panda gives it its ref.
-    pub async fn create_space(&self, topic_type: &str) -> Result<SpaceTopic, ToolNodeError> {
-        self.spaces.create(topic_type).await
+    /// member, able to add others.
+    pub async fn create_private_topic(&self, topic_type: &str) -> Result<ToolTopic, ToolNodeError> {
+        self.topics.create_private(topic_type).await
     }
 
     /// Subscribes to the private topic someone shared, pending until someone in it
     /// adds this device.
-    pub async fn join_space(
+    pub async fn join_private_topic(
         &self,
         topic_type: &str,
         topic_id: TopicId,
-    ) -> Result<SpaceTopic, ToolNodeError> {
+    ) -> Result<ToolTopic, ToolNodeError> {
         let topic = self
             .store
             .topics
             .subscribe_to_private_topic(topic_type, topic_id)?;
-        self.spaces.wait_to_join(&topic).await
-    }
-
-    /// A private topic that this device already syncs.
-    pub fn get_synced_private_topic(
-        &self,
-        topic_id: &TopicId,
-    ) -> Result<SpaceTopic, ToolNodeError> {
-        if let Some(open) = self.spaces.get(topic_id) {
-            return Ok(open);
-        }
-        Err(match self.topics.get(topic_id) {
-            Some(_) => ToolNodeError::NotPrivate(*topic_id),
-            None => StoreError::UnknownTopic(topic_id.to_string()).into(),
-        })
+        self.topics.open(&topic).await
     }
 
     /// Stops syncing the topic, private or not, and unsubscribes from it:
@@ -344,7 +307,6 @@ impl ToolNode {
     /// Handles to it already given out are of a topic that no longer syncs.
     pub async fn unsubscribe_from_topic(&self, topic_id: &TopicId) -> Result<(), ToolNodeError> {
         self.topics.close(topic_id).await;
-        self.spaces.close(topic_id).await;
         Ok(self.store.topics.unsubscribe(topic_id)?)
     }
 
@@ -437,7 +399,6 @@ impl ToolNode {
         }
         self.versions.close().await;
         self.topics.close_all().await;
-        self.spaces.close_all().await;
         close_connection(&self.p2panda).await;
         self.pool.close().await;
     }

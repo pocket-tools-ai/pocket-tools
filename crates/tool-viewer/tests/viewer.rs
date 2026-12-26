@@ -294,7 +294,7 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     assert_eq!(shown, ["pomes"]);
 
     // What she writes now arrives as she writes it.
-    let topic = marta.node.get_synced_public_topic(&marta.items).unwrap();
+    let topic = marta.node.get_open_topic(&marta.items).unwrap();
     topic
         .publish("add-item", json!({ "text": "peres" }), vec![])
         .await

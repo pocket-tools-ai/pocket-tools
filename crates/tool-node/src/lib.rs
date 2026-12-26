@@ -11,7 +11,6 @@ mod open_topic;
 mod p2panda_ids;
 mod peers;
 mod relay;
-mod spaces;
 #[cfg(feature = "testing")]
 pub mod testing;
 mod topics;
@@ -26,7 +25,6 @@ pub use execute_call::OtherTools;
 pub use node::{ToolNode, ToolNodeConfig, subscribed_topics_in};
 pub use p2panda::{Credentials, RelayUrl};
 pub use p2panda_ids::author;
-pub use spaces::SpaceTopic;
 pub use tool::api::{Access, Member};
 pub use tool::{OpHash, TopicId};
 pub use tool_relay::{BlobRelay, Relays};

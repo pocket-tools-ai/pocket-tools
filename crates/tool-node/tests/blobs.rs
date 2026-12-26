@@ -512,8 +512,10 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
     )
     .await;
     until_writable(&joan).await;
-    let secrets = marta.create_space("secrets").await.unwrap();
-    joan.join_space("secrets", secrets.id()).await.unwrap();
+    let secrets = marta.create_private_topic("secrets").await.unwrap();
+    joan.join_private_topic("secrets", secrets.id())
+        .await
+        .unwrap();
     let joans_bundle = joan.key_bundle().await.unwrap();
     secrets
         .add_member(&joans_bundle, Access::Read)
@@ -575,8 +577,8 @@ async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
     let node = open_list(dir.path(), &credentials, &credentials).await;
-    let secrets = node.create_space("secrets").await.unwrap();
-    let others = node.create_space("secrets").await.unwrap();
+    let secrets = node.create_private_topic("secrets").await.unwrap();
+    let others = node.create_private_topic("secrets").await.unwrap();
     let items = node.subscribe_to_public_topic("items", "").await.unwrap();
     let in_secrets = async |blob: BlobHash| {
         secrets
