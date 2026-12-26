@@ -75,9 +75,12 @@ pub fn content_type(request: &FolderRequest, found: &FolderFile) -> String {
     "application/octet-stream".to_string()
 }
 
+/// With a policy too: a tool can put a frame of its own on an address with no
+/// file, a page of its origin whose `fetch` it could then use.
 pub fn status(code: StatusCode) -> Response<Vec<u8>> {
     Response::builder()
         .status(code)
+        .header(header::CONTENT_SECURITY_POLICY, "default-src 'none'")
         .body(Vec::new())
         .expect("a status and an empty body make a response")
 }
@@ -152,6 +155,13 @@ mod tests {
             "{policy}"
         );
         assert!(policy.ends_with("form-action 'none'"), "{policy}");
+    }
+
+    #[test]
+    fn a_missing_file_is_no_way_out_of_the_policy() {
+        let missing = served("nope", None, None);
+        let policy = &missing.headers()[header::CONTENT_SECURITY_POLICY];
+        assert_eq!(policy, "default-src 'none'");
     }
 
     #[test]

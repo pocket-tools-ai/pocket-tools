@@ -1,4 +1,5 @@
 import { f7 } from 'framework7-svelte';
+import { tick } from 'svelte';
 
 import { type Permission, commands } from './bindings';
 import { alertOnFailure, callOnceClosed } from './dialogs';
@@ -17,31 +18,59 @@ export function saveMicrophonePermission(
 	});
 }
 
+// Windows' webview keeps for good what is answered to each address, so there
+// neither "only this time" nor taking it back would hold.
+export const toolsCanHaveMicrophone = !navigator.userAgent.includes('Windows');
+
+/** A tool's page, as what lets it use the microphone needs it. */
+interface ToolPage {
+	/** Under another page, or in an app that is not on screen. */
+	isOutOfSight(): boolean;
+	/** Until the person comes back to the page. */
+	unloadTool(): void;
+}
+
+const microphones = new Set<ToolMicrophone>();
+
+/** The app only knows which window a request comes from: with another tool
+ * loaded in this one, that one could take what `requester` was let. */
+export async function expectMicrophoneRequest(requester?: ToolMicrophone) {
+	for (const microphone of microphones)
+		if (microphone !== requester) microphone.page.unloadTool();
+	await tick();
+	await commands.expectMicrophoneRequest();
+}
+
 /** The microphone of a tool on screen, for as long as it is. */
 export class ToolMicrophone {
+	readonly page: ToolPage;
 	private toolId: string;
 	private allowedForNow = false;
 	private hasLeft = false;
 	private asking?: Promise<boolean>;
 	private dismissQuestion = () => {};
 
-	constructor(toolId: string) {
+	constructor(toolId: string, page: ToolPage) {
 		this.toolId = toolId;
+		this.page = page;
+		microphones.add(this);
 	}
 
 	/** Resolves once the tool's next request for the microphone will be let
 	 * through, which the person is asked about if they have not said. */
 	letToolRequestIt = async () => {
+		if (this.page.isOutOfSight()) throw new Error('the tool is not on screen');
 		// Asked twice while the question is there, it is the same question.
 		this.asking ??= this.isAllowed().finally(() => (this.asking = undefined));
-		if (!(await this.asking) || this.hasLeft)
+		if (!(await this.asking) || this.hasLeft || this.page.isOutOfSight())
 			throw new Error('the person does not let the tool use the microphone');
-		await commands.expectMicrophoneRequest();
+		await expectMicrophoneRequest(this);
 	};
 
 	/** For when the tool is no longer on screen. */
 	leave() {
 		this.hasLeft = true;
+		microphones.delete(this);
 		this.dismissQuestion();
 	}
 

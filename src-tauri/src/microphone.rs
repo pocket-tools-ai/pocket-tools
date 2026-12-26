@@ -15,17 +15,22 @@ use tauri::{Manager, Webview, Wry, webview::PermissionResponse};
 const REQUEST_COMES_WITHIN: Duration = Duration::from_secs(5);
 
 #[derive(Default)]
-pub struct ExpectedMicrophoneRequests(Mutex<HashMap<String, Instant>>);
+pub struct ExpectedMicrophoneRequests(Mutex<HashMap<String, Vec<Instant>>>);
 
 impl ExpectedMicrophoneRequests {
     pub fn expect_one(&self, window: &str) {
         let mut expected = self.0.lock().unwrap();
-        expected.insert(window.to_string(), Instant::now());
+        let in_window = expected.entry(window.to_string()).or_default();
+        in_window.push(Instant::now());
     }
 
     fn take(&self, window: &str) -> bool {
-        let expected = self.0.lock().unwrap().remove(window);
-        expected.is_some_and(|since| since.elapsed() < REQUEST_COMES_WITHIN)
+        let mut expected = self.0.lock().unwrap();
+        let Some(in_window) = expected.get_mut(window) else {
+            return false;
+        };
+        in_window.retain(|since| since.elapsed() < REQUEST_COMES_WITHIN);
+        in_window.pop().is_some()
     }
 }
 
@@ -53,6 +58,16 @@ mod tests {
     }
 
     #[test]
+    fn two_requests_at_once_are_each_let_through() {
+        let requests = ExpectedMicrophoneRequests::default();
+        requests.expect_one("main");
+        requests.expect_one("main");
+        assert!(requests.take("main"));
+        assert!(requests.take("main"));
+        assert!(!requests.take("main"));
+    }
+
+    #[test]
     fn a_request_that_comes_late_is_refused() {
         let requests = ExpectedMicrophoneRequests::default();
         let long_ago = Instant::now() - REQUEST_COMES_WITHIN;
@@ -60,7 +75,7 @@ mod tests {
             .0
             .lock()
             .unwrap()
-            .insert("main".to_string(), long_ago);
+            .insert("main".to_string(), vec![long_ago]);
         assert!(!requests.take("main"));
     }
 }

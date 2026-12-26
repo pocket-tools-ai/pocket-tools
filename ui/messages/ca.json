@@ -177,5 +177,6 @@
 	"error_report_queued": "L'informe s'enviarà quan hi hagi connexió",
 	"error_report_failed": "No s'ha pogut enviar l'informe",
 	"crash_report_title": "L'última vegada alguna cosa va fallar",
-	"crash_report_dont_send": "No l'enviïs"
+	"crash_report_dont_send": "No l'enviïs",
+	"webview_too_old": "Per fer servir l'app, actualitza «Android System WebView» a la botiga d'aplicacions i torna-la a obrir."
 }

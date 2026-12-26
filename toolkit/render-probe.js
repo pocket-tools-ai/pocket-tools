@@ -30,16 +30,25 @@
 
 	// A file as whoever changes the tool knows it: the page's files are in
 	// ui/, and the app serves a render's in a folder of its own,
-	// wherever it serves tools from.
+	// wherever it serves tools from: the one this page is at the top of.
+	const folder = new URL('.', window.location.href).href;
 	function inTool(url) {
-		try {
-			const parts = new URL(url).pathname.split('/');
-			const folder = parts.findIndex(part => part.endsWith('.render'));
-			const path = folder === -1 ? '' : parts.slice(folder + 1).join('/');
-			return path ? `ui/${path}` : url;
-		} catch {
-			return String(url ?? '');
-		}
+		const asked = String(url ?? '');
+		const [file] = asked.split(/[?#]/);
+		const isInFolder = file.startsWith(folder) && file !== folder;
+		return isInFolder ? `ui/${file.slice(folder.length)}` : asked;
+	}
+
+	// The browser gives a tool storage of its own, where its data would work here
+	// and reach nobody else.
+	for (const storage of ['localStorage', 'sessionStorage', 'indexedDB']) {
+		Object.defineProperty(window, storage, {
+			get() {
+				throw new Error(
+					`a tool keeps nothing in ${storage}: it stays on one device and can be lost. Its data goes in operations`,
+				);
+			},
+		});
 	}
 
 	function noteError(kind, message, at = '') {

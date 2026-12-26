@@ -1,5 +1,5 @@
 // The phone's microphone and speaker, for a voice model.
-import { commands } from '../bindings';
+import { expectMicrophoneRequest } from '../microphone';
 import { downsample, toPcm16 } from './pcm';
 
 /** The rate voice models listen at. */
@@ -58,7 +58,7 @@ function loudnessOf(node: AudioNode, onwards: AudioNode): () => number {
 export async function openMicrophone(
 	onChunk: (pcm16: Uint8Array) => void,
 ): Promise<Microphone> {
-	await commands.expectMicrophoneRequest();
+	await expectMicrophoneRequest();
 	const stream = await navigator.mediaDevices.getUserMedia({
 		audio: {
 			channelCount: 1,

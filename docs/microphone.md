@@ -38,7 +38,16 @@ two.
 
 With an origin the browser also gives the tool storage (`localStorage` and the
 like). It is no place for a tool's data: it stays on one device, and goes
-whenever the system wants the room.
+whenever the system wants the room. The page the editor's check renders has none,
+so a tool that relies on it fails there.
+
+With an origin the tool can also reach into a frame of its own folder. So every
+answer from a tool's address carries a policy, "not found" too: a page without one
+would be its way to the network.
+
+An Android webview from before `WebMessageListener` can't tell the app which frame
+calls it, and a tool's calls would pass for the app's. The app doesn't start
+there, and asks for the webview to be updated (`webview-too-old.ts`).
 
 ## Who lets a request through
 
@@ -53,6 +62,10 @@ it was not told to expect:
    window (`expect_microphone_request`), and answers the tool.
 4. The tool's request goes to the webview, and the app lets that one through.
 
+Only the tool in sight is let. Any other loaded in the same window is unloaded
+first, as it could take the request that is expected, and loads again when the
+person comes back to it.
+
 A tool that goes past the wrapper gets a refusal. The app's own microphone, for
 talking to the tool editor, says that it is coming in the same way.
 
@@ -60,6 +73,8 @@ talking to the tool editor, says that it is coming in the same way.
 
 - In the tool editor, whose own talk uses the microphone, and in the page its
   check renders.
+- On Windows, whose webview keeps for good what it was answered for each address:
+  neither "only this time" nor taking the permission back would hold.
 - On the web, where a tool can only be looked at: it offers the app.
 
 There the tool gets a `NotAllowedError`, as when the person says no.
