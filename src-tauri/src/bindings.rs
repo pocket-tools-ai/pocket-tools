@@ -31,7 +31,7 @@ pub fn typed() -> Builder<Wry> {
             commands::tools::save_tool_file,
             commands::tools::catch_up_on_change_requests,
             commands::tools::clone_tool,
-            opened::take_opened,
+            opened::take_open_requests,
             commands::editor::open_editor,
             commands::editor::open_change_request,
             commands::editor::decline_change_request,
@@ -79,7 +79,7 @@ pub fn typed() -> Builder<Wry> {
             commands::data::MembersChangedEvent,
             commands::data::EphemeralEvent,
             commands::tools::ToolClosed,
-            opened::AppOpened,
+            opened::OpenRequestArrived,
             crate::notifications::RouteOnScreenRequested,
         ])
         // What `tool_call` answers as plain JSON: no typed command names
@@ -126,7 +126,7 @@ pub fn invoke_handler(
         #[cfg(target_os = "linux")]
         voice::play_voice,
         #[cfg(target_os = "linux")]
-        voice::hush_voice,
+        voice::stop_playing_voice,
         #[cfg(target_os = "linux")]
         voice::close_speaker,
     ];

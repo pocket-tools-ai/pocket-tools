@@ -30,10 +30,10 @@ use tool_store::{StoreError, ToolStore, Topic};
 
 use crate::{
     Blobs, Envelope, NodeEvent, ToolNodeError, TopicId,
-    envelope::{draft, ingest_envelope},
+    envelope::{ingest_envelope, validated_envelope_to_publish},
     ephemeral::listen,
     ingest::{ingest_arriving_operations, publish_and_ingest},
-    open_topic::{EphemeralSubscription, OpenTopics, Task, spawn},
+    open_topic::{EphemeralSubscription, SyncingTopics, Task, spawn},
     p2panda_ids::{author, verifying_key},
 };
 
@@ -154,7 +154,7 @@ fn access_level(access: Access) -> AccessLevel {
 /// The tool's own private topics that this device syncs, with what it has
 /// of them.
 pub(crate) struct ToolSpaces {
-    pub(crate) open_spaces: OpenTopics<OpenSpace>,
+    pub(crate) open_spaces: SyncingTopics<OpenSpace>,
     pub(crate) p2panda: Arc<p2panda::Node>,
     /// p2panda's own store of the tool's logs, as signed.
     pub(crate) logs: SqliteStore,
@@ -176,7 +176,10 @@ impl ToolSpaces {
         }
         let (mut open, operations, ephemeral_messages) =
             OpenSpace::create(&self.p2panda, self.logs.clone()).await?;
-        let topic = self.store.topics.space(topic_type, open.space.topic)?;
+        let topic = self
+            .store
+            .topics
+            .subscribe_to_private_topic(topic_type, open.space.topic)?;
         self.attach_what_arrives(&mut open, &topic, operations, ephemeral_messages);
         let open = self
             .open_spaces
@@ -338,7 +341,8 @@ impl SpaceTopic {
                 return Err(ToolNodeError::NotStoredForPrivateTopic(*blob));
             }
         }
-        let envelope = draft(&spaces.store, &spaces.me, &id, op_type, payload, blobs)?;
+        let envelope =
+            validated_envelope_to_publish(&spaces.store, &spaces.me, &id, op_type, payload, blobs)?;
         let publishing = self.open.publish(envelope.clone());
         publish_and_ingest(&spaces.store, &id, &envelope, ingest_envelope, publishing).await
     }

@@ -53,7 +53,10 @@ async fn keeping_its_scenarios(bundle: ToolBundle) -> Result<Tool, ToolsRuntimeE
 impl ToolsRuntime {
     /// These files as a tool this device makes now. Nothing of it exists
     /// anywhere until its first version is published.
-    pub fn made_here(&self, files: ToolBundle) -> Result<ToolBundle, ToolsRuntimeError> {
+    pub fn add_genesis_by_this_device(
+        &self,
+        files: ToolBundle,
+    ) -> Result<ToolBundle, ToolsRuntimeError> {
         let nonce = GenesisNonce::from(uuid::Uuid::new_v4().into_bytes());
         Ok(files.made_by(self.me()?, nonce))
     }
@@ -78,7 +81,7 @@ impl ToolsRuntime {
         // Once, here: the versions that follow are its author's to check.
         let tool = keeping_its_scenarios(bundle).await?;
         let network = tool.network_id();
-        if self.installed(network).is_some() {
+        if self.find_tool_record(network).is_some() {
             return Ok(PublishedCheck::AlreadyInstalled(network));
         }
         let tool = Arc::new(tool);
@@ -90,9 +93,10 @@ impl ToolsRuntime {
             blobs: self.blobs.clone(),
             relays: self.relays.clone(),
             iroh_relay: self.iroh_relay.clone(),
-            dir: self.data_folder.passing_network_dir()?,
+            dir: self.data_folder.new_temporary_network_dir()?,
         };
-        let published = tool_node::published_by_its_author(passing, VERSIONS_TIMEOUT).await?;
+        let published =
+            tool_node::check_author_published_in_temporary_node(passing, VERSIONS_TIMEOUT).await?;
         if !published {
             return Err(ToolsRuntimeError::Refused(
                 "this tool could not be checked: its author's versions have not arrived, or this is not one of them"
@@ -110,15 +114,15 @@ impl ToolsRuntime {
     ) -> Result<NetworkId, ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         let network = tool.network_id();
-        if self.installed(network).is_some() {
+        if self.find_tool_record(network).is_some() {
             return Ok(network);
         }
         let bundle_hash = self.blobs.put_bundle(tool.bundle()).await?.0;
-        self.keep(Arc::new(tool), bundle_hash).await
+        self.record_as_installed(Arc::new(tool), bundle_hash).await
     }
 
     /// Creates a tool of this device's from the files of its first version,
-    /// as `made_here` gives them, which must keep the scenarios they come
+    /// as `add_genesis_by_this_device` gives them, which must keep the scenarios they come
     /// with: publishes them and installs it. Gives its id.
     pub async fn create_tool(
         &self,
@@ -126,12 +130,15 @@ impl ToolsRuntime {
     ) -> Result<NetworkId, ToolsRuntimeError> {
         let made = keeping_its_scenarios(first_version).await?;
         let _changing = self.changing.lock().await;
-        self.begin(Arc::new(made)).await
+        self.publish_first_version_and_install(Arc::new(made)).await
     }
 
     /// Publishes the first version of a tool this device made, and installs
     /// it; gives its id. Whoever calls holds the tool's changes.
-    pub(super) async fn begin(&self, made: Arc<Tool>) -> Result<NetworkId, ToolsRuntimeError> {
+    pub(super) async fn publish_first_version_and_install(
+        &self,
+        made: Arc<Tool>,
+    ) -> Result<NetworkId, ToolsRuntimeError> {
         let bundle_hash = self
             .with_node(made.clone(), async |node| {
                 let bundle_hash = node.versions().publish_first_version().await?;
@@ -141,17 +148,19 @@ impl ToolsRuntime {
                 Ok::<_, ToolsRuntimeError>(bundle_hash)
             })
             .await??;
-        self.keep(made, bundle_hash).await
+        self.record_as_installed(made, bundle_hash).await
     }
 
     /// Keeps the bundle the tool runs and writes its record; gives its id.
-    async fn keep(
+    async fn record_as_installed(
         &self,
         tool: Arc<Tool>,
         bundle_hash: BundleHash,
     ) -> Result<NetworkId, ToolsRuntimeError> {
         let network_id = tool.network_id();
-        self.blobs.keep_running(network_id, bundle_hash).await?;
+        self.blobs
+            .keep_running_bundle(network_id, bundle_hash)
+            .await?;
         locked(&self.compiled).insert(network_id, tool);
         self.save_record(ToolRecord {
             network_id,
@@ -164,7 +173,7 @@ impl ToolsRuntime {
     /// Makes sure the relay holds the bundle the tool runs; gives the hash a
     /// link names it by.
     pub async fn share(&self, tool_id: NetworkId) -> Result<BundleHash, ToolsRuntimeError> {
-        let record = self.record(tool_id)?;
+        let record = self.tool_record(tool_id)?;
         if self.relays.is_none() {
             return Err(ToolsRuntimeError::Refused(
                 "there is no relay to share tools through".to_string(),
@@ -186,7 +195,7 @@ impl ToolsRuntime {
         bundle_hash: BundleHash,
     ) -> Result<(), ToolsRuntimeError> {
         self.blobs
-            .keep_running(record.network_id, bundle_hash)
+            .keep_running_bundle(record.network_id, bundle_hash)
             .await?;
         locked(&self.compiled).insert(record.network_id, tool);
         self.save_record(ToolRecord {

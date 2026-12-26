@@ -1,5 +1,4 @@
 <script lang="ts">
-	// How many change requests wait for the tool's author, on its icon.
 	import { createQuery } from '@tanstack/svelte-query';
 
 	import { toolQueries } from './queries/tools';

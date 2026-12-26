@@ -4,10 +4,10 @@ import { describe } from 'node:test';
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
-	inTool,
+	inToolFrame,
 	leaveTool,
 	openTool,
-	overTool,
+	inToolWindow,
 	toolAction,
 } from '../setup/gestures.ts';
 import { toolFile } from '../setup/tool-files.ts';
@@ -17,10 +17,10 @@ describe('a tool that wants the microphone', () => {
 	const { step } = devices;
 	let marta: App;
 
-	const listen = () => inTool(marta, () => marta.browser.$('#listen').click());
+	const listen = () => inToolFrame(marta, () => marta.browser.$('#listen').click());
 
 	async function untilHeard(expected: RegExp) {
-		await inTool(marta, () =>
+		await inToolFrame(marta, () =>
 			marta.browser.waitUntil(
 				async () => expected.test(await marta.browser.$('#heard').getText()),
 				{ timeout: 20_000, timeoutMsg: `it never said ${expected}` },
@@ -29,7 +29,7 @@ describe('a tool that wants the microphone', () => {
 	}
 
 	async function answer(button: string) {
-		await overTool(marta, async () => {
+		await inToolWindow(marta, async () => {
 			await marta.$(button).waitForClickable();
 			await marta.$(button).click();
 			await marta.browser.$('.dialog.modal-in').waitForExist({ reverse: true });
@@ -46,7 +46,7 @@ describe('a tool that wants the microphone', () => {
 			'marta',
 			toolFile('listening', devices.dir),
 		);
-		await inTool(marta, () => marta.browser.$('#sneak').click());
+		await inToolFrame(marta, () => marta.browser.$('#sneak').click());
 		await untilHeard(REFUSED);
 	});
 

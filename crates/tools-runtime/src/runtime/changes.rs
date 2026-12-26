@@ -98,7 +98,7 @@ impl ToolsSnapshot {
 impl ToolsRuntime {
     pub fn snapshot(&self) -> ToolsSnapshot {
         ToolsSnapshot {
-            records: self.recorded(),
+            records: self.tool_records(),
             decided_permissions: self
                 .personal_space
                 .contents()

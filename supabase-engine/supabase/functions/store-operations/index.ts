@@ -12,7 +12,7 @@
 
 import { decodeBase64 } from "jsr:@std/encoding@1/base64";
 import { decodeBase64Url } from "jsr:@std/encoding@1/base64url";
-import { asService } from "../_shared/service.ts";
+import { postWithServiceKey } from "../_shared/service.ts";
 import { pushStored, type Stored } from "../_shared/push.ts";
 import { verify } from "../_shared/verifier.ts";
 
@@ -109,7 +109,7 @@ Deno.serve(async (request) => {
     }
   }
 
-  const stored = await asService(
+  const stored = await postWithServiceKey(
     "/rest/v1/rpc/store_operations",
     JSON.stringify({ operations: placed }),
     "application/json",

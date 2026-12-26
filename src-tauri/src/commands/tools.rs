@@ -2,10 +2,10 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 use tool::{NetworkId, ToolBundle};
 
-use super::{CommandError, changing_tools};
+use super::{CommandError, run_and_report_changed_tools};
 
 use crate::{
-    changed::Mutated,
+    changed::WithWhatChanged,
     cloning::clone_tool as clone_as,
     links, opened_files,
     pending_installs::{PendingInstall, PendingInstalls},
@@ -60,12 +60,12 @@ pub async fn delete_tool(
     app: AppHandle,
     tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
-) -> Result<Mutated<()>, CommandError> {
+) -> Result<WithWhatChanged<()>, CommandError> {
     #[cfg(desktop)]
     crate::tool_windows::close(&app, tool_id);
     #[cfg(mobile)]
     let _ = app;
-    changing_tools(&tools, tools.uninstall(tool_id)).await
+    run_and_report_changed_tools(&tools, tools.uninstall(tool_id)).await
 }
 
 /// Tells the other windows that a tool's window, and its network, closed.
@@ -106,7 +106,7 @@ pub async fn show_tool_window(
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-pub enum Checked {
+pub enum ToolToInstallCheck {
     Pending {
         pending_id: String,
         name: String,
@@ -127,10 +127,10 @@ pub async fn check_tool_link(
     tools: State<'_, ToolsRuntime>,
     pending: State<'_, PendingInstalls>,
     link: String,
-) -> Result<Checked, CommandError> {
-    let link = links::link_in(&link)?;
+) -> Result<ToolToInstallCheck, CommandError> {
+    let link = links::parse_tool_link(&link)?;
     let bundle = tools.fetch_shared_bundle(link.bundle).await?;
-    checked(&tools, &pending, bundle, link.route).await
+    check_and_wait_for_agreement(&tools, &pending, bundle, link.route).await
 }
 
 /// Reads a tool file, by its URL or its path, and checks it as `checked`
@@ -143,35 +143,35 @@ pub async fn check_tool_file(
     tools: State<'_, ToolsRuntime>,
     pending: State<'_, PendingInstalls>,
     file: String,
-) -> Result<Checked, CommandError> {
+) -> Result<ToolToInstallCheck, CommandError> {
     let bundle = opened_files::read(&app, &file)?;
-    checked(&tools, &pending, bundle, None).await
+    check_and_wait_for_agreement(&tools, &pending, bundle, None).await
 }
 
 /// Checks a tool: its rules must compile, and if its files name an author,
 /// that author must have published exactly this version. Files that name none
 /// are a new tool of this device's, once the person agrees.
-async fn checked(
+async fn check_and_wait_for_agreement(
     tools: &ToolsRuntime,
     pending: &PendingInstalls,
     bundle: ToolBundle,
     route: Option<String>,
-) -> Result<Checked, CommandError> {
+) -> Result<ToolToInstallCheck, CommandError> {
     let install = if bundle.has_genesis() {
         match tools.check_published(bundle).await? {
             PublishedCheck::Published(published) => PendingInstall::Published(published),
             PublishedCheck::AlreadyInstalled(tool_id) => {
-                return Ok(Checked::AlreadyInstalled { tool_id, route });
+                return Ok(ToolToInstallCheck::AlreadyInstalled { tool_id, route });
             }
         }
     } else {
-        let first_version = tools.made_here(bundle)?;
+        let first_version = tools.add_genesis_by_this_device(bundle)?;
         PendingInstall::NewTool(tools.check_new_tool(first_version).await?)
     };
     let tool = install.tool();
     let name = tool.name().to_string();
     let icon = tool.icon().as_str().into();
-    Ok(Checked::Pending {
+    Ok(ToolToInstallCheck::Pending {
         pending_id: pending.keep(install),
         name,
         icon,
@@ -185,7 +185,7 @@ pub async fn install(
     tools: State<'_, ToolsRuntime>,
     pending: State<'_, PendingInstalls>,
     pending_id: String,
-) -> Result<Mutated<NetworkId>, CommandError> {
+) -> Result<WithWhatChanged<NetworkId>, CommandError> {
     let install = pending
         .take(&pending_id)
         .ok_or("that install is no longer pending")?;
@@ -195,7 +195,7 @@ pub async fn install(
             PendingInstall::Published(published) => tools.install_published(published).await,
         }
     };
-    changing_tools(&tools, installing).await
+    run_and_report_changed_tools(&tools, installing).await
 }
 
 #[tauri::command]
@@ -239,8 +239,8 @@ pub async fn clone_tool(
     tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
     name: String,
-) -> Result<Mutated<NetworkId>, CommandError> {
-    changing_tools(&tools, clone_as(&tools, tool_id, &name)).await
+) -> Result<WithWhatChanged<NetworkId>, CommandError> {
+    run_and_report_changed_tools(&tools, clone_as(&tools, tool_id, &name)).await
 }
 
 /// Opens every tool's network for a moment, so that change requests and

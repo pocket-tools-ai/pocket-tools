@@ -376,7 +376,7 @@ impl Editors {
     ) -> Result<OpenedEditor, EditorsError> {
         let running = tools.get(tool_id).await?;
         let me = tools.me()?;
-        let data = tools.data(tool_id).await?;
+        let data = tools.copy_tool_data(tool_id).await?;
         let mut backend = SimulatedBackend::new(me, running.clone(), data.store)?;
         for (topic_id, mut members) in data.members {
             // A private topic whose members are not at hand: in the editor
@@ -423,7 +423,7 @@ impl Editors {
         tools: &ToolsRuntime,
         name: &str,
     ) -> Result<OpenedEditor, EditorsError> {
-        let made = compiled(tools.made_here(blank(&tool_name(name)?))?).await?;
+        let made = compiled(tools.add_genesis_by_this_device(blank(&tool_name(name)?))?).await?;
         let no_data = Database::open_in_memory().map_err(SimulatedBackendError::from)?;
         let backend = SimulatedBackend::new(tools.me()?, made.clone(), no_data)?;
         // A tool made from nothing begins with a name for the time being.
@@ -485,7 +485,7 @@ impl Editors {
 
     /// Begins what is asked of the coding agent, on a copy of the draft's
     /// files, in place of anything asked before that did not finish.
-    pub async fn begin(
+    pub async fn begin_attempt(
         &self,
         tools: &ToolsRuntime,
         editor_id: &str,
@@ -536,7 +536,7 @@ impl Editors {
     }
 
     /// Does `work` on the attempt that runs, unless it is dropped first.
-    pub async fn attempt<T>(
+    pub async fn work_on_attempt<T>(
         &self,
         editor_id: &str,
         work: impl AsyncFnOnce(&mut Attempt) -> Result<T, AttemptError>,

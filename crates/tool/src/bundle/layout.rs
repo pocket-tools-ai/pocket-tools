@@ -37,7 +37,7 @@ pub fn ui_path(path: &str) -> String {
 }
 
 /// Whatever a version's files say here, the app puts its own in.
-pub fn is_kept_by_the_app(path: &str) -> bool {
+pub fn is_written_only_by_the_app(path: &str) -> bool {
     path == GENESIS_PATH || path.starts_with(HISTORY_DIR)
 }
 

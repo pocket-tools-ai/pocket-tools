@@ -33,7 +33,7 @@ pub struct Link {
 
 /// A route the tool gave, as a link carries it: starting with `/`, and
 /// none for the tool's start.
-pub fn route_of(given: &str) -> Option<String> {
+pub fn normalize_route(given: &str) -> Option<String> {
     let given = given.trim();
     let route = if given.starts_with('/') {
         given.to_string()
@@ -52,16 +52,16 @@ fn share_link_at(viewer: &Url, bundle: &BundleHash, route: Option<&str>) -> Stri
     let mut link = viewer
         .join(&bundle.link_name())
         .expect("base64url is a path");
-    link.set_fragment(route.and_then(route_of).as_deref());
+    link.set_fragment(route.and_then(normalize_route).as_deref());
     link.to_string()
 }
 
 /// The bundle the link names, and where inside the tool it points.
-pub fn link_in(link: &str) -> Result<Link, NotALink> {
-    link_in_at(&crate::viewer_url(), link)
+pub fn parse_tool_link(link: &str) -> Result<Link, NotALink> {
+    parse_tool_link_of_viewer(&crate::viewer_url(), link)
 }
 
-fn link_in_at(viewer: &Url, link: &str) -> Result<Link, NotALink> {
+fn parse_tool_link_of_viewer(viewer: &Url, link: &str) -> Result<Link, NotALink> {
     let not_a_link = || NotALink(link.to_string());
     let public_viewer = Url::parse(PUBLIC_VIEWER).expect("a URL");
     let at_a_viewer = |parsed: &Url| {
@@ -88,7 +88,7 @@ fn link_in_at(viewer: &Url, link: &str) -> Result<Link, NotALink> {
     let bundle = BundleHash::from_link_name(&hash).ok_or_else(not_a_link)?;
     Ok(Link {
         bundle,
-        route: route.as_deref().and_then(route_of),
+        route: route.as_deref().and_then(normalize_route),
     })
 }
 
@@ -116,7 +116,7 @@ mod tests {
             format!(" https://eina.einesdebutxaca.cat/{name}/ "),
             format!("https://eina.einesdebutxaca.cat/{name}#/"),
         ] {
-            assert_eq!(link_in(&link).unwrap(), at_the_start, "{link}");
+            assert_eq!(parse_tool_link(&link).unwrap(), at_the_start, "{link}");
         }
     }
 
@@ -133,12 +133,12 @@ mod tests {
             bundle: hash,
             route: Some("/item/abc/".to_string()),
         };
-        assert_eq!(link_in(&link).unwrap(), at_the_item);
+        assert_eq!(parse_tool_link(&link).unwrap(), at_the_item);
         let custom = format!("einesdebutxaca://install?tool={name}&route=%2Fitem%2Fabc%2F");
-        assert_eq!(link_in(&custom).unwrap(), at_the_item);
+        assert_eq!(parse_tool_link(&custom).unwrap(), at_the_item);
 
         let with_query = share_link(&hash, Some("/search/?q=pa amb tomàquet"));
-        let found = link_in(&with_query).unwrap();
+        let found = parse_tool_link(&with_query).unwrap();
         assert_eq!(
             found.route.as_deref(),
             Some("/search/?q=pa%20amb%20tom%C3%A0quet")
@@ -160,10 +160,14 @@ mod tests {
             link,
             format!("https://eina.einesdebutxaca.cat/{name}#/item/abc/"),
         ] {
-            assert_eq!(link_in_at(&local, &link).unwrap(), at_the_item, "{link}");
+            assert_eq!(
+                parse_tool_link_of_viewer(&local, &link).unwrap(),
+                at_the_item,
+                "{link}"
+            );
         }
         let elsewhere = format!("http://127.0.0.1:3001/{name}#/item/abc/");
-        assert!(link_in_at(&local, &elsewhere).is_err());
+        assert!(parse_tool_link_of_viewer(&local, &elsewhere).is_err());
     }
 
     #[test]
@@ -182,7 +186,7 @@ mod tests {
             format!("https://eina.einesdebutxaca.cat/{name}/item/abc/"),
             "hola".to_string(),
         ] {
-            assert!(link_in(&refused).is_err(), "{refused}");
+            assert!(parse_tool_link(&refused).is_err(), "{refused}");
         }
     }
 }

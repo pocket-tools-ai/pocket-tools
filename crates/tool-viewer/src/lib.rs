@@ -42,7 +42,7 @@ pub use read_only::{NEEDS_THE_APP, ReadOnly, read_only};
 fn bundle_in(named: &str) -> Option<tool::BundleHash> {
     tool::BundleHash::from_link_name(named)
 }
-pub use viewers::{ViewError, Viewers, credentials_in};
+pub use viewers::{OpenTools, ViewError, credentials_in};
 
 /// How the viewer runs.
 pub struct Config {
@@ -97,16 +97,16 @@ impl Default for Limits {
 
 #[derive(Clone)]
 struct AppState {
-    viewers: Viewers,
+    viewers: OpenTools,
     config: Arc<Config>,
 }
 
 /// The viewer's routes, with its upkeep running: idle tools close, and
 /// what nobody looked at for long is let go.
-pub async fn router(config: Config) -> anyhow::Result<(Router, Viewers)> {
+pub async fn router(config: Config) -> anyhow::Result<(Router, OpenTools)> {
     let config = Arc::new(config);
-    let viewers = Viewers::open(&config).await?;
-    viewers.keep_up();
+    let viewers = OpenTools::open(&config).await?;
+    viewers.start_closing_unused_tools();
     let state = AppState {
         viewers: viewers.clone(),
         config,

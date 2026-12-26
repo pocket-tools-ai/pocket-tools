@@ -16,7 +16,7 @@ use std::{
 
 use tool::{BundleHash, NetworkId, Tool, ToolError};
 use tool_frame::{FolderFile, FolderRequest};
-use tool_node::{Blobs, Credentials, ToolNode, ToolNodeConfig, ToolNodeError, Update};
+use tool_node::{Blobs, Credentials, NewestVersionCheck, ToolNode, ToolNodeConfig, ToolNodeError};
 
 use crate::{Config, Limits};
 
@@ -62,7 +62,7 @@ type Slot = Arc<tokio::sync::Mutex<Option<Open>>>;
 
 /// Cheap to clone: every clone is the same viewers.
 #[derive(Clone)]
-pub struct Viewers(Arc<Inner>);
+pub struct OpenTools(Arc<Inner>);
 
 struct Inner {
     blobs: Blobs,
@@ -124,11 +124,11 @@ impl Drop for Watching {
     }
 }
 
-impl Viewers {
+impl OpenTools {
     pub async fn open(config: &Config) -> io::Result<Self> {
         std::fs::create_dir_all(&config.data_dir)?;
         let blobs = Blobs::open(&config.data_dir.join("blobs")).await?;
-        Ok(Viewers(Arc::new(Inner {
+        Ok(OpenTools(Arc::new(Inner {
             blobs,
             credentials: credentials_in(&config.data_dir)?,
             relays: config.relays.clone(),
@@ -159,7 +159,7 @@ impl Viewers {
     /// The node of the tool whose bundle a link names, opened for the first
     /// person to look: open for as long as what this gives is held, and a
     /// while after.
-    pub async fn watch(&self, bundle: BundleHash) -> Result<Watching, ViewError> {
+    pub async fn open_tool_for_viewer(&self, bundle: BundleHash) -> Result<Watching, ViewError> {
         let known = locked(&self.0.bundles).get(&bundle).copied();
         let (network, tool) = match known {
             Some(network) => (network, None),
@@ -234,27 +234,30 @@ impl Viewers {
         let synced_before = self.network_dir(network).exists();
         let node = self.open_node(Arc::new(tool), bundle).await?;
         let patience = self.0.limits.versions_patience;
-        if !node.published_by_its_author(bundle, patience).await {
+        if !node
+            .wait_until_author_published_bundle(bundle, patience)
+            .await
+        {
             node.close().await;
             // Anyone can hand the relay a bundle: one nobody published is
             // kept no longer than it took to find out. What was synced of the
             // network before stays: the relay may only have been slow.
             if !synced_before {
-                self.discard(network).await;
+                self.delete_tool_data(network).await;
             }
             return Err(ViewError::NotPublished);
         }
-        let node = match node.versions().update(bundle).await? {
-            Update::Ready { tool, bundle } => {
+        let node = match node.versions().check_newest_version(bundle).await? {
+            NewestVersionCheck::Ready { tool, bundle } => {
                 node.close().await;
                 locked(&self.0.bundles).insert(bundle, network);
                 self.open_node(tool, bundle).await?
             }
-            Update::Refused(reason) => {
+            NewestVersionCheck::Refused(reason) => {
                 tracing::warn!(%network, %reason, "the newest version is refused");
                 node
             }
-            Update::UpToDate | Update::Later => node,
+            NewestVersionCheck::UpToDate | NewestVersionCheck::BundleNotArrivedYet => node,
         };
         tracing::info!(%network, "opened");
         Ok(Open {
@@ -270,7 +273,7 @@ impl Viewers {
         // As on a device that has the tool installed.
         let blobs = &self.0.blobs;
         let (_, _kept) = blobs.put_bundle(tool.bundle()).await?;
-        blobs.keep_running(network, bundle).await?;
+        blobs.keep_running_bundle(network, bundle).await?;
         Ok(ToolNode::open(ToolNodeConfig {
             tool,
             credentials: self.0.credentials.clone(),
@@ -309,7 +312,7 @@ impl Viewers {
 
     /// Closes the nodes nobody has looked at for a while, and now and then
     /// lets go of the tools nobody looked at for long.
-    pub fn keep_up(&self) {
+    pub fn start_closing_unused_tools(&self) {
         let viewers = self.clone();
         tokio::spawn(async move {
             let mut idle = tokio::time::interval(LOOK_FOR_IDLE_EVERY);
@@ -317,7 +320,7 @@ impl Viewers {
             loop {
                 tokio::select! {
                     _ = idle.tick() => viewers.close_idle().await,
-                    _ = forgotten.tick() => viewers.let_go_of_forgotten().await,
+                    _ = forgotten.tick() => viewers.delete_tools_not_viewed_lately().await,
                 }
             }
         });
@@ -357,7 +360,7 @@ impl Viewers {
         }
         open.node.close().await;
         self.0.open.fetch_sub(1, Ordering::SeqCst);
-        if let Err(error) = self.0.blobs.forget_needed(network).await {
+        if let Err(error) = self.0.blobs.release_needed_blobs(network).await {
             tracing::warn!(%network, %error, "its blobs could not be let go");
         }
         let _ = touch(&self.network_dir(network));
@@ -366,7 +369,7 @@ impl Viewers {
 
     /// Lets go of everything of each tool nobody has looked at for
     /// `limits.retention`.
-    pub async fn let_go_of_forgotten(&self) {
+    pub async fn delete_tools_not_viewed_lately(&self) {
         let Ok(dirs) = std::fs::read_dir(&self.0.networks_dir) else {
             return;
         };
@@ -378,28 +381,28 @@ impl Viewers {
             let forgotten = last_viewed(&dir.path())
                 .is_none_or(|viewed| viewed.elapsed().unwrap_or_default() >= retention);
             if forgotten {
-                self.let_go(network).await;
+                self.delete_tool_unless_open(network).await;
             }
         }
     }
 
     // Its slot stays: someone may be waiting on it to open the tool again,
     // and would open it in a slot nobody else sees.
-    async fn let_go(&self, network: NetworkId) {
+    async fn delete_tool_unless_open(&self, network: NetworkId) {
         let slot = self.slot(network);
         // One that is opening is being looked at.
         let Ok(open) = slot.try_lock() else {
             return;
         };
         if open.is_none() {
-            self.discard(network).await;
+            self.delete_tool_data(network).await;
             tracing::info!(%network, "let go");
         }
     }
 
     /// Everything kept of the network, whose node is not open: whoever
     /// discards holds its slot.
-    async fn discard(&self, network: NetworkId) {
+    async fn delete_tool_data(&self, network: NetworkId) {
         locked(&self.0.bundles).retain(|_, of| *of != network);
         if let Err(error) = self.0.blobs.forget_tool(network).await {
             tracing::warn!(%network, %error, "its blobs could not be let go");

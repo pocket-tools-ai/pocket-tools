@@ -16,7 +16,7 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::sync::Mutex;
 
-use crate::{SupabaseError, answered_response};
+use crate::{SupabaseError, refuse_error_response};
 
 /// A session Auth gave, until a little before it runs out.
 #[derive(Debug)]
@@ -29,9 +29,9 @@ struct Session {
 /// node syncs at once when the app starts, and Auth lets an address sign in
 /// only so often.
 #[derive(Debug, Default)]
-pub(crate) struct Sessions(Mutex<Option<Session>>);
+pub(crate) struct CachedSession(Mutex<Option<Session>>);
 
-impl Sessions {
+impl CachedSession {
     /// The access token of the device's session, signing in again once the
     /// last one is about to run out.
     pub(crate) async fn access_token(
@@ -57,7 +57,7 @@ impl Sessions {
     /// Forgets the session `token` is of, which Auth turned down before it
     /// ran out here: a clock off, or the session revoked. One signed in for
     /// since stays.
-    pub(crate) async fn turned_down(&self, token: &str) {
+    pub(crate) async fn forget_session_with_token(&self, token: &str) {
         let mut held = self.0.lock().await;
         if held
             .as_ref()
@@ -151,7 +151,7 @@ async fn sign_in(
         }
         answer = grant(theirs).await?;
     }
-    let granted: Granted = answered_response(answer).await?.json().await?;
+    let granted: Granted = refuse_error_response(answer).await?.json().await?;
     Ok(Session {
         access_token: granted.access_token,
         renew_after: Instant::now()

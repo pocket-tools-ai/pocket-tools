@@ -32,7 +32,7 @@
 	// ui/, and the app serves a render's in a folder of its own,
 	// wherever it serves tools from: the one this page is at the top of.
 	const folder = new URL('.', window.location.href).href;
-	function inTool(url) {
+	function pathInTool(url) {
 		const asked = String(url ?? '');
 		const [file] = asked.split(/[?#]/);
 		const isInFolder = file.startsWith(folder) && file !== folder;
@@ -57,7 +57,7 @@
 		}
 	}
 
-	function told(value) {
+	function asText(value) {
 		if (value instanceof Error) return value.stack || String(value);
 		if (typeof value === 'string') return value;
 		try {
@@ -77,24 +77,24 @@
 				const url = failed.src || failed.href || '';
 				noteError(
 					'resource-failed',
-					`${failed.tagName.toLowerCase()} could not load ${inTool(url)}`,
-					inTool(url),
+					`${failed.tagName.toLowerCase()} could not load ${pathInTool(url)}`,
+					pathInTool(url),
 				);
 				return;
 			}
 			const at = event.filename
-				? `${inTool(event.filename)}:${event.lineno}`
+				? `${pathInTool(event.filename)}:${event.lineno}`
 				: '';
 			noteError(
 				'uncaught-exception',
-				event.error ? told(event.error) : event.message,
+				event.error ? asText(event.error) : event.message,
 				at,
 			);
 		},
 		true,
 	);
 	window.addEventListener('unhandledrejection', event => {
-		noteError('unhandled-rejection', told(event.reason));
+		noteError('unhandled-rejection', asText(event.reason));
 	});
 	const consoleError = console.error.bind(console);
 	console.error = (...args) => {
@@ -318,7 +318,7 @@
 			report = {
 				errors,
 				layout: [],
-				outline: [`measuring failed: ${told(error)}`],
+				outline: [`measuring failed: ${asText(error)}`],
 			};
 		}
 		window.parent.postMessage({ toolRender: true, report }, '*');

@@ -3,7 +3,7 @@
 
 use tool::{
     Author, LogId, Op, TopicId,
-    api::{LoggedOp, NewOperations, TopicLog},
+    api::{GrownLog, LoggedOp, TopicLog},
 };
 
 use crate::{
@@ -86,8 +86,8 @@ impl Logs {
 
 /// The logs that got the operations that just became valid, each once, with
 /// the length it has now.
-pub(crate) fn grown(became_valid: Vec<StoredOp>) -> impl Iterator<Item = NewOperations> {
-    let mut grown: Vec<NewOperations> = Vec::new();
+pub(crate) fn grown(became_valid: Vec<StoredOp>) -> impl Iterator<Item = GrownLog> {
+    let mut grown: Vec<GrownLog> = Vec::new();
     for stored in became_valid {
         let now = length_with(&stored);
         match grown
@@ -103,8 +103,8 @@ pub(crate) fn grown(became_valid: Vec<StoredOp>) -> impl Iterator<Item = NewOper
 
 /// A valid log has no gaps, so the log of an operation that just became
 /// valid ends with it.
-fn length_with(became_valid: &StoredOp) -> NewOperations {
-    NewOperations {
+fn length_with(became_valid: &StoredOp) -> GrownLog {
+    GrownLog {
         topic_id: became_valid.topic,
         log: TopicLog::of_author(became_valid.op.written.author, became_valid.seq + 1),
     }

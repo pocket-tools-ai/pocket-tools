@@ -25,7 +25,7 @@ impl ToolsRuntime {
         files: ToolBundle,
     ) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
-        let record = self.record(tool_id)?;
+        let record = self.tool_record(tool_id)?;
         let running = self.get(tool_id).await?;
         let newest = self
             .with_node(running, async |node| {
@@ -53,7 +53,7 @@ impl ToolsRuntime {
             // On a tool only just installed it may still be on its way. If it
             // doesn't come, the request is refused for that.
             let running = node.tool().bundle().hash();
-            node.published_by_its_author(running, VERSIONS_TIMEOUT)
+            node.wait_until_author_published_bundle(running, VERSIONS_TIMEOUT)
                 .await;
             let change_request = node.versions().create_change_request(files).await?;
             self.refresh_known_versions(node).await?;
@@ -64,7 +64,7 @@ impl ToolsRuntime {
 
     /// Everything the tool has on this device, private topics too: what the
     /// tool editor works on a copy of. It never leaves the device.
-    pub async fn data(&self, tool_id: NetworkId) -> Result<DataCopy, ToolsRuntimeError> {
+    pub async fn copy_tool_data(&self, tool_id: NetworkId) -> Result<DataCopy, ToolsRuntimeError> {
         // Not while the tool is removed or moves to another version.
         let _changing = self.changing.lock().await;
         let tool = self.get(tool_id).await?;
@@ -74,7 +74,7 @@ impl ToolsRuntime {
                 let Topic::Space { id, .. } = topic else {
                     continue;
                 };
-                let in_it = match node.open_space(&id) {
+                let in_it = match node.get_synced_private_topic(&id) {
                     Ok(space) => space.members().borrow().clone(),
                     Err(_) => Vec::new(),
                 };

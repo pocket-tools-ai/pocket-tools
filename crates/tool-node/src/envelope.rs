@@ -48,7 +48,7 @@ pub(crate) fn ingest_envelope(
 /// the tool's rules accept it: written under the rules of the bundle this
 /// device runs, and refused until the author's version with those rules has
 /// arrived.
-pub(crate) fn draft(
+pub(crate) fn validated_envelope_to_publish(
     store: &ToolStore,
     author: &Author,
     topic_id: &TopicId,
@@ -63,7 +63,7 @@ pub(crate) fn draft(
         payload,
         blobs,
         rules,
-    } = store.draft(topic_id, author, op_type, payload, blobs)?;
+    } = store.validate_op_to_write(topic_id, author, op_type, payload, blobs)?;
     Ok(Envelope {
         op_type,
         payload,

@@ -29,7 +29,7 @@
 	// A page shows one editor for as long as it is there.
 	const draft = new Draft(untrack(() => opened));
 	const { editorId, mode } = draft;
-	const api = new ToolApi({ editor: editorId });
+	const api = new ToolApi({ draftOfEditor: editorId });
 
 	const access = new Access();
 	const conversation = new Conversation(editorId, access);
@@ -38,7 +38,7 @@
 
 	const changing = $derived(conversation.running === 'change');
 	const busy = $derived(conversation.running !== undefined);
-	const atHome = $derived(talk.live === 'off');
+	const isTextBoxShown = $derived(talk.talkState === 'off');
 
 	// The bars grow into each other only once the person switches, not as the
 	// editor first shows one.
@@ -63,7 +63,7 @@
 
 	// Once the text box the person asked for is there.
 	$effect(() => {
-		if (!atHome || !typingAsked) return;
+		if (!isTextBoxShown || !typingAsked) return;
 		typingAsked = false;
 		document.querySelector<HTMLElement>('#editor-typed')?.focus();
 	});
@@ -75,7 +75,7 @@
 	onMount(() => {
 		let left = false;
 		(async () => {
-			await access.resume();
+			await access.handOverPlanFromStore();
 			if (!left && mode === 'tryingRequest')
 				await conversation.introduceRequest();
 			talk.beginFirst();
@@ -85,7 +85,7 @@
 			// Its call to the model would go on, and be paid for.
 			conversation.stop();
 			talk.leave();
-			if (!finishing.settled)
+			if (!finishing.isHandingInOrDeclining)
 				mutate(commands.discardEditing(editorId)).catch(error =>
 					console.error('Could not discard the draft', error),
 				);
@@ -103,7 +103,7 @@
 		<!-- The tool takes the screen: that is where changes show. -->
 		<div class={changing ? 'tool changing' : 'tool'}>
 			<!-- A new tool shows nothing until it is something. -->
-			{#if draft.files && !draft.begins}
+			{#if draft.files && !draft.isBlank}
 				<!-- Anew each time its files change: what the one before
 				     subscribed to and waited for ends with it. -->
 				{#key draft.files}
@@ -116,13 +116,13 @@
 		</div>
 
 		<div class="dock">
-			<ConversationLines {conversation} begins={draft.begins} />
+			<ConversationLines {conversation} isBlank={draft.isBlank} />
 		</div>
 
 		{#if access.offering}
 			<PlanSheet
 				step={access.offering}
-				onclose={done => access.offered(done)}
+				onclose={done => access.closeOffer(done)}
 			/>
 		{/if}
 	</div>
@@ -130,13 +130,13 @@
 	<!-- Framework7's own bars, so each look draws them its way: glass on iOS.
 	     As tall in both modes, and the text box grows up, over the
 	     conversation: the tool keeps its room. -->
-	{#if atHome}
+	{#if isTextBoxShown}
 		<div class="bar" transition:fade={{ duration: switching }}>
 			<TextBar
 				{conversation}
 				{finishing}
 				{busy}
-				begins={draft.begins}
+				isBlank={draft.isBlank}
 				ontalk={talkInstead}
 			/>
 		</div>

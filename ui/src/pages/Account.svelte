@@ -18,7 +18,7 @@
 
 	import AccessStep from '../lib/AccessStep.svelte';
 	import Avatar from '../lib/Avatar.svelte';
-	import { Attempts, done } from '../lib/attempts.svelte';
+	import { AccountAction, trueOnceDone } from '../lib/account-action.svelte';
 	import { messageOf } from '../lib/errors';
 	import { NoGateway, creditsQuery, refusedOf, signOut } from '../lib/gateway';
 	import { m } from '../lib/paraglide/messages.js';
@@ -29,7 +29,7 @@
 	} from '../lib/queries/identity';
 
 	const credits = createQuery(() => creditsQuery());
-	const attempts = new Attempts();
+	const accountAction = new AccountAction();
 	const identityName = createQuery(() => identityNameQuery());
 	const permissions = createQuery(() => identityPermissionsQuery());
 	const toolsThatSeeIt = $derived(
@@ -69,7 +69,7 @@
 	{:else if refusedOf(credits.error) === 'signedOut'}
 		<Block data-testid="account-signed-out">
 			<p>{m.account_signed_out()}</p>
-			<AccessStep step="sign-in" {attempts} />
+			<AccessStep step="sign-in" {accountAction} />
 		</Block>
 	{:else if credits.isError && !(credits.error instanceof NoGateway)}
 		<Block data-testid="account-failed">
@@ -84,8 +84,8 @@
 				{#snippet after()}
 					<Link
 						onClick={() =>
-							attempts.attempt(done(signOut), m.account_try_again())}
-						disabled={attempts.busy}
+							accountAction.run(trueOnceDone(signOut), m.account_try_again())}
+						disabled={accountAction.busy}
 						data-testid="account-sign-out"
 					>
 						{m.plan_sign_out()}
@@ -104,9 +104,9 @@
 		{:else}
 			<BlockFooter>{m.account_no_plan()}</BlockFooter>
 			<Block data-testid="account-no-plan">
-				<AccessStep step="plan" {attempts} />
+				<AccessStep step="plan" {accountAction} />
 			</Block>
 		{/if}
 	{/if}
-	{#if attempts.failure}<Block><p>{attempts.failure}</p></Block>{/if}
+	{#if accountAction.failure}<Block><p>{accountAction.failure}</p></Block>{/if}
 </Page>

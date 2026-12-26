@@ -20,7 +20,7 @@ const CREDITS = ['credits'] as const;
 
 /** What the gateway refuses a call for that the person can give: someone
  * signed in, or a plan with credits left. */
-export type Refused = 'signedOut' | 'unpaid';
+export type GatewayRefusalReason = 'signedOut' | 'unpaid';
 
 /** `status` is the HTTP status the gateway refused with. A talk's socket
  * closes with 4000 more. */
@@ -41,7 +41,7 @@ export class NoGateway extends Error {
 
 /** Read from the status of whatever failed: the gateway's own refusals, and
  * the coding model's client's. */
-export function refusedOf(error: unknown): Refused | undefined {
+export function refusedOf(error: unknown): GatewayRefusalReason | undefined {
 	const status = (error as { status?: unknown } | null | undefined)?.status;
 	if (status === 401) return 'signedOut';
 	if (status === 402) return 'unpaid';
@@ -91,7 +91,7 @@ async function ask<T>(path: string, body?: object): Promise<T> {
 }
 
 /** The session the gateway gave whoever signed in, or none. */
-export async function keepSession(session: string | null) {
+export async function saveSession(session: string | null) {
 	if (session) await account.set('session', session);
 	else await account.delete('session');
 	await account.save();
@@ -104,12 +104,12 @@ export async function openSession(provider: Provider, token: string) {
 		provider,
 		token,
 	});
-	await keepSession(session);
+	await saveSession(session);
 }
 
 /** The session ran out, or the person signed out: nobody is signed in any
  * more. */
-export const signOut = () => keepSession(null);
+export const signOut = () => saveSession(null);
 
 /** Hands over the plan this phone's store sold, for whoever is signed in.
  * Rejects as `signedOut` if nobody is. */

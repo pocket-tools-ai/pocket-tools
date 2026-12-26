@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use tool::{ToolBundle, is_kept_by_the_app};
+use tool::{ToolBundle, is_written_only_by_the_app};
 
 /// Larger files are libraries nobody should read or rewrite line by line.
 const MAX_READABLE_BYTES: usize = 100 * 1024;
@@ -35,7 +35,7 @@ pub(crate) struct OwnPath(String);
 
 impl OwnPath {
     pub(crate) fn parse(path: &str) -> Result<Self, TextError> {
-        if is_kept_by_the_app(path) {
+        if is_written_only_by_the_app(path) {
             return Err(TextError::KeptByTheApp(path.to_string()));
         }
         if !tool::is_plain_relative_path(path) {

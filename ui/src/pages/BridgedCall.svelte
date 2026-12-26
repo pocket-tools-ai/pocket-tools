@@ -12,7 +12,7 @@
 	} from 'framework7-svelte';
 
 	import BridgedCallHint from '../lib/BridgedCallHint.svelte';
-	import { type Mutated, commands } from '../lib/bindings';
+	import { type WithWhatChanged, commands } from '../lib/bindings';
 	import { alertOnFailure } from '../lib/dialogs';
 	import { bridgedCallTitle } from '../lib/bridged-call-title';
 	import { m } from '../lib/paraglide/messages.js';
@@ -58,7 +58,7 @@
 		targets.filter(({ toolId }) => granted.includes(toolId)),
 	);
 
-	async function save(change: Promise<Mutated<null>>) {
+	async function save(change: Promise<WithWhatChanged<null>>) {
 		saving = true;
 		const saved = await alertOnFailure(
 			m.bridged_call_save_failed(),

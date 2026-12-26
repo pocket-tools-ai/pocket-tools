@@ -20,20 +20,20 @@ use crate::{NodeEvent, ToolNode, ToolNodeConfig, ToolNodeError};
 
 /// Where a device stands with the author's newest version.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Update {
+pub enum NewestVersionCheck {
     /// It runs it.
     UpToDate,
     /// Arrived and checked: the tool it makes, and its bundle.
     Ready { tool: Arc<Tool>, bundle: BundleHash },
     /// Its bundle has not arrived yet: not the author's doing.
-    Later,
+    BundleNotArrivedYet,
     /// Not a version this device can move to: it stays on the one it has,
     /// and looks again the next time.
-    Refused(Unsound),
+    Refused(WhyVersionIsRefused),
 }
 
 #[derive(thiserror::Error, Clone, Debug, PartialEq)]
-pub enum Unsound {
+pub enum WhyVersionIsRefused {
     #[error("its files are not a tool that works: {0:?}")]
     NotATool(Vec<Problem>),
     #[error("its bundle is another tool's")]
@@ -48,29 +48,29 @@ pub enum Unsound {
 
 /// `versions` are all the author published up to `newest`, which names
 /// `tool`.
-fn sound(
+fn check_version_is_sound(
     tool: &Tool,
     current: &Tool,
     newest: &Version,
     versions: &[Version],
-) -> Result<(), Unsound> {
+) -> Result<(), WhyVersionIsRefused> {
     if tool.genesis() != current.genesis() {
-        return Err(Unsound::AnotherTools);
+        return Err(WhyVersionIsRefused::AnotherTools);
     }
     // A list that names a file twice would have the checks look at one and
     // the person be shown the other.
     if tool.bundle().hash() != newest.bundle {
-        return Err(Unsound::NotAsTheAppListsIt);
+        return Err(WhyVersionIsRefused::NotAsTheAppListsIt);
     }
     if tool.rules_hash() != newest.rules {
-        return Err(Unsound::NotTheRulesItNames);
+        return Err(WhyVersionIsRefused::NotTheRulesItNames);
     }
     // Everything written so far keeps the rules it is judged by.
     if versions
         .iter()
         .any(|version| tool.rules(&version.rules).is_none())
     {
-        return Err(Unsound::DropsEarlierRules);
+        return Err(WhyVersionIsRefused::DropsEarlierRules);
     }
     Ok(())
 }
@@ -80,13 +80,16 @@ impl VersionsTopic {
     /// not name the bundle this device runs, checks the one it names, once
     /// it has arrived: the same tool, with the rules the version names,
     /// carrying the rules of every version before it.
-    pub async fn update(&self, running: BundleHash) -> Result<Update, ToolNodeError> {
+    pub async fn check_newest_version(
+        &self,
+        running: BundleHash,
+    ) -> Result<NewestVersionCheck, ToolNodeError> {
         let versions = self.list_versions()?;
         let Some(newest) = versions.last() else {
-            return Ok(Update::UpToDate);
+            return Ok(NewestVersionCheck::UpToDate);
         };
         if newest.bundle == running {
-            return Ok(Update::UpToDate);
+            return Ok(NewestVersionCheck::UpToDate);
         }
         let bundle = self
             .blobs
@@ -94,18 +97,22 @@ impl VersionsTopic {
             .await
             .map_err(ToolNodeError::blobs)?;
         let Some(bundle) = bundle else {
-            return Ok(Update::Later);
+            return Ok(NewestVersionCheck::BundleNotArrivedYet);
         };
         // The author named exactly these files: what is wrong with them is
         // theirs.
         let tool = match compile(bundle).await? {
             Ok(tool) => tool,
-            Err(ToolError(problems)) => return Ok(Update::Refused(Unsound::NotATool(problems))),
+            Err(ToolError(problems)) => {
+                return Ok(NewestVersionCheck::Refused(WhyVersionIsRefused::NotATool(
+                    problems,
+                )));
+            }
         };
-        if let Err(unsound) = sound(&tool, self.store.tool(), newest, &versions) {
-            return Ok(Update::Refused(unsound));
+        if let Err(unsound) = check_version_is_sound(&tool, self.store.tool(), newest, &versions) {
+            return Ok(NewestVersionCheck::Refused(unsound));
         }
-        Ok(Update::Ready {
+        Ok(NewestVersionCheck::Ready {
             tool: Arc::new(tool),
             bundle: newest.bundle,
         })
@@ -116,7 +123,11 @@ impl ToolNode {
     /// Whether the author the tool's genesis names has published exactly
     /// this bundle: waits for the author's versions to arrive, up to
     /// `patience`.
-    pub async fn published_by_its_author(&self, bundle: BundleHash, patience: Duration) -> bool {
+    pub async fn wait_until_author_published_bundle(
+        &self,
+        bundle: BundleHash,
+        patience: Duration,
+    ) -> bool {
         // Listening before the first read, so a version that arrives in
         // between is not missed.
         let mut events = self.events();
@@ -148,16 +159,18 @@ impl ToolNode {
 /// bundle, for someone who does not have the tool yet: joins its network in
 /// `passing.dir` for as long as it takes the author's versions to arrive, up
 /// to `patience`, and leaves nothing behind.
-pub async fn published_by_its_author(
-    passing: ToolNodeConfig,
+pub async fn check_author_published_in_temporary_node(
+    temporary_node: ToolNodeConfig,
     patience: Duration,
 ) -> Result<bool, ToolNodeError> {
-    let bundle = passing.tool.bundle().hash();
-    let network = passing.tool.network_id();
-    let (blobs, dir) = (passing.blobs.clone(), passing.dir.clone());
+    let bundle = temporary_node.tool.bundle().hash();
+    let network = temporary_node.tool.network_id();
+    let (blobs, dir) = (temporary_node.blobs.clone(), temporary_node.dir.clone());
     let published = async {
-        let node = ToolNode::open(passing).await?;
-        let published = node.published_by_its_author(bundle, patience).await;
+        let node = ToolNode::open(temporary_node).await?;
+        let published = node
+            .wait_until_author_published_bundle(bundle, patience)
+            .await;
         node.close().await;
         Ok(published)
     }

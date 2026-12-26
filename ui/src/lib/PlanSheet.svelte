@@ -13,20 +13,20 @@
 	import { onMount } from 'svelte';
 
 	import AccessStep from './AccessStep.svelte';
-	import { Attempts } from './attempts.svelte';
-	import type { Missing } from './editor/access.svelte';
+	import { AccountAction } from './account-action.svelte';
+	import type { MissingAccess } from './editor/access.svelte';
 	import { m } from './paraglide/messages.js';
 
 	let {
 		step,
 		onclose,
 	}: {
-		step: Missing;
+		step: MissingAccess;
 		/** `done` if it is no longer missing. */
 		onclose(done: boolean): void;
 	} = $props();
 
-	const attempts = new Attempts();
+	const accountAction = new AccountAction();
 	let opened = $state(false);
 	let finished = false;
 
@@ -56,25 +56,30 @@
 	style="height: auto"
 	onSheetClosed={() => onclose(finished)}
 	data-testid="plan-sheet"
-	data-busy={attempts.busy || undefined}
+	data-busy={accountAction.busy || undefined}
 >
 	<BlockTitle medium>{m.plan_title()}</BlockTitle>
 	<Block>
 		{#if step === 'sign-in'}<p>{m.plan_sign_in_text()}</p>{/if}
-		<AccessStep {step} {attempts} ondone={() => close(true)} />
+		<AccessStep {step} {accountAction} ondone={() => close(true)} />
 		{#if step === 'plan'}
 			<p class="account">
 				<Link
 					onClick={seeAccount}
-					disabled={attempts.busy}
+					disabled={accountAction.busy}
 					data-testid="plan-see-account"
 				>
 					{m.plan_see_account()}
 				</Link>
 			</p>
 		{/if}
-		{#if attempts.failure}<p>{attempts.failure}</p>{/if}
-		<Button round large onClick={() => close(false)} disabled={attempts.busy}>
+		{#if accountAction.failure}<p>{accountAction.failure}</p>{/if}
+		<Button
+			round
+			large
+			onClick={() => close(false)}
+			disabled={accountAction.busy}
+		>
 			{m.plan_not_now()}
 		</Button>
 	</Block>

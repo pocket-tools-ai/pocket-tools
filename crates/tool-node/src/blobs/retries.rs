@@ -30,12 +30,12 @@ impl Retries {
         retry.is_some_and(|retry| retry.at.is_none_or(|at| at > now))
     }
 
-    pub(super) fn worked(&mut self, hash: &Hash) {
+    pub(super) fn forget_after_success(&mut self, hash: &Hash) {
         self.0.remove(hash);
     }
 
     /// Waits longer each time, up to half a minute.
-    pub(super) fn later(&mut self, hash: Hash, why: &str) {
+    pub(super) fn schedule_next_try(&mut self, hash: Hash, why: &str) {
         let wait = self.0.get(&hash).map_or(FIRST_RETRY, |retry| retry.wait);
         if wait < LAST_RETRY && wait * 2 >= LAST_RETRY {
             log::warn!("Blob {hash} is still not where it should be: {why}");
@@ -47,7 +47,7 @@ impl Retries {
         self.0.insert(hash, retry);
     }
 
-    pub(super) fn never(&mut self, hash: Hash) {
+    pub(super) fn never_try_again(&mut self, hash: Hash) {
         let never = Retry {
             at: None,
             wait: LAST_RETRY,
@@ -55,7 +55,7 @@ impl Retries {
         self.0.insert(hash, never);
     }
 
-    pub(super) fn next(&self) -> Option<Instant> {
+    pub(super) fn next_try_at(&self) -> Option<Instant> {
         self.0.values().filter_map(|retry| retry.at).min()
     }
 }

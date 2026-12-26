@@ -12,7 +12,7 @@ export interface Tool {
 	iconUrl?: string;
 }
 
-function shown({
+function toolWithNameAndIcon({
 	id,
 	manifest,
 	isIdentityTool,
@@ -37,7 +37,7 @@ export const toolQueries = {
 			// And the bundle each runs, which opening a tool may move it from.
 			queryFn: async () =>
 				(await commands.installedTools()).map(tool => ({
-					...shown(tool),
+					...toolWithNameAndIcon(tool),
 					bundle: tool.bundle,
 					isIdentityTool: tool.isIdentityTool,
 				})),
@@ -48,7 +48,7 @@ export const toolQueries = {
 			queryFn: async () => {
 				const about = await commands.tool(toolId);
 				return {
-					...shown(about),
+					...toolWithNameAndIcon(about),
 					isAuthor: about.isAuthor,
 					microphonePermission: about.microphonePermission,
 				};

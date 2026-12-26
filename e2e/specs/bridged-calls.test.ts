@@ -6,10 +6,10 @@ import { temporaryDevices } from '../setup/devices.ts';
 import {
 	agreeToInstall,
 	dialog,
-	inTool,
+	inToolFrame,
 	leaveTool,
 	manageTool,
-	overTool,
+	inToolWindow,
 	untilToolShown,
 } from '../setup/gestures.ts';
 import { type FixtureTool, toolFile } from '../setup/tool-files.ts';
@@ -29,11 +29,11 @@ describe('a tool that calls another', () => {
 	}
 
 	async function tap(button: string) {
-		await inTool(marta, () => marta.browser.$(button).click());
+		await inToolFrame(marta, () => marta.browser.$(button).click());
 	}
 
 	async function untilAnswered(expected: string) {
-		await inTool(marta, () =>
+		await inToolFrame(marta, () =>
 			marta.browser.waitUntil(
 				async () => (await marta.browser.$('#answered').getText()) === expected,
 				{ timeout: 20_000, timeoutMsg: `it never answered ${expected}` },
@@ -42,7 +42,7 @@ describe('a tool that calls another', () => {
 	}
 
 	async function allow() {
-		await overTool(marta, async () => {
+		await inToolWindow(marta, async () => {
 			await marta.$('bridged-call-allow').waitForClickable();
 			await marta.$('bridged-call-allow').click();
 			await marta.browser.$('.dialog.modal-in').waitForExist({ reverse: true });

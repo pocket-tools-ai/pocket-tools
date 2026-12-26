@@ -7,7 +7,7 @@ import { alertOnFailure, callOnceClosed } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { mutate } from './queries/client';
-import type { Person } from './tool-api';
+import type { BridgedCallDecisions } from './tool-api';
 
 // One of the person's tools calls another: they say which may answer, over
 // the tool that calls. One question at a time is on the screen.
@@ -15,7 +15,7 @@ import type { Person } from './tool-api';
 let dismissQuestion = () => {};
 
 /** Asks the person at the screen of the tool that calls. */
-export const personOnScreen: Person = {
+export const bridgedCallDialogs: BridgedCallDecisions = {
 	async decidePermissions(needed) {
 		const answer = await askForPermissions(needed);
 		if (!answer) return false;
@@ -89,7 +89,7 @@ function askForPermissions({
 	callTargets,
 	targetsToCall,
 }: Parameters<
-	Person['decidePermissions']
+	BridgedCallDecisions['decidePermissions']
 >[0]): Promise<PermissionsAnswer | null> {
 	const choosesOne = callTargets === 'one';
 	const undecided = permissions.targets

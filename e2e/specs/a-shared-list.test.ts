@@ -2,7 +2,7 @@ import { describe } from 'node:test';
 
 import { type App, UI_TIMEOUT, untilRouterSettled } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
-import { inTool, sharedLink } from '../setup/gestures.ts';
+import { inToolFrame, sharedLink } from '../setup/gestures.ts';
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
 import { sharedListFile } from '../setup/tool-files.ts';
 
@@ -21,7 +21,7 @@ describe('a shared list, used by two people', () => {
 		expected: (text: string) => boolean,
 		timeout = UI_TIMEOUT,
 	) {
-		await inTool(app, () =>
+		await inToolFrame(app, () =>
 			app.browser.waitUntil(
 				async () => {
 					const found = app.browser.$(selector);
@@ -38,7 +38,7 @@ describe('a shared list, used by two people', () => {
 	});
 
 	step('what is typed in its form shows in the list', async () => {
-		await inTool(marta, async () => {
+		await inToolFrame(marta, async () => {
 			await marta.browser.$('#add-button').click();
 			const text = marta.browser.$('#item-popup.modal-in #item-text');
 			await text.waitForDisplayed();
@@ -64,7 +64,7 @@ describe('a shared list, used by two people', () => {
 	step(
 		'a comment written on its own page reaches the list of the other',
 		async () => {
-			await inTool(joan, async () => {
+			await inToolFrame(joan, async () => {
 				await joan.browser.$('#items .comments-link').click();
 				await joan.browser.$('#add-comment').waitForDisplayed();
 				await untilRouterSettled(joan.browser);
@@ -88,10 +88,10 @@ describe('a shared list, used by two people', () => {
 	);
 
 	step('ticking it shows for both', async () => {
-		await inTool(marta, () =>
+		await inToolFrame(marta, () =>
 			marta.browser.$('#items .item-checkbox .icon-checkbox').click(),
 		);
-		await inTool(joan, async () => {
+		await inToolFrame(joan, async () => {
 			await joan.browser.$('.page-current .link.back').click();
 			await joan.browser.$('#items').waitForDisplayed();
 			await joan.browser.waitUntil(

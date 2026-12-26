@@ -7,7 +7,7 @@ use tool_node::ShownBlob;
 
 use crate::{
     editors::Editors,
-    tool_protocol::{Folder, FolderRequest, folder_and_path, parse, serve, status},
+    tool_folder_addresses::{Folder, FolderRequest, folder_and_path, parse, serve, status},
 };
 use tools_runtime::ToolsRuntime;
 

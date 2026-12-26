@@ -15,8 +15,8 @@ mod notifications;
 mod opened;
 mod opened_files;
 mod pending_installs;
-mod tool_protocol;
-mod tool_scheme;
+mod tool_folder_addresses;
+mod tool_folder_files;
 #[cfg(desktop)]
 mod tool_windows;
 #[cfg(target_os = "linux")]
@@ -177,7 +177,8 @@ pub fn run() {
         |context, request, responder| {
             let app = context.app_handle().clone();
             tauri::async_runtime::spawn(async move {
-                responder.respond(tool_scheme::respond_in_app_origin(&app, request.uri()).await);
+                responder
+                    .respond(tool_folder_files::respond_in_app_origin(&app, request.uri()).await);
             });
         },
     );
@@ -248,16 +249,17 @@ pub fn run() {
             #[cfg(desktop)]
             if let Some(window) = app.get_webview_window("main") {
                 let theme = window.theme().unwrap_or(tauri::Theme::Light);
-                let _ = window.set_background_color(Some(tool_windows::ground(theme)));
+                let _ =
+                    window.set_background_color(Some(tool_windows::window_background_color(theme)));
             }
             manage_state(app)
         })
         .register_asynchronous_uri_scheme_protocol(
-            tool_protocol::SCHEME,
+            tool_folder_addresses::SCHEME,
             |context, request, responder| {
                 let app = context.app_handle().clone();
                 tauri::async_runtime::spawn(async move {
-                    let response = tool_scheme::respond(
+                    let response = tool_folder_files::respond(
                         &app.state::<tools_runtime::ToolsRuntime>(),
                         &app.state::<editors::Editors>(),
                         request.uri(),

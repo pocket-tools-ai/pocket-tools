@@ -11,7 +11,9 @@ use p2panda::{
 };
 use p2panda_core::SeqNum;
 use p2panda_store::{SqliteStore, logs::LogStore, topics::TopicStore};
-use tool_relay::{AuthorLog, Change, Heights, OperationRelay, RefusedLog, Wanted, log, seq};
+use tool_relay::{
+    AuthorLog, ChangeNumber, Heights, OperationRelay, RefusedLog, Wanted, author_log_of, seq_num_of,
+};
 
 use crate::ToolNodeError;
 
@@ -75,7 +77,7 @@ pub(crate) struct Known {
     /// What the relay holds of each topic open.
     pub held: TopicHeights,
     /// The last change of each topic open the relay told of.
-    pub seen: BTreeMap<Topic, Change>,
+    pub seen: BTreeMap<Topic, ChangeNumber>,
     /// Logs the relay turned down: not handed to it again while the node
     /// runs.
     pub refused: BTreeSet<(Topic, AuthorLog)>,
@@ -173,11 +175,11 @@ impl Known {
         for (topic, operations) in handed {
             let held = self.held.entry(*topic).or_default();
             for operation in operations {
-                if self.refused.contains(&(*topic, log(operation))) {
+                if self.refused.contains(&(*topic, author_log_of(operation))) {
                     continue;
                 }
-                let height = held.entry(log(operation)).or_default();
-                *height = (*height).max(seq(operation));
+                let height = held.entry(author_log_of(operation)).or_default();
+                *height = (*height).max(seq_num_of(operation));
             }
         }
     }

@@ -13,7 +13,7 @@ use tool_node::{
     Blobs, Credentials, ToolNode, ToolNodeConfig,
     testing::{MemRelay, until},
 };
-use tool_viewer::{Config, Limits, NEEDS_THE_APP, Viewers, router};
+use tool_viewer::{Config, Limits, NEEDS_THE_APP, OpenTools, router};
 
 /// Marta's shopping list, on her device.
 struct Martas {
@@ -58,7 +58,10 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
     let tool = list_of(&credentials);
     let blobs = Blobs::open(&dir.path().join("blobs")).await.unwrap();
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
-    blobs.keep_running(tool.network_id(), bundle).await.unwrap();
+    blobs
+        .keep_running_bundle(tool.network_id(), bundle)
+        .await
+        .unwrap();
     let rules = tool.rules_hash();
     std::fs::create_dir_all(dir.path().join("network")).unwrap();
     let node = ToolNode::open(ToolNodeConfig {
@@ -78,7 +81,7 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
             .unwrap();
     }
     node.blobs().upload_bundle(bundle).await.unwrap();
-    let items = node.topic("items", "").await.unwrap();
+    let items = node.subscribe_to_public_topic("items", "").await.unwrap();
     if publish {
         items
             .publish("add-item", json!({ "text": "pomes" }), vec![])
@@ -95,7 +98,7 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
 
 struct Viewer {
     url: String,
-    viewers: Viewers,
+    viewers: OpenTools,
     _dir: tempfile::TempDir,
 }
 
@@ -303,7 +306,7 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     assert_eq!(shown, ["pomes"]);
 
     // What she writes now arrives as she writes it.
-    let topic = marta.node.open_topic(&marta.items).unwrap();
+    let topic = marta.node.get_synced_public_topic(&marta.items).unwrap();
     topic
         .publish("add-item", json!({ "text": "peres" }), vec![])
         .await
@@ -410,7 +413,7 @@ async fn what_nobody_looked_at_for_long_is_let_go() {
     assert_eq!(ready["kind"], "ready", "{ready}");
 
     // Not while someone looks.
-    viewer.viewers.let_go_of_forgotten().await;
+    viewer.viewers.delete_tools_not_viewed_lately().await;
     assert_eq!(viewer.viewers.open_count(), 1);
 
     drop(page);
@@ -419,7 +422,7 @@ async fn what_nobody_looked_at_for_long_is_let_go() {
         (viewer.viewers.open_count() == 0).then_some(())
     })
     .await;
-    viewer.viewers.let_go_of_forgotten().await;
+    viewer.viewers.delete_tools_not_viewed_lately().await;
     let networks = viewer._dir.path().join("networks");
     assert_eq!(std::fs::read_dir(networks).unwrap().count(), 0);
 

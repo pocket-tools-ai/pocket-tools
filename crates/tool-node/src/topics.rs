@@ -10,23 +10,25 @@ use tool_store::{ToolStore, Topic};
 
 use crate::{
     Blobs, Envelope, NodeEvent, ToolNodeError,
-    envelope::{draft, ingest_envelope},
+    envelope::{ingest_envelope, validated_envelope_to_publish},
     ephemeral::listen,
     ingest::{ingest_arriving_operations, publish_and_ingest},
-    open_topic::{EphemeralPublisher, OpenTopic, OpenTopics, ephemeral_stream, send_ephemeral},
+    open_topic::{
+        EphemeralPublisher, SyncingPublicTopic, SyncingTopics, ephemeral_stream, send_ephemeral,
+    },
 };
 
 /// One of the tool's own topics in the open, as this device syncs it. Unlike
 /// the versions topic, it carries short-lived messages too.
 pub(crate) struct SyncedTopic {
-    pub(crate) operations: OpenTopic<Envelope>,
+    pub(crate) operations: SyncingPublicTopic<Envelope>,
     short_lived: EphemeralPublisher,
 }
 
 /// The tool's own topics in the open that this device syncs, with what it
 /// has of them.
 pub(crate) struct ToolTopics {
-    pub(crate) open_topics: OpenTopics<SyncedTopic>,
+    pub(crate) open_topics: SyncingTopics<SyncedTopic>,
     pub(crate) p2panda: Arc<p2panda::Node>,
     pub(crate) store: ToolStore,
     pub(crate) blobs: Blobs,
@@ -39,7 +41,7 @@ impl ToolTopics {
     pub(crate) async fn open(self: &Arc<Self>, topic: &Topic) -> Result<ToolTopic, ToolNodeError> {
         let id = topic.id();
         let opening = async {
-            let (mut open, operations) = OpenTopic::open(&self.p2panda, id).await?;
+            let (mut open, operations) = SyncingPublicTopic::open(&self.p2panda, id).await?;
             open.attach(ingest_arriving_operations(
                 self.store.clone(),
                 id,
@@ -116,7 +118,8 @@ impl ToolTopic {
         let topics = &self.topics;
         topics.blobs.has_all(&blobs).await?;
         let id = self.id();
-        let envelope = draft(&topics.store, &topics.me, &id, op_type, payload, blobs)?;
+        let envelope =
+            validated_envelope_to_publish(&topics.store, &topics.me, &id, op_type, payload, blobs)?;
         let publishing = self.open.operations.publish(envelope.clone());
         publish_and_ingest(&topics.store, &id, &envelope, ingest_envelope, publishing).await
     }

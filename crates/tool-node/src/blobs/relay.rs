@@ -3,7 +3,7 @@
 //! in.
 
 use iroh_blobs::{Hash as IrohHash, protocol::ChunkRanges};
-use tool_relay::{BlobRelay, Got};
+use tool_relay::{BlobRelay, RelayBlob};
 use tool_store::MAX_BLOB_BYTES;
 
 use super::{Blobs, blob_hash};
@@ -66,9 +66,9 @@ pub(crate) async fn download_blob(
         .await
         .map_err(|error| error.to_string())?;
     let encoded = match got {
-        Got::Missing => return Err("the relay does not have it".to_string()),
-        Got::TooLarge(size) => return Err(format!("the relay says it weighs {size} bytes")),
-        Got::Encoded(encoded) => encoded,
+        RelayBlob::Missing => return Err("the relay does not have it".to_string()),
+        RelayBlob::TooLarge(size) => return Err(format!("the relay says it weighs {size} bytes")),
+        RelayBlob::Encoded(encoded) => encoded,
     };
     blobs
         .store()
@@ -95,7 +95,7 @@ mod tests {
 
     #[async_trait::async_trait]
     impl BlobRelay for Counted {
-        async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<Got, anyhow::Error> {
+        async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<RelayBlob, anyhow::Error> {
             self.blobs_asked_for.fetch_add(1, Ordering::SeqCst);
             self.relay.get(blob, max_size).await
         }

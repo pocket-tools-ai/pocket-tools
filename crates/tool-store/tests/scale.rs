@@ -24,7 +24,11 @@ fn nth_in_turns(nth: usize) -> ReceivedOp {
 }
 
 fn items(store: &ToolStore) -> TopicId {
-    store.topics.topic("items", "").unwrap().id()
+    store
+        .topics
+        .subscribe_to_public_topic("items", "")
+        .unwrap()
+        .id()
 }
 
 fn timed<T>(work: impl FnOnce() -> T) -> (T, Duration) {
@@ -65,7 +69,7 @@ fn how_long_a_growing_topic_takes() {
 
         let (draft, took) = timed(|| {
             let payload = json!({ "text": "pa" });
-            store.draft(&topic, &author("marta"), "add-item", payload, Vec::new())
+            store.validate_op_to_write(&topic, &author("marta"), "add-item", payload, Vec::new())
         });
         draft.unwrap();
         report(&format!("draft, the topic holding {checkpoint}"), took);

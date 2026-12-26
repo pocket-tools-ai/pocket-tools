@@ -25,8 +25,8 @@ use tool_node::{
     testing::{ops_in, until},
 };
 use tool_relay::{
-    AuthorLog, BlobRelay, Change, Changes, Got, OperationRelay, Refusal, RefusedLog, SeqNum,
-    Wanted, testing::log_of,
+    AuthorLog, BlobRelay, ChangeNumber, Changes, OperationRelay, Refusal, RefusedLog, RelayBlob,
+    SeqNum, Wanted, testing::log_of,
 };
 
 /// As a device signed in with `credentials`.
@@ -97,17 +97,20 @@ async fn the_bucket_keeps_a_blob_only_under_its_own_hash() {
     let supabase = supabase();
     let (blob, encoding) = encoded(unique_bytes(70_000)).await;
 
-    assert_eq!(supabase.get(&blob, 1 << 20).await.unwrap(), Got::Missing);
+    assert_eq!(
+        supabase.get(&blob, 1 << 20).await.unwrap(),
+        RelayBlob::Missing
+    );
     assert!(!supabase.has(&blob).await.unwrap());
     supabase.put(&blob, encoding.clone().into()).await.unwrap();
     assert!(supabase.has(&blob).await.unwrap());
     // Again is fine, and changes nothing.
     supabase.put(&blob, encoding.clone().into()).await.unwrap();
     let got = supabase.get(&blob, 1 << 20).await.unwrap();
-    assert_eq!(got, Got::Encoded(encoding.clone().into()));
+    assert_eq!(got, RelayBlob::Encoded(encoding.clone().into()));
     assert_eq!(
         supabase.get(&blob, 1000).await.unwrap(),
-        Got::TooLarge(70_000)
+        RelayBlob::TooLarge(70_000)
     );
 
     // Nobody takes a name first with other bytes.
@@ -119,7 +122,7 @@ async fn the_bucket_keeps_a_blob_only_under_its_own_hash() {
     ));
     assert_eq!(
         supabase.get(&squatted, 1 << 20).await.unwrap(),
-        Got::Missing
+        RelayBlob::Missing
     );
 }
 
@@ -169,13 +172,16 @@ async fn a_device_stores_a_blob_only_through_the_function() {
         .await
         .unwrap();
     assert!(!answer.status().is_success(), "{answer:?}");
-    assert_eq!(supabase().get(&blob, 1 << 20).await.unwrap(), Got::Missing);
+    assert_eq!(
+        supabase().get(&blob, 1 << 20).await.unwrap(),
+        RelayBlob::Missing
+    );
 }
 
 /// What the relay holds of the topic, as a device that holds nothing of it
 /// is told.
 async fn held(topic: Topic) -> Option<Changes> {
-    let since = BTreeMap::from([(topic, Change::default())]);
+    let since = BTreeMap::from([(topic, ChangeNumber::default())]);
     supabase().changes(&since).await.unwrap().remove(&topic)
 }
 
@@ -185,7 +191,7 @@ async fn supabase_answers_only_what_changed_since_the_device_last_asked() {
     let martas_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
     let (marta, _) = open_list(martas_dir.path(), &martas, &martas).await;
-    let items = marta.topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
     for text in ["pomes", "peres"] {
         items
             .publish("add-item", json!({ "text": text }), vec![])
@@ -212,7 +218,7 @@ async fn supabase_answers_only_what_changed_since_the_device_last_asked() {
     assert_eq!(ask(None).await.len(), 2);
     let above = ask(Some(0)).await;
     assert_eq!(above.len(), 1);
-    assert_eq!(tool_relay::seq(&above[0]), 1);
+    assert_eq!(tool_relay::seq_num_of(&above[0]), 1);
     assert!(ask(Some(1)).await.is_empty());
 }
 
@@ -239,7 +245,7 @@ async fn a_log_not_signed_by_its_author_is_refused_and_the_others_kept() {
         refused,
         [RefusedLog {
             topic,
-            log: tool_relay::log(&martas[0]),
+            log: tool_relay::author_log_of(&martas[0]),
             refusal: Refusal::NotSigned { seq: 0 }
         }]
     );
@@ -248,8 +254,8 @@ async fn a_log_not_signed_by_its_author_is_refused_and_the_others_kept() {
     assert_eq!(
         kept.heights,
         BTreeMap::from([
-            (tool_relay::log(&martas[0]), 0),
-            (tool_relay::log(&peres[0]), 0)
+            (tool_relay::author_log_of(&martas[0]), 0),
+            (tool_relay::author_log_of(&peres[0]), 0)
         ])
     );
 
@@ -301,7 +307,7 @@ async fn an_operation_of_another_topic_is_refused() {
         refused,
         [RefusedLog {
             topic: replayed_in,
-            log: tool_relay::log(&log[0]),
+            log: tool_relay::author_log_of(&log[0]),
             refusal: Refusal::NotOfTopic { seq: 0 }
         }]
     );
@@ -316,7 +322,7 @@ async fn an_operation_is_kept_where_its_header_says() {
     let first = log_of(&marta, topic, 1).remove(0);
     let elsewhere = AuthorLog {
         author: SigningKey::generate().verifying_key(),
-        log_id: tool_relay::log(&first).log_id,
+        log_id: tool_relay::author_log_of(&first).log_id,
     };
     let answer = post_json_bypassing_the_client(
         "functions/v1/store-operations",
@@ -331,7 +337,10 @@ async fn an_operation_is_kept_where_its_header_says() {
     assert!(answer.status().is_success(), "{answer:?}");
 
     let kept = held(topic).await.unwrap();
-    assert_eq!(kept.heights, BTreeMap::from([(tool_relay::log(&first), 0)]));
+    assert_eq!(
+        kept.heights,
+        BTreeMap::from([(tool_relay::author_log_of(&first), 0)])
+    );
 }
 
 #[tokio::test]
@@ -349,7 +358,7 @@ async fn a_log_is_kept_without_gaps_or_forks() {
     };
     let refusal = |refusal| RefusedLog {
         topic,
-        log: tool_relay::log(&log[0]),
+        log: tool_relay::author_log_of(&log[0]),
         refusal,
     };
 
@@ -365,7 +374,7 @@ async fn a_log_is_kept_without_gaps_or_forks() {
     // What is held already is left as it is.
     assert!(store(log[..3].to_vec()).await.is_empty());
     assert_eq!(
-        held(topic).await.unwrap().heights[&tool_relay::log(&log[0])],
+        held(topic).await.unwrap().heights[&tool_relay::author_log_of(&log[0])],
         2
     );
 
@@ -386,7 +395,7 @@ async fn a_log_is_kept_without_gaps_or_forks() {
         [refusal(Refusal::NotLinked { seq: 3 })]
     );
     assert_eq!(
-        held(topic).await.unwrap().heights[&tool_relay::log(&log[0])],
+        held(topic).await.unwrap().heights[&tool_relay::author_log_of(&log[0])],
         2
     );
 }
@@ -398,7 +407,7 @@ async fn a_device_stores_operations_only_through_the_function() {
     let first = log_of(&SigningKey::generate(), topic, 1).remove(0);
     let row = json!({
         "topic": topic.to_hex(),
-        "log": tool_relay::log(&first).to_string(),
+        "log": tool_relay::author_log_of(&first).to_string(),
         "seq": 0,
         "hash": first.hash.to_hex(),
         "backlink": null,
@@ -423,7 +432,7 @@ async fn a_device_stores_operations_only_through_the_function() {
 async fn a_push_longer_than_one_request_is_kept_whole() {
     let topic = Topic::random();
     let log = log_of(&SigningKey::generate(), topic, 2500);
-    let author_log = tool_relay::log(&log[0]);
+    let author_log = tool_relay::author_log_of(&log[0]);
     let refused = supabase()
         .store(&network(), BTreeMap::from([(topic, log)]))
         .await
@@ -462,7 +471,10 @@ async fn open_list(
     let rules = tool.rules_hash();
     let blobs = Blobs::open(&dir.join("blobs")).await.unwrap();
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
-    blobs.keep_running(tool.network_id(), bundle).await.unwrap();
+    blobs
+        .keep_running_bundle(tool.network_id(), bundle)
+        .await
+        .unwrap();
     let node = ToolNode::open(ToolNodeConfig {
         tool,
         credentials: credentials.clone(),
@@ -490,7 +502,7 @@ async fn devices_never_online_together_catch_up_through_supabase() {
     let martas = Credentials::generate();
 
     let (marta, _) = open_list(martas_dir.path(), &martas, &martas).await;
-    let items = marta.topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
     let picture = unique_bytes(300_000);
     let picture_hash = marta
         .store_blob(picture.clone(), "image/png", None)
@@ -510,7 +522,7 @@ async fn devices_never_online_together_catch_up_through_supabase() {
         joan.versions().can_write().unwrap().then_some(())
     })
     .await;
-    let joans_items = joan.topic("items", "").await.unwrap();
+    let joans_items = joan.subscribe_to_public_topic("items", "").await.unwrap();
     let texts = until("Marta's items arrive", async || {
         let texts: Vec<String> = ops_in(&joan, joans_items.id())
             .into_iter()
