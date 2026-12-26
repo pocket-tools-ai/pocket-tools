@@ -2,7 +2,7 @@ mod fixtures;
 
 use std::sync::Arc;
 
-use fixtures::{shuffled, whole_logs};
+use fixtures::{author, op_hash, shuffled, whole_logs};
 use serde_json::json;
 use tool::{
     Author, BundleHash, GenesisNonce, Op, OpHash, RulesHash, Tool, TopicId, WrittenOp,
@@ -15,14 +15,6 @@ use tool_store::{
 
 const AUTHOR: &str = "the author";
 const ANNA: &str = "anna";
-
-fn author(name: &str) -> Author {
-    Author::fictional(name)
-}
-
-fn op_hash(name: &str) -> OpHash {
-    OpHash::of(name.as_bytes())
-}
 
 fn op_hashes(names: &[&str]) -> Vec<OpHash> {
     let mut hashes: Vec<OpHash> = names.iter().map(|name| op_hash(name)).collect();

@@ -105,7 +105,7 @@ pub struct Script {
 impl Script {
     pub(crate) fn compile(source: String, function: &str) -> Result<Self, SandboxError> {
         let bytecode = quickjs::compile(&source)?;
-        quickjs::exports(&bytecode, function, EXPORT_CHECK_LIMITS)?;
+        quickjs::check_exports_function(&bytecode, function, EXPORT_CHECK_LIMITS)?;
         Ok(Script {
             source,
             bytecode: Arc::new(bytecode),

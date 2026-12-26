@@ -74,11 +74,10 @@ pub struct ShownDraft {
     /// Being created, and nothing made of it yet.
     pub blank: bool,
     /// Changes whenever the draft must be shown anew.
-    pub files: BundleHash,
+    pub files_hash: BundleHash,
     /// Files that both the change request and the newest version changed, not resolved yet.
     pub conflicts: Vec<String>,
-    /// The person's other tools that change with this one.
-    pub changed_tools: Vec<ChangedToolInfo>,
+    pub changed_other_tools: Vec<ChangedToolInfo>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]

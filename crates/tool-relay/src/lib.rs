@@ -168,7 +168,7 @@ pub enum RelayBlob {
     Encoded(Bytes),
 }
 
-pub fn size_at_front(encoded: &[u8]) -> Option<u64> {
+pub fn blob_size_from_encoding(encoded: &[u8]) -> Option<u64> {
     encoded
         .first_chunk::<8>()
         .map(|size| u64::from_le_bytes(*size))

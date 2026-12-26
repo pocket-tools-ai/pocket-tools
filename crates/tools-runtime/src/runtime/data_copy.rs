@@ -19,7 +19,7 @@ impl ToolsRuntime {
         let read = self.with_node(tool, async |node| {
             let mut members = Vec::new();
             for topic in node.list_topics()? {
-                let Topic::Space { id, .. } = topic else {
+                let Topic::Private { id, .. } = topic else {
                     continue;
                 };
                 let in_it = node.get_open_topic(&id).and_then(|topic| topic.members());

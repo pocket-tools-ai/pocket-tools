@@ -88,7 +88,7 @@ async fn main() -> anyhow::Result<()> {
         well_known_dir: args.well_known_dir,
         limits: Limits::default(),
     };
-    let (app, viewers) = router(config).await?;
+    let (app, open_tools) = router(config).await?;
     let listener = tokio::net::TcpListener::bind(args.addr).await?;
     tracing::info!(addr = %args.addr, "tool viewer listening");
     axum::serve(
@@ -97,7 +97,7 @@ async fn main() -> anyhow::Result<()> {
     )
     .with_graceful_shutdown(shutdown_signal())
     .await?;
-    viewers.close_all().await;
+    open_tools.close_all().await;
     Ok(())
 }
 

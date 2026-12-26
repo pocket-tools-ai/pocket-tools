@@ -9,7 +9,7 @@ use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_specta::Event;
 use tool::ToolId;
 
-use crate::{commands::CommandError, tool_files_of_the_system::is_tool_file};
+use crate::{commands::CommandError, opened_tool_files::is_tool_file};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(
@@ -39,10 +39,10 @@ pub enum OpenRequest {
 pub struct OpenRequestArrived;
 
 #[derive(Default)]
-pub struct OpenRequestQueue(Mutex<QueuedOpenings>);
+pub struct OpenRequestQueue(Mutex<QueuedOpenRequests>);
 
 #[derive(Default)]
-struct QueuedOpenings {
+struct QueuedOpenRequests {
     waiting: Vec<OpenRequest>,
     links_handed_over: HashSet<String>,
 }
@@ -93,7 +93,7 @@ impl OpenRequestQueue {
         std::mem::take(&mut queue.waiting)
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, QueuedOpenings> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, QueuedOpenRequests> {
         self.0
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -131,7 +131,7 @@ pub fn start_queueing_open_requests(app: &AppHandle) {
     {
         use tauri_plugin_notification::NotificationExt;
         if let Some(launching) = app.notification().get_launching_notification_action() {
-            let tapped = Tapped {
+            let tapped = NotificationTap {
                 action_id: launching.action_id,
                 notification: TappedNotification {
                     extra: launching.notification.extra,
@@ -143,7 +143,7 @@ pub fn start_queueing_open_requests(app: &AppHandle) {
     let handle = app.clone();
     app.listen(
         "notification://action-performed",
-        move |event| match serde_json::from_str::<Tapped>(event.payload()) {
+        move |event| match serde_json::from_str::<NotificationTap>(event.payload()) {
             Ok(tapped) => notification_tapped(&handle, tapped),
             Err(error) => log::warn!("A notification's tap could not be read: {error}"),
         },
@@ -152,7 +152,7 @@ pub fn start_queueing_open_requests(app: &AppHandle) {
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Tapped {
+struct NotificationTap {
     action_id: String,
     notification: TappedNotification,
 }
@@ -163,7 +163,7 @@ struct TappedNotification {
     extra: std::collections::HashMap<String, serde_json::Value>,
 }
 
-impl Tapped {
+impl NotificationTap {
     fn tapped_notification_to_open(&self) -> Option<OpenRequest> {
         if self.action_id != "tap" {
             return None;
@@ -177,7 +177,7 @@ impl Tapped {
     }
 }
 
-fn notification_tapped(app: &AppHandle, tapped: Tapped) {
+fn notification_tapped(app: &AppHandle, tapped: NotificationTap) {
     if let Some(opened) = tapped.tapped_notification_to_open() {
         notify_ui_if_added(app, app.state::<OpenRequestQueue>().add([opened]));
     }
@@ -275,7 +275,7 @@ mod tests {
     fn a_tap_opens_the_tool_where_its_notification_says() {
         let tool_id = ToolId::from([2; 32]);
         let tap = |action: &str| {
-            serde_json::from_value::<Tapped>(serde_json::json!({
+            serde_json::from_value::<NotificationTap>(serde_json::json!({
                 "actionId": action,
                 "notification": { "id": 7, "extra": {
                     "toolId": tool_id.to_string(), "route": "/item/pa/",

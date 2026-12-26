@@ -71,7 +71,7 @@ pub fn content_type(request: &FolderRequest, found: &FolderFile) -> String {
 
 /// With a policy too: a tool can put a frame of its own on an address with no
 /// file, a page of its origin whose `fetch` it could then use.
-pub fn status(code: StatusCode) -> Response<Vec<u8>> {
+pub fn empty_response(code: StatusCode) -> Response<Vec<u8>> {
     Response::builder()
         .status(code)
         .header(header::CONTENT_SECURITY_POLICY, "default-src 'none'")
@@ -95,7 +95,7 @@ pub fn serve(
             mime: Some("text/javascript".to_string()),
         },
         (_, Some(found)) => found,
-        (_, None) => return status(StatusCode::NOT_FOUND),
+        (_, None) => return empty_response(StatusCode::NOT_FOUND),
     };
     let content_type = content_type(request, &found);
     // Only the page the frame loads: the tool may fetch its other files as

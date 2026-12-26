@@ -58,15 +58,15 @@
 		| { kind: 'pageError'; error: unknown }
 	);
 
-	function answer(message: object) {
+	function sendToTool(message: object) {
 		frame?.contentWindow?.postMessage(message, '*');
 	}
 
 	async function answerWith(id: number, work: () => Promise<unknown>) {
 		try {
-			answer({ kind: 'result', id, value: await work() });
+			sendToTool({ kind: 'result', id, value: await work() });
 		} catch (error) {
-			answer({ kind: 'result', id, error: messageOf(error) });
+			sendToTool({ kind: 'result', id, error: messageOf(error) });
 		}
 	}
 
@@ -101,7 +101,7 @@
 
 	$effect(() => {
 		window.addEventListener('message', onMessage);
-		const stopEvents = api.onEvent(answer);
+		const stopEvents = api.onEvent(sendToTool);
 		return () => {
 			window.removeEventListener('message', onMessage);
 			stopEvents();

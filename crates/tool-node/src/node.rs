@@ -122,7 +122,7 @@ impl ToolNode {
         // Shared with p2panda so the relay sync can read its logs.
         let pool = open_pool(&dir.join(NETWORK_DATABASE)).await?;
         let p2panda = spawn_p2panda(store.tool(), &credentials, &pool, iroh_relay.as_ref()).await?;
-        let logs = SqliteStore::from_pool(pool.clone());
+        let signed_logs = SqliteStore::from_pool(pool.clone());
         let me = author(&credentials.verifying_key());
 
         let blob_relay = relays.as_ref().map(|relays| relays.blobs.clone());
@@ -134,7 +134,7 @@ impl ToolNode {
         let topics = Arc::new(ToolTopics {
             open_topics: OpenTopics::default(),
             p2panda: p2panda.clone(),
-            logs: logs.clone(),
+            signed_logs: signed_logs.clone(),
             store: store.clone(),
             blobs: blobs.blobs_of_every_tool().clone(),
             me,
@@ -149,7 +149,7 @@ impl ToolNode {
             NodeRelay::start(
                 relays.operations,
                 store.tool().id(),
-                &logs,
+                &signed_logs,
                 synced,
                 store.events(),
                 node_events.subscribe(),
@@ -303,7 +303,7 @@ impl ToolNode {
                     log,
                 })));
             }
-            if let Topic::Space { .. } = topic {
+            if let Topic::Private { .. } = topic {
                 events.push(NodeEvent::MembersChanged(id));
             }
         }

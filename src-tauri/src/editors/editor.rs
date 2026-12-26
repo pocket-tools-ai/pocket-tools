@@ -41,14 +41,14 @@ impl EditTarget {
 }
 
 /// With the files the backend was made for.
-type Rendered = Option<(BundleHash, SimulatedBackend)>;
+type RenderBackend = Option<(BundleHash, SimulatedBackend)>;
 
 struct RunningAttempt {
     attempt: tokio::sync::Mutex<Attempt>,
     dropped: CancellationToken,
     /// Outlasts what the attempt calls the draft.
     renamed: Mutex<Option<String>>,
-    rendered: tokio::sync::Mutex<Rendered>,
+    render_backend: tokio::sync::Mutex<RenderBackend>,
 }
 
 pub struct Editor {
@@ -93,14 +93,14 @@ impl Editor {
                 .collect(),
             _ => Vec::new(),
         };
-        let changed_tools: Vec<_> = draft.changed_tools().map(ChangedToolInfo::of).collect();
+        let changed_other_tools: Vec<_> = draft.changed_tools().map(ChangedToolInfo::of).collect();
         ShownDraft {
             name: draft.name(),
             changed: draft.is_changed(),
             blank: draft.is_blank(),
-            files: draft.files().hash(),
+            files_hash: draft.files().hash(),
             conflicts,
-            changed_tools,
+            changed_other_tools,
         }
     }
 
@@ -185,7 +185,7 @@ impl Editor {
             attempt: tokio::sync::Mutex::new(attempt),
             dropped: CancellationToken::new(),
             renamed: Mutex::default(),
-            rendered: tokio::sync::Mutex::default(),
+            render_backend: tokio::sync::Mutex::default(),
         };
         *locked(&self.running_attempt) = Some(Arc::new(running_attempt));
         Ok(AttemptStart {
@@ -265,29 +265,29 @@ impl Editor {
 
     /// The coding model sees what is rendered, so it has only what the tool's scenarios write,
     /// never the person's data.
-    async fn rendered<'a>(
+    async fn render_backend<'a>(
         &self,
         running_attempt: &'a RunningAttempt,
-    ) -> Result<tokio::sync::MutexGuard<'a, Rendered>, EditorsError> {
+    ) -> Result<tokio::sync::MutexGuard<'a, RenderBackend>, EditorsError> {
         let next = {
             let attempt = running_attempt.attempt.lock().await;
             attempt.next_version(None)?
         };
         let hash = next.hash();
-        let mut rendered = running_attempt.rendered.lock().await;
-        if rendered.as_ref().map(|(made_for, _)| *made_for) != Some(hash) {
+        let mut render_backend = running_attempt.render_backend.lock().await;
+        if render_backend.as_ref().map(|(made_for, _)| *made_for) != Some(hash) {
             let tool = compiled(next).await?;
             let backend =
                 run_blocking(move || Ok(SimulatedBackend::with_scenario_data(tool))).await??;
-            *rendered = Some((hash, backend));
+            *render_backend = Some((hash, backend));
         }
-        Ok(rendered)
+        Ok(render_backend)
     }
 
     pub async fn answer_render(&self, call: ApiCall) -> Result<AnswerWithEvents, EditorsError> {
         let running_attempt = self.running_attempt()?;
-        let mut rendered = self.rendered(&running_attempt).await?;
-        let (_, backend) = rendered.as_mut().expect("it was just made");
+        let mut render_backend = self.render_backend(&running_attempt).await?;
+        let (_, backend) = render_backend.as_mut().expect("it was just made");
         Ok(backend.answer(call)?)
     }
 
@@ -339,7 +339,7 @@ impl Editor {
             return Err(not_of_ones_own_tool());
         };
         let draft = self.changed_draft_to_hand_in(tools).await?;
-        let files = draft.files_on(&*tools.compiled_tool(self.tool_id()).await?);
+        let files = draft.merge_onto_current_version(&*tools.compiled_tool(self.tool_id()).await?);
         tools.publish_new_version(self.tool_id(), files).await?;
         Ok(())
     }
@@ -349,7 +349,7 @@ impl Editor {
             return Err(not_of_someone_elses_tool());
         };
         let draft = self.changed_draft_to_hand_in(tools).await?;
-        let files = draft.files_on(&*tools.compiled_tool(self.tool_id()).await?);
+        let files = draft.merge_onto_current_version(&*tools.compiled_tool(self.tool_id()).await?);
         tools.create_change_request(self.tool_id(), files).await?;
         Ok(())
     }

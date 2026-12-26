@@ -17,15 +17,14 @@ pub(crate) struct SyncingPrivateTopic {
     pub(crate) membership: Arc<Membership>,
     publishing: Mutex<()>,
     importer: StreamPublisher<Envelope>,
-    /// p2panda's own store of the logs, as signed.
-    logs: SqliteStore,
+    signed_logs: SqliteStore,
     _joining: Option<Task>,
 }
 
 impl SyncingPrivateTopic {
     pub(crate) async fn create(
         p2panda: &p2panda::Node,
-        logs: SqliteStore,
+        signed_logs: SqliteStore,
     ) -> Result<(TopicId, Self, SpaceSubscription<Envelope>), ToolNodeError> {
         let (created, operations) = p2panda
             .create_space::<Envelope>()
@@ -39,7 +38,7 @@ impl SyncingPrivateTopic {
             membership,
             publishing: Mutex::default(),
             importer,
-            logs,
+            signed_logs,
             _joining: None,
         };
         Ok((topic_id, syncing, operations))
@@ -49,7 +48,7 @@ impl SyncingPrivateTopic {
     pub(crate) async fn open(
         p2panda: &p2panda::Node,
         topic_id: TopicId,
-        logs: SqliteStore,
+        signed_logs: SqliteStore,
     ) -> Result<(Self, SpaceSubscription<Envelope>), ToolNodeError> {
         let (pending, operations) = p2panda
             .space_from::<Envelope>(*topic_id.as_bytes(), StreamFrom::Frontier, None)
@@ -71,7 +70,7 @@ impl SyncingPrivateTopic {
             membership,
             publishing: Mutex::default(),
             importer,
-            logs,
+            signed_logs,
             _joining: Some(joining),
         };
         Ok((syncing, operations))
@@ -94,7 +93,7 @@ impl SyncingPrivateTopic {
         // A space says only the hash of what it published, so the header is read
         // back.
         let operation: Option<Operation> = self
-            .logs
+            .signed_logs
             .get_operation(&hash)
             .await
             .map_err(ToolNodeError::publish)?;

@@ -10,7 +10,7 @@ use crate::{
     error::Error,
     refusal::Refusal,
     revenuecat::RevenueCat,
-    signin::{Sessions, SignIn},
+    signin::{Sessions, SignInConfig},
 };
 
 const BALANCE_CACHE_DURATION: Duration = Duration::from_secs(60);
@@ -21,7 +21,7 @@ const FIRST_CHARGE_RETRY_DELAY: Duration = Duration::from_millis(250);
 
 #[derive(Clone)]
 pub struct PaymentConfig {
-    pub signin: SignIn,
+    pub signin: SignInConfig,
     pub revenuecat: RevenueCat,
 }
 
@@ -59,7 +59,7 @@ pub(crate) enum Charged {
 }
 
 pub(crate) struct Payer {
-    plans: Arc<AccountCredits>,
+    account_credits: Arc<AccountCredits>,
     account: String,
     reserved: u64,
 }
@@ -72,13 +72,13 @@ impl Payer {
     // Used up only once nothing at all is left: what other calls under way reserved is the
     // most they may cost, not what they took.
     pub async fn charge(&self, credits: u64) -> Charged {
-        self.plans.charge(&self.account, credits).await
+        self.account_credits.charge(&self.account, credits).await
     }
 }
 
 impl Drop for Payer {
     fn drop(&mut self) {
-        let mut reserved = lock(&self.plans.reserved);
+        let mut reserved = lock(&self.account_credits.reserved);
         if let Some(all) = reserved.get_mut(&self.account) {
             *all = all.saturating_sub(self.reserved);
             if *all == 0 {
@@ -132,7 +132,7 @@ impl AccountCredits {
             reserved.insert(account.clone(), all + reserves);
         }
         let payer = Payer {
-            plans: self.clone(),
+            account_credits: self.clone(),
             account,
             reserved: reserves,
         };

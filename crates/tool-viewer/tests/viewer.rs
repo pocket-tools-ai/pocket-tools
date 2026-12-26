@@ -76,7 +76,7 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
 
 struct Viewer {
     url: String,
-    viewers: OpenTools,
+    open_tools: OpenTools,
     _dir: tempfile::TempDir,
 }
 
@@ -84,7 +84,7 @@ async fn viewer(relay: &MemRelay, limits: Limits) -> Viewer {
     let dir = tempfile::tempdir().unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
-    let (app, viewers) = router(Config {
+    let (app, open_tools) = router(Config {
         data_dir: dir.path().to_path_buf(),
         public_url: url.clone(),
         app_site: "https://einesdebutxaca.cat".to_string(),
@@ -104,14 +104,14 @@ async fn viewer(relay: &MemRelay, limits: Limits) -> Viewer {
     });
     Viewer {
         url,
-        viewers,
+        open_tools,
         _dir: dir,
     }
 }
 
 fn limits() -> Limits {
     Limits {
-        idle: Duration::ZERO,
+        close_node_after: Duration::ZERO,
         versions_timeout: Duration::from_secs(20),
         ..Limits::default()
     }
@@ -319,8 +319,8 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     // from the web.
     drop(page);
     until("the tool closes", async || {
-        viewer.viewers.close_idle().await;
-        (viewer.viewers.open_count() == 0).then_some(())
+        viewer.open_tools.close_idle().await;
+        (viewer.open_tools.open_count() == 0).then_some(())
     })
     .await;
     assert_eq!(get(&format!("{folder}index.html")).await.status(), 404);
@@ -352,7 +352,7 @@ async fn a_bundle_its_author_never_published_is_not_shown() {
         failed["reason"].as_str().unwrap().contains("not published"),
         "{failed}"
     );
-    assert_eq!(viewer.viewers.open_count(), 0);
+    assert_eq!(viewer.open_tools.open_count(), 0);
     let networks = viewer._dir.path().join("networks");
     assert_eq!(std::fs::read_dir(networks).unwrap().count(), 0);
 
@@ -367,23 +367,23 @@ async fn what_nobody_looked_at_for_long_is_let_go() {
     let relay = MemRelay::default();
     let marta = marta_shares(&relay, true).await;
     let limits = Limits {
-        retention: Duration::ZERO,
+        delete_data_after: Duration::ZERO,
         ..limits()
     };
     let viewer = viewer(&relay, limits).await;
     let (page, ready) = Page::open(&viewer, marta.bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
 
-    viewer.viewers.delete_tools_not_viewed_lately().await;
-    assert_eq!(viewer.viewers.open_count(), 1);
+    viewer.open_tools.delete_tools_not_viewed_lately().await;
+    assert_eq!(viewer.open_tools.open_count(), 1);
 
     drop(page);
     until("the tool closes", async || {
-        viewer.viewers.close_idle().await;
-        (viewer.viewers.open_count() == 0).then_some(())
+        viewer.open_tools.close_idle().await;
+        (viewer.open_tools.open_count() == 0).then_some(())
     })
     .await;
-    viewer.viewers.delete_tools_not_viewed_lately().await;
+    viewer.open_tools.delete_tools_not_viewed_lately().await;
     let networks = viewer._dir.path().join("networks");
     assert_eq!(std::fs::read_dir(networks).unwrap().count(), 0);
 

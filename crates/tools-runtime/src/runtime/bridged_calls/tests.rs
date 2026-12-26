@@ -77,7 +77,7 @@ impl Marta {
     }
 
     /// The permissions she was given since the last time this was looked at.
-    fn permissions_of_calls(&self) -> Vec<BridgedCallPermissions> {
+    fn take_permissions_asked(&self) -> Vec<BridgedCallPermissions> {
         let asked = std::mem::take(&mut *self.asked.lock().unwrap());
         let permissions_of_calls = asked.into_iter().map(|needed| match needed {
             DecisionNeeded::Permissions { permissions, .. } => permissions,
@@ -239,7 +239,7 @@ async fn a_tool_reads_from_the_ones_the_person_grants() {
     let both = Ok(json!([from_compra, from_viatge]));
     assert_eq!(page.call_all_named("items", &json!({})).await, both);
 
-    let [permissions] = &marta.permissions_of_calls()[..] else {
+    let [permissions] = &marta.take_permissions_asked()[..] else {
         panic!("she is asked once");
     };
     assert_eq!(permissions.caller_name, "Resum");
@@ -250,7 +250,7 @@ async fn a_tool_reads_from_the_ones_the_person_grants() {
             .all(|target| target.permission.is_none())
     );
     assert_eq!(page.call_all_named("items", &json!({})).await, both);
-    assert_eq!(marta.permissions_of_calls(), []);
+    assert_eq!(marta.take_permissions_asked(), []);
     assert_eq!(
         device
             .tools
@@ -278,7 +278,7 @@ async fn of_several_granted_the_preferred_answers_when_only_one_should() {
     let from_viatge = Ok(json!({ "items": ["mapa"] }));
     assert_eq!(page.call_one_named("items", &json!({})).await, from_viatge);
     assert_eq!(page.call_one_named("items", &json!({})).await, from_viatge);
-    assert_eq!(marta.permissions_of_calls().len(), 2);
+    assert_eq!(marta.take_permissions_asked().len(), 2);
     let all = page.call_all_named("items", &json!({})).await.unwrap();
     assert_eq!(all.as_array().unwrap().len(), 2);
 
@@ -337,11 +337,11 @@ async fn she_is_asked_again_for_a_new_tool_and_when_none_granted_is_left() {
     page.call_all_named("items", &json!({})).await.unwrap();
 
     let viatge = list_with(&device, "Viatge", "mapa").await;
-    marta.permissions_of_calls();
+    marta.take_permissions_asked();
     marta.will_say(Says::Only(vec![compra]));
     let answers = page.call_all_named("items", &json!({})).await.unwrap();
     assert_eq!(answers.as_array().unwrap().len(), 1);
-    let permissions: Vec<_> = marta.permissions_of_calls()[0]
+    let permissions: Vec<_> = marta.take_permissions_asked()[0]
         .targets
         .iter()
         .map(|target| (target.tool_id, target.permission))
@@ -355,7 +355,7 @@ async fn she_is_asked_again_for_a_new_tool_and_when_none_granted_is_left() {
         page.call_all_named("items", &json!({})).await,
         Ok(json!([]))
     );
-    let permissions_of_calls = marta.permissions_of_calls();
+    let permissions_of_calls = marta.take_permissions_asked();
     let denied = Some(Permission::Denied);
     assert_eq!(permissions_of_calls[0].targets[0].permission, denied);
     assert_eq!(
@@ -424,7 +424,7 @@ async fn a_tool_that_answers_calls_others_and_waits_for_the_person() {
     let counted = json!({ "count": 1 });
     assert_eq!(answer, Ok(counted));
     let callers: Vec<_> = marta
-        .permissions_of_calls()
+        .take_permissions_asked()
         .into_iter()
         .map(|permissions| permissions.caller_name)
         .collect();
@@ -577,7 +577,7 @@ async fn what_is_allowed_only_this_time_is_asked_again_once_the_tool_is_opened_a
 
     assert_eq!(page.call_all_named("items", &json!({})).await, from_compra);
     assert_eq!(page.call_all_named("items", &json!({})).await, from_compra);
-    assert_eq!(marta.permissions_of_calls().len(), 1);
+    assert_eq!(marta.take_permissions_asked().len(), 1);
     let kept = device
         .tools
         .bridged_call_permissions(summary)
@@ -595,6 +595,6 @@ async fn what_is_allowed_only_this_time_is_asked_again_once_the_tool_is_opened_a
         reopened.call_all_named("items", &json!({})).await,
         from_compra
     );
-    assert_eq!(marta.permissions_of_calls().len(), 1);
+    assert_eq!(marta.take_permissions_asked().len(), 1);
     device.close().await;
 }

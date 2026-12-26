@@ -1,9 +1,9 @@
-import type { ToolApiForTests } from '../../ui/src/lib/e2e.ts';
+import type { AppForTests } from '../../ui/src/lib/e2e.ts';
 import type { App } from './app.ts';
 
 export const simulateVoice = (
 	app: App,
-	voice: Parameters<ToolApiForTests['simulateVoice']>[0],
+	voice: Parameters<AppForTests['simulateVoice']>[0],
 ) =>
 	app.browser.execute(voice => window.appForTests.simulateVoice(voice), voice);
 

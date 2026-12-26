@@ -17,7 +17,7 @@ use tokio::sync::mpsc;
 use crate::{
     AppState,
     credits::Payer,
-    models::{CODING, CodingUsage, ESTIMATED_BYTES_PER_TOKEN},
+    models::{CODING_MODEL, CodingUsage, ESTIMATED_BYTES_PER_TOKEN},
     refusal::Refusal,
     session,
 };
@@ -112,7 +112,7 @@ enum Cost {
 async fn charge(payer: Option<Payer>, cost: Cost) {
     let Some(payer) = payer else { return };
     let credits = match cost {
-        Cost::Used(usage) => CODING.credits_for(&usage),
+        Cost::Used(usage) => CODING_MODEL.credits_for(&usage),
         Cost::WholeReservation => payer.reserved(),
     };
     payer.charge(credits).await;
@@ -147,7 +147,7 @@ pub(crate) async fn messages(
     if let Some(tools) = tools {
         call.insert("tools".to_string(), tools);
     }
-    call.insert("model".to_string(), CODING.name.into());
+    call.insert("model".to_string(), CODING_MODEL.name.into());
     call.insert("stream".to_string(), true.into());
     // A thinking block whose conversation the phone has since shortened is dropped,
     // instead of the whole call being refused.
@@ -172,7 +172,7 @@ pub(crate) async fn messages(
         ..provider_reads
     };
     let reserving = |unreserved: u64| {
-        let max_tokens = asked_tokens.min(CODING.max_output_tokens_for(unreserved, &reading));
+        let max_tokens = asked_tokens.min(CODING_MODEL.max_output_tokens_for(unreserved, &reading));
         if max_tokens < MIN_TOKENS {
             return Err(Refusal::TooFewCredits);
         }
@@ -180,7 +180,7 @@ pub(crate) async fn messages(
             output_tokens: max_tokens,
             ..reading
         };
-        Ok((CODING.credits_for(&at_most), max_tokens))
+        Ok((CODING_MODEL.credits_for(&at_most), max_tokens))
     };
     let (payer, max_tokens) = match state
         .authorize_call_and_reserve_credits(session(&headers), reserving)

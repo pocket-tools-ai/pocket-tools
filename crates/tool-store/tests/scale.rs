@@ -5,7 +5,7 @@ mod fixtures;
 
 use std::time::{Duration, Instant};
 
-use fixtures::{author, list_tool, log_id, op_hash, published, released};
+use fixtures::{author, list_tool, log_id, op_hash, published, with_first_version_published};
 use serde_json::json;
 use tool::TopicId;
 use tool_store::{Database, ReceivedOp, ToolStore};
@@ -46,8 +46,9 @@ fn report(what: &str, took: Duration) {
 #[test]
 #[ignore = "a measurement, not a check"]
 fn how_long_a_growing_topic_takes() {
-    let store =
-        released(ToolStore::new(list_tool(""), Database::open_in_memory().unwrap()).unwrap());
+    let store = with_first_version_published(
+        ToolStore::new(list_tool(""), Database::open_in_memory().unwrap()).unwrap(),
+    );
     let topic = items(&store);
 
     let checkpoints = [1, 1000, TOPIC_SIZE];
@@ -117,8 +118,9 @@ fn how_long_a_growing_topic_takes() {
 #[test]
 #[ignore = "a measurement, not a check"]
 fn how_long_held_operations_take() {
-    let store =
-        released(ToolStore::new(list_tool(""), Database::open_in_memory().unwrap()).unwrap());
+    let store = with_first_version_published(
+        ToolStore::new(list_tool(""), Database::open_in_memory().unwrap()).unwrap(),
+    );
     let topic = items(&store);
     let nth = |seq: u64| published("marta", seq, "add-item", json!({ "text": "pa" }));
 
@@ -143,8 +145,9 @@ fn how_long_held_operations_take() {
 #[test]
 #[ignore = "a measurement, not a check"]
 fn how_long_many_waiting_for_one_take() {
-    let store =
-        released(ToolStore::new(list_tool(""), Database::open_in_memory().unwrap()).unwrap());
+    let store = with_first_version_published(
+        ToolStore::new(list_tool(""), Database::open_in_memory().unwrap()).unwrap(),
+    );
     let topic = items(&store);
     let waiter = |nth: u64| {
         published(
@@ -179,7 +182,7 @@ fn how_long_many_waiting_for_one_take() {
 fn how_long_a_topic_on_a_file_takes() {
     let dir = tempfile::tempdir().unwrap();
     let database = Database::open(&dir.path().join("tool.db")).unwrap();
-    let store = released(ToolStore::new(list_tool(""), database).unwrap());
+    let store = with_first_version_published(ToolStore::new(list_tool(""), database).unwrap());
     let topic = items(&store);
 
     let mut received = 0;

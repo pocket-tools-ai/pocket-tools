@@ -69,7 +69,7 @@ pub fn publish_version_ops(
     ]
 }
 
-pub fn released(store: ToolStore) -> ToolStore {
+pub fn with_first_version_published(store: ToolStore) -> ToolStore {
     let tool = store.tool();
     for op in publish_version_ops(0, tool.genesis().author, first_version(tool)) {
         store.receive_version(&op).unwrap();

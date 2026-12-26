@@ -193,7 +193,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     }
 
     until("Marta's new version reaches Joan", async || {
-        let node = joan.tools.node(joans).await.unwrap();
+        let node = joan.tools.node_of_open_tool(joans).await.unwrap();
         (node.versions().list_versions().unwrap().len() == 2).then_some(())
     })
     .await;
@@ -269,7 +269,7 @@ async fn only_the_author_publishes_versions() {
 
 async fn until_refused(device: &Device, tool_id: ToolId, count: usize) {
     until("the version is refused", async || {
-        let node = device.tools.node(tool_id).await.unwrap();
+        let node = device.tools.node_of_open_tool(tool_id).await.unwrap();
         let arrived = node.versions().list_versions().unwrap().len() == count;
         let running = record(device, tool_id).bundle_hash;
         let refused = matches!(

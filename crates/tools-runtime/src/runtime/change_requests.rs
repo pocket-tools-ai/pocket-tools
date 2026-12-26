@@ -125,7 +125,7 @@ impl ToolsRuntime {
             })
             .await?;
         let bundle_hash = accepted.bundle().hash();
-        self.run_version(accepted).await?;
+        self.set_installed_version(accepted).await?;
         Ok(bundle_hash)
     }
 

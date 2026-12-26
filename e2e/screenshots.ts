@@ -131,9 +131,8 @@ const untilAnswers = (app: App, count: number) =>
 	app.browser.waitUntil(() =>
 		app.browser.execute(
 			count =>
-				document.querySelectorAll(
-					'[data-testid="editor-agent-line"]:not(.awaiting)',
-				).length >= count,
+				document.querySelectorAll('[data-testid="editor-agent-line"]').length >=
+				count,
 			count,
 		),
 	);

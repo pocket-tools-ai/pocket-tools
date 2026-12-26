@@ -1,10 +1,10 @@
 //! What a shared tool's link opens without the app: the tool itself, live and
 //! read-only, run by a node as in the app.
 
+mod open_tools;
 mod page;
 mod read_only;
 mod socket;
-mod viewers;
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
@@ -27,7 +27,7 @@ pub use read_only::{NEEDS_THE_APP, ReadOnlyAnswer, decide_for_viewer};
 fn bundle_in(named: &str) -> Option<tool::BundleHash> {
     tool::BundleHash::from_link_name(named)
 }
-pub use viewers::{OpenTools, ViewError, credentials_in};
+pub use open_tools::{OpenTools, ViewError, credentials_in};
 
 pub struct Config {
     /// Can be deleted at any time: all of it is fetched again.
@@ -44,21 +44,21 @@ pub struct Config {
 #[derive(Clone, Debug)]
 pub struct Limits {
     /// How long a tool's node runs once nobody looks at it.
-    pub idle: Duration,
+    pub close_node_after: Duration,
     /// How long a tool's operations stay once nobody looks at it.
-    pub retention: Duration,
+    pub delete_data_after: Duration,
     pub versions_timeout: Duration,
-    pub open_tools: usize,
+    pub max_open_tools: usize,
     pub topics_per_page: usize,
 }
 
 impl Default for Limits {
     fn default() -> Self {
         Limits {
-            idle: Duration::from_secs(10 * 60),
-            retention: Duration::from_secs(7 * 24 * 60 * 60),
+            close_node_after: Duration::from_secs(10 * 60),
+            delete_data_after: Duration::from_secs(7 * 24 * 60 * 60),
             versions_timeout: Duration::from_secs(30),
-            open_tools: 64,
+            max_open_tools: 64,
             topics_per_page: 64,
         }
     }
@@ -66,16 +66,16 @@ impl Default for Limits {
 
 #[derive(Clone)]
 struct AppState {
-    viewers: OpenTools,
+    open_tools: OpenTools,
     config: Arc<Config>,
 }
 
 pub async fn router(config: Config) -> anyhow::Result<(Router, OpenTools)> {
     let config = Arc::new(config);
-    let viewers = OpenTools::open(&config).await?;
-    viewers.start_closing_unused_tools();
+    let open_tools = OpenTools::open(&config).await?;
+    open_tools.start_closing_unused_tools();
     let state = AppState {
-        viewers: viewers.clone(),
+        open_tools: open_tools.clone(),
         config,
     };
     // Each socket may open a tool's node, the costly part.
@@ -95,7 +95,7 @@ pub async fn router(config: Config) -> anyhow::Result<(Router, OpenTools)> {
         .layer(CatchPanicLayer::new())
         .layer(TraceLayer::new_for_http())
         .with_state(state);
-    Ok((router, viewers))
+    Ok((router, open_tools))
 }
 
 fn sockets_limited()
@@ -151,7 +151,7 @@ async fn tool_file(
     let Some(request) = tool_frame::FolderRequest::parse(&path) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let found = state.viewers.find(tool_id, &request).await;
+    let found = state.open_tools.read_folder_file(tool_id, &request).await;
     let folder_url = format!("{}/__tool/{tool_id}/", state.config.public_url);
     tool_frame::serve(&folder_url, "", &request, found)
         .map(axum::body::Body::from)

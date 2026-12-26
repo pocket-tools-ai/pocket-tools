@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 
-use agent_gateway::{Config, PaymentConfig, RevenueCat, SignIn, SignInProvider, router};
+use agent_gateway::{Config, PaymentConfig, RevenueCat, SignInConfig, SignInProvider, router};
 use anyhow::bail;
 use clap::Parser;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
@@ -89,7 +89,7 @@ fn payment_config(args: &Args) -> anyhow::Result<Option<PaymentConfig>> {
     if secret.len() < 32 {
         bail!("SESSION_SECRET is what sessions are signed with: at least 32 characters");
     }
-    let mut signin = SignIn::new(secret.clone());
+    let mut signin = SignInConfig::new(secret.clone());
     if let Some(phones) = args.google_client_id.clone() {
         let computers = args.google_desktop_client_id.clone();
         let client_ids = [Some(phones), computers].into_iter().flatten().collect();
@@ -102,9 +102,9 @@ fn payment_config(args: &Args) -> anyhow::Result<Option<PaymentConfig>> {
         bail!("nobody could sign in: set GOOGLE_CLIENT_ID or APPLE_BUNDLE_ID");
     }
     let mut revenuecat = RevenueCat::new(key.clone(), project.clone());
-    revenuecat.apple_key = args.revenuecat_apple_key.clone();
-    revenuecat.google_key = args.revenuecat_google_key.clone();
-    if revenuecat.apple_key.is_none() && revenuecat.google_key.is_none() {
+    revenuecat.app_store_public_key = args.revenuecat_apple_key.clone();
+    revenuecat.play_store_public_key = args.revenuecat_google_key.clone();
+    if revenuecat.app_store_public_key.is_none() && revenuecat.play_store_public_key.is_none() {
         bail!(
             "no store's purchases could be passed on: set REVENUECAT_GOOGLE_KEY or REVENUECAT_APPLE_KEY"
         );

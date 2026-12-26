@@ -142,8 +142,8 @@ impl ToolsRuntime {
             }
             NewestVersionCheck::UpToDate | NewestVersionCheck::BundleNotArrivedYet => return Ok(()),
         };
-        self.run_version(newer.clone()).await?;
-        if self.node(tool_id).await.is_ok() {
+        self.set_installed_version(newer.clone()).await?;
+        if self.node_of_open_tool(tool_id).await.is_ok() {
             self.open_node_for(&newer, Holder::Person).await?;
         }
         Ok(())
@@ -248,7 +248,10 @@ impl ToolsRuntime {
     }
 
     /// Only of a tool the person has open.
-    pub async fn node(&self, tool_id: ToolId) -> Result<Arc<ToolNode>, ToolsRuntimeError> {
+    pub async fn node_of_open_tool(
+        &self,
+        tool_id: ToolId,
+    ) -> Result<Arc<ToolNode>, ToolsRuntimeError> {
         let slot = self.networks.slot(tool_id);
         let it = slot.lock().await;
         let node = it.open.as_ref().filter(|_| it.is_open_by_person);
@@ -445,10 +448,10 @@ mod tests {
             .await
             .unwrap();
         assert!(on_the_open_node);
-        assert!(device.tools.node(compra).await.is_ok());
+        assert!(device.tools.node_of_open_tool(compra).await.is_ok());
 
         device.tools.close(compra).await;
-        assert!(device.tools.node(compra).await.is_err());
+        assert!(device.tools.node_of_open_tool(compra).await.is_err());
         let versions = device
             .tools
             .with_node(tool, async |node| {
@@ -457,7 +460,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(versions, 1);
-        assert!(device.tools.node(compra).await.is_err());
+        assert!(device.tools.node_of_open_tool(compra).await.is_err());
         device.tools.close(mercat).await;
         device.close().await;
     }

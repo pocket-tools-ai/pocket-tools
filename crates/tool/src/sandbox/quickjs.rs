@@ -132,7 +132,7 @@ enum RanOutOf {
 
 fn in_fresh_runtime<T>(
     limits: Limits,
-    stopped: &LookupErrorSlot,
+    failed_lookup: &LookupErrorSlot,
     body: impl for<'js> FnOnce(&Ctx<'js>) -> rquickjs::Result<T>,
 ) -> Result<T, SandboxError> {
     let runtime = budgeted_runtime(limits.memory_bytes)?;
@@ -142,11 +142,11 @@ fn in_fresh_runtime<T>(
     let ran_out_of = Rc::new(Cell::new(None));
     runtime.set_interrupt_handler(Some(Box::new({
         let ran_out_of = ran_out_of.clone();
-        let stopped = stopped.clone();
+        let failed_lookup = failed_lookup.clone();
         let mut steps_left = limits.steps;
         move || {
             // So that a rule that catches a failed lookup is stopped too.
-            if stopped.borrow().is_some() {
+            if failed_lookup.borrow().is_some() {
                 return true;
             }
             if steps_left == 0 {
@@ -191,14 +191,14 @@ pub(super) fn call(
     // SAFETY: rquickjs only accepts host functions that could outlive this
     // call, but the runtime that owns them is dropped before it returns.
     let context: &'static dyn OperationLookup = unsafe { std::mem::transmute(context) };
-    let stopped = LookupErrorSlot::default();
-    let returned = in_fresh_runtime(limits, &stopped, |ctx| {
+    let failed_lookup = LookupErrorSlot::default();
+    let returned = in_fresh_runtime(limits, &failed_lookup, |ctx| {
         run(ctx, bytecode, function, args, |ctx| {
-            ctx_object(ctx, ctx_values, context, &stopped)
+            ctx_object(ctx, ctx_values, context, &failed_lookup)
         })
     });
     // Whatever the rule did after that lookup decides nothing.
-    if let Some(unanswered) = stopped.take() {
+    if let Some(unanswered) = failed_lookup.take() {
         return Err(unanswered);
     }
     Ok(returned.and_then(|returned| returned.json(function)))
@@ -255,7 +255,11 @@ fn json_of<'js>(ctx: &Ctx<'js>, value: rquickjs::Value<'js>) -> rquickjs::Result
     serde_json::from_str(&json.to_string()?).map_err(|_| Error::Unknown)
 }
 
-pub(super) fn exports(bytecode: &[u8], function: &str, limits: Limits) -> Result<(), SandboxError> {
+pub(super) fn check_exports_function(
+    bytecode: &[u8],
+    function: &str,
+    limits: Limits,
+) -> Result<(), SandboxError> {
     let exported = in_fresh_runtime(limits, &LookupErrorSlot::default(), |ctx| {
         let module = evaluate(ctx, bytecode)?;
         let exported = module.get::<_, rquickjs::Value>(function)?;
@@ -339,11 +343,11 @@ fn is_thenable(returned: &rquickjs::Value<'_>) -> rquickjs::Result<bool> {
 
 fn look_up<'js, T: Serialize>(
     ctx: &Ctx<'js>,
-    stopped: &LookupErrorSlot,
+    failed_lookup: &LookupErrorSlot,
     named: Opt<Coerced<String>>,
     lookup: impl FnOnce(&OpHash) -> Result<T, LookupError>,
 ) -> rquickjs::Result<rquickjs::Value<'js>> {
-    if stopped.borrow().is_none() {
+    if failed_lookup.borrow().is_none() {
         let named = named
             .0
             .map_or_else(|| "undefined".to_string(), |named| named.0);
@@ -353,7 +357,7 @@ fn look_up<'js, T: Serialize>(
         };
         match answer {
             Ok(answer) => return ctx.json_parse(json!(answer).to_string()),
-            Err(unanswered) => *stopped.borrow_mut() = Some(unanswered),
+            Err(unanswered) => *failed_lookup.borrow_mut() = Some(unanswered),
         }
     }
     Err(Exception::throw_internal(
@@ -366,23 +370,23 @@ fn ctx_object<'js>(
     ctx: &Ctx<'js>,
     ctx_values: &Map<String, Value>,
     host: &'static dyn OperationLookup,
-    stopped: &LookupErrorSlot,
+    failed_lookup: &LookupErrorSlot,
 ) -> rquickjs::Result<Object<'js>> {
     let values_json = Value::Object(ctx_values.clone()).to_string();
     let lookups: Object = ctx.json_parse(values_json)?.get()?;
     lookups.set(
         "get",
         Function::new(ctx.clone(), {
-            let stopped = stopped.clone();
+            let failed_lookup = failed_lookup.clone();
             move |ctx: Ctx<'js>, named: Opt<Coerced<String>>| {
-                look_up(&ctx, &stopped, named, |hash| host.get(hash))
+                look_up(&ctx, &failed_lookup, named, |hash| host.get(hash))
             }
         })?,
     )?;
     lookups.set(
         "getLog",
         Function::new(ctx.clone(), {
-            let stopped = stopped.clone();
+            let failed_lookup = failed_lookup.clone();
             move |ctx: Ctx<'js>, named: Opt<Coerced<String>>, n: Opt<rquickjs::Value<'js>>| {
                 let max_ops =
                     n.0.and_then(|n| n.as_number())
@@ -393,7 +397,7 @@ fn ctx_object<'js>(
                         &format!("getLog(hash, n) takes n, a whole number from 1 to {MAX_LOG_OPS}"),
                     ));
                 };
-                look_up(&ctx, &stopped, named, |hash| {
+                look_up(&ctx, &failed_lookup, named, |hash| {
                     host.get_log(hash, max_ops as usize)
                 })
             }

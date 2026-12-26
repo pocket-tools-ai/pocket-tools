@@ -6,7 +6,7 @@ mod fixtures;
 
 use std::sync::Arc;
 
-use fixtures::{author, op_hash, released, the_tools_author, whole_logs};
+use fixtures::{author, op_hash, the_tools_author, whole_logs, with_first_version_published};
 use serde_json::{Value, json};
 use tool::{GenesisNonce, InMemoryTopic, Op, OpHash, Tool, WrittenOp, testing::TestTool};
 use tool_store::{Database, ReceivedOp, ToolStore};
@@ -124,8 +124,9 @@ fn accepted_by_a_device<'a>(
     written: &[Written],
     as_they_arrive: impl Iterator<Item = &'a Written>,
 ) -> Vec<bool> {
-    let store =
-        released(ToolStore::new(tool.clone(), Database::open_in_memory().unwrap()).unwrap());
+    let store = with_first_version_published(
+        ToolStore::new(tool.clone(), Database::open_in_memory().unwrap()).unwrap(),
+    );
     let topic = store
         .topics
         .subscribe_to_public_topic("items", "")

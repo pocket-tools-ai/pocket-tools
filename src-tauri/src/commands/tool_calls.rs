@@ -36,7 +36,7 @@ pub async fn open_tool(
     // Open first, so that its network does not close in between.
     tools.open(tool_id).await?;
     tools.move_to_newest_version(tool_id).await?;
-    let node = tools.node(tool_id).await?;
+    let node = tools.node_of_open_tool(tool_id).await?;
     Ok(node.tool().bundle().hash())
 }
 
@@ -78,7 +78,7 @@ pub async fn tool_call(
     let AnswerWithEvents { value, events } = match &origin {
         CallOrigin::Tool(tool_id) => {
             // Fails unless the tool is open.
-            let node = tools.node(*tool_id).await?;
+            let node = tools.node_of_open_tool(*tool_id).await?;
             let call = match call {
                 ApiCall::ToNode(call) => {
                     return Ok(ToolCallAnswer::Value(node.answer(call).await?));

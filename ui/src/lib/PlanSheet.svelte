@@ -20,20 +20,20 @@
 	}: {
 		missing: MissingAccess;
 		/** `done` if it is no longer missing. */
-		onclose(done: boolean): void;
+		onclose(granted: boolean): void;
 	} = $props();
 
 	const accountAction = new AccountAction();
 	let opened = $state(false);
-	let finished = false;
+	let grantedAtClose = false;
 
 	// Not open from the start, or it would not slide in.
 	onMount(() => {
 		opened = true;
 	});
 
-	function close(done: boolean) {
-		finished = done;
+	function close(granted: boolean) {
+		grantedAtClose = granted;
 		opened = false;
 	}
 
@@ -49,7 +49,7 @@
 	backdrop
 	closeByBackdropClick={false}
 	style="height: auto"
-	onSheetClosed={() => onclose(finished)}
+	onSheetClosed={() => onclose(grantedAtClose)}
 	data-testid="plan-sheet"
 	data-busy={accountAction.busy || undefined}
 >

@@ -10,8 +10,8 @@ pub struct NamedBlob {
 
 impl ToolStore {
     /// Also those of operations that still wait to be validated.
-    pub fn blobs_named(&self) -> Result<Vec<NamedBlob>, StoreError> {
-        let named = queries::blobs_named(&self.database.lock().connection)?;
+    pub fn list_blobs_named_by_ops(&self) -> Result<Vec<NamedBlob>, StoreError> {
+        let named = queries::list_blobs_named_by_ops(&self.database.lock().connection)?;
         Ok(named
             .into_iter()
             .map(|(topic, author, blob)| NamedBlob {

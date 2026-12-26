@@ -3,7 +3,7 @@ use tool_node::ShownBlob;
 
 use crate::{
     editors::Editors,
-    tool_folder_addresses::{Folder, FolderRequest, folder_and_path, parse, serve, status},
+    tool_folder_addresses::{Folder, FolderRequest, empty_response, folder_and_path, parse, serve},
 };
 use tools_runtime::ToolsRuntime;
 
@@ -11,7 +11,7 @@ pub async fn respond(tools: &ToolsRuntime, editors: &Editors, uri: &Uri) -> Resp
     let Some((folder, request)) =
         folder_and_path(uri).and_then(|(folder, path)| parse(folder, path))
     else {
-        return status(StatusCode::NOT_FOUND);
+        return empty_response(StatusCode::NOT_FOUND);
     };
     let found = find(tools, editors, &folder, &request).await;
     serve(&folder, &request, found)
@@ -70,7 +70,7 @@ pub async fn respond_in_app_origin(app: &tauri::AppHandle, uri: &Uri) -> Respons
     }
     // Taking over the app's scheme takes over Tauri's serving of its files.
     let Some(asset) = app.asset_resolver().get(uri_path.to_string()) else {
-        return status(StatusCode::NOT_FOUND);
+        return empty_response(StatusCode::NOT_FOUND);
     };
     let mut response = Response::builder().header(header::CONTENT_TYPE, asset.mime_type);
     if let Some(csp) = asset.csp_header {

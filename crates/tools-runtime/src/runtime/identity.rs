@@ -79,7 +79,7 @@ impl ToolsRuntime {
         })?;
         let tool = self.compiled_tool(tool_id).await?;
         self.with_node(tool, async |node| {
-            let private_topic = private_topic_of_identity(node).await?;
+            let private_topic = get_or_create_identity_topic(node).await?;
             let avatar = match avatar {
                 AvatarChange::LeftAsItWas => {
                     let saved = node.own_last_op(&private_topic.id())?;
@@ -224,13 +224,13 @@ fn topic_id_of_identity(node: &ToolNode) -> Result<Option<TopicId>, ToolNodeErro
         .list_topics()?
         .into_iter()
         .find_map(|topic| match topic {
-            Topic::Space { id, topic_type } if topic_type == IDENTITY_TOPIC_TYPE => Some(id),
+            Topic::Private { id, topic_type } if topic_type == IDENTITY_TOPIC_TYPE => Some(id),
             _ => None,
         }))
 }
 
 /// Made the first time the person says who they are.
-async fn private_topic_of_identity(node: &ToolNode) -> Result<ToolTopic, ToolNodeError> {
+async fn get_or_create_identity_topic(node: &ToolNode) -> Result<ToolTopic, ToolNodeError> {
     let private_topic = match topic_id_of_identity(node)? {
         Some(id) => node.get_open_topic(&id)?,
         None => node.create_private_topic(IDENTITY_TOPIC_TYPE).await?,

@@ -1,5 +1,5 @@
 use tool::testing::TestTool;
-use tool_fuzzer::{Findings, Kind};
+use tool_fuzzer::{FindingKind, Findings};
 
 fn list_tool() -> TestTool {
     let item = r#"{ "type": "object", "required": ["item"], "additionalProperties": false,
@@ -30,10 +30,10 @@ fn list_tool() -> TestTool {
 }
 
 fn fuzz(tool: TestTool) -> Findings {
-    tool_fuzzer::run(&tool.compile(), 1)
+    tool_fuzzer::fuzz_rules(&tool.compile(), 1)
 }
 
-fn has(list: &[tool_fuzzer::Finding], kind: Kind) -> bool {
+fn has(list: &[tool_fuzzer::Finding], kind: FindingKind) -> bool {
     list.iter()
         .any(|finding| serde_json::to_value(kind).unwrap() == finding.kind)
 }
@@ -52,14 +52,14 @@ fn accepting_a_reference_to_any_type_is_noted() {
         "check-item",
         "export function validate(op, ctx) { ctx.get(op.payload.item); return true; }",
     ));
-    assert!(has(&findings.notes, Kind::AcceptsSeveralTypes));
+    assert!(has(&findings.notes, FindingKind::AcceptsSeveralTypes));
     assert_eq!(findings.problems, Vec::new());
 }
 
 #[test]
 fn an_endless_loop_is_a_problem() {
     let findings = fuzz(list_tool().validate("items", "add-item", "export function validate(op) { if (op.payload.text.includes('a')) { while (true) {} } return true; }"));
-    assert!(has(&findings.problems, Kind::RanOutOfSteps));
+    assert!(has(&findings.problems, FindingKind::RanOutOfSteps));
 }
 
 #[test]
@@ -69,7 +69,7 @@ fn a_rule_that_needs_the_clock_never_accepts() {
         "add-item",
         "export function validate(op) { return Date.now() > 0; }",
     ));
-    assert!(has(&findings.notes, Kind::NeverAccepted));
+    assert!(has(&findings.notes, FindingKind::NeverAccepted));
 }
 
 #[test]
@@ -81,12 +81,12 @@ fn a_schema_allowing_huge_payloads_is_not_made_up_from() {
         r##"{ "type": "array", "items": { "$ref": "#" } }"##,
     ] {
         let findings = fuzz(list_tool().schema("items", "add-item", schema));
-        assert!(has(&findings.notes, Kind::NoPayloadFits), "{schema}");
+        assert!(has(&findings.notes, FindingKind::NoPayloadFits), "{schema}");
     }
 }
 
 #[test]
 fn a_schema_that_requires_itself_ends() {
     let findings = fuzz(list_tool().schema("items", "add-item", r##"{ "type": "object", "required": ["next"], "properties": { "next": { "$ref": "#" } } }"##));
-    assert!(has(&findings.notes, Kind::NoPayloadFits));
+    assert!(has(&findings.notes, FindingKind::NoPayloadFits));
 }

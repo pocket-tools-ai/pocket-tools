@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
-import type { App } from '../setup/app.ts';
+import { type App, untilRouterSettled } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
 	answerInToolWindow,
@@ -76,7 +76,7 @@ describe('who the person is, asked before anything else', () => {
 	});
 
 	step('changing only her name keeps her picture', async () => {
-		await untilNoPageIsComingIn();
+		await untilRouterSettled(marta.browser);
 		await marta.$('account-identity').$('.item-link').click();
 		await marta.untilPage('identity-page');
 		await marta.$('identity-avatar').waitForDisplayed();
@@ -89,12 +89,6 @@ describe('who the person is, asked before anything else', () => {
 		);
 		await marta.$('avatar').waitForDisplayed();
 	});
-
-	// Framework7 follows no link while a page is still coming in.
-	const untilNoPageIsComingIn = () =>
-		marta.browser
-			.$('[class*="router-transition"]')
-			.waitForExist({ reverse: true });
 
 	async function untilGreeted(expected: string) {
 		await inToolFrame(marta, async () => {
@@ -120,7 +114,7 @@ describe('who the person is, asked before anything else', () => {
 		await marta.untilPage('launcher-page');
 		await marta.$('launcher-account').click();
 		await marta.untilPage('account-page');
-		await untilNoPageIsComingIn();
+		await untilRouterSettled(marta.browser);
 		await marta.$('account-identity-permissions').$('.item-link').click();
 		await marta.untilPage('identity-permissions-page');
 		assert.match(await marta.$('identity-seen-by').getText(), /Salutació/);

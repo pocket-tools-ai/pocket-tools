@@ -737,7 +737,7 @@ test('a step of the introduction refused until someone signs in runs again once 
 		mode: 'tryingRequest',
 		changed: true,
 		blank: false,
-		files: 'hash',
+		filesHash: 'hash',
 		conflicts: ['index.html'],
 	});
 	gateway.answers = [

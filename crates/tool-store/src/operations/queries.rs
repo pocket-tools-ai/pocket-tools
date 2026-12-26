@@ -105,18 +105,18 @@ pub(crate) fn insert_received(
     Ok(true)
 }
 
-pub(crate) struct PreviousOp {
+pub(crate) struct StatusAndRules {
     pub status: Status,
     pub rules: RulesHash,
 }
 
 /// More than one where the author forked the log.
-pub(crate) fn at_place_in_log(
+pub(crate) fn ops_at_seq(
     connection: &Connection,
     topic: &TopicId,
     author: &Author,
     seq: u64,
-) -> rusqlite::Result<Vec<(OpHash, PreviousOp)>> {
+) -> rusqlite::Result<Vec<(OpHash, StatusAndRules)>> {
     let mut query = connection.prepare_cached(
         "SELECT hash, status, rules FROM operations
          WHERE topic = ?1 AND author = ?2 AND seq = ?3 ORDER BY position",
@@ -124,7 +124,7 @@ pub(crate) fn at_place_in_log(
     let rows = query.query_map(params![topic.to_string(), author.to_string(), seq], |row| {
         Ok((
             hex_column(row, 0)?,
-            PreviousOp {
+            StatusAndRules {
                 status: row.get(1)?,
                 rules: hex_column(row, 2)?,
             },
@@ -137,11 +137,11 @@ pub(crate) fn at_place_in_log(
 pub(crate) fn previous_in_log(
     connection: &Connection,
     stored: &StoredOp,
-) -> rusqlite::Result<Option<Vec<PreviousOp>>> {
+) -> rusqlite::Result<Option<Vec<StatusAndRules>>> {
     let Some(previous_seq) = stored.seq.checked_sub(1) else {
         return Ok(None);
     };
-    let previous = at_place_in_log(
+    let previous = ops_at_seq(
         connection,
         &stored.topic,
         &stored.op.written.author,
@@ -160,7 +160,7 @@ pub(crate) fn newest_in_log(
     connection: &Connection,
     topic: &TopicId,
     author: &Author,
-) -> rusqlite::Result<Option<PreviousOp>> {
+) -> rusqlite::Result<Option<StatusAndRules>> {
     Ok(connection
         .prepare_cached(
             "SELECT status, rules FROM operations WHERE topic = ?1 AND author = ?2
@@ -169,7 +169,7 @@ pub(crate) fn newest_in_log(
         .query_row(
             params![topic.to_string(), author.to_string(), Status::Valid],
             |row| {
-                Ok(PreviousOp {
+                Ok(StatusAndRules {
                     status: row.get(0)?,
                     rules: hex_column(row, 1)?,
                 })
@@ -352,7 +352,7 @@ pub(crate) fn topic_naming_blob(
         .optional()?)
 }
 
-pub(crate) fn blobs_named(
+pub(crate) fn list_blobs_named_by_ops(
     connection: &Connection,
 ) -> rusqlite::Result<Vec<(TopicId, Author, BlobHash)>> {
     let mut query = connection.prepare_cached(

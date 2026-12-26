@@ -5,8 +5,8 @@ use tool::{ToolBundle, ToolId};
 use super::{CommandError, run_and_report_changed_tools};
 
 use crate::{
-    changed::WithWhatChanged, cloning::clone_tool as clone_as, links,
-    pending_installs::PendingInstalls, tool_files_of_the_system,
+    changed::WithWhatChanged, cloning::clone_tool as clone_as, links, opened_tool_files,
+    pending_installs::PendingInstalls,
 };
 use tools_runtime::{ChangeRequestInfo, PublishedCheck, ToolInfo, ToolsRuntime};
 
@@ -119,7 +119,7 @@ pub async fn check_tool_file(
     pending: State<'_, PendingInstalls>,
     file: String,
 ) -> Result<ToolToInstallCheck, CommandError> {
-    let bundle = tool_files_of_the_system::read(&app, &file)?;
+    let bundle = opened_tool_files::read(&app, &file)?;
     check_and_wait_for_agreement(&tools, &pending, bundle, None).await
 }
 

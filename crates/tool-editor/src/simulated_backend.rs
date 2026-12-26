@@ -70,7 +70,9 @@ fn open_store_with_draft_rules(
 
 fn subscribe_again(store: &ToolStore, topic: &Topic) -> Result<Topic, StoreError> {
     match topic {
-        Topic::Space { id, topic_type } => store.topics.subscribe_to_private_topic(topic_type, *id),
+        Topic::Private { id, topic_type } => {
+            store.topics.subscribe_to_private_topic(topic_type, *id)
+        }
         Topic::Public {
             topic_type, key, ..
         } => store.topics.subscribe_to_public_topic(topic_type, key),

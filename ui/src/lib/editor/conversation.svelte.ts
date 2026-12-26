@@ -13,7 +13,7 @@ import { createChat } from '@tanstack/ai-svelte';
 
 import { type AgentRequest, type Value, commands } from '../bindings';
 import { messageOf } from '../errors';
-import { type GatewayRefusalReason, refusedOf } from '../gateway';
+import { type GatewayRefusalReason, refusalReasonOf } from '../gateway';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { mutate, queryClient } from '../queries/client';
@@ -39,7 +39,6 @@ import {
 } from './coding-agent';
 
 export type Request = 'change' | 'question';
-export type { Work };
 
 export interface ConversationLine extends Line {
 	id: string;
@@ -329,19 +328,19 @@ export class Conversation {
 		return (answer && textOf(answer)) || NOTHING_SAID;
 	}
 
-	private async run(asked: AgentRequest, typed?: string) {
+	private async run(request: AgentRequest, typed?: string) {
 		const id = `asked-${crypto.randomUUID()}`;
 		this.stopping = false;
 		this.turnsLeft = MAX_TURNS;
-		this.asking = { id, asked: asked.kind, typed };
+		this.asking = { id, asked: request.kind, typed };
 		const began = performance.now();
-		const outcome = await this.runToItsEnd(id, asked, typed).catch(
+		const outcome = await this.runToItsEnd(id, request, typed).catch(
 			(error): Outcome => ({
 				ended: this.stopping ? { stopped: true } : { failed: messageOf(error) },
 			}),
 		);
 		console.info(
-			`A ${asked.kind} took ${Math.round(performance.now() - began)} ms and ${MAX_TURNS - this.turnsLeft} turns: ${Object.keys(outcome)[0]}`,
+			`A ${request.kind} took ${Math.round(performance.now() - began)} ms and ${MAX_TURNS - this.turnsLeft} turns: ${Object.keys(outcome)[0]}`,
 		);
 		this.asking = undefined;
 		if ('answered' in outcome) {
@@ -361,15 +360,15 @@ export class Conversation {
 
 	private async runToItsEnd(
 		id: string,
-		asked: AgentRequest,
+		request: AgentRequest,
 		typed?: string,
 	): Promise<Outcome> {
 		const { editorId, chat } = this;
 		const stopped: Outcome = { ended: { stopped: true } };
-		const begun = await mutate(commands.attemptBegin(editorId, asked));
+		const begun = await mutate(commands.attemptBegin(editorId, request));
 		if (this.stopping) return stopped;
 		this.instructions = begun.instructions;
-		const opening: RequestInfo = { asked: asked.kind, typed };
+		const opening: RequestInfo = { asked: request.kind, typed };
 		let sending = chat.sendMessage({
 			id,
 			content: begun.opening,
@@ -383,7 +382,7 @@ export class Conversation {
 			if (this.stopping) return stopped;
 			const error = chat.error;
 			if (error) {
-				const refused = refusedOf(error);
+				const refused = refusalReasonOf(error);
 				return refused
 					? { refused: this.handleGatewayRefusal(refused) }
 					: { ended: { failed: failureReason(error) } };
@@ -408,14 +407,14 @@ export class Conversation {
 	}
 
 	/** The voice model is told what this resolves with, or rejects with. */
-	async ask(request: Request, asked: string, typed?: string): Promise<string> {
+	async ask(kind: Request, text: string, typed?: string): Promise<string> {
 		if (this.running)
 			throw new Error('Another request is under way: ask once it is over.');
-		return this.whileRunning(request, async () => {
+		return this.whileRunning(kind, async () => {
 			const { answered } = await this.run(
-				request === 'change'
-					? { kind: 'change', request: asked }
-					: { kind: 'question', question: asked },
+				kind === 'change'
+					? { kind: 'change', request: text }
+					: { kind: 'question', question: text },
 				typed,
 			);
 			return answered;

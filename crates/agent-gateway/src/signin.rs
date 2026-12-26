@@ -42,15 +42,15 @@ impl SignInProvider {
 }
 
 #[derive(Clone, Debug)]
-pub struct SignIn {
+pub struct SignInConfig {
     /// Another one signs everybody out.
     pub session_secret: String,
     pub providers: Vec<SignInProvider>,
 }
 
-impl SignIn {
+impl SignInConfig {
     pub fn new(session_secret: String) -> Self {
-        SignIn {
+        SignInConfig {
             session_secret,
             providers: Vec::new(),
         }
@@ -75,13 +75,13 @@ struct Signer {
 }
 
 pub(crate) struct Sessions {
-    signin: SignIn,
+    signin: SignInConfig,
     signers: Vec<Signer>,
     http: reqwest::Client,
 }
 
 impl Sessions {
-    pub fn new(signin: SignIn, http: reqwest::Client) -> Self {
+    pub fn new(signin: SignInConfig, http: reqwest::Client) -> Self {
         let signers = signin.providers.iter().map(|provider| Signer {
             provider: provider.clone(),
             published_keys: tokio::sync::Mutex::default(),
@@ -163,8 +163,12 @@ mod tests {
 
     #[test]
     fn a_session_is_believed_until_it_runs_out_and_only_under_its_secret() {
-        let sessions =
-            |secret: &str| Sessions::new(SignIn::new(secret.to_string()), reqwest::Client::new());
+        let sessions = |secret: &str| {
+            Sessions::new(
+                SignInConfig::new(secret.to_string()),
+                reqwest::Client::new(),
+            )
+        };
         let session = |sessions: &Sessions, at: SystemTime| {
             let exp = at + SESSION_DURATION;
             let claims = Claims {

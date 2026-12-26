@@ -5,6 +5,7 @@ import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
 	answerInToolWindow,
+	goBack,
 	inToolFrame,
 	leaveTool,
 	openTool,
@@ -64,7 +65,7 @@ describe('a tool that wants the microphone', () => {
 		assert.equal(await letIt.$('input').isSelected(), false);
 		await letIt.click();
 		await marta.browser.waitUntil(() => letIt.$('input').isSelected());
-		await marta.browser.$('.page-current .navbar .back').click();
+		await goBack(marta);
 		await marta.untilPage('launcher-page');
 		await openTool(marta);
 		await listen();

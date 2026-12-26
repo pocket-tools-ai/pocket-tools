@@ -37,7 +37,7 @@ pub fn check(bundle: ToolBundle, seed: u32) -> Report {
     let (problems, fuzzed) = match bundle.compile() {
         Err(tool::ToolError(problems)) => (problems, None),
         // Both, even if scenarios fail: one check tells all there is to fix.
-        Ok(tool) => (tool.check_scenarios(), Some(crate::run(&tool, seed))),
+        Ok(tool) => (tool.check_scenarios(), Some(crate::fuzz_rules(&tool, seed))),
     };
     let mut report = Report {
         problems: problems

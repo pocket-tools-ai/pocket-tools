@@ -17,7 +17,12 @@
 	import Avatar from '../lib/Avatar.svelte';
 	import { AccountAction } from '../lib/account-action.svelte';
 	import { messageOf } from '../lib/errors';
-	import { NoGateway, creditsQuery, refusedOf, signOut } from '../lib/gateway';
+	import {
+		NoGateway,
+		creditsQuery,
+		refusalReasonOf,
+		signOut,
+	} from '../lib/gateway';
 	import { m } from '../lib/paraglide/messages.js';
 	import { getLocale } from '../lib/paraglide/runtime.js';
 	import { identityQueries } from '../lib/queries/identity';
@@ -60,7 +65,7 @@
 
 	{#if credits.isPending}
 		<Block class="text-align-center"><Preloader /></Block>
-	{:else if refusedOf(credits.error) === 'signedOut'}
+	{:else if refusalReasonOf(credits.error) === 'signedOut'}
 		<Block data-testid="account-signed-out">
 			<p>{m.account_signed_out()}</p>
 			<AccessStep missing="sign-in" {accountAction} />

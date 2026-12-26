@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use serde::Deserialize;
 
-use crate::models::{ESTIMATED_BYTES_PER_TOKEN, VOICE, VoiceUsage};
+use crate::models::{ESTIMATED_BYTES_PER_TOKEN, VOICE_MODEL, VoiceUsage};
 
 #[derive(Deserialize)]
 #[serde(tag = "type")]
@@ -51,13 +51,13 @@ impl TalkMeter {
         }
     }
 
-    pub fn phone_told(&mut self, text: &str) {
+    pub fn add_to_conversation(&mut self, text: &str) {
         self.conversation_bytes += text.len() as u64;
     }
 
     pub fn model_sent(&mut self, event: &str) {
         match serde_json::from_str(event) {
-            Ok(ModelEvent::PersonSaid { transcript }) => self.phone_told(&transcript),
+            Ok(ModelEvent::PersonSaid { transcript }) => self.add_to_conversation(&transcript),
             Ok(ModelEvent::ResponseBegan) => self.read_bytes += self.conversation_bytes,
             Ok(ModelEvent::ModelSaid { delta: text })
             | Ok(ModelEvent::ModelCalled { arguments: text }) => {
@@ -77,8 +77,8 @@ impl TalkMeter {
     }
 
     /// Counts them as charged from then on.
-    pub fn credits_not_charged_yet(&mut self) -> u64 {
-        let all = VOICE.credits_for(&self.usage());
+    pub fn take_uncharged_credits(&mut self) -> u64 {
+        let all = VOICE_MODEL.credits_for(&self.usage());
         let not_charged = all.saturating_sub(self.charged_credits);
         self.charged_credits = all;
         not_charged
@@ -101,15 +101,15 @@ mod tests {
     #[test]
     fn a_minute_costs_eight_cents_once_whoever_speaks() {
         let mut talk = talk_of(3);
-        let credits = talk.credits_not_charged_yet();
+        let credits = talk.take_uncharged_credits();
         assert!((2400..=2401).contains(&credits), "{credits}");
-        assert!(talk.credits_not_charged_yet() <= 1);
+        assert!(talk.take_uncharged_credits() <= 1);
     }
 
     #[test]
     fn each_response_reads_the_conversation_again() {
         let mut talk = TalkMeter::start();
-        talk.phone_told(&"a".repeat(400));
+        talk.add_to_conversation(&"a".repeat(400));
         let said = r#"{"type":"response.output_audio_transcript.delta","delta":"aaaaaaaa"}"#;
         for event in [r#"{"type":"response.created"}"#, said] {
             talk.model_sent(event);

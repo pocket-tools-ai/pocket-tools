@@ -134,7 +134,7 @@ impl ToolsRuntime {
                 _stored = self.blobs.put_bundle(tool.bundle()).await?;
             }
         }
-        self.run_version(tool).await?;
+        self.set_installed_version(tool).await?;
         Ok(tool_id)
     }
 
@@ -150,7 +150,7 @@ impl ToolsRuntime {
                 node.versions().publish_new_version(files).await
             })
             .await?;
-        self.run_version(newest).await
+        self.set_installed_version(newest).await
     }
 
     pub(super) async fn change_versions<T>(
@@ -184,7 +184,10 @@ impl ToolsRuntime {
     }
 
     /// Its bundle must be on this device already, and the caller hold `changing`.
-    pub(super) async fn run_version(&self, tool: Arc<Tool>) -> Result<(), ToolsRuntimeError> {
+    pub(super) async fn set_installed_version(
+        &self,
+        tool: Arc<Tool>,
+    ) -> Result<(), ToolsRuntimeError> {
         let tool_id = tool.id();
         let bundle_hash = tool.bundle().hash();
         self.blobs.keep_running_bundle(tool_id, bundle_hash).await?;

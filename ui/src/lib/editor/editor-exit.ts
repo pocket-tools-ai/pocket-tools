@@ -69,13 +69,15 @@ const HANDING_IN_OTHER_TOOLS: Omit<HandingIn, 'label'> = {
 	failed: m.editor_finish_failed,
 };
 
-function changedToolsTexts(changedTools: ChangedToolInfo[]): string[] {
+function changedOtherToolsTexts(
+	changedOtherTools: ChangedToolInfo[],
+): string[] {
 	const names = (tools: ChangedToolInfo[]) =>
 		escapeHtml(
 			new Intl.ListFormat(getLocale()).format(tools.map(({ name }) => name)),
 		);
-	const mine = changedTools.filter(({ isAuthor }) => isAuthor);
-	const theirs = changedTools.filter(({ isAuthor }) => !isAuthor);
+	const mine = changedOtherTools.filter(({ isAuthor }) => isAuthor);
+	const theirs = changedOtherTools.filter(({ isAuthor }) => !isAuthor);
 	return [
 		...(mine.length ? [m.editor_also_changes({ names: names(mine) })] : []),
 		...(theirs.length
@@ -106,19 +108,23 @@ export class EditorExit {
 	/** Asked once more, as none of it can be taken back from here. */
 	async confirmAndHandIn() {
 		const { mode } = this.draft;
-		const { changed, name, changedTools } = await this.draft.readDraft();
+		const { changed, name, changedOtherTools } = await this.draft.readDraft();
 		const isHandedIn = changed || mode === 'tryingRequest';
-		if (!isHandedIn && changedTools.length === 0) return this.leaveEditor();
+		if (!isHandedIn && changedOtherTools.length === 0)
+			return this.leaveEditor();
 		const handingIn = isHandedIn ? HANDING_IN[mode] : HANDING_IN_OTHER_TOOLS;
-		const asked = [handingIn.confirm(), ...changedToolsTexts(changedTools)];
+		const asked = [
+			handingIn.confirm(),
+			...changedOtherToolsTexts(changedOtherTools),
+		];
 		f7.dialog.confirm(asked.join('<br><br>'), escapeHtml(name), () =>
 			this.handIn(handingIn, name),
 		);
 	}
 
 	async quit() {
-		const { changed, name, changedTools } = await this.draft.readDraft();
-		if (!changed && changedTools.length === 0) return this.leaveEditor();
+		const { changed, name, changedOtherTools } = await this.draft.readDraft();
+		if (!changed && changedOtherTools.length === 0) return this.leaveEditor();
 		f7.dialog.confirm(m.editor_discard_confirm(), escapeHtml(name), () =>
 			this.leaveEditor(),
 		);

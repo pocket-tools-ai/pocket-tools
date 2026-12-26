@@ -60,10 +60,10 @@ export interface Line {
 	text: string;
 }
 
-/** `fresh`: the tool is still blank, and its name only holds its place. */
+/** A blank tool's name only holds its place. */
 export function voiceInstructions(
 	toolName: string,
-	fresh: boolean,
+	isBlank: boolean,
 	before: Line[] = [],
 ): string {
 	const said = before
@@ -94,11 +94,11 @@ export function voiceInstructions(
 - If what they want is unclear, ask one short question before you call anything.
 - They are trying the tool on a copy of their data: nothing they write while editing is kept.
 - They can also type to the editor instead of talking: what was typed and answered is written in the same conversation they see under the tool.
-- Talk only about making this tool.${fresh ? blank : ''}${history}`;
+- Talk only about making this tool.${isBlank ? blank : ''}${history}`;
 }
 
-export function voiceOpening(fresh: boolean): string {
-	return fresh
+export function voiceOpening(isBlank: boolean): string {
+	return isBlank
 		? '(The person has just opened the tool editor to make a new tool. Ask them, in one short sentence and nothing else, which tool to make today: in Catalan, "Quina eina fem avui?")'
 		: '(The person has just started talking to you in the tool editor. Greet them in one short sentence and ask what they would like to change.)';
 }

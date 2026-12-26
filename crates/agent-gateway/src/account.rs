@@ -17,14 +17,14 @@ use crate::{
 };
 
 pub(crate) fn routes<S: Clone + Send + Sync + 'static>(
-    plans: Option<Arc<AccountCredits>>,
+    account_credits: Option<Arc<AccountCredits>>,
 ) -> Router<S> {
-    match plans {
-        Some(plans) => Router::new()
+    match account_credits {
+        Some(account_credits) => Router::new()
             .route("/session", post(sign_in))
             .route("/purchases", post(purchase))
             .route("/credits", get(credits))
-            .with_state(plans),
+            .with_state(account_credits),
         None => Router::new()
             .route("/session", post(charges_nobody))
             .route("/purchases", post(charges_nobody))
@@ -43,10 +43,15 @@ struct SigningIn {
 }
 
 async fn sign_in(
-    State(plans): State<Arc<AccountCredits>>,
+    State(account_credits): State<Arc<AccountCredits>>,
     Json(who): Json<SigningIn>,
 ) -> Result<Json<Value>, Refusal> {
-    let signing_in = async { plans.sessions.sign_in(&who.provider, &who.token).await };
+    let signing_in = async {
+        account_credits
+            .sessions
+            .sign_in(&who.provider, &who.token)
+            .await
+    };
     let session = signing_in.await.map_err(|why: Error| match why {
         // Not the phone's fault: it must not hear that its sign-in was wrong.
         Error::Http(_) | Error::Json(_) => {
@@ -62,17 +67,19 @@ async fn sign_in(
 }
 
 async fn purchase(
-    State(plans): State<Arc<AccountCredits>>,
+    State(account_credits): State<Arc<AccountCredits>>,
     headers: HeaderMap,
     Json(plan): Json<Purchase>,
 ) -> Result<StatusCode, Refusal> {
-    plans.register_purchase(session(&headers), plan).await?;
+    account_credits
+        .register_purchase(session(&headers), plan)
+        .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn credits(
-    State(plans): State<Arc<AccountCredits>>,
+    State(account_credits): State<Arc<AccountCredits>>,
     headers: HeaderMap,
 ) -> Result<Json<Credits>, Refusal> {
-    Ok(Json(plans.credits(session(&headers)).await?))
+    Ok(Json(account_credits.credits(session(&headers)).await?))
 }

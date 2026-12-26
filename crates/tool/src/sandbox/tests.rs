@@ -247,7 +247,7 @@ fn async_rules_are_refused() {
     }
     let bytecode = quickjs::compile("export async function validate() { return true; }").unwrap();
     assert_eq!(
-        quickjs::exports(&bytecode, "validate", LIMITS),
+        quickjs::check_exports_function(&bytecode, "validate", LIMITS),
         Err(SandboxError::Async("validate".to_string()))
     );
 }
@@ -379,7 +379,7 @@ fn looking_up_a_missing_operation_stops_the_rule_whatever_it_does_next() {
 fn tells_whether_a_module_exports_a_function_without_calling_it() {
     let exports = |source: &str| {
         quickjs::compile(source)
-            .and_then(|bytecode| quickjs::exports(&bytecode, "validate", LIMITS))
+            .and_then(|bytecode| quickjs::check_exports_function(&bytecode, "validate", LIMITS))
     };
     let rule = "export function validate(op, ctx) { return ctx.get(op.payload.recipe) !== null; }";
     assert_eq!(exports(rule), Ok(()));
