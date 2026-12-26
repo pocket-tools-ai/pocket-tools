@@ -90,7 +90,7 @@ const toolApiForTests = {
 		simulateVoice(async (_session, options) => {
 			setTimeout(() => {
 				if (heard) options.onHeard(heard, true);
-				if (said) options.onSaid(said, true);
+				if (said) options.onSaid(said, true, false);
 				if (requested) options.calls.requestChange(requested).catch(() => {});
 				if (named)
 					options.calls

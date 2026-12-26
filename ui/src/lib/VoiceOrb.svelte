@@ -1,6 +1,5 @@
 <script lang="ts" module>
-	export type Talk =
-		'connecting' | 'listening' | 'muted' | 'speaking' | 'working';
+	export type Talk = 'connecting' | 'listening' | 'muted' | 'speaking';
 </script>
 
 <script lang="ts">
@@ -10,9 +9,8 @@
 	import type { Voice } from './voice/voice';
 
 	/** Who is talking, as an icon that moves with their voice: a halo that
-	 * swells with the person's while they are listened to, bars that move
-	 * with the model's while it speaks, and a turning arc while a request
-	 * runs. */
+	 * swells with the person's while they are listened to, and bars that
+	 * move with the model's while it speaks. */
 	let {
 		voice,
 		talk,
@@ -133,26 +131,10 @@
 		animation: breathe 1.6s ease-in-out infinite;
 	}
 
-	/* A request runs: an arc turns around it. */
-	.working .halo {
-		background: conic-gradient(
-			var(--f7-theme-color) 0 25%,
-			transparent 25% 100%
-		);
-		mask: radial-gradient(circle, transparent 90%, #000 91%);
-		animation: turn 1.1s linear infinite;
-	}
-
 	@keyframes breathe {
 		50% {
 			transform: scale(1.25);
 			opacity: 0.5;
-		}
-	}
-
-	@keyframes turn {
-		to {
-			transform: rotate(1turn);
 		}
 	}
 

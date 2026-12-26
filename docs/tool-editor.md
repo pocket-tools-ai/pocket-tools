@@ -43,9 +43,8 @@ what matters, so it takes the screen.
   - The two cross-fade into each other, the box growing out of the switch
     and the switch back out of the box.
 - **While a change runs**, the tool stays as it is until it reloads
-  changed. In voice the mic becomes **Stop**, an arc turning round a stop
-  square; in text Stop takes Save's place. Stop throws the
-  change away.
+  changed. **Stop**, an arc turning round a stop square, takes Save's place,
+  and throws the change away. The mic stays, and the talk goes on.
 - **Save** asks first, saying who gets it ("Tothom qui té l'eina els
   rebrà"), and the editor closes with a toast: "Desat", "Enviat a l'autor"
   or "Acceptat". **Quit** asks first only if something changed. A tool's
@@ -63,12 +62,16 @@ A voice model in front, a coding model behind. The voice model is fast and
 knows nothing about the tool. The coding model is slow and knows it all. The
 voice model reaches the coding model through exactly two typed calls:
 
-- **`request_change(request)`** always edits. Stop takes the mic's place,
-  and the tool reloads when the call comes back with a sentence on what
-  changed.
+- **`request_change(request)`** always edits. The tool reloads when the
+  change ends, with a sentence on what changed.
 - **`ask_question(question)`** never edits: the coding model gets the same
   files and the same tools, the app refuses any that would change the
   tool, and it comes back with an answer.
+
+Both only begin the request: the call is answered at once, and a message
+tells the voice model how it ended when it does. So the person can talk
+meanwhile, and interrupt. The voice waits to tell them until nobody is
+talking. It can also stop what runs, with `stop_request()`.
 
 So the app knows, before the coding model has done anything, whether the
 tool is about to change.
@@ -81,10 +84,11 @@ follows it. A name given while a change runs stays, whatever the change calls it
 read the manifest, so a tool that shows its own name asks the app for it
 (`manifest()`).
 
-While a change runs the microphone is not listened to. **Stop** is the only
-way to interrupt it, and it throws away whatever the change had done so far:
-the tool is as it was before that request. One request at a time: a second
-one while one runs is refused, not queued.
+While a change runs the talk goes on. **Stop**, touched or asked for by
+voice, throws away whatever the change had done so far: the tool is as it
+was before that request. One request at a time: a second one while one runs
+is refused, not queued. The voice model is told to keep in mind what the
+person asks for meanwhile, and to pass it on once the first has ended.
 
 ## The draft
 
@@ -374,19 +378,21 @@ Tests stand in for the gateway.
   refuses answers `401` or `402`, and the editor asks to sign in or offers
   the plan.
 
-The models, written in the gateway's code: Claude Sonnet 5.6 codes, Gemini
-Live talks.
+The models, written in the gateway's code: Claude Sonnet 5.6 codes, Eleven
+Realtime Mini talks.
 
 ## The voice module
 
 `ui/src/lib/voice`. The editor knows one interface: start, stop listening,
 close, how loud the person and the voice are now, what each of them says as
-text, and the three calls a voice model may make. `gemini-live.ts` is the one
-implementation: a WebSocket through the agent gateway to the Live API, the
-microphone as 16 kHz PCM going up, 24 kHz PCM coming down, the three calls
-declared as functions, and both sides transcribed by the Live API. How loud
-each side is comes from an analyser on the microphone and one on what is
-played. `startVoice` starts it directly: another provider
+text, and the three calls a voice model may make. `eleven-realtime.ts` is the one
+implementation: a WebSocket through the agent gateway to ElevenLabs' Eleven
+Realtime, which speaks the protocol of OpenAI's Realtime API; the microphone
+as 16 kHz PCM going up, 24 kHz PCM coming down, the three calls declared as
+functions, and both sides transcribed by the model. The tags the model
+directs its voice with, such as `[cheerful]`, are left out of what is shown.
+How loud each side is comes from an analyser on the microphone and one on
+what is played. `startVoice` starts it directly: another provider
 would be another file, and a choice between them there.
 
 The voice model is told to speak the person's language, Catalan unless they
@@ -396,26 +402,28 @@ typed or spoken, so a talk goes on from the conversation. It greets only
 the first talk of an editor. Each of its turns, and each of the person's,
 is a line of the conversation that grows as it is said.
 
-On a computer the microphone hears the voice (the webview cancels no echo),
-so the voice is told not to be interrupted (`NO_INTERRUPTION`); on a phone
-the person can talk over it.
+When the person is not heard, the model is sent silence in place of the
+microphone: it tells the end of a turn by the silence after it, and hangs up
+on whoever sends nothing for a minute. They are not heard:
 
-A talk is not cut short:
+- while muted;
+- on a computer other than Linux, while the voice speaks: there the
+  microphone hears it, since the webview cancels no echo. On a phone and on
+  Linux the person can talk over it.
 
-- Its oldest turns are let go as it grows (`contextWindowCompression`):
-  without that the Live API ends a talk after fifteen minutes of sound.
-- One socket lasts about ten minutes. The Live API says so before it ends
-  (`goAway`), and keeps handing out a handle to resume by
-  (`sessionResumption`). The talk then moves to a new socket through the
-  gateway, which resumes it with the last handle, with the microphone and
-  the speaker as they are. A call being answered is waited for first: no
-  handle is given while one runs. A socket that closes unexpectedly is
-  resumed the same way.
-- Only a talk that can't be resumed ends for the editor, which starts
-  another if it had lasted a while, and otherwise goes back home. Each
-  socket is a talk of its own for the gateway, admitted and paid for as
-  any.
+The model gives up on a call that is still open when the person says
+something else. That is why the slow ones are answered as they begin.
 
+A talk is paid for by the minute, whoever speaks. So one in which nobody has
+spoken for three minutes, muted or not, ends, and the editor goes back home,
+where the mic starts another. While a change is made it stays, to say what
+changed.
+
+ElevenLabs can't resume a talk. One that broke or reached two hours, after
+lasting over a minute, is begun again with what was said until then in its
+instructions, and nobody is greeted again; otherwise the editor goes back
+home. Each is a talk of its own for the gateway, admitted and paid for as
+any.
 
 ## Left out on purpose
 
@@ -431,4 +439,6 @@ A talk is not cut short:
 - **Deploying the agent gateway.** It runs next to the local servers in
   development; it has no droplet recipe yet.
 - **How good the voice is in Catalan.** Nobody measured it. Catalan is on
-  Gemini Live's list of languages, and that is all that is known.
+  Eleven Realtime's list of languages, and that is all that is known. The
+  voice it talks with by default is an English one: `ELEVENLABS_VOICE` on
+  the gateway names another.

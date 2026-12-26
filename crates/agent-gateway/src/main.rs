@@ -20,8 +20,13 @@ struct Args {
     anthropic_api_key: Option<String>,
 
     /// The key the talk with the voice model is opened with
-    #[arg(long, env = "GEMINI_API_KEY", hide_env_values = true)]
-    gemini_api_key: Option<String>,
+    #[arg(long, env = "ELEVENLABS_API_KEY", hide_env_values = true)]
+    elevenlabs_api_key: Option<String>,
+
+    /// The id of the ElevenLabs voice it talks with; without one,
+    /// ElevenLabs' own choice
+    #[arg(long, env = "ELEVENLABS_VOICE")]
+    elevenlabs_voice: Option<String>,
 
     /// Charge nobody and let anybody call: for development only
     #[arg(long)]
@@ -116,17 +121,18 @@ async fn main() -> anyhow::Result<()> {
         .init();
     let args = Args::parse();
 
-    // An empty key in a .env file is no key.
-    let key = |key: Option<String>| key.filter(|key| !key.trim().is_empty());
+    // An empty setting in a .env file is no setting.
+    let given = |setting: Option<String>| setting.filter(|it| !it.trim().is_empty());
     let mut config = Config::new(
-        key(args.anthropic_api_key.clone()),
-        key(args.gemini_api_key.clone()),
+        given(args.anthropic_api_key.clone()),
+        given(args.elevenlabs_api_key.clone()),
     );
+    config.voice.voice_name = given(args.elevenlabs_voice.clone());
     if config.coding.api_key.is_none() {
         tracing::warn!("no ANTHROPIC_API_KEY: the coding model is off");
     }
-    if config.voice.api_key.is_none() {
-        tracing::warn!("no GEMINI_API_KEY: voice is off");
+    if config.voice.api.api_key.is_none() {
+        tracing::warn!("no ELEVENLABS_API_KEY: voice is off");
     }
     config.payment = payment_config(&args)?;
     if config.payment.is_none() {

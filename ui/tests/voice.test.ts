@@ -1,5 +1,6 @@
-// The voice module's part that is not sound: how it talks to Gemini's Live
-// API, with a socket and a microphone that the test stands in for.
+// The voice module's part that is not sound: how it talks to ElevenLabs'
+// Eleven Realtime, with a socket and a microphone that the test stands in
+// for.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -7,9 +8,10 @@ import { refusedOf } from '../src/lib/gateway.ts';
 import {
 	type LiveParts,
 	type LiveSocket,
-	soundFor,
-	startGeminiLive,
-} from '../src/lib/voice/gemini-live.ts';
+	type ModelEvent,
+	startElevenRealtime,
+	withoutVoiceTags,
+} from '../src/lib/voice/eleven-realtime.ts';
 import { loudnessOfPcm16, nativeSound } from '../src/lib/voice/native-sound.ts';
 import {
 	downsample,
@@ -18,6 +20,7 @@ import {
 	toBase64,
 	toPcm16,
 } from '../src/lib/voice/pcm.ts';
+import { soundFor } from '../src/lib/voice/sound.ts';
 import type { VoiceOptions } from '../src/lib/voice/voice.ts';
 
 const SESSION = {
@@ -35,6 +38,8 @@ class Phone {
 	microphoneStopped = false;
 	played: { samples: number; rate: number }[] = [];
 	hushed = 0;
+	/** The speaker began or stopped playing the model's voice. */
+	speaking: (now: boolean) => void = () => {};
 	denyMicrophone = false;
 	loudness = { microphone: 0, speaker: 0 };
 
@@ -42,7 +47,6 @@ class Phone {
 		socket: url => {
 			this.url = url;
 			this.socket = {
-				binaryType: '',
 				onopen: null,
 				onmessage: null,
 				onclose: null,
@@ -61,21 +65,26 @@ class Phone {
 					level: () => this.loudness.microphone,
 				};
 			},
-			speaker: () => ({
-				play: (samples, rate) =>
-					this.played.push({ samples: samples.length, rate }),
-				hush: () => this.hushed++,
-				wake: () => {},
-				close: () => {},
-				level: () => this.loudness.speaker,
-			}),
+			speaker: onSpeaking => {
+				this.speaking = onSpeaking;
+				return {
+					play: (samples, rate) =>
+						this.played.push({ samples: samples.length, rate }),
+					hush: () => this.hushed++,
+					wake: () => {},
+					close: () => {},
+					level: () => this.loudness.speaker,
+				};
+			},
 		},
 	};
 
-	/** The model says something, in the binary frames it really uses. */
-	receive(message: object) {
-		const data = new TextEncoder().encode(JSON.stringify(message)).buffer;
-		this.socket.onmessage?.({ data });
+	receive(event: ModelEvent) {
+		this.socket.onmessage?.({ data: JSON.stringify(event) });
+	}
+
+	sentOf(type: string) {
+		return this.sent.filter(event => event.type === type);
 	}
 }
 
@@ -85,11 +94,12 @@ function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 		changes: [] as string[],
 		questions: [] as string[],
 		names: [] as string[],
+		stops: 0,
+		saidAboutRequests: [] as string[],
 		said: [] as string[],
 		heardSaid: [] as string[],
 		/** What began a turn, of either of them. */
 		turnsBegun: [] as string[],
-		stops: 0,
 		closed: [] as string[],
 	};
 	const options: VoiceOptions = {
@@ -109,10 +119,11 @@ function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 				heard.names.push(name);
 				return name;
 			},
-			stop: () => heard.stops++,
+			stopRequest: () => heard.stops++,
 			...overrides,
 		},
-		onSaid: (text, newTurn) => {
+		onSaid: (text, newTurn, aboutRequest) => {
+			if (aboutRequest) return heard.saidAboutRequests.push(text);
 			heard.said.push(text);
 			if (newTurn) heard.turnsBegun.push(text);
 		},
@@ -130,9 +141,9 @@ function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 async function started(phone: Phone, options: VoiceOptions) {
-	const starting = startGeminiLive(SESSION, options, phone.parts);
+	const starting = startElevenRealtime(SESSION, options, phone.parts);
 	phone.socket.onopen?.({});
-	phone.receive({ setupComplete: {} });
+	phone.receive({ type: 'session.updated' });
 	return starting;
 }
 
@@ -159,53 +170,62 @@ test('a session starts with who is signed in, the instructions and the calls', a
 	assert.equal(phone.url, 'wss://gateway.example/voice/live');
 	// The gateway hears whose talk it is first, and says which model talks.
 	assert.deepEqual(phone.sent.shift(), { session: 'the-session' });
-	const { setup } = phone.sent[0];
-	assert.equal(setup.model, undefined);
-	assert.deepEqual(setup.generationConfig.responseModalities, ['AUDIO']);
-	// This sound cancels no echo: what the microphone hears of the model's
-	// voice must not cut it off.
-	assert.deepEqual(setup.realtimeInputConfig, {
-		activityHandling: 'NO_INTERRUPTION',
+	const { type, session } = phone.sent.shift();
+	assert.equal(type, 'session.update');
+	assert.equal(session.model, undefined);
+	assert.equal(session.instructions, options.instructions);
+	assert.deepEqual(session.audio.input.format, {
+		type: 'audio/pcm',
+		rate: 16000,
 	});
-	assert.equal(setup.systemInstruction.parts[0].text, options.instructions);
-	const functions = setup.tools[0].functionDeclarations;
+	assert.deepEqual(session.audio.input.transcription, { language: 'ca' });
 	assert.deepEqual(
-		functions.map((declared: { name: string }) => declared.name),
-		['request_change', 'ask_question', 'name_tool'],
+		session.tools.map((declared: { name: string }) => declared.name),
+		['request_change', 'ask_question', 'name_tool', 'stop_request'],
 	);
 	// Once it listens it is told to greet, and then hears the microphone.
-	assert.deepEqual(phone.sent[1], {
-		realtimeInput: { text: '(Greet the person.)' },
-	});
+	const [greeting, goOn] = phone.sent.splice(0, 2);
+	assert.equal(greeting.item.content[0].text, '(Greet the person.)');
+	assert.deepEqual(goOn, { type: 'response.create' });
 	phone.hear(new Uint8Array([1, 2, 3, 4]));
-	assert.deepEqual(phone.sent[2], {
-		realtimeInput: {
-			audio: { data: 'AQIDBA==', mimeType: 'audio/pcm;rate=16000' },
-		},
-	});
-
-	// Not listening: what the microphone hears stays on the phone.
-	voice.setListening(false);
-	phone.hear(new Uint8Array([5, 6]));
-	assert.deepEqual(phone.sent.slice(3), [
-		{ realtimeInput: { audioStreamEnd: true } },
+	assert.deepEqual(phone.sent, [
+		{ type: 'input_audio_buffer.append', audio: 'AQIDBA==' },
 	]);
-	voice.setListening(true);
-	phone.hear(new Uint8Array([5, 6]));
-	assert.equal(phone.sent.length, 5);
 
 	voice.close();
 	assert.ok(phone.closed && phone.microphoneStopped);
 });
 
-test('where the sound cancels its echo, the person can talk over the model', async () => {
+/** What the model hears of a microphone that hears `[1, 2]`. */
+function modelHears(phone: Phone) {
+	phone.sent.length = 0;
+	phone.hear(new Uint8Array([1, 2]));
+	const [appended] = phone.sentOf('input_audio_buffer.append');
+	return [...fromBase64(appended.audio)];
+}
+
+test('not listened to, the person is silent for the model rather than gone', async () => {
 	const phone = new Phone();
-	phone.parts.sound.cancelsEcho = true;
 	const { options } = editor();
+	const voice = await started(phone, options);
 
-	await started(phone, options);
+	voice.setListening(false);
+	assert.deepEqual(modelHears(phone), [0, 0]);
+	voice.setListening(true);
+	assert.deepEqual(modelHears(phone), [1, 2]);
+});
 
-	assert.deepEqual(phone.sent[1].setup.realtimeInputConfig, {});
+test('the model hears its own voice only where the sound cancels the echo', async () => {
+	for (const cancelsEcho of [false, true]) {
+		const phone = new Phone();
+		phone.parts.sound.cancelsEcho = cancelsEcho;
+		await started(phone, editor().options);
+
+		phone.speaking(true);
+		assert.deepEqual(modelHears(phone), cancelsEcho ? [1, 2] : [0, 0]);
+		phone.speaking(false);
+		assert.deepEqual(modelHears(phone), [1, 2]);
+	}
 });
 
 test('Linux talks through the app’s own sound, a phone and other computers through the webview', () => {
@@ -240,87 +260,181 @@ test('how loud the app’s own microphone is, from its 16-bit samples', () => {
 	assert.ok(Math.abs(quiet - 0.3) < 0.001, `${quiet}`);
 });
 
-test("the model's calls reach the editor and are answered", async () => {
-	const phone = new Phone();
-	const { heard, options } = editor({
-		askQuestion: async () => {
-			throw new Error('the tool editor is busy');
-		},
-	});
-	await started(phone, options);
-	phone.sent.length = 0;
-
-	phone.receive({
-		toolCall: {
-			functionCalls: [
-				{ id: 'a', name: 'request_change', args: { request: 'títol verd' } },
-				{ id: 'b', name: 'ask_question', args: { question: 'què diu?' } },
-				{ id: 'c', name: 'delete_everything' },
-				{ id: 'd', name: 'name_tool', args: { name: 'Compra' } },
-			],
-		},
-	});
-	await settle();
-
-	assert.deepEqual(heard.changes, ['títol verd']);
-	const answers = Object.fromEntries(
-		phone.sent.map(({ toolResponse }) => {
-			const [answer] = toolResponse.functionResponses;
-			return [answer.id, answer];
-		}),
-	);
-	assert.deepEqual(answers.a, {
-		id: 'a',
-		name: 'request_change',
-		response: { result: 'El títol ara és verd.' },
-	});
-	assert.deepEqual(answers.b.response, { error: 'the tool editor is busy' });
-	assert.match(answers.c.response.error, /no function delete_everything/);
-	assert.deepEqual(heard.names, ['Compra']);
-	assert.deepEqual(answers.d.response, { result: 'Compra' });
+const calls = (
+	call_id: string,
+	name: string,
+	args: object = {},
+): ModelEvent => ({
+	type: 'response.function_call_arguments.done',
+	call_id,
+	name,
+	arguments: JSON.stringify(args),
 });
 
-test('a call the model gave up on is stopped and not answered', async () => {
+/** What the model was told how its requests ended. */
+const told = (phone: Phone) =>
+	phone
+		.sentOf('conversation.item.create')
+		.filter(({ item }) => item.type === 'message')
+		.map(({ item }) => item.content[0].text);
+
+const timesAskedToSpeak = (phone: Phone) =>
+	phone.sentOf('response.create').length;
+
+/** A talk in which the model's greeting is over, and a change that ends
+ * when the test says. */
+async function talkWithASlowChange() {
 	const phone = new Phone();
 	let finish = (_answer: string) => {};
 	const { heard, options } = editor({
-		askQuestion: () => new Promise(resolve => (finish = resolve)),
+		requestChange: () => new Promise(resolve => (finish = resolve)),
 	});
-	await started(phone, options);
+	const voice = await started(phone, options);
+	phone.receive({ type: 'response.created', response: { id: 'greeting' } });
+	phone.receive({ type: 'response.done' });
 	phone.sent.length = 0;
+	return {
+		phone,
+		heard,
+		voice,
+		finish: async (answer: string) => {
+			finish(answer);
+			await settle();
+		},
+	};
+}
 
-	phone.receive({
-		toolCall: { functionCalls: [{ id: 'a', name: 'ask_question', args: {} }] },
-	});
-	phone.receive({ toolCallCancellation: { ids: ['a'] } });
-	finish('Diu Hola.');
+test("the model's calls reach the editor and are answered at once", async () => {
+	const { phone, heard } = await talkWithASlowChange();
+
+	phone.receive({ type: 'response.created', response: { id: 'r1' } });
+	phone.receive(calls('a', 'request_change', { request: 'títol verd' }));
+	phone.receive(calls('b', 'ask_question', { question: 'què diu?' }));
+	phone.receive(calls('c', 'delete_everything'));
+	phone.receive(calls('d', 'name_tool', { name: 'Compra' }));
+	phone.receive(calls('e', 'stop_request'));
 	await settle();
 
+	assert.deepEqual(heard.questions, ['què diu?']);
+	assert.deepEqual(heard.names, ['Compra']);
 	assert.equal(heard.stops, 1);
-	assert.deepEqual(phone.sent, []);
+	const answers = Object.fromEntries(
+		phone
+			.sentOf('conversation.item.create')
+			.filter(({ item }) => item.type === 'function_call_output')
+			.map(({ item }) => [item.call_id, JSON.parse(item.output)]),
+	);
+	assert.match(answers.a.result, /has begun/);
+	assert.match(answers.b.result, /has begun/);
+	assert.match(answers.c.error, /no function delete_everything/);
+	assert.deepEqual(answers.d, { result: 'Compra' });
+	assert.match(answers.e.result, /Stopped/);
+
+	// It is asked to say them once, when it is done with what it was saying.
+	assert.equal(timesAskedToSpeak(phone), 0);
+	phone.receive({ type: 'response.done' });
+	assert.equal(timesAskedToSpeak(phone), 1);
 });
+
+test('the talk goes on while a change runs, and then the model says how it ended', async () => {
+	const { phone, heard, finish } = await talkWithASlowChange();
+	phone.receive({ type: 'response.created', response: { id: 'r1' } });
+	phone.receive(calls('a', 'request_change', { request: 'verd' }));
+	phone.receive({ type: 'response.done' });
+	await settle();
+
+	// It said it would do it before it called: nothing more to say yet.
+	assert.equal(timesAskedToSpeak(phone), 0);
+	assert.deepEqual(modelHears(phone), [1, 2]);
+	phone.receive({ type: 'response.created', response: { id: 'r2' } });
+	for (const event of says('r2', 'Encara hi treballo.')) phone.receive(event);
+	phone.receive({ type: 'response.done' });
+	assert.deepEqual(heard.said, ['Encara hi treballo.']);
+
+	await finish('El títol ja és verd.');
+	assert.match(told(phone)[0], /change you asked for ended: El títol ja és/);
+	assert.equal(timesAskedToSpeak(phone), 1);
+	phone.receive({ type: 'response.created', response: { id: 'r3' } });
+	for (const event of says('r3', 'Ja és verd.')) phone.receive(event);
+	phone.receive({ type: 'response.done' });
+	// The conversation has that line already: it is told apart.
+	assert.deepEqual(heard.saidAboutRequests, ['Ja és verd.']);
+	assert.equal(timesAskedToSpeak(phone), 1);
+});
+
+test('a change that ends while someone talks interrupts nobody', async () => {
+	const modelTalks = await talkWithASlowChange();
+	modelTalks.phone.receive(calls('a', 'request_change', { request: 'verd' }));
+	modelTalks.phone.receive({
+		type: 'response.created',
+		response: { id: 'r2' },
+	});
+	await modelTalks.finish('Fet.');
+	assert.equal(timesAskedToSpeak(modelTalks.phone), 0);
+	modelTalks.phone.receive({ type: 'response.done' });
+	assert.equal(timesAskedToSpeak(modelTalks.phone), 1);
+
+	const personTalks = await talkWithASlowChange();
+	personTalks.phone.receive(calls('a', 'request_change', { request: 'verd' }));
+	personTalks.phone.receive({ type: 'input_audio_buffer.speech_started' });
+	await personTalks.finish('Fet.');
+	// What answers the person speaks of it too.
+	personTalks.phone.receive({
+		type: 'response.created',
+		response: { id: 'r2' },
+	});
+	personTalks.phone.receive({ type: 'response.done' });
+	assert.equal(told(personTalks.phone).length, 1);
+	assert.equal(timesAskedToSpeak(personTalks.phone), 0);
+});
+
+test('a cough the model does not answer holds nothing back for long', async t => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const phone = new Phone();
+	const { options } = editor();
+	const starting = startElevenRealtime(SESSION, options, phone.parts);
+	phone.receive({ type: 'session.updated' });
+	await starting;
+	phone.receive({ type: 'response.created', response: { id: 'greeting' } });
+	phone.receive({ type: 'response.done' });
+	phone.sent.length = 0;
+
+	phone.receive({ type: 'input_audio_buffer.speech_started' });
+	phone.receive(calls('a', 'name_tool', { name: 'Compra' }));
+	for (let i = 0; i < 10; i++) await Promise.resolve();
+	phone.receive({ type: 'input_audio_buffer.speech_stopped' });
+	assert.equal(timesAskedToSpeak(phone), 0);
+	t.mock.timers.tick(2000);
+	assert.equal(timesAskedToSpeak(phone), 1);
+});
+
+const says = (response_id: string, delta: string): ModelEvent[] => [
+	{
+		type: 'response.output_audio.delta',
+		response_id,
+		delta: toBase64(toPcm16(new Float32Array(480))),
+	},
+	{ type: 'response.output_audio_transcript.delta', response_id, delta },
+];
 
 test('what the model says is played and shown, and hushed when talked over', async () => {
 	const phone = new Phone();
 	const { heard, options } = editor();
 	await started(phone, options);
-	const sound = toBase64(toPcm16(new Float32Array(480)));
-	const says = (text: string) => ({
-		serverContent: {
-			modelTurn: {
-				parts: [
-					{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: sound } },
-				],
-			},
-			outputTranscription: { text },
-		},
-	});
+	const receive = (events: ModelEvent[]) =>
+		events.forEach(event => phone.receive(event));
 
-	phone.receive(says("D'acord, "));
-	phone.receive(says('ho canvio.'));
-	phone.receive({ serverContent: { turnComplete: true } });
-	phone.receive(says('Fet.'));
-	phone.receive({ serverContent: { interrupted: true } });
+	receive([{ type: 'response.created', response: { id: 'r1' } }]);
+	receive(says('r1', "[cheerful] D'acord, "));
+	receive(says('r1', 'ho canvio.'));
+	receive([
+		{ type: 'response.done' },
+		{ type: 'response.created', response: { id: 'r2' } },
+	]);
+	receive(says('r2', 'Fet.'));
+	receive([{ type: 'input_audio_buffer.speech_started' }]);
+	// What was on its way when the person began to talk.
+	receive(says('r2', ' Vols res més?'));
 
 	assert.deepEqual(phone.played, [
 		{ samples: 480, rate: 24000 },
@@ -333,9 +447,21 @@ test('what the model says is played and shown, and hushed when talked over', asy
 	assert.equal(phone.hushed, 1);
 });
 
+test('the tags the model directs its voice with are not shown, whole or half written', () => {
+	assert.equal(withoutVoiceTags('[laughs] Hola'), 'Hola');
+	assert.equal(withoutVoiceTags('Hola [warm tone] Maria'), 'Hola Maria');
+	assert.equal(withoutVoiceTags('Hola [war'), 'Hola');
+	assert.equal(withoutVoiceTags('Hola ['), 'Hola');
+	assert.equal(withoutVoiceTags('La nota [1] i [Nom]'), 'La nota [1] i [Nom]');
+});
+
 test('a session that cannot start says why, and one that ends tells the editor', async () => {
 	const refused = new Phone();
-	const starting = startGeminiLive(SESSION, editor().options, refused.parts);
+	const starting = startElevenRealtime(
+		SESSION,
+		editor().options,
+		refused.parts,
+	);
 	refused.socket.onclose?.({ code: 1011, reason: 'no model' });
 	await assert.rejects(starting, /no model/);
 
@@ -346,7 +472,7 @@ test('a session that cannot start says why, and one that ends tells the editor',
 		[4402, 'unpaid'],
 	] as const) {
 		const turnedAway = new Phone();
-		const starting = startGeminiLive(
+		const starting = startElevenRealtime(
 			SESSION,
 			editor().options,
 			turnedAway.parts,
@@ -354,6 +480,16 @@ test('a session that cannot start says why, and one that ends tells the editor',
 		turnedAway.socket.onclose?.({ code, reason: 'no' });
 		await assert.rejects(starting, error => refusedOf(error) === refused);
 	}
+
+	const misunderstood = new Phone();
+	const beginning = startElevenRealtime(
+		SESSION,
+		editor().options,
+		misunderstood.parts,
+	);
+	misunderstood.receive({ type: 'error', error: { message: 'no such model' } });
+	await assert.rejects(beginning, /no such model/);
+	assert.ok(misunderstood.closed);
 
 	const mute = new Phone();
 	mute.denyMicrophone = true;
@@ -374,45 +510,21 @@ test('a session that cannot start says why, and one that ends tells the editor',
 	assert.deepEqual(paying.heard.closed, ['unpaid']);
 });
 
-test('what the person says is shown as it is heard, a turn at a time', async () => {
+test('what the person said is shown a turn at a time', async () => {
 	const phone = new Phone();
 	const { heard, options } = editor();
 	await started(phone, options);
-	const { setup } = phone.sent[1];
-	assert.deepEqual(setup.inputAudioTranscription, {
-		languageCodes: ['ca-ES'],
-	});
-	const hears = (text: string) => ({
-		serverContent: { inputTranscription: { text } },
-	});
-	const guesses = (text: string) => ({
-		serverContent: { interimInputTranscription: { text } },
+	const hears = (transcript: string): ModelEvent => ({
+		type: 'conversation.item.input_audio_transcription.completed',
+		transcript,
 	});
 
-	phone.receive(guesses('Vull'));
-	phone.receive(guesses('Vull un'));
-	phone.receive(hears('Vull una '));
-	phone.receive(guesses('lista'));
-	phone.receive(hears('llista'));
-	phone.receive({
-		serverContent: { outputTranscription: { text: 'Molt bé.' } },
-	});
-	phone.receive({ serverContent: { turnComplete: true } });
+	phone.receive(hears('Vull una llista '));
+	phone.receive(hears(' '));
 	phone.receive(hears('Més gran'));
 
-	// What seems to be said shows at once, and gives way to what surely was.
-	assert.deepEqual(heard.heardSaid, [
-		'Vull',
-		'Vull un',
-		'Vull una ',
-		'Vull una lista',
-		'Vull una llista',
-		'Més gran',
-	]);
-	assert.deepEqual(heard.said, ['Molt bé.']);
-	// Each of them begins a turn of their own, for the conversation to show
-	// as a line of its own.
-	assert.deepEqual(heard.turnsBegun, ['Vull', 'Molt bé.', 'Més gran']);
+	assert.deepEqual(heard.heardSaid, ['Vull una llista', 'Més gran']);
+	assert.deepEqual(heard.turnsBegun, ['Vull una llista', 'Més gran']);
 });
 
 test('how loud each of them is, the person only while listened to', async () => {
@@ -424,85 +536,4 @@ test('how loud each of them is, the person only while listened to', async () => 
 	assert.deepEqual(voice.levels(), { person: 0.6, model: 0.3 });
 	voice.setListening(false);
 	assert.deepEqual(voice.levels(), { person: 0, model: 0.3 });
-});
-
-test('before its socket ends, a talk moves to a new one and goes on where it was', async () => {
-	const phone = new Phone();
-	const { heard, options } = editor();
-	await started(phone, options);
-	const first = phone.socket;
-	assert.deepEqual(phone.sent[1].setup.contextWindowCompression, {
-		slidingWindow: {},
-	});
-	assert.deepEqual(phone.sent[1].setup.sessionResumption, {});
-	phone.receive({
-		sessionResumptionUpdate: { newHandle: 'h1', resumable: true },
-	});
-	// Mid-call there is no handle to resume by.
-	phone.receive({ sessionResumptionUpdate: { resumable: false } });
-	phone.sent.length = 0;
-
-	phone.receive({ goAway: { timeLeft: '10s' } });
-
-	assert.notEqual(phone.socket, first);
-	assert.ok(phone.closed);
-	phone.socket.onopen?.({});
-	assert.deepEqual(phone.sent[0], { session: 'the-session' });
-	assert.deepEqual(phone.sent[1].setup.sessionResumption, { handle: 'h1' });
-	// The microphone stays open, and is heard again once the new socket is
-	// set up. Nobody is greeted again.
-	phone.hear(new Uint8Array([1, 2]));
-	assert.equal(phone.sent.length, 2);
-	phone.receive({ setupComplete: {} });
-	phone.hear(new Uint8Array([1, 2]));
-	assert.deepEqual(Object.keys(phone.sent[2].realtimeInput), ['audio']);
-	assert.equal(phone.sent.length, 3);
-	assert.ok(!phone.microphoneStopped);
-	assert.deepEqual(heard.closed, []);
-});
-
-test('a talk moves only once what is being answered was answered', async () => {
-	const phone = new Phone();
-	let finish = (_answer: string) => {};
-	const { options } = editor({
-		requestChange: () => new Promise(resolve => (finish = resolve)),
-	});
-	await started(phone, options);
-	const first = phone.socket;
-	phone.receive({
-		sessionResumptionUpdate: { newHandle: 'h1', resumable: true },
-	});
-	phone.receive({
-		toolCall: {
-			functionCalls: [
-				{ id: 'a', name: 'request_change', args: { request: 'verd' } },
-			],
-		},
-	});
-
-	phone.receive({ goAway: { timeLeft: '10s' } });
-	assert.equal(phone.socket, first);
-	finish('Ja és verd.');
-	await settle();
-
-	assert.ok(phone.sent.some(message => message.toolResponse));
-	assert.notEqual(phone.socket, first);
-});
-
-test('a talk that cannot be resumed tells the editor it closed', async () => {
-	const phone = new Phone();
-	const { heard, options } = editor();
-	await started(phone, options);
-	phone.receive({
-		sessionResumptionUpdate: { newHandle: 'h1', resumable: true },
-	});
-	const first = phone.socket;
-
-	first.onclose?.({ code: 1011, reason: 'the connection broke' });
-	assert.notEqual(phone.socket, first);
-	assert.deepEqual(heard.closed, []);
-	phone.socket.onclose?.({ code: 1011, reason: 'no model' });
-
-	assert.deepEqual(heard.closed, ['no model']);
-	assert.ok(phone.microphoneStopped);
 });

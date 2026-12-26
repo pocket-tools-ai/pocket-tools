@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { mdiKeyboardOutline, mdiStop } from '@mdi/js';
+	import { mdiKeyboardOutline } from '@mdi/js';
 	import { Link, Toolbar, ToolbarPane } from 'framework7-svelte';
 
 	import MdiIcon from '../MdiIcon.svelte';
@@ -7,7 +7,7 @@
 	import { m } from '../paraglide/messages.js';
 	import FinishButton from './FinishButton.svelte';
 	import QuitButton from './QuitButton.svelte';
-	import TurningArc from './TurningArc.svelte';
+	import StopButton from './StopButton.svelte';
 	import type { Conversation } from './conversation.svelte';
 	import type { Finishing } from './finishing';
 	import type { LiveTalk } from './live-talk.svelte';
@@ -35,7 +35,6 @@
 			listening: m.editor_voice_listening(),
 			muted: m.editor_voice_muted(),
 			speaking: m.editor_voice_speaking(),
-			working: m.editor_voice_working(),
 		}[talk.talking],
 	);
 </script>
@@ -46,26 +45,15 @@
 	     touched, and the keyboard beside it. A pane as the others, by
 	     hand: ToolbarPane drops its own class when given one. -->
 	<div class="toolbar-pane switch">
-		<!-- While a change runs it stops it, its arc turning around a stop
-		     square. -->
 		<button
 			type="button"
 			class="mic"
-			class:stopping={changing}
-			onclick={() => (changing ? conversation.stop() : talk.toggleMute())}
+			onclick={() => talk.toggleMute()}
 			disabled={talk.live === 'connecting'}
-			aria-label={changing
-				? m.editor_stop()
-				: talk.live === 'muted'
-					? m.editor_unmute()
-					: m.editor_mute()}
-			data-testid={changing ? 'editor-stop' : 'editor-mute'}
+			aria-label={talk.live === 'muted' ? m.editor_unmute() : m.editor_mute()}
+			data-testid="editor-mute"
 		>
 			<VoiceOrb voice={talk.voice} talk={talk.talking} label={orbLabel} />
-			{#if changing}
-				<span class="stop-icon"><MdiIcon path={mdiStop} /></span>
-				<TurningArc />
-			{/if}
 		</button>
 		<Link
 			iconOnly
@@ -76,7 +64,12 @@
 			<MdiIcon path={mdiKeyboardOutline} />
 		</Link>
 	</div>
-	<ToolbarPane><FinishButton {finishing} disabled={busy} /></ToolbarPane>
+	<!-- The mic goes on listening while a change runs, which is stopped
+	     apart from it. -->
+	<ToolbarPane>
+		<FinishButton {finishing} disabled={busy} away={changing} />
+		<StopButton {conversation} />
+	</ToolbarPane>
 </Toolbar>
 
 <style>
@@ -119,17 +112,5 @@
 		padding: 0;
 		background: none;
 		cursor: pointer;
-	}
-
-	/* The stop square in the mic's place, while a change runs. */
-	.mic.stopping :global(.orb) {
-		visibility: hidden;
-	}
-
-	.stop-icon {
-		position: absolute;
-		inset: 0;
-		display: grid;
-		place-items: center;
 	}
 </style>

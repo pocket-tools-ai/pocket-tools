@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { mdiSend, mdiStop, mdiWaveform } from '@mdi/js';
+	import { mdiSend, mdiWaveform } from '@mdi/js';
 	import { Link, Messagebar, f7 } from 'framework7-svelte';
 
 	import MdiIcon from '../MdiIcon.svelte';
 	import { m } from '../paraglide/messages.js';
 	import FinishButton from './FinishButton.svelte';
 	import QuitButton from './QuitButton.svelte';
-	import TurningArc from './TurningArc.svelte';
+	import StopButton from './StopButton.svelte';
 	import type { Conversation } from './conversation.svelte';
 	import type { Finishing } from './finishing';
 
@@ -81,16 +81,6 @@
 			<MdiIcon path={mdiSend} />
 		</Link>
 		<FinishButton {finishing} disabled={busy} away={typing || changing} />
-		<Link
-			iconOnly
-			class={changing ? 'swap working' : 'swap away'}
-			inert={!changing}
-			onclick={() => conversation.stop()}
-			aria-label={m.editor_stop()}
-			data-testid="editor-stop"
-		>
-			<MdiIcon path={mdiStop} />
-			<TurningArc />
-		</Link>
+		<StopButton {conversation} />
 	{/snippet}
 </Messagebar>

@@ -433,7 +433,7 @@ export class Conversation {
 	 * not be done, as the voice model is told either. */
 	async ask(request: Request, asked: string, typed?: string): Promise<string> {
 		if (this.running)
-			throw new Error('The tool editor is busy with another request.');
+			throw new Error('Another request is under way: ask once it is over.');
 		this.running = request;
 		try {
 			const { answered } = await this.run(

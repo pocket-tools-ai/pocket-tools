@@ -17,7 +17,7 @@ use tokio::sync::mpsc;
 use crate::{
     AppState,
     credits::Payer,
-    models::{CODING, CodingUsage},
+    models::{CODING, CodingUsage, ESTIMATED_BYTES_PER_TOKEN},
     refusal::Refusal,
     session,
 };
@@ -34,11 +34,6 @@ const THINKING_BINDING_BETA: &str = "thinking-binding-controls-2026-08-01";
 const MAX_TOKENS: u64 = 32_000;
 /// Fewer than this is not worth a call: a short answer, or one small file.
 const MIN_TOKENS: u64 = 1_000;
-// What a call reads is only known once the model has read it. Before, it
-// is guessed from its size at about what English and code take a token,
-// and priced as written to the cache, the dearest way to read. What a call
-// cut off wrote is guessed the same way from what came back of it.
-const ESTIMATED_BYTES_PER_TOKEN: u64 = 4;
 /// How hard the model thinks: `medium` for coding with tools.
 const EFFORT: &str = "medium";
 /// How long the model may think before it starts answering.
