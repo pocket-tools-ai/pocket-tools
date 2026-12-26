@@ -81,7 +81,7 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
             .unwrap();
     }
     node.blobs().upload_bundle(bundle).await.unwrap();
-    let items = node.topic("items", "").await.unwrap();
+    let items = node.subscribe_to_public_topic("items", "").await.unwrap();
     if publish {
         items
             .publish("add-item", json!({ "text": "pomes" }), vec![])

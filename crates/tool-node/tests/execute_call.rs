@@ -52,7 +52,7 @@ async fn list_with(items: &[&str]) -> (tempfile::TempDir, ToolNode) {
     let dir = tempfile::tempdir().unwrap();
     let me = Credentials::generate();
     let node = open_list(dir.path(), &me, &me).await;
-    let topic = node.topic("items", "").await.unwrap();
+    let topic = node.subscribe_to_public_topic("items", "").await.unwrap();
     for item in items {
         let payload = json!({ "text": item });
         topic
@@ -64,7 +64,7 @@ async fn list_with(items: &[&str]) -> (tempfile::TempDir, ToolNode) {
 }
 
 async fn items_of(node: &ToolNode) -> Vec<String> {
-    let topic = node.topic("items", "").await.unwrap();
+    let topic = node.subscribe_to_public_topic("items", "").await.unwrap();
     let ops = ops_in(node, topic.id());
     ops.iter()
         .map(|op| op.written.payload["text"].as_str().unwrap().to_string())

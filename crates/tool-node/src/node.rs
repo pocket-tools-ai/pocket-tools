@@ -287,15 +287,15 @@ impl ToolNode {
     }
 
     /// Opens the topic of this type and key, the same one on every device.
-    pub async fn topic(
+    pub async fn subscribe_to_public_topic(
         &self,
-        subscribe_to_public_topic: &str,
+        topic_type: &str,
         key: &str,
     ) -> Result<ToolTopic, ToolNodeError> {
         let topic = self
             .store
             .topics
-            .subscribe_to_public_topic(subscribe_to_public_topic, key)?;
+            .subscribe_to_public_topic(topic_type, key)?;
         self.topics.open(&topic).await
     }
 

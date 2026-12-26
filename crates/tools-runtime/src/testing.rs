@@ -152,7 +152,7 @@ async fn opened(device: &Device, tool_id: NetworkId) -> Arc<tool_node::ToolNode>
 /// Leaves the tool open.
 pub async fn items(device: &Device, tool_id: NetworkId) -> Vec<(Author, String)> {
     let node = opened(device, tool_id).await;
-    let topic = node.topic("items", "").await.unwrap();
+    let topic = node.subscribe_to_public_topic("items", "").await.unwrap();
     let mut items: Vec<(Author, String)> = tool_node::testing::ops_in(&node, topic.id())
         .into_iter()
         .filter(|op| op.written.op_type == "add-item")
@@ -174,7 +174,7 @@ pub async fn items(device: &Device, tool_id: NetworkId) -> Vec<(Author, String)>
 /// the tool open.
 pub async fn add(device: &Device, tool_id: NetworkId, payload: Value) -> Result<OpHash, String> {
     let node = opened(device, tool_id).await;
-    let topic = node.topic("items", "").await.unwrap();
+    let topic = node.subscribe_to_public_topic("items", "").await.unwrap();
     until("the tool can be written to", async || {
         node.versions().can_write().unwrap().then_some(())
     })

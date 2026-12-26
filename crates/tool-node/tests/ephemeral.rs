@@ -57,8 +57,8 @@ async fn a_short_lived_message_reaches_whoever_has_the_tool_open_and_is_not_kept
     let dirs = [(); 2].map(|_| tempfile::tempdir().unwrap());
     let (marta, martas) = open(dirs[0].path()).await;
     let joan = open_of(dirs[1].path(), &martas).await;
-    let items = marta.topic("items", "").await.unwrap();
-    let joans_items = joan.topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
+    let joans_items = joan.subscribe_to_public_topic("items", "").await.unwrap();
 
     let typing = async |payload| items.send_ephemeral("typing", payload).await;
     let heard = until_heard(typing, &joan, json!({ "text": "pom" })).await;
@@ -79,7 +79,7 @@ async fn a_short_lived_message_reaches_whoever_has_the_tool_open_and_is_not_kept
 async fn what_does_not_fit_its_type_is_not_sent() {
     let dir = tempfile::tempdir().unwrap();
     let (marta, _) = open(dir.path()).await;
-    let items = marta.topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
 
     let wrong_shape = items.send_ephemeral("typing", json!({ "text": 3 })).await;
     assert!(matches!(

@@ -26,7 +26,7 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
     let martas = Credentials::generate();
 
     let marta = open_list_through(martas_dir.path(), &martas, &martas, Some(relay.relays())).await;
-    let items = marta.topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
     let picture_hash = marta
         .store_blob(picture(), "image/png", Some(items.id()))
         .await
@@ -58,7 +58,7 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
     .await;
     let mut arrived = joan.blobs().arrived();
     until_writable(&joan).await;
-    let joans_items = joan.topic("items", "").await.unwrap();
+    let joans_items = joan.subscribe_to_public_topic("items", "").await.unwrap();
     let op = until("the operation arrives", async || {
         ops_in(&joan, joans_items.id())
             .into_iter()
@@ -112,7 +112,7 @@ async fn a_picture_the_relay_lacks_comes_from_whoever_wrote_in_the_topic() {
     let martas = Credentials::generate();
     let marta =
         open_list_through(martas_dir.path(), &martas, &martas, Some(operations_only())).await;
-    let items = marta.topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
     let picture_hash = marta
         .store_blob(picture(), "image/png", Some(items.id()))
         .await
@@ -129,7 +129,7 @@ async fn a_picture_the_relay_lacks_comes_from_whoever_wrote_in_the_topic() {
         .unwrap();
     let mut arrived = joan.blobs().arrived();
     until_writable(&joan).await;
-    joan.topic("items", "").await.unwrap();
+    joan.subscribe_to_public_topic("items", "").await.unwrap();
     let shown = until("the picture arrives", async || {
         joan.read_blob(&picture_hash).await.unwrap()
     })
@@ -150,7 +150,7 @@ async fn a_picture_squatted_on_at_the_relay_comes_from_whoever_wrote_in_the_topi
     let joans_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
     let marta = open_list_through(martas_dir.path(), &martas, &martas, Some(relay.relays())).await;
-    let items = marta.topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
     let picture_hash = BlobHash::of(&picture());
     let larger_than_any = (tool_store::MAX_BLOB_BYTES + 1).to_le_bytes().to_vec();
     relay.hold_blob_as_is(picture_hash, larger_than_any.into());
@@ -170,7 +170,7 @@ async fn a_picture_squatted_on_at_the_relay_comes_from_whoever_wrote_in_the_topi
         .await
         .unwrap();
     until_writable(&joan).await;
-    joan.topic("items", "").await.unwrap();
+    joan.subscribe_to_public_topic("items", "").await.unwrap();
     let shown = until("the picture arrives", async || {
         joan.read_blob(&picture_hash).await.unwrap()
     })
@@ -185,7 +185,7 @@ async fn an_operation_can_only_name_blobs_on_the_device() {
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
     let node = open_list(dir.path(), &credentials, &credentials).await;
-    let items = node.topic("items", "").await.unwrap();
+    let items = node.subscribe_to_public_topic("items", "").await.unwrap();
     let nowhere = BlobHash::of(b"never stored");
     let refused = items
         .publish("add-item", json!({ "text": "pa" }), vec![nowhere])
@@ -252,7 +252,7 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
     let node = open_list(dir.path(), &credentials, &credentials).await;
-    let items = node.topic("items", "").await.unwrap();
+    let items = node.subscribe_to_public_topic("items", "").await.unwrap();
     let named = node.store_blob(picture(), "image/png", None).await.unwrap();
     items
         .publish("add-item", json!({ "text": "pa" }), vec![named])
@@ -577,7 +577,7 @@ async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
     let node = open_list(dir.path(), &credentials, &credentials).await;
     let secrets = node.create_space("secrets").await.unwrap();
     let others = node.create_space("secrets").await.unwrap();
-    let items = node.topic("items", "").await.unwrap();
+    let items = node.subscribe_to_public_topic("items", "").await.unwrap();
     let in_secrets = async |blob: BlobHash| {
         secrets
             .publish("add-item", json!({ "text": "foto" }), vec![blob])

@@ -194,7 +194,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     until_items(&marta, compra, &with_ous).await;
     {
         let node = marta.tools.open(compra).await.unwrap();
-        let topic = node.topic("items", "").await.unwrap();
+        let topic = node.subscribe_to_public_topic("items", "").await.unwrap();
         let ous = tool_node::testing::ops_in(&node, topic.id())
             .into_iter()
             .find(|op| op.written.payload["text"] == "ous")
