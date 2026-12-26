@@ -1,8 +1,9 @@
 use std::{collections::BTreeMap, path::Path};
 
+use serde_json::Value;
 use tool::{
     Tool,
-    api::{ApiCall, Base64},
+    api::{ApiCall, CallToOtherTools},
     testing::TestTool,
 };
 
@@ -59,11 +60,17 @@ async fn call_tool_api(device: &Device, tool_id: NetworkId, method: &str, args: 
     device.tools.with_node(tool, answer).await.unwrap().unwrap()
 }
 
-fn marta() -> Identity {
-    Identity {
-        name: "Marta".to_string(),
-        avatar_jpeg_base64: serde_json::from_value(json!(Base64(JPEG.to_vec()))).unwrap(),
-    }
+async fn save_marta(device: &Device) {
+    let jpeg_base64 = Base64(JPEG.to_vec()).to_string();
+    let avatar = AvatarChange::Replaced { jpeg_base64 };
+    device.tools.save_identity("Marta", avatar).await.unwrap();
+}
+
+async fn assert_saved(device: &Device, name: &str, avatar_jpeg: Option<&[u8]>) {
+    let tools = &device.tools;
+    assert_eq!(tools.identity_name().await.unwrap().as_deref(), Some(name));
+    let saved = tools.identity_avatar_jpeg().await.unwrap();
+    assert_eq!(saved.map(|Base64(jpeg)| jpeg).as_deref(), avatar_jpeg);
 }
 
 fn tool_that_calls_identity() -> TestTool {
@@ -88,18 +95,14 @@ async fn it_is_made_once_and_can_not_be_uninstalled() {
     assert!(installed[0].is_identity_tool);
     assert_eq!(installed[0].id, tool_id);
     device.tools.uninstall(tool_id).await.unwrap_err();
-    let nobody_yet = Identity {
-        name: String::new(),
-        avatar_jpeg_base64: None,
-    };
-    assert_eq!(device.tools.identity().await.unwrap(), Some(nobody_yet));
+    assert_saved(&device, "", None).await;
     device.close().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn it_is_hers_and_stays_as_she_leaves_it() {
     let (device, tool_id) = device_with_identity().await;
-    device.tools.save_identity(marta()).await.unwrap();
+    save_marta(&device).await;
     let about = device.tools.tool_info(tool_id).await.unwrap();
     assert!(about.is_author);
 
@@ -120,21 +123,25 @@ async fn it_is_hers_and_stays_as_she_leaves_it() {
     let installed = device.tools.installed_tools().await;
     assert_eq!(installed.len(), 1);
     assert_eq!(installed[0].bundle, hers);
-    assert_eq!(device.tools.identity().await.unwrap(), Some(marta()));
+    assert_saved(&device, "Marta", Some(JPEG)).await;
     device.close().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn what_she_saves_is_in_a_private_topic_only() {
     let (device, tool_id) = device_with_identity().await;
-    device.tools.save_identity(marta()).await.unwrap();
-    let renamed = Identity {
-        name: "Marta Puig".to_string(),
-        avatar_jpeg_base64: None,
-    };
-    device.tools.save_identity(renamed.clone()).await.unwrap();
+    save_marta(&device).await;
+    let renamed = device
+        .tools
+        .save_identity("Marta Puig", AvatarChange::LeftAsItWas);
+    renamed.await.unwrap();
+    assert_saved(&device, "Marta Puig", Some(JPEG)).await;
+    let without_picture = device
+        .tools
+        .save_identity("Marta Puig", AvatarChange::Removed);
+    without_picture.await.unwrap();
+    assert_saved(&device, "Marta Puig", None).await;
 
-    assert_eq!(device.tools.identity().await.unwrap(), Some(renamed));
     let topics = call_tool_api(&device, tool_id, "listTopics", json!([])).await;
     let topics: Vec<_> = topics.as_array().unwrap().iter().collect();
     assert_eq!(topics.len(), 1, "{topics:?}");
@@ -145,7 +152,7 @@ async fn what_she_saves_is_in_a_private_topic_only() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tool_she_lets_know_gets_her_name_and_her_picture() {
     let (device, identity) = device_with_identity().await;
-    device.tools.save_identity(marta()).await.unwrap();
+    save_marta(&device).await;
     let chat = device.create(tool_that_calls_identity()).await;
     device.tools.open(chat).await.unwrap();
     let tool: Arc<Tool> = device.tools.get(chat).await.unwrap();
@@ -179,7 +186,7 @@ async fn a_tool_she_lets_know_gets_her_name_and_her_picture() {
 #[tokio::test(flavor = "multi_thread")]
 async fn she_sees_who_may_know_her_and_takes_it_back() {
     let (device, identity) = device_with_identity().await;
-    device.tools.save_identity(marta()).await.unwrap();
+    save_marta(&device).await;
     let chat = device.create(tool_that_calls_identity()).await;
     device.tools.open(chat).await.unwrap();
     let tool = device.tools.get(chat).await.unwrap();

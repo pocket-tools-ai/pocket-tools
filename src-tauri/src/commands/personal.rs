@@ -3,7 +3,7 @@ use tauri::State;
 use super::{CommandError, changing_tools};
 use crate::changed::Mutated;
 use tool::NetworkId;
-use tools_runtime::{Identity, IdentityPermission, InstalledTool, Permission, ToolsRuntime};
+use tools_runtime::{AvatarChange, IdentityPermission, InstalledTool, Permission, ToolsRuntime};
 
 /// The installed tools, the identity tool among them.
 #[tauri::command]
@@ -14,20 +14,32 @@ pub async fn installed_tools(
     Ok(tools.installed_tools().await)
 }
 
-/// Who the person is, or nothing where there never was an identity tool.
+/// The name the person goes by, empty until they say it, or nothing where
+/// there never was an identity tool.
 #[tauri::command]
 #[specta::specta]
-pub async fn identity(tools: State<'_, ToolsRuntime>) -> Result<Option<Identity>, CommandError> {
-    Ok(tools.identity().await?)
+pub async fn identity_name(tools: State<'_, ToolsRuntime>) -> Result<Option<String>, CommandError> {
+    Ok(tools.identity_name().await?)
+}
+
+/// The person's picture, in base64.
+#[tauri::command]
+#[specta::specta]
+pub async fn identity_avatar_jpeg(
+    tools: State<'_, ToolsRuntime>,
+) -> Result<Option<String>, CommandError> {
+    let avatar = tools.identity_avatar_jpeg().await?;
+    Ok(avatar.map(|avatar| avatar.to_string()))
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn save_identity(
     tools: State<'_, ToolsRuntime>,
-    identity: Identity,
+    name: String,
+    avatar: AvatarChange,
 ) -> Result<(), CommandError> {
-    Ok(tools.save_identity(identity).await?)
+    Ok(tools.save_identity(&name, avatar).await?)
 }
 
 /// The tools that asked who the person is, and what they said to each.

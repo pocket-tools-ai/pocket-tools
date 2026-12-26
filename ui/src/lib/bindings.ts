@@ -8,9 +8,14 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 export const commands = {
 	/**  The installed tools, the identity tool among them. */
 	installedTools: (options?: InvokeOptions) => __TAURI_INVOKE<InstalledTool[]>("installed_tools", undefined, options),
-	/**  Who the person is, or nothing where there never was an identity tool. */
-	identity: (options?: InvokeOptions) => __TAURI_INVOKE<Identity | null>("identity", undefined, options),
-	saveIdentity: (identity: Identity, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_identity", { identity }, options),
+	/**
+	 *  The name the person goes by, empty until they say it, or nothing where
+	 *  there never was an identity tool.
+	 */
+	identityName: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("identity_name", undefined, options),
+	/**  The person's picture, in base64. */
+	identityAvatarJpeg: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("identity_avatar_jpeg", undefined, options),
+	saveIdentity: (name: string, avatar: AvatarChange, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_identity", { name, avatar }, options),
 	/**  The tools that asked who the person is, and what they said to each. */
 	identityPermissions: (options?: InvokeOptions) => __TAURI_INVOKE<IdentityPermission[]>("identity_permissions", undefined, options),
 	setIdentityPermission: (toolId: string, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_identity_permission", { toolId, permission }, options),
@@ -265,6 +270,12 @@ export type AttemptStart = {
 };
 
 /**
+ *  What becomes of the person's picture as they save who they are. A picture
+ *  that could not be read is left as it was, not lost.
+ */
+export type AvatarChange = { kind: "leftAsItWas" } | { kind: "removed" } | { kind: "replaced"; jpegBase64: string };
+
+/**
  *  Who can answer a function that `caller` calls, and what the person has
  *  decided of each.
  */
@@ -395,12 +406,6 @@ export type EphemeralMessage = {
 export type GoogleClient = {
 	id: string,
 	secret: string | null,
-};
-
-export type Identity = {
-	/**  Empty until the person says it. */
-	name: string,
-	avatarJpegBase64: string | null,
 };
 
 /**  A tool that asked who the person is, and what they said. */

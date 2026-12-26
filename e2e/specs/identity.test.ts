@@ -77,6 +77,27 @@ describe('who the person is, asked before anything else', () => {
 		);
 	});
 
+	step('changing only her name keeps her picture', async () => {
+		await untilNoPageIsComingIn();
+		await marta.$('account-identity').$('.item-link').click();
+		await marta.page('identity-page');
+		await marta.$('identity-avatar').waitForDisplayed();
+		await marta.browser.$('.page-current input[name="name"]').setValue('Marta');
+		await marta.$('identity-save').click();
+		await marta.page('account-page');
+		await marta.browser.waitUntil(
+			async () => (await nameOnAccountPage()) === 'Marta',
+			{ timeoutMsg: 'the account page kept the old name' },
+		);
+		await marta.$('avatar').waitForDisplayed();
+	});
+
+	// Framework7 follows no link while a page is still coming in.
+	const untilNoPageIsComingIn = () =>
+		marta.browser
+			.$('[class*="router-transition"]')
+			.waitForExist({ reverse: true });
+
 	async function untilGreeted(expected: string) {
 		await inTool(marta, async () => {
 			await marta.browser.waitUntil(
@@ -103,17 +124,14 @@ describe('who the person is, asked before anything else', () => {
 			await marta.$('bridged-call-allow').click();
 			await marta.browser.$('.dialog.modal-in').waitForExist({ reverse: true });
 		});
-		await untilGreeted('Hola, Marta Puig');
+		await untilGreeted('Hola, Marta');
 
 		// The account page reads again who asked when it opens.
 		await goBack(marta);
 		await marta.page('launcher-page');
 		await marta.$('launcher-account').click();
 		await marta.page('account-page');
-		// Framework7 follows no link while a page is still coming in.
-		await marta.browser
-			.$('[class*="router-transition"]')
-			.waitForExist({ reverse: true });
+		await untilNoPageIsComingIn();
 		await marta.$('account-identity-permissions').$('.item-link').click();
 		await marta.page('identity-permissions-page');
 		assert.match(await marta.$('identity-seen-by').getText(), /Salutació/);
@@ -124,6 +142,6 @@ describe('who the person is, asked before anything else', () => {
 		await maySeeIt.click();
 		await untilGreeted('Hola');
 		await maySeeIt.click();
-		await untilGreeted('Hola, Marta Puig');
+		await untilGreeted('Hola, Marta');
 	});
 });

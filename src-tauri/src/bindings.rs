@@ -10,7 +10,8 @@ pub fn typed() -> Builder<Wry> {
     Builder::new()
         .commands(collect_commands![
             commands::personal::installed_tools,
-            commands::personal::identity,
+            commands::personal::identity_name,
+            commands::personal::identity_avatar_jpeg,
             commands::personal::save_identity,
             commands::personal::identity_permissions,
             commands::personal::set_identity_permission,

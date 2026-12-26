@@ -22,9 +22,14 @@ app treats it differently in four things:
 - **It is not in the launcher.** `InstalledTool.isIdentityTool` tells it apart.
 - **It can't be uninstalled**: the form would have nowhere to write.
 
-The form and `identity`, the function, hold the app and the tool together: the app
-writes `set-identity` in a private topic of type `identity`, and reads what the
-function says.
+The app writes `set-identity` in the private topic of type `identity`, and reads
+the last one: the name by itself, since the first screen waits for it, and the
+picture apart, since it takes being in the private topic again. Saving says what
+becomes of the picture (`AvatarChange`), so one that could not be read stays.
+
+The tool's files are the same in every language, as what other tools ask for has
+to match word for word. The interface shows its own name for the tool and for
+what it gives (`bridged-call-title.ts`).
 
 Which tool it is, `SetIdentityTool` says in the personal space.
 

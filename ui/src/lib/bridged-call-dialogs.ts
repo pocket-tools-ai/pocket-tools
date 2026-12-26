@@ -118,7 +118,6 @@ function askForPermissions({
 	return new Promise(resolve => {
 		const dialog = f7.dialog.create({
 			title: question(permissions),
-			text: `«${escapeHtml(permissions.title)}»`,
 			content: '<div class="bridged-call-targets"></div>',
 			cssClass: 'bridged-call-dialog',
 			// As a system's: what a tool asks for is answered, not tapped away.

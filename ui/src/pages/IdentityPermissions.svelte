@@ -29,12 +29,15 @@
 	/** The switches are drawn again when what one was moved to was not
 	 * saved. */
 	let timesNotSaved = $state(0);
+	let saving = $state(false);
 
 	async function letToolSeeIt(toolId: string, maySeeIt: boolean) {
+		saving = true;
 		const isSaved = await alertOnFailure(m.identity_save_failed(), async () => {
 			await saveIdentityPermission(toolId, maySeeIt ? 'granted' : 'denied');
 			return true;
 		});
+		saving = false;
 		if (!isSaved) timesNotSaved += 1;
 	}
 </script>
@@ -56,6 +59,7 @@
 					{#snippet after()}
 						<Toggle
 							checked={maySeeIt}
+							disabled={saving}
 							onToggleChange={now => {
 								if (now !== maySeeIt) letToolSeeIt(toolId, now);
 							}}
