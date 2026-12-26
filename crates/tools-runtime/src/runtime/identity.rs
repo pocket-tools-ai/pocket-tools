@@ -8,15 +8,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::json;
 use tool::{
-    FunctionHash, NetworkId, Tool, ToolBundle,
-    api::{Base64, CallToOtherTools},
-    functions::{OtherToolsError, ToolFunction},
+    FunctionHash, NetworkId, Op, Tool, ToolBundle, TopicId, api::Base64, functions::ToolFunction,
 };
-use tool_node::{OtherTools, ToolNode, ToolNodeError};
+use tool_node::{SpaceTopic, ToolNode, ToolNodeError};
 use tool_store::Topic;
 
 use super::{ToolsRuntime, ToolsRuntimeError};
@@ -25,14 +22,21 @@ use crate::personal_space::{BridgedCall, Permission, PersonalOp};
 const IDENTITY_FUNCTION_NAME: &str = "identity";
 const IDENTITY_TOPIC_TYPE: &str = "identity";
 const SET_IDENTITY_OP_TYPE: &str = "set-identity";
-const ANSWER_LIMIT: Duration = Duration::from_secs(30);
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct Identity {
-    /// Empty until the person says it.
-    pub name: String,
-    pub avatar_jpeg_base64: Option<String>,
+/// The app's first screen waits for the name.
+const NAME_WAIT: Duration = Duration::from_secs(5);
+
+/// What becomes of the person's picture as they save who they are. A picture
+/// that could not be read is left as it was, not lost.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, specta::Type)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum AvatarChange {
+    LeftAsItWas,
+    Removed,
+    #[serde(rename_all = "camelCase")]
+    Replaced {
+        jpeg_base64: String,
+    },
 }
 
 /// A tool that asked who the person is, and what they said.
@@ -41,24 +45,6 @@ pub struct Identity {
 pub struct IdentityPermission {
     pub tool_id: NetworkId,
     pub permission: Permission,
-}
-
-#[derive(Deserialize)]
-struct IdentityFunctionOutput {
-    name: String,
-    avatar: Option<String>,
-}
-
-struct RefusesCallsToOtherTools;
-
-impl OtherTools for RefusesCallsToOtherTools {
-    fn call(&self, _call: CallToOtherTools) -> BoxFuture<'_, Result<Value, OtherToolsError>> {
-        Box::pin(async {
-            Err(OtherToolsError::Failed(
-                "the identity tool calls no other".to_string(),
-            ))
-        })
-    }
 }
 
 impl ToolsRuntime {
@@ -88,49 +74,88 @@ impl ToolsRuntime {
         Ok(())
     }
 
-    /// The whole of who the person is, in place of what they had said.
-    pub async fn save_identity(&self, identity: Identity) -> Result<(), ToolsRuntimeError> {
+    pub async fn save_identity(
+        &self,
+        name: &str,
+        avatar: AvatarChange,
+    ) -> Result<(), ToolsRuntimeError> {
         // One at a time: two first ones would each start a private topic.
         let _changing = self.changing.lock().await;
         let tool_id = self.identity_tool_id().ok_or_else(|| {
             ToolsRuntimeError::Refused("there is no identity tool to save it in".to_string())
         })?;
-        let avatar_jpeg = identity
-            .avatar_jpeg_base64
-            .map(|avatar| serde_json::from_value::<Base64>(json!(avatar)))
-            .transpose()
-            .map_err(|error| ToolsRuntimeError::Refused(error.to_string()))?;
         let tool = self.get(tool_id).await?;
         self.with_node(tool, async |node| {
-            publish_identity(node, &identity.name, avatar_jpeg).await
+            let private_topic = private_topic_of_identity(node).await?;
+            let avatar = match avatar {
+                AvatarChange::LeftAsItWas => {
+                    let saved = node.own_last_op(&private_topic.id())?;
+                    saved.and_then(|op| op.written.blobs.first().copied())
+                }
+                AvatarChange::Removed => None,
+                AvatarChange::Replaced { jpeg_base64 } => {
+                    let Base64(jpeg) = serde_json::from_value(json!(jpeg_base64))
+                        .map_err(|error| ToolsRuntimeError::Refused(error.to_string()))?;
+                    let topic = Some(private_topic.id());
+                    let blob = node.store_blob(jpeg, "image/jpeg", topic).await?;
+                    // What is saved must never name a picture the device could
+                    // lose.
+                    self.blobs.persist().await?;
+                    Some(blob)
+                }
+            };
+            private_topic
+                .publish(
+                    SET_IDENTITY_OP_TYPE,
+                    json!({ "name": name }),
+                    avatar.into_iter().collect(),
+                )
+                .await?;
+            Ok(())
         })
-        .await??;
-        Ok(())
+        .await?
     }
 
-    /// Who the person is, or nothing where there never was an identity tool.
-    pub async fn identity(&self) -> Result<Option<Identity>, ToolsRuntimeError> {
+    /// The name the person goes by, empty until they say it, or nothing where
+    /// there never was an identity tool. Without their picture, which takes
+    /// being in the private topic again.
+    pub async fn identity_name(&self) -> Result<Option<String>, ToolsRuntimeError> {
         let Some(tool_id) = self.identity_tool_id() else {
             return Ok(None);
         };
+        // Known without opening its node: too slow a first start would go on
+        // without asking them.
+        let dir = self.data_folder.network_dir(tool_id)?;
+        if tool_node::subscribed_topics_in(&dir).is_ok_and(|topics| topics.is_empty()) {
+            return Ok(Some(String::new()));
+        }
         let tool = self.get(tool_id).await?;
-        let function = identity_function(&tool)?;
-        let deadline = Instant::now() + ANSWER_LIMIT;
-        let output = self
-            .with_node_by(deadline, tool.clone(), async |node| {
-                node.execute_call(function, &json!({}), &RefusesCallsToOtherTools, deadline)
-                    .await
-            })
+        let deadline = Instant::now() + NAME_WAIT;
+        let saved = self
+            .with_node_by(deadline, tool, async |node| saved_identity(node))
             .await?
             .ok_or_else(|| {
                 ToolsRuntimeError::Refused("the identity tool took too long to open".to_string())
             })??;
-        let IdentityFunctionOutput { name, avatar } = serde_json::from_value(output)
-            .map_err(|error| ToolsRuntimeError::Refused(error.to_string()))?;
-        Ok(Some(Identity {
-            name,
-            avatar_jpeg_base64: avatar,
-        }))
+        let name =
+            saved.and_then(|op| Some(op.written.payload["name"].as_str()?.trim().to_string()));
+        Ok(Some(name.unwrap_or_default()))
+    }
+
+    pub async fn identity_avatar_jpeg(&self) -> Result<Option<Base64>, ToolsRuntimeError> {
+        let Some(tool_id) = self.identity_tool_id() else {
+            return Ok(None);
+        };
+        let tool = self.get(tool_id).await?;
+        self.with_node(tool, async |node| {
+            let saved = saved_identity(node)?;
+            let Some(blob) = saved.and_then(|op| op.written.blobs.first().copied()) else {
+                return Ok(None);
+            };
+            let shown = node.read_blob(&blob).await?;
+            Ok(shown.map(|shown| Base64(shown.bytes)))
+        })
+        .await?
     }
 
     pub async fn identity_permissions(&self) -> Result<Vec<IdentityPermission>, ToolsRuntimeError> {
@@ -203,32 +228,31 @@ fn identity_function(tool: &Tool) -> Result<&ToolFunction, ToolsRuntimeError> {
         })
 }
 
-async fn publish_identity(
-    node: &ToolNode,
-    name: &str,
-    avatar_jpeg: Option<Base64>,
-) -> Result<(), ToolNodeError> {
-    let started = node
+fn topic_id_of_identity(node: &ToolNode) -> Result<Option<TopicId>, ToolNodeError> {
+    Ok(node
         .list_topics()?
         .into_iter()
         .find_map(|topic| match topic {
             Topic::Space { id, topic_type } if topic_type == IDENTITY_TOPIC_TYPE => Some(id),
             _ => None,
-        });
-    let private_topic = match started {
+        }))
+}
+
+/// Made the first time the person says who they are.
+async fn private_topic_of_identity(node: &ToolNode) -> Result<SpaceTopic, ToolNodeError> {
+    let private_topic = match topic_id_of_identity(node)? {
         Some(id) => node.open_space(&id)?,
         None => node.create_space(IDENTITY_TOPIC_TYPE).await?,
     };
     private_topic.wait_until_joined().await?;
-    let mut blobs = Vec::new();
-    if let Some(Base64(jpeg)) = avatar_jpeg {
-        let topic = Some(private_topic.id());
-        blobs.push(node.store_blob(jpeg, "image/jpeg", topic).await?);
-    }
-    private_topic
-        .publish(SET_IDENTITY_OP_TYPE, json!({ "name": name }), blobs)
-        .await?;
-    Ok(())
+    Ok(private_topic)
+}
+
+fn saved_identity(node: &ToolNode) -> Result<Option<Op>, ToolNodeError> {
+    let Some(topic) = topic_id_of_identity(node)? else {
+        return Ok(None);
+    };
+    Ok(node.own_last_op(&topic)?)
 }
 
 #[cfg(test)]

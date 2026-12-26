@@ -24,13 +24,13 @@
 	import { m } from '../lib/paraglide/messages.js';
 	import { getLocale } from '../lib/paraglide/runtime.js';
 	import {
+		identityNameQuery,
 		identityPermissionsQuery,
-		identityQuery,
 	} from '../lib/queries/identity';
 
 	const credits = createQuery(() => creditsQuery());
 	const attempts = new Attempts();
-	const identity = createQuery(() => identityQuery());
+	const identityName = createQuery(() => identityNameQuery());
 	const permissions = createQuery(() => identityPermissionsQuery());
 	const toolsThatSeeIt = $derived(
 		permissions.data?.filter(({ permission }) => permission === 'granted'),
@@ -46,8 +46,8 @@
 	<List insetIos strongIos mediaList>
 		<ListItem
 			link="/identity/"
-			title={identity.data?.name || m.identity_title()}
-			subtitle={identity.data?.name ? m.identity_title() : undefined}
+			title={identityName.data || m.identity_title()}
+			subtitle={identityName.data ? m.identity_title() : undefined}
 			data-testid="account-identity"
 		>
 			{#snippet media()}<Avatar size={48} />{/snippet}
