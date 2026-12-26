@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/svelte-query';
 
-import { commands } from '../bindings';
-import { queryClient } from './client';
+import { type Permission, commands } from '../bindings';
+import { mutate, queryClient } from './client';
 import { keys } from './keys';
 
 const JPEG_DATA_URL = 'data:image/jpeg;base64,';
@@ -42,6 +42,22 @@ export async function saveIdentity({ name, avatarUrl }: Identity) {
 		// the first time.
 		refetchType: 'all',
 	});
+}
+
+export const identityPermissionsQuery = () =>
+	queryOptions({
+		queryKey: keys.identityPermissions,
+		queryFn: () => commands.identityPermissions(),
+		// A tool can ask at any time.
+		staleTime: 0,
+	});
+
+export async function saveIdentityPermission(
+	toolId: string,
+	permission: Permission,
+) {
+	await mutate(commands.setIdentityPermission(toolId, permission));
+	await queryClient.invalidateQueries({ queryKey: keys.identityPermissions });
 }
 
 /** Resolves once the person has said who they are, or it can't be known: it

@@ -25,7 +25,7 @@ pub use bridged_calls::{
 pub use change_requests::VersionInfo;
 pub use changes::{ToolsChange, ToolsSnapshot};
 pub use editing::DataCopy;
-pub use identity::Identity;
+pub use identity::{Identity, IdentityPermission};
 pub use networks::{ToolEvent, ToolEventKind};
 pub use shared_bundles::SharingError;
 pub use versions::{PublishedCheck, PublishedTool};

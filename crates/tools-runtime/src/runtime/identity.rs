@@ -12,15 +12,15 @@ use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tool::{
-    NetworkId, ToolBundle,
+    FunctionHash, NetworkId, Tool, ToolBundle,
     api::{Base64, CallToOtherTools},
-    functions::OtherToolsError,
+    functions::{OtherToolsError, ToolFunction},
 };
 use tool_node::{OtherTools, ToolNode, ToolNodeError};
 use tool_store::Topic;
 
 use super::{ToolsRuntime, ToolsRuntimeError};
-use crate::personal_space::PersonalOp;
+use crate::personal_space::{BridgedCall, Permission, PersonalOp};
 
 const IDENTITY_FUNCTION_NAME: &str = "identity";
 const IDENTITY_TOPIC_TYPE: &str = "identity";
@@ -33,6 +33,14 @@ pub struct Identity {
     /// Empty until the person says it.
     pub name: String,
     pub avatar_jpeg_base64: Option<String>,
+}
+
+/// A tool that asked who the person is, and what they said.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct IdentityPermission {
+    pub tool_id: NetworkId,
+    pub permission: Permission,
 }
 
 #[derive(Deserialize)]
@@ -106,14 +114,7 @@ impl ToolsRuntime {
             return Ok(None);
         };
         let tool = self.get(tool_id).await?;
-        let function = tool
-            .functions()
-            .iter()
-            .find(|(name, _)| name.as_str() == IDENTITY_FUNCTION_NAME)
-            .map(|(_, function)| function)
-            .ok_or_else(|| {
-                ToolsRuntimeError::Refused("the identity tool does not say who it is".to_string())
-            })?;
+        let function = identity_function(&tool)?;
         let deadline = Instant::now() + ANSWER_LIMIT;
         let output = self
             .with_node_by(deadline, tool.clone(), async |node| {
@@ -132,9 +133,74 @@ impl ToolsRuntime {
         }))
     }
 
+    pub async fn identity_permissions(&self) -> Result<Vec<IdentityPermission>, ToolsRuntimeError> {
+        let Some(identity_tool) = self.identity_tool_id() else {
+            return Ok(Vec::new());
+        };
+        let function_hash = self.identity_function_hash(identity_tool).await?;
+        let personal = self.personal_space.contents();
+        let decided = &personal.borrow().decided_permissions;
+        let permission_of = |tool_id| {
+            let permissions = &decided.get(&(tool_id, function_hash))?.permissions;
+            permissions.get(&identity_tool).copied()
+        };
+        let tool_ids = self.recorded().into_iter().map(|record| record.network_id);
+        Ok(tool_ids
+            .filter_map(|tool_id| {
+                let permission = permission_of(tool_id)?;
+                Some(IdentityPermission {
+                    tool_id,
+                    permission,
+                })
+            })
+            .collect())
+    }
+
+    pub async fn set_identity_permission(
+        &self,
+        IdentityPermission {
+            tool_id,
+            permission,
+        }: IdentityPermission,
+    ) -> Result<(), ToolsRuntimeError> {
+        let target = self.identity_tool_id().ok_or_else(|| {
+            ToolsRuntimeError::Refused("there is no identity tool to ask".to_string())
+        })?;
+        let call = BridgedCall {
+            caller: tool_id,
+            function_hash: self.identity_function_hash(target).await?,
+            target,
+        };
+        self.personal_space
+            .publish(match permission {
+                Permission::Granted => PersonalOp::GrantBridgedCallPermission(call),
+                Permission::Denied => PersonalOp::DenyBridgedCallPermission(call),
+            })
+            .await?;
+        Ok(())
+    }
+
+    async fn identity_function_hash(
+        &self,
+        identity_tool: NetworkId,
+    ) -> Result<FunctionHash, ToolsRuntimeError> {
+        let tool = self.get(identity_tool).await?;
+        Ok(identity_function(&tool)?.definition.hash)
+    }
+
     pub(super) fn identity_tool_id(&self) -> Option<NetworkId> {
         self.personal_space.contents().borrow().identity_tool_id
     }
+}
+
+fn identity_function(tool: &Tool) -> Result<&ToolFunction, ToolsRuntimeError> {
+    tool.functions()
+        .iter()
+        .find(|(name, _)| name.as_str() == IDENTITY_FUNCTION_NAME)
+        .map(|(_, function)| function)
+        .ok_or_else(|| {
+            ToolsRuntimeError::Refused("the identity tool does not say who it is".to_string())
+        })
 }
 
 async fn publish_identity(

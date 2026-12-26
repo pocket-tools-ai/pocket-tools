@@ -201,6 +201,31 @@ document.getElementById('listen').addEventListener('click', () => show(microphon
 document.getElementById('sneak').addEventListener('click', () => show(unwrapped({ audio: true })));
 `;
 
+const IDENTITY = readFileSync(
+	path.join(
+		import.meta.dirname,
+		'../../identity/functions/identity/definition.json',
+	),
+	'utf8',
+);
+
+const GREETING_PAGE = `<!doctype html>
+<meta charset="utf-8" />
+<title>Salutació</title>
+<button id="greet" type="button">Saluda'm</button>
+<p id="answered"></p>
+<script type="module" src="app.js"></script>
+`;
+
+const GREETING_SCRIPT = `import { callOne } from './__api.js';
+
+document.getElementById('greet').addEventListener('click', async () => {
+	const answered = document.getElementById('answered');
+	answered.textContent = '';
+	answered.textContent = await callOne('identity', {}).then(({ name }) => 'Hola, ' + name, () => 'Hola');
+});
+`;
+
 /** What each fixture tool changes in a copy of the shopping list's files,
  * the only fixture tool kept whole. */
 const CHANGES = {
@@ -267,6 +292,12 @@ const CHANGES = {
 		rename(tool, 'Escolta');
 		write(tool, ui('index.html'), LISTENING_PAGE);
 		write(tool, ui('app.js'), LISTENING_SCRIPT);
+	},
+	greeting: tool => {
+		rename(tool, 'Salutació');
+		write(tool, 'external-functions/identity.json', IDENTITY);
+		write(tool, ui('index.html'), GREETING_PAGE);
+		write(tool, ui('app.js'), GREETING_SCRIPT);
 	},
 } satisfies Record<string, (tool: string) => void>;
 

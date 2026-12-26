@@ -3,6 +3,13 @@ import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
+import {
+	agreeToInstall,
+	inTool,
+	overTool,
+	untilToolShown,
+} from '../setup/gestures.ts';
+import { toolFile } from '../setup/tool-files.ts';
 
 describe('who the person is, asked before anything else', () => {
 	const devices = temporaryDevices();
@@ -67,5 +74,47 @@ describe('who the person is, asked before anything else', () => {
 				}),
 			{ timeoutMsg: 'her picture never showed' },
 		);
+	});
+
+	async function untilGreeted(expected: string) {
+		await inTool(marta, async () => {
+			await marta.browser.waitUntil(
+				async () => {
+					await marta.browser.$('#greet').click();
+					await marta.browser.pause(300);
+					return (await marta.browser.$('#answered').getText()) === expected;
+				},
+				{ timeout: 20_000, timeoutMsg: `it never said ${expected}` },
+			);
+		});
+	}
+
+	step('a tool she lets see it is on her profile', async () => {
+		await marta.browser.execute(
+			file => void window.toolApiForTests.openToolFile(file),
+			toolFile('greeting', devices.dir),
+		);
+		await agreeToInstall(marta);
+		await untilToolShown(marta, 30_000);
+		await inTool(marta, () => marta.browser.$('#greet').click());
+		await overTool(marta, async () => {
+			await marta.$('bridged-call-allow').waitForClickable();
+			await marta.$('bridged-call-allow').click();
+			await marta.browser.$('.dialog.modal-in').waitForExist({ reverse: true });
+		});
+		await untilGreeted('Hola, Marta Puig');
+
+		await marta.$('account-identity').$('.item-link').click();
+		await marta.page('identity-page');
+		await marta.$('identity-seen-by').waitForDisplayed();
+		assert.match(await marta.$('identity-seen-by').getText(), /Salutació/);
+	});
+
+	step('where she stops it from seeing it, and lets it again', async () => {
+		const maySeeIt = marta.$('identity-seen-by').$('.toggle');
+		await maySeeIt.click();
+		await untilGreeted('Hola');
+		await maySeeIt.click();
+		await untilGreeted('Hola, Marta Puig');
 	});
 });

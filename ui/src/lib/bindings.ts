@@ -11,6 +11,9 @@ export const commands = {
 	/**  Who the person is, or nothing where there never was an identity tool. */
 	identity: (options?: InvokeOptions) => __TAURI_INVOKE<Identity | null>("identity", undefined, options),
 	saveIdentity: (identity: Identity, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_identity", { identity }, options),
+	/**  The tools that asked who the person is, and what they said to each. */
+	identityPermissions: (options?: InvokeOptions) => __TAURI_INVOKE<IdentityPermission[]>("identity_permissions", undefined, options),
+	setIdentityPermission: (toolId: string, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_identity_permission", { toolId, permission }, options),
 	tool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolInfo>("tool", { toolId }, options),
 	setMicrophonePermission: (toolId: string, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_microphone_permission", { toolId, permission }, options),
 	/**  Lets this window's next request for the microphone through. */
@@ -407,6 +410,12 @@ export type Identity = {
 	/**  Empty until the person says it. */
 	name: string,
 	avatarJpegBase64: string | null,
+};
+
+/**  A tool that asked who the person is, and what they said. */
+export type IdentityPermission = {
+	toolId: string,
+	permission: Permission,
 };
 
 export type InstalledTool = {
