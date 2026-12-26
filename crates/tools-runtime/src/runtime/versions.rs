@@ -15,8 +15,9 @@ use tool::{BundleHash, GenesisNonce, NetworkId, Tool, ToolBundle, ToolError};
 use super::{ToolsRuntime, ToolsRuntimeError, locked, run_blocking};
 use crate::personal_space::ToolRecord;
 
-/// How long installing waits for the author's versions to arrive.
-const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long installing, or asking the author for a change, waits for the
+/// author's versions to arrive.
+pub(super) const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Someone's tool, in a version that its author published, for the person to
 /// install or not. Only `check_published` gives one.
