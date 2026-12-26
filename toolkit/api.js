@@ -50,12 +50,12 @@ const refused = message => new DOMException(message, 'NotAllowedError');
 function askTheAppBeforeTheMicrophone(devices) {
 	const getUserMedia = devices.getUserMedia.bind(devices);
 	devices.getUserMedia = async constraints => {
-		if (constraints?.audio) await letMeRequestMicrophone();
+		if (constraints?.audio) await askAppToExpectMicrophoneRequest();
 		return getUserMedia(constraints);
 	};
 }
 
-async function letMeRequestMicrophone() {
+async function askAppToExpectMicrophoneRequest() {
 	if (readOnly) {
 		offerApp();
 		throw refused('only the app has a microphone for a tool');
@@ -286,7 +286,7 @@ export function topicLogs(topicId, onLogs) {
 		}
 	};
 
-	const tell = () => {
+	const callOnLogsWithAllRead = () => {
 		if (!following || !readAll) return;
 		const all = [...logs.values()].map(log => ({ ...log, ops: [...log.ops] }));
 		const inOrder = all
@@ -302,7 +302,7 @@ export function topicLogs(topicId, onLogs) {
 		for (const op of await getLog(topicId, logId, ops.length, length)) {
 			ops[op.position] = op;
 		}
-		tell();
+		callOnLogsWithAllRead();
 	}
 
 	// Listening before the first read, so nothing written in between is missed.
@@ -313,7 +313,7 @@ export function topicLogs(topicId, onLogs) {
 		.then(all => Promise.all(all.map(read)))
 		.then(() => {
 			readAll = true;
-			tell();
+			callOnLogsWithAllRead();
 		})
 		.catch(console.error);
 

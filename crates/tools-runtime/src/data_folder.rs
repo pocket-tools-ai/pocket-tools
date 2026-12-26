@@ -43,7 +43,7 @@ impl DataFolder {
 
     /// Where a node runs for a tool that is only looked at: a folder of its
     /// own each time, which whoever asks for it removes.
-    pub(crate) fn passing_network_dir(&self) -> io::Result<PathBuf> {
+    pub(crate) fn new_temporary_network_dir(&self) -> io::Result<PathBuf> {
         self.dir_among_networks(&format!("checking-{}", uuid::Uuid::new_v4().simple()))
     }
 

@@ -87,8 +87,8 @@ struct NoBlobs;
 
 #[async_trait::async_trait]
 impl tool_relay::BlobRelay for NoBlobs {
-    async fn get(&self, _: &BlobHash, _: u64) -> Result<tool_relay::Got, anyhow::Error> {
-        Ok(tool_relay::Got::Missing)
+    async fn get(&self, _: &BlobHash, _: u64) -> Result<tool_relay::RelayBlob, anyhow::Error> {
+        Ok(tool_relay::RelayBlob::Missing)
     }
 
     async fn has(&self, _: &BlobHash) -> Result<bool, anyhow::Error> {
@@ -318,7 +318,7 @@ async fn a_new_version_brings_only_the_files_that_changed() {
     .await;
     until("Joan has the first version's bundle", async || {
         joan.blobs()
-            .device()
+            .blobs_of_every_tool()
             .read_bundle(first_bundle)
             .await
             .unwrap()
@@ -329,7 +329,7 @@ async fn a_new_version_brings_only_the_files_that_changed() {
     let next = restyled_list(&first);
     let (next_bundle, _kept) = marta
         .blobs()
-        .device()
+        .blobs_of_every_tool()
         .put_bundle(next.bundle())
         .await
         .unwrap();
@@ -340,7 +340,7 @@ async fn a_new_version_brings_only_the_files_that_changed() {
         .unwrap();
     let bundle = until("Joan has the new version's bundle", async || {
         joan.blobs()
-            .device()
+            .blobs_of_every_tool()
             .read_bundle(next_bundle)
             .await
             .unwrap()
@@ -395,7 +395,7 @@ async fn a_change_request_brings_the_version_it_was_made_from() {
         .await
         .unwrap();
     blobs
-        .keep_running(first.network_id(), next_bundle)
+        .keep_running_bundle(first.network_id(), next_bundle)
         .await
         .unwrap();
     drop(kept);
@@ -409,7 +409,12 @@ async fn a_change_request_brings_the_version_it_was_made_from() {
     let mut files = first.bundle().files().clone();
     files.insert("ui/joan.css".to_string(), b"h1 { color: red }".to_vec());
     let edited = tool::ToolBundle::new(files).unwrap();
-    let (asked, _kept) = joan.blobs().device().put_bundle(&edited).await.unwrap();
+    let (asked, _kept) = joan
+        .blobs()
+        .blobs_of_every_tool()
+        .put_bundle(&edited)
+        .await
+        .unwrap();
     joan.versions()
         .create_change_request_with_bundle(asked, first.rules_hash(), parent)
         .await
@@ -438,7 +443,7 @@ async fn a_version_that_lists_a_file_twice_is_refused() {
     let martas = Credentials::generate();
     let marta = open_list(dir.path(), &martas, &martas).await;
     let next = restyled_list(marta.tool());
-    let blobs = marta.blobs().device();
+    let blobs = marta.blobs().blobs_of_every_tool();
     let (bundle, _kept) = blobs.put_bundle(next.bundle()).await.unwrap();
     let listed = blobs.bundle_files(bundle).await.unwrap();
 
@@ -459,10 +464,14 @@ async fn a_version_that_lists_a_file_twice_is_refused() {
         .await
         .unwrap();
     let running = marta.tool().bundle().hash();
-    let update = marta.versions().update(running).await.unwrap();
+    let update = marta
+        .versions()
+        .check_newest_version(running)
+        .await
+        .unwrap();
     assert!(matches!(
         update,
-        tool_node::Update::Refused(tool_node::Unsound::NotAsTheAppListsIt)
+        tool_node::NewestVersionCheck::Refused(tool_node::WhyVersionIsRefused::NotAsTheAppListsIt)
     ));
     marta.close().await;
 }
@@ -519,7 +528,7 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
         .unwrap();
     let plain = BlobHash::of(&picture());
     assert_ne!(encrypted, plain);
-    assert!(!marta.blobs().device().has(plain).await);
+    assert!(!marta.blobs().blobs_of_every_tool().has(plain).await);
     let named = secrets
         .publish("add-item", json!({ "text": "foto" }), vec![encrypted])
         .await
@@ -600,7 +609,7 @@ async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
 
 /// The blobs the node keeps for its tool, whatever else keeps them.
 async fn kept_for_the_tool(node: &ToolNode) -> HashSet<BlobHash> {
-    let tags = node.blobs().device().store().tags();
+    let tags = node.blobs().blobs_of_every_tool().store().tags();
     let prefix = format!("tool/{}/needed/", node.tool().network_id());
     let kept: Vec<_> = tags
         .list_prefix(prefix)
@@ -633,7 +642,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
     let next = restyled_list(&first);
     let (next_bundle, _kept) = node
         .blobs()
-        .device()
+        .blobs_of_every_tool()
         .put_bundle(next.bundle())
         .await
         .unwrap();
@@ -657,14 +666,17 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
     assert!(size_from(&node, &alpn, first_list).await.is_err());
     // The app keeps the bundle the tool runs, which is not the node's to
     // let go of.
-    let running = node.blobs().device().read_bundle(first.bundle().hash());
+    let running = node
+        .blobs()
+        .blobs_of_every_tool()
+        .read_bundle(first.bundle().hash());
     assert!(running.await.unwrap().is_some());
     node.close().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn what_the_relay_holds_under_another_hash_is_refused() {
-    use tool_relay::{BlobRelay, Got};
+    use tool_relay::{BlobRelay, RelayBlob};
     let relay = MemRelay::default();
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
@@ -674,7 +686,8 @@ async fn what_the_relay_holds_under_another_hash_is_refused() {
     node.blobs().upload_bundle(bundle).await.unwrap();
     node.close().await;
     let real = BlobHash::from(*bundle.as_bytes());
-    let Got::Encoded(encoded) = relay.get(&real, tool_store::MAX_BLOB_BYTES).await.unwrap() else {
+    let RelayBlob::Encoded(encoded) = relay.get(&real, tool_store::MAX_BLOB_BYTES).await.unwrap()
+    else {
         panic!("the relay holds the bundle")
     };
     let claimed = BlobHash::of(b"something else");
@@ -722,7 +735,7 @@ impl Watched {
 
 #[async_trait::async_trait]
 impl tool_relay::BlobRelay for Watched {
-    async fn get(&self, blob: &BlobHash, max_size: u64) -> anyhow::Result<tool_relay::Got> {
+    async fn get(&self, blob: &BlobHash, max_size: u64) -> anyhow::Result<tool_relay::RelayBlob> {
         self.relay.get(blob, max_size).await
     }
 
@@ -784,7 +797,12 @@ async fn a_tool_reads_none_of_the_devices_other_blobs() {
     let martas = Credentials::generate();
     let marta = open_list(dir.path(), &martas, &martas).await;
     // As another tool on the device would have kept it.
-    let _kept = marta.blobs().device().put(picture()).await.unwrap();
+    let _kept = marta
+        .blobs()
+        .blobs_of_every_tool()
+        .put(picture())
+        .await
+        .unwrap();
     let elsewhere = BlobHash::of(&picture());
     assert!(marta.read_blob(&elsewhere).await.unwrap().is_none());
     let own = marta

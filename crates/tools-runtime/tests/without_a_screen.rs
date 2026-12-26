@@ -11,7 +11,7 @@ use tool::{
 use tools_runtime::{BridgedCallError, CallingTool, DataFolder, DecisionNeeded, ToolsRuntime};
 
 async fn create(runtime: &ToolsRuntime, files: TestTool) -> NetworkId {
-    let first_version = runtime.made_here(files.bundle()).unwrap();
+    let first_version = runtime.add_genesis_by_this_device(files.bundle()).unwrap();
     runtime.create_tool(first_version).await.unwrap()
 }
 

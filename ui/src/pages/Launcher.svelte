@@ -26,7 +26,7 @@
 
 	import Avatar from '../lib/Avatar.svelte';
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import WaitingBadge from '../lib/WaitingBadge.svelte';
+	import ChangeRequestsBadge from '../lib/ChangeRequestsBadge.svelte';
 	import { commands } from '../lib/bindings';
 	import { alertOnFailure } from '../lib/dialogs';
 	import { installFromFile } from '../lib/links';
@@ -182,7 +182,7 @@
 			>
 				<span class="icon">
 					{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
-					<WaitingBadge toolId={tool.id} />
+					<ChangeRequestsBadge toolId={tool.id} />
 				</span>
 				<span class="name">{tool.name}</span>
 			</button>

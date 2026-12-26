@@ -28,19 +28,22 @@ pub fn renamed(files: &ToolBundle, from: &str, to: &str) -> Result<ToolBundle, P
 }
 
 /// The manifest and the icon it names, apart from everything else the tool is.
-pub(crate) struct Naming {
-    pub(crate) naming: BTreeMap<String, Vec<u8>>,
-    pub(crate) rest: BTreeMap<String, Vec<u8>>,
+pub(crate) struct SplitFiles {
+    pub(crate) manifest_and_icon: BTreeMap<String, Vec<u8>>,
+    pub(crate) other_files: BTreeMap<String, Vec<u8>>,
 }
 
-impl Naming {
-    pub(crate) fn of(files: &ToolBundle) -> Result<Self, Problem> {
+impl SplitFiles {
+    pub(crate) fn split_off_manifest_and_icon(files: &ToolBundle) -> Result<Self, Problem> {
         let icon = files.manifest()?.icon;
         let (naming, rest) = files
             .files()
             .clone()
             .into_iter()
             .partition(|(path, _)| path == MANIFEST_PATH || *path == icon);
-        Ok(Naming { naming, rest })
+        Ok(SplitFiles {
+            manifest_and_icon: naming,
+            other_files: rest,
+        })
     }
 }

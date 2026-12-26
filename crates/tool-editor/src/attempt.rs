@@ -4,15 +4,17 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use tool::{MANIFEST_PATH, NetworkId, Problem, ToolBundle, is_kept_by_the_app};
+use tool::{MANIFEST_PATH, NetworkId, Problem, ToolBundle, is_written_only_by_the_app};
 
 use crate::{
     blank,
-    changed_tools::{ChangedTool, ChangedTools, OtherTool, still_to_make, with_changes},
+    changed_tools::{
+        ChangedTool, ChangedTools, OtherTool, rebase_changes_onto_current_tools, with_changes,
+    },
     check::check,
     draft::{Draft, DraftBase, own_files},
     merge::Conflict,
-    naming::{Naming, renamed},
+    naming::{SplitFiles, renamed},
     only_adds::{NotAnAddition, check_only_adds},
     render::PageShown,
     text::{self, OwnPath, TextError},
@@ -110,7 +112,7 @@ fn list_of_files(files: &ToolBundle) -> String {
     let lines: Vec<String> = files
         .files()
         .iter()
-        .filter(|(path, _)| !is_kept_by_the_app(path))
+        .filter(|(path, _)| !is_written_only_by_the_app(path))
         .map(|(path, contents)| format!("- {path} ({} bytes)", contents.len()))
         .collect();
     lines.join("\n")
@@ -164,7 +166,10 @@ impl Request<'_> {
                 let mut asked = String::from(DESCRIBE);
                 let (was, asks) = (base.files(), requested.files());
                 let paths: BTreeSet<&String> = was.keys().chain(asks.keys()).collect();
-                for path in paths.into_iter().filter(|path| !is_kept_by_the_app(path)) {
+                for path in paths
+                    .into_iter()
+                    .filter(|path| !is_written_only_by_the_app(path))
+                {
                     if was.get(path) != asks.get(path) {
                         asked.push_str(&format!(
                             "\n\n## {path}\n\nAs it was:\n{}\n\nAs they would have it:\n{}",
@@ -212,8 +217,8 @@ fn bundle_of(files: BTreeMap<String, Vec<u8>>) -> Result<ToolBundle, AttemptErro
 
 /// `copied` called as `blank` is.
 fn renamed_copy(blank: &ToolBundle, copied: &ToolBundle) -> Result<ToolBundle, AttemptError> {
-    let mut files = Naming::of(copied)?.rest;
-    files.extend(Naming::of(blank)?.naming);
+    let mut files = SplitFiles::split_off_manifest_and_icon(copied)?.other_files;
+    files.extend(SplitFiles::split_off_manifest_and_icon(blank)?.manifest_and_icon);
     Ok(ToolBundle::new(files).expect("every path came from a bundle"))
 }
 
@@ -225,7 +230,7 @@ impl Attempt {
         let attempt = Attempt {
             mode: request.mode(),
             files: draft.files().clone(),
-            changed_tools: still_to_make(&draft.changed_tools, &other_tools),
+            changed_tools: rebase_changes_onto_current_tools(&draft.changed_tools, &other_tools),
             other_tools,
             was_called: draft.name(),
             checked: true,
@@ -440,7 +445,7 @@ impl Attempt {
         let checked = check(before, next, &self.other_tools, &self.changed_tools, page);
         let checked = checked.await;
         self.checked = checked.report.valid();
-        Ok(checked.told())
+        Ok(checked.to_json_for_model())
     }
 
     /// What to tell the model when what it changed does not pass the check;
@@ -476,6 +481,6 @@ impl Attempt {
             // Also those that can't be saved as they are, which saving says.
             Mode::Question => draft.changed_tools.clone(),
         };
-        Ok(draft.becomes(files, changed_tools))
+        Ok(draft.replace_files_and_changed_tools(files, changed_tools))
     }
 }

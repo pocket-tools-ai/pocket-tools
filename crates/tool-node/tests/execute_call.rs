@@ -108,7 +108,7 @@ async fn what_the_code_writes_is_published_all_or_none() {
 
     let refused = ask(&node, &tool, json!({ "items": ["pa", ""] })).await;
     assert!(
-        matches!(refused, Err(ToolNodeError::Node(_))),
+        matches!(refused, Err(ToolNodeError::Store(_))),
         "{refused:?}"
     );
     assert_eq!(items_of(&node).await, Vec::<String>::new());
@@ -147,7 +147,10 @@ async fn nothing_is_published_if_it_may_not_write_in_one_of_the_topics() {
     let dir = tempfile::tempdir().unwrap();
     let blobs = blobs_in(dir.path()).await;
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
-    blobs.keep_running(tool.network_id(), bundle).await.unwrap();
+    blobs
+        .keep_running_bundle(tool.network_id(), bundle)
+        .await
+        .unwrap();
     let node = ToolNode::open(ToolNodeConfig {
         tool: tool.clone(),
         credentials: me,

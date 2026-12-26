@@ -23,7 +23,7 @@ pub struct ToolWindows(Mutex<()>);
 /// pages, light or dark as the system is, so it never flashes white first.
 /// A desktop window shows Framework7's Material look, whose ground is its
 /// surface for the app's colour, #1f2869.
-pub fn ground(theme: Theme) -> Color {
+pub fn window_background_color(theme: Theme) -> Color {
     match theme {
         Theme::Dark => Color(0x0e, 0x0e, 0x12, 255),
         _ => Color(0xfb, 0xf8, 0xfe, 255),
@@ -71,7 +71,7 @@ pub async fn show(
     let window = WebviewWindowBuilder::new(app, label(tool_id), page)
         .title(title)
         .inner_size(420.0, 820.0)
-        .background_color(ground(system_theme(app)))
+        .background_color(window_background_color(system_theme(app)))
         .build()?;
     let app = app.clone();
     window.on_window_event(move |event| {

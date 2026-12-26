@@ -88,7 +88,7 @@ impl ToolNode {
         } = operation;
         let author = self.author();
         self.store
-            .draft(topic_id, &author, op_type, payload.clone(), Vec::new())?;
+            .validate_op_to_write(topic_id, &author, op_type, payload.clone(), Vec::new())?;
         match topic_or_space(self, topic_id)? {
             TopicOrSpace::Space(space) => space.check_may_write(),
             TopicOrSpace::Topic(_) => Ok(()),

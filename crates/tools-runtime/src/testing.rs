@@ -81,7 +81,10 @@ impl Device {
     /// Makes a tool called Compra from files that are nobody's: it is this
     /// device's.
     pub async fn create(&self, files: TestTool) -> NetworkId {
-        let first_version = self.tools.made_here(files.bundle()).unwrap();
+        let first_version = self
+            .tools
+            .add_genesis_by_this_device(files.bundle())
+            .unwrap();
         self.tools.create_tool(first_version).await.unwrap()
     }
 
@@ -110,7 +113,7 @@ impl Device {
     }
 
     pub async fn close(&self) {
-        for record in self.tools.recorded() {
+        for record in self.tools.tool_records() {
             self.tools.close(record.network_id).await;
         }
         self.tools.shut_down().await;
@@ -134,7 +137,7 @@ pub async fn until<T>(what: &str, mut check: impl AsyncFnMut() -> Option<T>) -> 
 }
 
 pub fn record(device: &Device, tool_id: NetworkId) -> ToolRecord {
-    device.tools.record(tool_id).unwrap()
+    device.tools.tool_record(tool_id).unwrap()
 }
 
 /// The node of the tool, as it is if the tool is open, or opened.

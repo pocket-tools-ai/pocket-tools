@@ -25,7 +25,7 @@ impl ToolStore {
     // would judge otherwise once it arrives, so the draft is refused. The
     // same goes for the author's own operation before it, which every
     // device judges before this one.
-    pub fn draft(
+    pub fn validate_op_to_write(
         &self,
         topic: &TopicId,
         author: &Author,

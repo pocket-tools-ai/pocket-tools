@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use iroh_blobs::Hash;
 use serde::Serialize;
-use tool::{Author, BundleHash, OpHash, is_kept_by_the_app};
+use tool::{Author, BundleHash, OpHash, is_written_only_by_the_app};
 use tool_store::{ChangeRequest, RequestState, StoreError, Version};
 
 use super::VersionsTopic;
@@ -117,7 +117,7 @@ async fn changed_files(
     let paths: BTreeSet<&String> = before.keys().chain(after.keys()).collect();
     let changed = paths
         .into_iter()
-        .filter(|path| !is_kept_by_the_app(path))
+        .filter(|path| !is_written_only_by_the_app(path))
         .filter(|path| before.get(*path) != after.get(*path));
     Some(changed.cloned().collect())
 }

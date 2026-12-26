@@ -255,7 +255,7 @@ fn fuzz_topic(
             Ok(Ok(())) => {}
         }
         tally.accepted += 1;
-        topic.keep(hash, op);
+        topic.add_accepted_op(hash, op);
         for r in &refs {
             known
                 .entry(generic_path(&r.path))
@@ -402,7 +402,7 @@ fn looked_up(
     // pointed at an earlier operation instead, it lets them ask the next.
     let mut found = Vec::new();
     while let Some(path) = topic
-        .looked_up(&op(tagged.clone()))
+        .hashes_looked_up_by_rules(&op(tagged.clone()))
         .iter()
         .find_map(|hash| paths_by_hash.remove(hash))
     {

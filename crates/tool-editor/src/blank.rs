@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use include_dir::{Dir, DirEntry, include_dir};
 use tool::ToolBundle;
 
-use crate::naming::{Naming, renamed};
+use crate::naming::{SplitFiles, renamed};
 
 /// A name, an icon with the first letter, and a page that shows the name.
 static BLANK_TOOL: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../blank-tool");
@@ -66,6 +66,8 @@ pub fn blank(name: &str) -> ToolBundle {
 
 /// Whether nothing was made of the tool yet, whatever it was named since.
 pub(crate) fn is_blank(files: &ToolBundle) -> bool {
-    let made = |files: &ToolBundle| Naming::of(files).map(|files| files.rest);
+    let made = |files: &ToolBundle| {
+        SplitFiles::split_off_manifest_and_icon(files).map(|files| files.other_files)
+    };
     made(files).is_ok_and(|rest| Ok(rest) == made(&blank("")))
 }

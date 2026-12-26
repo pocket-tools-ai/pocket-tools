@@ -1,7 +1,7 @@
 use tauri::State;
 
-use super::{CommandError, changing_tools};
-use crate::changed::Mutated;
+use super::{CommandError, run_and_report_changed_tools};
+use crate::changed::WithWhatChanged;
 use tool::NetworkId;
 use tools_runtime::{AvatarChange, IdentityPermission, InstalledTool, Permission, ToolsRuntime};
 
@@ -57,10 +57,10 @@ pub async fn set_identity_permission(
     tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
     permission: Permission,
-) -> Result<Mutated<()>, CommandError> {
+) -> Result<WithWhatChanged<()>, CommandError> {
     let said = IdentityPermission {
         tool_id,
         permission,
     };
-    changing_tools(&tools, tools.set_identity_permission(said)).await
+    run_and_report_changed_tools(&tools, tools.set_identity_permission(said)).await
 }

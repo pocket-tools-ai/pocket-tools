@@ -16,8 +16,8 @@ mod tool_name;
 pub use bundle::{
     BundleError, Manifest, ToolBundle,
     layout::{
-        GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, is_kept_by_the_app, is_plain_relative_path,
-        ui_path,
+        GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, is_plain_relative_path,
+        is_written_only_by_the_app, ui_path,
     },
     lineage::Genesis,
 };

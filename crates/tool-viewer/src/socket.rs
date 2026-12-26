@@ -64,7 +64,7 @@ pub(crate) async fn upgrade(
 
 async fn bridge(socket: WebSocket, state: AppState, bundle: BundleHash) {
     let (mut to_page, mut from_page) = socket.split();
-    let watching = match state.viewers.watch(bundle).await {
+    let watching = match state.viewers.open_tool_for_viewer(bundle).await {
         Ok(watching) => watching,
         Err(error) => {
             tracing::info!(%bundle, %error, "not shown");

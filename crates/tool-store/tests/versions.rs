@@ -196,7 +196,11 @@ fn add_item(hash: &str, seq: u64, text: &str, under: RulesHash) -> ReceivedOp {
 }
 
 fn items(store: &ToolStore) -> TopicId {
-    store.topics.topic("items", "").unwrap().id()
+    store
+        .topics
+        .subscribe_to_public_topic("items", "")
+        .unwrap()
+        .id()
 }
 
 fn hashes(store: &ToolStore, topic: &TopicId) -> Vec<OpHash> {
@@ -401,16 +405,22 @@ fn the_versions_topic_is_not_one_of_the_tools() {
     assert_eq!(listed, vec!["items"]);
     let versions = store.tool().versions_topic_id();
     // A tool can't write a version as if it were one of its operations.
-    let forged = store.draft(&versions, &author(AUTHOR), "version", json!({}), Vec::new());
+    let forged =
+        store.validate_op_to_write(&versions, &author(AUTHOR), "version", json!({}), Vec::new());
     assert!(matches!(forged, Err(StoreError::UnknownTopic(_))));
-    assert!(store.topics.topic("$versions", "").is_err());
+    assert!(
+        store
+            .topics
+            .subscribe_to_public_topic("$versions", "")
+            .is_err()
+    );
 }
 
 #[test]
 fn nothing_is_written_or_read_until_a_version_has_its_rules() {
     let store = store(first());
     let topic = items(&store);
-    let unready = store.draft(
+    let unready = store.validate_op_to_write(
         &topic,
         &author(ANNA),
         "add-item",
@@ -428,7 +438,7 @@ fn nothing_is_written_or_read_until_a_version_has_its_rules() {
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
 
     store
-        .draft(
+        .validate_op_to_write(
             &topic,
             &author(ANNA),
             "add-item",
@@ -476,7 +486,7 @@ fn each_operation_is_validated_by_the_rules_it_names() {
     assert!(stricter().rules(&read.written.rules).is_some());
     // What this device writes is under its own bundle's rules.
     let draft = |by: &str, text: &str| {
-        store.draft(
+        store.validate_op_to_write(
             &topic,
             &author(by),
             "add-item",
@@ -534,7 +544,7 @@ fn what_newer_rules_made_waits_for_the_bundle_that_carries_them() {
         assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
         // It keeps writing under its own rules.
         store
-            .draft(
+            .validate_op_to_write(
                 &topic,
                 &author("pau"),
                 "add-item",
@@ -1063,7 +1073,7 @@ fn a_topic_type_the_rules_dropped_can_not_be_opened() {
     );
     let reopened = ToolStore::new(things, database()).unwrap();
     assert!(matches!(
-        reopened.topics.topic("items", ""),
+        reopened.topics.subscribe_to_public_topic("items", ""),
         Err(StoreError::UnknownTopicType(_))
     ));
     assert!(reopened.topics.subscribed().unwrap().is_empty());
@@ -1197,7 +1207,7 @@ fn how_long_many_saves_take() {
     for _ in 0..50 {
         let text = json!({ "text": "pa" });
         store
-            .draft(&topic, &author("pau"), "add-item", text, Vec::new())
+            .validate_op_to_write(&topic, &author("pau"), "add-item", text, Vec::new())
             .unwrap();
     }
     println!("writing takes {:?}", began.elapsed() / 50);

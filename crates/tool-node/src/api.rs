@@ -20,7 +20,8 @@ pub(crate) fn topic_or_space(
     if let Some(space) = node.spaces.get(topic_id) {
         return Ok(TopicOrSpace::Space(space));
     }
-    node.open_topic(topic_id).map(TopicOrSpace::Topic)
+    node.get_synced_public_topic(topic_id)
+        .map(TopicOrSpace::Topic)
 }
 
 impl ToolNode {
@@ -67,7 +68,7 @@ impl ToolNode {
     /// once it is on this device. Decrypted, if it is of a private topic
     /// this device is in.
     pub async fn read_blob(&self, hash: &BlobHash) -> Result<Option<ShownBlob>, ToolNodeError> {
-        let Some(kept) = self.blobs().kept(hash).await? else {
+        let Some(kept) = self.blobs().read_stored_or_named(hash).await? else {
             return Ok(None);
         };
         let space = match kept.of_topic {
@@ -129,7 +130,7 @@ impl ToolNode {
                 topic_id,
             } => json!(self.join_space(&topic_type, topic_id).await?.id()),
             HostCall::GetMembers { topic_id } => {
-                let space = self.open_space(&topic_id)?;
+                let space = self.get_synced_private_topic(&topic_id)?;
                 let members = space.members().borrow().clone();
                 json!(members)
             }
@@ -139,11 +140,11 @@ impl ToolNode {
                 key_bundle,
                 access,
             } => {
-                let space = self.open_space(&topic_id)?;
+                let space = self.get_synced_private_topic(&topic_id)?;
                 json!(space.add_member(&key_bundle, access).await?)
             }
             HostCall::RemoveMember { topic_id, member } => {
-                let space = self.open_space(&topic_id)?;
+                let space = self.get_synced_private_topic(&topic_id)?;
                 json!(space.remove_member(&member).await?)
             }
         })

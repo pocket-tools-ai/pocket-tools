@@ -10,14 +10,14 @@ use p2panda::{Credentials, RelayUrl, network::MdnsDiscoveryMode, node::AckPolicy
 use p2panda_store::SqliteStore;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tokio::sync::broadcast;
-use tool::{Author, Notification, Op, OpHash, Tool, TopicId, api::NewOperations};
+use tool::{Author, Notification, Op, OpHash, Tool, TopicId, api::GrownLog};
 use tool_store::{Database, StoreError, StoreEvent, ToolStore, Topic};
 
 use crate::{
     Blobs, NodeEvent, NodeEvents, Relays, SpaceTopic, ToolBlobs, ToolNodeError, ToolTopic,
     VersionsTopic,
     events::NODE_EVENTS_BUFFER,
-    open_topic::{OpenTopics, Task},
+    open_topic::{SyncingTopics, Task},
     p2panda_ids::author,
     peers::dial_authors,
     relay::{NodeRelay, SyncedTopics},
@@ -144,21 +144,22 @@ impl ToolNode {
         let blobs = ToolBlobs::start(blobs, &store, &p2panda, blob_relay, me).await?;
         let node_events = broadcast::channel(NODE_EVENTS_BUFFER).0;
         // The author's versions first: everything else is validated by them.
-        let versions = VersionsTopic::open(&p2panda, &store, blobs.device(), me).await?;
+        let versions =
+            VersionsTopic::open(&p2panda, &store, blobs.blobs_of_every_tool(), me).await?;
         let topics = Arc::new(ToolTopics {
-            open_topics: OpenTopics::default(),
+            open_topics: SyncingTopics::default(),
             p2panda: p2panda.clone(),
             store: store.clone(),
-            blobs: blobs.device().clone(),
+            blobs: blobs.blobs_of_every_tool().clone(),
             me,
             events: node_events.clone(),
         });
         let spaces = Arc::new(ToolSpaces {
-            open_spaces: OpenTopics::default(),
+            open_spaces: SyncingTopics::default(),
             p2panda: p2panda.clone(),
             logs: logs.clone(),
             store: store.clone(),
-            blobs: blobs.device().clone(),
+            blobs: blobs.blobs_of_every_tool().clone(),
             me,
             events: node_events.clone(),
         });
@@ -204,7 +205,7 @@ impl ToolNode {
 
     async fn open_subscribed(&self, topic: &Topic) -> Result<(), ToolNodeError> {
         match topic {
-            Topic::Open { .. } => self.topics.open(topic).await.map(drop),
+            Topic::Public { .. } => self.topics.open(topic).await.map(drop),
             Topic::Space { .. } => self.spaces.wait_to_join(topic).await.map(drop),
         }
     }
@@ -262,7 +263,7 @@ impl ToolNode {
             return Ok(None);
         };
         match topic {
-            Topic::Open { .. } => drop(self.topics.open(&topic).await?),
+            Topic::Public { .. } => drop(self.topics.open(&topic).await?),
             Topic::Space { .. } => drop(self.spaces.wait_to_join(&topic).await?),
         }
         let me = self.author();
@@ -286,13 +287,20 @@ impl ToolNode {
     }
 
     /// Opens the topic of this type and key, the same one on every device.
-    pub async fn topic(&self, topic_type: &str, key: &str) -> Result<ToolTopic, ToolNodeError> {
-        let topic = self.store.topics.topic(topic_type, key)?;
+    pub async fn topic(
+        &self,
+        subscribe_to_public_topic: &str,
+        key: &str,
+    ) -> Result<ToolTopic, ToolNodeError> {
+        let topic = self
+            .store
+            .topics
+            .subscribe_to_public_topic(subscribe_to_public_topic, key)?;
         self.topics.open(&topic).await
     }
 
     /// A topic in the open that this device already syncs.
-    pub fn open_topic(&self, topic_id: &TopicId) -> Result<ToolTopic, ToolNodeError> {
+    pub fn get_synced_public_topic(&self, topic_id: &TopicId) -> Result<ToolTopic, ToolNodeError> {
         let open = self.topics.get(topic_id);
         open.ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()).into())
     }
@@ -310,12 +318,18 @@ impl ToolNode {
         topic_type: &str,
         topic_id: TopicId,
     ) -> Result<SpaceTopic, ToolNodeError> {
-        let topic = self.store.topics.space(topic_type, topic_id)?;
+        let topic = self
+            .store
+            .topics
+            .subscribe_to_private_topic(topic_type, topic_id)?;
         self.spaces.wait_to_join(&topic).await
     }
 
     /// A private topic that this device already syncs.
-    pub fn open_space(&self, topic_id: &TopicId) -> Result<SpaceTopic, ToolNodeError> {
+    pub fn get_synced_private_topic(
+        &self,
+        topic_id: &TopicId,
+    ) -> Result<SpaceTopic, ToolNodeError> {
         if let Some(open) = self.spaces.get(topic_id) {
             return Ok(open);
         }
@@ -353,7 +367,7 @@ impl ToolNode {
         for topic in self.list_topics()? {
             let id = topic.id();
             for log in self.store.logs.all_logs_for_topic(&id)? {
-                events.push(NodeEvent::Store(StoreEvent::LogGrew(NewOperations {
+                events.push(NodeEvent::Store(StoreEvent::LogGrew(GrownLog {
                     topic_id: id,
                     log,
                 })));
@@ -371,7 +385,7 @@ impl ToolNode {
     /// device's own.
     pub fn notifications(
         &self,
-        grown: &NewOperations,
+        grown: &GrownLog,
         known: u64,
     ) -> Result<Vec<(OpHash, Notification)>, StoreError> {
         let me = self.author();
@@ -434,12 +448,12 @@ impl ToolNode {
     /// `limit`, closes anyway and the rest goes next time. Without a relay,
     /// closes at once.
     pub async fn close_once_delivered(&self, limit: Duration) {
-        self.deliver(limit).await;
+        self.wait_until_relay_has_everything(limit).await;
         self.close().await;
     }
 
     /// Resolves once there is nothing left to deliver, or after `limit`.
-    pub async fn deliver(&self, limit: Duration) {
+    pub async fn wait_until_relay_has_everything(&self, limit: Duration) {
         if let Some(relay) = &self.relay {
             let me = self.credentials.verifying_key();
             let deadline = tokio::time::Instant::now() + limit;

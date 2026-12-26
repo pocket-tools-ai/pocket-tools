@@ -78,8 +78,8 @@ pub fn play_voice(sound: State<'_, VoiceSound>, request: Request<'_>) -> Result<
 
 /// Stops playing at once.
 #[tauri::command]
-pub fn hush_voice(sound: State<'_, VoiceSound>) {
-    sound.hush();
+pub fn stop_playing_voice(sound: State<'_, VoiceSound>) {
+    sound.stop_playing();
 }
 
 #[tauri::command]

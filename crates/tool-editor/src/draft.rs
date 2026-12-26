@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use tool::{NetworkId, Problem, Tool, ToolBundle, is_kept_by_the_app};
+use tool::{NetworkId, Problem, Tool, ToolBundle, is_written_only_by_the_app};
 
 use crate::{
     blank,
@@ -16,7 +16,7 @@ pub(crate) fn own_files(files: &ToolBundle) -> ToolBundle {
     let own = files
         .files()
         .iter()
-        .filter(|(path, _)| !is_kept_by_the_app(path))
+        .filter(|(path, _)| !is_written_only_by_the_app(path))
         .map(|(path, contents)| (path.clone(), contents.clone()))
         .collect();
     ToolBundle::new(own).expect("every path came from a bundle")
@@ -163,7 +163,11 @@ impl Draft {
 
     /// What a request that finished left of the draft. Says whether it is
     /// other than before.
-    pub(crate) fn becomes(&mut self, files: ToolBundle, changed_tools: ChangedTools) -> bool {
+    pub(crate) fn replace_files_and_changed_tools(
+        &mut self,
+        files: ToolBundle,
+        changed_tools: ChangedTools,
+    ) -> bool {
         self.changed_tools = changed_tools;
         let changed = files != self.files;
         if changed {

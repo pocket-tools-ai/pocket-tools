@@ -17,7 +17,7 @@ export function shownPath(path: string) {
 
 /** `folder` is a tool's id, or an editor's draft or render: what is
  * served of either is the page's files, by their paths in it. Each has an
- * address of its own, as src-tauri/src/tool_protocol.rs gives it. */
+ * address of its own, as src-tauri/src/tool_folder_addresses.rs gives it. */
 export function toolFileUrl(folder: string, path: string) {
 	// A label of a host holds 63 characters, and a tool's id is 64.
 	const labels = folder.replace(/^([0-9a-f]{32})(?=[0-9a-f]{32})/, '$1.');

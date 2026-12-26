@@ -97,7 +97,7 @@ async fn rules_reach_what_the_payload_refers_to() {
         .await;
     assert!(matches!(
         unknown,
-        Err(ToolNodeError::Node(StoreError::NamesMissingOp(tool::MissingOp(missing)))) if missing == elsewhere
+        Err(ToolNodeError::Store(StoreError::NamesMissingOp(tool::MissingOp(missing)))) if missing == elsewhere
     ));
 
     let ops = ops_by(&network, items.id(), network.author());
@@ -116,18 +116,18 @@ async fn the_rules_refuse_before_anything_is_signed() {
         .await;
     assert!(matches!(
         blank,
-        Err(ToolNodeError::Node(StoreError::Rejected(Rejection::Rules(
-            tool::Rejection::NotTrue(_)
-        ))))
+        Err(ToolNodeError::Store(StoreError::Rejected(
+            Rejection::Rules(tool::Rejection::NotTrue(_))
+        )))
     ));
     let wrong_shape = items
         .publish("add-item", json!({ "text": 3 }), Vec::new())
         .await;
     assert!(matches!(
         wrong_shape,
-        Err(ToolNodeError::Node(StoreError::Rejected(Rejection::Rules(
-            tool::Rejection::Schema(_)
-        ))))
+        Err(ToolNodeError::Store(StoreError::Rejected(
+            Rejection::Rules(tool::Rejection::Schema(_))
+        )))
     ));
 
     assert_eq!(ops_by(&network, items.id(), network.author()), Vec::new());
@@ -405,11 +405,11 @@ async fn private_and_public_topics_are_reached_differently() {
     let node = open(dir.path(), &Credentials::generate()).await;
     assert!(matches!(
         node.create_space("items").await,
-        Err(ToolNodeError::Node(StoreError::PublicTopicType(_)))
+        Err(ToolNodeError::Store(StoreError::PublicTopicType(_)))
     ));
     assert!(matches!(
         node.topic("secrets", "").await,
-        Err(ToolNodeError::Node(StoreError::PrivateTopicType(_)))
+        Err(ToolNodeError::Store(StoreError::PrivateTopicType(_)))
     ));
     node.close().await;
 }
@@ -425,8 +425,8 @@ async fn a_topic_left_is_neither_synced_nor_listed_until_opened_again() {
     node.leave(&items.id()).await.unwrap();
     node.leave(&secrets.id()).await.unwrap();
     assert!(node.list_topics().unwrap().is_empty());
-    assert!(node.open_topic(&items.id()).is_err());
-    assert!(node.open_space(&secrets.id()).is_err());
+    assert!(node.get_synced_public_topic(&items.id()).is_err());
+    assert!(node.get_synced_private_topic(&secrets.id()).is_err());
 
     let again = node.topic("items", "").await.unwrap();
     assert_eq!(again.id(), items.id());

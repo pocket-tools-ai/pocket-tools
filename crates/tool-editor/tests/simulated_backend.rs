@@ -132,7 +132,11 @@ fn real_list() -> (Arc<Tool>, ToolStore, TopicId) {
     let running = Arc::new(running);
     let real = ToolStore::new(running.clone(), Database::open_in_memory().unwrap()).unwrap();
     real.publish_unsigned_versions().unwrap();
-    let items = real.topics.topic("items", "").unwrap().id();
+    let items = real
+        .topics
+        .subscribe_to_public_topic("items", "")
+        .unwrap()
+        .id();
     real.write_unsigned(
         &items,
         &anna(),

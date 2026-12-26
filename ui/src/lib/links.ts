@@ -1,6 +1,11 @@
 import { f7 } from 'framework7-svelte';
 
-import { type Checked, type Opened, commands, events } from './bindings';
+import {
+	type OpenRequest,
+	type ToolToInstallCheck,
+	commands,
+	events,
+} from './bindings';
 import { alertFailure, withPreloader } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
@@ -19,7 +24,7 @@ export function installFromFile(file: string) {
 /** Shows the tool once it is checked, and installs it if the person agrees;
  * one installed before just opens. Either opens where in the tool its link
  * points. */
-async function offerToInstall(check: () => Promise<Checked>) {
+async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 	const checked = await withPreloader(m.link_opening(), m.link_failed(), check);
 	if (!checked) return;
 	if (checked.kind === 'alreadyInstalled') {
@@ -65,7 +70,7 @@ function failed(error: unknown) {
 	void alertFailure(m.link_failed(), error);
 }
 
-async function follow(opened: Opened) {
+async function follow(opened: OpenRequest) {
 	switch (opened.kind) {
 		case 'toolLink':
 			return installFromLink(opened.link);
@@ -82,7 +87,7 @@ let following = Promise.resolve();
 
 function followWhatWaits() {
 	following = following.then(async () => {
-		for (const opened of await commands.takeOpened()) {
+		for (const opened of await commands.takeOpenRequests()) {
 			// Each is handed out once: one that fails must not take the rest.
 			await follow(opened).catch(error =>
 				console.error('Could not follow what opened the app', error),
@@ -95,6 +100,6 @@ function followWhatWaits() {
  * install or open, and a tool's notification that was tapped. What it
  * started with, and whatever comes while it runs. */
 export async function followWhatOpensTheApp() {
-	await events.appOpened.listen(followWhatWaits);
+	await events.openRequestArrived.listen(followWhatWaits);
 	followWhatWaits();
 }

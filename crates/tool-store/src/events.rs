@@ -1,4 +1,4 @@
-use tool::{OpHash, api::NewOperations};
+use tool::{OpHash, api::GrownLog};
 
 use crate::{ChangeRequest, Version};
 
@@ -14,7 +14,7 @@ pub enum StoreEvent {
     OperationIngested,
     /// A log of one of the tool's own topics got new valid operations, and
     /// has this length now. A log that got several at once is told once.
-    LogGrew(NewOperations),
+    LogGrew(GrownLog),
     VersionPublished(Version),
     ChangeRequested(ChangeRequest),
     ChangeRequestDeclined {

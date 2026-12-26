@@ -94,20 +94,24 @@ struct AppState {
     config: Arc<Config>,
     http: reqwest::Client,
     /// None on a gateway that charges nobody.
-    plans: Option<Arc<credits::Plans>>,
+    plans: Option<Arc<credits::AccountCredits>>,
 }
 
 impl AppState {
     /// Who pays for a call that comes with this session, as
-    /// [`credits::Plans::admit`] decides; nobody on a gateway that charges
+    /// [`credits::AccountCredits::authorize_call_and_reserve_credits`] decides; nobody on a gateway that charges
     /// nobody, where `reserving` is not asked.
-    async fn admit<T>(
+    async fn authorize_call_and_reserve_credits<T>(
         &self,
         session: Option<&str>,
         reserving: impl FnOnce(u64) -> Result<(u64, T), Refusal>,
     ) -> Result<Option<(credits::Payer, T)>, Refusal> {
         match &self.plans {
-            Some(plans) => Ok(Some(plans.admit(session, reserving).await?)),
+            Some(plans) => Ok(Some(
+                plans
+                    .authorize_call_and_reserve_credits(session, reserving)
+                    .await?,
+            )),
             None => Ok(None),
         }
     }
@@ -124,7 +128,7 @@ pub fn router(config: Config) -> Router {
     let plans = config
         .payment
         .clone()
-        .map(|payment| Arc::new(credits::Plans::new(payment, http.clone())));
+        .map(|payment| Arc::new(credits::AccountCredits::new(payment, http.clone())));
     let coding = Router::new()
         // Where the Messages API's clients call it, `?beta=true` or not.
         .route("/v1/messages", post(coding::messages))

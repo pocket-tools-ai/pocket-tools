@@ -6,8 +6,8 @@ import { temporaryDevices } from '../setup/devices.ts';
 import {
 	agreeToInstall,
 	goBack,
-	inTool,
-	overTool,
+	inToolFrame,
+	inToolWindow,
 	untilToolShown,
 } from '../setup/gestures.ts';
 import { toolFile } from '../setup/tool-files.ts';
@@ -99,7 +99,7 @@ describe('who the person is, asked before anything else', () => {
 			.waitForExist({ reverse: true });
 
 	async function untilGreeted(expected: string) {
-		await inTool(marta, async () => {
+		await inToolFrame(marta, async () => {
 			await marta.browser.waitUntil(
 				async () => {
 					await marta.browser.$('#greet').click();
@@ -118,8 +118,8 @@ describe('who the person is, asked before anything else', () => {
 		);
 		await agreeToInstall(marta);
 		await untilToolShown(marta, 30_000);
-		await inTool(marta, () => marta.browser.$('#greet').click());
-		await overTool(marta, async () => {
+		await inToolFrame(marta, () => marta.browser.$('#greet').click());
+		await inToolWindow(marta, async () => {
 			await marta.$('bridged-call-allow').waitForClickable();
 			await marta.$('bridged-call-allow').click();
 			await marta.browser.$('.dialog.modal-in').waitForExist({ reverse: true });

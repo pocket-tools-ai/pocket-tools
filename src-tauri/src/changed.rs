@@ -44,7 +44,7 @@ impl From<ToolsChange> for Changed {
 }
 
 #[derive(Serialize, specta::Type)]
-pub struct Mutated<T> {
+pub struct WithWhatChanged<T> {
     pub value: T,
     pub changed: Vec<Changed>,
 }

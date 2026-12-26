@@ -42,7 +42,7 @@ pub(crate) struct CheckReport {
 }
 
 impl CheckReport {
-    pub(crate) fn told(&self) -> String {
+    pub(crate) fn to_json_for_model(&self) -> String {
         serde_json::to_string_pretty(self).expect("a report is plain data")
     }
 }
@@ -77,7 +77,7 @@ pub(crate) async fn check(
             format!("checking the tool failed: {error}"),
         ))
     });
-    fold(report, page)
+    add_page_findings(report, page)
 }
 
 fn report_on(before: &Arc<Tool>, next: ToolBundle) -> Report {
@@ -174,7 +174,7 @@ fn finding(found: PageFinding) -> Finding {
 
 /// A page that could not be shown is a note, never a reason to fail; one
 /// that never finished is the tool's own problem.
-fn fold(mut report: Report, page: PageShown) -> CheckReport {
+fn add_page_findings(mut report: Report, page: PageShown) -> CheckReport {
     let page = match page {
         PageShown::Rendered(page) => page,
         PageShown::DidNotFinishWithin(within_seconds) => {
@@ -255,7 +255,7 @@ mod tests {
             ..RenderReport::default()
         };
 
-        let checked = fold(passing(), PageShown::Rendered(page));
+        let checked = add_page_findings(passing(), PageShown::Rendered(page));
 
         assert!(!checked.report.valid());
         assert_eq!(
@@ -276,7 +276,7 @@ mod tests {
             ..RenderReport::default()
         };
 
-        let checked = fold(passing(), PageShown::Rendered(page));
+        let checked = add_page_findings(passing(), PageShown::Rendered(page));
 
         assert!(checked.report.valid());
         assert!(checked.report.problems.is_empty());
@@ -288,7 +288,7 @@ mod tests {
     fn a_page_without_errors_leaves_a_failing_check_failing() {
         let failing = Report::refusing(Finding::new("compile", ui_path("app.js"), "nope"));
 
-        let checked = fold(
+        let checked = add_page_findings(
             failing.clone(),
             PageShown::Rendered(RenderReport::default()),
         );
@@ -298,7 +298,7 @@ mod tests {
 
     #[test]
     fn a_tool_nothing_could_show_is_only_a_note() {
-        let checked = fold(
+        let checked = add_page_findings(
             passing(),
             PageShown::NothingShowedIt("no window".to_string()),
         );
@@ -312,7 +312,7 @@ mod tests {
 
     #[test]
     fn a_page_that_never_finishes_is_a_problem() {
-        let checked = fold(passing(), PageShown::DidNotFinishWithin(10));
+        let checked = add_page_findings(passing(), PageShown::DidNotFinishWithin(10));
 
         assert!(!checked.report.valid());
         assert_eq!(checked.report.problems[0].kind, "did-not-finish");
@@ -332,7 +332,7 @@ mod tests {
             ..RenderReport::default()
         };
 
-        let checked = fold(passing(), PageShown::Rendered(page));
+        let checked = add_page_findings(passing(), PageShown::Rendered(page));
 
         assert_eq!(checked.report.problems.len(), MAX_PAGE_ERRORS + 1);
         assert!(checked.report.problems[0].message.chars().count() <= MAX_FINDING_CHARS + 1);
@@ -350,7 +350,8 @@ mod tests {
             ..RenderReport::default()
         };
 
-        let told = serde_json::to_value(fold(passing(), PageShown::Rendered(page))).unwrap();
+        let told =
+            serde_json::to_value(add_page_findings(passing(), PageShown::Rendered(page))).unwrap();
 
         assert_eq!(told["valid"], true);
         assert_eq!(told["on_screen"][0], "h1 \"Compra\"");

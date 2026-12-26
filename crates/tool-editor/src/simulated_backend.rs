@@ -83,10 +83,10 @@ fn open_store_with_draft_rules(
 
 fn subscribe_again(store: &ToolStore, topic: &Topic) -> Result<Topic, StoreError> {
     match topic {
-        Topic::Space { id, topic_type } => store.topics.space(topic_type, *id),
-        Topic::Open {
+        Topic::Space { id, topic_type } => store.topics.subscribe_to_private_topic(topic_type, *id),
+        Topic::Public {
             topic_type, key, ..
-        } => store.topics.topic(topic_type, key),
+        } => store.topics.subscribe_to_public_topic(topic_type, key),
     }
 }
 
@@ -156,7 +156,10 @@ impl SimulatedBackend {
             if tool.is_private(&topic_type) != Some(false) {
                 continue;
             }
-            let topic = backend.store.topics.topic(&topic_type, "")?;
+            let topic = backend
+                .store
+                .topics
+                .subscribe_to_public_topic(&topic_type, "")?;
             let mut log_lengths: HashMap<Author, u64> = HashMap::new();
             for (timestamp, (hash, written)) in (0..).zip(operations) {
                 let log_length = log_lengths.entry(written.author).or_default();
@@ -295,7 +298,12 @@ impl SimulatedBackend {
             HostCall::Me {} => json!(self.me),
             HostCall::Manifest {} => json!(self.store.tool().manifest()),
             HostCall::Topic { topic_type, key } => {
-                json!(self.store.topics.topic(&topic_type, &key)?.id())
+                json!(
+                    self.store
+                        .topics
+                        .subscribe_to_public_topic(&topic_type, &key)?
+                        .id()
+                )
             }
             HostCall::StoreBlob {
                 bytes,
@@ -330,7 +338,9 @@ impl SimulatedBackend {
                 topic_type,
                 topic_id,
             } => {
-                self.store.topics.space(&topic_type, topic_id)?;
+                self.store
+                    .topics
+                    .subscribe_to_private_topic(&topic_type, topic_id)?;
                 self.members.entry(topic_id).or_default();
                 json!(topic_id)
             }
@@ -401,7 +411,9 @@ impl SimulatedBackend {
         self.spaces_started += 1;
         let started = format!("simulated-space:{}:{}", self.me, self.spaces_started);
         let topic_id = TopicId::of(started.as_bytes());
-        self.store.topics.space(topic_type, topic_id)?;
+        self.store
+            .topics
+            .subscribe_to_private_topic(topic_type, topic_id)?;
         let first = Member {
             member: self.me,
             access: Access::Manage,

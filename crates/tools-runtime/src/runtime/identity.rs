@@ -56,11 +56,13 @@ impl ToolsRuntime {
         files: ToolBundle,
     ) -> Result<(), ToolsRuntimeError> {
         if let Some(tool_id) = self.identity_tool_id()
-            && self.installed(tool_id).is_some()
+            && self.find_tool_record(tool_id).is_some()
         {
             return Ok(());
         }
-        let new_tool = self.check_new_tool(self.made_here(files)?).await?;
+        let new_tool = self
+            .check_new_tool(self.add_genesis_by_this_device(files)?)
+            .await?;
         let _changing = self.changing.lock().await;
         // Said before it is installed: stopped in between, the next start
         // makes another, where the other way round this one would be left
@@ -70,7 +72,8 @@ impl ToolsRuntime {
                 network_id: new_tool.network_id(),
             })
             .await?;
-        self.begin(Arc::new(new_tool)).await?;
+        self.publish_first_version_and_install(Arc::new(new_tool))
+            .await?;
         Ok(())
     }
 
@@ -169,7 +172,10 @@ impl ToolsRuntime {
             let permissions = &decided.get(&(tool_id, function_hash))?.permissions;
             permissions.get(&identity_tool).copied()
         };
-        let tool_ids = self.recorded().into_iter().map(|record| record.network_id);
+        let tool_ids = self
+            .tool_records()
+            .into_iter()
+            .map(|record| record.network_id);
         Ok(tool_ids
             .filter_map(|tool_id| {
                 let permission = permission_of(tool_id)?;
@@ -241,7 +247,7 @@ fn topic_id_of_identity(node: &ToolNode) -> Result<Option<TopicId>, ToolNodeErro
 /// Made the first time the person says who they are.
 async fn private_topic_of_identity(node: &ToolNode) -> Result<SpaceTopic, ToolNodeError> {
     let private_topic = match topic_id_of_identity(node)? {
-        Some(id) => node.open_space(&id)?,
+        Some(id) => node.get_synced_private_topic(&id)?,
         None => node.create_space(IDENTITY_TOPIC_TYPE).await?,
     };
     private_topic.wait_until_joined().await?;

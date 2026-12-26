@@ -107,7 +107,7 @@ impl BlobSync {
                 Err(error) => log::warn!("Could not sync the tool's blobs: {error}"),
             }
             let now = Instant::now();
-            let rest = retries.next().map_or(LOOK_AGAIN_EVERY, |at| {
+            let rest = retries.next_try_at().map_or(LOOK_AGAIN_EVERY, |at| {
                 at.saturating_duration_since(now).min(LOOK_AGAIN_EVERY)
             });
             let _ = tokio::time::timeout(rest, until_operation_ingested(&mut events)).await;
@@ -121,7 +121,7 @@ impl BlobSync {
         let network = self.store.tool().network_id();
         // Kept before they are fetched, so what half arrived is kept too.
         self.blobs
-            .keep_only(network, needed.keys().copied().collect())
+            .keep_only_needed_blobs(network, needed.keys().copied().collect())
             .await
             .map_err(ToolNodeError::blobs)?;
         retries.keep_only(|hash| needed.contains_key(hash));
@@ -153,9 +153,9 @@ impl BlobSync {
             match upload_blob(&self.blobs, relay.as_ref(), hash).await {
                 Ok(()) => {
                     self.on_relay().insert(hash);
-                    retries.worked(&hash);
+                    retries.forget_after_success(&hash);
                 }
-                Err(error) => retries.later(hash, &error.to_string()),
+                Err(error) => retries.schedule_next_try(hash, &error.to_string()),
             }
         }
     }
@@ -171,15 +171,15 @@ impl BlobSync {
             match fetched {
                 Ok(()) => {
                     any_arrived = true;
-                    retries.worked(&hash);
+                    retries.forget_after_success(&hash);
                     // Nobody may be listening.
                     let _ = self.arrived.send(blob_hash(hash));
                 }
                 Err(Missed::TooLarge(size)) => {
                     log::warn!("Refused blob {hash}: it weighs {size} bytes");
-                    retries.never(hash);
+                    retries.never_try_again(hash);
                 }
-                Err(Missed::Failed(reason)) => retries.later(hash, &reason),
+                Err(Missed::Failed(reason)) => retries.schedule_next_try(hash, &reason),
             }
         }
         any_arrived

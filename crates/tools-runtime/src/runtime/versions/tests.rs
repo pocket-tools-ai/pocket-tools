@@ -6,7 +6,7 @@
 use serde_json::{Value, json};
 
 use tool::{NetworkId, testing::TestTool};
-use tool_node::Update;
+use tool_node::NewestVersionCheck;
 
 use crate::{
     PublishedCheck, ToolsRuntimeError,
@@ -23,7 +23,10 @@ async fn a_tool_whose_rules_break_its_scenarios_is_not_installed() {
     let removes_nothing =
         r#"{ "items": [{ "type": "remove-item", "payload": { "item": "nothing" } }] }"#;
     let broken = shopping_list().scenarios(removes_nothing);
-    let broken = joan.tools.made_here(broken.bundle()).unwrap();
+    let broken = joan
+        .tools
+        .add_genesis_by_this_device(broken.bundle())
+        .unwrap();
     let refused = joan.tools.create_tool(broken).await;
     assert!(
         matches!(&refused, Err(ToolsRuntimeError::Tool(tool::ToolError(problems)))
@@ -288,8 +291,8 @@ async fn until_refused(device: &Device, tool_id: NetworkId, count: usize) {
         let arrived = node.versions().list_versions().unwrap().len() == count;
         let running = record(device, tool_id).bundle_hash;
         let refused = matches!(
-            node.versions().update(running).await.unwrap(),
-            Update::Refused(_)
+            node.versions().check_newest_version(running).await.unwrap(),
+            NewestVersionCheck::Refused(_)
         );
         (arrived && refused).then_some(())
     })
@@ -515,7 +518,7 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
     );
     assert!(matches!(first, Err(ToolsRuntimeError::Refused(_))));
     assert!(matches!(second, Err(ToolsRuntimeError::Refused(_))));
-    assert!(pere.tools.recorded().is_empty());
+    assert!(pere.tools.tool_records().is_empty());
     assert!(pere.network_dirs().is_empty(), "{:?}", pere.network_dirs());
     marta.close().await;
     pere.close().await;
@@ -529,7 +532,7 @@ async fn uninstalling_takes_the_tool_and_its_data_away() {
     add_item(&marta, compra, "pomes").await;
     marta.tools.close(compra).await;
     marta.tools.uninstall(compra).await.unwrap();
-    assert!(marta.tools.record(compra).is_err());
+    assert!(marta.tools.tool_record(compra).is_err());
     assert!(marta.network_dirs().is_empty());
     marta.close().await;
 }
@@ -549,7 +552,7 @@ async fn a_tool_looked_at_and_not_installed_leaves_nothing_behind() {
         matches!(&checked, PublishedCheck::Published(published) if published.tool().name() == "Compra")
     );
     assert!(pere.network_dirs().is_empty(), "{:?}", pere.network_dirs());
-    assert!(pere.tools.recorded().is_empty());
+    assert!(pere.tools.tool_records().is_empty());
     marta.close().await;
     pere.close().await;
 }

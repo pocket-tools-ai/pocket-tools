@@ -15,7 +15,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 use tool::{NetworkId, Notification, OpHash, Tool};
-use tool_node::{NodeEvent, ToolNode, ToolNodeConfig, Update};
+use tool_node::{NewestVersionCheck, NodeEvent, ToolNode, ToolNodeConfig};
 use tool_store::StoreEvent;
 
 use super::{ToolsRuntime, ToolsRuntimeError, locked};
@@ -51,7 +51,7 @@ type Slot = Arc<tokio::sync::Mutex<Network>>;
 struct Network {
     open: Option<OpenNetwork>,
     /// Kept as the node closes and opens again on another version.
-    on_screen: bool,
+    is_open_by_person: bool,
     /// Handing what it published to the relay before closing: its databases
     /// are in use until it has.
     leaving: Option<Leaving>,
@@ -141,7 +141,7 @@ impl ToolsRuntime {
         // the version being replaced.
         let _changing = self.changing.lock().await;
         let tool = self.get(tool_id).await?;
-        let (node, _) = self.hold(&tool, Holder::Person).await?;
+        let (node, _) = self.open_node_for(&tool, Holder::Person).await?;
         Ok(node)
     }
 
@@ -153,22 +153,24 @@ impl ToolsRuntime {
         tool_id: NetworkId,
     ) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
-        let record = self.record(tool_id)?;
+        let record = self.tool_record(tool_id)?;
         let running = self.get(tool_id).await?;
         let update = self.with_node(running, async |node| {
-            node.versions().update(record.bundle_hash).await
+            node.versions()
+                .check_newest_version(record.bundle_hash)
+                .await
         });
         let (newer, bundle) = match update.await?? {
-            Update::Ready { tool, bundle } => (tool, bundle),
-            Update::Refused(reason) => {
+            NewestVersionCheck::Ready { tool, bundle } => (tool, bundle),
+            NewestVersionCheck::Refused(reason) => {
                 log::warn!("The newest version of {tool_id} is refused: {reason}");
                 return Ok(());
             }
-            Update::UpToDate | Update::Later => return Ok(()),
+            NewestVersionCheck::UpToDate | NewestVersionCheck::BundleNotArrivedYet => return Ok(()),
         };
         self.move_to(record, newer.clone(), bundle).await?;
         if self.node(tool_id).await.is_ok() {
-            self.hold(&newer, Holder::Person).await?;
+            self.open_node_for(&newer, Holder::Person).await?;
         }
         Ok(())
     }
@@ -181,7 +183,7 @@ impl ToolsRuntime {
         tool: Arc<Tool>,
         work: impl AsyncFnOnce(&ToolNode) -> T,
     ) -> Result<T, ToolsRuntimeError> {
-        let (node, _work) = self.hold(&tool, Holder::Work).await?;
+        let (node, _work) = self.open_node_for(&tool, Holder::Work).await?;
         Ok(work(&node).await)
     }
 
@@ -195,7 +197,7 @@ impl ToolsRuntime {
         // On its own: given up halfway, it would leave the network's
         // databases in use with nobody knowing.
         let tools = self.clone();
-        let opening = tokio::spawn(async move { tools.hold(&tool, Holder::Work).await });
+        let opening = tokio::spawn(async move { tools.open_node_for(&tool, Holder::Work).await });
         let Ok(opened) = tokio::time::timeout_at(deadline.into(), opening).await else {
             return Ok(None);
         };
@@ -207,7 +209,7 @@ impl ToolsRuntime {
     /// The node of `tool`'s network, opened if it was not, and held open by
     /// `holder`: work holds it until what this gives for it is dropped. One
     /// open on other files closes first, once the work on it is done.
-    async fn hold(
+    async fn open_node_for(
         &self,
         tool: &Arc<Tool>,
         holder: Holder,
@@ -221,7 +223,7 @@ impl ToolsRuntime {
                 Some(open) if !open.closing && open.runs(tool) => {
                     let work = match holder {
                         Holder::Person => {
-                            it.on_screen = true;
+                            it.is_open_by_person = true;
                             None
                         }
                         Holder::Work => {
@@ -243,7 +245,7 @@ impl ToolsRuntime {
                     let mut it = slot.lock().await;
                     // Whoever got here first may have closed it already.
                     if it.open.as_ref().is_some_and(|open| open.closing) {
-                        self.let_go(&mut it);
+                        self.deliver_and_close_in_background(&mut it);
                     }
                 }
                 None => {
@@ -278,7 +280,7 @@ impl ToolsRuntime {
     pub async fn node(&self, tool_id: NetworkId) -> Result<Arc<ToolNode>, ToolsRuntimeError> {
         let slot = self.networks.slot(tool_id);
         let it = slot.lock().await;
-        let node = it.open.as_ref().filter(|_| it.on_screen);
+        let node = it.open.as_ref().filter(|_| it.is_open_by_person);
         let node = node.map(|open| open.node.clone());
         node.ok_or(ToolsRuntimeError::NotOpen(tool_id))
     }
@@ -287,17 +289,17 @@ impl ToolsRuntime {
     pub async fn close(&self, tool_id: NetworkId) {
         // Not while it opens, which would hold it again.
         let _changing = self.changing.lock().await;
-        self.networks.slot(tool_id).lock().await.on_screen = false;
+        self.networks.slot(tool_id).lock().await.is_open_by_person = false;
         self.close_if_unused(tool_id).await;
     }
 
     /// Closes the tool's network once the work on it is done, and waits
     /// until its node has delivered and closed: then nothing uses its
     /// databases.
-    pub(super) async fn shut(&self, tool_id: NetworkId) {
+    pub(super) async fn close_and_wait(&self, tool_id: NetworkId) {
         let slot = self.networks.slot(tool_id);
         let mut it = slot.lock().await;
-        it.on_screen = false;
+        it.is_open_by_person = false;
         if let Some(open) = &mut it.open {
             open.closing = true;
             let mut work_count = open.work_count.subscribe();
@@ -306,7 +308,7 @@ impl ToolsRuntime {
             it = slot.lock().await;
         }
         if it.open.as_ref().is_some_and(|open| open.closing) {
-            self.let_go(&mut it);
+            self.deliver_and_close_in_background(&mut it);
         }
         if let Some(leaving) = it.leaving.take() {
             let _ = leaving.closing.await;
@@ -319,9 +321,9 @@ impl ToolsRuntime {
         let mut leaving = Vec::new();
         for slot in self.networks.all() {
             let mut it = slot.lock().await;
-            it.on_screen = false;
+            it.is_open_by_person = false;
             if it.open.as_ref().is_some_and(OpenNetwork::has_no_work) {
-                self.let_go(&mut it);
+                self.deliver_and_close_in_background(&mut it);
             }
             leaving.extend(it.leaving.take().map(|leaving| leaving.closing));
         }
@@ -336,12 +338,12 @@ impl ToolsRuntime {
     async fn close_if_unused(&self, network: NetworkId) {
         let slot = self.networks.slot(network);
         let mut it = slot.lock().await;
-        if !it.on_screen && it.open.as_ref().is_some_and(OpenNetwork::has_no_work) {
-            self.let_go(&mut it);
+        if !it.is_open_by_person && it.open.as_ref().is_some_and(OpenNetwork::has_no_work) {
+            self.deliver_and_close_in_background(&mut it);
         }
     }
 
-    fn let_go(&self, network: &mut Network) {
+    fn deliver_and_close_in_background(&self, network: &mut Network) {
         let Some(open) = network.open.take() else {
             return;
         };
@@ -353,7 +355,7 @@ impl ToolsRuntime {
             // Without a relay, there is nobody to deliver to.
             if has_relay {
                 tokio::select! {
-                    () = open.node.deliver(DELIVERY_LIMIT) => {}
+                    () = open.node.wait_until_relay_has_everything(DELIVERY_LIMIT) => {}
                     () = hurried.cancelled() => {}
                 }
             }

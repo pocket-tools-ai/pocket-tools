@@ -71,13 +71,13 @@ impl ToolsRuntime {
         &self,
         tool_id: NetworkId,
     ) -> Result<Option<KnownVersions>, ToolsRuntimeError> {
-        self.record(tool_id)?;
+        self.tool_record(tool_id)?;
         Ok(self.known_versions.borrow().get(&tool_id).cloned())
     }
 
     /// The tool's versions as its network last said, newest first.
     pub fn tool_versions(&self, tool_id: NetworkId) -> Result<Vec<VersionInfo>, ToolsRuntimeError> {
-        let running = self.record(tool_id)?.bundle_hash;
+        let running = self.tool_record(tool_id)?.bundle_hash;
         let known_versions = self.known_versions.borrow();
         let versions = known_versions
             .get(&tool_id)
@@ -100,7 +100,7 @@ impl ToolsRuntime {
         if self.catching_up.swap(true, Ordering::SeqCst) {
             return;
         }
-        futures::stream::iter(self.recorded())
+        futures::stream::iter(self.tool_records())
             .for_each_concurrent(CATCHING_UP_AT_ONCE, |record| async move {
                 let tool_id = record.network_id;
                 let Ok(tool) = self.get(tool_id).await else {
@@ -140,7 +140,7 @@ impl ToolsRuntime {
         files: ToolBundle,
     ) -> Result<BundleHash, ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
-        let record = self.record(tool_id)?;
+        let record = self.tool_record(tool_id)?;
         let running = self.get(tool_id).await?;
         let accepted = self
             .with_node(running, async |node| {

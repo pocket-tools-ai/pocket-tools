@@ -47,12 +47,12 @@ impl Editors {
     ) -> CommitOutcome {
         let request = "a change".to_string();
         let begun = self
-            .begin(tools, editor_id, AgentRequest::Change { request })
+            .begin_attempt(tools, editor_id, AgentRequest::Change { request })
             .await
             .unwrap();
         assert!(begun.opening.starts_with("Change request: a change"));
-        self.attempt(editor_id, work).await.unwrap();
-        let failing = self.attempt(editor_id, async |attempt| {
+        self.work_on_attempt(editor_id, work).await.unwrap();
+        let failing = self.work_on_attempt(editor_id, async |attempt| {
             attempt.failing_check(nothing_wrong()).await
         });
         assert_eq!(failing.await.unwrap(), None);
@@ -265,15 +265,15 @@ async fn a_dropped_attempt_leaves_the_draft_as_it_was_and_stops_what_works_on_it
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     let request = "un títol més clar".to_string();
     editors
-        .begin(&marta.tools, &editor, AgentRequest::Change { request })
+        .begin_attempt(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
-    editors.attempt(&editor, retitle).await.unwrap();
+    editors.work_on_attempt(&editor, retitle).await.unwrap();
     let working = tokio::spawn({
         let (editors, editor) = (editors.clone(), editor.clone());
         async move {
             let never_done = async |_: &mut Attempt| std::future::pending().await;
-            editors.attempt::<()>(&editor, never_done).await
+            editors.work_on_attempt::<()>(&editor, never_done).await
         }
     });
     until("the work is under way", async || {
@@ -289,7 +289,7 @@ async fn a_dropped_attempt_leaves_the_draft_as_it_was_and_stops_what_works_on_it
     assert!(matches!(waited, Err(EditorsError::Stopped)));
     assert!(matches!(working.await.unwrap(), Err(EditorsError::Stopped)));
     assert_eq!(draft(&editors, &editor, "index.html"), "<h1>Hola</h1>");
-    let gone = editors.attempt(&editor, async |attempt| attempt.list_files(None));
+    let gone = editors.work_on_attempt(&editor, async |attempt| attempt.list_files(None));
     assert!(matches!(gone.await, Err(EditorsError::NoAttempt)));
     assert!(matches!(
         editors.commit(&editor).await,
@@ -300,10 +300,10 @@ async fn a_dropped_attempt_leaves_the_draft_as_it_was_and_stops_what_works_on_it
     // nothing changed changes nothing.
     let question = "què diu el títol?".to_string();
     editors
-        .begin(&marta.tools, &editor, AgentRequest::Question { question })
+        .begin_attempt(&marta.tools, &editor, AgentRequest::Question { question })
         .await
         .unwrap();
-    let read = editors.attempt(&editor, async |attempt| {
+    let read = editors.work_on_attempt(&editor, async |attempt| {
         attempt.read_file(None, "ui/index.html")
     });
     assert_eq!(read.await.unwrap(), "<h1>Hola</h1>");
@@ -323,14 +323,14 @@ async fn a_request_begun_takes_the_place_of_one_that_did_not_finish() {
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     let request = "un títol més clar".to_string();
     editors
-        .begin(&marta.tools, &editor, AgentRequest::Change { request })
+        .begin_attempt(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
-    editors.attempt(&editor, retitle).await.unwrap();
+    editors.work_on_attempt(&editor, retitle).await.unwrap();
 
     let question = "què diu el títol?".to_string();
     let begun = editors
-        .begin(&marta.tools, &editor, AgentRequest::Question { question })
+        .begin_attempt(&marta.tools, &editor, AgentRequest::Question { question })
         .await;
 
     assert!(
@@ -339,7 +339,7 @@ async fn a_request_begun_takes_the_place_of_one_that_did_not_finish() {
             .opening
             .starts_with("Question: què diu el títol?")
     );
-    let read = editors.attempt(&editor, async |attempt| {
+    let read = editors.work_on_attempt(&editor, async |attempt| {
         attempt.read_file(None, "ui/index.html")
     });
     assert_eq!(read.await.unwrap(), "<h1>Hola</h1>");
@@ -355,10 +355,10 @@ async fn a_draft_renamed_while_a_change_runs_keeps_its_name() {
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     let request = "un títol més clar".to_string();
     editors
-        .begin(&marta.tools, &editor, AgentRequest::Change { request })
+        .begin_attempt(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
-    editors.attempt(&editor, retitle).await.unwrap();
+    editors.work_on_attempt(&editor, retitle).await.unwrap();
 
     assert_eq!(editors.rename(&editor, "Mercat").await.unwrap(), "Mercat");
     assert_eq!(editors.draft(&editor).unwrap().name, "Mercat");
@@ -526,7 +526,7 @@ async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it()
     // A new tool's first change starts it from an example.
     let request = "una llista".to_string();
     let begun = editors
-        .begin(&marta.tools, &editor, AgentRequest::Change { request })
+        .begin_attempt(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
     assert!(begun.opening.contains("copy_from_repository"));
@@ -638,7 +638,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
         .unwrap();
     // Only an editor trying a change request has one to describe.
     let refused = editors
-        .begin(&joan.tools, &joans_editor, AgentRequest::Description)
+        .begin_attempt(&joan.tools, &joans_editor, AgentRequest::Description)
         .await;
     assert!(matches!(refused, Err(EditorsError::NotEditing)));
 
@@ -646,7 +646,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     let martas_editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     assert!(matches!(
         editors
-            .begin(&marta.tools, &martas_editor, AgentRequest::Description)
+            .begin_attempt(&marta.tools, &martas_editor, AgentRequest::Description)
             .await,
         Err(EditorsError::Refused(_))
     ));
@@ -681,7 +681,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
 
     // The coding agent says what it does from its files.
     let described = editors
-        .begin(&marta.tools, &editor, AgentRequest::Description)
+        .begin_attempt(&marta.tools, &editor, AgentRequest::Description)
         .await
         .unwrap();
     assert!(described.opening.contains("## ui/index.html"));
@@ -689,14 +689,14 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     assert!(!editors.commit(&editor).await.unwrap().changed);
 
     let resolving = editors
-        .begin(&marta.tools, &editor, AgentRequest::Resolution)
+        .begin_attempt(&marta.tools, &editor, AgentRequest::Resolution)
         .await
         .unwrap();
     assert!(resolving.opening.contains("<h1>Mercat</h1>"));
     // Only once.
     assert!(editors.draft(&editor).unwrap().conflicts.is_empty());
     editors
-        .attempt(&editor, async |attempt| {
+        .work_on_attempt(&editor, async |attempt| {
             attempt.edit_file(None, "ui/index.html", "Mercat", "Llista del Mercat")
         })
         .await
@@ -742,10 +742,10 @@ async fn a_render_never_has_the_persons_data() {
 
     let request = "un títol més clar".to_string();
     editors
-        .begin(&marta.tools, &editor, AgentRequest::Change { request })
+        .begin_attempt(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
-    editors.attempt(&editor, retitle).await.unwrap();
+    editors.work_on_attempt(&editor, retitle).await.unwrap();
     let page = editors.rendered_file(&editor, "index.html").await.unwrap();
     assert_eq!(page, b"<h1>Llista</h1>");
     let topic = editors
@@ -770,7 +770,7 @@ async fn a_render_never_has_the_persons_data() {
     // Files changed since are rendered on data of their own.
     let renamed =
         async |attempt: &mut Attempt| attempt.edit_file(None, "ui/index.html", "Llista", "Mercat");
-    editors.attempt(&editor, renamed).await.unwrap();
+    editors.work_on_attempt(&editor, renamed).await.unwrap();
     let rendered = items_in(&editors, &editor, DraftBackend::Rendered, topic).await;
     assert_eq!(rendered, ["exemple"]);
     marta.close().await;
@@ -838,10 +838,10 @@ async fn another_tool_gets_the_function_that_the_edited_one_calls() {
 
     let request = "que digui què hi ha a la compra".to_string();
     editors
-        .begin(&marta.tools, &editor, AgentRequest::Change { request })
+        .begin_attempt(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
-    let working = editors.attempt(&editor, async |attempt| {
+    let working = editors.work_on_attempt(&editor, async |attempt| {
         assert!(
             attempt
                 .list_tools()
@@ -856,7 +856,7 @@ async fn another_tool_gets_the_function_that_the_edited_one_calls() {
     // Nothing here is the person's: neither what the code runs on...
     let tried = editors.try_function(&editor, Some(compra), "items", json!({}));
     assert_eq!(tried.await.unwrap(), json!({ "items": ["exemple"] }));
-    let failing = editors.attempt(&editor, async |attempt| {
+    let failing = editors.work_on_attempt(&editor, async |attempt| {
         attempt.failing_check(nothing_wrong()).await
     });
     assert_eq!(failing.await.unwrap(), None);
@@ -976,10 +976,10 @@ async fn an_attempt_dropped_leaves_the_other_tools_as_they_were() {
     let editor = editors.open(&marta.tools, summary).await.unwrap().editor_id;
     let request = "que digui què hi ha a la compra".to_string();
     editors
-        .begin(&marta.tools, &editor, AgentRequest::Change { request })
+        .begin_attempt(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
-    let working = editors.attempt(&editor, async |attempt| {
+    let working = editors.work_on_attempt(&editor, async |attempt| {
         call_the_list(attempt, compra).await
     });
     working.await.unwrap();
@@ -1033,7 +1033,10 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
     // A question leaves it as it was, to be refused again.
     let question = "què diu el títol?".to_string();
     let asked = AgentRequest::Question { question };
-    editors.begin(&marta.tools, &editor, asked).await.unwrap();
+    editors
+        .begin_attempt(&marta.tools, &editor, asked)
+        .await
+        .unwrap();
     editors.commit(&editor).await.unwrap();
     assert!(
         editors
@@ -1046,9 +1049,12 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
     // now. That one stays as it is.
     let request = "torna-hi".to_string();
     let asked = AgentRequest::Change { request };
-    let begun = editors.begin(&marta.tools, &editor, asked).await.unwrap();
+    let begun = editors
+        .begin_attempt(&marta.tools, &editor, asked)
+        .await
+        .unwrap();
     assert!(begun.opening.contains("\"Compra\" for this one is gone"));
-    let again = editors.attempt(&editor, async |attempt| {
+    let again = editors.work_on_attempt(&editor, async |attempt| {
         let refused = call_the_list(attempt, compra).await;
         assert!(matches!(refused, Err(AttemptError::NotAnAddition(_))));
         call_the_list_as(attempt, compra, "items-of-the-list").await?;

@@ -30,7 +30,10 @@ pub async fn open_list_through(
     let blobs = blobs_in(dir).await;
     // As on a device that has the tool installed.
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
-    blobs.keep_running(tool.network_id(), bundle).await.unwrap();
+    blobs
+        .keep_running_bundle(tool.network_id(), bundle)
+        .await
+        .unwrap();
     let node = tool_node::ToolNode::open(tool_node::ToolNodeConfig {
         tool,
         credentials: credentials.clone(),

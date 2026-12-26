@@ -19,8 +19,8 @@ pub use data_folder::DataFolder;
 pub use personal_space::{Permission, PersonalSpaceError};
 pub use runtime::{
     AllowedForNow, AvatarChange, BridgedCallError, BridgedCallPermissions, CallTargets,
-    CallingTool, DataCopy, DecisionNeeded, IdentityPermission, InstalledTool, PublishedCheck,
-    PublishedTool, SharingError, ToolEvent, ToolEventKind, ToolInfo, ToolsChange, ToolsRuntime,
-    ToolsRuntimeError, ToolsSnapshot, UndecidedCall, VersionInfo, run_blocking,
+    CallingTool, DataCopy, DecisionNeeded, FetchSharedBundleError, IdentityPermission,
+    InstalledTool, PublishedCheck, PublishedTool, ToolEvent, ToolEventKind, ToolInfo, ToolsChange,
+    ToolsRuntime, ToolsRuntimeError, ToolsSnapshot, UndecidedCall, VersionInfo, run_blocking,
 };
 pub use tool_node::{ChangeRequestInfo, RequestBundles};

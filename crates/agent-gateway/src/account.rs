@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{
-    credits::{Credits, Plans, Purchase},
+    credits::{AccountCredits, Credits, Purchase},
     error::Error,
     refusal::Refusal,
     session,
@@ -20,7 +20,9 @@ use crate::{
 
 /// `/session`, `/purchases` and `/credits`. On a gateway that charges
 /// nobody there is nobody to be, and each answers so.
-pub(crate) fn routes<S: Clone + Send + Sync + 'static>(plans: Option<Arc<Plans>>) -> Router<S> {
+pub(crate) fn routes<S: Clone + Send + Sync + 'static>(
+    plans: Option<Arc<AccountCredits>>,
+) -> Router<S> {
     match plans {
         Some(plans) => Router::new()
             .route("/session", post(sign_in))
@@ -48,7 +50,7 @@ struct SigningIn {
 /// Signs someone in with the token their provider signed for them in the
 /// app. Answers the session their calls come with from then on.
 async fn sign_in(
-    State(plans): State<Arc<Plans>>,
+    State(plans): State<Arc<AccountCredits>>,
     Json(who): Json<SigningIn>,
 ) -> Result<Json<Value>, Refusal> {
     let signing_in = async {
@@ -72,7 +74,7 @@ async fn sign_in(
 
 /// Takes the plan a phone bought in its store, for whoever is signed in.
 async fn purchase(
-    State(plans): State<Arc<Plans>>,
+    State(plans): State<Arc<AccountCredits>>,
     headers: HeaderMap,
     Json(plan): Json<Purchase>,
 ) -> Result<StatusCode, Refusal> {
@@ -81,7 +83,7 @@ async fn purchase(
 }
 
 async fn credits(
-    State(plans): State<Arc<Plans>>,
+    State(plans): State<Arc<AccountCredits>>,
     headers: HeaderMap,
 ) -> Result<Json<Credits>, Refusal> {
     Ok(Json(plans.credits(session(&headers)).await?))

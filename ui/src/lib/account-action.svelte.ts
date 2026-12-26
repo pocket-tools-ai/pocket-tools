@@ -2,15 +2,12 @@ import { messageOf } from './errors';
 
 /** One thing at a time that the person asked for, such as signing in or
  * buying the plan, and why the last one did not work. */
-export class Attempts {
+export class AccountAction {
 	busy = $state(false);
 	failure = $state('');
 
 	/** Does it, and says whether it worked; says why not under `failed`. */
-	async attempt(
-		doing: () => Promise<boolean>,
-		failed: string,
-	): Promise<boolean> {
+	async run(doing: () => Promise<boolean>, failed: string): Promise<boolean> {
 		this.busy = true;
 		this.failure = '';
 		try {
@@ -25,5 +22,5 @@ export class Attempts {
 	}
 }
 
-export const done = (doing: () => Promise<void>) => () =>
+export const trueOnceDone = (doing: () => Promise<void>) => () =>
 	doing().then(() => true);

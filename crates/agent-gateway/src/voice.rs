@@ -100,7 +100,7 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), TalkEnd> {
         _ => Ok((0, ())),
     };
     let payer = state
-        .admit(who["session"].as_str(), unreserved)
+        .authorize_call_and_reserve_credits(who["session"].as_str(), unreserved)
         .await
         .map_err(refused)?
         .map(|(payer, ())| payer);

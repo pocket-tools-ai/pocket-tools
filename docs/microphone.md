@@ -31,7 +31,7 @@ as `http://tool.<host>/`:
 A tool served there with an origin could call every command of the app. At
 `http://tool.<id>.localhost` it is someone else's page, whose calls Tauri
 refuses. The test that no tool is served where the app is guards this
-(`src-tauri/src/tool_protocol.rs`).
+(`src-tauri/src/tool_folder_addresses.rs`).
 
 A tool's id has 64 characters and a label of a host holds 63, so it is split in
 two.

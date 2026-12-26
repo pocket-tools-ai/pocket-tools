@@ -45,7 +45,7 @@ impl Canceller {
     }
 
     /// What the speaker just played, at `rate`: the echo to listen for.
-    pub fn played(&mut self, rate: u32, sound: &[f32]) {
+    pub fn take_played_sound(&mut self, rate: u32, sound: &[f32]) {
         if sound.is_empty() {
             return;
         }
@@ -66,7 +66,7 @@ impl Canceller {
     /// What the microphone heard, at `RATE`, after what was played until
     /// now: adds it to `out` without the echo, in whole frames, keeping back
     /// what does not fill one yet.
-    pub fn heard(&mut self, sound: &[f32], out: &mut Vec<f32>) {
+    pub fn remove_echo(&mut self, sound: &[f32], out: &mut Vec<f32>) {
         self.heard.extend_from_slice(sound);
         let whole = self.heard.len() / FRAME * FRAME;
         for frame in self.heard[..whole].chunks_mut(FRAME) {
@@ -117,9 +117,9 @@ mod tests {
         let mut cleaned = Vec::new();
         // 20 ms at a time from both, as the sound devices hand them over.
         for (played, heard) in played.chunks(480).zip(echo.chunks(320)) {
-            canceller.played(24_000, played);
+            canceller.take_played_sound(24_000, played);
             let heard: Vec<f32> = heard.iter().map(|s| s * 0.5).collect();
-            canceller.heard(&heard, &mut cleaned);
+            canceller.remove_echo(&heard, &mut cleaned);
         }
         rms(&cleaned[cleaned.len() - RATE as usize..])
     }
@@ -138,9 +138,9 @@ mod tests {
     fn what_was_heard_comes_out_in_whole_frames() {
         let mut canceller = Canceller::new(true).unwrap();
         let mut out = Vec::new();
-        canceller.heard(&[0.0; 250], &mut out);
+        canceller.remove_echo(&[0.0; 250], &mut out);
         assert_eq!(out.len(), 160);
-        canceller.heard(&[0.0; 70], &mut out);
+        canceller.remove_echo(&[0.0; 70], &mut out);
         assert_eq!(out.len(), 320);
     }
 }

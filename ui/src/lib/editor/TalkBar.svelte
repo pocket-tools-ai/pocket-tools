@@ -36,7 +36,7 @@
 			muted: m.editor_voice_muted(),
 			speaking: m.editor_voice_speaking(),
 			working: m.editor_voice_working(),
-		}[talk.talking],
+		}[talk.orbState],
 	);
 </script>
 
@@ -53,15 +53,15 @@
 			class="mic"
 			class:stopping={changing}
 			onclick={() => (changing ? conversation.stop() : talk.toggleMute())}
-			disabled={talk.live === 'connecting'}
+			disabled={talk.talkState === 'connecting'}
 			aria-label={changing
 				? m.editor_stop()
-				: talk.live === 'muted'
+				: talk.talkState === 'muted'
 					? m.editor_unmute()
 					: m.editor_mute()}
 			data-testid={changing ? 'editor-stop' : 'editor-mute'}
 		>
-			<VoiceOrb voice={talk.voice} talk={talk.talking} label={orbLabel} />
+			<VoiceOrb voice={talk.voice} orbState={talk.orbState} label={orbLabel} />
 			{#if changing}
 				<span class="stop-icon"><MdiIcon path={mdiStop} /></span>
 				<TurningArc />

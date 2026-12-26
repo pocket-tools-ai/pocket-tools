@@ -6,7 +6,7 @@
 	import { commands, events } from '../lib/bindings';
 	import {
 		dismissQuestions,
-		personOnScreen,
+		bridgedCallDialogs,
 	} from '../lib/bridged-call-dialogs';
 	import { ToolMicrophone, toolsCanHaveMicrophone } from '../lib/microphone';
 	import { queryClient } from '../lib/queries/client';
@@ -21,7 +21,7 @@
 		$props();
 
 	const toolId = $derived(f7route.params.toolId);
-	const api = $derived(new ToolApi({ tool: toolId }, personOnScreen));
+	const api = $derived(new ToolApi({ tool: toolId }, bridgedCallDialogs));
 	const microphone = $derived(
 		new ToolMicrophone(toolId, { isOutOfSight, unloadTool }),
 	);

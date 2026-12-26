@@ -10,7 +10,7 @@ use tauri_specta::Event;
 use super::CommandError;
 use tool::{
     NetworkId,
-    api::{ApiCall, NewOperations},
+    api::{ApiCall, GrownLog},
 };
 use tool_editor::AnswerWithEvents;
 use tool_node::{EphemeralMessage, NodeEvent, TopicId};
@@ -27,8 +27,8 @@ use tools_runtime::{
 #[serde(rename_all = "camelCase")]
 pub enum CallOrigin {
     Tool(NetworkId),
-    Editor(String),
-    Render(String),
+    DraftOfEditor(String),
+    RenderOfEditor(String),
 }
 
 /// Starts the tool's network, which runs until the tool is closed, and moves
@@ -111,8 +111,8 @@ pub async fn tool_call(
                 }
             };
         }
-        CallOrigin::Editor(editor_id) => (editor_id, DraftBackend::Shown),
-        CallOrigin::Render(editor_id) => (editor_id, DraftBackend::Rendered),
+        CallOrigin::DraftOfEditor(editor_id) => (editor_id, DraftBackend::Shown),
+        CallOrigin::RenderOfEditor(editor_id) => (editor_id, DraftBackend::Rendered),
     };
     let call = match call {
         ApiCall::ToNode(call) => call,
@@ -137,7 +137,7 @@ pub async fn tool_call(
 pub struct NewOperationsEvent {
     origin: CallOrigin,
     #[serde(flatten)]
-    new: NewOperations,
+    new: GrownLog,
 }
 
 /// What the UI hears when the members of a private topic of a tool on show

@@ -20,7 +20,7 @@ impl ToolsRuntime {
         tool_id: NetworkId,
         permission: Permission,
     ) -> Result<(), ToolsRuntimeError> {
-        self.record(tool_id)?;
+        self.tool_record(tool_id)?;
         let decided = PersonalOp::SetMicrophonePermission {
             network_id: tool_id,
             permission,
