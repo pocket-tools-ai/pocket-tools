@@ -19,7 +19,10 @@ const MAX_READABLE_BYTES: usize = 100 * 1024;
 const MAX_LISTED_WHOLE: usize = 200;
 const MAX_LISTED: usize = 500;
 const DOWNLOADS_AT_ONCE: usize = 8;
-const TIMEOUT: Duration = Duration::from_secs(30);
+/// With nothing coming in, not in all: on a slow phone a library takes minutes.
+const SILENCE_LIMIT: Duration = Duration::from_secs(30);
+/// What a repository has in the place of a file it keeps in Git LFS.
+const LFS_POINTER_START: &[u8] = b"version https://git-lfs.github.com/spec/";
 
 #[derive(thiserror::Error, Debug)]
 pub enum RepositoryError {
@@ -44,6 +47,8 @@ pub enum RepositoryError {
     TooLargeToRead(String),
     #[error("{0} is not text")]
     NotText(String),
+    #[error("{0} is kept in Git LFS, which can't be read or copied from: leave it out")]
+    KeptInLfs(String),
 }
 
 impl From<reqwest::Error> for RepositoryError {
@@ -219,7 +224,8 @@ impl GithubRepositories {
         let client = Client::builder()
             // The system's certificates are out of OpenSSL's reach on Android.
             .use_rustls_tls()
-            .timeout(TIMEOUT)
+            .connect_timeout(SILENCE_LIMIT)
+            .read_timeout(SILENCE_LIMIT)
             // GitHub refuses whoever does not say what they are.
             .user_agent("coding-agent")
             .build()
@@ -241,7 +247,7 @@ impl GithubRepositories {
         let repository = Repository::parse(repository)?;
         let snapshot = match folder {
             Some(_) => self.snapshot(&repository).await?,
-            None => self.look_again(&repository).await?,
+            None => self.newest_snapshot(&repository).await?,
         };
         Ok(listing(&snapshot.files_in(folder.unwrap_or_default())?))
     }
@@ -305,6 +311,19 @@ impl GithubRepositories {
         }
     }
 
+    /// As the repository is now or, while GitHub doesn't say, as it was.
+    async fn newest_snapshot(
+        &self,
+        repository: &Repository,
+    ) -> Result<Arc<Snapshot>, RepositoryError> {
+        match self.look_again(repository).await {
+            Err(RepositoryError::AskedTooMuch | RepositoryError::NotReached(_)) => {
+                self.snapshot(repository).await
+            }
+            looked => looked,
+        }
+    }
+
     async fn look_again(&self, repository: &Repository) -> Result<Arc<Snapshot>, RepositoryError> {
         let Repository { owner, name } = repository;
         let commit = at_path(&self.api, ["repos", owner, name, "commits", "HEAD"]);
@@ -352,7 +371,11 @@ impl GithubRepositories {
             .chain(path.split('/'));
         let asking = self.client.get(at_path(&self.contents, segments));
         let answered = asking.send().await?.error_for_status()?;
-        Ok(answered.bytes().await?.to_vec())
+        let contents = answered.bytes().await?;
+        if contents.starts_with(LFS_POINTER_START) {
+            return Err(RepositoryError::KeptInLfs(path.to_string()));
+        }
+        Ok(contents.to_vec())
     }
 }
 

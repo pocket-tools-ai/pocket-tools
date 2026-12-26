@@ -158,7 +158,11 @@ export function attemptTools(editorId: string) {
 				folder?: string;
 			}>(input);
 			return withErrorMessage(
-				commands.listRepositoryFiles(repository, folder || null),
+				commands.attemptListRepositoryFiles(
+					editorId,
+					repository,
+					folder || null,
+				),
 			);
 		}),
 		toolDefinition({
@@ -178,7 +182,9 @@ export function attemptTools(editorId: string) {
 				repository: string;
 				path: string;
 			}>(input);
-			return withErrorMessage(commands.readRepositoryFile(repository, path));
+			return withErrorMessage(
+				commands.attemptReadRepositoryFile(editorId, repository, path),
+			);
 		}),
 	];
 	const tools = [
@@ -222,7 +228,7 @@ export function attemptTools(editorId: string) {
 					editorId,
 					repository,
 					folder || null,
-					paths ?? null,
+					paths?.length ? paths : null,
 					to || null,
 				),
 			);

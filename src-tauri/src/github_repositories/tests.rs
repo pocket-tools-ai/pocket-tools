@@ -193,3 +193,23 @@ async fn every_example_the_instructions_name_makes_a_tool() {
         println!("{name} makes a tool");
     }
 }
+
+#[tokio::test]
+async fn while_github_answers_nothing_a_repository_is_listed_as_it_was() {
+    let (mut github, _) = github_with(FILES).await;
+    let listed = github.list(TOOLS, None).await.unwrap();
+
+    github.api = Url::parse("http://127.0.0.1:1").unwrap();
+    assert_eq!(github.list(TOOLS, None).await.unwrap(), listed);
+    let never_seen = github.list("someone/else", None).await;
+    assert!(matches!(never_seen, Err(RepositoryError::NotReached(_))));
+}
+
+#[tokio::test]
+async fn what_stands_for_a_file_kept_elsewhere_is_not_taken_for_it() {
+    let pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:c0ffee\nsize 9057341\n";
+    let (github, _) = github_with(&[("two.wasm", pointer)]).await;
+
+    let copied = github.files(TOOLS, "", None).await;
+    assert!(matches!(copied, Err(RepositoryError::KeptInLfs(_))));
+}

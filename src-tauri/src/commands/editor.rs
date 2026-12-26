@@ -140,22 +140,28 @@ pub async fn attempt_read_file(
 /// What there is in a public repository on GitHub, or in a folder of it.
 #[tauri::command]
 #[specta::specta]
-pub async fn list_repository_files(
+pub async fn attempt_list_repository_files(
+    editors: State<'_, Editors>,
     github: State<'_, GithubRepositories>,
+    editor_id: String,
     repository: String,
     folder: Option<String>,
 ) -> Result<String, CommandError> {
-    Ok(github.list(&repository, folder.as_deref()).await?)
+    let listing = github.list(&repository, folder.as_deref());
+    Ok(editors.wait_for_attempt(&editor_id, listing).await??)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn read_repository_file(
+pub async fn attempt_read_repository_file(
+    editors: State<'_, Editors>,
     github: State<'_, GithubRepositories>,
+    editor_id: String,
     repository: String,
     path: String,
 ) -> Result<String, CommandError> {
-    Ok(github.read(&repository, &path).await?)
+    let reading = github.read(&repository, &path);
+    Ok(editors.wait_for_attempt(&editor_id, reading).await??)
 }
 
 /// Copies what is in a folder of a repository, or only `paths` of it, into
@@ -172,7 +178,8 @@ pub async fn attempt_copy_from_repository(
     to: Option<String>,
 ) -> Result<String, CommandError> {
     let folder = folder.unwrap_or_default();
-    let files = github.files(&repository, &folder, paths.as_deref()).await?;
+    let downloading = github.files(&repository, &folder, paths.as_deref());
+    let files = editors.wait_for_attempt(&editor_id, downloading).await??;
     let to = to.unwrap_or_default();
     let copied = files
         .into_iter()
