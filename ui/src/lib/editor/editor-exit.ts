@@ -3,7 +3,7 @@
 import { f7 } from 'framework7-svelte';
 
 import { type ChangedToolInfo, type EditorMode, commands } from '../bindings';
-import { alertOnFailure, toast } from '../dialogs';
+import { alertOnFailure, doneOrAlert, toast } from '../dialogs';
 import { escapeHtml } from '../html';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -13,6 +13,7 @@ import type { Draft } from './draft';
 
 /** What becomes of a draft once the person is done with it. */
 interface HandingIn {
+	label: () => string;
 	/** Asks the person once more. */
 	confirm: () => string;
 	/** Hands it in, and gives what to say once it is, if anything. */
@@ -22,6 +23,7 @@ interface HandingIn {
 
 const HANDING_IN: Record<EditorMode, HandingIn> = {
 	creating: {
+		label: m.editor_save,
 		confirm: m.editor_create_confirm,
 		async handIn(editorId, name) {
 			await mutate(commands.createTool(editorId));
@@ -30,6 +32,7 @@ const HANDING_IN: Record<EditorMode, HandingIn> = {
 		failed: m.editor_finish_failed,
 	},
 	editing: {
+		label: m.editor_save,
 		confirm: m.editor_save_confirm,
 		async handIn(editorId) {
 			await mutate(commands.publishNewVersion(editorId));
@@ -38,6 +41,7 @@ const HANDING_IN: Record<EditorMode, HandingIn> = {
 		failed: m.editor_finish_failed,
 	},
 	suggesting: {
+		label: m.editor_suggest,
 		confirm: m.editor_suggest_confirm,
 		async handIn(editorId) {
 			await mutate(commands.createChangeRequest(editorId));
@@ -46,6 +50,7 @@ const HANDING_IN: Record<EditorMode, HandingIn> = {
 		failed: m.editor_send_failed,
 	},
 	tryingRequest: {
+		label: m.editor_accept,
 		confirm: m.editor_accept_confirm,
 		async handIn(editorId) {
 			await mutate(commands.acceptChangeRequest(editorId));
@@ -56,7 +61,7 @@ const HANDING_IN: Record<EditorMode, HandingIn> = {
 };
 
 /** When the draft is as it was, and only other tools changed with it. */
-const HANDING_IN_OTHER_TOOLS: HandingIn = {
+const HANDING_IN_OTHER_TOOLS: Omit<HandingIn, 'label'> = {
 	confirm: m.editor_save_other_tools_confirm,
 	async handIn(editorId) {
 		const saved = await mutate(commands.saveOtherTools(editorId));
@@ -100,6 +105,10 @@ export class EditorExit {
 		return this.draft.mode;
 	}
 
+	get handInLabel() {
+		return HANDING_IN[this.draft.mode].label();
+	}
+
 	/** Saving, sending a suggestion and accepting a request are asked once
 	 * more: none of them can be taken back from here. With nothing changed
 	 * there is nothing to hand in: it only leaves. */
@@ -131,7 +140,10 @@ export class EditorExit {
 		this.leaveEditor();
 	}
 
-	private async handIn({ handIn, failed }: HandingIn, name: string) {
+	private async handIn(
+		{ handIn, failed }: Pick<HandingIn, 'handIn' | 'failed'>,
+		name: string,
+	) {
 		// A second tap, before the editor is gone.
 		if (this.isHandingInOrDeclining) return;
 		this.leaveBeforeHandingInOrDeclining();
@@ -165,12 +177,8 @@ export class EditorExit {
 		const { editorId } = this.draft;
 		if (this.isHandingInOrDeclining) return;
 		this.leaveBeforeHandingInOrDeclining();
-		const declined = await alertOnFailure(
-			m.editor_decline_failed(),
-			async () => {
-				await mutate(commands.declineChangeRequest(editorId));
-				return true;
-			},
+		const declined = await doneOrAlert(m.editor_decline_failed(), () =>
+			mutate(commands.declineChangeRequest(editorId)),
 		);
 		if (!declined) return this.reopenEditor();
 		toast(m.tool_change_request_declined());

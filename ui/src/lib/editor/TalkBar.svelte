@@ -16,18 +16,16 @@
 		talk,
 		conversation,
 		editorExit,
-		busy,
 		ontype,
 	}: {
 		talk: LiveTalk;
 		conversation: Conversation;
 		editorExit: EditorExit;
-		/** A request runs, or the draft is being handed in. */
-		busy: boolean;
 		ontype(): void;
 	} = $props();
 
-	const changing = $derived(conversation.running === 'change');
+	const changing = $derived(conversation.isChanging);
+	const busy = $derived(conversation.isBusy);
 
 	const orbLabel = $derived(
 		{

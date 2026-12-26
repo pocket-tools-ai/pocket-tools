@@ -1,8 +1,15 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+
 	import { messageOf } from './errors';
 	import { type PageError, parsePageError } from './page-errors';
 	import { chosenTheme } from './theme';
-	import type { ToolApi } from './tool-api';
+	import type { ToolEvent } from './tool-api';
+
+	interface ToolAnswerer {
+		call(method: string, args: unknown[]): Promise<unknown>;
+		onEvent(tell: (event: ToolEvent) => void): () => void;
+	}
 
 	/** Shows the tool at `src`, at `route` inside it if given, and answers
 	 * its calls with `api` once `ready` resolves: the tool loads, and can show
@@ -21,7 +28,7 @@
 		askForMicrophone,
 		frame = $bindable(),
 	}: {
-		api: ToolApi;
+		api: ToolAnswerer;
 		ready?: Promise<unknown>;
 		src: string;
 		route?: string;
@@ -31,13 +38,16 @@
 		frame?: HTMLIFrameElement;
 	} = $props();
 
+	// Where it opens: going elsewhere in it must not load it again.
+	const openedAt = untrack(() => route);
+
 	// The frame keeps none of the app's storage, so a tool that follows the
 	// look chosen in the app learns it from its address, and so does one
 	// opened from a notification where it opens.
 	const themedSrc = $derived(
 		`${src}?${new URLSearchParams({
 			theme: chosenTheme(),
-			...(route ? { route } : {}),
+			...(openedAt ? { route: openedAt } : {}),
 		})}`,
 	);
 
@@ -99,20 +109,10 @@
 
 	$effect(() => {
 		window.addEventListener('message', onMessage);
-		const stopEphemeral = api.onEphemeral(message =>
-			answer({ kind: 'ephemeral', message }),
-		);
-		const stopNewOperations = api.onNewOperations(grown =>
-			answer({ kind: 'newOperations', grown }),
-		);
-		const stopMembersChanged = api.onMembersChanged(topicId =>
-			answer({ kind: 'membersChanged', topicId }),
-		);
+		const stopEvents = api.onEvent(answer);
 		return () => {
 			window.removeEventListener('message', onMessage);
-			stopEphemeral();
-			stopNewOperations();
-			stopMembersChanged();
+			stopEvents();
 		};
 	});
 </script>

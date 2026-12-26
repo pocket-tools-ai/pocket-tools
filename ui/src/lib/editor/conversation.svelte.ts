@@ -42,7 +42,6 @@ import {
 	readsOnly,
 	requestInfoOf,
 	textOf,
-	workOf,
 } from './coding-agent';
 
 export type Request = 'change' | 'question';
@@ -50,8 +49,8 @@ export type { Work };
 
 export interface ConversationLine extends Line {
 	id: string;
-	/** The work it waits for, while that runs. */
-	awaiting?: Work;
+	/** What it says is being done now. */
+	isWorking?: boolean;
 }
 
 /** What a request rejects with when the gateway refused it: the person was
@@ -157,6 +156,8 @@ function draftPersistence(editorId: string): ChatClientPersistence {
 export class Conversation {
 	/** Nothing queues behind it. */
 	running = $state<Work>();
+	isBusy = $derived(this.running !== undefined);
+	isChanging = $derived(this.running === 'change');
 	typed = $state('');
 	readonly chat: ReturnType<typeof createChat>;
 	lines = $derived(this.currentLines());
@@ -196,7 +197,6 @@ export class Conversation {
 					from: 'person',
 					text: opening.typed,
 				});
-			const work = workOf(opening.asked);
 			if (opening.ended)
 				return lines.push({
 					id: message.id,
@@ -212,7 +212,7 @@ export class Conversation {
 				});
 			const after = messages.slice(at + 1);
 			const text = progressOf(opening.asked, after);
-			lines.push({ id: message.id, from: 'agent', text, awaiting: work });
+			lines.push({ id: message.id, from: 'agent', text, isWorking: true });
 		});
 		const asking = this.asking;
 		if (asking) {
@@ -223,8 +223,7 @@ export class Conversation {
 					text: asking.typed,
 				});
 			const text = progressOf(asking.asked, []);
-			const awaiting = workOf(asking.asked);
-			lines.push({ id: asking.id, from: 'agent', text, awaiting });
+			lines.push({ id: asking.id, from: 'agent', text, isWorking: true });
 		}
 		return lines;
 	}
@@ -427,14 +426,22 @@ export class Conversation {
 		return { answered: this.answerTo(id), changed };
 	}
 
+	private async whileRunning<T>(work: Work, doing: () => Promise<T>) {
+		this.running = work;
+		try {
+			return await doing();
+		} finally {
+			this.running = undefined;
+		}
+	}
+
 	/** Both of the voice model's calls, and what is typed, end up here.
 	 * Resolves with what to tell the person, and rejects with why it could
 	 * not be done, as the voice model is told either. */
 	async ask(request: Request, asked: string, typed?: string): Promise<string> {
 		if (this.running)
 			throw new Error('Another request is under way: ask once it is over.');
-		this.running = request;
-		try {
+		return this.whileRunning(request, async () => {
 			const { answered } = await this.run(
 				request === 'change'
 					? { kind: 'change', request: asked }
@@ -442,9 +449,7 @@ export class Conversation {
 				typed,
 			);
 			return answered;
-		} finally {
-			this.running = undefined;
-		}
+		});
 	}
 
 	/** Asks for what is typed, as a change. Says whether there was anything
@@ -473,8 +478,7 @@ export class Conversation {
 	 * its files, and then bringing over what it and the newest version both
 	 * changed. */
 	async introduceChangeRequest() {
-		this.running = 'introduction';
-		try {
+		await this.whileRunning('introduction', async () => {
 			if (
 				(await this.askRetryingOnceGranted({ kind: 'description' })) ===
 				'refused'
@@ -494,9 +498,7 @@ export class Conversation {
 					m.editor_request_left_out({ files }),
 				);
 			}
-		} finally {
-			this.running = undefined;
-		}
+		});
 	}
 
 	/** Takes back the last request, which came to nothing. */
@@ -510,8 +512,7 @@ export class Conversation {
 	/** Asked again once what the gateway refused it for, such as signing
 	 * in, is there. Says whether it was answered. */
 	async askFirstRequest(request: string): Promise<boolean> {
-		this.running = 'change';
-		try {
+		return this.whileRunning('change', async () => {
 			const outcome = await this.askRetryingOnceGranted({
 				kind: 'change',
 				request,
@@ -519,9 +520,7 @@ export class Conversation {
 			if (outcome === 'refused')
 				this.addLineOnlyForPerson('agent', m.editor_fix_not_asked());
 			return typeof outcome === 'object';
-		} finally {
-			this.running = undefined;
-		}
+		});
 	}
 
 	/** One step of what the editor asks by itself as it opens. A step the

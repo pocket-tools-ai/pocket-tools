@@ -5,11 +5,10 @@ import { after, describe } from 'node:test';
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
-	agreeToInstall,
 	inToolFrame,
+	installToolFile,
 	leaveTool,
 	openTool,
-	untilToolShown,
 	webLink,
 } from '../setup/gestures.ts';
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
@@ -55,12 +54,7 @@ describe('a shared tool, opened from its link without the app', () => {
 	step('someone shares a tool from where they are in it', async () => {
 		marta = await devices.launch('marta');
 		await marta.untilPage('launcher-empty');
-		await marta.browser.execute(
-			file => void window.appForTests.openToolFile(file),
-			toolFile('viewable-list', devices.dir),
-		);
-		await agreeToInstall(marta);
-		await untilToolShown(marta, 30_000);
+		await installToolFile(marta, toolFile('viewable-list', devices.dir));
 		const items = await topicId(marta, 'items');
 		await addItem(marta, items, 'pomes');
 		await addItem(marta, items, 'peres');

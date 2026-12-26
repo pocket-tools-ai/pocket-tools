@@ -7,13 +7,13 @@
 		ListItem,
 		Navbar,
 		Page,
-		Toggle,
 		theme,
 	} from 'framework7-svelte';
 
 	import BridgedCallHint from '../lib/BridgedCallHint.svelte';
+	import PermissionSwitch from '../lib/PermissionSwitch.svelte';
 	import { type WithWhatChanged, commands } from '../lib/bindings';
-	import { alertOnFailure } from '../lib/dialogs';
+	import { doneOrAlert } from '../lib/dialogs';
 	import { bridgedCallTitle } from '../lib/bridged-call-title';
 	import { m } from '../lib/paraglide/messages.js';
 	import { mutate } from '../lib/queries/client';
@@ -50,8 +50,7 @@
 	let granted = $derived(savedAsGranted.map(({ toolId }) => toolId));
 	let preferred = $derived(permissions?.preferred ?? null);
 	let saving = $state(false);
-	/** A switch keeps where it was moved to: they are drawn again when that
-	 * was not saved, so that none says what is not so. */
+	/** A radio stays chosen: they are drawn again when it was not saved. */
 	let timesNotSaved = $state(0);
 
 	const grantedTargets = $derived(
@@ -60,21 +59,17 @@
 
 	async function save(change: Promise<WithWhatChanged<null>>) {
 		saving = true;
-		const saved = await alertOnFailure(
-			m.bridged_call_save_failed(),
-			async () => {
-				await mutate(change);
-				return true;
-			},
+		const saved = await doneOrAlert(m.permission_save_failed(), () =>
+			mutate(change),
 		);
 		granted = savedAsGranted.map(({ toolId }) => toolId);
 		preferred = permissions?.preferred ?? null;
 		if (!saved) timesNotSaved += 1;
 		saving = false;
+		return saved;
 	}
 
-	function setGranted(changed: string, isGranted: boolean) {
-		if (granted.includes(changed) === isGranted) return;
+	async function setGranted(changed: string, isGranted: boolean) {
 		granted = isGranted
 			? [...granted, changed]
 			: granted.filter(id => id !== changed);
@@ -85,7 +80,7 @@
 			)
 			.map(({ toolId }) => toolId)
 			.filter(id => !granted.includes(id));
-		void save(
+		return save(
 			commands.setBridgedCallPermissions(toolId, functionHash, granted, denied),
 		);
 	}
@@ -120,10 +115,10 @@
 								/>{/if}
 						{/snippet}
 						{#snippet after()}
-							<Toggle
-								checked={granted.includes(toolId)}
+							<PermissionSwitch
+								isGranted={granted.includes(toolId)}
 								disabled={saving}
-								onToggleChange={isGranted => setGranted(toolId, isGranted)}
+								save={isGranted => setGranted(toolId, isGranted)}
 							/>
 						{/snippet}
 					</ListItem>

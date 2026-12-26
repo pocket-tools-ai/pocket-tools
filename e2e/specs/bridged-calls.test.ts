@@ -4,13 +4,13 @@ import { describe } from 'node:test';
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
-	agreeToInstall,
+	answerInToolWindow,
 	dialog,
 	inToolFrame,
-	inToolWindow,
+	installToolFile,
 	leaveTool,
 	openManagePage,
-	untilToolShown,
+	untilToolText,
 } from '../setup/gestures.ts';
 import { type FixtureTool, toolFile } from '../setup/tool-files.ts';
 
@@ -19,35 +19,22 @@ describe('a tool that calls another', () => {
 	const { step } = devices;
 	let marta: App;
 
-	async function install(name: FixtureTool) {
-		await marta.browser.execute(
-			opened => void window.appForTests.openToolFile(opened),
-			toolFile(name, devices.dir),
-		);
-		await agreeToInstall(marta);
-		await untilToolShown(marta, 30_000);
-	}
+	const install = (name: FixtureTool) =>
+		installToolFile(marta, toolFile(name, devices.dir));
 
 	async function tap(button: string) {
 		await inToolFrame(marta, () => marta.browser.$(button).click());
 	}
 
-	async function untilAnswered(expected: string) {
-		await inToolFrame(marta, () =>
-			marta.browser.waitUntil(
-				async () => (await marta.browser.$('#answered').getText()) === expected,
-				{ timeout: 20_000, timeoutMsg: `it never answered ${expected}` },
-			),
+	const untilAnswered = (expected: string) =>
+		untilToolText(
+			marta,
+			'#answered',
+			text => text === expected,
+			`it never answered ${expected}`,
 		);
-	}
 
-	async function allow() {
-		await inToolWindow(marta, async () => {
-			await marta.$('bridged-call-allow').waitForClickable();
-			await marta.$('bridged-call-allow').click();
-			await marta.browser.$('.dialog.modal-in').waitForExist({ reverse: true });
-		});
-	}
+	const allow = () => answerInToolWindow(marta, 'permission-allow');
 
 	step('has a list, and recipes that call it', async () => {
 		marta = await devices.launch('marta');

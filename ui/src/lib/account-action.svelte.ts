@@ -7,11 +7,14 @@ export class AccountAction {
 	failure = $state('');
 
 	/** Does it, and says whether it worked; says why not under `failed`. */
-	async run(doing: () => Promise<boolean>, failed: string): Promise<boolean> {
+	async run(
+		doing: () => Promise<boolean | void>,
+		failed: string,
+	): Promise<boolean> {
 		this.busy = true;
 		this.failure = '';
 		try {
-			if (await doing()) return true;
+			if ((await doing()) !== false) return true;
 			this.failure = failed;
 		} catch (error) {
 			this.failure = `${failed} (${messageOf(error)})`;
@@ -21,6 +24,3 @@ export class AccountAction {
 		return false;
 	}
 }
-
-export const trueOnceDone = (doing: () => Promise<void>) => () =>
-	doing().then(() => true);

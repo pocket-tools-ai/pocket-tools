@@ -5,7 +5,7 @@
 	import { Button, Preloader, f7 } from 'framework7-svelte';
 
 	import { type Provider, signIn } from './account';
-	import { type AccountAction, trueOnceDone } from './account-action.svelte';
+	import type { AccountAction } from './account-action.svelte';
 	import type { MissingAccess } from './editor/access.svelte';
 	import { m } from './paraglide/messages.js';
 	import { buyPlan, handOverPlanFromStore, planPrice } from './plan';
@@ -38,7 +38,7 @@
 	});
 
 	async function runAccountAction(
-		doing: () => Promise<boolean>,
+		doing: () => Promise<boolean | void>,
 		failed: string,
 	) {
 		if (await accountAction.run(doing, failed)) ondone();
@@ -52,10 +52,7 @@
 			round
 			large
 			onClick={() =>
-				runAccountAction(
-					trueOnceDone(() => signIn(provider)),
-					m.plan_sign_in_failed(),
-				)}
+				runAccountAction(() => signIn(provider), m.plan_sign_in_failed())}
 			disabled={accountAction.busy}
 			data-testid="plan-sign-in-{provider}"
 		>
@@ -72,7 +69,7 @@
 		fill
 		round
 		large
-		onClick={() => runAccountAction(trueOnceDone(buyPlan), m.plan_buy_failed())}
+		onClick={() => runAccountAction(buyPlan, m.plan_buy_failed())}
 		disabled={accountAction.busy}
 		data-testid="plan-subscribe"
 	>

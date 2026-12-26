@@ -14,7 +14,7 @@
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import { alertOnFailure } from '../lib/dialogs';
+	import { alertOnFailure, doneOrAlert } from '../lib/dialogs';
 	import { messageOf } from '../lib/errors';
 	import { m } from '../lib/paraglide/messages.js';
 	import { identityQueries, saveIdentity } from '../lib/queries/identity';
@@ -80,10 +80,9 @@
 	async function save() {
 		if (!canSave) return;
 		saving = true;
-		const isSaved = await alertOnFailure(m.identity_save_failed(), async () => {
-			await saveIdentity({ name: name.trim(), chosenAvatarUrl });
-			return true;
-		});
+		const isSaved = await doneOrAlert(m.identity_save_failed(), () =>
+			saveIdentity({ name: name.trim(), chosenAvatarUrl }),
+		);
 		saving = false;
 		const { router } = f7.views.main;
 		// They may have left while it was being saved.

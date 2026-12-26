@@ -276,7 +276,11 @@ function anEditor() {
 }
 
 const said = (conversation: Conversation) =>
-	conversation.lines.map(({ from, text, awaiting }) => [from, text, awaiting]);
+	conversation.lines.map(({ from, text, isWorking }) => [
+		from,
+		text,
+		isWorking ?? false,
+	]);
 
 /** Once everything that was answered has been taken in. */
 const settled = () => new Promise(resolve => setTimeout(resolve, 20));
@@ -312,8 +316,8 @@ test('what is typed waits for its answer in the conversation, and nothing else i
 	assert.equal(conversation.typed, '');
 	assert.equal(conversation.running, 'change');
 	assert.deepEqual(said(conversation), [
-		['person', 'Una llista', undefined],
-		['agent', m.editor_changing(), 'change'],
+		['person', 'Una llista', false],
+		['agent', m.editor_changing(), true],
 	]);
 	conversation.typed = 'i una altra';
 	assert.ok(!conversation.sendTyped());
@@ -324,8 +328,8 @@ test('what is typed waits for its answer in the conversation, and nothing else i
 	await until('it is answered', () => conversation.running === undefined);
 
 	assert.deepEqual(said(conversation), [
-		['person', 'Una llista', undefined],
-		['agent', 'Fet.', undefined],
+		['person', 'Una llista', false],
+		['agent', 'Fet.', false],
 	]);
 	assert.deepEqual(done, ['begin change', 'check', 'commit']);
 	const call = gateway.calls[0];
@@ -355,7 +359,7 @@ test('a change is not done until what it changed passes the check', async () => 
 		'user',
 		'The check does not pass, so the person cannot see this change yet.',
 	]);
-	assert.deepEqual(said(conversation), [['agent', 'Ara sí.', undefined]]);
+	assert.deepEqual(said(conversation), [['agent', 'Ara sí.', false]]);
 });
 
 test('what the model asks for is done on the attempt, and shows while it is', async () => {
@@ -374,7 +378,7 @@ test('what the model asks for is done on the attempt, and shows while it is', as
 	await until('the edit is under way', () => done.includes('edit index.html'));
 
 	assert.deepEqual(said(conversation), [
-		['agent', m.editor_step_editing({ path: 'index.html' }), 'change'],
+		['agent', m.editor_step_editing({ path: 'index.html' }), true],
 	]);
 	edited();
 	assert.equal(await asking, 'El títol ara diu Llista.');
@@ -506,9 +510,7 @@ test('what the model writes is not shown while the request runs', async () => {
 	await until('the model is called', () => gateway.calls.length === 1);
 	await settled();
 
-	assert.deepEqual(said(conversation), [
-		['agent', m.editor_changing(), 'change'],
-	]);
+	assert.deepEqual(said(conversation), [['agent', m.editor_changing(), true]]);
 	conversation.stop();
 	await assert.rejects(asked);
 });
@@ -522,9 +524,7 @@ test('a stopped change hangs up on the model, says so, and whoever asked is told
 	conversation.stop();
 
 	await assert.rejects(asked, /The person stopped it/);
-	assert.deepEqual(said(conversation), [
-		['agent', m.editor_stopped(), undefined],
-	]);
+	assert.deepEqual(said(conversation), [['agent', m.editor_stopped(), false]]);
 	assert.equal(conversation.running, undefined);
 	assert.ok(done.includes('abort'));
 	assert.ok(!done.includes('commit'));
@@ -602,9 +602,9 @@ test('every request gets what came before whole, questions too', async () => {
 
 	// The person sees each answer, whatever the model was sent.
 	assert.deepEqual(said(conversation), [
-		['agent', 'El títol ara diu Llista.', undefined],
-		['agent', 'Diu Llista.', undefined],
-		['agent', 'Res a canviar.', undefined],
+		['agent', 'El títol ara diu Llista.', false],
+		['agent', 'Diu Llista.', false],
+		['agent', 'Res a canviar.', false],
 	]);
 	const toAsk = gateway.calls[2].body.messages;
 	assert.deepEqual(sent(gateway.calls[2]).slice(0, 1), [
@@ -737,9 +737,9 @@ test('the conversation is kept with the draft, and comes back with it', async ()
 	await until('it comes back', () => again.lines.length === 3);
 
 	assert.deepEqual(said(again), [
-		['agent', 'Quina eina fem avui?', undefined],
-		['person', 'una llista', undefined],
-		['agent', 'Fet.', undefined],
+		['agent', 'Quina eina fem avui?', false],
+		['person', 'una llista', false],
+		['agent', 'Fet.', false],
 	]);
 });
 
@@ -787,8 +787,8 @@ test('a step of the introduction refused until someone signs in runs again once 
 	await introducing;
 
 	assert.deepEqual(said(conversation), [
-		['agent', 'Canvia el nom.', undefined],
-		['agent', 'No he pogut.', undefined],
-		['agent', m.editor_request_left_out({ files: 'index.html' }), undefined],
+		['agent', 'Canvia el nom.', false],
+		['agent', 'No he pogut.', false],
+		['agent', m.editor_request_left_out({ files: 'index.html' }), false],
 	]);
 });

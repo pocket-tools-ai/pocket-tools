@@ -39,8 +39,6 @@
 	const talk = new LiveTalk(draft, conversation);
 	const editorExit = new EditorExit(draft, () => f7router.back());
 
-	const changing = $derived(conversation.running === 'change');
-	const busy = $derived(conversation.running !== undefined);
 	const isTextBoxShown = $derived(talk.talkState === 'off');
 
 	// The bars grow into each other only once the person switches, not as the
@@ -110,7 +108,7 @@
 >
 	<div class="editor">
 		<!-- The tool takes the screen: that is where changes show. -->
-		<div class={changing ? 'tool changing' : 'tool'}>
+		<div class={conversation.isChanging ? 'tool changing' : 'tool'}>
 			<!-- A new tool shows nothing until it is something. -->
 			{#if draft.files && !draft.isBlank}
 				<!-- Anew each time its files change: what the one before
@@ -144,14 +142,13 @@
 			<TextBar
 				{conversation}
 				{editorExit}
-				{busy}
 				isBlank={draft.isBlank}
 				ontalk={talkInstead}
 			/>
 		</div>
 	{:else}
 		<div class="bar" transition:fade={{ duration: switching }}>
-			<TalkBar {talk} {conversation} {editorExit} {busy} ontype={typeInstead} />
+			<TalkBar {talk} {conversation} {editorExit} ontype={typeInstead} />
 		</div>
 	{/if}
 </Page>

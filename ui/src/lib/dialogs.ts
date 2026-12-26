@@ -43,30 +43,45 @@ export async function alertOnFailure<T>(
 	}
 }
 
+/** As `alertOnFailure`, for work that gives nothing: says whether it was
+ * done. */
+export async function doneOrAlert(
+	failedTitle: string,
+	work: () => Promise<unknown>,
+): Promise<boolean> {
+	const done = await alertOnFailure(failedTitle, async () => {
+		await work();
+		return true;
+	});
+	return done ?? false;
+}
+
 interface OpenDialog {
 	on(event: 'closed', handler: () => void): unknown;
 	close(): unknown;
 }
 
 /** Calls `leave` once: when the dialog closes, which Android's back button
- * does with no answer, or when what this returns is called, which also takes
- * away one that still waits for another dialog to close. */
-export function callOnceClosed(
+ * does with no answer, or when `signal` aborts, which also takes away a
+ * dialog that still waits for another to close. */
+export function closedWith(
 	dialog: OpenDialog,
+	signal: AbortSignal,
 	leave: () => void,
-): () => void {
-	let hasLeft = false;
-	const leaveOnce = () => {
-		if (!hasLeft) leave();
-		hasLeft = true;
-	};
-	dialog.on('closed', leaveOnce);
-	return () => {
-		// Once closed there is nothing left of it.
-		if (hasLeft) return;
+) {
+	const close = () => {
 		dialog.close();
 		leaveOnce();
 	};
+	let hasLeft = false;
+	const leaveOnce = () => {
+		if (hasLeft) return;
+		hasLeft = true;
+		signal.removeEventListener('abort', close);
+		leave();
+	};
+	dialog.on('closed', leaveOnce);
+	signal.addEventListener('abort', close);
 }
 
 /** As `alertOnFailure`, saying `text` over everything while `work` runs: for

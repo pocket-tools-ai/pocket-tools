@@ -18,11 +18,10 @@ function toolLetAlways(toolId: string, isOutOfSight: () => boolean) {
 		microphonePermission: 'granted',
 	} as never);
 	const state = { isLoaded: true };
-	const microphone = new ToolMicrophone(toolId, {
-		isOutOfSight,
-		unloadTool: () => (state.isLoaded = false),
-	});
-	return { microphone, state };
+	const page = { isOutOfSight, unloadTool: () => (state.isLoaded = false) };
+	const closing = new AbortController();
+	const microphone = new ToolMicrophone(toolId, page, closing.signal);
+	return { microphone, state, close: () => closing.abort() };
 }
 
 test('only the tool in sight listens, with no other there to take its turn', async t => {
@@ -31,8 +30,8 @@ test('only the tool in sight listens, with no other there to take its turn', asy
 	const under = toolLetAlways('under', () => true);
 	const inSight = toolLetAlways('in-sight', () => false);
 	t.after(() => {
-		under.microphone.leave();
-		inSight.microphone.leave();
+		under.close();
+		inSight.close();
 		queryClient.clear();
 	});
 	commands.expectMicrophoneRequest = async () => {

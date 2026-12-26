@@ -3,8 +3,6 @@
 	import { Link } from 'framework7-svelte';
 
 	import MdiIcon from '../MdiIcon.svelte';
-	import type { EditorMode } from '../bindings';
-	import { m } from '../paraglide/messages.js';
 	import type { EditorExit } from './editor-exit';
 
 	let {
@@ -18,13 +16,6 @@
 		away?: boolean;
 	} = $props();
 
-	const LABELS: Record<EditorMode, () => string> = {
-		creating: m.editor_save,
-		editing: m.editor_save,
-		suggesting: m.editor_suggest,
-		tryingRequest: m.editor_accept,
-	};
-
 	const accepts = $derived(editorExit.mode === 'tryingRequest');
 </script>
 
@@ -35,7 +26,7 @@
 	inert={away}
 	onclick={() => editorExit.confirmAndHandIn()}
 	{disabled}
-	aria-label={LABELS[editorExit.mode]()}
+	aria-label={editorExit.handInLabel}
 	data-testid={accepts ? 'editor-accept' : 'editor-hand-in'}
 >
 	<!-- Accepting a request is not saving one's own work. -->

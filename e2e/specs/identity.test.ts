@@ -4,11 +4,10 @@ import { describe } from 'node:test';
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
-	agreeToInstall,
+	answerInToolWindow,
 	goBack,
 	inToolFrame,
-	inToolWindow,
-	untilToolShown,
+	installToolFile,
 } from '../setup/gestures.ts';
 import { toolFile } from '../setup/tool-files.ts';
 
@@ -112,18 +111,9 @@ describe('who the person is, asked before anything else', () => {
 	}
 
 	step('a tool she lets see it is told on her account page', async () => {
-		await marta.browser.execute(
-			file => void window.appForTests.openToolFile(file),
-			toolFile('greeting', devices.dir),
-		);
-		await agreeToInstall(marta);
-		await untilToolShown(marta, 30_000);
+		await installToolFile(marta, toolFile('greeting', devices.dir));
 		await inToolFrame(marta, () => marta.browser.$('#greet').click());
-		await inToolWindow(marta, async () => {
-			await marta.$('bridged-call-allow').waitForClickable();
-			await marta.$('bridged-call-allow').click();
-			await marta.browser.$('.dialog.modal-in').waitForExist({ reverse: true });
-		});
+		await answerInToolWindow(marta, 'permission-allow');
 		await untilGreeted('Hola, Marta');
 
 		// The account page reads again who asked when it opens.

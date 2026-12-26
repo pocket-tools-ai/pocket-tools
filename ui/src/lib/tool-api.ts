@@ -1,5 +1,3 @@
-import type { UnlistenFn } from '@tauri-apps/api/event';
-
 import {
 	type AllowedForNow,
 	type CallOrigin,
@@ -12,21 +10,17 @@ import {
 	events,
 } from './bindings';
 
-function stopping(listening: Promise<UnlistenFn>) {
-	return () => {
-		listening.then(stop => stop()).catch(() => {});
-	};
-}
-
 /** The person, for what only they can decide of a tool's calls to others.
  * Each resolves with whether they did, or said yes; permissions, also with
  * what they allowed only this time. */
 export interface BridgedCallDecisions {
 	decidePermissions(
 		needed: Extract<DecisionNeeded, { kind: 'permissions' }>,
+		toolClosed: AbortSignal,
 	): Promise<boolean | AllowedForNow>;
 	confirmChange(
 		needed: Extract<DecisionNeeded, { kind: 'confirmation' }>,
+		toolClosed: AbortSignal,
 	): Promise<boolean>;
 }
 
@@ -39,6 +33,12 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 	return turn;
 }
 
+/** What the tool hears of without asking, as it is sent to its page. */
+export type ToolEvent =
+	| { kind: 'newOperations'; grown: GrownLog }
+	| { kind: 'membersChanged'; topicId: string }
+	| { kind: 'ephemeral'; message: EphemeralMessage };
+
 /** What the app answers when a tool in its sandbox calls the tool API.
  * Which calls there are is the app's to know: they go through as made. */
 export class ToolApi {
@@ -49,18 +49,19 @@ export class ToolApi {
 	private leftUndecided: UndecidedCall[] = [];
 	/** What the person allowed only this time: until the tool is opened again. */
 	private allowedForNow: AllowedForNow[] = [];
-	private hasLeft = false;
+	/** From then on it asks nothing more, and what waited for the person is not
+	 * done. */
+	private toolClosed: AbortSignal;
 
 	/** Without `bridgedCallDialogs`, a call that needs one to decide fails. */
-	constructor(origin: CallOrigin, bridgedCallDialogs?: BridgedCallDecisions) {
+	constructor(
+		origin: CallOrigin,
+		bridgedCallDialogs?: BridgedCallDecisions,
+		toolClosed: AbortSignal = new AbortController().signal,
+	) {
 		this.origin = origin;
 		this.bridgedCallDialogs = bridgedCallDialogs;
-	}
-
-	/** For when the tool is no longer on screen: it asks nothing more, and
-	 * what waited for the person is not done. */
-	leave() {
-		this.hasLeft = true;
+		this.toolClosed = toolClosed;
 	}
 
 	/** A call the person has to decide something of does nothing and says
@@ -91,7 +92,7 @@ export class ToolApi {
 	private async callDeciding(method: string, args: unknown[]) {
 		let confirmedTarget: string | null = null;
 		for (;;) {
-			if (this.hasLeft) throw new Error('the tool was closed');
+			if (this.toolClosed.aborted) throw new Error('the tool was closed');
 			const answer = await this.callApp(method, args, confirmedTarget);
 			const needed = answer.decisionNeeded;
 			if (!needed) return answer.value;
@@ -99,14 +100,22 @@ export class ToolApi {
 				throw new Error('nobody is here to decide which tools may answer');
 			}
 			// It may have closed while the app looked.
-			if (this.hasLeft) continue;
+			if (this.toolClosed.aborted) continue;
 			if (needed.kind === 'confirmation') {
-				if (!(await this.bridgedCallDialogs.confirmChange(needed))) {
+				if (
+					!(await this.bridgedCallDialogs.confirmChange(
+						needed,
+						this.toolClosed,
+					))
+				) {
 					throw new Error('the person did not allow it');
 				}
 				confirmedTarget = needed.target;
 			} else {
-				const decided = await this.bridgedCallDialogs.decidePermissions(needed);
+				const decided = await this.bridgedCallDialogs.decidePermissions(
+					needed,
+					this.toolClosed,
+				);
 				if (typeof decided === 'object') {
 					this.allowedForNow.push(decided);
 					continue;
@@ -119,37 +128,23 @@ export class ToolApi {
 		}
 	}
 
-	/** Calls `onNew` each time a log of the tool's, in any topic, has new
-	 * operations, and returns a function that stops it. */
-	onNewOperations(onNew: (grown: GrownLog) => void) {
-		return stopping(
+	/** Gives what stops it. */
+	onEvent(tell: (event: ToolEvent) => void) {
+		const isMine = (origin: CallOrigin) =>
+			JSON.stringify(origin) === JSON.stringify(this.origin);
+		const listening = [
 			events.newOperations.listen(({ payload: { origin, ...grown } }) => {
-				if (this.isMine(origin)) onNew(grown);
+				if (isMine(origin)) tell({ kind: 'newOperations', grown });
 			}),
-		);
-	}
-
-	/** Calls `onChanged` with the id of each private topic of the tool's
-	 * whose members change, and returns a function that stops it. */
-	onMembersChanged(onChanged: (topicId: string) => void) {
-		return stopping(
 			events.membersChanged.listen(({ payload: { origin, topicId } }) => {
-				if (this.isMine(origin)) onChanged(topicId);
+				if (isMine(origin)) tell({ kind: 'membersChanged', topicId });
 			}),
-		);
-	}
-
-	private isMine(origin: CallOrigin) {
-		return JSON.stringify(origin) === JSON.stringify(this.origin);
-	}
-
-	/** Calls `onMessage` with each short-lived message the tool receives, in
-	 * any topic, and returns a function that stops it. */
-	onEphemeral(onMessage: (message: EphemeralMessage) => void) {
-		return stopping(
-			events.ephemeralMessage.listen(({ payload }) => {
-				if (this.isMine(payload.origin)) onMessage(payload.message);
+			events.ephemeralMessage.listen(({ payload: { origin, message } }) => {
+				if (isMine(origin)) tell({ kind: 'ephemeral', message });
 			}),
-		);
+		];
+		return () => {
+			for (const one of listening) one.then(stop => stop()).catch(() => {});
+		};
 	}
 }

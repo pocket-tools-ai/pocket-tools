@@ -123,15 +123,16 @@ test('what waited for the person is not done once they leave', async () => {
 	app((_origin, _method, _args, leftUndecided) =>
 		leftUndecided.length > 0 ? null : needsPermissions(),
 	);
+	const closing = new AbortController();
 	const leaves: BridgedCallDecisions = {
 		...person(false),
 		async decidePermissions() {
 			asked += 1;
-			api.leave();
+			closing.abort();
 			return false;
 		},
 	};
-	const api = new ToolApi({ tool: 'recipes' }, leaves);
+	const api = new ToolApi({ tool: 'recipes' }, leaves, closing.signal);
 	const calls = [api.call('callOne', []), api.call('callOne', [])];
 	const results = await Promise.allSettled(calls);
 	assert.ok(results.every(({ status }) => status === 'rejected'));

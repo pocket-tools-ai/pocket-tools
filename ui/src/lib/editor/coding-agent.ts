@@ -34,12 +34,6 @@ export interface RequestInfo {
 	ended?: RequestEnd;
 }
 
-export function workOf(asked: AgentRequest['kind']): Work {
-	return asked === 'description' || asked === 'resolution'
-		? 'introduction'
-		: asked;
-}
-
 export const readsOnly = (asked: AgentRequest['kind']) =>
 	asked === 'question' || asked === 'description';
 
