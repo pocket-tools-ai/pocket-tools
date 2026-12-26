@@ -111,12 +111,15 @@
 
 	/** The switch is drawn again when what it was moved to was not saved. */
 	let timesNotSaved = $state(0);
+	let savingMicrophone = $state(false);
 
 	async function letItUseMicrophone(isLet: boolean) {
 		if (isLet === (tool?.microphonePermission === 'granted')) return;
 		const permission = isLet ? 'granted' : 'denied';
-		if (!(await saveMicrophonePermission(toolId, permission)))
-			timesNotSaved += 1;
+		savingMicrophone = true;
+		const isSaved = await saveMicrophonePermission(toolId, permission);
+		savingMicrophone = false;
+		if (!isSaved) timesNotSaved += 1;
 	}
 
 	/** Opens the request in the tool editor, on the newest version. */
@@ -248,6 +251,7 @@
 						{#key timesNotSaved}
 							<Toggle
 								checked={tool.microphonePermission === 'granted'}
+								disabled={savingMicrophone}
 								onToggleChange={letItUseMicrophone}
 							/>
 						{/key}
