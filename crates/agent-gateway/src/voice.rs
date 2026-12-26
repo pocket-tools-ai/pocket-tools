@@ -15,7 +15,7 @@ use axum::{
 };
 use futures_util::{SinkExt, StreamExt};
 use serde::{Deserialize, de::IgnoredAny};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use tokio::{
     net::TcpStream,
     sync::mpsc,
@@ -41,6 +41,7 @@ const MAX_TALK_SECONDS: u64 = 7200;
 const TALK_START_TIMEOUT: Duration = Duration::from_secs(15);
 /// How long a phone has to close a talk the gateway ended.
 const TALK_CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
+const PHONE_SEND_TIMEOUT: Duration = Duration::from_secs(10);
 /// Sound comes in pieces far smaller than this.
 const MAX_MESSAGE_BYTES: usize = 1024 * 1024;
 
@@ -105,6 +106,8 @@ fn first_session_update(mut asked: Value, voice: &VoiceApi) -> Result<Value, Ref
         return Err(Refusal::ToolsTheProviderRuns);
     }
     session.insert("model".to_string(), VOICE.name.into());
+    // What it would write instead is charged apart, and not counted here.
+    session.insert("output_modalities".to_string(), json!(["audio"]));
     session.insert("max_duration_seconds".to_string(), MAX_TALK_SECONDS.into());
     if let Some(name) = &voice.voice_name {
         let audio = object_in(&mut asked["session"], "audio")?;
@@ -180,8 +183,16 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), TalkEnd> {
     let began = model.send(ToModel::text(session_update)).await;
     let end = match began {
         Ok(()) => {
-            let every = voice.charged_every;
-            pass_along(phone, &mut model, &mut meter, every, &costs, ended).await
+            let charging_interval = voice.charged_every;
+            pass_along(
+                phone,
+                &mut model,
+                &mut meter,
+                charging_interval,
+                &costs,
+                ended,
+            )
+            .await
         }
         Err(why) => Err(no_model(why)),
     };
@@ -206,16 +217,16 @@ fn no_model(why: tungstenite::Error) -> TalkEnd {
 }
 
 /// Passes along what each of them says until one leaves or the credits end,
-/// and tells `costs` what the talk cost `every` so often.
+/// and tells `costs` what the talk cost each `charging_interval`.
 async fn pass_along(
     phone: &mut WebSocket,
     model: &mut VoiceModelSocket,
     meter: &mut TalkMeter,
-    every: Duration,
+    charging_interval: Duration,
     costs: &mpsc::UnboundedSender<u64>,
     mut ended: mpsc::Receiver<TalkEnd>,
 ) -> Result<(), TalkEnd> {
-    let mut charging = interval_at(Instant::now() + every, every);
+    let mut charging = interval_at(Instant::now() + charging_interval, charging_interval);
     loop {
         tokio::select! {
             Some(ended) = ended.recv() => return Err(ended),
@@ -237,7 +248,10 @@ async fn pass_along(
             heard = model.next() => match heard {
                 Some(Ok(ToModel::Text(text))) => {
                     meter.model_sent(&text);
-                    if phone.send(ToPhone::Text(text.as_str().into())).await.is_err() {
+                    // One that lost its network takes no more, and the talk is
+                    // paid for meanwhile.
+                    let telling = phone.send(ToPhone::Text(text.as_str().into()));
+                    if !matches!(tokio::time::timeout(PHONE_SEND_TIMEOUT, telling).await, Ok(Ok(()))) {
                         return Ok(());
                     }
                 }

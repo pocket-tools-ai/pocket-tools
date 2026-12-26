@@ -23,6 +23,9 @@ export interface VoiceOptions {
 	instructions: string;
 	/** Said to the model as the session starts, for it to speak first. */
 	opening: string;
+	/** One an earlier talk began and did not see the end of: this one tells
+	 * the person how it ends. */
+	requestUnderWay?: Promise<string>;
 	/** The language the person is likeliest to speak, such as `ca-ES`. */
 	language: string;
 	calls: VoiceCalls;
@@ -30,9 +33,8 @@ export interface VoiceOptions {
 	 * whether this is the first of a turn; and whether it is telling how a
 	 * change or a question ended. */
 	onSaid(text: string, newTurn: boolean, aboutRequest: boolean): void;
-	/** What the person is saying, as text: all of their turn so far, and
-	 * whether this is the first of a turn. */
-	onHeard(text: string, newTurn: boolean): void;
+	/** What the person said in a turn, once it ends. */
+	onHeard(text: string): void;
 	onSpeaking(speaking: boolean): void;
 	/** The session ended without `close` being called: a `GatewayRefused`
 	 * if the gateway ended it. */

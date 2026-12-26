@@ -44,6 +44,7 @@ export class LiveTalk {
 	private lastActiveAt = 0;
 	/** The turns still being said, as lines of the conversation that grow. */
 	private turns: Partial<Record<Line['from'], string>> = {};
+	private requestUnderWay?: Promise<string>;
 	private draft: Draft;
 	private conversation: Conversation;
 
@@ -67,7 +68,8 @@ export class LiveTalk {
 
 	private hangUpAfterSilence() {
 		if (!this.voice) return;
-		if (this.speaking || this.conversation.running) {
+		// Not while it speaks: sound that a webview holds back never ends.
+		if (this.conversation.running) {
 			this.lastActiveAt = Date.now();
 		} else if (this.silentForLong) this.end();
 	}
@@ -111,10 +113,13 @@ export class LiveTalk {
 				),
 				// It greets once, not each time a talk begins.
 				opening: this.talkedBefore ? '' : voiceOpening(blank),
+				requestUnderWay: this.requestUnderWay,
 				language: getLocale() === 'en' ? 'en-US' : 'ca-ES',
 				calls: {
-					requestChange: request => conversation.ask('change', request),
-					askQuestion: question => conversation.ask('question', question),
+					requestChange: request =>
+						this.follow(conversation.ask('change', request)),
+					askQuestion: question =>
+						this.follow(conversation.ask('question', question)),
 					stopRequest: () => conversation.stop(),
 					nameTool: async asked =>
 						`The tool is now called "${await draft.rename(asked)}".`,
@@ -124,7 +129,7 @@ export class LiveTalk {
 					if (aboutRequest) this.lastActiveAt = Date.now();
 					else this.turnGrew('agent', said, newTurn);
 				},
-				onHeard: (heard, newTurn) => this.turnGrew('person', heard, newTurn),
+				onHeard: heard => this.turnGrew('person', heard, true),
 				onSpeaking: now => (this.speaking = now),
 				onClosed: ended => {
 					// The person ended it: it is not renewed.
@@ -144,7 +149,9 @@ export class LiveTalk {
 			// The person ended it, or left, while it was getting ready.
 			if (this.left || this.talkState !== 'connecting') return started.close();
 			this.voice = started;
-			this.lastActiveAt = Date.now();
+			// Not as a dropped talk begins again: with a microphone that brings
+			// nothing, it would go on for ever, and be paid for.
+			if (asked || !this.talkedBefore) this.lastActiveAt = Date.now();
 			this.talkedBefore = true;
 			this.talkState = 'listening';
 		} catch (error) {
@@ -160,6 +167,15 @@ export class LiveTalk {
 				3500,
 			);
 		}
+	}
+
+	/** For the next talk to tell how it ends, if this one is over by then. */
+	private follow(request: Promise<string>) {
+		if (this.conversation.running && this.requestUnderWay) return request;
+		this.requestUnderWay = request;
+		const forget = () => (this.requestUnderWay = undefined);
+		request.then(forget, forget);
+		return request;
 	}
 
 	/** As the conversation's, and the person talks again once what was

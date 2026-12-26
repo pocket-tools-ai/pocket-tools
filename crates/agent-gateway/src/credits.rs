@@ -3,7 +3,7 @@
 //! left, passes on the purchases phones hand it, and takes what each call
 //! cost. Nothing about anybody is kept here but what calls under way have
 //! reserved, what a charge that failed left owed, and for a minute what
-//! RevenueCat last said an account has left, so that a talk's turns and a
+//! RevenueCat last said an account has left, so that a talk's charges and a
 //! change's calls do not each ask it again.
 
 use std::{

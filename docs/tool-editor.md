@@ -392,10 +392,10 @@ Realtime Mini talks.
 
 `ui/src/lib/voice`. The editor knows one interface: start, stop listening,
 close, how loud the person and the voice are now, what each of them says as
-text, and the three calls a voice model may make. `eleven-realtime.ts` is the one
+text, and the four calls a voice model may make. `eleven-realtime.ts` is the one
 implementation: a WebSocket through the agent gateway to ElevenLabs' Eleven
 Realtime, which speaks the protocol of OpenAI's Realtime API; the microphone
-as 16 kHz PCM going up, 24 kHz PCM coming down, the three calls declared as
+as 16 kHz PCM going up, 24 kHz PCM coming down, the four calls declared as
 functions, and both sides transcribed by the model. The tags the model
 directs its voice with, such as `[cheerful]`, are left out of what is shown.
 How loud each side is comes from an analyser on the microphone and one on

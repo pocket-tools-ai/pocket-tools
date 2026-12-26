@@ -90,6 +90,7 @@ fn usual_update() -> Value {
         "type": "realtime",
         "model": "the-dearest",
         "max_duration_seconds": 1_000_000,
+        "output_modalities": ["audio", "text"],
         "instructions": "You are the voice of the tool editor.",
         "audio": { "output": { "format": { "type": "audio/pcm" } } },
         "tools": [{ "type": "function", "name": "request_change" }],
@@ -146,6 +147,7 @@ async fn a_talk_is_passed_along_both_ways_with_the_gateways_key_model_and_voice(
     let mut update = usual_update();
     update["session"]["model"] = "eleven_realtime_v1_mini".into();
     update["session"]["max_duration_seconds"] = 7200.into();
+    update["session"]["output_modalities"] = json!(["audio"]);
     update["session"]["audio"]["output"]["voice"] = "the-voice".into();
     assert_eq!(*model.heard.lock().unwrap(), [update, sound("AQID")]);
 }

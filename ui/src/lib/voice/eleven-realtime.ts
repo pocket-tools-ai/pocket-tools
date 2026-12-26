@@ -18,6 +18,12 @@ const REFUSAL_CLOSE_CODES_START = 4000;
 /** The model answers what the person said within this. What it took for
  * speech and was not, such as a cough, it answers with nothing. */
 const ANSWER_TO_SPEECH_TIMEOUT_MS = 2000;
+/** ElevenLabs now and then lets a request to speak go without a word. */
+const BEGINNING_TO_SPEAK_TIMEOUT_MS = 5000;
+const MOST_TIMES_ASKED_IN_VAIN = 3;
+/** What the person said mostly comes as text after the answer to it has
+ * begun, which is shown below it. */
+const TRANSCRIPT_TIMEOUT_MS = 2000;
 
 /** As much of a WebSocket as this needs, so a test can stand in for it. */
 export interface LiveSocket {
@@ -188,6 +194,13 @@ export function startElevenRealtime(
 		let responding = false;
 		let responseId: string | undefined;
 		let said = '';
+		/** As much of it as is shown. */
+		let shown = '';
+		let isTranscriptDue = false;
+		let transcriptTimeout: ReturnType<typeof setTimeout> | undefined;
+		/** The response under way began a change or a question. */
+		let hasBegunRequest = false;
+		let requestsUnderWay = 0;
 		/** The response the person talked over: what still comes of it is
 		 * neither played nor shown. */
 		let hushedResponseId: string | undefined;
@@ -198,6 +211,10 @@ export function startElevenRealtime(
 		let personsTurnTimeout: ReturnType<typeof setTimeout> | undefined;
 		/** What the model was told and did not speak of yet. */
 		let unspoken: 'nothing' | 'answer' | 'ended request' = 'nothing';
+		/** What it was asked to speak of and has not begun to. */
+		let askedToSpeakOf: 'answer' | 'ended request' | undefined;
+		let askedToSpeakTimeout: ReturnType<typeof setTimeout> | undefined;
+		let timesAskedInVain = 0;
 
 		const speaker = parts.sound.speaker(now => {
 			speaking = now;
@@ -213,6 +230,8 @@ export function startElevenRealtime(
 		const end = () => {
 			over = true;
 			clearTimeout(personsTurnTimeout);
+			stopWaitingForTranscript();
+			clearTimeout(askedToSpeakTimeout);
 			microphone?.stop();
 			speaker.close();
 		};
@@ -238,14 +257,45 @@ export function startElevenRealtime(
 		/** Nobody is interrupted for it: neither the person nor what the model
 		 * is saying. */
 		function speakOnceFree() {
-			if (unspoken === 'nothing' || responding || personsTurn) return;
+			if (unspoken === 'nothing') return;
+			if (responding || askedToSpeakOf || personsTurn) return;
 			send({ type: 'response.create' });
-			responding = true;
-			aboutRequest = unspoken === 'ended request';
+			askedToSpeakOf = unspoken;
 			unspoken = 'nothing';
+			askedToSpeakTimeout = setTimeout(() => {
+				takeBackAskingToSpeak();
+				if (++timesAskedInVain < MOST_TIMES_ASKED_IN_VAIN) speakOnceFree();
+			}, BEGINNING_TO_SPEAK_TIMEOUT_MS);
 		}
 
-		function tell(text: string) {
+		function takeBackAskingToSpeak() {
+			clearTimeout(askedToSpeakTimeout);
+			if (askedToSpeakOf && unspoken === 'nothing') unspoken = askedToSpeakOf;
+			askedToSpeakOf = undefined;
+		}
+
+		function showWhatItSaid() {
+			const now = withoutVoiceTags(said);
+			if (now === shown) return;
+			if (isTranscriptDue) {
+				transcriptTimeout ??= setTimeout(
+					stopWaitingForTranscript,
+					TRANSCRIPT_TIMEOUT_MS,
+				);
+				return;
+			}
+			options.onSaid(now, shown === '', aboutRequest);
+			shown = now;
+		}
+
+		function stopWaitingForTranscript() {
+			clearTimeout(transcriptTimeout);
+			transcriptTimeout = undefined;
+			isTranscriptDue = false;
+			showWhatItSaid();
+		}
+
+		function tellModel(text: string) {
 			send({
 				type: 'conversation.item.create',
 				item: {
@@ -259,9 +309,11 @@ export function startElevenRealtime(
 		/** Answers the call at once, since the model gives up on one that is
 		 * still open when the person says something else, and tells it how the
 		 * request ended when it does. */
-		function begin(what: string, request: Promise<string>): string {
+		function beginRequest(what: string, request: Promise<string>): string {
+			requestsUnderWay++;
 			const ended = (how: string) => {
-				tell(`(${what} ended: ${how})`);
+				requestsUnderWay--;
+				tellModel(`(${what} ended: ${how})`);
 				unspoken = 'ended request';
 				speakOnceFree();
 			};
@@ -269,17 +321,17 @@ export function startElevenRealtime(
 			return 'It has begun. A message will say how it ended.';
 		}
 
-		async function run({ name, arguments: json }: FunctionCall) {
+		async function runFunction({ name, arguments: json }: FunctionCall) {
 			const given = JSON.parse(json || '{}') as Record<string, unknown>;
 			const text = (argument: string) => String(given[argument] ?? '');
 			switch (name) {
 				case 'request_change':
-					return begin(
+					return beginRequest(
 						'The change you asked for',
 						options.calls.requestChange(text('request')),
 					);
 				case 'ask_question':
-					return begin(
+					return beginRequest(
 						'The question you asked',
 						options.calls.askQuestion(text('question')),
 					);
@@ -293,10 +345,13 @@ export function startElevenRealtime(
 			}
 		}
 
-		async function answer(call: FunctionCall) {
+		const isRequest = ({ name }: FunctionCall) =>
+			name === 'request_change' || name === 'ask_question';
+
+		async function answerCall(call: FunctionCall) {
 			let output: { result: string } | { error: string };
 			try {
-				output = { result: await run(call) };
+				output = { result: await runFunction(call) };
 			} catch (error) {
 				output = { error: messageOf(error) };
 			}
@@ -308,11 +363,11 @@ export function startElevenRealtime(
 					output: JSON.stringify(output),
 				},
 			});
-			// It said it would do these before it called: it has nothing to add
-			// until they end.
-			const onlyBegun =
-				call.name === 'request_change' || call.name === 'ask_question';
-			if (onlyBegun && 'result' in output) return;
+			// How these end is told when they do.
+			const isToldLater =
+				isRequest(call) ||
+				(call.name === 'stop_request' && requestsUnderWay > 0);
+			if (isToldLater && 'result' in output) return;
 			if (unspoken === 'nothing') unspoken = 'answer';
 			speakOnceFree();
 		}
@@ -330,9 +385,15 @@ export function startElevenRealtime(
 				microphone = opened;
 				started = true;
 				if (options.opening) {
-					tell(options.opening);
+					tellModel(options.opening);
 					unspoken = 'answer';
 					speakOnceFree();
+				}
+				if (options.requestUnderWay) {
+					tellModel(
+						'(What the person asked for before you began is still under way. A message will say how it ended.)',
+					);
+					beginRequest('What was under way', options.requestUnderWay);
 				}
 				resolve(voice);
 			} catch (error) {
@@ -357,10 +418,13 @@ export function startElevenRealtime(
 					break;
 				}
 				case 'input_audio_buffer.speech_started':
+					stopWaitingForTranscript();
+					isTranscriptDue = true;
 					hushedResponseId = responseId;
 					speaker.hush();
 					clearTimeout(personsTurnTimeout);
 					personsTurn = true;
+					takeBackAskingToSpeak();
 					break;
 				case 'input_audio_buffer.speech_stopped':
 					clearTimeout(personsTurnTimeout);
@@ -371,39 +435,46 @@ export function startElevenRealtime(
 					break;
 				case 'conversation.item.input_audio_transcription.completed':
 					if (event.transcript?.trim()) {
-						options.onHeard(event.transcript.trim(), true);
+						options.onHeard(event.transcript.trim());
 					}
+					stopWaitingForTranscript();
 					break;
 				case 'response.created':
-					// The answer to the person, unless it was asked for here.
-					if (!responding) {
-						aboutRequest = false;
-						// It has read what it was told, and speaks of it as it answers.
-						unspoken = 'nothing';
-					}
+					if (said && shown !== withoutVoiceTags(said))
+						stopWaitingForTranscript();
+					aboutRequest = askedToSpeakOf === 'ended request';
+					// Answering the person, it has read what it was told too, and
+					// speaks of it.
+					if (!askedToSpeakOf) unspoken = 'nothing';
+					clearTimeout(askedToSpeakTimeout);
+					askedToSpeakOf = undefined;
+					timesAskedInVain = 0;
 					responding = true;
+					hasBegunRequest = false;
 					clearTimeout(personsTurnTimeout);
 					personsTurn = false;
 					responseId = event.response?.id;
 					said = '';
+					shown = '';
 					break;
 				case 'response.output_audio.delta':
 					if (isHushed(event)) break;
 					speaker.play(fromPcm16(fromBase64(event.delta)), VOICE_RATE);
 					break;
-				case 'response.output_audio_transcript.delta': {
+				case 'response.output_audio_transcript.delta':
 					if (isHushed(event)) break;
-					const before = withoutVoiceTags(said);
 					said += event.delta;
-					const now = withoutVoiceTags(said);
-					if (now !== before) options.onSaid(now, before === '', aboutRequest);
+					showWhatItSaid();
 					break;
-				}
 				case 'response.function_call_arguments.done':
-					answer(event);
+					if (isRequest(event)) hasBegunRequest = true;
+					answerCall(event);
 					break;
 				case 'response.done':
 					responding = false;
+					// It is to say so as it begins one, and did not.
+					if (hasBegunRequest && !said && unspoken === 'nothing')
+						unspoken = 'answer';
 					speakOnceFree();
 					break;
 			}
