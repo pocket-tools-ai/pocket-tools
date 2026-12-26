@@ -7,8 +7,6 @@ fn main() {
     tauri_build::build()
 }
 
-/// Puts the commit the app is built from in `GIT_COMMIT`, where there is a
-/// repository to ask.
 fn name_the_commit() {
     // Git adds a line to it whenever another commit is checked out.
     if let Some(checkouts) = git(&["rev-parse", "--git-path", "logs/HEAD"]) {

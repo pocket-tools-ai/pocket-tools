@@ -3,7 +3,6 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-/** A notification the app asked the desktop to show. */
 export type DesktopNotification = {
 	appName: string;
 	summary: string;
@@ -12,8 +11,7 @@ export type DesktopNotification = {
 
 const { Interface } = dbus.interface;
 
-/** The freedesktop notification service a desktop runs, as far as the app
- * uses it: it keeps what it is asked to show. */
+/** The freedesktop notification service, as far as the app uses it. */
 class Notifications extends Interface {
 	shown: DesktopNotification[] = [];
 
@@ -48,9 +46,7 @@ Notifications.configureMembers({
 	},
 });
 
-/** One person's desktop session: its own D-Bus session bus, with a
- * notification service on it, so what the app shows on it is known and kept
- * apart from every other device's. */
+/** A session bus of its own keeps each device's notifications apart. */
 export class Desktop {
 	readonly busAddress: string;
 	private daemon: ChildProcess;
@@ -69,11 +65,10 @@ export class Desktop {
 		this.notifications = notifications;
 	}
 
-	/** Starts the session bus with its socket in `dir`. */
 	static async start(dir: string): Promise<Desktop> {
 		const busAddress = `unix:path=${path.join(dir, 'session-bus')}`;
-		// A session bus of its own making: `--session` reads the system's
-		// /etc/dbus-1/session.conf, which a CI runner may not have.
+		// `--session` would read /etc/dbus-1/session.conf, which a CI runner may
+		// not have.
 		const config = path.join(dir, 'session-bus.conf');
 		await writeFile(
 			config,
@@ -95,7 +90,7 @@ export class Desktop {
 			[`--config-file=${config}`, '--nofork', '--print-address'],
 			{ stdio: ['ignore', 'pipe', 'inherit'] },
 		);
-		// It prints the address once it listens; one that can't start says so.
+		// It prints the address once it listens.
 		await new Promise<void>((resolve, reject) => {
 			daemon.stdout!.once('data', () => resolve());
 			daemon.once('error', reject);
@@ -110,7 +105,6 @@ export class Desktop {
 		return new Desktop(busAddress, daemon, bus, notifications);
 	}
 
-	/** Everything the desktop was asked to show, oldest first. */
 	get shown(): DesktopNotification[] {
 		return [...this.notifications.shown];
 	}

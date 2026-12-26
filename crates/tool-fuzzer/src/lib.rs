@@ -12,24 +12,16 @@ use tool::{
 
 const MAX_EXAMPLE_CHARS: usize = 200;
 const NOT_EMPTY: &str = "picks only from lists that have something";
-// How often a round first looks for references in its payload. Each look
-// costs one more run of validate.js.
+// Each look runs validate.js again.
 const LOOK_FOR_REFERENCES: f64 = 0.25;
-// Every check together, across topic types: each round runs validate.js at
-// most three times, so a tool, however many rules it has, cannot keep a
-// server checking for long. Counted, not timed, so the verdict is
-// the same on any machine.
+// For the whole tool, so that none keeps a server checking for long. Counted,
+// not timed, so the verdict is the same on any machine.
 const MAX_ROUNDS: usize = 800;
 const ROUNDS_PER_OP_TYPE: usize = 100;
 
-/// One thing a check found, for an agent to act on by `kind` and `at`, and
-/// for a person to read in `message`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Finding {
-    /// Named as `Kind` and `tool::ProblemKind` name it.
     pub kind: String,
-    /// A file inside the tool, or the folder of an operation type such as
-    /// `rules/topics/polls/ops/vote`.
     pub at: String,
     pub message: String,
 }
@@ -48,7 +40,6 @@ pub enum Kind {
 }
 
 impl Finding {
-    /// `kind` is a `Kind`, a `tool::ProblemKind`, or a name of its own.
     pub fn new(kind: impl Serialize, at: impl Into<String>, message: impl Into<String>) -> Self {
         Finding {
             kind: kind_name(&kind),
@@ -58,8 +49,6 @@ impl Finding {
     }
 }
 
-/// The name serde gives a kind, whether it serializes as a bare name or, with
-/// its detail, as `{ "kind": name, … }`.
 fn kind_name(kind: &impl Serialize) -> String {
     match serde_json::to_value(kind) {
         Ok(Value::String(name)) => name,
@@ -112,13 +101,8 @@ struct Tally {
     accepted: u32,
 }
 
-/// Tries every `validate.js` on operations made up from its schema, one
-/// after the other, as the app would see them, and reports what no rule
-/// should do: give two answers for one operation, or run out of steps.
-///
-/// Nothing in the schema says which fields refer to other operations: the
-/// checks watch which payload values `validate.js` looks up with `ctx.get`,
-/// then try those fields with hashes of earlier operations of every type.
+/// No schema says which fields refer to other operations: those `validate.js`
+/// looks up are tried with hashes of earlier ones.
 pub fn run(tool: &Tool, seed: u32) -> Findings {
     let mut by_topic: BTreeMap<&str, Vec<Rules>> = BTreeMap::new();
     for (topic_type, topic) in &tool.topic_types {
@@ -140,8 +124,8 @@ pub fn run(tool: &Tool, seed: u32) -> Findings {
     let rounds_per_op_type = ROUNDS_PER_OP_TYPE.min(MAX_ROUNDS / op_types.max(1));
     for (topic_type, rules) in &by_topic {
         let rounds = rounds_per_op_type * rules.len();
-        // ChaCha gives the same numbers for a seed in every version, so the
-        // app and the server make up the same operations and agree on a tool.
+        // ChaCha gives the same numbers for a seed in every version: the app and
+        // the server must agree on a tool.
         let mut rng = ChaCha8Rng::seed_from_u64(u64::from(seed));
         fuzz_topic(tool, topic_type, rules, rounds, &mut rng, &mut findings);
     }
@@ -159,8 +143,8 @@ fn fuzz_topic(
     let authors: Vec<Author> = (0..3).map(|_| Author::from(made_up(rng))).collect();
     let mut topic = InMemoryTopic::new(tool, topic_type);
     let mut tallies: BTreeMap<&str, Tally> = BTreeMap::new();
-    // By operation type: the generic path of each field validate.js looked
-    // up, and the types of the operations it accepted it pointing at.
+    // By operation type, then field: the types of the operations it was accepted
+    // pointing at.
     let mut references: HashMap<&str, BTreeMap<String, BTreeSet<String>>> = HashMap::new();
     for _ in 0..rounds {
         let op_rules = rules.choose(rng).expect(NOT_EMPTY);
@@ -188,7 +172,7 @@ fn fuzz_topic(
         }
         let mut refs = Vec::new();
         let payload = with_references(payload, "", known, &topic, rng, &mut refs);
-        // A hash may break what the schema says of its field.
+        // A hash may not fit the field's schema.
         if op_rules.schema.check(&payload).is_err() {
             continue;
         }
@@ -267,8 +251,6 @@ fn fuzz_topic(
     note_unexercised(topic_type, rules, &tallies, findings);
 }
 
-/// A made-up value that fits: the first of the schema's own `examples` that
-/// does, or any.
 pub fn example_of(schema: &Schema) -> Option<Value> {
     let examples = schema.json()["examples"].as_array().into_iter().flatten();
     let mut fitting = examples.filter(|example| schema.check(example).is_ok());
@@ -290,8 +272,7 @@ fn fitting_payload(rules: &Rules, rng: &mut ChaCha8Rng) -> Option<Value> {
 
 fn fitting_value(schema: &Schema, rng: &mut ChaCha8Rng) -> Option<Value> {
     for _ in 0..8 {
-        // An error is the schema itself: one that requires itself forever, or
-        // bounds no value fits. Trying again would not change it.
+        // An error is the schema's own: trying again would not change it.
         let value = noson::generate(schema.json(), rng).ok()?;
         if schema.check(&value).is_ok() {
             return Some(value);
@@ -300,12 +281,8 @@ fn fitting_value(schema: &Schema, rng: &mut ChaCha8Rng) -> Option<Value> {
     None
 }
 
-// noson builds whatever a schema allows: a string up to its maxLength, an
-// array up to its maxItems, nested through $ref up to 16 deep. One schema
-// could take the memory of whoever checks it, so the most it could build is
-// worked out first, with the defaults noson takes when a bound is unset.
-// Every branch counts, so it overestimates: that only skips made-up
-// payloads for that operation type.
+// noson builds whatever a schema allows, which could take all the memory. This
+// overestimates what it could build, with noson's defaults for unset bounds.
 const MAX_PAYLOAD_SIZE: f64 = 100_000.0;
 const NOSON_MAX_DEPTH: u32 = 16;
 const NOSON_STRING_LENGTH: f64 = 10.0;
@@ -320,14 +297,13 @@ fn largest_payload(root: &Value, schema: &Value, depth: u32) -> f64 {
     let Value::Object(map) = schema else {
         return 1.0;
     };
-    // Here a $ref and the subschema it leads to are a level each, so this
-    // goes twice as deep as noson can.
+    // Here a $ref and what it leads to are a level each, so this goes twice as
+    // deep as noson.
     if depth > 2 * NOSON_MAX_DEPTH {
         return 1.0;
     }
     let number = |keyword: &str| map.get(keyword).and_then(Value::as_f64);
     let inner = |subschema: &Value| largest_payload(root, subschema, depth + 1);
-    // `items` holds one schema, `allOf` a list of them, `properties` them by name.
     let subschemas = |keyword: &str| -> f64 {
         match map.get(keyword) {
             Some(Value::Array(list)) => list.iter().map(inner).sum(),
@@ -374,9 +350,8 @@ fn largest_payload(root: &Value, schema: &Value, depth: u32) -> f64 {
     size
 }
 
-/// The generic paths of the payload's string fields that validate.js looks
-/// up: each string is swapped for a hash of its own, so a hash asked for
-/// tells which field it came from.
+/// Each string is swapped for a hash of its own, which tells its field when the
+/// rules ask for it.
 fn looked_up(
     topic: &InMemoryTopic,
     schema: &Schema,
@@ -392,14 +367,13 @@ fn looked_up(
         *with_hash
             .pointer_mut(&path)
             .expect("a path read from the payload") = json!(hash);
-        // Only where a hash still fits the schema.
         if schema.check(&with_hash).is_ok() {
             tagged = with_hash;
             paths_by_hash.insert(hash, path);
         }
     }
-    // The rules stop at the first tag they look up, which names nothing:
-    // pointed at an earlier operation instead, it lets them ask the next.
+    // The rules stop at the first of these hashes, which names nothing: an
+    // earlier operation's in its place lets them ask for the next.
     let mut found = Vec::new();
     while let Some(path) = topic
         .hashes_looked_up_by_rules(&op(tagged.clone()))
@@ -437,8 +411,6 @@ fn escape(key: &str) -> String {
     key.replace('~', "~0").replace('/', "~1")
 }
 
-/// The payload with every field known to hold a reference pointing at an
-/// earlier operation of any type.
 fn with_references(
     value: Value,
     at: &str,
@@ -480,15 +452,11 @@ fn with_references(
     }
 }
 
-/// An earlier operation, of whatever type, and its type: a rule never sees
-/// a reference to anything else.
 fn pick_ref(topic: &InMemoryTopic, rng: &mut ChaCha8Rng) -> Option<(OpHash, String)> {
     let (hash, op) = topic.ops().choose(rng)?;
     Some((*hash, op.op_type.clone()))
 }
 
-/// A field accepted pointing at operations of several types may only mean
-/// one, and validate.js forgot to check which.
 fn note_several_types(
     topic_type: &str,
     rules: &[Rules],
@@ -569,7 +537,7 @@ fn field_name(path: &str) -> String {
     }
 }
 
-/// One finding per field, whichever item of a list it was.
+/// The same for every item of a list.
 fn generic_path(path: &str) -> String {
     path.split('/')
         .map(|part| {
@@ -583,8 +551,6 @@ fn generic_path(path: &str) -> String {
         .join("/")
 }
 
-/// The payload in a line, with hashes cut short and what each reference
-/// points at.
 fn describe(payload: &Value, refs: &[ReferenceField]) -> String {
     let mut text = with_short_hashes(payload).to_string();
     if text.chars().count() > MAX_EXAMPLE_CHARS {
@@ -612,7 +578,6 @@ fn describe(payload: &Value, refs: &[ReferenceField]) -> String {
     }
 }
 
-// On the value, not its JSON text, so quotes inside strings cannot throw it off.
 fn with_short_hashes(value: &Value) -> Value {
     match value {
         Value::String(text) if text.parse::<OpHash>().is_ok() => {

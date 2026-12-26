@@ -1,5 +1,4 @@
-// Takes a screenshot of each screen of the app, for working on its looks:
-// `just screenshots <folder>`.
+// Run by `just screenshots <folder>`.
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -23,19 +22,15 @@ import { toolFile } from './setup/tool-files.ts';
 const root = path.resolve(process.argv[2] ?? 'screenshots');
 const dir = await mkdtemp(path.join(tmpdir(), 'eines-shots-'));
 const relay = localRelay();
-// Where the app shows notifications, for every device here.
 const desktop = await Desktop.start(dir);
-// The tool editor opens only where there is an agent gateway. This one's
-// coding model answers in words, and keeps a change to green running.
+// A change to green keeps running.
 const gateway = await startGateway(asked =>
 	asked.includes('verd') ? undefined : 'He fet el títol més gran i en negreta.',
 );
 process.env.AGENT_GATEWAY_URL = gateway.url;
 const settle = () => new Promise(resolve => setTimeout(resolve, 800));
 
-/** Every screen in one platform's look, into `<root>/<theme>`, from a device
- * of its own: the look is kept on the device, and chosen before anything
- * else happens on it. */
+/** On a device of its own: the look is kept on the device. */
 async function screensIn(theme: 'md' | 'ios') {
 	const out = path.join(root, theme);
 	await mkdir(out, { recursive: true });
@@ -46,7 +41,6 @@ async function screensIn(theme: 'md' | 'ios') {
 	await fillInIdentity(app, 'Marta');
 	await app.untilPage('launcher-empty');
 	await app.browser.execute(theme => window.appForTests.setTheme(theme), theme);
-	// Framework7 marks the page with the look it started in.
 	await app.browser.waitUntil(() =>
 		app.browser.execute(
 			theme => document.documentElement.classList.contains(theme),
@@ -58,7 +52,7 @@ async function screensIn(theme: 'md' | 'ios') {
 		await settle();
 		await app.browser.saveScreenshot(path.join(out, `${name}.png`));
 	};
-	// Framework7 follows the system's dark mode, whichever it is where this runs.
+	// Framework7 follows the system's dark mode, whichever it is here.
 	const shotInBothModes = async (name: string) => {
 		for (const mode of ['light', 'dark']) {
 			await app.browser.execute(
@@ -133,7 +127,6 @@ async function screensIn(theme: 'md' | 'ios') {
 	}
 }
 
-/** Waits for the editor's conversation to have this many answers. */
 const untilAnswers = (app: App, count: number) =>
 	app.browser.waitUntil(() =>
 		app.browser.execute(

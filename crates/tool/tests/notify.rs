@@ -3,7 +3,6 @@ use tool::{
     Author, EmptyTopic, LargeIcon, NotifyError, Op, OpHash, Tool, WrittenOp, testing::TestTool,
 };
 
-/// A list of words that tells of each word someone else adds.
 fn word_list(private: bool) -> TestTool {
     TestTool::new()
         .topic("words", private)
@@ -34,7 +33,6 @@ fn word_list(private: bool) -> TestTool {
         )
 }
 
-/// An operation Marta signed under `tool`'s rules.
 fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> Op {
     Op {
         hash: OpHash::of(payload.to_string().as_bytes()),
@@ -87,7 +85,6 @@ fn notifications_are_not_rules() {
     assert_eq!(quieter.rules_hash(), tool.rules_hash());
     assert_eq!(louder.rules_hash(), tool.rules_hash());
 
-    // What was written under earlier rules is shown by today's notification.
     let later = word_list(false)
         .notify(
             "words",

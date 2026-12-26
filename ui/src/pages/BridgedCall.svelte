@@ -19,9 +19,6 @@
 	import { mutate } from '../lib/queries/client';
 	import { toolQueries } from '../lib/queries/tools';
 
-	// Which tools may answer one of the functions a tool calls. What is
-	// touched is saved as it is touched.
-
 	let {
 		f7route,
 	}: { f7route: { params: { toolId: string; functionHash: string } } } =

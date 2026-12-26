@@ -16,18 +16,16 @@ import {
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
 import { toolFile, ui } from '../setup/tool-files.ts';
 
-/** What the simulated coding agent tells the author a change request does. */
 const DESCRIBED = "Canvia el nom de l'eina i la salutació.";
 
 describe('a change someone asks the author for, from editing to everyone having it', () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
-	/** The tool's author: the first to install it. */
+	/** The author: the first to install it. */
 	let marta: App;
 	let joan: App;
 
 	simulateGateway(asked => {
-		// The author's coding agent says what a request does, from its files.
 		if (asked.includes('asks you, its author, to take in a change'))
 			return DESCRIBED;
 		if (asked.includes('Saluda en català'))
@@ -57,9 +55,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		return again;
 	};
 
-	/** As a person comes back to the app, which then looks again for change
-	 * requests and their answers: it looks only for a moment each time, and
-	 * what someone else did may take longer to arrive. */
+	/** The app looks for change requests only for a moment each time it is shown. */
 	const comeBack = (app: App) =>
 		app.browser.execute(() => {
 			document.dispatchEvent(new Event('visibilitychange'));
@@ -69,7 +65,6 @@ describe('a change someone asks the author for, from editing to everyone having 
 	const tileName = async (app: App) =>
 		(await app.$('tool-tile').$('.name').getText()).trim();
 
-	/** The page of the app's only tool, as the version it runs has it. */
 	async function toolText(app: App): Promise<string> {
 		// Opening it moves it to the newest version that arrived.
 		await openTool(app);
@@ -77,12 +72,10 @@ describe('a change someone asks the author for, from editing to everyone having 
 		return app.browser.execute(() => window.appForTests.toolFile('index.html'));
 	}
 
-	// An item is tapped on its link, as a menu item is.
+	// An item is tapped on its link.
 	const tapRequest = (app: App) =>
 		app.browser.$('[data-testid="change-request"] .item-link').click();
 
-	/** Opens the editor by `opening` it, which starts a live talk, and ends
-	 * the talk to type. */
 	async function openEditorAtHome(app: App, opening: () => Promise<void>) {
 		await simulateVoice(app, { said: 'Hola! Què hi vols canviar?' });
 		await opening();
@@ -90,9 +83,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await endTalk(app);
 	}
 
-	/** Until the editor waits on nothing: a change request opens with the
-	 * coding agent introducing it, and the buttons that end editing wait
-	 * for that. */
+	/** The buttons that end editing wait for the coding agent. */
 	async function untilIdle(app: App) {
 		await app.browser.waitUntil(
 			() =>
@@ -109,8 +100,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		);
 	}
 
-	/** Says the tool is called `name`, in a talk, as nothing else renames it
-	 * in the editor, and goes back to typing. */
+	/** In a talk: nothing else renames it in the editor. */
 	async function rename(app: App, name: string) {
 		await simulateVoice(app, { named: name });
 		await app.$('editor-talk').click();
@@ -123,14 +113,11 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await endTalk(app);
 	}
 
-	/** Taps the bottom right button that ends editing, and says yes to it. */
 	async function finishEditing(app: App, testId: string) {
 		await app.$(testId).click();
 		await dialog(app).$$('.dialog-button')[1].click();
 	}
 
-	/** Types a change and waits for the editor to answer it, and to be done
-	 * with it. */
 	async function ask(app: App, change: string, answer: string) {
 		await typedBox(app).setValue(change);
 		await app.$('editor-send').click();
@@ -143,7 +130,6 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await untilIdle(app);
 	}
 
-	/** Joan edits the tool and sends what he did to the author. */
 	async function suggest(edit: (app: App) => Promise<void>) {
 		await openEditorAtHome(joan, () => toolAction(joan, 'edit'));
 		await edit(joan);
@@ -155,8 +141,6 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await joan.untilPage('launcher-page');
 	}
 
-	/** Marta's app starts, hears of the request on its own, and she opens
-	 * the tool's change requests page from its menu. */
 	async function martaOpensChangeRequests() {
 		marta = await relaunch('marta');
 		await marta.browser.waitUntil(
@@ -173,7 +157,6 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await marta.untilPage('tool-manage-page');
 	}
 
-	/** What the tool's manage page says of the suggestion Joan made. */
 	async function joansRequestState() {
 		await comeBack(joan);
 		await toolAction(joan, 'manage');
@@ -219,7 +202,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 			await martaOpensChangeRequests();
 			const requests = await marta.browser.$$('[data-testid="change-request"]');
 			assert.equal(requests.length, 1);
-			// The files it changes, once they are here, never what whoever asked says of it.
+			// The files it changes, never what whoever asked says of it.
 			await marta.browser.waitUntil(
 				async () => /index\.html/.test(await requests[0].getText()),
 				{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the change never arrived' },
@@ -270,13 +253,11 @@ describe('a change someone asks the author for, from editing to everyone having 
 		'a request made before the author changed the tool keeps their change',
 		async () => {
 			await suggest(app => ask(app, 'Afegeix un peu', 'Hi he posat un peu.'));
-			// Meanwhile the author changes the tool herself.
 			await openEditorAtHome(marta, () => toolAction(marta, 'edit'));
 			await rename(marta, 'Compra i sopar');
 			await finishEditing(marta, 'editor-hand-in');
 			await marta.untilPage('launcher-page');
-			// Published once the tile says so: she is not to be relaunched
-			// while it publishes.
+			// She must not be relaunched while it publishes.
 			await marta.browser.waitUntil(
 				async () => (await tileName(marta)) === 'Compra i sopar',
 				{ timeoutMsg: 'her edit was never published' },
@@ -287,8 +268,6 @@ describe('a change someone asks the author for, from editing to everyone having 
 			assert.equal(await request.getAttribute('data-behind-main'), 'true');
 			await openEditorAtHome(marta, () => tapRequest(marta));
 			await untilIdle(marta);
-			// The draft is the request on the newest version: her name stays, as
-			// the tile says once it is accepted.
 			await finishEditing(marta, 'editor-accept');
 			await marta.untilPage('tool-manage-page');
 			await goBack(marta);

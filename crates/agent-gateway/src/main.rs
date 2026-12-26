@@ -69,7 +69,6 @@ struct Args {
     session_secret: Option<String>,
 }
 
-/// Who pays, as the options say; nobody if `--free`.
 fn payment_config(args: &Args) -> anyhow::Result<Option<PaymentConfig>> {
     let given = (
         &args.revenuecat_secret_key,
@@ -153,7 +152,6 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Docker stops a container with SIGTERM, a terminal with Ctrl-C.
 async fn shutdown_signal() {
     let ctrl_c = async {
         tokio::signal::ctrl_c().await.ok();

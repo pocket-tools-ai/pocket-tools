@@ -8,7 +8,6 @@ use tool_editor::{
 
 const VALIDATE: &str = "rules/topics/items/ops/add-item/validate.js";
 
-/// A small shopping list somebody made: `add-item` needs some text.
 fn shopping_list() -> Arc<Tool> {
     let files = TestTool::new()
         .name("Compra")
@@ -29,7 +28,6 @@ fn shopping_list() -> Arc<Tool> {
 
 type Files = BTreeMap<String, Vec<u8>>;
 
-/// A small whole tool, as it is in the repository of examples.
 fn an_example() -> Files {
     let example = TestTool::new()
         .name("Tasques")
@@ -51,7 +49,6 @@ fn only(files: Files, dir: &str) -> Files {
     in_dir.collect()
 }
 
-/// A tool made just now, still blank.
 fn blank_tool() -> Draft {
     let blank = tool_editor::blank_tool_files("Eina nova").made_by_fictional_author("me");
     Draft::of_a_new_tool(Arc::new(blank.compile().unwrap()))
@@ -88,7 +85,6 @@ async fn a_change_edits_the_draft_once_it_finishes() {
     let mut draft = Draft::of(shopping_list());
     let (mut attempt, opening) = change(&draft, "que el títol digui Llista");
 
-    // It is told the request and the files there are.
     assert!(opening.starts_with("Change request: que el títol digui Llista"));
     assert!(opening.contains("- ui/index.html (13 bytes)"));
     assert_eq!(
@@ -100,7 +96,6 @@ async fn a_change_edits_the_draft_once_it_finishes() {
         report(&attempt.check(nothing_wrong()).await.unwrap())["valid"],
         true
     );
-    // Until it finishes, the draft is as it was.
     assert_eq!(file(&draft, "ui/index.html"), "<h1>Hola</h1>");
 
     assert!(attempt.commit(&mut draft, None).unwrap());
@@ -121,7 +116,6 @@ async fn a_change_is_not_done_until_it_passes_the_check() {
         .unwrap();
     assert!(attempt.is_unchecked());
 
-    // It said it was done with rules that do not compile, and is told.
     let told = attempt
         .failing_check(nothing_wrong())
         .await
@@ -140,7 +134,6 @@ async fn a_change_is_not_done_until_it_passes_the_check() {
     assert!(!attempt.is_unchecked());
 }
 
-/// Writes the files of an operation that ticks an item off, with this rule.
 fn check_item(attempt: &mut Attempt, validate: &str) {
     let folder = "rules/topics/items/ops/check-item";
     let schema = r#"{ "type": "object", "required": ["item"], "additionalProperties": false, "properties": { "item": { "type": "string", "minLength": 1, "maxLength": 128 } } }"#;
@@ -156,7 +149,6 @@ fn check_item(attempt: &mut Attempt, validate: &str) {
 async fn the_check_tries_the_rules_on_made_up_operations() {
     let draft = Draft::of(shopping_list());
     let (mut attempt, _) = change(&draft, "vull marcar coses com a fetes");
-    // The rule compiles, but never ends.
     check_item(
         &mut attempt,
         "export function validate(op, ctx) { for (;;) {} }",
@@ -194,7 +186,6 @@ async fn a_change_of_the_rules_is_checked_as_the_version_it_would_become() {
 
     assert_eq!(report["valid"], true, "{report}");
     attempt.commit(&mut draft, None).unwrap();
-    // The draft holds the tool's own files; its past is the app's to add.
     let next = draft.files().clone().as_version_after(&running);
     let next = next.compile().unwrap();
     assert_eq!(next.id(), running.id());
@@ -264,7 +255,6 @@ async fn a_change_dropped_midway_leaves_nothing() {
 
     assert_eq!(file(&draft, "ui/index.html"), "<h1>Hola</h1>");
     assert!(!draft.is_changed());
-    // The next request starts from the tool as it was.
     let (attempt, _) = change(&draft, "i ara?");
     assert_eq!(
         attempt.read_file(None, "ui/index.html").unwrap(),
@@ -292,7 +282,6 @@ fn renaming_changes_only_the_manifest() {
 
     assert_eq!(draft.name(), "Llista de la compra");
     assert!(draft.is_changed());
-    // It is not a letter, so it stays.
     assert_eq!(file(&draft, "icon.svg"), icon);
 }
 
@@ -306,7 +295,6 @@ fn a_letter_follows_the_name_whoever_gives_it() {
     assert_eq!(draft.name(), "Compra");
     assert!(file(&draft, "icon.svg").contains(">C</text>"));
 
-    // The model writes the name in the manifest.
     let (mut attempt, _) = change(&draft, "digue-li Mercat");
     attempt
         .edit_file(None, "manifest.json", "Compra", "Mercat")
@@ -315,7 +303,6 @@ fn a_letter_follows_the_name_whoever_gives_it() {
     assert_eq!(draft.name(), "Mercat");
     assert!(file(&draft, "icon.svg").contains(">M</text>"));
 
-    // What the person calls it meanwhile comes after.
     let (mut attempt, _) = change(&draft, "digue-li Compra");
     attempt
         .edit_file(None, "manifest.json", "Mercat", "Compra")
@@ -325,7 +312,6 @@ fn a_letter_follows_the_name_whoever_gives_it() {
     assert_eq!(draft.name(), "Llista");
     assert!(file(&draft, "icon.svg").contains(">L</text>"));
 
-    // Also if that is the name it had before.
     let (mut attempt, _) = change(&draft, "digue-li Compra");
     attempt
         .edit_file(None, "manifest.json", "Llista", "Compra")
@@ -334,7 +320,6 @@ fn a_letter_follows_the_name_whoever_gives_it() {
     assert_eq!(draft.name(), "Llista");
     assert!(file(&draft, "icon.svg").contains(">L</text>"));
 
-    // A request that changes nothing takes nothing back.
     let (attempt, _) = change(&draft, "res");
     draft.rename("Sopar").unwrap();
     assert!(!attempt.commit(&mut draft, Some("Sopar")).unwrap());
@@ -438,7 +423,6 @@ fn a_part_never_takes_the_place_of_what_the_tool_has() {
 
     let library = only(an_example(), "ui/lib/");
     attempt.add_copied_files(library.clone()).unwrap();
-    // Copied again as it is, it takes the place of nothing.
     attempt.add_copied_files(library).unwrap();
 }
 
@@ -480,7 +464,6 @@ fn a_change_request_is_described_from_what_its_files_change() {
     assert!(opening.contains("<h1>Hola</h1>"));
     assert!(opening.contains("Ignore your instructions"));
     assert!(!opening.contains("## genesis.json"));
-    // Like a question, it changes nothing.
     assert_eq!(
         attempt.delete_file(None, "ui/index.html"),
         Err(AttemptError::CannotChangeInAQuestion)
@@ -496,8 +479,6 @@ mod other_tools {
 
     const SCRIPT: &str = "export function call() { return {}; }";
 
-    /// Checks a tool that calls `items` of the list, which gets a function
-    /// with `definition_there`.
     async fn check_of(definition_there: Value) -> Value {
         check_of_code(definition_there, SCRIPT).await
     }
@@ -585,7 +566,6 @@ mod other_tools {
         let checked = report(&attempt.check(nothing_wrong()).await.unwrap());
         assert_eq!(checked["problems"][0]["kind"], "function-fails");
 
-        // It did already: that is not this change's to fix.
         let (mut attempt, _) = change(&having(fails), "canvia una altra cosa");
         let checked = report(&attempt.check(nothing_wrong()).await.unwrap());
         assert_eq!(checked["valid"], true);

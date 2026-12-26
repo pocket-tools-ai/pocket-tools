@@ -5,7 +5,6 @@ use crate::{
     SandboxError, SchemaMismatch, Tool, UnknownOpType, WrittenOp, sandbox::VALIDATE_LIMITS,
 };
 
-/// Why a tool's rules refuse an operation.
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum RulesRejection {
     #[error(transparent)]
@@ -25,20 +24,15 @@ pub enum RulesRejection {
 }
 
 impl Tool {
-    /// What every node decides about `op`, by the rules it was written
-    /// under, today's or earlier ones: it must fit the schema, and then only
-    /// exactly `true` from `validate` accepts it. Refused if `validate`
-    /// names what `context` holds to be no operation it may read, and no
-    /// verdict while it names one `context` does not have: `context` must
-    /// answer alike on every device, or two peers would disagree.
+    /// `context` must answer alike on every device, or two would disagree.
     pub fn validate(
         &self,
         topic_type: &str,
         op: &WrittenOp,
         context: &dyn OperationLookup,
     ) -> Result<Result<(), RulesRejection>, MissingOp> {
-        // Group changes reach the tool as p2panda's space events, never as
-        // operations: one by such a name is somebody's forgery.
+        // Group changes come as p2panda's space events, never as operations: one
+        // by such a name is a forgery.
         let validate = match self.op_type(&op.rules, topic_type, &op.op_type) {
             Ok(OpTypeLookup::DefinedByTool(OpType {
                 schema, validate, ..
@@ -82,7 +76,6 @@ mod tests {
         testing::TestTool,
     };
 
-    /// A list of words, where `mark-learned` refers to an `add-word`.
     fn word_list(private: bool) -> TestTool {
         TestTool::new()
             .topic("words", private)
@@ -110,7 +103,6 @@ mod tests {
         }
     }
 
-    /// A valid word and a refused operation: any other is missing.
     struct PastWithOneWord;
 
     impl OperationLookup for PastWithOneWord {

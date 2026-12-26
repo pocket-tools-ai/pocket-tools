@@ -29,22 +29,18 @@ use tool_relay::{
     SeqNum, Wanted, testing::log_of,
 };
 
-/// As a device signed in with `credentials`.
 fn supabase_as(credentials: Credentials) -> Supabase {
     let url = std::env::var("SUPABASE_URL").expect("SUPABASE_URL is set");
     let key = std::env::var("SUPABASE_KEY").expect("SUPABASE_KEY is set");
     Supabase::new(&url, &key, credentials)
 }
 
-/// As the one device the tests share. Each test has a client of its own,
-/// whose connections live in that test's runtime, so each signs in: the
-/// local project lets an address do so often enough (config.toml).
+/// Each test has a client of its own, since its connections live in that test's runtime.
 fn supabase() -> Supabase {
     static DEVICE: std::sync::OnceLock<Credentials> = std::sync::OnceLock::new();
     supabase_as(DEVICE.get_or_init(Credentials::generate).clone())
 }
 
-/// The tool's network the tests store for.
 fn network() -> ToolId {
     ToolId::from([7; 32])
 }
@@ -59,8 +55,6 @@ fn unique_bytes(size: usize) -> Vec<u8> {
     (0..size).map(|i| seed[i % 16] ^ (i % 251) as u8).collect()
 }
 
-/// The blob's hash and its verified streaming encoding, as a node hands it
-/// to the relay.
 async fn encoded(bytes: Vec<u8>) -> (BlobHash, Vec<u8>) {
     let dir = tempfile::tempdir().unwrap();
     let blobs = Blobs::open(dir.path()).await.unwrap();
@@ -104,7 +98,6 @@ async fn the_bucket_keeps_a_blob_only_under_its_own_hash() {
     assert!(!supabase.has(&blob).await.unwrap());
     supabase.put(&blob, encoding.clone().into()).await.unwrap();
     assert!(supabase.has(&blob).await.unwrap());
-    // Again is fine, and changes nothing.
     supabase.put(&blob, encoding.clone().into()).await.unwrap();
     let got = supabase.get(&blob, 1 << 20).await.unwrap();
     assert_eq!(got, RelayBlob::Encoded(encoding.clone().into()));
@@ -113,7 +106,6 @@ async fn the_bucket_keeps_a_blob_only_under_its_own_hash() {
         RelayBlob::TooLarge(70_000)
     );
 
-    // Nobody takes a name first with other bytes.
     let (squatted, _) = encoded(unique_bytes(1000)).await;
     let refused = supabase.put(&squatted, encoding.into()).await.unwrap_err();
     assert!(matches!(
@@ -126,9 +118,8 @@ async fn the_bucket_keeps_a_blob_only_under_its_own_hash() {
     );
 }
 
-/// Storage refuses a large blob it keeps before reading all of it, and the
-/// gateway then hangs the next request it sends Storage on that
-/// connection, until its own timeout a minute later.
+/// Storage refuses a large blob it keeps before reading all of it, and the gateway then hangs the
+/// next request on that connection for a minute.
 #[tokio::test]
 #[ignore = "needs a local Supabase"]
 async fn storing_a_large_blob_again_holds_up_nothing() {
@@ -178,8 +169,6 @@ async fn a_device_stores_a_blob_only_through_the_function() {
     );
 }
 
-/// What the relay holds of the topic, as a device that holds nothing of it
-/// is told.
 async fn held(topic: Topic) -> Option<Changes> {
     let since = BTreeMap::from([(topic, ChangeNumber::default())]);
     supabase().changes(&since).await.unwrap().remove(&topic)
@@ -231,7 +220,6 @@ async fn a_log_not_signed_by_its_author_is_refused_and_the_others_kept() {
     let martas = log_of(&marta, topic, 2);
     let peres = log_of(&SigningKey::generate(), topic, 1);
 
-    // Joan signs an operation that says it is Marta's.
     let mut forged = log_of(&SigningKey::generate(), topic, 1).remove(0);
     forged.header.verifying_key = marta.verifying_key();
     let refused = supabase
@@ -249,7 +237,6 @@ async fn a_log_not_signed_by_its_author_is_refused_and_the_others_kept() {
             refusal: Refusal::NotSigned { seq: 0 }
         }]
     );
-    // What came before it in Marta's log, and Pere's log, are kept.
     let kept = held(topic).await.unwrap();
     assert_eq!(
         kept.heights,
@@ -267,8 +254,6 @@ async fn a_log_not_signed_by_its_author_is_refused_and_the_others_kept() {
         .unwrap();
     assert_eq!(refused[0].refusal, Refusal::NotItsBody { seq: 1 });
 
-    // A header whose signature is tampered with still says where it goes,
-    // so only its log is refused; one that cannot be read refuses the request.
     let mut tampered = martas[0].header.encode();
     let last = tampered.len() - 1;
     tampered[last] ^= 1;
@@ -371,14 +356,12 @@ async fn a_log_is_kept_without_gaps_or_forks() {
         store(vec![log[1].clone(), log[3].clone()]).await,
         [refusal(Refusal::NotNext { seq: 3, next: 2 })]
     );
-    // What is held already is left as it is.
     assert!(store(log[..3].to_vec()).await.is_empty());
     assert_eq!(
         held(topic).await.unwrap().heights[&tool_relay::author_log_of(&log[0])],
         2
     );
 
-    // Marta signs another third operation after her second: a fork.
     let body = b"peres".to_vec();
     let fork = Header::builder()
         .body(&body)
@@ -459,8 +442,6 @@ fn list_tool_of(author: Author) -> Arc<Tool> {
     Arc::new(tool)
 }
 
-/// The list `author` made, on the device with these credentials, kept in
-/// step with Supabase. The author's device publishes its first version.
 async fn open_list(
     dir: &Path,
     credentials: &Credentials,
@@ -583,7 +564,6 @@ async fn a_device_registers_what_it_is_pushed_for() {
         ]))
         .await
         .unwrap();
-    // The tool of `removed` is gone: it is named no more.
     supabase
         .set_push_subscriptions(&HashMap::from([(kept, vec![other])]))
         .await
@@ -608,7 +588,6 @@ async fn a_device_registers_what_it_is_pushed_for() {
     );
     supabase.unregister_push_token().await.unwrap();
 
-    // Another key's rows are out of reach: writing one is refused.
     let answer = reqwest::Client::new()
         .post(format!(
             "{}/rest/v1/push_tokens",
@@ -626,7 +605,6 @@ async fn a_device_registers_what_it_is_pushed_for() {
     assert!(answer.status().is_client_error(), "{answer:?}");
 }
 
-/// The Auth user a device signed in as: the `sub` of its token.
 async fn user_of(supabase: &Supabase) -> String {
     use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     let token = supabase.access_token().await.unwrap();
@@ -656,7 +634,7 @@ async fn an_operation_is_pushed_to_every_follower_but_its_author_and_its_uploade
             .unwrap();
     }
 
-    // As store-operations asks, with the key only the Edge Functions hold.
+    // Only the Edge Functions hold this key.
     let secret = std::env::var("SUPABASE_SECRET_KEY").expect("SUPABASE_SECRET_KEY is set");
     let targets: Vec<serde_json::Value> = reqwest::Client::new()
         .post(format!(

@@ -9,13 +9,10 @@ use rusqlite::{Connection, Row};
 
 use super::{StoreError, operations, stored_blobs, topics, versions};
 
-/// Only the connection: each store keeps the queries of its own tables.
 pub struct Database {
     pub(crate) connection: Connection,
 }
 
-/// The one database a tool's stores share. Cheap to clone: every clone is
-/// the same database.
 #[derive(Clone)]
 pub(crate) struct SharedDatabase(Arc<Mutex<Database>>);
 
@@ -30,9 +27,8 @@ impl SharedDatabase {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Everything `work` writes is kept, or none of it is: whoever opens
-    /// the database after the app stopped halfway finds no operation taken
-    /// in and not yet validated.
+    /// So that an app killed halfway leaves no operation ingested but never
+    /// validated.
     pub(crate) fn in_one_transaction<T>(
         &self,
         work: impl FnOnce(&Connection) -> Result<T, StoreError>,
@@ -45,8 +41,7 @@ impl SharedDatabase {
     }
 }
 
-/// Each query is compiled once and kept: the stores have more of them than
-/// rusqlite keeps unless told.
+/// More than rusqlite keeps by default: the stores have more queries than that.
 const QUERIES_KEPT: usize = 128;
 
 impl Database {
@@ -58,11 +53,9 @@ impl Database {
         Ok(Connection::open_in_memory().and_then(Self::prepared)?)
     }
 
-    /// Everything in it, copied to a database in memory: what is written
-    /// to either from then on is not in the other.
     pub fn copy_in_memory(&self) -> Result<Self, StoreError> {
         let mut copy = Connection::open_in_memory()?;
-        // Every page in one step: nothing else writes here meanwhile.
+        // -1 copies every page in one step.
         rusqlite::backup::Backup::new(&self.connection, &mut copy)?.step(-1)?;
         copy.set_prepared_statement_cache_capacity(QUERIES_KEPT);
         Ok(Database { connection: copy })
@@ -78,8 +71,6 @@ impl Database {
     }
 }
 
-/// The hash, key or id written as hex in column `index`, which only this
-/// database wrote.
 pub(crate) fn hex_column<T>(row: &Row<'_>, index: usize) -> rusqlite::Result<T>
 where
     T: FromStr,
@@ -90,7 +81,6 @@ where
         .map_err(|error| corrupt_column_error(index, error))
 }
 
-/// As `hex_column`, for a column that may hold nothing.
 pub(crate) fn hex_column_if_written<T>(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<T>>
 where
     T: FromStr,

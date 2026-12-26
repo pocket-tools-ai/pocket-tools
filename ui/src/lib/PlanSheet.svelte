@@ -1,7 +1,4 @@
 <script lang="ts">
-	// What stands between someone and the tool editor's models, in the
-	// moment: signing in, or then the plan that pays for them. The rest of
-	// the account is on its own page.
 	import {
 		Block,
 		BlockTitle,
@@ -30,7 +27,7 @@
 	let opened = $state(false);
 	let finished = false;
 
-	// Opened once it is there, so that it slides in.
+	// Not open from the start, or it would not slide in.
 	onMount(() => {
 		opened = true;
 	});
@@ -46,9 +43,7 @@
 	}
 </script>
 
-<!-- Closed by its buttons, or by back while nothing is under way: back
-     leaves a sheet marked busy alone, so that nobody leaves halfway through
-     signing in or buying. -->
+<!-- data-busy: back leaves it alone while someone signs in or buys. -->
 <Sheet
 	{opened}
 	backdrop

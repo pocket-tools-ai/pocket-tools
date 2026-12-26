@@ -5,14 +5,11 @@ use webrtc_audio_processing::config::{
 
 use super::resampler::Resampler;
 
-/// The rate the canceller works at, and the voice models listen at.
+/// The rate the voice models listen at.
 pub const RATE: u32 = 16_000;
 /// WebRTC's audio processing takes 10 ms at a time.
 const FRAME: usize = (RATE / 100) as usize;
 
-/// WebRTC's audio processing, as a browser runs it on a call: it takes the
-/// echo of what was played out of what the microphone heard, and evens out
-/// the noise and the loudness that are left.
 pub struct Canceller {
     processor: Processor,
     played: Vec<f32>,
@@ -44,7 +41,6 @@ impl Canceller {
         })
     }
 
-    /// What the speaker just played, at `rate`: the echo to listen for.
     pub fn take_played_sound(&mut self, rate: u32, sound: &[f32]) {
         if sound.is_empty() {
             return;
@@ -63,9 +59,7 @@ impl Canceller {
         self.played.drain(..whole);
     }
 
-    /// What the microphone heard, at `RATE`, after what was played until
-    /// now: adds it to `out` without the echo, in whole frames, keeping back
-    /// what does not fill one yet.
+    /// Keeps back what does not fill a whole frame yet.
     pub fn remove_echo(&mut self, sound: &[f32], out: &mut Vec<f32>) {
         self.heard.extend_from_slice(sound);
         let whole = self.heard.len() / FRAME * FRAME;
@@ -83,8 +77,6 @@ impl Canceller {
 mod tests {
     use super::*;
 
-    /// Something like a voice: tones that change every 200 ms, never the
-    /// same twice, at the model's rate.
     fn voice(rate: u32, seconds: f32) -> Vec<f32> {
         let mut seed = 7u32;
         let mut pitch = 200.0;
@@ -105,9 +97,8 @@ mod tests {
         (sound.iter().map(|s| s * s).sum::<f32>() / sound.len() as f32).sqrt()
     }
 
-    /// Plays `seconds` of a voice at 24 kHz and hears it back 60 ms later at
-    /// half its loudness, as a room would, and nothing else; returns how
-    /// loud the last second of what was heard is once cleaned.
+    /// Hears a voice back 60 ms later at half its loudness, as a room would. Returns how loud the
+    /// last second is once cleaned.
     fn echo_left(cancels_echo: bool, seconds: f32) -> f32 {
         let played = voice(24_000, seconds);
         let mut heard_echo = Resampler::new(24_000, RATE);
@@ -115,7 +106,6 @@ mod tests {
         heard_echo.push(&played, &mut echo);
         let mut canceller = Canceller::new(cancels_echo).unwrap();
         let mut cleaned = Vec::new();
-        // 20 ms at a time from both, as the sound devices hand them over.
         for (played, heard) in played.chunks(480).zip(echo.chunks(320)) {
             canceller.take_played_sound(24_000, played);
             let heard: Vec<f32> = heard.iter().map(|s| s * 0.5).collect();

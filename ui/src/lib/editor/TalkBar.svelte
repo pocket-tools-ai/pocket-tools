@@ -39,9 +39,7 @@
 
 <Toolbar bottom class="talking">
 	<ToolbarPane><QuitButton {editorExit} disabled={busy} /></ToolbarPane>
-	<!-- The switch: the circle, the one microphone, which mutes when
-	     touched, and the keyboard beside it. A pane as the others, by
-	     hand: ToolbarPane drops its own class when given one. -->
+	<!-- By hand: ToolbarPane drops its own class when given one. -->
 	<div class="toolbar-pane switch">
 		<button
 			type="button"
@@ -64,8 +62,6 @@
 			<MdiIcon path={mdiKeyboardOutline} />
 		</Link>
 	</div>
-	<!-- The mic goes on listening while a change runs, which is stopped
-	     apart from it. -->
 	<ToolbarPane>
 		<FinishButton {editorExit} disabled={busy} away={changing} />
 		<StopButton {conversation} />
@@ -81,8 +77,6 @@
 		transform: translate(-50%, -50%);
 	}
 
-	/* Once the person switches, the switch comes back where the text box
-	   was: not as the editor opens. */
 	:global(.switched) .switch {
 		animation: switch-returns 0.2s ease-out;
 	}
@@ -100,7 +94,6 @@
 		}
 	}
 
-	/* As big as the other buttons, the circle in it a little smaller. */
 	.mic {
 		position: relative;
 		display: grid;

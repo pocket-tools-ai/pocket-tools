@@ -52,8 +52,7 @@ function watch<T>(
 
 const toolApi = (toolId: string) => new ToolApi({ tool: toolId });
 
-// Each test's device has one tool at most: the one a tool's own window is
-// of, or the one the launcher lists.
+// Each test's device has one tool at most.
 async function onlyToolId(): Promise<string> {
 	if (toolOfThisWindow) return toolOfThisWindow;
 	const installed = await queryClient.query(toolQueries.installed());
@@ -62,25 +61,17 @@ async function onlyToolId(): Promise<string> {
 	return tool.id;
 }
 
-/** What the end-to-end tests do with the device's only tool. */
 const appForTests = {
-	/** As the system hands the running app a tool file the person opened. */
 	openToolFile: installFromFile,
-	/** A file of the version of the tool this device runs. */
 	toolFile: async (path: string) => {
 		const toolId = await onlyToolId();
 		const response = await fetch(toolFileUrl(toolId, path));
 		return response.text();
 	},
-	/** As Android's back button or gesture: the app listens to it only
-	 * there. */
 	pressBack: goBack,
-	/** Starts the interface again in another platform's look. */
 	setTheme,
-	/** A voice where there is no voice model to talk to.
-	 * The voice hears someone talk, shows `heard` as what they said and
-	 * `said` as its answer, and asks for the change `requested`. It names
-	 * the tool `named`, as when someone says what it is called. */
+	/** `heard` is what the person says and `said` what the voice does. It asks for
+	 * the change `requested`, and names the tool `named`. */
 	simulateVoice: ({
 		heard = '',
 		said = '',
@@ -106,17 +97,13 @@ const appForTests = {
 			};
 		});
 	},
-	/** The name the simulated voice last gave a tool, once it was given. */
 	lastNamed: () => lastNamed,
-	/** What signing in leaves the app with, without the provider's sheet. */
 	signInAs: saveSession,
-	/** The link the person gets when they share the tool: where they last
-	 * were in it. */
 	shareLink: async () => {
 		const toolId = await onlyToolId();
 		return commands.shareTool(toolId, lastRoute(toolId));
 	},
-	/** The next time the person changes a permission, it can't be saved. */
+	/** Only the next time. */
 	failToSavePermissions: () => {
 		const save = commands.setBridgedCallPermissions;
 		commands.setBridgedCallPermissions = async () => {
@@ -126,7 +113,6 @@ const appForTests = {
 	},
 	call: async (method: string, args: unknown[]) =>
 		toolApi(await onlyToolId()).call(method, args),
-	/** Every operation the topic's logs hold now. */
 	ops: async (topicId: string) => {
 		const api = toolApi(await onlyToolId());
 		const logs = (await api.call('allLogsForTopic', [topicId])) as TopicLog[];
@@ -136,7 +122,7 @@ const appForTests = {
 		);
 		return (await Promise.all(whole)).flat();
 	},
-	/** The short-lived messages heard so far; the first call starts listening. */
+	/** The first call starts listening. */
 	ephemeral: async () => {
 		const toolId = await onlyToolId();
 		return watch<EphemeralMessage[]>(toolId, 'ephemeral', onHeard => {
@@ -148,7 +134,6 @@ const appForTests = {
 			});
 		});
 	},
-	/** Who is in the private topic now. */
 	members: async (topicId: string) =>
 		(await toolApi(await onlyToolId()).call('getMembers', [
 			topicId,
@@ -157,9 +142,7 @@ const appForTests = {
 
 export type ToolApiForTests = typeof appForTests;
 
-/** The end-to-end tests reach a tool's data the way the tool itself does,
- * from the launcher's window: without entering the tool's own window and
- * frame, which a desktop shows only while the tool is open. */
+/** From the launcher's window: a tool's own is there only while it is open. */
 export function exposeAppToTests() {
 	window.appForTests = appForTests;
 	events.toolClosed.listen(({ payload: toolId }) => {

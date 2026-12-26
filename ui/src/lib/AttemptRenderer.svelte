@@ -1,12 +1,9 @@
 <script module lang="ts">
 	import type { RenderOutcome, RenderReport } from './bindings';
 
-	// Each time the tool editor's coding agent checks an attempt, its files
-	// are shown here as on a phone, out of sight. A probe in the page
-	// measures it and says what it found, which goes to the check.
+	// The reports come from toolkit/render-probe.js, which the app puts in these
+	// pages.
 
-	// Only here is it known that the page is still silent, and only here can
-	// it be let go.
 	const RENDER_TIMEOUT_SECONDS = 10;
 
 	interface Rendering {
@@ -20,8 +17,6 @@
 	let lastId = 0;
 	let mounted = 0;
 
-	/** Shows the files of the editor's attempt, and resolves with what the
-	 * page showed, or at once once `stop` aborts. */
 	export function renderAttempt(
 		editorId: string,
 		stop?: AbortSignal,
@@ -88,7 +83,7 @@
 {/each}
 
 <style>
-	/* A phone's screen, out of sight: laid out as it would be, never seen. */
+	/* Out of sight, but laid out for the probe to measure. */
 	.screen {
 		position: fixed;
 		left: -10000px;

@@ -1,6 +1,5 @@
-//! What the tool editor's screen asks for. The interface runs the coding
-//! agent's loop; the `attempt_*` commands are what the model's tools do,
-//! on the attempt at the request that runs.
+//! The `attempt_*` commands are what the coding model's tools do; the interface runs the
+//! agent's loop.
 
 use serde_json::Value;
 use tauri::State;
@@ -18,8 +17,6 @@ use crate::{
 };
 use tools_runtime::ToolsRuntime;
 
-/// Answers with what `work` gives and what it changed: of the tools, and of
-/// the draft as it is shown.
 async fn run_and_report_changed_tools_and_draft<T, E>(
     tools: &ToolsRuntime,
     editors: &Editors,
@@ -40,8 +37,6 @@ where
     Ok(WithWhatChanged { value, changed })
 }
 
-/// Starts editing the tool, on a draft of the version this device runs and
-/// a copy of its data.
 #[tauri::command]
 #[specta::specta]
 pub async fn open_editor(
@@ -52,8 +47,7 @@ pub async fn open_editor(
     Ok(editors.open(&tools, tool_id).await?)
 }
 
-/// Starts editing a blank tool called `name`, which becomes a tool when the
-/// person is done.
+/// Not one of this device's tools until `create_tool`.
 #[tauri::command]
 #[specta::specta]
 pub async fn create_in_editor(
@@ -70,8 +64,6 @@ pub fn draft(editors: State<'_, Editors>, editor_id: String) -> Result<ShownDraf
     Ok(editors.get(&editor_id)?.shown_draft())
 }
 
-/// Gives the draft another name, without asking the coding agent. Resolves
-/// with the name as it was kept.
 #[tauri::command]
 #[specta::specta]
 pub async fn rename_draft(
@@ -84,9 +76,7 @@ pub async fn rename_draft(
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, renaming).await
 }
 
-/// Begins what is asked of the coding agent on a copy of the draft, in
-/// place of anything asked before that did not finish. Resolves with what
-/// the coding model is sent first.
+/// Takes the place of a request before that did not finish.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_begin(
@@ -99,9 +89,7 @@ pub async fn attempt_begin(
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, beginning).await
 }
 
-/// The person's other tools, and the functions each has and calls. In the
-/// commands after it, `other_tool` is one of them by its id, or nothing for
-/// the tool being edited.
+/// In the commands below `other_tool` is one of these, and `None` the tool being edited.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_list_tools(
@@ -114,7 +102,6 @@ pub async fn attempt_list_tools(
         .await?)
 }
 
-/// Every file of the tool, with its size.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_list_files(
@@ -142,7 +129,6 @@ pub async fn attempt_read_file(
         .await?)
 }
 
-/// What there is in a public repository on GitHub, or in a folder of it.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_list_repository_files(
@@ -169,8 +155,7 @@ pub async fn attempt_read_repository_file(
     Ok(editors.get(&editor_id)?.wait_for_attempt(reading).await??)
 }
 
-/// Copies what is in a folder of a repository, or only `paths` of it, into
-/// the folder `to` of the tool. Resolves with the tool's files.
+/// `paths` are inside `folder`; without them, all of it is copied.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_copy_from_repository(
@@ -214,7 +199,7 @@ pub async fn attempt_write_file(
         .await?)
 }
 
-/// Replaces the one place `old` is in the file with `replacement`.
+/// `old` must be in the file exactly once.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_edit_file(
@@ -245,8 +230,6 @@ pub async fn attempt_delete_file(
         .await?)
 }
 
-/// Runs the code of `functions/<function_name>/` on made-up data. Resolves with
-/// its output, for the coding model.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_try_function(
@@ -263,10 +246,7 @@ pub async fn attempt_try_function(
     Ok(output.to_string())
 }
 
-/// Runs every check a tool must pass on the attempt, with `page`, what the
-/// interface found when it rendered the attempt's files. Resolves with the
-/// report, for the coding model; fails with `stopped` if the attempt is
-/// dropped meanwhile.
+/// `page` is what the interface found when it rendered the attempt's files.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_check(
@@ -280,8 +260,7 @@ pub async fn attempt_check(
         .await?)
 }
 
-/// Whether the attempt changed anything since the check last passed: only
-/// then is there anything for `attempt_failing_check` to render.
+/// Saves rendering the page for `attempt_failing_check` when nothing changed.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_is_unchecked(
@@ -294,9 +273,7 @@ pub async fn attempt_is_unchecked(
         .await?)
 }
 
-/// What to tell the coding model when what its attempt changed does not
-/// pass the check, with `page` as `attempt_check` takes it; nothing if it
-/// passes, or nothing changed.
+/// `None` if it passes, or nothing changed since it last did.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_failing_check(
@@ -310,7 +287,6 @@ pub async fn attempt_failing_check(
         .await?)
 }
 
-/// The request finished: the attempt's files become the draft's.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_commit(
@@ -322,8 +298,6 @@ pub async fn attempt_commit(
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, committing).await
 }
 
-/// Drops the attempt at the request that runs: nothing of it stays, and a
-/// tool still at work on it stops.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_abort(
@@ -340,8 +314,6 @@ pub async fn attempt_abort(
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, dropping).await
 }
 
-/// What the interface kept of the editor's conversation, which lasts as
-/// long as the draft.
 #[tauri::command]
 #[specta::specta]
 pub fn conversation(
@@ -362,8 +334,6 @@ pub fn keep_conversation(
     Ok(())
 }
 
-/// The person is done with a tool that began from nothing: creates it, closes
-/// the editor and resolves with its id.
 #[tauri::command]
 #[specta::specta]
 pub async fn create_tool(
@@ -376,8 +346,6 @@ pub async fn create_tool(
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
-/// The person is done with a tool of their own: publishes the draft as its
-/// newest version, and closes the editor.
 #[tauri::command]
 #[specta::specta]
 pub async fn publish_new_version(
@@ -391,8 +359,6 @@ pub async fn publish_new_version(
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
-/// The person is done with someone else's tool: asks its author for the
-/// draft, and closes the editor.
 #[tauri::command]
 #[specta::specta]
 pub async fn create_change_request(
@@ -406,8 +372,6 @@ pub async fn create_change_request(
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
-/// Accepts the change request the editor tries, as the draft has it, and
-/// closes the editor.
 #[tauri::command]
 #[specta::specta]
 pub async fn accept_change_request(
@@ -421,8 +385,6 @@ pub async fn accept_change_request(
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
-/// The person is done with a draft that changed nothing but other tools: saves
-/// those, closes the editor and resolves with the ones it saved.
 #[tauri::command]
 #[specta::specta]
 pub async fn save_other_tools(
@@ -436,7 +398,6 @@ pub async fn save_other_tools(
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
-/// Drops the draft and the copy of the data it ran on.
 #[tauri::command]
 #[specta::specta]
 pub async fn discard_editing(
@@ -451,9 +412,6 @@ pub async fn discard_editing(
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, discarding).await
 }
 
-/// Starts trying a change request on the tool, as its author: a draft that is
-/// the request brought onto the newest version, on a copy of the tool's
-/// data.
 #[tauri::command]
 #[specta::specta]
 pub async fn open_change_request(
@@ -467,7 +425,6 @@ pub async fn open_change_request(
         .await?)
 }
 
-/// Turns down the change request the editor tries, and closes the editor.
 #[tauri::command]
 #[specta::specta]
 pub async fn decline_change_request(

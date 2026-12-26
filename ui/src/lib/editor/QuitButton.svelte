@@ -12,7 +12,6 @@
 	const declines = $derived(editorExit.mode === 'tryingRequest');
 </script>
 
-<!-- Quit, or decline a request being tried: always at the bottom left. -->
 <Link
 	iconOnly
 	onclick={() => (declines ? editorExit.decline() : editorExit.quit())}

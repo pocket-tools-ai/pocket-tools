@@ -18,7 +18,6 @@
 	}: {
 		conversation: Conversation;
 		editorExit: EditorExit;
-		/** A new tool, empty yet: the editor asks which tool it will be. */
 		isBlank: boolean;
 		ontalk(): void;
 	} = $props();
@@ -49,8 +48,6 @@
 	data-testid="editor-messagebar"
 >
 	{#snippet innerStart()}<QuitButton {editorExit} disabled={busy} />{/snippet}
-	<!-- Back to talking, inside the box at its end as chat apps have it,
-	     until something is typed and send takes over. -->
 	{#snippet afterArea()}
 		{#if !typing}
 			<Link
@@ -64,8 +61,6 @@
 			</Link>
 		{/if}
 	{/snippet}
-	<!-- Save, send or stop, whichever is the next step: send once
-	     something is typed, stop alone while a change runs. -->
 	{#snippet innerEnd()}
 		<Link
 			iconOnly

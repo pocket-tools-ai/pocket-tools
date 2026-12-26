@@ -1,6 +1,3 @@
-//! Blobs from the others in the tool's network, who serve what the tool
-//! needs on their device (`serving.rs`).
-
 use std::{collections::HashSet, time::Duration};
 
 use iroh::EndpointId;
@@ -16,10 +13,8 @@ use tool_store::{MAX_BLOB_BYTES, ToolStore};
 use super::needed::NamedIn;
 use crate::{Blobs, p2panda_ids::endpoint_id};
 
-/// Why a blob could not be fetched from someone.
 pub(crate) enum PeerFetchError {
-    /// Larger than any blob may be, by a size checked against its hash:
-    /// nobody is asked for it again.
+    /// By a size checked against its hash, so nobody is asked for it again.
     TooLarge(u64),
     Failed(String),
 }
@@ -28,15 +23,13 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const SIZE_TIMEOUT: Duration = Duration::from_secs(15);
 const FETCH_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// As p2panda names every protocol of a network, so the downloader reaches
-/// the same protocol the tool's nodes serve their blobs on.
+/// As p2panda names every protocol of a network.
 fn blobs_alpn_in(tool_id: ToolId) -> Vec<u8> {
     p2panda_core::Hash::digest([iroh_blobs::ALPN, tool_id.as_bytes().as_slice()].concat())
         .as_bytes()
         .to_vec()
 }
 
-/// Dials only within the tool's network, on the node's own endpoint.
 pub(super) fn downloader_in(tool_id: ToolId, blobs: &Blobs, iroh: &iroh::Endpoint) -> Downloader {
     let mut dialing = connection_pool::Options::default();
     dialing.connect_timeout = CONNECT_TIMEOUT;
@@ -46,8 +39,6 @@ pub(super) fn downloader_in(tool_id: ToolId, blobs: &Blobs, iroh: &iroh::Endpoin
         .build()
 }
 
-/// The author of the operation that names the blob, then everyone else who
-/// wrote in its topic.
 pub(super) fn list_peers_that_may_have_blob(
     store: &ToolStore,
     me: &Author,
@@ -65,9 +56,8 @@ pub(super) fn list_peers_that_may_have_blob(
         .collect()
 }
 
-/// Fetches the blob into `blobs` from the first of `peers` that serves it.
-/// Its last chunk comes first: it says how large the blob is, verified
-/// against the hash, so nobody can fill this device.
+/// The last chunk comes first: it proves how large the blob is, so nobody can
+/// fill this device.
 pub(super) async fn fetch_blob_from_peers(
     downloader: &Downloader,
     blobs: &Blobs,
@@ -116,8 +106,6 @@ mod tests {
             .unwrap()
     }
 
-    /// Whoever serves a blob, a device learns its size before it fetches
-    /// it.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_blob_over_the_cap_is_refused_before_it_is_fetched() {
         let (_theirs, provider_blobs) = store().await;
@@ -141,7 +129,6 @@ mod tests {
         let refused = fetch_blob_from_peers(&downloader, &blobs, kept.hash(), peers.clone()).await;
         assert!(matches!(refused, Err(PeerFetchError::TooLarge(_))));
         assert!(!blobs.has(kept.hash()).await);
-        // Only its last chunk came.
         let held = blobs.store().observe(kept.hash()).await.unwrap();
         assert!(!held.is_complete());
 

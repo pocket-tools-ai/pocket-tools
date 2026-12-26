@@ -1,4 +1,4 @@
-//! How long the store takes as a topic grows. Not run with the rest:
+//! Run with
 //! `cargo test -p tool-store --release --test scale -- --ignored --nocapture`
 
 mod fixtures;
@@ -16,8 +16,6 @@ const HELD: u64 = 1000;
 const WAITING_FOR_ONE: u64 = 1000;
 const ON_FILE: usize = 200;
 
-/// The `nth` operation of a topic its authors take turns writing in: what a
-/// conversation looks like.
 fn nth_in_turns(nth: usize) -> ReceivedOp {
     let (author, seq) = (AUTHORS[nth % AUTHORS.len()], (nth / AUTHORS.len()) as u64);
     published(author, seq, "add-item", json!({ "text": "pomes" }))
@@ -55,7 +53,6 @@ fn how_long_a_growing_topic_takes() {
     let checkpoints = [1, 1000, TOPIC_SIZE];
     let mut received = 0;
     for checkpoint in checkpoints {
-        // Each checkpoint is the average of the receives that end at it.
         let measured = checkpoint.min(50);
         while received < checkpoint - measured {
             store.receive(&topic, &nth_in_turns(received)).unwrap();

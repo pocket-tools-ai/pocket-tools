@@ -3,8 +3,6 @@
 	import { m } from './paraglide/messages.js';
 	import { getLocale } from './paraglide/runtime.js';
 
-	// What letting these tools answer a call means for the person.
-
 	let {
 		permissions,
 		targetNames,

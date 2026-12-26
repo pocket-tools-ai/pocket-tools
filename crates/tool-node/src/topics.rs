@@ -1,6 +1,3 @@
-//! The tool's own topics: the ones its rules name, which the tool reads and
-//! writes through its calls.
-
 use std::sync::Arc;
 
 use futures::StreamExt;
@@ -143,14 +140,13 @@ impl ToolTopics {
     fn send_member_changes(&self, id: TopicId, mut members: watch::Receiver<Vec<Member>>) -> Task {
         let events = self.events.clone();
         spawn(async move {
-            // This device may have been let in before this starts, which
-            // counts as a change too.
+            // This device may have been let in before this starts, which is told
+            // too.
             let mut last_sent = Vec::new();
             loop {
                 let now = members.borrow_and_update().clone();
                 if now != last_sent {
                     last_sent = now;
-                    // Nobody may be listening.
                     let _ = events.send(NodeEvent::MembersChanged(id));
                 }
                 if members.changed().await.is_err() {
@@ -185,8 +181,6 @@ impl ToolTopics {
     }
 }
 
-/// One of the tool's own topics, while this device syncs it. Only a private
-/// one has members: in a public one, what is about them fails.
 pub struct ToolTopic {
     topics: Arc<ToolTopics>,
     open: Arc<OpenTopic>,
@@ -201,11 +195,6 @@ impl ToolTopic {
         self.open.membership().is_some()
     }
 
-    /// Publishes an operation as this device's author, once the tool's rules
-    /// accept it. Resolves with its hash after it has been ingested here, so
-    /// whoever reads right after sees it. Refused until the author's version
-    /// with the rules of the bundle this device runs has arrived. Every blob
-    /// it names must be on this device and, in a private topic, stored for it.
     pub async fn publish(
         &self,
         op_type: &str,
@@ -246,7 +235,6 @@ impl ToolTopic {
         Ok(())
     }
 
-    /// Sends a short-lived message to whoever has the tool open on the topic.
     pub async fn send_ephemeral(
         &self,
         message_type: &str,
@@ -269,9 +257,8 @@ impl ToolTopic {
             .ok_or_else(|| ToolNodeError::NotPrivate(self.id()))
     }
 
-    /// For whoever opens the node only to write in a private topic this device
-    /// was already in: it is in it again a moment after the node opens, and
-    /// until then what it publishes is refused.
+    /// Even a private topic this device was in before is joined again only a
+    /// moment after the node opens, and until then publishing is refused.
     pub async fn wait_until_joined(&self) -> Result<(), ToolNodeError> {
         self.membership()?.wait_until_joined().await?;
         Ok(())
@@ -282,7 +269,6 @@ impl ToolTopic {
         Ok(self.membership()?.members())
     }
 
-    /// Adds whoever this key bundle belongs to, and says who that is.
     pub async fn add_member(
         &self,
         key_bundle: &str,
@@ -307,7 +293,7 @@ impl ToolTopic {
         Ok(author(&member_id))
     }
 
-    /// What is written from then on is out of the member's reach.
+    /// Only what is written from then on is out of the member's reach.
     pub async fn remove_member(&self, member: &Author) -> Result<(), ToolNodeError> {
         let membership = self.membership()?;
         let member = verifying_key(member).ok_or(ToolNodeError::NobodysKey(*member))?;

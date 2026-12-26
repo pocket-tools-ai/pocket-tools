@@ -1,7 +1,3 @@
-//! What a tool on show asks for through the tool API, answered from the
-//! tool's network or, for a tool editor's draft, from the editor's simulated
-//! backend. Which calls there are is `tool::api`'s to say.
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, State};
@@ -21,8 +17,6 @@ use tools_runtime::{
     AllowedForNow, BridgedCallError, CallingTool, DecisionNeeded, ToolsRuntime, UndecidedCall,
 };
 
-/// Where a call comes from: those of an open tool, of the draft on show in a
-/// tool editor, or of the page a tool editor's check renders.
 #[derive(Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum CallOrigin {
@@ -31,17 +25,15 @@ pub enum CallOrigin {
     RenderOfEditor(String),
 }
 
-/// Starts the tool's network, which runs until the tool is closed, and moves
-/// the tool to its author's newest version. Answers the bundle it runs then,
-/// whose files show instead of those that may have begun to.
+/// Answers the bundle the tool runs once moved to its author's newest version, whose files show
+/// instead of those that may have begun to.
 #[tauri::command]
 #[specta::specta]
 pub async fn open_tool(
     tools: State<'_, ToolsRuntime>,
     tool_id: ToolId,
 ) -> Result<tool::BundleHash, CommandError> {
-    // Open first, so that its network does not close in between only to open
-    // again.
+    // Open first, so that its network does not close in between.
     tools.open(tool_id).await?;
     tools.move_to_newest_version(tool_id).await?;
     let node = tools.node(tool_id).await?;
@@ -58,7 +50,6 @@ pub async fn close_tool(
     Ok(())
 }
 
-/// What a call through the tool API comes to.
 #[derive(Clone, Debug, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum ToolCallAnswer {
@@ -67,9 +58,8 @@ pub enum ToolCallAnswer {
     DecisionNeeded(Box<DecisionNeeded>),
 }
 
-/// A call through the tool API: a method's name and its arguments, as the
-/// tool made it. The last three are what the person said of calls to other
-/// tools, which the interface keeps while the tool is open.
+/// The last three are what the person said of calls to other tools, which the interface keeps
+/// while the tool is open.
 #[tauri::command]
 #[specta::specta]
 #[expect(clippy::too_many_arguments, reason = "the interface names each")]
@@ -87,7 +77,7 @@ pub async fn tool_call(
     let call = ApiCall::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
     let AnswerWithEvents { value, events } = match &origin {
         CallOrigin::Tool(tool_id) => {
-            // Only one that is open calls.
+            // Fails unless the tool is open.
             let node = tools.node(*tool_id).await?;
             let call = match call {
                 ApiCall::ToNode(call) => {
@@ -116,15 +106,14 @@ pub async fn tool_call(
             editors.get(editor_id)?.answer_render(call).await?
         }
     };
-    // Nobody else is in an editor's simulated backend: what a tool's network
-    // tells as it arrives is told here when the draft itself changes it.
+    // Nobody else is in an editor's simulated backend, so what the draft itself changes is
+    // told here.
     for event in events {
         emit_node_event(&app, &origin, event);
     }
     Ok(ToolCallAnswer::Value(value))
 }
 
-/// What the UI hears when a log of a tool on show has new operations.
 #[derive(Serialize, Clone, specta::Type, Event)]
 #[serde(rename_all = "camelCase")]
 #[tauri_specta(event_name = "new-operations")]
@@ -134,8 +123,6 @@ pub struct NewOperationsEvent {
     new: GrownLog,
 }
 
-/// What the UI hears when the members of a private topic of a tool on show
-/// change.
 #[derive(Serialize, Clone, specta::Type, Event)]
 #[serde(rename_all = "camelCase")]
 #[tauri_specta(event_name = "members-changed")]
@@ -144,8 +131,7 @@ pub struct MembersChangedEvent {
     topic_id: TopicId,
 }
 
-/// What the UI hears for each short-lived message an open tool receives.
-/// A draft in the tool editor receives none: nobody else is there.
+/// A draft receives none: nobody else is there.
 #[derive(Serialize, Clone, specta::Type, Event)]
 #[serde(rename_all = "camelCase")]
 #[tauri_specta(event_name = "ephemeral-message")]
@@ -154,16 +140,14 @@ pub struct EphemeralEvent {
     message: EphemeralMessage,
 }
 
-/// Tells the UI what the network of an open tool, or an editor's simulated
-/// backend, says, if a tool on show hears of it.
 pub fn emit_node_event(app: &AppHandle, origin: &CallOrigin, event: NodeEvent) {
     let origin = origin.clone();
     let _ = match event {
         NodeEvent::Store(StoreEvent::LogGrew(new)) => NewOperationsEvent { origin, new }.emit(app),
         NodeEvent::MembersChanged(topic_id) => MembersChangedEvent { origin, topic_id }.emit(app),
         NodeEvent::EphemeralReceived(message) => EphemeralEvent { origin, message }.emit(app),
-        // A tool hears of an operation once it is valid, and of its
-        // versions never: the UI reads the change requests as a live list.
+        // A tool hears of an operation once it is valid, and never of its versions: the UI
+        // reads the change requests as a live list.
         NodeEvent::Store(
             StoreEvent::OperationIngested
             | StoreEvent::VersionPublished(_)

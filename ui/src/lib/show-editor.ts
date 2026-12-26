@@ -6,13 +6,12 @@ import { m } from './paraglide/messages.js';
 import { mutate, queryClient } from './queries/client';
 import { editorQueries } from './queries/editor';
 
-/** What the editor asks the coding agent by itself as it opens. */
 export interface FirstRequest {
 	text: string;
 	onAnswered?: () => void;
 }
 
-/** Once the draft is known: the editor shows it as it is from the start. */
+/** The draft is read first, so the editor shows it from the start. */
 export async function showEditor(
 	opened: OpenedEditor,
 	firstRequest?: FirstRequest,
@@ -25,8 +24,6 @@ export async function showEditor(
 	});
 }
 
-/** As editing always does: the author's fix is the tool's next version,
- * anyone else's goes to the author. */
 export async function openEditorToFix(
 	toolId: string,
 	request: FirstRequest,

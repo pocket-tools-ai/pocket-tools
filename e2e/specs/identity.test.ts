@@ -37,7 +37,6 @@ describe('who the person is, asked before anything else', () => {
 		await marta.browser
 			.$('.page-current input[name="name"]')
 			.setValue('Marta Puig');
-		// A picture, as if she had chosen it.
 		await marta.browser.execute(async () => {
 			const canvas = document.createElement('canvas');
 			canvas.width = 80;

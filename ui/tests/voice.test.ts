@@ -1,6 +1,3 @@
-// The voice module's part that is not sound: how it talks to ElevenLabs'
-// Eleven Realtime, with a socket and a microphone that the test stands in
-// for.
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
@@ -28,7 +25,6 @@ const SESSION = {
 	session: 'the-session',
 };
 
-/** Everything the module did to the phone and said to the model. */
 class Phone {
 	url = '';
 	sent: any[] = [];
@@ -38,7 +34,6 @@ class Phone {
 	microphoneStopped = false;
 	played: { samples: number; rate: number }[] = [];
 	hushed = 0;
-	/** The speaker began or stopped playing the model's voice. */
 	speaking: (now: boolean) => void = () => {};
 	denyMicrophone = false;
 	loudness = { microphone: 0, speaker: 0 };
@@ -88,7 +83,6 @@ class Phone {
 	}
 }
 
-/** What the editor did when the voice asked. */
 function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 	const heard = {
 		changes: [] as string[],
@@ -98,7 +92,6 @@ function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 		saidAboutRequests: [] as string[],
 		said: [] as string[],
 		heardSaid: [] as string[],
-		/** What began a turn, of either of them. */
 		turnsBegun: [] as string[],
 		closed: [] as string[],
 	};
@@ -137,10 +130,9 @@ function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 	return { heard, options };
 }
 
-/** Lets what was started by a message run to its end. */
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
-/** Its timers would keep the test's process waiting. */
+/** Their timers would keep the test's process waiting. */
 const talks: Voice[] = [];
 afterEach(() => talks.splice(0).forEach(talk => talk.close()));
 
@@ -174,7 +166,6 @@ test('a session starts with who is signed in, the instructions and the calls', a
 	const voice = await started(phone, options);
 
 	assert.equal(phone.url, 'wss://gateway.example/voice/live');
-	// The gateway hears whose talk it is first, and says which model talks.
 	assert.deepEqual(phone.sent.shift(), { session: 'the-session' });
 	const { type, session } = phone.sent.shift();
 	assert.equal(type, 'session.update');
@@ -189,7 +180,6 @@ test('a session starts with who is signed in, the instructions and the calls', a
 		session.tools.map((declared: { name: string }) => declared.name),
 		['request_change', 'ask_question', 'name_tool', 'stop_request'],
 	);
-	// Once it listens it is told to greet, and then hears the microphone.
 	const [greeting, goOn] = phone.sent.splice(0, 2);
 	assert.equal(greeting.item.content[0].text, '(Greet the person.)');
 	assert.deepEqual(goOn, { type: 'response.create' });
@@ -202,7 +192,6 @@ test('a session starts with who is signed in, the instructions and the calls', a
 	assert.ok(phone.closed && phone.microphoneStopped);
 });
 
-/** What the model hears of a microphone that hears `[1, 2]`. */
 function modelHears(phone: Phone) {
 	phone.sent.length = 0;
 	phone.hear(new Uint8Array([1, 2]));
@@ -277,7 +266,6 @@ const calls = (
 	arguments: JSON.stringify(args),
 });
 
-/** What the model was told how its requests ended. */
 const told = (phone: Phone) =>
 	phone
 		.sentOf('conversation.item.create')
@@ -287,8 +275,6 @@ const told = (phone: Phone) =>
 const timesAskedToSpeak = (phone: Phone) =>
 	phone.sentOf('response.create').length;
 
-/** A talk in which the model's greeting is over, and a change that ends
- * when the test says. */
 async function talkWithASlowChange() {
 	const phone = new Phone();
 	let finish = (_answer: string) => {};
@@ -336,7 +322,6 @@ test("the model's calls reach the editor and are answered at once", async () => 
 	assert.deepEqual(answers.d, { result: 'Compra' });
 	assert.match(answers.e.result, /Stopped/);
 
-	// It is asked to say them once, when it is done with what it was saying.
 	assert.equal(timesAskedToSpeak(phone), 0);
 	phone.receive({ type: 'response.done' });
 	assert.equal(timesAskedToSpeak(phone), 1);
@@ -350,7 +335,6 @@ test('the talk goes on while a change runs, and then the model says how it ended
 	phone.receive({ type: 'response.done' });
 	await settle();
 
-	// It said it would do it before it called: nothing more to say yet.
 	assert.equal(timesAskedToSpeak(phone), 0);
 	assert.deepEqual(modelHears(phone), [1, 2]);
 	phone.receive({ type: 'response.created', response: { id: 'r2' } });
@@ -364,7 +348,6 @@ test('the talk goes on while a change runs, and then the model says how it ended
 	phone.receive({ type: 'response.created', response: { id: 'r3' } });
 	for (const event of says('r3', 'Ja és verd.')) phone.receive(event);
 	phone.receive({ type: 'response.done' });
-	// The conversation has that line already: it is told apart.
 	assert.deepEqual(heard.saidAboutRequests, ['Ja és verd.']);
 	assert.equal(timesAskedToSpeak(phone), 1);
 });
@@ -385,7 +368,6 @@ test('a change that ends while someone talks interrupts nobody', async () => {
 	personTalks.phone.receive(calls('a', 'request_change', { request: 'verd' }));
 	personTalks.phone.receive({ type: 'input_audio_buffer.speech_started' });
 	await personTalks.finish('Fet.');
-	// What answers the person speaks of it too.
 	personTalks.phone.receive({
 		type: 'response.created',
 		response: { id: 'r2' },
@@ -448,7 +430,6 @@ test('what the model says is played and shown, and hushed when talked over', asy
 		{ samples: 480, rate: 24000 },
 		{ samples: 480, rate: 24000 },
 	]);
-	// Each turn's text grows as it is said; the next turn starts over.
 	assert.deepEqual(heard.said, ["D'acord, ", "D'acord, ho canvio.", 'Fet.']);
 	assert.deepEqual(heard.turnsBegun, ["D'acord, ", 'Fet.']);
 	assert.equal(phone.hushed, 1);
@@ -472,8 +453,6 @@ test('a session that cannot start says why, and one that ends tells the editor',
 	refused.socket.onclose?.({ code: 1011, reason: 'no model' });
 	await assert.rejects(starting, /no model/);
 
-	// Nobody signed in, or no plan pays for it: the editor knows each from
-	// the status the gateway refused with.
 	for (const [code, refused] of [
 		[4401, 'signedOut'],
 		[4402, 'unpaid'],

@@ -1,6 +1,3 @@
-//! The tool API: what a tool can call, and what it is answered, as it reads
-//! it.
-
 mod calls;
 
 pub use calls::{
@@ -32,8 +29,7 @@ impl TopicLog {
     }
 }
 
-// The tool is told how long a grown log is now, not what is new in it: it
-// reads those it lacks with `getLog`.
+// Without the new operations: the tool reads those it lacks with `getLog`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GrownLog {
@@ -61,7 +57,7 @@ pub struct LoggedOp {
     pub position: u64,
 }
 
-// Each level has all a lower one has.
+// Lowest first: `may_write` compares them.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, specta::Type,
 )]
@@ -84,16 +80,12 @@ pub struct Member {
     pub access: Access,
 }
 
-// Only who is in a private topic may read what its operations name, so a
-// blob there must have been encrypted for it.
 #[derive(thiserror::Error, Debug, Clone, Copy, PartialEq, Eq)]
 #[error(
     "the blob {0} was not stored for this private topic: store it with storeBlob(bytes, mime, {{ topic }})"
 )]
 pub struct NotStoredForPrivateTopic(pub BlobHash);
 
-/// What `callAll` gives for each tool: `{ tool, output }` or
-/// `{ tool, error }`.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct CalledToolResult {
     pub tool: CalledTool,
@@ -101,14 +93,12 @@ pub struct CalledToolResult {
     pub result: Result<Value, String>,
 }
 
-/// What the caller is told of a tool it called.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct CalledTool {
     pub id: ToolId,
     pub name: String,
 }
 
-/// A `Result` as JavaScript reads it.
 #[derive(Serialize)]
 #[serde(remote = "Result<Value, String>")]
 enum OutputOrError {

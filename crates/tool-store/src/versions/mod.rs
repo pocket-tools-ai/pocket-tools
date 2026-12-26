@@ -1,24 +1,12 @@
-//! A tool's versions, in the topic every tool has for them, as Git keeps
-//! commits (see `graph`): each version is an operation of its own, and the
-//! others name one by its hash. The author's branch is `main`, and each
-//! version its head has been at is one the author published. Every other
-//! operation of the tool names the rules it was written under, and is
-//! validated by them once `main` has had them.
+//! A tool's versions, kept as Git keeps commits. The author's branch is `main`:
+//! each version its head has been at is one the author published. Anyone else
+//! publishes versions too, and asks for one with a change request.
 //!
-//! Anyone else who has the tool can ask for a change there: they publish a
-//! version of theirs, with those it comes from, and a change request that
-//! names it. It says nothing of what changed in words: those would be a
-//! stranger's, so the author's own side says what changed. It stays open
-//! until `main` has its version, or the author declines it.
+//! `main` names only versions in the author's own log, so taking someone's
+//! version in copies it there: otherwise whoever lacked that person's log could
+//! read nothing the author published from then on.
 //!
-//! The author's log is enough to follow `main`: it names only versions that
-//! are in it, so taking someone's version in copies it there. It is the same
-//! version, whoever publishes it. Otherwise whoever lacked that person's log
-//! could read nothing the author published from then on.
-//!
-//! The rules of this topic are the app's own, the same for every tool and
-//! every version of it: only the author moves `main` and declines requests,
-//! and only others ask for changes.
+//! The rules of this topic are the app's own, the same for every tool.
 
 pub mod graph;
 pub mod store;
@@ -34,18 +22,13 @@ pub const SET_BRANCH_HEAD_OP_TYPE: &str = "set-branch-head";
 pub const CHANGE_REQUEST_OP_TYPE: &str = "change-request";
 pub const DECLINE_OP_TYPE: &str = "decline";
 
-/// A change someone asks the tool's author for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChangeRequest {
-    /// The operation that asks for it.
     pub hash: OpHash,
-    /// Who asks.
     pub author: Author,
     pub timestamp: u64,
     pub version: Version,
-    /// What it changes is what differs from this one.
     pub merge_base: Version,
-    /// As this device has seen the author's answers.
     pub state: RequestState,
 }
 
@@ -65,29 +48,25 @@ pub enum Branch {
     Main,
 }
 
-/// What is published in the versions topic: the whole of what an operation
-/// there says, which is how it travels.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VersionOp {
-    /// Nobody runs it until something else names it.
     Version(Version),
-    /// Only from the tool's author, to a descendant of the head before.
     SetBranchHead {
         branch: Branch,
         version: VersionHash,
     },
-    /// From anyone else, for the author to merge into `main`.
-    ChangeRequest { version: VersionHash },
-    /// Only from the tool's author.
-    Decline { change_request: OpHash },
+    ChangeRequest {
+        version: VersionHash,
+    },
+    Decline {
+        change_request: OpHash,
+    },
 }
 
-/// An operation of the versions topic as it arrives, signed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReceivedVersionOp {
     pub hash: OpHash,
     pub author: Author,
-    /// Its position in its author's log, from 0.
     pub seq: u64,
     pub timestamp: u64,
     pub op: VersionOp,
@@ -117,8 +96,6 @@ impl VersionOp {
     }
 }
 
-/// Why the app's rules refuse what someone is about to publish in the
-/// versions topic.
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum VersionRejection {
     #[error("only the tool's author publishes its versions and answers change requests")]

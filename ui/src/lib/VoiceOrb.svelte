@@ -8,9 +8,6 @@
 	import MdiIcon from './MdiIcon.svelte';
 	import type { Voice } from './voice/voice';
 
-	/** Who is talking, as an icon that moves with their voice: a halo that
-	 * swells with the person's while they are listened to, and bars that
-	 * move with the model's while it speaks. */
 	let {
 		voice,
 		orbState,
@@ -23,7 +20,7 @@
 
 	let orb = $state<HTMLDivElement>();
 
-	// Straight to the style, sixty times a second, without Svelte in between.
+	// Straight to the style: this is too often to go through Svelte.
 	$effect(() => {
 		const element = orb;
 		const heard = voice;
@@ -37,7 +34,7 @@
 		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 		let level = 0;
 		let frame = requestAnimationFrame(function follow() {
-			// Up fast, down slowly, so it moves like a voice and not like noise.
+			// Up fast and down slowly, like a voice.
 			const now = heard.levels()[whose];
 			level = now > level ? now : level * 0.85 + now * 0.15;
 			element.style.setProperty('--level', level.toFixed(3));
@@ -75,8 +72,6 @@
 </div>
 
 <style>
-	/* Drawn as the bar's other icons are, in its colour on its ground, and
-	   only the halo and the bars move. */
 	.orb {
 		--level: 0;
 		--size: 44px;
@@ -121,7 +116,6 @@
 		transition: height 60ms linear;
 	}
 
-	/* Nobody is heard: it is still and faded. */
 	.muted {
 		opacity: 0.5;
 	}
@@ -130,7 +124,6 @@
 		background: none;
 	}
 
-	/* Getting ready: it breathes. */
 	.connecting .halo {
 		animation: breathe 1.6s ease-in-out infinite;
 	}

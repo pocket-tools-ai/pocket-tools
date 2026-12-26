@@ -1,5 +1,4 @@
-//! What a device knows of a tool's versions and change requests, apart from
-//! the node that read it: it can be kept, and shown, once the node closes.
+//! Kept apart from the node, so it can be shown once the node closes.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -19,9 +18,9 @@ pub struct KnownVersions {
     is_author: bool,
     /// Oldest first.
     change_requests: Vec<ChangeRequest>,
-    /// The bundles of the change requests that are on this device. Nothing
-    /// reads them: one more makes this differ from before, which is how
-    /// whoever shows it is told that a request's files can be shown.
+    /// Nothing reads them: they make this differ from before when a bundle
+    /// arrives, which is how whoever shows it is told that a request's files can
+    /// be shown.
     arrived_bundles: HashSet<BundleHash>,
 }
 
@@ -39,8 +38,6 @@ pub struct ChangeRequestInfo {
 }
 
 impl VersionsTopic {
-    /// Everything there is now. It differs from before also when the bundle
-    /// of a change request arrives.
     pub async fn known_versions(&self) -> Result<KnownVersions, StoreError> {
         let change_requests = self.list_change_requests()?;
         let mut arrived_bundles = HashSet::new();
@@ -62,9 +59,6 @@ impl VersionsTopic {
 }
 
 impl KnownVersions {
-    /// The requests that wait for this device to answer them, as the tool's
-    /// author, newest first: none on anyone else's. What each changes is read
-    /// from `blobs`, the device's.
     pub async fn change_requests_to_answer(&self, blobs: &Blobs) -> Vec<ChangeRequestInfo> {
         let mut to_answer = Vec::new();
         if !self.is_author {
@@ -77,7 +71,6 @@ impl KnownVersions {
         to_answer
     }
 
-    /// The newest request this device asked the author for, answered or not.
     pub async fn my_newest_change_request(&self, blobs: &Blobs) -> Option<ChangeRequestInfo> {
         let mut newest_first = self.change_requests.iter().rev();
         let mine = newest_first.find(|request| request.author == self.me)?;
@@ -102,8 +95,6 @@ impl KnownVersions {
     }
 }
 
-/// The files whose contents differ between two bundles, the app's own left
-/// out, once both lists of files are on this device.
 async fn changed_files(
     blobs: &Blobs,
     before: BundleHash,

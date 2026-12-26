@@ -1,7 +1,6 @@
-//! A tool's scenarios and checks play its rules in a `InMemoryTopic`, and a
-//! device applies them in a `ToolStore`: a rule must see the same earlier
-//! operations in both, or a tool that passes its checks does something else
-//! once installed.
+//! A tool's checks play its rules in an `InMemoryTopic`, a device in a
+//! `ToolStore`: both must accept the same, or a tool that passes its checks
+//! does something else once installed.
 
 mod fixtures;
 
@@ -14,9 +13,6 @@ use tool_store::{Database, ReceivedOp, ToolStore};
 
 const SCHEMA: &str = r#"{ "type": "object" }"#;
 
-/// A list where an item is removed by naming it, and whoever has written
-/// twice is thanked by naming the last they wrote: one rule reads with
-/// `ctx.get`, the other with `ctx.getLog`.
 fn list_with_thanks() -> Arc<Tool> {
     let tool = TestTool::new()
         .public_topic("items")
@@ -49,8 +45,6 @@ fn list_with_thanks() -> Arc<Tool> {
     Arc::new(tool)
 }
 
-/// What whoever goes by `by` writes at `seq` of their log, called
-/// `{by}-{seq}`.
 struct Written {
     by: &'static str,
     seq: u64,
@@ -83,7 +77,7 @@ impl Written {
 }
 
 // Whoever is refused writes nothing after it: a device refuses the rest of
-// their log, and an in-memory topic only keeps what was accepted.
+// their log, and an in-memory topic does not.
 fn written_naming_what_was_accepted_and_refused() -> Vec<Written> {
     let adds = |text: &str| json!({ "text": text });
     let removes = |item: &str| json!({ "item": op_hash(item) });
@@ -100,7 +94,6 @@ fn written_naming_what_was_accepted_and_refused() -> Vec<Written> {
         written("marta", 1, "add-item", adds("pa"), true),
         written("berta", 0, "add-item", adds("  "), false),
         written("joan", 0, "remove-item", removes("marta-0"), true),
-        // Naming what was refused is refused.
         written("anna", 0, "remove-item", removes("berta-0"), false),
         written("pau", 0, "remove-item", removes("joan-0"), false),
         written("nuria", 0, "thank", thanks("marta-1"), true),

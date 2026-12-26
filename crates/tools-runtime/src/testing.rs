@@ -1,7 +1,3 @@
-//! Devices for tests: each with its own folder and tools, all reaching one relay held in memory. And what
-//! tests do with them: write to a tool, wait for what was written, hand in
-//! the edited bundle a coding agent would.
-
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc, time::Duration};
 
 use futures::{Stream, StreamExt};
@@ -12,7 +8,6 @@ pub use crate::personal_space::ToolRecord;
 use crate::{DataFolder, PublishedCheck, ToolsChange, ToolsRuntime};
 pub use tool_node::testing::until;
 
-/// Hears what `changes` tells until it has told each of `expected`.
 pub async fn wait_for_changes(
     changes: &mut (impl Stream<Item = Vec<ToolsChange>> + Unpin),
     expected: &[ToolsChange],
@@ -32,8 +27,6 @@ pub async fn wait_for_changes(
     }
 }
 
-/// The files of a small shopping list: `add-item` needs some text, and
-/// `remove-item` must name an item that exists.
 pub fn shopping_list() -> TestTool {
     TestTool::new()
         .name("Compra")
@@ -65,8 +58,7 @@ impl Device {
     pub async fn new(relay: &MemRelay) -> Device {
         let folder = tempfile::tempdir().unwrap();
         let data_folder = DataFolder::new(folder.path().into()).unwrap();
-        // Devices in a test reach each other on this computer, without an
-        // iroh relay, and nobody shows what their tools' networks say.
+        // No iroh relay: devices in a test reach each other on this computer.
         let (tools, _) = ToolsRuntime::open_in(data_folder.clone(), Some(relay.relays()), None)
             .await
             .unwrap();
@@ -77,13 +69,10 @@ impl Device {
         }
     }
 
-    /// This device's key: the author of what it signs.
     pub fn author(&self) -> Author {
         tool_node::author(&self.data_folder.credentials().unwrap().verifying_key())
     }
 
-    /// Makes a tool called Compra from files that are nobody's: it is this
-    /// device's.
     pub async fn create(&self, files: TestTool) -> ToolId {
         let first_version = self
             .tools
@@ -92,7 +81,6 @@ impl Device {
         self.tools.create_tool(first_version).await.unwrap()
     }
 
-    /// Installs a tool someone shared, by the hash of its bundle.
     pub async fn install_shared(&self, bundle: BundleHash) -> ToolId {
         let bundle = self.tools.fetch_shared_bundle(bundle).await.unwrap();
         match self.tools.check_published(bundle).await.unwrap() {
@@ -101,12 +89,10 @@ impl Device {
         }
     }
 
-    /// Shares the tool as this device runs it; gives the hash of its bundle.
     pub async fn share(&self, tool_id: ToolId) -> BundleHash {
         self.tools.upload_running_bundle(tool_id).await.unwrap()
     }
 
-    /// Where the device stores the network of each tool.
     pub fn network_dirs(&self) -> Vec<PathBuf> {
         let Ok(networks) = std::fs::read_dir(self.data_folder.networks_dir()) else {
             return Vec::new();
@@ -128,7 +114,6 @@ pub fn record(device: &Device, tool_id: ToolId) -> ToolRecord {
     device.tools.tool_record(tool_id).unwrap()
 }
 
-/// The node of the tool, as it is if the tool is open, or opened.
 async fn open_node(device: &Device, tool_id: ToolId) -> Arc<tool_node::ToolNode> {
     match device.tools.node(tool_id).await {
         Ok(node) => node,
@@ -136,8 +121,7 @@ async fn open_node(device: &Device, tool_id: ToolId) -> Arc<tool_node::ToolNode>
     }
 }
 
-/// Every `add-item` the tool's interface reads, as `(author, text)`, sorted.
-/// Leaves the tool open.
+/// As `(author, text)`, sorted. Leaves the tool open.
 pub async fn read_items(device: &Device, tool_id: ToolId) -> Vec<(Author, String)> {
     let node = open_node(device, tool_id).await;
     let topic = node.subscribe_to_public_topic("items", "").await.unwrap();
@@ -158,8 +142,7 @@ pub async fn read_items(device: &Device, tool_id: ToolId) -> Vec<(Author, String
     items
 }
 
-/// Writes an item, once the author's version has reached the device. Leaves
-/// the tool open.
+/// Waits for the author's version to arrive first. Leaves the tool open.
 pub async fn try_add_item(
     device: &Device,
     tool_id: ToolId,
@@ -192,7 +175,6 @@ pub fn sorted(expected: &[(Author, &str)]) -> Vec<(Author, String)> {
     expected
 }
 
-/// Waits until the tool's interface reads exactly these items on the device.
 /// Leaves the tool open.
 pub async fn until_items(device: &Device, tool_id: ToolId, expected: &[(Author, &str)]) {
     let expected = sorted(expected);
@@ -206,12 +188,10 @@ pub fn bundle(files: BTreeMap<String, Vec<u8>>) -> ToolBundle {
     ToolBundle::new(files).unwrap()
 }
 
-/// What a coding agent would hand back after "make the title say Llista".
 pub fn restyled() -> TestTool {
     shopping_list().ui("index.html", "<h1>Llista</h1>")
 }
 
-/// What a coding agent would hand back after "items need a quantity".
 pub fn with_quantities() -> TestTool {
     shopping_list()
         .op(
@@ -222,15 +202,12 @@ pub fn with_quantities() -> TestTool {
         )
 }
 
-/// What the tool's page says, as the device runs it.
 pub async fn page_of(device: &Device, tool_id: ToolId) -> String {
     let tool = device.tools.compiled_tool(tool_id).await.unwrap();
     let page = tool.ui_file("index.html").unwrap();
     String::from_utf8(page.to_vec()).unwrap()
 }
 
-/// Opens and closes the tool, as someone using it would, until it moves to
-/// a newer version. Gives the hash of the bundle it now runs.
 pub async fn reopen_on_newer_version(device: &Device, tool_id: ToolId) -> tool::BundleHash {
     let before = record(device, tool_id).bundle_hash;
     until("the tool moves to a newer version", async || {

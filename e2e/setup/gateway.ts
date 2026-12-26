@@ -3,20 +3,17 @@ import type { AddressInfo } from 'node:net';
 import { after, before } from 'node:test';
 
 export interface Gateway {
-	/** Where the app finds it. */
 	url: string;
 	stop(): void;
 }
 
-/** What whoever comes with a session has: `renews` in milliseconds since
- * the epoch, none without a plan. */
+/** `renews` is in milliseconds since the epoch, null without a plan. */
 export interface Credits {
 	left: number;
 	renews: number | null;
 }
 
-/** What the simulated gateway does for a request: answers in words, after replacing
- * `old` with `new` in the draft's file at `path` if it is given an edit. */
+/** The edit is made first, and then `said`. */
 export type Answer = string | { edit: FileEdit; said: string };
 
 export interface FileEdit {
@@ -30,7 +27,6 @@ function event(response: ServerResponse, type: string, data: object) {
 	response.write(`event: ${type}\ndata: ${said}\n\n`);
 }
 
-/** One block of an answer, streamed as the Messages API streams it. */
 function streamed(
 	response: ServerResponse,
 	block: { type: 'text'; text: string } | { type: 'tool_use'; input: FileEdit },
@@ -76,13 +72,7 @@ function streamed(
 	response.end();
 }
 
-/** A simulated agent gateway. Its coding model answers at the
- * Messages API's own path, streaming: each request with what `answer` gives
- * for it, or never, for a change that keeps running, when `answer` gives
- * nothing. An answer with an edit first asks the editor to make it, as the
- * real model does with `edit_file`, and answers in words once the editor
- * says it is done. Whoever comes with a session has `credits` left; anyone
- * else is signed out. */
+/** When `answer` gives nothing, the change keeps running. */
 export async function startGateway(
 	answer: (asked: string) => Answer | undefined,
 	{ credits = { left: 40, renews: null } }: { credits?: Credits } = {},
@@ -123,8 +113,6 @@ export async function startGateway(
 	};
 }
 
-/** For the spec being described: the app finds the simulated one as its agent
- * gateway from the spec's start to its end. */
 export function simulateGateway(
 	answer: (asked: string) => Answer | undefined,
 	options?: { credits?: Credits },

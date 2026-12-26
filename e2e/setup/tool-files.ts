@@ -238,8 +238,7 @@ document.getElementById('greet').addEventListener('click', async () => {
 });
 `;
 
-/** What each fixture tool changes in a copy of the shopping list's files,
- * the only fixture tool kept whole. */
+/** Each starts as a copy of the shopping list. */
 const CHANGES = {
 	'shopping-list': () => {},
 	'broken-list': tool => {
@@ -253,8 +252,6 @@ const CHANGES = {
 	},
 	'notifying-list': tool => {
 		rename(tool, 'Compra avisadora');
-		// Tells everyone else what was added, opening at the tool's start for
-		// bread and on a page of its own for anything else.
 		write(
 			tool,
 			notification('items/add-item.js'),
@@ -280,13 +277,10 @@ const CHANGES = {
 			}),
 		);
 	},
-	// A list that draws its items and has a screen for each, to be shown
-	// from its link on the web.
 	'viewable-list': tool => {
 		write(tool, ui('index.html'), VIEWABLE_PAGE);
 		write(tool, ui('app.js'), VIEWABLE_SCRIPT);
 	},
-	// A list other tools can read and add to, and one that asks it to.
 	'answering-list': tool => {
 		write(tool, 'functions/listed-items/definition.json', LISTED_ITEMS);
 		write(tool, 'functions/listed-items/index.js', LIST_ITEMS_SCRIPT);
@@ -325,8 +319,6 @@ function zipped(folder: string, file: string): string {
 	return file;
 }
 
-/** Zips the fixture tool into `<dir>/<name>.tool`, as an agent publishes a
- * tool, and returns the file's path. */
 export function toolFile(name: FixtureTool, dir: string): string {
 	const tool = path.join(dir, `${name}-files`);
 	// A copy left by an earlier call would keep what this one renames.
@@ -336,7 +328,6 @@ export function toolFile(name: FixtureTool, dir: string): string {
 	return zipped(tool, path.join(dir, `${name}.tool`));
 }
 
-/** The shared list fixture as it is, zipped into `<dir>/shared-list.tool`. */
 export function sharedListFile(dir: string): string {
 	return zipped(SHARED_LIST, path.join(dir, 'shared-list.tool'));
 }

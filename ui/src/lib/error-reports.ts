@@ -6,23 +6,16 @@ import { toast } from './dialogs';
 import { isCommandError, messageOf } from './errors';
 import { m } from './paraglide/messages.js';
 
-// The app's side of `tauri-plugin-sentry-reporting`: nothing leaves the
-// device until the person presses Send, and the app says it is sent only once
-// Sentry has it.
-
-/** Whether Sentry has the report, or it waits on the device for a
- * connection. */
+/** `queued`: it waits on the device for a connection. */
 type SendOutcome = 'sent' | 'queued';
 
-/** The parts of an error Sentry names and groups it by. */
 interface ReportedError {
 	name: string;
 	message: string;
 	stack?: string;
 }
 
-/** Whether we could do something about it: not when the app refused what it
- * was asked, which is its answer, or could not reach the relay. */
+/** Every other kind is the app's answer, not a fault of ours. */
 export function isWorthReporting(error: unknown): boolean {
 	return !isCommandError(error) || error.kind === 'failed';
 }
@@ -36,8 +29,6 @@ export function reportedError(error: unknown): ReportedError {
 	return { name, message: messageOf(error) };
 }
 
-/** The person was told of `error` under `failedTitle`: they can report it
- * from there, in a build whose reports go somewhere. */
 export async function canReport(error: unknown): Promise<boolean> {
 	return isWorthReporting(error) && (await commands.canSendErrorReports());
 }
@@ -52,9 +43,7 @@ export function offerToReport(failedTitle: string, error: unknown) {
 	});
 }
 
-/** If the app broke the last time it ran, the person says whether to send
- * what is known of it. One who closes the question with no answer is asked
- * again the next time. */
+/** Whoever closes the question with no answer is asked again the next time. */
 export async function offerToReportLastCrash() {
 	if (!(await commands.canSendErrorReports())) return;
 	if (!(await invoke('plugin:sentry-reporting|pending_crash_report'))) return;

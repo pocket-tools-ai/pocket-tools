@@ -1,6 +1,4 @@
-//! What the gateway refuses a call with. Each refusal is said in fixed
-//! words and named by its kind: what went wrong underneath is logged here,
-//! and never told to whoever called.
+//! Said in fixed words: what went wrong underneath is logged, never told to whoever called.
 
 use axum::{
     Json,
@@ -94,8 +92,7 @@ impl Refusal {
 impl IntoResponse for Refusal {
     fn into_response(self) -> Response {
         let body = json!({ "error": self.message(), "kind": self });
-        // The Messages API's clients ask again on some of these statuses
-        // unless told not to: asking again changes nothing here.
+        // The Messages API's clients retry some of these statuses unless told not to.
         let not_again = [("x-should-retry", "false")];
         (self.status(), not_again, Json(body)).into_response()
     }

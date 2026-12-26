@@ -10,15 +10,15 @@ interface PermissionQuestion {
 	text?: string;
 	refuseText?: string;
 	cssClass?: string;
-	/** Puts more than text in the question, and gives what takes it away.
-	 * `setCanAllow` turns both ways of allowing on and off. */
+	/** Gives what takes the content away. `setCanAllow` is for both ways of
+	 * allowing. */
 	mountContent?: (
 		target: HTMLElement,
 		setCanAllow: (canAllow: boolean) => void,
 	) => () => void;
 }
 
-/** Gives null if they leave without deciding, or the tool that asks closes. */
+/** Null if they leave without deciding, or the tool closes. */
 export function askPermission(
 	{ title, text, refuseText, cssClass, mountContent }: PermissionQuestion,
 	toolClosed: AbortSignal,
@@ -29,10 +29,9 @@ export function askPermission(
 			text,
 			content: mountContent && '<div class="permission-content"></div>',
 			cssClass,
-			// As a system's: what a tool asks for is answered, not tapped away.
+			// What a tool asks for is answered, not tapped away.
 			closeByBackdropClick: false,
 			destroyOnClose: true,
-			// One under the other, as Android's own: always, this time, no.
 			verticalButtons: true,
 			buttons: [
 				{

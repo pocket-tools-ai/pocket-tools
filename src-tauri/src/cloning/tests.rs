@@ -1,6 +1,3 @@
-//! Between devices that only meet through a relay: someone clones a tool
-//! they have, and the clone is a tool of their own from then on.
-
 use super::clone_tool;
 use tools_runtime::testing::{
     Device, MemRelay, add_item, page_of, read_items, record, restyled, shopping_list, until_items,
@@ -32,21 +29,16 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
         "La meva compra"
     );
     assert_eq!(page_of(&joan, clone).await, page_of(&joan, joans).await);
-    // It is Joan's, in a network of its own.
     assert_eq!(cloned.genesis().author, joans_key);
     let its_record = record(&joan, clone);
     assert_ne!(its_record.tool_id, original.tool_id);
 
-    // Nothing of the original's data comes with it.
     assert!(read_items(&joan, clone).await.is_empty());
 
-    // The original is as it was, and nothing went back to it.
     assert_eq!(record(&joan, joans), original);
     until_items(&joan, joans, &both).await;
     joan.tools.close(joans).await;
 
-    // From then on it is a tool like any other: Joan writes in it,
-    // publishes versions of it and shares it.
     add_item(&joan, clone, "sal").await;
     joan.tools.close(clone).await;
     joan.tools
@@ -57,7 +49,6 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     assert_eq!(page_of(&pere, peres).await, "<h1>Llista</h1>");
     until_items(&pere, peres, &[(joans_key, "sal")]).await;
 
-    // An empty name is no name.
     assert!(clone_tool(&joan.tools, joans, "   ").await.is_err());
     marta.close().await;
     joan.close().await;

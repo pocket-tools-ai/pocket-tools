@@ -1,5 +1,3 @@
-//! What the author needs to try a change request before answering it.
-
 use std::time::Duration;
 
 use tool::{OpHash, ToolBundle};
@@ -14,10 +12,6 @@ pub struct ChangeRequestBundles {
 }
 
 impl ToolNode {
-    /// The bundle of a waiting change request and that of the version it was
-    /// made on, for the tool's author. Waits for each to arrive, up to
-    /// `timeout`, and refuses a request whose rules are not the ones it
-    /// names.
     pub async fn change_request_bundles(
         &self,
         change_request: OpHash,

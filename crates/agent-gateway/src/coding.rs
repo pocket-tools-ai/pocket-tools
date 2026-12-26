@@ -22,44 +22,27 @@ use crate::{
     session,
 };
 
-/// What a phone may say in a call. The rest is the gateway's to say (which
-/// model, with what key, that it streams) or nobody's (server-side tools).
+/// The rest of a call is the gateway's to say, or nobody's (server-side tools).
 const FIELDS_FROM_PHONE: [&str; 4] = ["system", "messages", "tools", "tool_choice"];
-/// The `anthropic-version` whose answers the app reads.
 const ANTHROPIC_VERSION: &str = "2023-06-01";
-/// What lets a call say what to do with a thinking block whose conversation
-/// changed since it was thought.
+/// Lets a call say what to do with a thinking block whose conversation changed since.
 const THINKING_BINDING_BETA: &str = "thinking-binding-controls-2026-08-01";
-/// The most one message of the model may weigh, whatever a phone asks.
 const MAX_TOKENS: u64 = 32_000;
-/// Fewer than this is not worth a call: a short answer, or one small file.
 const MIN_TOKENS: u64 = 1_000;
-/// How hard the model thinks: `medium` for coding with tools.
 const EFFORT: &str = "medium";
-/// How long the model may think before it starts answering.
 const FIRST_ANSWER_TIMEOUT: Duration = Duration::from_secs(300);
-/// The provider pings while it thinks: an answer that says nothing for this
-/// long has broken off.
+/// The provider pings while it thinks: this much silence means it has broken off.
 const SILENT_STREAM_TIMEOUT: Duration = Duration::from_secs(120);
 
-/// How often one call may search the web. Each search costs on top of the
-/// tokens, and its results are read as the call's own input.
+/// Each search costs on top of the tokens, and its results are read as input.
 const MAX_WEB_SEARCHES: u64 = 3;
-/// How many pages one call may read. Fetching costs nothing but what the
-/// page adds to what the call reads, which this caps.
 const MAX_PAGES_READ: u64 = 3;
 const MAX_TOKENS_PER_PAGE: u64 = 10_000;
-/// About what one search's results add to what the call reads.
 const ESTIMATED_TOKENS_PER_SEARCH: u64 = 8_000;
 
-/// The tools offered, as the gateway passes them on, and which of the
-/// provider's it runs for the call. A tool the phone runs itself has a name,
-/// a description and a schema. Of the provider's own, which it runs and
-/// bills for, only searching the web and reading a page are let through,
-/// within the gateway's limits, whatever the phone asked of them. In their
-/// basic versions: the newer ones bring the provider's code execution with
-/// them, which the model reached for unasked and which cannot see the tool.
-/// Where the phone has the prompt cached up to stays as it asked.
+/// Of the provider's own tools, which it bills for, only web search and fetch are let
+/// through, within the gateway's limits. In their basic versions: the newer ones bring
+/// code execution, which the model reached for unasked and which cannot see the tool.
 fn allowed_tools(tools: &Value) -> Result<(Value, ProviderTools), Refusal> {
     let tools = tools.as_array().ok_or(Refusal::ToolsTheProviderRuns)?;
     let mut provider = ProviderTools::default();
@@ -105,7 +88,6 @@ struct ProviderTools {
 }
 
 impl ProviderTools {
-    /// The most the provider's tools may add to what a call costs.
     fn max_usage(self) -> CodingUsage {
         let mut usage = CodingUsage::default();
         let mut read = 0;
@@ -121,11 +103,9 @@ impl ProviderTools {
     }
 }
 
-/// What one call is charged once it ends.
 enum Cost {
     Used(CodingUsage),
-    /// What it was let in for: the model may have read and written that
-    /// much, and did not say.
+    /// The model may have read and written that much, and did not say.
     WholeReservation,
 }
 
@@ -138,11 +118,8 @@ async fn charge(payer: Option<Payer>, cost: Cost) {
     payer.charge(credits).await;
 }
 
-/// Relays one call to the coding model's Messages API, at the API's own
-/// path, and streams its answer back event by event as it comes, errors
-/// too, for whoever is signed in and holds a plan with credits left. What
-/// the answer cost is taken from them once it ends. A phone that hangs up
-/// hangs up on the provider too, and pays for what was written until then.
+/// A phone that hangs up hangs up on the provider too, and pays for what was written
+/// until then.
 pub(crate) async fn messages(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -172,17 +149,14 @@ pub(crate) async fn messages(
     }
     call.insert("model".to_string(), CODING.name.into());
     call.insert("stream".to_string(), true.into());
-    // The model thinks as it does without the field; a thinking block whose
-    // conversation the phone has since shortened is left out, instead of
-    // the whole call being refused.
+    // A thinking block whose conversation the phone has since shortened is dropped,
+    // instead of the whole call being refused.
     call.insert(
         "thinking".to_string(),
         json!({ "type": "adaptive", "block_binding": { "prefix_mismatch_behavior": "drop_block" } }),
     );
-    // As deep as a change needs: the default thinks long before every tool
-    // call, and a request makes dozens.
+    // The default thinks long before every tool call, and a request makes dozens.
     call.insert("output_config".to_string(), json!({ "effort": EFFORT }));
-    // Each call repeats the conversation so far: it is read from the cache.
     call.insert("cache_control".to_string(), json!({ "type": "ephemeral" }));
     let asked_tokens = asked
         .get("max_tokens")
@@ -218,8 +192,7 @@ pub(crate) async fn messages(
     call.insert("max_tokens".to_string(), max_tokens.into());
 
     let asked_at = Instant::now();
-    // A phone that hangs up before the provider answers drops this, which
-    // hangs up on the provider: nothing came back, and nothing is charged.
+    // A phone that hangs up before the provider answers drops this, and pays nothing.
     let coding = &state.config.coding;
     let sending = state
         .http
@@ -231,13 +204,12 @@ pub(crate) async fn messages(
         .send();
     let answer = match tokio::time::timeout(FIRST_ANSWER_TIMEOUT, sending).await {
         Ok(Ok(answer)) => answer,
-        // Unconnected, it read nothing.
+        // It read nothing, so nothing is charged.
         Ok(Err(why)) if why.is_connect() => {
             tracing::warn!("the coding model could not be reached: {why}");
             return Err(Refusal::CodingModelUnreachable);
         }
-        // Past that it may have read and written, and billed for it,
-        // without the answer coming back.
+        // It may have read, written and billed without the answer coming back.
         unanswered => {
             tracing::warn!("the coding model did not answer: {unanswered:?}");
             charge(payer, Cost::WholeReservation).await;
@@ -245,8 +217,7 @@ pub(crate) async fn messages(
         }
     };
     let status = StatusCode::from_u16(answer.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
-    // What the provider refuses the gateway for is not the phone's doing:
-    // from here these would mean it is signed out, or has no plan.
+    // From here these would tell the phone it is signed out, or has no plan.
     if matches!(status.as_u16(), 401..=403) {
         tracing::error!(%status, "the coding model refused the gateway itself");
         return Err(Refusal::CodingModelRefusesTheGateway);
@@ -264,7 +235,6 @@ pub(crate) async fn messages(
         let mut payer = payer;
         let mut events = answer.bytes_stream();
         let mut read = StreamedUsage::default();
-        // Until then it thinks: what it writes of its thinking is left out.
         let mut writing_after = None;
         loop {
             let next = tokio::select! {
@@ -276,8 +246,7 @@ pub(crate) async fn messages(
             if read.writing {
                 writing_after.get_or_insert_with(|| asked_at.elapsed());
             }
-            // Before its end goes out: whoever reads an answer to its end
-            // then sees what is left after it.
+            // Before the end goes out: whoever reads an answer to its end then asks what is left.
             if read.ended {
                 charge(payer.take(), read.cost()).await;
             }
@@ -285,11 +254,8 @@ pub(crate) async fn messages(
                 break;
             }
         }
-        // Leaving the rest unread hangs up on the provider, which stops
-        // writing.
+        // Hangs up on the provider, which stops writing.
         drop(events);
-        // The phone sent a conversation other than the one the model
-        // thought in: the model went on without that reasoning.
         if !read.dropped_thinking.is_empty() {
             let dropped = Value::Array(read.dropped_thinking.clone());
             tracing::warn!(%dropped, "the coding model's earlier thinking was left out");
@@ -307,22 +273,17 @@ pub(crate) async fn messages(
     Ok((headers, body).into_response())
 }
 
-/// What a streamed answer says it used, read as it goes by: `message_start`
-/// says what it read, `message_delta` what it wrote, `message_stop` that it
-/// ended.
 #[derive(Default)]
 struct StreamedUsage {
     unended_line: Vec<u8>,
     usage: Option<CodingUsage>,
     written_bytes: u64,
-    /// It has begun writing words or a tool's input, past its thinking.
+    /// Words or a tool's input, not thinking.
     writing: bool,
-    /// The tools it called, by name, in order.
     called: Vec<String>,
     stop_reason: Option<String>,
     ended: bool,
-    /// What Anthropic says it left out of the call, as `message_start`
-    /// says it, or `message_delta` when that one does not.
+    /// `message_start` or `message_delta` may say it; the first that does counts.
     dropped_thinking: Vec<Value>,
     told_what_was_dropped: bool,
 }
@@ -399,9 +360,6 @@ impl StreamedUsage {
         }
     }
 
-    /// One line for each call, to see where a request's time goes: how long
-    /// it thought before writing, how long it took, and whether what it
-    /// read again came from the cache.
     fn log(&self, took: Duration, writing_after: Option<Duration>) {
         let usage = self.usage.unwrap_or_default();
         tracing::info!(
@@ -423,7 +381,7 @@ impl StreamedUsage {
             // It may have read and written without a word of it coming back.
             None => Cost::WholeReservation,
             Some(usage) if self.ended => Cost::Used(usage),
-            // Cut off before it said all it wrote: about what came back.
+            // Cut off before it said all it wrote: estimated from what came back.
             Some(usage) => Cost::Used(CodingUsage {
                 output_tokens: usage
                     .output_tokens

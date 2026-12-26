@@ -2,12 +2,10 @@ use std::{fmt, sync::Arc};
 
 use serde_json::Value;
 
-/// What a payload broke in its schema.
 #[derive(thiserror::Error, Debug, Clone, PartialEq, Eq)]
 #[error("{0}")]
 pub struct SchemaMismatch(pub String);
 
-/// A JSON Schema of the tool, compiled once.
 #[derive(Clone)]
 pub struct Schema {
     json: Value,
@@ -15,8 +13,6 @@ pub struct Schema {
 }
 
 impl Schema {
-    /// The schema, once it is known to be a valid JSON Schema; otherwise why
-    /// not.
     pub(crate) fn compile(json: Value) -> Result<Self, String> {
         let validator = jsonschema::validator_for(&json).map_err(|error| error.to_string())?;
         Ok(Schema {
@@ -35,8 +31,6 @@ impl Schema {
             .map_err(|error| SchemaMismatch(error.to_string()))
     }
 
-    /// As `check`, saying where it does not fit but not what is there, for
-    /// what whoever hears of it may not read.
     pub(crate) fn check_without_revealing_values(
         &self,
         instance: &Value,

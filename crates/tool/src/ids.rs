@@ -1,8 +1,3 @@
-//! What a tool and its data are known by, each its own type so one can't
-//! stand in for another: the hashes, all BLAKE3, and the keys and ids that
-//! are bytes of another kind. Each is written as lowercase hex wherever it
-//! is stored or sent, and reading that hex is the only check there is.
-
 use std::{fmt, str::FromStr};
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -40,7 +35,6 @@ fn bytes_of_hex<const N: usize>(hex: &str) -> Result<[u8; N], NotHex> {
 macro_rules! hex_type {
     ($(#[$meta:meta])* $name:ident, $len:literal) => {
         $(#[$meta])*
-        // Ordered by bytes, which is how their hex orders them.
         #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
         pub struct $name([u8; $len]);
 
@@ -127,13 +121,11 @@ hash_type!(OpHash);
 hash_type!(VersionHash);
 hash_type!(FunctionHash);
 
-// A device's public key, not the hash of anything.
+// A device's public key, not a hash.
 hex_type!(Author, 32);
 
 impl Author {
-    // A tool's scenarios and the editor's simulated backend say who writes with
-    // words like `marta`: each is the same made-up key every time, which
-    // nobody holds the secret of.
+    // The same made-up key for a name every time. Nobody has its secret.
     pub fn fictional(name: &str) -> Self {
         Self(*blake3::hash(name.as_bytes()).as_bytes())
     }
@@ -141,13 +133,10 @@ impl Author {
 
 hex_type!(GenesisNonce, 16);
 
-// A log is named by its id, never by its author: an author has one log in
-// a topic today, and may come to have several.
+// Not to be taken for the author: one may come to have several logs in a topic.
 hex_type!(LogId, 32);
 
 impl LogId {
-    /// An author has one log in a topic for now, so the log's id is the
-    /// author's key.
     pub fn of_author(author: Author) -> Self {
         Self(author.0)
     }
@@ -157,7 +146,6 @@ impl LogId {
     }
 }
 
-// A bundle travels as a blob like any other an operation names.
 impl From<BundleHash> for BlobHash {
     fn from(bundle: BundleHash) -> Self {
         Self(bundle.0)
@@ -165,14 +153,12 @@ impl From<BundleHash> for BlobHash {
 }
 
 impl BundleHash {
-    /// How a link names the bundle: its hash in unpadded base64url, 43
-    /// characters instead of hex's 64. Case matters in it.
+    /// Shorter than hex: 43 characters, not 64.
     pub fn link_name(&self) -> String {
         use base64::Engine;
         base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(self.0)
     }
 
-    /// The bundle a link names, if it names one.
     pub fn from_link_name(name: &str) -> Option<Self> {
         use base64::Engine;
         let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD

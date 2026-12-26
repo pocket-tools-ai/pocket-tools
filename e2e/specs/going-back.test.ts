@@ -13,8 +13,7 @@ import {
 } from '../setup/gestures.ts';
 import { toolFile } from '../setup/tool-files.ts';
 
-// The app listens to Android's back only on Android: the tests press it the
-// way the app answers it there.
+// Pressed through the app, which listens to Android's back only on Android.
 describe("Android's back, from wherever the person is", () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
@@ -73,7 +72,6 @@ describe("Android's back, from wherever the person is", () => {
 			await marta.untilPage('tool-manage-page');
 			await pressBack();
 			await marta.untilPage('launcher-page');
-			// Closing the question is not saying yes to it.
 			assert.equal(
 				(await marta.browser.$$('[data-testid="tool-tile"]')).length,
 				1,

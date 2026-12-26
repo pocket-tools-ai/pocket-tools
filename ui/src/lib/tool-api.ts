@@ -10,9 +10,8 @@ import {
 	events,
 } from './bindings';
 
-/** The person, for what only they can decide of a tool's calls to others.
- * Each resolves with whether they did, or said yes; permissions, also with
- * what they allowed only this time. */
+/** Each resolves with whether the person decided, or said yes; permissions,
+ * also with what they allowed only this time. */
 export interface BridgedCallDecisions {
 	decidePermissions(
 		needed: Extract<DecisionNeeded, { kind: 'permissions' }>,
@@ -33,27 +32,20 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 	return turn;
 }
 
-/** What the tool hears of without asking, as it is sent to its page. */
 export type ToolEvent =
 	| { kind: 'newOperations'; grown: GrownLog }
 	| { kind: 'membersChanged'; topicId: string }
 	| { kind: 'ephemeral'; message: EphemeralMessage };
 
-/** What the app answers when a tool in its sandbox calls the tool API.
- * Which calls there are is the app's to know: they go through as made. */
+/** Which methods there are is the app's to know: they go through as made. */
 export class ToolApi {
 	private origin: CallOrigin;
 	private bridgedCallDialogs?: BridgedCallDecisions;
-	/** What the person closed without deciding: not asked again until the
-	 * tool is opened again. */
+	/** Closed without deciding: not asked again until the tool is reopened. */
 	private leftUndecided: UndecidedCall[] = [];
-	/** What the person allowed only this time: until the tool is opened again. */
 	private allowedForNow: AllowedForNow[] = [];
-	/** From then on it asks nothing more, and what waited for the person is not
-	 * done. */
 	private toolClosed: AbortSignal;
 
-	/** Without `bridgedCallDialogs`, a call that needs one to decide fails. */
 	constructor(
 		origin: CallOrigin,
 		bridgedCallDialogs?: BridgedCallDecisions,
@@ -64,8 +56,7 @@ export class ToolApi {
 		this.toolClosed = toolClosed;
 	}
 
-	/** A call the person has to decide something of does nothing and says
-	 * so: it is made again once they have. */
+	/** A call that needs a decision did nothing yet, so it can be made again. */
 	async call(method: string, args: unknown[]): Promise<unknown> {
 		const answer = await this.callApp(method, args, null);
 		if (!answer.decisionNeeded) return answer.value;
@@ -80,8 +71,7 @@ export class ToolApi {
 		return commands.toolCall(
 			this.origin,
 			method,
-			// Whatever a tool passes crossed into this window as a message, so
-			// it is JSON already.
+			// It crossed into this window as a message, so it is JSON already.
 			args as Value[],
 			this.leftUndecided,
 			this.allowedForNow,
@@ -128,7 +118,6 @@ export class ToolApi {
 		}
 	}
 
-	/** Gives what stops it. */
 	onEvent(tell: (event: ToolEvent) => void) {
 		const isMine = (origin: CallOrigin) =>
 			JSON.stringify(origin) === JSON.stringify(this.origin);

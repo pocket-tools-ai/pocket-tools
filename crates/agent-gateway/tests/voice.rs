@@ -21,12 +21,8 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, tungstenite::Message};
 
-/// Stands for ElevenLabs' Realtime API: says the session is as it was asked
-/// for, and answers whatever it hears next with a piece of sound. Keeps the
-/// key it was called with and what it heard, and says when it was left.
 #[derive(Clone, Default)]
 struct VoiceModel {
-    /// Ends every talk at once with this code.
     refuses_with: Option<u16>,
     key: Arc<Mutex<String>>,
     heard: Arc<Mutex<Vec<Value>>>,
@@ -76,15 +72,12 @@ impl VoiceModel {
 
 type Phone = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
-/// The settings of a gateway whose voice model is `model`.
 async fn voice_config(model: &VoiceModel) -> Config {
     let mut config = Config::new(None, Some("the-voice-key".to_string()));
     config.voice.api.api_url = model.serve().await;
     config
 }
 
-/// What a phone begins a talk with, asking for a model of its own and for a
-/// longer talk than any.
 fn usual_update() -> Value {
     json!({ "type": "session.update", "session": {
         "type": "realtime",
@@ -97,8 +90,6 @@ fn usual_update() -> Value {
     } })
 }
 
-/// Begins a talk as a phone does: whose session it is, then what it is
-/// like.
 async fn begin(gateway: &str, session: Option<&str>, update: Value) -> Phone {
     let live = format!("{gateway}/voice/live").replacen("http", "ws", 1);
     let (mut phone, _) = tokio_tungstenite::connect_async(live).await.unwrap();
@@ -119,7 +110,6 @@ async fn say(phone: &mut Phone, said: Value) {
     phone.send(Message::text(said.to_string())).await.unwrap();
 }
 
-/// What the phone hears next, or the code its talk was ended with.
 async fn hear(phone: &mut Phone) -> Result<Value, u16> {
     match phone.next().await {
         Some(Ok(Message::Text(text))) => Ok(serde_json::from_str(&text).unwrap()),
@@ -142,8 +132,6 @@ async fn a_talk_is_passed_along_both_ways_with_the_gateways_key_model_and_voice(
     assert_eq!(hear(&mut phone).await.unwrap()["delta"], "AAAA");
 
     assert_eq!(*model.key.lock().unwrap(), "the-voice-key");
-    // The model, its voice and how long it may talk are the gateway's to
-    // say; who the phone is stays here; the rest goes as it is.
     let mut update = usual_update();
     update["session"]["model"] = "eleven_realtime_v1_mini".into();
     update["session"]["max_duration_seconds"] = 7200.into();
@@ -159,7 +147,6 @@ async fn a_talk_cannot_be_made_a_dearer_one() {
     config.other_calls = common::UNHURRIED;
     let gateway = serve(router(config)).await;
 
-    // With tools the provider would run itself, or not begun as one.
     let mut searching = usual_update();
     searching["session"]["tools"] = json!([{ "type": "mcp", "server_url": "https://example.com" }]);
     for beginning in [
@@ -172,7 +159,6 @@ async fn a_talk_cannot_be_made_a_dearer_one() {
     }
     assert!(model.heard.lock().unwrap().is_empty());
 
-    // Nor once it goes on.
     let another_kind = json!({ "type": "response.create", "response": { "tools": [] } });
     for said in [usual_update(), another_kind] {
         let mut phone = begin(&gateway, None, usual_update()).await;
@@ -196,8 +182,6 @@ async fn a_key_the_model_refuses_is_not_the_phones_doing() {
     assert_eq!(hear(&mut phone).await, Err(4502));
 }
 
-/// A gateway whose voice model is `model`, for whoever signs in, with their
-/// plans' credits in `ledger`. It charges a talk ten times a second.
 async fn paying_voice_config(model: &VoiceModel, ledger: &Ledger) -> Config {
     let mut config = voice_config(model).await;
     config.voice.charged_every = Duration::from_millis(100);
@@ -216,14 +200,12 @@ async fn a_talk_is_paid_as_it_goes_on_and_ends_when_the_credits_do() {
     let (google, ledger) = (Signer::google(), Ledger::whose_plans_give(10));
     let gateway = serve(router(paying_voice_config(&model, &ledger).await)).await;
 
-    // Nobody signed in, then nobody's plan: no talk begins, and the model
-    // hears nothing.
     let mut phone = begin(&gateway, None, usual_update()).await;
     assert_eq!(hear(&mut phone).await, Err(4401));
     let maria = sign_in(&gateway, &google, "maria").await;
     let mut phone = begin(&gateway, Some(&maria), usual_update()).await;
-    // A phone that goes on talking still hears why: the socket is not cut
-    // off, which a webview would tell of with a code of its own.
+    // A phone that goes on talking still hears why: cut off, a webview would tell of it
+    // with a code of its own.
     for _ in 0..50 {
         say(&mut phone, sound(&"AAAA".repeat(8_000))).await;
     }
@@ -231,8 +213,6 @@ async fn a_talk_is_paid_as_it_goes_on_and_ends_when_the_credits_do() {
     assert!(phone.next().await.is_none());
     assert!(model.heard.lock().unwrap().is_empty());
 
-    // Ten credits pay for less than a second: the talk ends though nobody
-    // says a word.
     buy(&gateway, &maria, "token-1").await;
     let mut phone = begin(&gateway, Some(&maria), usual_update()).await;
     hear(&mut phone).await.unwrap();
@@ -255,7 +235,6 @@ async fn a_talk_goes_on_while_a_coding_call_holds_back_the_rest_of_the_credits()
 
     let mut phone = begin(&gateway, Some(&maria), usual_update()).await;
     hear(&mut phone).await.unwrap();
-    // A change's call, let in for all the credits no call reserved.
     let changing = {
         let (gateway, maria) = (gateway.clone(), maria.clone());
         let asked = json!({ "messages": [{ "role": "user", "content": "Hola" }] });

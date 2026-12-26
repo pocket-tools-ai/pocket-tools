@@ -1,4 +1,4 @@
-//! The files the identity tool starts from: `docs/identity.md`.
+//! See `docs/identity.md`.
 
 use include_dir::{Dir, include_dir};
 use tool::ToolBundle;

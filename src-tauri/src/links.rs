@@ -1,38 +1,27 @@
-//! Getting a tool from a link. A link names the tool by the hash of its
-//! bundle, which the relay keeps, in base64url, and after a `#`, if it
-//! points inside the tool, where:
-//! `https://eina.einesdebutxaca.cat/<bundle>#/item/abc/`. With
-//! the app installed the phone opens the link here; without it, the
-//! browser shows the tool from the tool viewer (`crates/tool-viewer`), only
-//! to look at, and never sends it the route. `VIEWER_URL` names another
-//! viewer, such as the one `just dev` runs: links then point at it, and
-//! links to either are read.
-//! `einesdebutxaca://install?tool=<bundle>&route=<route>` names the same.
+//! `https://eina.einesdebutxaca.cat/<bundle>#/item/abc/` names the bundle by its hash in
+//! base64url and, after the `#`, which a browser never sends, where in the tool it points.
+//! `einesdebutxaca://install?tool=<bundle>&route=<route>` names the same. `VIEWER_URL` has links
+//! point at another viewer; links to either are read.
 
 use reqwest::Url;
 use tool::BundleHash;
 
 pub const PUBLIC_VIEWER: &str = "https://eina.einesdebutxaca.cat";
 const INSTALL: &str = "install";
-/// What a `.tool` file may weigh.
 pub const MAX_ZIP_BYTES: u64 = 16 * 1024 * 1024;
 
 #[derive(thiserror::Error, Debug)]
 #[error("{0} is not a link to a tool")]
 pub struct NotAToolLink(String);
 
-/// What a link names: the tool's bundle, and where inside the tool it
-/// points, if anywhere.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ToolLink {
     pub bundle: BundleHash,
-    /// Where inside the tool, as the tool said it, with its query if it has
-    /// one: `/item/abc/`.
+    /// `/item/abc/`, with its query if it has one.
     pub route: Option<String>,
 }
 
-/// A route the tool gave, as a link carries it: starting with `/`, and
-/// none for the tool's start.
+/// `None` for the tool's start.
 pub fn normalize_route(given: &str) -> Option<String> {
     let given = given.trim();
     let route = if given.starts_with('/') {
@@ -43,7 +32,6 @@ pub fn normalize_route(given: &str) -> Option<String> {
     (route != "/").then_some(route)
 }
 
-/// The link that shares a kept tool, at `route` inside it if given.
 pub fn share_link(bundle: &BundleHash, route: Option<&str>) -> String {
     share_link_at(&crate::viewer_url(), bundle, route)
 }
@@ -56,7 +44,6 @@ fn share_link_at(viewer: &Url, bundle: &BundleHash, route: Option<&str>) -> Stri
     link.to_string()
 }
 
-/// The bundle the link names, and where inside the tool it points.
 pub fn parse_tool_link(link: &str) -> Result<ToolLink, NotAToolLink> {
     parse_tool_link_of_viewer(&crate::viewer_url(), link)
 }
@@ -79,7 +66,7 @@ fn parse_tool_link_of_viewer(viewer: &Url, link: &str) -> Result<ToolLink, NotAT
             (named("tool").ok_or_else(not_a_link)?, named("route"))
         }
         _ if at_a_viewer(&parsed) => {
-            // The path is the bundle alone, maybe typed with a slash after it.
+            // Maybe typed with a slash after it.
             let hash = parsed.path().trim_matches('/').to_string();
             (hash, parsed.fragment().map(str::to_string))
         }
@@ -112,7 +99,6 @@ mod tests {
             share_link(&hash, None),
             share_link(&hash, Some("/")),
             format!("einesdebutxaca://install?tool={name}"),
-            // Pasted with spaces, or with a slash after it.
             format!(" https://eina.einesdebutxaca.cat/{name}/ "),
             format!("https://eina.einesdebutxaca.cat/{name}#/"),
         ] {
@@ -178,11 +164,9 @@ mod tests {
             "einesdebutxaca://install?url=https%3A%2F%2Fexample.com%2Ft.zip".to_string(),
             "einesdebutxaca://install".to_string(),
             format!("https://example.com/{name}"),
-            // A hash in hex, as links once named it.
             format!("https://eina.einesdebutxaca.cat/{}", "ab".repeat(32)),
             "https://eina.einesdebutxaca.cat/".to_string(),
             "https://eina.einesdebutxaca.cat/hola/item/".to_string(),
-            // The route goes after a `#`, never in the path.
             format!("https://eina.einesdebutxaca.cat/{name}/item/abc/"),
             "hola".to_string(),
         ] {

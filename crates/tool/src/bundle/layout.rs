@@ -5,38 +5,26 @@ use serde_json::Value;
 
 use crate::{Icon, Manifest, Name, Problem, ProblemKind, RulesHash, tool_name};
 
-/// The files the tool's page is made of: what its frame can load.
 const UI_DIR: &str = "ui/";
 const NOTIFICATIONS_DIR: &str = "notifications/";
 pub const MANIFEST_PATH: &str = "manifest.json";
-/// How the tool is built, for whoever changes it next.
 const AGENTS_PATH: &str = "AGENTS.md";
-/// What the tool can do, for whoever considers it or takes parts of it.
 const README_PATH: &str = "README.md";
-// Not among the rules, though it is about them: a tool that says more of
-// what it means still has the same ones.
+// Not under `rules/`: changing it leaves the rules the same.
 pub(crate) const SCENARIOS_PATH: &str = "scenarios.json";
 
-/// What judges operations, the same for everyone who has the tool.
 pub(crate) const RULES_DIR: &str = "rules/";
-/// What the person's other tools can ask of it: see `docs/bridged-calls.md`.
 pub(crate) const FUNCTIONS_DIR: &str = "functions/";
-/// What it asks of them.
 pub(crate) const EXTERNAL_FUNCTIONS_DIR: &str = "external-functions/";
-/// What the tool is from the day it is made; see `Genesis`.
 pub const GENESIS_PATH: &str = "genesis.json";
-/// Inside a set of rules.
 pub(crate) const TOPICS_DIR: &str = "topics/";
-/// Earlier rules of the tool, each in `history/<hash of its files>/topics/…`.
+/// Holds earlier rules, as `<hash of their files>/topics/…`.
 pub const HISTORY_DIR: &str = "history/";
 
-/// Where one of the files of the tool's page is among all of its files, for
-/// whoever reads them before they are compiled.
 pub fn ui_path(path: &str) -> String {
     format!("{UI_DIR}{path}")
 }
 
-/// Whatever a version's files say here, the app puts its own in.
 pub fn is_written_only_by_the_app(path: &str) -> bool {
     path == GENESIS_PATH || path.starts_with(HISTORY_DIR)
 }
@@ -65,7 +53,6 @@ pub(crate) struct TopicTypeFiles {
     pub(crate) ephemeral_schemas: BTreeMap<Name, Value>,
 }
 
-/// The manifest, if it can be read and calls the tool something.
 pub(crate) fn manifest(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
@@ -80,8 +67,6 @@ pub(crate) fn manifest(
         .ok()
 }
 
-/// The icon the manifest names, which is beside it: it is the tool's, not
-/// its page's.
 pub(crate) fn icon(
     files: &BTreeMap<String, Vec<u8>>,
     manifest: &Manifest,
@@ -98,9 +83,7 @@ pub(crate) fn icon(
         .ok()
 }
 
-/// Whether a tool has a place for the file. What is under `rules/topics/`,
-/// `notifications/`, `functions/`, `external-functions/` and `history/` is looked at
-/// apart, file by file.
+/// Files inside these folders are checked by whatever reads each folder.
 fn has_a_place(path: &str, manifest: &Manifest) -> bool {
     path == GENESIS_PATH
         || path == MANIFEST_PATH
@@ -132,7 +115,6 @@ pub(crate) fn misplaced(
         .map(|path| Problem::new(path, ProblemKind::UnexpectedFile))
 }
 
-/// The files of today's rules, by their paths inside `rules/`.
 pub(crate) fn rules_files(files: &BTreeMap<String, Vec<u8>>) -> BTreeMap<String, Vec<u8>> {
     files
         .iter()
@@ -142,7 +124,6 @@ pub(crate) fn rules_files(files: &BTreeMap<String, Vec<u8>>) -> BTreeMap<String,
         .collect()
 }
 
-/// The hash of a set of rules, from its files by their paths inside it.
 pub(crate) fn rules_hash(rules: &BTreeMap<String, Vec<u8>>) -> RulesHash {
     let mut hasher = blake3::Hasher::new();
     for (path, contents) in rules {
@@ -155,9 +136,6 @@ pub(crate) fn rules_hash(rules: &BTreeMap<String, Vec<u8>>) -> RulesHash {
     hasher.finalize().into()
 }
 
-/// Each topic type's files in a set of rules, sorted by what they are.
-/// Problems name their file with `prefix`, the folder the rules are in, in
-/// front.
 pub(crate) fn sort_topics(
     rules: &BTreeMap<String, Vec<u8>>,
     prefix: &str,
@@ -175,8 +153,6 @@ pub(crate) fn sort_topics(
     topic_types_files
 }
 
-/// What shows an operation as a notification: the script's source and which
-/// operations it is for.
 pub(crate) struct NotificationFile {
     pub(crate) path: String,
     pub(crate) topic_type: Name,
@@ -184,7 +160,6 @@ pub(crate) struct NotificationFile {
     pub(crate) source: String,
 }
 
-/// Every `notifications/<topic type>/<operation type>.js`.
 pub(crate) fn notifications(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
@@ -223,7 +198,6 @@ pub(crate) struct FunctionFiles {
 pub(crate) const DEFINITION_FILE: &str = "definition.json";
 pub(crate) const FUNCTION_CODE_FILE: &str = "index.js";
 
-/// Every `functions/<name>/`.
 pub(crate) fn function_files(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
@@ -253,7 +227,6 @@ pub(crate) fn function_files(
     functions
 }
 
-/// Every `external-functions/<name>.json`.
 pub(crate) fn external_function_files(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
@@ -280,8 +253,6 @@ pub(crate) fn external_function_files(
 }
 
 impl RulesHash {
-    /// The rules of a tool with no topic type, which nothing can be
-    /// written under.
     pub fn of_no_files() -> Self {
         static OF_NO_FILES: LazyLock<RulesHash> = LazyLock::new(|| rules_hash(&BTreeMap::new()));
         *OF_NO_FILES
@@ -348,8 +319,7 @@ fn read_text(files: &BTreeMap<String, Vec<u8>>, path: &str) -> Result<String, Pr
     String::from_utf8(files[path].clone()).map_err(|_| ProblemKind::NotUtf8)
 }
 
-/// The same path must mean the same file on every phone, and must never point
-/// outside the folder a tool lives in.
+/// No `\`: a path must name the same file on every system.
 pub fn is_plain_relative_path(path: &str) -> bool {
     !path.is_empty()
         && !path.contains('\\')

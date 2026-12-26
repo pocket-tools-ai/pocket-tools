@@ -1,13 +1,6 @@
-//! Moving along a tool's versions: when a device opens a tool, it checks
-//! the bundle its author's newest version names, which arrives like any
-//! blob an operation names, for the tool to move to. Since a file that did
-//! not change keeps its hash, only the changed files travel.
-//!
-//! A version never moves or rewrites data: the tool's network stays the
-//! same, every operation is still judged by the rules it was written under,
-//! and each bundle carries the rules of the versions before it. So the worst
-//! a version can do is read old data badly, which the next one can put
-//! right.
+//! A version never moves or rewrites data: every operation is still judged by the
+//! rules it was written under, which each later bundle carries. So the worst a
+//! version can do is read old data badly, which the next one can put right.
 
 use std::{sync::Arc, time::Duration};
 
@@ -18,17 +11,11 @@ use tool_store::{StoreEvent, Version};
 use super::{VersionsTopic, compile};
 use crate::{NodeEvent, ToolNode, ToolNodeConfig, ToolNodeError};
 
-/// Where a device stands with the author's newest version.
 #[derive(Clone, Debug, PartialEq)]
 pub enum NewestVersionCheck {
-    /// It runs it.
     UpToDate,
-    /// Arrived and checked: the tool it makes, and its bundle.
     Ready { tool: Arc<Tool>, bundle: BundleHash },
-    /// Its bundle has not arrived yet: not the author's doing.
     BundleNotArrivedYet,
-    /// Not a version this device can move to: it stays on the one it has,
-    /// and looks again the next time.
     Refused(WhyVersionIsRefused),
 }
 
@@ -46,8 +33,6 @@ pub enum WhyVersionIsRefused {
     DropsEarlierRules,
 }
 
-/// `versions` are all the author published up to `newest`, which names
-/// `tool`.
 fn check_version_is_sound(
     tool: &Tool,
     current: &Tool,
@@ -65,7 +50,7 @@ fn check_version_is_sound(
     if tool.rules_hash() != newest.rules {
         return Err(WhyVersionIsRefused::NotTheRulesItNames);
     }
-    // Everything written so far keeps the rules it is judged by.
+    // Operations written so far keep the rules they are judged by.
     if versions
         .iter()
         .any(|version| tool.rules(&version.rules).is_none())
@@ -76,10 +61,6 @@ fn check_version_is_sound(
 }
 
 impl VersionsTopic {
-    /// Looks at the versions the author published and, if the newest does
-    /// not name the bundle this device runs, checks the one it names, once
-    /// it has arrived: the same tool, with the rules the version names,
-    /// carrying the rules of every version before it.
     pub async fn check_newest_version(
         &self,
         running: BundleHash,
@@ -99,7 +80,7 @@ impl VersionsTopic {
         let Some(bundle) = bundle else {
             return Ok(NewestVersionCheck::BundleNotArrivedYet);
         };
-        // The author named exactly these files: what is wrong with them is
+        // The author named exactly these files, so what is wrong with them is
         // theirs.
         let tool = match compile(bundle).await? {
             Ok(tool) => tool,
@@ -120,16 +101,12 @@ impl VersionsTopic {
 }
 
 impl ToolNode {
-    /// Whether the author the tool's genesis names has published exactly
-    /// this bundle: waits for the author's versions to arrive, up to
-    /// `timeout`.
     pub async fn wait_until_author_published_bundle(
         &self,
         bundle: BundleHash,
         timeout: Duration,
     ) -> bool {
-        // Listening before the first read, so a version that arrives in
-        // between is not missed.
+        // Listening before the first read, so nothing in between is missed.
         let mut events = self.events();
         let arrived = async {
             loop {
@@ -139,8 +116,6 @@ impl ToolNode {
                 }
                 loop {
                     match events.recv().await {
-                        // One was published, or may have been unheard: they
-                        // are read again.
                         Ok(NodeEvent::Store(StoreEvent::VersionPublished(_)))
                         | Err(RecvError::Lagged(_)) => break,
                         Ok(_) => {}
@@ -155,10 +130,7 @@ impl ToolNode {
     }
 }
 
-/// Whether the author the tool's genesis names has published exactly this
-/// bundle, for someone who does not have the tool yet: joins its network in
-/// `passing.dir` for as long as it takes the author's versions to arrive, up
-/// to `timeout`, and leaves nothing behind.
+/// For someone who does not have the tool yet. Leaves nothing behind.
 pub async fn check_author_published_in_temporary_node(
     temporary_node: ToolNodeConfig,
     timeout: Duration,
@@ -175,7 +147,6 @@ pub async fn check_author_published_in_temporary_node(
         Ok(published)
     }
     .await;
-    // Whatever happened, nothing of it stays.
     let _ = blobs.forget_tool(tool_id).await;
     let _ = std::fs::remove_dir_all(dir);
     published

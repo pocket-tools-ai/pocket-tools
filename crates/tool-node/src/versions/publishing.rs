@@ -5,8 +5,7 @@ use super::VersionsTopic;
 use crate::{ToolNodeError, ingest::publish_and_ingest};
 
 impl VersionsTopic {
-    /// As the tool's author. The bundle must be on this device, and is not
-    /// looked into: `publish_new_version` makes it of the files.
+    /// `bundle` is not looked into: `publish_new_version` checks the files first.
     pub async fn publish_version_with_bundle(
         &self,
         bundle: BundleHash,
@@ -18,8 +17,7 @@ impl VersionsTopic {
         self.set_main_head(version).await
     }
 
-    /// As anyone but the tool's author. The bundle must be on this device, and
-    /// is not looked into: `create_change_request` makes it of the files.
+    /// `bundle` is not looked into: `create_change_request` checks the files first.
     pub async fn create_change_request_with_bundle(
         &self,
         bundle: BundleHash,
@@ -30,8 +28,7 @@ impl VersionsTopic {
         self.publish(VersionOp::ChangeRequest { version }).await
     }
 
-    /// Merges a change request into `main`, as the tool's author. `bundle` is
-    /// the result: what was requested, or that as the author changed it.
+    /// `bundle` is what was requested, or that as the author changed it.
     pub(super) async fn merge_change_request(
         &self,
         request: ChangeRequest,
@@ -54,7 +51,6 @@ impl VersionsTopic {
         self.set_main_head(version).await
     }
 
-    /// As the tool's author.
     pub(super) async fn publish_decline(
         &self,
         change_request: OpHash,
@@ -62,7 +58,7 @@ impl VersionsTopic {
         self.publish(VersionOp::Decline { change_request }).await
     }
 
-    /// So that nobody needs another log than the author's to follow `main`.
+    /// So that the author's log is enough to follow `main`.
     async fn copy_history_to_own_log(&self, version: VersionHash) -> Result<(), ToolNodeError> {
         let versions = &self.store.versions;
         for missing in versions.history_missing_from_log_of(&self.me, version)? {

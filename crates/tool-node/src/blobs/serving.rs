@@ -1,6 +1,3 @@
-//! What this node serves to whoever is in the tool's network: a blob if and
-//! only if the tool needs it here.
-
 use iroh_blobs::{
     Hash,
     provider::events::{AbortReason, ProviderMessage},
@@ -10,8 +7,8 @@ use super::{blob_hash, sync::BlobSync};
 use crate::ToolNodeError;
 
 impl BlobSync {
-    /// Asked of the store for each blob, not worked out for every blob the
-    /// tool needs: every request asks it.
+    /// Every request asks this, so it does not work out all the tool needs, as
+    /// `needed` does.
     async fn needs(&self, hash: Hash) -> Result<bool, ToolNodeError> {
         if self.store.topic_naming_blob(&blob_hash(hash))?.is_some() {
             return Ok(true);
@@ -45,8 +42,8 @@ impl BlobSync {
             match request {
                 ProviderMessage::GetRequestReceived(asked) => {
                     let request = &asked.inner.request;
-                    // Asked as a list, a blob would bring along whatever it
-                    // names, needed or not.
+                    // Asked as a list, a blob would bring along whatever it names,
+                    // needed or not.
                     let verdict = if request.ranges.is_blob() {
                         self.check_all_needed([request.hash]).await
                     } else {
@@ -63,7 +60,6 @@ impl BlobSync {
                     let verdict = self.check_all_needed([asked.inner.request.hash]).await;
                     asked.tx.send(verdict).await.ok();
                 }
-                // Nobody writes into this device's store.
                 ProviderMessage::PushRequestReceived(asked) => {
                     asked.tx.send(Err(AbortReason::Permission)).await.ok();
                 }

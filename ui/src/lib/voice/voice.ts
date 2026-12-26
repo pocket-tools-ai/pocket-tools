@@ -1,51 +1,37 @@
-// The voice of the tool editor. The editor knows only this: a voice listens
-// and talks, and may ask for the things below. ElevenLabs' Eleven Realtime,
-// in the files next to this one, does it.
 import type { GatewaySession } from '../gateway';
 import { startElevenRealtime } from './eleven-realtime';
 
-/** What a voice model may ask of the tool editor. They resolve with what to
- * tell the person, and reject with why it could not be done. The talk goes
- * on while a change or a question runs. */
+/** They resolve with what to tell the person, and reject with why it could not
+ * be done. */
 export interface VoiceCalls {
-	/** Always an edit of the tool. */
 	requestChange(request: string): Promise<string>;
-	/** Never an edit: an answer about the tool as it is. */
 	askQuestion(question: string): Promise<string>;
-	/** Gives the tool another name, at once, without the coding model. */
 	nameTool(name: string): Promise<string>;
-	/** Stops the change or the question that runs, if one does. */
 	stopRequest(): void;
 }
 
 export interface VoiceOptions {
-	/** Who the voice is and how it behaves. */
 	instructions: string;
-	/** Said to the model as the session starts, for it to speak first. */
+	/** Said to the model, for it to speak first. */
 	opening: string;
-	/** One an earlier talk began and did not see the end of: this one tells
-	 * the person how it ends. */
+	/** One an earlier talk began: this one tells the person how it ends. */
 	requestUnderWay?: Promise<string>;
-	/** The language the person is likeliest to speak, such as `ca-ES`. */
+	/** Such as `ca-ES`. */
 	language: string;
 	calls: VoiceCalls;
-	/** What the model is saying, as text: all of its turn so far, and
-	 * whether this is the first of a turn; and whether it is telling how a
+	/** `text` is all of the model's turn so far. `aboutRequest` when it tells how a
 	 * change or a question ended. */
 	onSaid(text: string, newTurn: boolean, aboutRequest: boolean): void;
-	/** What the person said in a turn, once it ends. */
 	onHeard(text: string): void;
 	onSpeaking(speaking: boolean): void;
-	/** The session ended without `close` being called: a `GatewayRefused`
-	 * if the gateway ended it. */
+	/** Not called after `close`. A `GatewayRefused` if the gateway ended it. */
 	onClosed(ended: Error): void;
 }
 
 export interface Voice {
-	/** Whether the microphone is listened to. It starts listened to. */
+	/** It starts listening. */
 	setListening(listening: boolean): void;
-	/** How loud the person and the model are now, from 0 to 1. The person
-	 * counts only while the model is sent what they say. */
+	/** From 0 to 1. The person's is 0 while the model is not sent it. */
 	levels(): { person: number; model: number };
 	close(): void;
 }
@@ -62,8 +48,6 @@ export function simulateVoice(simulated: StartVoice) {
 	start = simulated;
 }
 
-/** Starts talking: resolves once the model listens. Rejects as `onClosed`
- * hears a talk end. */
 export function startVoice(
 	session: GatewaySession,
 	options: VoiceOptions,
@@ -71,15 +55,12 @@ export function startVoice(
 	return start(session, options);
 }
 
-/** One line of the editor's conversation, typed or spoken. */
 export interface Line {
 	from: 'person' | 'agent';
 	text: string;
 }
 
-/** What the voice model is told. `fresh` for a tool that is still blank,
- * whose name only holds its place. `before` is what the person and the
- * editor said to each other before this talk began. */
+/** `fresh`: the tool is still blank, and its name only holds its place. */
 export function voiceInstructions(
 	toolName: string,
 	fresh: boolean,
@@ -116,7 +97,6 @@ export function voiceInstructions(
 - Talk only about making this tool.${fresh ? blank : ''}${history}`;
 }
 
-/** What the model hears first, so that it speaks first. */
 export function voiceOpening(fresh: boolean): string {
 	return fresh
 		? '(The person has just opened the tool editor to make a new tool. Ask them, in one short sentence and nothing else, which tool to make today: in Catalan, "Quina eina fem avui?")'

@@ -12,15 +12,12 @@ use crate::{
     sandbox::Limits,
 };
 
-/// Only one device runs it, for the person who asked: unlike a rule's, these
-/// can change.
+/// Unlike a rule's, these can change: only one device runs the code.
 const STEPS: u64 = 2_000;
 const MEMORY_BYTES: usize = 64 * 1024 * 1024;
 
-/// More than the code of any tool should write at once.
 const MAX_OPERATIONS: usize = 100;
 
-/// What the `ctx` of any function has.
 const CTX_METHODS_THAT_READ: [&str; 9] = [
     "me",
     "topic",
@@ -46,26 +43,22 @@ pub enum CallError {
     Stopped,
 }
 
-/// What a call to other tools gives when it has no answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OtherToolsError {
-    /// Thrown in the code, which may go on.
+    /// Thrown in the code, which can catch it.
     Failed(String),
-    /// The code can't go on, even if it catches it: all of it is executed
-    /// again later.
+    /// Ends the code even if it catches it: all of it is executed again later.
     Stop,
 }
 
-/// What the code of a function gave.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExecutedCall {
     pub output: Value,
-    /// Nobody has created them yet: whoever executes the call creates all of
-    /// them or none.
+    /// Not created yet: whoever executes the call creates all or none.
     pub operations_to_create: Vec<OperationToCreate>,
 }
 
-/// It names no blobs: the caller has none that this tool could read.
+/// Without blobs: the caller has none that this tool could read.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OperationToCreate {
     pub topic_id: TopicId,
@@ -85,9 +78,6 @@ impl From<OperationToCreate> for HostCall {
 }
 
 impl ToolFunction {
-    /// Runs the code on `input`. `node` answers what it calls on its own
-    /// node and `other_tools` what it calls on others: what they refuse is
-    /// thrown in the code, which has until `deadline` to return.
     pub fn execute(
         &self,
         input: &Value,
@@ -182,7 +172,6 @@ mod tests {
 
     const TOPIC: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
 
-    /// Every topic is there but the one called `gone`.
     fn answer(call: NodeCall) -> Result<Value, String> {
         match call {
             NodeCall::Host(HostCall::Topic { topic_type, .. }) if topic_type == "gone" => {

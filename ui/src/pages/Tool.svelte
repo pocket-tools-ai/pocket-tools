@@ -38,10 +38,8 @@
 	}
 	const loadTool = () => (isUnloaded = false);
 
-	// The tool's network runs only while the tool is on screen, and opening
-	// it moves the tool to its author's newest version first. The tool loads
-	// meanwhile, and can show its own loading screen: its calls wait for the
-	// network, and fail if it never opens. A tool's own window is destroyed
+	// Opening the network moves the tool to its author's newest version. The tool
+	// loads meanwhile, and its calls wait. A tool's own window is destroyed
 	// without this page leaving, so the app closes its network itself.
 	let networkOpen = $state<Promise<unknown>>(new Promise(() => {}));
 	// Then every call fails, which nothing in the tool can fix.
@@ -60,8 +58,7 @@
 	$effect(() => {
 		const opened = toolId;
 		untrack(openNetwork);
-		// Left before it opened: closed once it has, or the close would come
-		// first and leave it open.
+		// Closed only once it has opened, or the close could come first.
 		return () => {
 			void networkOpen
 				.catch(() => {})
@@ -76,12 +73,10 @@
 	let shownBundle: string | undefined;
 	let reloads = $state(0);
 	let errorsSinceLoaded = $state<PageError[]>([]);
-	// Where in the tool the person is, as it last said. Loaded again, it opens
-	// there. A notification of the place on screen doesn't show, one of
-	// anywhere else does.
+	// A tool loaded again opens here, and a notification of this place doesn't
+	// show.
 	let currentRoute = $state(untrack(() => f7route.query.route));
-	// Opening the tool may move it to its author's newest version, and so does
-	// saving a change to it, whose network then runs on the one before.
+	// Opening the tool, or saving a change to it, may move it to a newer version.
 	$effect(() => {
 		const running = runningBundle;
 		if (!running || running === shownBundle) return;
@@ -97,8 +92,7 @@
 
 	let shown = $state<HTMLElement>();
 
-	// The page the router shows, one the person can see: another page of the
-	// same tool may be under it, at another place.
+	// Another page of the same tool may be under this one.
 	function onScreen() {
 		return (
 			document.visibilityState === 'visible' &&
@@ -114,8 +108,7 @@
 		);
 	}
 
-	// Only the page on screen answers: one that doesn't answer in time is
-	// not where the person is, and a notification then shows.
+	// With no answer in time, the notification shows.
 	$effect(() => {
 		const listening = events
 			.routeOnScreenRequested(getCurrentWebviewWindow())
@@ -167,8 +160,7 @@
 			onAskedToFix={() => (errorsSinceLoaded = [])}
 		/>
 	{/key}
-	<!-- The tool fills the screen and swallows every touch, so the app keeps
-	     this strip for itself: a swipe that starts on it goes back. -->
+	<!-- The tool swallows every touch: a swipe back starts on this strip. -->
 	<div class="back-edge" data-testid="tool-back-edge"></div>
 </Page>
 

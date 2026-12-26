@@ -19,7 +19,6 @@ use tool_node::{
     testing::{open_node_of_installed_tool, ops_in},
 };
 
-/// Every other tool answers what it was called with.
 struct Echo;
 
 impl OtherTools for Echo {
@@ -149,7 +148,6 @@ async fn nothing_is_published_if_it_may_not_write_in_one_of_the_topics() {
     let blobs = blobs_in(dir.path()).await;
     let node = open_node_of_installed_tool(tool.clone(), &me, blobs, None, dir.path()).await;
     node.versions().publish_first_version().await.unwrap();
-    // Someone else's, where nobody has let this device in.
     let secrets = json!("00000000000000000000000000000000000000000000000000000000000000a2");
     let join = ApiCall::parse("joinSpace", &[json!("secrets"), secrets.clone()]);
     let Ok(ApiCall::ToNode(join)) = join else {

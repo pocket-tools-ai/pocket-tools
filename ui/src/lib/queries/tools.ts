@@ -20,7 +20,7 @@ function toolWithNameAndIcon({
 	isIdentityTool?: boolean;
 }): Tool {
 	if (!manifest) return { id, name: m.tool_broken() };
-	// The app made it for them: its files are the same in every language.
+	// The app made it: its files are the same in every language.
 	const name = isIdentityTool ? m.identity_title() : manifest.name;
 	return { id, name, iconUrl: toolIconUrl(id, manifest.icon) };
 }
@@ -34,7 +34,7 @@ export const toolQueries = {
 	installed: () =>
 		queryOptions({
 			queryKey: keys.installedTools,
-			// And the bundle each runs, which opening a tool may move it from.
+			// Opening a tool may change the bundle it runs.
 			queryFn: async () =>
 				(await commands.installedTools()).map(tool => ({
 					...toolWithNameAndIcon(tool),

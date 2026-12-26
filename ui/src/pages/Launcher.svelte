@@ -67,8 +67,7 @@
 		f7.popover.open('.tool-menu', tileOfTheMenu);
 	}
 
-	// The menu grows out of the tool it is for: Framework7 grows it from its
-	// own middle, wherever the tool is.
+	// Framework7 would grow the menu from its own middle.
 	function growFromTile(menu?: { el: HTMLElement }) {
 		if (!menu || !tileOfTheMenu) return;
 		const tile = tileOfTheMenu.getBoundingClientRect();
@@ -78,8 +77,6 @@
 		menu.el.style.transformOrigin = `${x}px ${y}`;
 	}
 
-	/** A tool is made in the tool editor, by talking: it begins there from
-	 * nothing, under a name that holds its place until it has one. */
 	async function openEditorForNewTool() {
 		const opened = await alertOnFailure(m.editor_open_failed(), () =>
 			commands.createInEditor(m.editor_new_tool_name()),
@@ -89,7 +86,6 @@
 
 	const isToolFile = (path: string) => path.endsWith('.tool');
 
-	// Tool files dragged onto the window, on desktops.
 	let dropping = $state(false);
 	$effect(() => {
 		const stopListening = getCurrentWebview().onDragDropEvent(({ payload }) => {
@@ -109,8 +105,7 @@
 	});
 </script>
 
-<!-- The tool menu goes with the launcher: in Material it has no backdrop, and
-     + could open the editor under it. -->
+<!-- In Material the menu has no backdrop: + could open the editor under it. -->
 <Page
 	name="launcher"
 	data-testid="launcher-page"
@@ -217,7 +212,6 @@
 					<MdiIcon path={mdiShareVariantOutline} size={22} />
 				{/snippet}
 			</ListItem>
-			<!-- Everything else, and the changes suggested, are on its page. -->
 			<ListItem
 				link="#"
 				noChevron
@@ -276,8 +270,7 @@
 		color: var(--f7-text-color);
 	}
 
-	/* Material colours a block's title as the theme: here it is what the
-	   screen says, in the page's own text colour. */
+	/* Material gives it the theme's colour. */
 	.empty :global(.block-title) {
 		color: var(--f7-text-color);
 	}

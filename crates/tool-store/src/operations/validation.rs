@@ -1,7 +1,3 @@
-//! The steps every operation goes through, in order, before a tool sees it.
-//! Each only reads: what they decide together is written once, as the
-//! operation's status or the operation it waits for, here.
-
 use rusqlite::Connection;
 use tool::{MissingOp, OpHash, RulesHash, Tool};
 
@@ -24,9 +20,7 @@ macro_rules! step {
     };
 }
 
-/// Validates the operations of the tool's own topics by the tool's rules, with
-/// the versions this device has when it is made: none arrives while it
-/// validates.
+/// Made for one transaction: it reads the published rules only once.
 pub(crate) struct ToolTopicsValidator<'a> {
     tool: &'a Tool,
     pub(crate) rules_oldest_first: Vec<RulesHash>,
@@ -43,9 +37,6 @@ impl<'a> ToolTopicsValidator<'a> {
         })
     }
 
-    /// Validates the waiting operations that name any of `rules`, which a
-    /// version of the tool now has or a bundle now carries, and whatever
-    /// builds on them. Gives those that became valid, in the order they did.
     pub(crate) fn validate_waiting_for_rules(
         &self,
         connection: &Connection,
@@ -58,9 +49,6 @@ impl<'a> ToolTopicsValidator<'a> {
         validate_with_dependents(self, connection, to_validate)
     }
 
-    /// The steps before an operation's own rules are asked: first of all
-    /// finding them, the ones it names, which the author may not have
-    /// published yet as far as this device knows.
     fn validate_dependencies(
         &self,
         connection: &Connection,
@@ -77,7 +65,6 @@ impl<'a> ToolTopicsValidator<'a> {
         ))
     }
 
-    /// Asked once the one before it in its author's log is valid.
     fn validate_by_tool_rules(
         &self,
         connection: &Connection,
@@ -150,10 +137,7 @@ impl TopicValidator for ToolTopicsValidator<'_> {
     }
 }
 
-/// Refuses an operation at a place in its author's log that holds another:
-/// the author signed two there, and which one counts would otherwise
-/// depend on which one a device got first. Whatever comes after them in
-/// the log is refused with them.
+/// Which of the two counts would otherwise depend on which a device got first.
 fn reject_if_forked(connection: &Connection, stored: &StoredOp) -> rusqlite::Result<Verdict> {
     let here = queries::at_place_in_log(
         connection,
@@ -168,11 +152,8 @@ fn reject_if_forked(connection: &Connection, stored: &StoredOp) -> rusqlite::Res
     })
 }
 
-/// Finds the rules a received operation is validated under, before anything
-/// else looks at it: the ones it names, once the tool's author has published
-/// a version with them and this device's bundle carries them, as today's or
-/// as earlier ones. It waits while no version with them has arrived, or
-/// they are not in this device's bundle yet: it is newer than the bundle.
+/// Waits for rules no published version has yet, or that only a newer bundle
+/// than this device's carries.
 fn find_rules(tool: &Tool, rules_oldest_first: &[RulesHash], stored: &StoredOp) -> Verdict {
     let named = stored.op.written.rules;
     if !rules_oldest_first.contains(&named) || tool.rules(&named).is_none() {
@@ -181,9 +162,6 @@ fn find_rules(tool: &Tool, rules_oldest_first: &[RulesHash], stored: &StoredOp) 
     Verdict::Ready
 }
 
-/// Waits until what is before it in its author's log has arrived and is
-/// valid, refused if any of it was refused. Ready at once for the first of
-/// a log.
 fn verdict_from_previous(previous: Option<&[PreviousOp]>) -> Verdict {
     match previous {
         None => Verdict::Ready,
@@ -194,12 +172,8 @@ fn verdict_from_previous(previous: Option<&[PreviousOp]>) -> Verdict {
     }
 }
 
-/// Refuses an operation written under `rules`, earlier rules than its
-/// author's previous one: tightened rules can't be got around by writing
-/// under the old ones. Rules never come back once replaced, so the rules
-/// two operations name say which was written after more rule changes.
-/// Called once the operation's rules are found and the previous one is
-/// valid.
+/// Refuses going back to earlier rules than those of the previous operation, so
+/// tightened rules can't be got around.
 pub(crate) fn validate_after_previous(
     rules_oldest_first: &[RulesHash],
     rules: &RulesHash,

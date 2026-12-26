@@ -1,8 +1,5 @@
-//! Change requests as this device knows them. A tool's network hears of
-//! requests and of the author's answers while it runs: while the tool is
-//! open, and during a catch-up, which opens every tool's network for a
-//! moment. What this device knows of each is kept until more arrives.
-//! What a request is, and answering it, is the tool's node's.
+//! A tool's network hears of requests and answers only while it runs: while the
+//! tool is open, or during a catch-up. What it said is kept in between.
 
 use std::{sync::atomic::Ordering, time::Duration};
 
@@ -12,17 +9,12 @@ use tool_node::{ChangeRequestBundles, ChangeRequestInfo, KnownVersions, ToolNode
 
 use super::{ToolsRuntime, ToolsRuntimeError, versions::VERSIONS_TIMEOUT};
 
-/// How long a catch-up keeps each tool's network open, for the relay to
-/// hand over what it holds.
+/// For the relay to hand over what it holds.
 const TIME_OPEN_PER_TOOL: Duration = Duration::from_secs(10);
-/// How many networks a catch-up opens at once.
 const CATCHING_UP_AT_ONCE: usize = 3;
-/// How long opening a change request waits for its bundle to arrive.
 const BUNDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
 impl ToolsRuntime {
-    /// Keeps what `node` knows now of the tool's versions and change
-    /// requests, to show them once its network closes.
     pub(super) async fn refresh_known_versions(
         &self,
         node: &ToolNode,
@@ -34,8 +26,7 @@ impl ToolsRuntime {
         Ok(())
     }
 
-    /// The change requests of the tool that wait for this device to answer
-    /// them, as its author, newest first, as its network last said.
+    /// Newest first.
     pub async fn change_requests_to_answer(
         &self,
         tool_id: ToolId,
@@ -46,8 +37,6 @@ impl ToolsRuntime {
         })
     }
 
-    /// The newest change this device asked the tool's author for, as its
-    /// network last said.
     pub async fn my_newest_change_request(
         &self,
         tool_id: ToolId,
@@ -66,9 +55,7 @@ impl ToolsRuntime {
         Ok(self.known_versions.borrow().get(&tool_id).cloned())
     }
 
-    /// Opens every tool's network for a moment, a few at a time, so that
-    /// change requests and their answers come in from the relay. One
-    /// catch-up at a time: asking for another meanwhile does nothing.
+    /// Does nothing while another catch-up runs.
     pub async fn fetch_change_requests_of_all_tools(&self) {
         if self.catching_up.swap(true, Ordering::SeqCst) {
             return;
@@ -89,8 +76,6 @@ impl ToolsRuntime {
         self.catching_up.store(false, Ordering::SeqCst);
     }
 
-    /// What the author tries a waiting change request with: its bundle and
-    /// the version it was made on.
     pub async fn change_request_bundles(
         &self,
         tool_id: ToolId,
@@ -144,7 +129,6 @@ impl ToolsRuntime {
         Ok(bundle_hash)
     }
 
-    /// Turns a waiting change request down, as the tool's author.
     pub async fn decline_change_request(
         &self,
         tool_id: ToolId,

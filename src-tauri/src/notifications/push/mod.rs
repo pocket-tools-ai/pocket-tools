@@ -1,7 +1,3 @@
-//! Pushes from the relay, on a phone: the device keeps its FCM token and the
-//! topics it follows registered there, and a push for an operation is turned
-//! into what the tool's notification makes of it.
-
 mod followed_topics;
 #[cfg(target_os = "android")]
 mod handler;
@@ -16,14 +12,12 @@ use tokio::sync::watch;
 use crate::app_state::AppState;
 use followed_topics::keep_followed_topics_pushed;
 
-/// The app, once it has started in this process: a push that comes before,
-/// or with no app on screen, is handled without it.
+/// A push that comes before the app starts is handled without it.
 static RUNNING_APP: OnceLock<AppHandle> = OnceLock::new();
 
 const SHORTEST_RETRY: Duration = Duration::from_secs(2);
 const LONGEST_RETRY: Duration = Duration::from_secs(5 * 60);
 
-/// Keeps the relay pushing this device for as long as the app runs.
 pub fn start_push_registration(app: &AppHandle, state: &'static AppState) {
     let _ = RUNNING_APP.set(app.clone());
     let Some(supabase) = state.supabase.clone() else {
@@ -33,8 +27,7 @@ pub fn start_push_registration(app: &AppHandle, state: &'static AppState) {
     tauri::async_runtime::spawn(keep_followed_topics_pushed(state.tools.clone(), supabase));
 }
 
-/// Registered now, so a token the relay lost comes back, and again each
-/// time FCM gives the device a new one.
+/// Registered at every start, so that a token the relay lost comes back.
 async fn keep_token_registered(app: AppHandle, supabase: Supabase) {
     ask_to_notify(&app).await;
     let (new_token, mut token_changed) = watch::channel(());
@@ -67,7 +60,7 @@ async fn register_token(
     supabase: &Supabase,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let asking = app.clone();
-    // A call into the plugin's Kotlin side, which blocks.
+    // Blocks: a call into the plugin's Kotlin side.
     let token = tauri::async_runtime::spawn_blocking(move || {
         asking.notification().register_for_push_notifications()
     })
@@ -77,8 +70,8 @@ async fn register_token(
     Ok(())
 }
 
-/// Asks the person once, as the app first starts: a push shows nothing
-/// without their yes, and no notification may ask while the app is closed.
+/// Asked as the app first starts: a push shows nothing without the person's yes, and nothing may
+/// ask while the app is closed.
 async fn ask_to_notify(app: &AppHandle) {
     let asking = app.clone();
     let _ = tauri::async_runtime::spawn_blocking(move || {

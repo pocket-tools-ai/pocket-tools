@@ -1,7 +1,3 @@
-//! Which of the app's stores answers for each folder of the `tool:` scheme:
-//! a tool's from the bundle it runs and its network, an editor's from its
-//! draft, what its check renders and its copy of the tool's data.
-
 use tauri::http::{Response, StatusCode, Uri};
 use tool_node::ShownBlob;
 
@@ -46,8 +42,7 @@ async fn find(
             if let Some(stored) = editor.draft_blob(hash).await {
                 return Some(stored);
             }
-            // What the copy of the tool's data names, from the tool itself:
-            // a draft sees no other tool's blobs.
+            // The copy of the tool's data names blobs that only the tool itself keeps.
             let tool_id = editor.installed_tool_id()?;
             tools.tool_blob(tool_id, hash).await
         }
@@ -114,13 +109,10 @@ mod tests {
             response.body(),
             &tool_frame::with_error_reporter(b"<h1>Hola</h1>")
         );
-        // Its page's alone: what else is in its bundle is not the page's to
-        // read.
         for path in ["rules/topics/items/topic.json", "genesis.json", "icon.svg"] {
             let elsewhere = respond(&device, Folder::Tool(compra), path).await;
             assert_eq!(elsewhere.status(), StatusCode::NOT_FOUND);
         }
-        // The launcher shows its icon, from a folder that has nothing else.
         let icon = respond(&device, Folder::Icon(compra), "icon.svg").await;
         assert_eq!(icon.body().as_slice(), b"<svg/>");
         assert_eq!(icon.headers()["content-type"], "image/svg+xml");

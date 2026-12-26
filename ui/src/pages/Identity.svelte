@@ -25,7 +25,7 @@
 
 	const savedName = createQuery(() => identityQueries.name());
 	const savedAvatarUrl = createQuery(() => identityQueries.avatarUrl());
-	// Then the app shows this before the launcher, and goes on by itself.
+	// Shown before the launcher, which App goes on to by itself.
 	const isFirstTime = savedName.data === '';
 
 	let typedName = $state<string>();

@@ -11,13 +11,8 @@
 		onEvent(tell: (event: ToolEvent) => void): () => void;
 	}
 
-	/** Shows the tool at `src`, at `route` inside it if given, and answers
-	 * its calls with `api` once `ready` resolves: the tool loads, and can show
-	 * that it does, before what answers it is there. `onRoute` hears where in
-	 * it the person is each time the tool says, and `onPageError` what went
-	 * wrong in its page. `askForMicrophone` resolves once the person lets the
-	 * tool use it and its next request will get it: without one, it gets
-	 * none. */
+	/** Calls wait for `ready`, so the tool loads before what answers it is there.
+	 * Without `askForMicrophone`, the tool gets no microphone. */
 	let {
 		api,
 		ready = Promise.resolve(),
@@ -38,12 +33,11 @@
 		frame?: HTMLIFrameElement;
 	} = $props();
 
-	// Where it opens: going elsewhere in it must not load it again.
+	// Not reactive: going elsewhere in the tool must not load it again.
 	const openedAt = untrack(() => route);
 
-	// The frame keeps none of the app's storage, so a tool that follows the
-	// look chosen in the app learns it from its address, and so does one
-	// opened from a notification where it opens.
+	// The frame shares none of the app's storage: the tool learns these from its
+	// address.
 	const themedSrc = $derived(
 		`${src}?${new URLSearchParams({
 			theme: chosenTheme(),
@@ -57,8 +51,6 @@
 		args: unknown[];
 	}
 
-	/** What the tool sends: a call to answer, that it wants the microphone,
-	 * where in it the person is, or what went wrong in it. */
 	type ToolMessage = { toolApi?: true } & (
 		| ({ kind: 'call' } & ToolCall)
 		| { kind: 'microphone'; id: number }
@@ -117,10 +109,9 @@
 	});
 </script>
 
-<!-- allow-same-origin gives the tool the origin of its own address, which no
-     other tool has nor the app: without one the browser lets it use no
-     microphone. End-to-end builds serve tools from the app's origin, only
-     because WebKitGTK's driver can't enter the frame otherwise. -->
+<!-- allow-same-origin: a frame with no origin gets no microphone. This one's is
+     its own, which no other tool has nor the app, except in end-to-end builds:
+     WebKitGTK's driver can't enter a frame of another origin. -->
 <iframe
 	bind:this={frame}
 	title="tool"
@@ -136,7 +127,7 @@
 		height: 100%;
 		border: 0;
 		display: block;
-		/* Dark as the app while the tool loads, or if it shows nothing. */
+		/* Dark as the app while the tool loads. */
 		background: var(--f7-page-bg-color, Canvas);
 	}
 </style>

@@ -13,8 +13,7 @@
 	} = $props();
 
 	let saving = $state(false);
-	// A switch stays where it was moved to: it is drawn again when that was
-	// not saved.
+	// Drawn again when it was not saved: a switch stays where it was moved to.
 	let timesNotSaved = $state(0);
 
 	async function change(now: boolean) {

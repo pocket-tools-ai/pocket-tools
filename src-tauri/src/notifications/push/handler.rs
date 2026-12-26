@@ -1,5 +1,4 @@
-//! What Android's FCM service calls for each push, in the app's process,
-//! with or without the app on screen.
+//! Runs in the app's process, with or without the app on screen.
 
 use std::{path::PathBuf, time::Duration};
 
@@ -16,8 +15,7 @@ use crate::{
     notifications::{claim_notification, is_person_looking_at_route, tap_target_extra},
 };
 
-/// How long a push may take to bring its operation in: Android lets go of
-/// a process woken for a push not long after.
+/// Android lets go of a process woken for a push not long after.
 const BRINGING_LIMIT: Duration = Duration::from_secs(25);
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -57,8 +55,7 @@ pub fn receive_push_notification(
         pushed.topic,
         pushed.tool_id
     );
-    // The thread FCM calls on has a small stack, too small for opening a
-    // node.
+    // FCM calls on a thread whose stack is too small for opening a node.
     let handling = std::thread::Builder::new()
         .name("push".into())
         .stack_size(16 * 1024 * 1024)
@@ -78,8 +75,7 @@ pub fn receive_push_notification(
     }
 }
 
-/// What Android shows while a push is handled, as the plugin keeps the
-/// process in the foreground meanwhile.
+/// Android shows this while a push is handled, to keep the process in the foreground.
 #[tauri_plugin_notification::fetching_push_notification_data]
 pub fn fetching_push_notification_data(
     _context: ReceivePushNotificationContext,
@@ -90,9 +86,6 @@ pub fn fetching_push_notification_data(
     }
 }
 
-/// What the tool makes of the pushed operation, once it has come: nothing
-/// for a tool no longer here, or if something showed it already, or if the
-/// person is looking at where it opens.
 async fn notification_to_show_for_push(
     pushed: PushedOperation,
     data_dir: PathBuf,

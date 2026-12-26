@@ -1,7 +1,3 @@
-//! What a tool's node should hold of the device's blobs: worked out from the
-//! tool's stores and the bundle lists already on the device each time it is
-//! asked, with nothing remembered in between.
-
 use std::collections::BTreeMap;
 
 use iroh_blobs::Hash;
@@ -10,16 +6,11 @@ use tool_store::{StoreError, ToolStore};
 
 use super::{Blobs, iroh_hash};
 
-/// Where an operation names a blob: whoever wrote in that topic may have
-/// it, its author first.
 pub(super) struct NamedIn {
     pub topic: TopicId,
     pub author: Author,
 }
 
-/// Every blob named by an operation of the tool's own topics that has not
-/// been refused, and every blob of each bundle the versions want here: its
-/// list, and once that is on this device, the names in it and each file.
 pub(super) async fn needed(
     store: &ToolStore,
     blobs: &Blobs,

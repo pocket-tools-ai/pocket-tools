@@ -1,6 +1,3 @@
-//! Topics this device syncs: only what p2panda does with them. What their
-//! operations mean is up to whoever opens them.
-
 mod blob_crypto;
 mod membership;
 mod private;
@@ -26,7 +23,6 @@ use tool::TopicId;
 
 use crate::{Envelope, ToolNodeError};
 
-/// What p2panda carries in a topic.
 pub(crate) trait Payload:
     Serialize + for<'a> Deserialize<'a> + Clone + Debug + Send + Sync + 'static
 {
@@ -43,9 +39,8 @@ pub(crate) fn spawn(task: impl Future<Output = ()> + Send + 'static) -> Task {
     AbortOnDropHandle::new(tokio::spawn(task))
 }
 
-/// What this device just published in a topic, which nobody else publishes
-/// in until this is dropped: whoever deals with it meanwhile sees this
-/// device's own operations in the order of its log.
+/// Nobody else publishes in the topic until this is dropped, so this device's
+/// operations are ingested in the order of its log.
 pub(crate) struct Published<'a> {
     pub header: Header,
     pub publishing_lock: MutexGuard<'a, ()>,
@@ -80,7 +75,6 @@ pub(crate) enum SyncingTopic {
     Private(SyncingPrivateTopic),
 }
 
-/// One of the tool's own topics, synced until this is dropped.
 pub(crate) struct OpenTopic {
     pub id: TopicId,
     pub syncing: SyncingTopic,
@@ -89,7 +83,6 @@ pub(crate) struct OpenTopic {
 }
 
 impl OpenTopic {
-    /// None in a public topic.
     pub(crate) fn membership(&self) -> Option<&Membership> {
         match &self.syncing {
             SyncingTopic::Public(_) => None,

@@ -1,8 +1,6 @@
 use rubato::audioadapter_buffers::direct::InterleavedSlice;
 use rubato::{Fft, FixedSync, Resampler as _};
 
-/// Turns one channel of sound from one rate into another, in pieces of any
-/// length. Between equal rates it hands the sound on as it is.
 pub struct Resampler {
     fft: Option<Fft<f32>>,
     waiting: Vec<f32>,
@@ -30,8 +28,7 @@ impl Resampler {
         }
     }
 
-    /// Adds what `sound` becomes at the new rate to `out`. What is too short
-    /// to resample yet waits for the next piece.
+    /// What is too short to resample yet waits for the next piece.
     pub fn push(&mut self, sound: &[f32], out: &mut Vec<f32>) {
         let Some(fft) = &mut self.fft else {
             out.extend_from_slice(sound);
@@ -86,7 +83,6 @@ mod tests {
             resampler.push(piece, &mut out);
         }
         assert_eq!(out.len(), 16_000);
-        // Still the tone: as loud, once past the resampler's delay.
         let rms =
             (out[2000..].iter().map(|s| s * s).sum::<f32>() / (out.len() - 2000) as f32).sqrt();
         assert!((rms - 0.5 / 2f32.sqrt()).abs() < 0.02, "rms {rms}");

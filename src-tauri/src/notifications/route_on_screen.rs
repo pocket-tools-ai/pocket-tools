@@ -1,6 +1,4 @@
-//! Where in a tool the person is, asked of the window showing it as a
-//! notification comes in: only the tool knows, and it tells only the page
-//! that frames it.
+//! Only the tool knows where in it the person is, and it tells only the page that frames it.
 
 use std::{
     collections::HashMap,
@@ -17,8 +15,7 @@ use tauri_specta::Event;
 use tokio::sync::oneshot;
 use tool::ToolId;
 
-/// Only a page of the tool the person can see answers: past this, nobody
-/// is looking at the tool, and the notification shows.
+/// Past this no page of the tool is on screen, and the notification shows.
 const ANSWER_TIMEOUT: Duration = Duration::from_millis(500);
 
 #[derive(Default)]
@@ -27,8 +24,7 @@ pub struct RouteOnScreenRequests {
     waiting: Mutex<HashMap<u32, oneshot::Sender<String>>>,
 }
 
-/// The window is asked where in `tool_id` the person is, and answers with
-/// `answer_route_on_screen` and the same `request_id`.
+/// Answered with `answer_route_on_screen` and the same `request_id`.
 #[derive(Serialize, Clone, specta::Type, tauri_specta::Event)]
 #[serde(rename_all = "camelCase")]
 pub struct RouteOnScreenRequested {
@@ -37,8 +33,6 @@ pub struct RouteOnScreenRequested {
 }
 
 impl RouteOnScreenRequests {
-    /// The route of `tool_id` that `window` has on screen, or none if no
-    /// page of it on screen answers in time.
     pub async fn route_on_screen(
         &self,
         app: &AppHandle,

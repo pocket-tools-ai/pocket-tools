@@ -1,6 +1,3 @@
-//! The tool's own topics this device is subscribed to: the ones its rules
-//! name.
-
 use std::{path::Path, sync::Arc};
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
@@ -12,7 +9,7 @@ use crate::{
     database::{SharedDatabase, hex_column},
 };
 
-// A topic's key is null for a space: p2panda names a space, not the tool.
+// `key` is null for a private topic: p2panda gives it its id, not the tool.
 pub(crate) const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS topics (
     position INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -22,9 +19,8 @@ CREATE TABLE IF NOT EXISTS topics (
 );
 ";
 
-/// Whether a topic is private is a fact of the topic, settled when this
-/// device subscribed to it: rules that later make its type private, or no
-/// longer, do not turn one kind into the other.
+/// Which kind it is was settled when this device subscribed: rules that later
+/// make its type private, or no longer, don't change it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -32,18 +28,15 @@ CREATE TABLE IF NOT EXISTS topics (
     rename_all_fields = "camelCase"
 )]
 pub enum Topic {
-    // Tools read this kind as `open`.
-    /// Its id is worked out from its type and key, the same on every
-    /// device.
+    // Tools know this kind as `open`.
     #[serde(rename = "open")]
     Public {
         id: TopicId,
         topic_type: String,
-        /// What the tool named this topic within its type; empty for the
-        /// one topic of that type the whole tool shares.
+        /// Empty for the one topic of its type the whole tool shares.
         key: String,
     },
-    /// A private topic: p2panda's space, which gives it its id.
+    /// A private topic, which p2panda calls a space and gives its id.
     Space { id: TopicId, topic_type: String },
 }
 
@@ -61,7 +54,6 @@ impl Topic {
     }
 }
 
-/// Cheap to clone: every clone is the same data.
 #[derive(Clone)]
 pub struct Topics {
     tool: Arc<Tool>,
@@ -73,8 +65,6 @@ impl Topics {
         Topics { tool, database }
     }
 
-    /// The topic of this type with this key, the same one on every device
-    /// that has the tool, which this device then subscribes to.
     pub fn subscribe_to_public_topic(
         &self,
         topic_type: &str,
@@ -90,8 +80,6 @@ impl Topics {
         })
     }
 
-    /// The private topic of this type that p2panda knows as `topic_id`,
-    /// which this device then subscribes to.
     pub fn subscribe_to_private_topic(
         &self,
         topic_type: &str,
@@ -106,8 +94,6 @@ impl Topics {
         })
     }
 
-    /// Whether new topics of this type are private, by today's rules: a
-    /// type they don't have is unknown, whatever earlier rules said.
     pub fn is_private(&self, topic_type: &str) -> Result<bool, StoreError> {
         self.tool
             .is_private(topic_type)
@@ -126,8 +112,7 @@ impl Topics {
         Ok(topic)
     }
 
-    /// What this device has of the topic stays, and nothing more of it is
-    /// taken in.
+    /// What this device has of the topic stays.
     pub fn unsubscribe(&self, topic: &TopicId) -> Result<(), StoreError> {
         self.database.lock().connection.execute(
             "DELETE FROM topics WHERE topic = ?1",
@@ -136,14 +121,12 @@ impl Topics {
         Ok(())
     }
 
-    /// Nothing for a topic this device is not subscribed to.
     pub fn topic_type(&self, topic: &TopicId) -> Result<Option<String>, StoreError> {
         Ok(topic_type(&self.database.lock().connection, topic)?)
     }
 
-    /// As they are now, in the order they were first opened: those of a
-    /// type today's rules have. One of a type they dropped can't be written
-    /// in any more, so it is not one of the tool's.
+    /// Leaves out topics of a type today's rules dropped: nothing can be
+    /// written in them any more.
     pub fn subscribed(&self) -> Result<Vec<Topic>, StoreError> {
         let database = self.database.lock();
         let mut query = database
@@ -180,9 +163,6 @@ pub(crate) fn topic_type(
         .optional()?)
 }
 
-/// Every topic subscribed to in the tool's database at `path`, read apart
-/// from its store, so a tool that isn't open needn't be: none before the
-/// tool first opened.
 pub fn subscribed_ids_in(path: &Path) -> Result<Vec<TopicId>, StoreError> {
     if !path.exists() {
         return Ok(Vec::new());

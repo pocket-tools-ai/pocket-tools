@@ -1,8 +1,3 @@
-//! The tools someone is looking at: a node of each tool's network, opened
-//! for the first person to follow a link to it, closed a while after the
-//! last one leaves, and let go of altogether once nobody has looked for a
-//! week.
-
 use std::{
     collections::HashMap,
     io,
@@ -20,8 +15,7 @@ use tool_node::{Blobs, Credentials, NewestVersionCheck, ToolNode, ToolNodeConfig
 
 use crate::{Config, Limits};
 
-/// Touched each time the tool's node opens or closes: how long ago someone
-/// last looked.
+/// Touched each time the tool's node opens or closes.
 const LAST_VIEWED: &str = "last-viewed";
 const LOOK_FOR_IDLE_EVERY: Duration = Duration::from_secs(30);
 const LOOK_FOR_FORGOTTEN_EVERY: Duration = Duration::from_secs(60 * 60);
@@ -44,7 +38,6 @@ pub enum ViewError {
     Io(#[from] io::Error),
 }
 
-/// Who is looking at a tool right now, and since when nobody is.
 #[derive(Default)]
 struct ViewerCount {
     watching: usize,
@@ -60,7 +53,6 @@ struct OpenTool {
 // author's versions, holds up no other.
 type Slot = Arc<tokio::sync::Mutex<Option<OpenTool>>>;
 
-/// Cheap to clone: every clone is the same viewers.
 #[derive(Clone)]
 pub struct OpenTools(Arc<Inner>);
 
@@ -81,8 +73,7 @@ fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().expect("never poisoned")
 }
 
-/// The viewer's key, made the first time: it signs nothing anyone reads,
-/// so a new one is as good.
+/// It signs nothing anyone reads, so a new one is as good.
 pub fn credentials_in(data_dir: &Path) -> io::Result<Credentials> {
     std::fs::create_dir_all(data_dir)?;
     let path = data_dir.join("credentials.json");
@@ -108,7 +99,7 @@ fn last_viewed(dir: &Path) -> Option<SystemTime> {
         .ok()
 }
 
-/// Someone looking at a tool: its node stays open while this is held.
+/// The tool's node stays open while this is held.
 pub struct ViewerGuard {
     pub node: Arc<ToolNode>,
     presence: Arc<Mutex<ViewerCount>>,
@@ -156,9 +147,6 @@ impl OpenTools {
         self.0.networks_dir.join(tool_id.to_string())
     }
 
-    /// The node of the tool whose bundle a link names, opened for the first
-    /// person to look: open for as long as what this gives is held, and a
-    /// while after.
     pub async fn open_tool_for_viewer(&self, bundle: BundleHash) -> Result<ViewerGuard, ViewError> {
         let known = locked(&self.0.bundles).get(&bundle).copied();
         let (tool_id, tool) = match known {
@@ -175,7 +163,6 @@ impl OpenTools {
         if open.is_none() {
             let tool = match tool {
                 Some(tool) => tool,
-                // Fetched before, maybe for another visit long gone.
                 None => self.fetch(bundle).await?,
             };
             *open = Some(self.start(tool, bundle).await?);
@@ -190,8 +177,7 @@ impl OpenTools {
         })
     }
 
-    /// The tool the bundle makes, from this server's blobs or else the
-    /// relay. Only a tool that names its author is anyone's to share.
+    /// Only a tool that names its author is anyone's to share.
     async fn fetch(&self, bundle: BundleHash) -> Result<Tool, ViewError> {
         let files = match self.0.blobs.read_bundle(bundle).await? {
             Some(files) => files,
@@ -209,8 +195,6 @@ impl OpenTools {
         Ok(compiled.await.map_err(io::Error::other)??)
     }
 
-    /// Opens the tool's node, once it is sure its author published this
-    /// bundle, and on the author's newest version if it is another.
     async fn start(&self, tool: Tool, bundle: BundleHash) -> Result<OpenTool, ViewError> {
         let limit = self.0.limits.open_tools;
         let counted = self
@@ -285,8 +269,6 @@ impl OpenTools {
         .await?)
     }
 
-    /// What the folder of a tool someone is looking at holds: its files, and
-    /// the blobs of its topics in the open.
     pub async fn find(&self, tool_id: ToolId, request: &FolderRequest<'_>) -> Option<FolderFile> {
         let slot = locked(&self.0.slots).get(&tool_id).cloned()?;
         let node = slot.lock().await.as_ref()?.node.clone();
@@ -306,8 +288,6 @@ impl OpenTools {
         }
     }
 
-    /// Closes the nodes nobody has looked at for a while, and now and then
-    /// lets go of the tools nobody looked at for long.
     pub fn start_closing_unused_tools(&self) {
         let viewers = self.clone();
         tokio::spawn(async move {
@@ -322,9 +302,8 @@ impl OpenTools {
         });
     }
 
-    /// Closes every node nobody has looked at for `limits.idle`. Its blobs,
-    /// what fills the disk the most, go with it: the next node fetches them
-    /// again. Its operations stay, so the next visit is quick.
+    /// Its blobs, which fill the disk the most, go with it. Its operations stay, so
+    /// the next visit is quick.
     pub async fn close_idle(&self) {
         for (tool_id, slot) in self.all_slots() {
             // One that is opening, which may take a while, isn't idle.
@@ -363,8 +342,6 @@ impl OpenTools {
         tracing::info!(%tool_id, "closed");
     }
 
-    /// Lets go of everything of each tool nobody has looked at for
-    /// `limits.retention`.
     pub async fn delete_tools_not_viewed_lately(&self) {
         let Ok(dirs) = std::fs::read_dir(&self.0.networks_dir) else {
             return;
@@ -396,8 +373,7 @@ impl OpenTools {
         }
     }
 
-    /// Everything kept of the network, whose node is not open: whoever
-    /// discards holds its slot.
+    /// The caller holds the network's slot, and its node is not open.
     async fn delete_tool_data(&self, tool_id: ToolId) {
         locked(&self.0.bundles).retain(|_, of| *of != tool_id);
         if let Err(error) = self.0.blobs.forget_tool(tool_id).await {
@@ -408,7 +384,6 @@ impl OpenTools {
         }
     }
 
-    /// Closes every node, as the viewer stops.
     pub async fn close_all(&self) {
         for (tool_id, slot) in self.all_slots() {
             if let Some(open) = slot.lock().await.take() {
@@ -417,7 +392,6 @@ impl OpenTools {
         }
     }
 
-    /// How many tools' nodes are running.
     pub fn open_count(&self) -> usize {
         self.0.open.load(Ordering::SeqCst)
     }

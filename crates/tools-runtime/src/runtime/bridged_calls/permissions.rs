@@ -1,14 +1,9 @@
-//! Which tools can answer a bridged call, and what the person decided of
-//! each.
-
 use serde::{Deserialize, Serialize};
 use tool::{FunctionHash, Tool, ToolId, functions::FunctionDefinition};
 
 use super::super::{ToolsRuntime, ToolsRuntimeError};
 use crate::personal_space::{BridgedCall, DecidedPermissions, Permission, PersonalOp};
 
-/// Who can answer a function that `caller` calls, and what the person has
-/// decided of each.
 #[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct BridgedCallPermissions {
@@ -17,24 +12,18 @@ pub struct BridgedCallPermissions {
     pub function_hash: FunctionHash,
     pub title: String,
     pub read_only: bool,
-    /// Whether it may change or delete what is there, not only add to it.
     pub destructive: bool,
     pub targets: Vec<Target>,
-    /// The one that answers when only one should. It may be one that can't
-    /// any more.
+    /// It may be one that can't answer any more.
     pub preferred: Option<ToolId>,
-    /// Whether one that can't answer any more was granted.
     #[serde(skip)]
     granted_a_missing_tool: bool,
 }
 
-/// How many of the targets granted a call goes to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum CallTargets {
-    /// `callOne`: the preferred.
     One,
-    /// `callAll`.
     All,
 }
 
@@ -62,8 +51,7 @@ impl BridgedCallPermissions {
         }
     }
 
-    /// A target they decided nothing of, or which to call when there is none
-    /// though they granted some.
+    /// Also when there is none to call though they granted some.
     pub(super) fn has_something_to_decide(&self, call_targets: CallTargets) -> bool {
         let is_undecided = |target: &Target| target.permission.is_none();
         let is_granted = |target: &Target| target.permission == Some(Permission::Granted);
@@ -120,8 +108,7 @@ impl ToolsRuntime {
         }
     }
 
-    /// Each external function of the tool of which the person has said
-    /// something.
+    /// Leaves out the functions of which nothing was decided.
     pub async fn bridged_call_permissions(
         &self,
         tool_id: ToolId,
@@ -139,9 +126,7 @@ impl ToolsRuntime {
         Ok(permissions_of_calls)
     }
 
-    /// Keeps which tools the person lets answer the function, `granted`, and
-    /// which not, `denied`. Of any other nothing is decided. With none granted,
-    /// those granted before that are not here any more are denied too, or the
+    /// With none granted, those granted before that are gone are denied too, or the
     /// person would be asked about them again.
     pub async fn set_bridged_call_permissions(
         &self,
@@ -170,8 +155,6 @@ impl ToolsRuntime {
         Ok(())
     }
 
-    /// Keeps which of the tools granted answers when only one should. It
-    /// changes no permission.
     pub async fn set_preferred_bridged_call_target(
         &self,
         caller: ToolId,

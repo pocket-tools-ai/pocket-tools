@@ -4,14 +4,10 @@ use serde_json::{Value, json};
 
 use crate::{FunctionHash, ProblemKind, Schema};
 
-/// What can be called of a tool, written as an MCP tool. One tool can call
-/// another when both have the same one, by its hash.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FunctionDefinition {
     pub hash: FunctionHash,
-    /// What it is called for the person, who never sees the rest.
     pub title: String,
-    /// What it does, for whoever writes a tool that calls or answers it.
     pub description: String,
     pub input: Schema,
     pub output: Schema,
@@ -42,8 +38,7 @@ impl FunctionDefinition {
         self.annotations.read_only_hint == Some(true)
     }
 
-    /// Whether it may change or delete what is there, not only add to it. As
-    /// in MCP, one that doesn't say may.
+    /// As in MCP, one that doesn't say is.
     pub fn is_destructive(&self) -> bool {
         !self.is_read_only() && self.annotations.is_destructive()
     }

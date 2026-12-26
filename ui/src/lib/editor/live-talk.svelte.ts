@@ -1,6 +1,3 @@
-// The live talk with the voice model: the tool editor opens in one, and the
-// person goes between it and the text box. What is said in it is written
-// in the conversation, and what the voice model asks for runs there.
 import type { OrbState } from '../VoiceOrb.svelte';
 import { toast } from '../dialogs';
 import {
@@ -22,33 +19,29 @@ import type { Draft } from './draft';
 
 /** A talk that lasted this long ran out of time, and is begun again. */
 const MIN_TALK_BEFORE_RENEWAL_MS = 60_000;
-/** A talk is paid for as long as it is open, also while nobody speaks: after
- * this long in silence it ends, back at home. */
+/** A talk is paid for as long as it is open, also while nobody speaks. */
 const SILENCE_BEFORE_HANGING_UP_MS = 3 * 60_000;
 const SILENCE_CHECK_INTERVAL_MS = 10_000;
 
 export class LiveTalk {
-	/** `off` at home, with the text box; `muted` by the person. */
+	/** `off` is at the text box. */
 	talkState = $state<'off' | 'connecting' | 'listening' | 'muted'>(
 		'connecting',
 	);
 	speaking = $state(false);
-	// The voice is no state of its own, only whether there is one.
 	voice = $state.raw<Voice>();
 	private talkedBefore = false;
-	// The editor opens in its first talk, shown getting ready from the start
-	// rather than at home for the moment before it begins.
+	// Shown getting ready from the start, not at the text box for a moment.
 	private firstTalkPending = true;
 	private left = false;
-	/** When either of them last spoke, or something was being done. */
 	private lastActiveAt = 0;
-	/** The turns still being said, as lines of the conversation that grow. */
+	/** The ids of the lines still being said. */
 	private turns: Partial<Record<Line['from'], string>> = {};
 	private requestUnderWay?: Promise<string>;
 	private draft: Draft;
 	private conversation: Conversation;
 
-	/** Within a component, for as long as it is there. */
+	/** Within a component, for its effects. */
 	constructor(draft: Draft, conversation: Conversation) {
 		this.draft = draft;
 		this.conversation = conversation;
@@ -86,13 +79,11 @@ export class LiveTalk {
 			: 'connecting';
 	}
 
-	/** The first talk, unless the person began to type or left meanwhile. */
 	beginFirst() {
 		if (!this.left && this.firstTalkPending) this.begin();
 	}
 
-	/** `asked` when the person asked for it, and is told if it can't be
-	 * had; otherwise the editor stays at home quietly. */
+	/** `asked` by the person, who is then told if it can't be had. */
 	async begin(asked = false) {
 		if (this.voice || (this.talkState !== 'off' && !this.firstTalkPending))
 			return;
@@ -150,7 +141,7 @@ export class LiveTalk {
 			if (this.left || this.talkState !== 'connecting') return started.close();
 			this.voice = started;
 			// Not as a dropped talk begins again: with a microphone that brings
-			// nothing, it would go on for ever, and be paid for.
+			// nothing it would go on, and be paid for, for ever.
 			if (asked || !this.talkedBefore) this.lastActiveAt = Date.now();
 			this.talkedBefore = true;
 			this.talkState = 'listening';
@@ -178,8 +169,6 @@ export class LiveTalk {
 		return request;
 	}
 
-	/** As the conversation's, and the person talks again once what was
-	 * missing is there. */
 	private async beginOnceGranted(refused: GatewayRefusalReason) {
 		if (await this.conversation.handleGatewayRefusal(refused)) this.begin(true);
 	}
@@ -198,7 +187,6 @@ export class LiveTalk {
 		this.turns = {};
 	}
 
-	/** Back home, to the text box: what was said stays in the conversation. */
 	end() {
 		// Typing before the first talk began: it does not begin.
 		this.firstTalkPending = false;

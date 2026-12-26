@@ -1,6 +1,4 @@
-//! Short-lived messages: what a tool sends to whoever has it open right now,
-//! such as a game's moves while both play. Never stored, never through the
-//! relay, and checked against the schema of their type on both ends.
+//! Short-lived messages: never stored, and never sent through the relay.
 
 use futures_core::Stream;
 use p2panda::streams::EphemeralMessage as Gossiped;
@@ -29,8 +27,6 @@ pub struct EphemeralMessage {
     pub payload: Value,
 }
 
-/// Hears the topic's short-lived messages as they arrive, for as long as the
-/// task it gives is held.
 pub(crate) fn receive_ephemeral_messages(
     store: ToolStore,
     me: Author,
@@ -41,16 +37,12 @@ pub(crate) fn receive_ephemeral_messages(
     spawn(async move {
         while let Some(gossiped) = arriving.next().await {
             if let Some(message) = validate_received_message(&store, &me, &topic, &gossiped) {
-                // Nobody listening is fine: the message was for whoever was.
                 let _ = events.send(NodeEvent::EphemeralReceived(message));
             }
         }
     })
 }
 
-/// The message as tools see it, if someone else sent it, under a version
-/// whose rules this device's interface reads, its type exists there and its
-/// payload fits the schema.
 fn validate_received_message(
     store: &ToolStore,
     me: &Author,
@@ -67,7 +59,7 @@ fn validate_received_message(
         return None;
     }
     let body: EphemeralBody = serde_json::from_slice(bytes).ok()?;
-    // Under rules the tool's author published, and this device carries.
+    // The tool's author must have published the rules it was sent under.
     let versions = store.versions.published().ok()?;
     versions
         .iter()

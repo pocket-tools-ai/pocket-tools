@@ -1,11 +1,5 @@
-//! The tool API: what a tool asks from its sandbox (`toolkit/api.js`), each
-//! call a method's name and its arguments as JSON, in the order the tool
-//! gives them. Every call is described here and nowhere else.
-//!
-//! The tool's node answers a `NodeCall`, or a simulated backend in a tool
-//! editor: a `StoreCall` from the tool's store, the same wherever the tool
-//! runs, and a `HostCall` from its network. A `CallToOtherTools` takes
-//! whoever has the person's other tools.
+//! What `toolkit/api.js` can ask: a variant is a method, and its fields are
+//! the method's arguments, in order.
 
 use std::fmt;
 
@@ -16,28 +10,21 @@ use serde_json::{Value, json};
 use super::Access;
 use crate::{Author, BlobHash, LogId, TopicId};
 
-/// What the store answers alone: what this device has of the tool's topics.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum StoreCall {
-    /// `{ kind: "open", id, topicType, key }` or
-    /// `{ kind: "space", id, topicType }` for every topic this device
-    /// is subscribed to.
+    /// Those this device is subscribed to.
     ListTopics {},
-    /// `{ logId, author, length }` for every log of the topic, whether
-    /// this device syncs it right now or not.
+    /// Also those this device does not sync right now.
     AllLogsForTopic { topic_id: TopicId },
-    /// The log's operations at positions `start` up to, not including,
-    /// `end`.
+    /// Up to `end`, not including it.
     GetLog {
         topic_id: TopicId,
         log_id: LogId,
         start: u64,
         end: u64,
     },
-    /// The log's operations whose timestamp is `start_timestamp` or
-    /// later and before `end_timestamp`, in the log's order. Without a
-    /// bound, that side is open.
+    /// Up to `end_timestamp`, not including it.
     GetLogByTimestamp {
         topic_id: TopicId,
         log_id: LogId,
@@ -48,37 +35,26 @@ pub enum StoreCall {
     },
 }
 
-/// What takes whoever hosts the tool: someone to write as, a network to
-/// reach, the members of a private topic, the bytes of a blob.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum HostCall {
-    /// The person using the tool: the author of what they write, and
-    /// their member id in private topics.
     Me {},
-    /// What the tool's manifest says: its name and its icon.
     Manifest {},
-    /// Subscribes to the topic of this type and key, the same one on
-    /// every device; gives its id.
+    /// Subscribes to the topic and gives its id.
     Topic {
         topic_type: String,
         #[serde(default)]
         key: String,
     },
-    /// Keeps bytes the tool stored, `mime` saying what they are; gives
-    /// their hash, for an operation to name.
     StoreBlob {
         bytes: Base64,
         mime: String,
         options: StoreBlobOptions,
     },
-    /// Gives the bytes of a blob the tool shows, for the code of a function,
-    /// which has no page to show it in.
+    /// For the code of a function, which has no page to show a blob in.
     ReadBlob {
         hash: BlobHash,
     },
-    /// Writes an operation, if the tool's rules accept it; gives its
-    /// hash.
     CreateOperation {
         topic_id: TopicId,
         op_type: String,
@@ -91,24 +67,19 @@ pub enum HostCall {
         message_type: String,
         payload: Value,
     },
-    /// Starts a private topic with this device as its first member;
-    /// gives its id.
+    /// A space is a private topic.
     CreateSpace {
         topic_type: String,
     },
-    /// Subscribes to a private topic someone else started; gives its id.
     JoinSpace {
         topic_type: String,
         topic_id: TopicId,
     },
-    /// `{ member, access }` for everyone in the private topic now.
-    /// Empty until this device is in it.
+    /// Empty until this device is in the topic.
     GetMembers {
         topic_id: TopicId,
     },
-    /// What someone in a private topic needs to add this device.
     MyKeyBundle {},
-    /// Adds whoever the key bundle stands for; gives their member id.
     AddMember {
         topic_id: TopicId,
         key_bundle: String,
@@ -120,26 +91,19 @@ pub enum HostCall {
     },
 }
 
-/// What a tool calls on the person's other tools. No store or node answers
-/// it: each is one tool's. Whoever has them all does.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum CallToOtherTools {
-    /// Calls an external function of this tool on one of the person's
-    /// other tools, and gives what it returns.
     CallOne { name: String, input: Value },
-    /// Calls it on all of them, and gives a `CalledToolResult` for each.
     CallAll { name: String, input: Value },
 }
 
-/// What a tool calls on its own node.
 #[derive(Clone, Debug, PartialEq)]
 pub enum NodeCall {
     Store(StoreCall),
     Host(HostCall),
 }
 
-/// Any call a tool can make through the tool API.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ApiCall {
     ToNode(NodeCall),
@@ -147,8 +111,6 @@ pub enum ApiCall {
 }
 
 impl ApiCall {
-    /// The call as the tool made it. One the API has not got, or with
-    /// arguments it doesn't take, is refused here.
     pub fn parse(method: &str, args: &[Value]) -> Result<ApiCall, String> {
         match method {
             "callOne" | "callAll" => read(method, args).map(ApiCall::ToOtherTools),
@@ -170,19 +132,17 @@ impl CallToOtherTools {
 }
 
 fn read<C: DeserializeOwned>(method: &str, args: &[Value]) -> Result<C, String> {
-    // From text, where serde_json takes a list for the fields of a call, in
-    // their order; from a `Value` it doesn't.
+    // From text: from a `Value`, serde_json takes no list for a call's fields.
     let call = json!({ method: args }).to_string();
     let mut deserializer = serde_json::Deserializer::from_str(&call);
     serde_path_to_error::deserialize(&mut deserializer).map_err(|error| {
         let why = error.to_string();
-        // Where in that text it is says nothing to whoever made the call.
+        // The position is in that text, which the caller never sees.
         let why = why.rsplit_once(" at line ").map_or(&*why, |(why, _)| why);
         why.to_string()
     })
 }
 
-/// Bytes as they cross to and from the tool's sandbox.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Base64(pub Vec<u8>);
 
@@ -211,16 +171,14 @@ impl<'de> Deserialize<'de> for Base64 {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct StoreBlobOptions {
-    /// The topic of the operation that will name the blob, which a private
-    /// one needs: the bytes are encrypted for it before they are kept, so
-    /// the hash is that of what travels.
+    /// A private topic must be given: the bytes are encrypted for it first,
+    /// and the hash is of the encrypted bytes.
     pub topic: Option<TopicId>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct CreateOperationOptions {
-    /// The blobs the operation names.
     pub blobs: Vec<BlobHash>,
 }
 

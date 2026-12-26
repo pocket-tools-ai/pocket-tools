@@ -1,12 +1,5 @@
-//! The tool editor on this device. Each open editor has its draft of the
-//! tool's files, the coding agent's attempt at the request that runs, and
-//! a simulated backend the draft runs on: a copy of the tool's data, judged
-//! by the draft's rules, that nothing leaves. The interface runs the coding
-//! agent's loop and has the attempt do what the model asks for; the
-//! attempt's files become the draft's once the request finishes, and an
-//! attempt dropped leaves nothing. When the person is done the draft
-//! becomes an edit of the tool, or, if the editor began from nothing, a new
-//! tool of this device's.
+//! A draft runs on a simulated backend, a copy of the tool's data that nothing leaves. The
+//! coding agent works on an attempt, whose files become the draft's once the request finishes.
 
 mod editor;
 
@@ -40,7 +33,7 @@ pub enum EditorsError {
     Stopped,
     #[error("{0}")]
     Refused(String),
-    /// Another tool that changes with the draft, by its name.
+    /// The other tool's name.
     #[error("{0} has changed since: ask for it again")]
     ToolChangedSince(String),
     #[error(transparent)]
@@ -53,17 +46,15 @@ pub enum EditorsError {
     Tools(#[from] ToolsRuntimeError),
 }
 
-/// Whose draft an editor's is, which decides what being done makes of it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum EditorMode {
-    /// A tool that begins here, from nothing.
     Creating,
-    /// The author's own tool.
+    /// The person's own tool.
     Editing,
-    /// Someone else's tool: what is done here is suggested to its author.
+    /// Someone else's tool: its author gets a change request.
     Suggesting,
-    /// A change request its author tries, to accept or decline.
+    /// A change request to the person's own tool.
     TryingRequest,
 }
 
@@ -78,18 +69,15 @@ pub struct OpenedEditor {
 #[serde(rename_all = "camelCase")]
 pub struct ShownDraft {
     pub name: String,
-    /// Other than what the editor opened on, also when only renamed.
+    /// Also when only renamed.
     pub changed: bool,
-    /// A tool made from nothing that nothing was made of yet: the editor
-    /// asks which tool it will be.
+    /// Being created, and nothing made of it yet.
     pub blank: bool,
-    /// Its files, which the draft is shown anew from each time they change.
+    /// Changes whenever the draft must be shown anew.
     pub files: BundleHash,
-    /// The files a change request being tried and the newest version both
-    /// changed, still for the coding agent to bring over.
+    /// Files that both the change request and the newest version changed, not resolved yet.
     pub conflicts: Vec<String>,
-    /// The person's other tools that change with this one, for it to call
-    /// their functions.
+    /// The person's other tools that change with this one.
     pub changed_tools: Vec<ChangedToolInfo>,
 }
 
@@ -111,7 +99,6 @@ impl ChangedToolInfo {
     }
 }
 
-/// What the interface asks the coding agent.
 #[derive(Clone, Debug, Deserialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum AgentRequest {
@@ -121,16 +108,13 @@ pub enum AgentRequest {
     Question {
         question: String,
     },
-    /// What the change request the editor tries does, from its files.
+    /// What the change request the editor tries does.
     Description,
-    /// The change request's side of the files it and the newest version
-    /// both changed, brought into the draft. Only once: they are then as
-    /// the newest version has them, unless this finishes.
+    /// Brings the change request's side of the conflicts into the draft. Only once: if this does
+    /// not finish, they stay as the newest version has them.
     Resolution,
 }
 
-/// What the coding model is sent first for a request: its instructions,
-/// and the request with what it needs to begin.
 #[derive(Clone, Debug, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AttemptStart {
@@ -140,11 +124,9 @@ pub struct AttemptStart {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
 pub struct CommitOutcome {
-    /// Whether the draft is other than before.
     pub changed: bool,
 }
 
-/// Every tool editor open on this device.
 #[derive(Default)]
 pub struct Editors {
     open_editors: Mutex<HashMap<String, Arc<Editor>>>,
@@ -188,8 +170,6 @@ impl Editors {
         Ok(handed_in)
     }
 
-    /// Starts editing the tool as this device runs it: a draft of its files,
-    /// on a copy of its data.
     pub async fn open(
         &self,
         tools: &ToolsRuntime,
@@ -198,9 +178,6 @@ impl Editors {
         self.open_on(tools, tool_id, None).await
     }
 
-    /// Starts trying a change request on the tool, as its author: the draft
-    /// is the request brought onto the newest version, on a copy of the
-    /// tool's data.
     pub async fn open_change_request(
         &self,
         tools: &ToolsRuntime,
@@ -228,8 +205,8 @@ impl Editors {
         let data = tools.copy_tool_data(tool_id).await?;
         let mut backend = SimulatedBackend::new(me, running.clone(), data.store)?;
         for (topic_id, mut members) in data.members {
-            // A private topic whose members are not at hand: in the editor
-            // the person may still try everything in it.
+            // Its members are not at hand: in the editor the person may still try
+            // everything in it.
             if members.is_empty() {
                 members.push(Member {
                     member: me,
@@ -247,8 +224,8 @@ impl Editors {
                 } = &tried.bundles;
                 let merged = tool_editor::merge(merge_base, running.bundle(), requested);
                 draft = draft.with_files(&merged.files);
-                // Until its conflicts are resolved it may not compile: it then
-                // runs on the version's rules.
+                // With conflicts it may not compile: until then it runs on the version's
+                // rules.
                 if let Ok(next) = compiled(draft.next_version()).await {
                     backend.switch_to_version(next)?;
                 }
@@ -263,9 +240,6 @@ impl Editors {
         Ok(self.add(Editor::new(target, draft, backend)))
     }
 
-    /// Starts editing a tool this device makes now: a blank one called
-    /// `name`, with no data. Nothing of it leaves the editor until the
-    /// person is done, which publishes its first version.
     pub async fn create(
         &self,
         tools: &ToolsRuntime,
@@ -275,12 +249,10 @@ impl Editors {
             .await?;
         let no_data = Database::open_in_memory().map_err(SimulatedBackendError::from)?;
         let backend = SimulatedBackend::new(tools.me()?, made.clone(), no_data)?;
-        // A tool made from nothing begins with a name for the time being.
         let draft = Draft::of_a_new_tool(made).with_placeholder_name();
         Ok(self.add(Editor::new(EditTarget::New, draft, backend)))
     }
 
-    /// Drops the editor's draft, its data and everything said.
     pub fn discard(&self, editor_id: &str) {
         let closed = locked(&self.open_editors).remove(editor_id);
         if let Some(editor) = closed {

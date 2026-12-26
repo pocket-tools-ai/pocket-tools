@@ -1,6 +1,4 @@
-//! A relay in memory, for tests of devices that only meet through it. Like
-//! the real one, it keeps each log as a chain and numbers every change; it
-//! checks no signature and no blob against its name.
+//! Unlike the real relay, it checks no signature and no blob's hash.
 
 use std::{
     collections::BTreeMap,
@@ -45,8 +43,7 @@ impl Held {
         log.operations.insert(seq_num_of(&operation), operation);
     }
 
-    /// Why the relay would not keep the operation next in its log, if it
-    /// would not; `Ok(false)` for one it holds already.
+    /// `Ok(false)` if it is held already.
     fn refusal(&self, topic: &Topic, operation: &Operation) -> Result<bool, Refusal> {
         let held = self
             .logs
@@ -69,7 +66,6 @@ impl Held {
     }
 }
 
-/// Cheap to clone: every clone is the same relay.
 #[derive(Clone, Default)]
 pub struct MemRelay {
     held: Arc<Mutex<Held>>,
@@ -84,7 +80,6 @@ impl MemRelay {
         }
     }
 
-    /// How many operations the relay holds of `author`, in any topic.
     pub fn count_operations_of(&self, author: &Author) -> usize {
         self.held
             .lock()
@@ -97,8 +92,6 @@ impl MemRelay {
             .sum()
     }
 
-    /// Every operation the relay holds of the topic, as anyone could read
-    /// them.
     pub fn operations_of(&self, topic: &Topic) -> Vec<Operation> {
         let held = self.held.lock().unwrap();
         let logs = held
@@ -110,8 +103,6 @@ impl MemRelay {
             .collect()
     }
 
-    /// Keeps the operations in the topic whatever they are, as a relay that
-    /// does not check them would.
     pub fn insert_unchecked(&self, topic: Topic, operations: Vec<Operation>) {
         let mut held = self.held.lock().unwrap();
         for operation in operations {
@@ -123,13 +114,10 @@ impl MemRelay {
         self.blobs.lock().unwrap().contains_key(blob)
     }
 
-    /// Every blob's encoding the relay holds, as anyone could read them.
     pub fn blob_encodings(&self) -> Vec<Bytes> {
         self.blobs.lock().unwrap().values().cloned().collect()
     }
 
-    /// Keeps the bytes under the name whatever they are, as a relay that
-    /// does not check them would.
     pub fn insert_blob_unchecked(&self, blob: BlobHash, encoded: Bytes) {
         self.blobs.lock().unwrap().insert(blob, encoded);
     }
@@ -173,8 +161,7 @@ impl OperationRelay for MemRelay {
             let Some(held_logs) = held.logs.get(topic) else {
                 continue;
             };
-            // Few at a time, so the node asks again as it does of a real
-            // relay.
+            // Few at a time, so that the node has to ask again.
             let above: Vec<Operation> = logs
                 .iter()
                 .filter_map(|(log, height)| Some((held_logs.get(log)?, height)))
@@ -248,8 +235,6 @@ impl BlobRelay for MemRelay {
     }
 }
 
-/// `count` operations `author` signs in `topic`, each linked to the one
-/// before it.
 pub fn log_of(author: &SigningKey, topic: Topic, count: SeqNum) -> Vec<Operation> {
     let mut log: Vec<Operation> = Vec::new();
     for seq in 0..count {

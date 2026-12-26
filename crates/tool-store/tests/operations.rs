@@ -116,7 +116,6 @@ async fn a_tool_never_writes_a_group_change() {
         )))
     ));
 
-    // Nor is one somebody else wrote taken in, whatever it says.
     let joan = json!({ "member": author("joan") });
     let theirs = published("joan", 0, "add-member", joan);
     tool.receive(&secrets, &theirs).unwrap();
@@ -187,7 +186,6 @@ async fn a_log_that_gets_new_operations_is_told_with_its_length() {
         .id();
     marta_adds(&tool, &topic, 0, "pomes");
 
-    // What was there before is read, not told.
     let mut told = new_operations(&tool);
     assert!(stays_quiet(&mut told).await);
 
@@ -318,7 +316,6 @@ async fn data_survives_reopening_the_file() {
     assert_eq!(open().unwrap().topics.subscribed().unwrap(), vec![topic]);
 }
 
-/// What Joan published at `seq`, called `hash`.
 fn from_peer(hash: &str, seq: u64, text: &str) -> ReceivedOp {
     ReceivedOp {
         seq,
@@ -493,9 +490,7 @@ async fn everyone_who_wrote_in_the_tool_is_one_of_its_authors() {
         tool.receive(&topic, &op).unwrap();
     };
     adds("joan", "pomes");
-    // Refused by the rules.
     adds("nobody", " ");
-    // The tool's author writes in its own topics too, and is there once.
     adds("the tool's author", "pa");
 
     assert_eq!(
@@ -527,7 +522,6 @@ fn a_notification_reads_what_its_operation_names() {
         .expect("the notification says something of it");
     assert_eq!(shown.body, "Fora: pomes");
     assert_eq!(shown.route.as_deref(), Some("/"));
-    // An operation type without a notification says nothing.
     let added = published("marta", 0, "add-item", json!({ "text": "pomes" }));
     let silent = tool.notification(&items, &added.op, &author("joan"));
     assert_eq!(silent.unwrap().unwrap(), None);

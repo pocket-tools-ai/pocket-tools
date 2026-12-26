@@ -1,6 +1,3 @@
-//! What a tool alone, with no launcher, does with its versions: its author
-//! publishes new ones, anyone else asks them for a change, and they answer.
-
 mod fixtures;
 
 use std::time::Duration;
@@ -89,7 +86,7 @@ async fn anyone_else_creates_change_requests_and_the_author_answers_them() {
     let changed = waiting[0].changed_files.as_deref().unwrap();
     assert_eq!(changed, ["ui/style.css"]);
 
-    // Newest first: she declines the blue one, and accepts the red one.
+    // Newest first.
     let (blue, red) = (waiting[0].hash, waiting[1].hash);
     let not_the_author = joan.versions().decline_change_request(blue).await;
     assert!(matches!(

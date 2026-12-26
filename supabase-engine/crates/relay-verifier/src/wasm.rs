@@ -1,6 +1,4 @@
-// The C ABI the Edge Functions call: they copy bytes into memory they asked
-// `allocate` for, and read what was verified back from memory they handed
-// over.
+// The C ABI the Edge Functions call: they write into memory from `allocate`.
 
 use p2panda_core::Topic;
 
@@ -40,10 +38,8 @@ fn write_verified(out: &mut [u8], verified: &Verified) {
     }
 }
 
-/// Zero once the operation is valid and of `topic`, with what was verified
-/// written to `out`. Otherwise 1 for not a header, 2 for no log, and 3 not
-/// signed, 4 not its body, 5 not of the topic, each with its place written
-/// to `out`.
+/// Zero when valid. The Edge Functions read these codes: change both together. From 3 on, the
+/// place is written to `out`.
 ///
 /// # Safety
 /// Each pointer and length is of bytes the caller wrote; `topic` is 32
@@ -86,9 +82,7 @@ pub unsafe extern "C" fn verify(
     }
 }
 
-/// Zero once `encoded` is the verified streaming encoding of the blob
-/// `hash` names; otherwise 1 for no size, 2 not its hash, 3 longer than its
-/// size.
+/// Zero when valid. The Edge Functions read these codes: change both together.
 ///
 /// # Safety
 /// `hash` is 32 bytes and `encoded` `encoded_length` bytes the caller wrote.

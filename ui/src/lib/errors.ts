@@ -11,7 +11,6 @@ export function isCommandError(error: unknown): error is CommandError {
 	);
 }
 
-/** What a failure says, whether a command, the platform or a plugin failed. */
 export function messageOf(error: unknown): string {
 	if (isCommandError(error) && error.kind === 'toolChangedSince')
 		return m.editor_tool_changed_since({ name: error.message });

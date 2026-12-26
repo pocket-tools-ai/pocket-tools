@@ -1,7 +1,5 @@
-//! The process's one logger: the `log` crate takes one, once. A push handled
-//! before the app starts logs to the system's log; once the app starts, the
-//! log plugin's targets take over, the terminal and the app's log folder.
-//! Whoever comes first sets this one, and the app swaps what it writes to.
+//! The `log` crate takes one logger, once, and a push handled before the app starts already
+//! needs one: it logs to the system's log, and the app then swaps what the logger writes to.
 
 use std::sync::{OnceLock, RwLock};
 
@@ -40,7 +38,6 @@ fn install(log: Box<dyn Log>) -> &'static Swappable {
     logger
 }
 
-/// Whatever the process logged to until now, it logs to `log` from now on.
 pub fn log_to(level: LevelFilter, log: Box<dyn Log>) {
     let mut log = Some(log);
     let logger = LOGGER.get_or_init(|| install(log.take().expect("taken once")));
@@ -53,8 +50,6 @@ pub fn log_to(level: LevelFilter, log: Box<dyn Log>) {
     log::set_max_level(level);
 }
 
-/// What a push handled with no app logs to: Android's system log, which
-/// `adb logcat` shows. Once the app starts, it logs where the app does.
 #[cfg(target_os = "android")]
 pub fn log_to_the_system_unless_the_app_does() {
     LOGGER.get_or_init(|| {

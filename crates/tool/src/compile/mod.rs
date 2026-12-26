@@ -19,9 +19,7 @@ use crate::{
     sandbox::Script,
 };
 
-/// The tool a bundle's files make, with every schema and script compiled;
-/// otherwise every problem found. Its scenarios are not played: that is for
-/// whoever checks a draft, not for every device that runs the tool.
+/// Plays no scenarios: that is for checking a tool, not for running it.
 pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     let files = bundle.files();
     let mut problems = Vec::new();
@@ -39,8 +37,7 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     let mut history = BTreeMap::new();
     for (hash, earlier_files) in lineage::history(files, &mut problems) {
         let prefix = format!("{}{hash}/", layout::HISTORY_DIR);
-        // Named by what they hold, so nobody can slip other rules into the
-        // past.
+        // Or somebody could slip other rules into the past.
         if layout::rules_hash(&earlier_files) != hash {
             problems.push(Problem::new(
                 prefix.trim_end_matches('/'),
@@ -66,18 +63,15 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     }
     let rules_hash = layout::rules_hash(&rules_files);
     let genesis = lineage::genesis(files, &mut problems);
-    // Each set of rules has one place in the tool's past, which is how an
-    // operation's rules say when it was written. Rules with no files have
-    // none to keep under `history/`, and may come back: nothing is ever
-    // written under them.
+    // An operation's rules say when it was written, so each set of rules has one
+    // place in the past. Rules with no files are never kept there, and can come
+    // back: nothing is written under them.
     if history.contains_key(&rules_hash) {
         problems.push(Problem::new(
             format!("{}{rules_hash}", layout::HISTORY_DIR),
             ProblemKind::RulesCameBack,
         ));
     }
-    // The rules it began with are still in it: today's, or among the
-    // earlier ones it carries.
     if let Some(genesis) = &genesis
         && genesis.rules != rules_hash
         && genesis.rules != RulesHash::of_no_files()
@@ -115,7 +109,7 @@ fn functions(
     for (name, function_files) in layout::function_files(files, problems) {
         let folder = format!("{FUNCTIONS_DIR}{name}");
         let (Some(json), Some(source)) = (function_files.definition, function_files.source) else {
-            // A file that could not be read has been told of already.
+            // A file that could not be read is a problem already.
             let has = |file| files.contains_key(&format!("{folder}/{file}"));
             if !has(DEFINITION_FILE) || !has(FUNCTION_CODE_FILE) {
                 problems.push(Problem::new(folder, ProblemKind::IncompleteFunction));
@@ -160,8 +154,6 @@ fn definition(
         .ok()
 }
 
-/// The topic types these files make. `prefix` goes in front of the file each
-/// problem names, for rules kept under `history/`.
 fn topic_types(
     topic_types_files: BTreeMap<Name, TopicTypeFiles>,
     prefix: &str,
@@ -235,8 +227,6 @@ fn op_type(folder: &str, op_files: OpTypeFiles, problems: &mut Vec<Problem>) -> 
     })
 }
 
-/// Puts each of the tool's notifications with the operation type it shows,
-/// which today's rules must have.
 fn add_notifications(
     files: &BTreeMap<String, Vec<u8>>,
     rules_files: &BTreeMap<String, Vec<u8>>,
@@ -261,7 +251,7 @@ fn add_notifications(
             op_type.notify = script;
             continue;
         }
-        // One whose own files are wrong has been told of already.
+        // One whose own files are wrong is a problem already.
         let folder = format!("{TOPICS_DIR}{}/ops/{}/", file.topic_type, file.op_type);
         if !rules_files.keys().any(|path| path.starts_with(&folder)) {
             problems.push(Problem::new(file.path, ProblemKind::NotifiesNothing));

@@ -1,8 +1,5 @@
-//! The relay keeps an operation only once p2panda's own checks pass, and
-//! keeps it where its header says, and a blob only once its encoding matches
-//! the hash it is stored under. Built to WebAssembly for the Edge Functions,
-//! so it depends on p2panda-core alone: the `p2panda` crate brings the
-//! network and the store, which do not build for WebAssembly.
+//! Built to WebAssembly for the Edge Functions, so it depends on p2panda-core alone: the
+//! `p2panda` crate brings the network and the store, which do not build for it.
 
 #[cfg(target_arch = "wasm32")]
 mod wasm;
@@ -14,8 +11,7 @@ use p2panda_core::{
     operation::{HeaderError, validate_operation},
 };
 
-/// The app's extensions type is in the `p2panda` crate: they are read as
-/// the CBOR they are.
+/// Their type is in the `p2panda` crate, so they are read as the CBOR they are.
 type AnyExtensions = Value<'static>;
 
 // Every variant of version 1 of p2panda's node extensions is a tuple
@@ -23,8 +19,8 @@ type AnyExtensions = Value<'static>;
 const EXTENSIONS_VERSION: u16 = 1;
 const VARIANT_INDEX: usize = 1;
 const LOG_ID_INDEX: usize = 2;
-// p2panda's `BasicExtensions`, whose log id is derived from its topic. A
-// space's operations name their space otherwise.
+// p2panda's `BasicExtensions`, whose log id is derived from its topic. A space's operations
+// name their space instead.
 const BASIC_VARIANT: u16 = 0;
 
 // iroh-blobs hashes blobs in groups of 16 chunks of 1 KiB.
@@ -41,20 +37,18 @@ pub struct Place {
 pub struct Verified {
     pub place: Place,
     pub hash: Hash,
-    /// The hash of the operation before it in its log; none for the first.
     pub backlink: Option<Hash>,
 }
 
-/// Every refusal of a header that says where it goes names that place, so
-/// the relay can turn down that one log and keep the rest.
+/// Names the place whenever the header says it, so that the relay can turn down that one log
+/// and keep the rest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
     NotAHeader,
     NoLog,
     NotSigned(Place),
     NotItsBody(Place),
-    /// Its log is another topic's: replayed into a topic it was not written
-    /// in.
+    /// Replayed into a topic it was not written in.
     NotOfTopic(Place),
 }
 
@@ -64,8 +58,8 @@ pub enum Refusal {
 const VERIFYING_KEY_INDEX: usize = 1;
 const PAYLOAD_SIZE_INDEX: usize = 3;
 
-/// Where a header whose signature is not its own says it goes, read from
-/// its CBOR: decoding it as a header refuses it before saying.
+/// Read from the CBOR: decoding a header with a wrong signature refuses it before saying where
+/// it goes.
 fn claimed_place(header: &[u8]) -> Option<Place> {
     let cbor = cbor_core::DecodeOptions::new().decode(header).ok()?;
     let fields = cbor.as_array().ok()?;
@@ -118,9 +112,8 @@ pub fn verified(topic: &Topic, header: &[u8], body: Option<&[u8]>) -> Result<Ver
     if variant == BASIC_VARIANT && log_id != log_id_of(topic) {
         return Err(Refusal::NotOfTopic(place));
     }
-    // p2panda takes an operation without its body as valid, since a body may
-    // be deleted; the relay keeps what is stored first, so a header stored
-    // without its body would keep the body out for good.
+    // p2panda takes an operation without its body as valid, but the relay keeps what is
+    // stored first: a header stored without its body would keep the body out for good.
     if header.payload_size > 0 && body.is_none() {
         return Err(Refusal::NotItsBody(place));
     }
@@ -138,7 +131,6 @@ pub fn verified(topic: &Topic, header: &[u8], body: Option<&[u8]>) -> Result<Ver
 pub enum BlobRefusal {
     NoSize,
     NotItsHash,
-    /// Bytes past the end of what a blob of its size encodes to.
     LongerThanItsSize,
 }
 
@@ -147,8 +139,8 @@ pub fn verified_blob(hash: &[u8; 32], encoded: &[u8]) -> Result<(), BlobRefusal>
         .split_first_chunk::<8>()
         .ok_or(BlobRefusal::NoSize)?;
     let size = u64::from_le_bytes(*size);
-    // The data alone would not fit in what came. Checked first: on wasm32 a
-    // size past what memory can address makes the tree's arithmetic panic.
+    // Checked first: on wasm32 a size past what memory can address makes the tree's
+    // arithmetic panic.
     if size > tree_and_data.len() as u64 {
         return Err(BlobRefusal::NotItsHash);
     }

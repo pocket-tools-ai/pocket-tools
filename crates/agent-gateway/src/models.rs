@@ -1,16 +1,13 @@
-//! The models, each with what its tokens cost: they change here, without a
-//! new app. A credit is a hundredth of a cent of what the models cost us; a
-//! price is what a provider lists, in dollars for a million tokens.
+//! A credit is a hundredth of a cent of what the models cost us; prices are in dollars for a
+//! million tokens.
 
 use std::time::Duration;
 
 use serde::Deserialize;
 
-// What a call reads is only known once the model has read it. Before, it
-// is guessed from its size at about what English and code take a token,
-// and priced as written to the cache, the dearest way to read. What a call
-// cut off wrote is guessed the same way from what came back of it, and so
-// is all the text of a talk, which the voice model never says.
+// What a call reads is only known afterwards, and what a cut-off call or a talk wrote is
+// never said: both are guessed from their size. A guess of what is read is priced as
+// written to the cache, the dearest way to read.
 pub(crate) const ESTIMATED_BYTES_PER_TOKEN: u64 = 4;
 
 const CREDITS_PER_DOLLAR: f64 = 10_000.0;
@@ -30,7 +27,7 @@ pub(crate) struct CodingModel {
     web_search: f64,
 }
 
-/// The cache is written for five minutes.
+/// `cache_write` is the price of the five-minute cache.
 pub(crate) const CODING: CodingModel = CodingModel {
     name: "claude-sonnet-5-6",
     input: 2.0,
@@ -47,7 +44,6 @@ pub(crate) const VOICE: VoiceModel = VoiceModel {
     output: 6.0,
 };
 
-/// As the Messages API reports it, under `usage`.
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
 pub(crate) struct CodingUsage {
     pub input_tokens: u64,
@@ -60,7 +56,6 @@ pub(crate) struct CodingUsage {
     pub server_tool_use: ServerToolUse,
 }
 
-/// What the provider's own tools did for a call, besides the tokens.
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
 pub(crate) struct ServerToolUse {
     #[serde(default)]
@@ -80,8 +75,6 @@ impl CodingModel {
         credits(self.dollars_for_a_million_times(usage))
     }
 
-    /// The most output tokens `credits` pay for, on top of what `reading`
-    /// costs.
     pub(crate) fn max_output_tokens_for(&self, credits: u64, reading: &CodingUsage) -> u64 {
         let affordable = credits as f64 / CREDITS_PER_DOLLAR * 1_000_000.0
             - self.dollars_for_a_million_times(reading);
@@ -89,8 +82,6 @@ impl CodingModel {
     }
 }
 
-/// A talk is paid for as long as it is connected, whoever speaks, and on top
-/// of that for the text the model reads and writes.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct VoiceModel {
     pub name: &'static str,

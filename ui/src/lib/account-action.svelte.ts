@@ -1,12 +1,10 @@
 import { messageOf } from './errors';
 
-/** One thing at a time that the person asked for, such as signing in or
- * buying the plan, and why the last one did not work. */
 export class AccountAction {
 	busy = $state(false);
 	failure = $state('');
 
-	/** Does it, and says whether it worked; says why not under `failed`. */
+	/** `doing` gives `false`, or rejects, when it did not work. */
 	async run(
 		doing: () => Promise<boolean | void>,
 		failed: string,

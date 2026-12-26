@@ -1,17 +1,12 @@
-//! What went wrong on a person's device, sent to our Sentry only when they
-//! press Send (`tauri-plugin-sentry-reporting`): an error the app told them
-//! of, or a panic, which the app offers to send the next time it starts.
+//! Nothing is sent until the person presses Send.
 
 use tauri::{AppHandle, Manager};
 use tauri_plugin_sentry_reporting::Config;
 
 use crate::filesystem::FileSystem;
 
-/// Managed once the plugin is registered: only then can a report be sent.
 pub struct SentryReportingPluginRegistered;
 
-/// Does nothing in a build with no `SENTRY_DSN`. Once registered, the plugin
-/// keeps any panic for the next start.
 pub fn register_sentry_reporting_plugin(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let Some(dsn) = crate::sentry_dsn() else {
         return Ok(());
@@ -33,8 +28,6 @@ pub fn register_sentry_reporting_plugin(app: &AppHandle) -> Result<(), Box<dyn s
     Ok(())
 }
 
-/// The build, as Sentry tells one from another: its version, and its commit
-/// if it was built in the repository.
 fn release() -> String {
     let version = concat!("einesdebutxaca@", env!("CARGO_PKG_VERSION"));
     match option_env!("GIT_COMMIT") {

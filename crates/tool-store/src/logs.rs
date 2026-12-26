@@ -1,6 +1,3 @@
-//! Reading the tool's own topics: each author's valid operations there are
-//! a log.
-
 use tool::{
     Author, LogId, Op, TopicId,
     api::{GrownLog, LoggedOp, TopicLog},
@@ -12,7 +9,6 @@ use crate::{
     operations::queries::{self, StoredOp},
 };
 
-/// Cheap to clone: every clone is the same data.
 #[derive(Clone)]
 pub struct Logs {
     database: SharedDatabase,
@@ -23,21 +19,18 @@ impl Logs {
         Logs { database }
     }
 
-    /// Everyone with a valid operation in the topic.
     pub(crate) fn authors(&self, topic: &TopicId) -> Result<Vec<Author>, StoreError> {
         Ok(queries::authors(&self.database.lock().connection, topic)?)
     }
 
-    /// Everyone with a valid operation in any of the tool's own topics.
     pub(crate) fn authors_of_every_topic(&self) -> Result<Vec<Author>, StoreError> {
         Ok(queries::authors_of_every_topic(
             &self.database.lock().connection,
         )?)
     }
 
-    /// Every log of the topic with its length. A valid log has no gaps:
-    /// whatever builds on a refused operation is refused too, so an
-    /// operation's position in its log is its sequence number.
+    /// A valid log has no gaps, as whatever follows a refused operation is
+    /// refused too: an operation's position in it is its sequence number.
     pub fn all_logs_for_topic(&self, topic: &TopicId) -> Result<Vec<TopicLog>, StoreError> {
         let lengths = queries::log_lengths(&self.database.lock().connection, topic)?;
         Ok(lengths
@@ -46,7 +39,6 @@ impl Logs {
             .collect())
     }
 
-    /// The log's operations at positions `start` up to, not including, `end`.
     pub fn get_log(
         &self,
         topic: &TopicId,
@@ -64,8 +56,6 @@ impl Logs {
         Ok(logged(ops))
     }
 
-    /// The log's operations whose timestamp is `start` or later and before
-    /// `end`, in the log's order. Without a bound, that side is open.
     pub fn get_log_by_timestamp(
         &self,
         topic: &TopicId,
@@ -84,8 +74,6 @@ impl Logs {
     }
 }
 
-/// The logs that got the operations that just became valid, each once, with
-/// the length it has now.
 pub(crate) fn list_grown_logs(became_valid: Vec<StoredOp>) -> impl Iterator<Item = GrownLog> {
     let mut grown: Vec<GrownLog> = Vec::new();
     for stored in became_valid {
@@ -101,8 +89,6 @@ pub(crate) fn list_grown_logs(became_valid: Vec<StoredOp>) -> impl Iterator<Item
     grown.into_iter()
 }
 
-/// A valid log has no gaps, so the log of an operation that just became
-/// valid ends with it.
 fn length_with(became_valid: &StoredOp) -> GrownLog {
     GrownLog {
         topic_id: became_valid.topic,

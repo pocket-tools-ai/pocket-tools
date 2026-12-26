@@ -1,7 +1,5 @@
-//! The tool editor's voice on Linux plays the model and hears the microphone
-//! here, not in the webview: WebKitGTK cancels no echo, so the model would
-//! hear itself and stop talking. Owning both ends, the app hands WebRTC's
-//! echo canceller exactly what the speaker played.
+//! WebKitGTK cancels no echo, so on Linux the app plays the model and hears the microphone itself:
+//! owning both ends, it hands WebRTC's echo canceller exactly what the speaker played.
 
 mod canceller;
 mod resampler;
@@ -19,17 +17,13 @@ use canceller::Canceller;
 pub use canceller::RATE as MICROPHONE_RATE;
 use resampler::Resampler;
 
-/// What the microphone sends on at a time: 40 ms.
+/// 40 ms.
 const CHUNK: usize = (MICROPHONE_RATE / 25) as usize;
-/// The rate the voice model talks at, which the speaker asks the system for.
 const VOICE_RATE: u32 = 24_000;
-/// How often the page hears how loud the speaker is, while it talks.
 const NEWS_EVERY: Duration = Duration::from_millis(40);
-/// What the speaker played and no microphone took yet is kept this long.
+/// For a microphone to take.
 const PLAYED_KEPT_SECONDS: usize = 1;
 
-/// The microphone and the speaker of the tool editor's voice: one of each at
-/// a time, opened by the page, which gets an id to close it by.
 #[derive(Default)]
 pub struct VoiceSound {
     played: Arc<Played>,
@@ -38,7 +32,6 @@ pub struct VoiceSound {
     last_id: AtomicU32,
 }
 
-/// What the speaker played, for the microphone to take its echo out.
 #[derive(Default)]
 struct Played {
     rate: AtomicU32,
@@ -54,18 +47,15 @@ struct Speaker {
     _news: Watcher,
 }
 
-/// How the speaker is doing, as the page hears it.
 #[derive(Clone, Copy, serde::Serialize)]
 pub struct SpeakerNews {
     pub speaking: bool,
-    /// How loud it plays now, from 0 to 1.
+    /// From 0 to 1.
     pub level: f32,
 }
 
 impl VoiceSound {
-    /// Starts hearing the default microphone: `heard` is called with each
-    /// 40 ms of it, as 16-bit little-endian samples at `MICROPHONE_RATE`,
-    /// without what the speaker played.
+    /// `heard` gets 40 ms at a time, as 16-bit little-endian samples at `MICROPHONE_RATE`.
     pub fn open_microphone(
         &self,
         cancels_echo: bool,
@@ -122,7 +112,6 @@ impl VoiceSound {
         Ok(id)
     }
 
-    /// Stops hearing the microphone, if `id` is the one still open.
     pub fn close_microphone(&self, id: u32) {
         let mut microphone = self.microphone.lock().unwrap();
         if microphone.as_ref().is_some_and(|(open, _)| *open == id) {
@@ -130,9 +119,6 @@ impl VoiceSound {
         }
     }
 
-    /// Opens the default speaker, silent until it is given something to
-    /// play: `news` is called whenever it starts or stops talking, and as
-    /// it talks, with how loud it is.
     pub fn open_speaker(&self, news: impl Fn(SpeakerNews) + Send + 'static) -> Result<u32, String> {
         let queue = Arc::new(Mutex::new(VecDeque::<f32>::new()));
         let speaking = Arc::new(AtomicBool::new(false));
@@ -211,7 +197,6 @@ impl VoiceSound {
         Ok(id)
     }
 
-    /// Plays `sound` at `rate` after what the speaker is playing.
     pub fn play(&self, sound: &[f32], rate: u32) -> Result<(), String> {
         let mut speaker = self.speaker.lock().unwrap();
         let (_, speaker) = speaker.as_mut().ok_or("the speaker is closed")?;
@@ -238,7 +223,6 @@ impl VoiceSound {
         Ok(())
     }
 
-    /// Stops playing at once: the person talked over the model.
     pub fn stop_playing(&self) {
         if let Some((_, speaker)) = self.speaker.lock().unwrap().as_ref() {
             speaker.queue.lock().unwrap().clear();
@@ -246,7 +230,6 @@ impl VoiceSound {
         }
     }
 
-    /// Closes the speaker, if `id` is the one still open.
     pub fn close_speaker(&self, id: u32) {
         let mut speaker = self.speaker.lock().unwrap();
         if speaker.as_ref().is_some_and(|(open, _)| *open == id) {
@@ -262,8 +245,6 @@ fn described(device: &cpal::Device) -> String {
     )
 }
 
-/// The device's configuration closest to one channel at `rate`, in samples
-/// this file can read and write; else the device's own.
 fn choose_config(
     supported: impl Iterator<Item = cpal::SupportedStreamConfigRange>,
     default: SupportedStreamConfig,
@@ -277,8 +258,8 @@ fn choose_config(
         .unwrap_or(default)
 }
 
-/// Asks for 20 ms buffers where the device lets it choose, so the echo
-/// canceller hears what was played soon after.
+/// 20 ms buffers where the device allows them, so that the echo canceller hears what was played
+/// soon after.
 fn stream_config(chosen: &SupportedStreamConfig) -> StreamConfig {
     let mut config = chosen.config();
     let wanted = config.sample_rate / 50;
@@ -345,8 +326,7 @@ where
         .map_err(|error| error.to_string())
 }
 
-/// How loud `sound` is, from 0 to 1, as the page's own measure has it:
-/// speech reaches the top, a quiet room stays near the bottom.
+/// As the page's own measure has it: speech reaches 1, a quiet room stays near 0.
 fn loudness(sound: &[f32]) -> f32 {
     if sound.is_empty() {
         return 0.0;
@@ -361,8 +341,7 @@ fn pcm16(sound: impl Iterator<Item = f32>) -> Vec<u8> {
         .collect()
 }
 
-/// A cpal stream, which may not leave the thread it was made on: it lives on
-/// a thread of its own until this is dropped.
+/// A cpal stream may not leave the thread it was made on, so it lives on one of its own.
 struct HeldStream {
     stop: Option<mpsc::Sender<()>>,
     thread: Option<JoinHandle<()>>,
@@ -412,8 +391,6 @@ impl Drop for HeldStream {
     }
 }
 
-/// Tells the page how the speaker is every `NEWS_EVERY` while it talks, and
-/// once as it stops, until dropped.
 struct Watcher {
     stop: Arc<AtomicBool>,
 }

@@ -34,14 +34,9 @@ pub struct ToolNodeConfig {
     pub relays: Option<Relays>,
     /// Without one, others are found on the local network only.
     pub iroh_relay: Option<RelayUrl>,
-    /// Holds this tool's databases.
     pub dir: PathBuf,
 }
 
-/// Everything one tool has on this device, running while the tool is open:
-/// its data and rules and its p2panda node, all in the tool's folder, kept in
-/// step with the relay. Everything it receives, from peers or the relay, goes
-/// through the tool's rules before anyone sees it.
 pub struct ToolNode {
     p2panda: Arc<p2panda::Node>,
     credentials: Credentials,
@@ -51,13 +46,10 @@ pub struct ToolNode {
     blobs: ToolBlobs,
     relay: Option<NodeRelay>,
     node_events: broadcast::Sender<NodeEvent>,
-    /// Only with an iroh relay to dial them through.
     dialing_authors: Option<Task>,
     pool: sqlx::SqlitePool,
 }
 
-/// The topics this device is subscribed to in the tool whose node keeps its
-/// data in `dir`, read without opening the node.
 pub fn subscribed_topics_in(dir: &Path) -> Result<Vec<TopicId>, StoreError> {
     tool_store::subscribed_ids_in(&dir.join(DATA_DATABASE))
 }
@@ -83,8 +75,6 @@ async fn open_pool(path: &Path) -> Result<sqlx::SqlitePool, ToolNodeError> {
     Ok(pool)
 }
 
-/// Looks for others in the tool's network on the local network, and through
-/// `iroh_relay`, if given, over the internet.
 async fn spawn_p2panda(
     tool: &Tool,
     credentials: &Credentials,
@@ -100,7 +90,7 @@ async fn spawn_p2panda(
         .credentials(credentials.clone())
         .database_pool(pool.clone())
         .mdns_mode(MdnsDiscoveryMode::Active)
-        // An operation counts as handled once it went through the tool's
+        // An operation is acknowledged once it went through the tool's
         // rules, not as soon as p2panda hands it over.
         .ack_policy(AckPolicy::Explicit)
         .spawn()
@@ -119,8 +109,6 @@ async fn close_connection(node: &p2panda::Node) {
 }
 
 impl ToolNode {
-    /// Opens the tool's node and looks for others in its network, and keeps
-    /// it in step with the relays, if given.
     pub async fn open(config: ToolNodeConfig) -> Result<Self, ToolNodeError> {
         let ToolNodeConfig {
             tool,
@@ -182,7 +170,6 @@ impl ToolNode {
             pool,
         };
         for topic in node.store.topics.subscribed()? {
-            // One topic that does not open keeps none of the others shut.
             if let Err(error) = node.topics.open(&topic).await {
                 log::warn!("Could not open topic {}: {error}", topic.id());
             }
@@ -190,19 +177,16 @@ impl ToolNode {
         Ok(node)
     }
 
-    /// This device's author, as it appears on every operation it signs.
     pub fn author(&self) -> Author {
         author(&self.credentials.verifying_key())
     }
 
     /// What someone else needs to add this device to a private topic.
     pub async fn key_bundle(&self) -> Result<String, ToolNodeError> {
-        // p2panda's node has made the bundle by the time it has started.
         let me = self.p2panda.me().await.map_err(ToolNodeError::space)?;
         Ok(hex::encode(me.to_bytes()))
     }
 
-    /// The tool as this device runs it.
     pub fn tool(&self) -> &Tool {
         self.store.tool()
     }
@@ -215,28 +199,24 @@ impl ToolNode {
         &self.blobs
     }
 
-    /// The tool's own topics this device is subscribed to, private or not.
     pub fn list_topics(&self) -> Result<Vec<Topic>, StoreError> {
         self.store.topics.subscribed()
     }
 
-    /// What this device wrote last in the topic.
     pub fn own_last_op(&self, topic: &TopicId) -> Result<Option<Op>, StoreError> {
         self.store.last_op_of(topic, &self.author())
     }
 
-    /// What the tool's notification makes of the operation `hash` in
-    /// `topic_id`, once it is valid here: the topic is followed meanwhile,
-    /// so the relay brings it. None for one this device wrote, one in a topic
-    /// it isn't subscribed to, and one the notification passes over or fails on.
-    /// Never resolves while the operation doesn't arrive: the caller sets
-    /// how long to wait.
+    /// None for an operation this device wrote, one in a topic it isn't
+    /// subscribed to, and one the notification passes over or fails on. Never
+    /// resolves while the operation does not arrive: the caller sets how long to
+    /// wait.
     pub async fn notification_once_valid(
         &self,
         topic_id: &TopicId,
         hash: &OpHash,
     ) -> Result<Option<Notification>, ToolNodeError> {
-        // Listening before following, so nothing in between is missed.
+        // Listening before following the topic, so nothing in between is missed.
         let mut events = self.store.events();
         let subscribed = self.list_topics()?;
         let Some(topic) = subscribed.into_iter().find(|topic| topic.id() == *topic_id) else {
@@ -263,7 +243,6 @@ impl ToolNode {
         }
     }
 
-    /// Opens the topic of this type and key, the same one on every device.
     pub async fn subscribe_to_public_topic(
         &self,
         topic_type: &str,
@@ -276,20 +255,15 @@ impl ToolNode {
         self.topics.open(&topic).await
     }
 
-    /// A topic, public or private, that this device already syncs.
     pub fn get_open_topic(&self, topic_id: &TopicId) -> Result<ToolTopic, ToolNodeError> {
         let open = self.topics.get(topic_id);
         open.ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()).into())
     }
 
-    /// Starts a private topic of this type, with this device as its first
-    /// member, able to add others.
     pub async fn create_private_topic(&self, topic_type: &str) -> Result<ToolTopic, ToolNodeError> {
         self.topics.create_private(topic_type).await
     }
 
-    /// Subscribes to the private topic someone shared, pending until someone in it
-    /// adds this device.
     pub async fn join_private_topic(
         &self,
         topic_type: &str,
@@ -302,16 +276,13 @@ impl ToolNode {
         self.topics.open(&topic).await
     }
 
-    /// Stops syncing the topic, private or not, and unsubscribes from it:
-    /// what this device has of it stays, and nothing more of it arrives.
-    /// Handles to it already given out are of a topic that no longer syncs.
+    /// What this device has of the topic stays. Handles already given out are of
+    /// a topic that no longer syncs.
     pub async fn unsubscribe_from_topic(&self, topic_id: &TopicId) -> Result<(), ToolNodeError> {
         self.topics.close(topic_id).await;
         Ok(self.store.topics.unsubscribe(topic_id)?)
     }
 
-    /// Everything the node says from now on: what its store says, and what
-    /// only the node knows. What is there already is read from the node.
     pub fn events(&self) -> NodeEvents {
         NodeEvents {
             store_events: self.store.events(),
@@ -319,11 +290,9 @@ impl ToolNode {
         }
     }
 
-    /// What whoever was too slow to hear every event hears instead: every
-    /// log of the tool's own topics with its length now, and every private
-    /// topic as one whose members changed. The versions and the change
-    /// requests are read from `versions`, and a short-lived message is only
-    /// worth it while fresh.
+    /// For whoever was too slow to hear every event. Versions and change requests
+    /// are read from `versions`, and a missed short-lived message is no longer
+    /// worth telling.
     pub fn events_to_catch_up(&self) -> Result<Vec<NodeEvent>, StoreError> {
         let mut events = Vec::new();
         for topic in self.list_topics()? {
@@ -341,10 +310,7 @@ impl ToolNode {
         Ok(events)
     }
 
-    /// What the tool shows as notifications of the operations a log just
-    /// got past the first `known`, as its notifications say, each with the
-    /// operation's hash, under which it is recorded as shown: none of this
-    /// device's own.
+    /// Of the log's operations past the first `known`.
     pub fn notifications(
         &self,
         grown: &GrownLog,
@@ -364,14 +330,12 @@ impl ToolNode {
                 Ok(notification) => {
                     shown.extend(notification.map(|notification| (logged.op.hash, notification)))
                 }
-                // The tool's to fix: the operation stands, unannounced.
                 Err(failed) => log::warn!("{} {failed}", self.tool().name()),
             }
         }
         Ok(shown)
     }
 
-    /// Where others in the tool's network dial this node.
     #[cfg(feature = "testing")]
     pub async fn endpoint_addr(&self) -> Result<EndpointAddr, ToolNodeError> {
         let endpoint = self.p2panda.endpoint().map_err(ToolNodeError::spawn)?;
@@ -379,16 +343,12 @@ impl ToolNode {
         Ok(iroh.addr())
     }
 
-    /// Tells this node where another one of the tool's network is, as
-    /// finding it on the local network would.
     #[cfg(feature = "testing")]
     pub async fn add_peer_address(&self, addr: EndpointAddr) -> Result<(), ToolNodeError> {
         let met = self.p2panda.insert_node_addr(addr).await;
         met.map_err(ToolNodeError::spawn)
     }
 
-    /// Closes every topic and the connection. The node itself goes away with
-    /// the last reference to it, and with it whatever still runs.
     pub async fn close(&self) {
         self.blobs.stop();
         if let Some(relay) = &self.relay {
@@ -403,17 +363,13 @@ impl ToolNode {
         self.pool.close().await;
     }
 
-    /// Closes once the relay holds every operation this device published
-    /// and every blob the tool needs that is here, so whoever the tool is
-    /// shared with gets it even if the person left right away; after
-    /// `limit`, closes anyway and the rest goes next time. Without a relay,
-    /// closes at once.
+    /// So whoever the tool is shared with gets it even if the person leaves right
+    /// away. After `limit`, closes anyway and the rest goes next time.
     pub async fn close_once_delivered(&self, limit: Duration) {
         self.wait_until_relay_has_everything(limit).await;
         self.close().await;
     }
 
-    /// Resolves once there is nothing left to deliver, or after `limit`.
     pub async fn wait_until_relay_has_everything(&self, limit: Duration) {
         if let Some(relay) = &self.relay {
             let me = self.credentials.verifying_key();

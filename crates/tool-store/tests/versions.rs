@@ -1,9 +1,3 @@
-//! A tool's versions: only its author publishes them, they begin with the
-//! rules the tool's genesis names, every operation is validated by the rules
-//! it names once a version has them, and nothing builds on what was written
-//! after a later change of the rules. Anyone else asks for changes there,
-//! which are accepted once the author's branch has them.
-
 mod fixtures;
 
 use std::sync::Arc;
@@ -19,22 +13,17 @@ use tool_store::{
     StoreEvent, ToolStore, Version, VersionOp, VersionRejection, WriteRejection,
 };
 
-/// Who made the list.
 const AUTHOR: &str = "the author";
 const ANNA: &str = "anna";
 
-/// Whoever goes by this name.
 fn author(name: &str) -> Author {
     Author::fictional(name)
 }
 
-/// The operation these tests call by this name.
 fn op_hash(name: &str) -> OpHash {
     OpHash::of(name.as_bytes())
 }
 
-/// The operations these tests call by these names, in the order of their
-/// hashes.
 fn op_hashes(names: &[&str]) -> Vec<OpHash> {
     let mut hashes: Vec<OpHash> = names.iter().map(|name| op_hash(name)).collect();
     hashes.sort();
@@ -57,7 +46,6 @@ fn list(validate: &str, title: &str) -> TestTool {
 const ANY_TEXT: &str = "export function validate(op) { return op.payload.text.length > 0; }";
 const SHORT_TEXT: &str = "export function validate(op) { return op.payload.text.length > 0 && op.payload.text.length < 5; }";
 
-/// The list as its author first made it: any text goes.
 fn first() -> Arc<Tool> {
     Arc::new(
         list(ANY_TEXT, "<h1>Hola</h1>")
@@ -78,17 +66,14 @@ fn after(previous: &Tool, validate: &str, title: &str) -> Arc<Tool> {
     )
 }
 
-/// The same rules with another look.
 fn restyled() -> Arc<Tool> {
     after(&first(), ANY_TEXT, "<h1>Llista</h1>")
 }
 
-/// New rules: only short texts.
 fn stricter() -> Arc<Tool> {
     after(&first(), SHORT_TEXT, "<h1>Hola</h1>")
 }
 
-/// The hash of a version's rules, which operations written under it name.
 fn rules(tool: &Tool) -> RulesHash {
     tool.rules_hash()
 }
@@ -97,8 +82,6 @@ fn store(tool: Arc<Tool>) -> ToolStore {
     ToolStore::new(tool, Database::open_in_memory().unwrap()).unwrap()
 }
 
-/// What `by` publishes in the versions topic at `seq` in their log, called
-/// `hash`.
 fn in_versions(hash: &str, by: &str, seq: u64, op: VersionOp) -> ReceivedVersionOp {
     ReceivedVersionOp {
         hash: op_hash(hash),
@@ -121,7 +104,6 @@ fn first_version() -> Version {
     version_with_bundle_of(&first(), &[])
 }
 
-/// Nobody has its files: `edit` only tells one from another.
 fn edited_version(edit: &str, parents: &[&Version]) -> Version {
     Version {
         bundle: BundleHash::of(edit.as_bytes()),
@@ -156,7 +138,6 @@ fn receive(store: &ToolStore, ops: impl IntoIterator<Item = ReceivedVersionOp>) 
     }
 }
 
-/// Takes two places in the author's log, `2 * version_index` and the next.
 fn release(store: &ToolStore, version_index: u64, tool: &Tool) -> Version {
     let published = store.versions.published().unwrap();
     let version = version_with_bundle_of(tool, &published.last().into_iter().collect::<Vec<_>>());
@@ -179,8 +160,6 @@ fn rejection_of(store: &ToolStore, by: &str, op: &ReceivedVersionOp) -> Option<V
     }
 }
 
-/// What Anna adds at `seq` in her log, called `hash`, written under the
-/// rules `under`.
 fn add_item(hash: &str, seq: u64, text: &str, under: RulesHash) -> ReceivedOp {
     ReceivedOp {
         seq,
@@ -220,7 +199,6 @@ fn hashes(store: &ToolStore, topic: &TopicId) -> Vec<OpHash> {
 fn only_the_author_publishes_versions() {
     let store = store(first());
     let one = release(&store, 0, &first());
-    // Anyone makes one, which is nothing by itself.
     let annas = edited_version("anna's", &[&one]);
     receive(&store, [version_op(ANNA, 0, &annas)]);
     let by_anna = ReceivedVersionOp {
@@ -234,7 +212,6 @@ fn only_the_author_publishes_versions() {
     receive(&store, [by_anna]);
     assert_eq!(store.versions.published().unwrap(), [one]);
 
-    // Nobody else begins the tool.
     let fresh = self::store(first());
     let begins = version_op(AUTHOR, 0, &first_version());
     assert_eq!(
@@ -246,9 +223,6 @@ fn only_the_author_publishes_versions() {
 
 #[test]
 fn a_tools_versions_begin_with_the_rules_its_genesis_names() {
-    // Not even the author begins the tool another way in its network: a
-    // first version with other rules is refused, and so is whatever comes
-    // after it.
     let other_rules = version_with_bundle_of(&stricter(), &[]);
     let hijacked = store(first());
     receive(
@@ -263,7 +237,6 @@ fn a_tools_versions_begin_with_the_rules_its_genesis_names() {
     assert!(hijacked.versions.published().unwrap().is_empty());
     assert!(!hijacked.versions.can_write().unwrap());
 
-    // A later version waits for the first one, then stands.
     let store = self::store(first());
     let (one, two) = (
         first_version(),
@@ -280,8 +253,6 @@ fn a_tools_versions_begin_with_the_rules_its_genesis_names() {
     );
     assert_eq!(store.versions.published().unwrap(), [one, two]);
 
-    // A device that runs a later version asks the same of the first one:
-    // every version's bundle carries the genesis as it was written.
     assert_eq!(stricter().genesis(), first().genesis());
     let later = self::store(stricter());
     receive(
@@ -293,8 +264,6 @@ fn a_tools_versions_begin_with_the_rules_its_genesis_names() {
     );
     assert!(later.versions.published().unwrap().is_empty());
 
-    // The author's own device does not begin it another way either, nor
-    // with a version that comes from another.
     let fresh = self::store(first());
     assert_eq!(
         rejection_of(&fresh, AUTHOR, &version_op(AUTHOR, 0, &other_rules)),
@@ -325,7 +294,6 @@ fn a_first_version_published_halfway_can_be_published_again() {
     receive(&store, [version_op(AUTHOR, 0, &halfway)]);
     assert!(store.versions.published().unwrap().is_empty());
 
-    // The same again, or changed meanwhile.
     let retried = version_op(AUTHOR, 1, &halfway);
     assert_eq!(rejection_of(&store, AUTHOR, &retried), None);
     let changed = edited_version("changed", &[]);
@@ -341,8 +309,6 @@ fn a_first_version_published_halfway_can_be_published_again() {
         std::slice::from_ref(&changed)
     );
 
-    // Nobody asks for anything on the one that was left halfway, nor does
-    // `main` go there.
     let stray = edited_version("stray", &[&halfway]);
     receive(&store, [version_op(ANNA, 0, &stray)]);
     let asking = change_request_op("r1", ANNA, 1, &stray);
@@ -380,12 +346,10 @@ fn main_never_leaves_a_version_behind() {
     let leaves = Some(VersionRejection::NotADescendantOfMain);
     assert_eq!(refused(&beside), leaves);
     assert_eq!(refused(&one), leaves);
-    // Where it is already is no version after it.
     assert_eq!(refused(&two), leaves);
     assert_eq!(refused(&after), None);
     assert_eq!(refused(&both), None);
 
-    // One that arrives so is refused, and all that comes after it.
     receive(
         &store,
         [set_main_head_op(7, &beside), set_main_head_op(8, &after)],
@@ -407,7 +371,6 @@ fn the_versions_topic_is_not_one_of_the_tools() {
         .collect();
     assert_eq!(listed, vec!["items"]);
     let versions = store.tool().versions_topic_id();
-    // A tool can't write a version as if it were one of its operations.
     let forged =
         store.validate_op_to_write(&versions, &author(AUTHOR), "version", json!({}), Vec::new());
     assert!(matches!(forged, Err(StoreError::UnknownTopic(_))));
@@ -432,7 +395,6 @@ fn nothing_is_written_or_read_until_a_version_has_its_rules() {
     );
     assert!(matches!(unready, Err(StoreError::NoVersion)));
 
-    // An operation that arrives before a version with its rules waits.
     store
         .receive(&topic, &add_item("a1", 0, "pa", rules(&first())))
         .unwrap();
@@ -459,7 +421,6 @@ fn an_operation_must_name_rules_the_author_published() {
     store
         .receive(&topic, &add_item("a1", 0, "pa", rules(&first())))
         .unwrap();
-    // Rules no version has: it waits, in case one comes.
     let mut misnamed = add_item("c1", 0, "pa", rules(&stricter()));
     misnamed.op.written.author = author("someone else");
     store.receive(&topic, &misnamed).unwrap();
@@ -473,21 +434,17 @@ fn each_operation_is_validated_by_the_rules_it_names() {
     release(&store, 1, &stricter());
     let topic = items(&store);
     let long = "un text ben llarg";
-    // Written under the first rules, which took any text: still valid.
     store
         .receive(&topic, &add_item("a1", 0, long, rules(&first())))
         .unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
-    // The same under today's rules is refused.
     store
         .receive(&topic, &add_item("a2", 1, long, rules(&stricter())))
         .unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
-    // A tool tells them apart by the rules each was written under.
     let read = whole_logs(&store, &topic).remove(0).ops.remove(0);
     assert_eq!(read.written.rules, rules(&first()));
     assert!(stricter().rules(&read.written.rules).is_some());
-    // What this device writes is under its own bundle's rules.
     let draft = |by: &str, text: &str| {
         store.validate_op_to_write(
             &topic,
@@ -502,7 +459,6 @@ fn each_operation_is_validated_by_the_rules_it_names() {
         Err(StoreError::Rejected(WriteRejection::Rules(_)))
     ));
     assert!(draft("pau", "pa").is_ok());
-    // Whatever anna writes comes after her refused operation.
     assert!(matches!(
         draft(ANNA, "pa"),
         Err(StoreError::Rejected(WriteRejection::AfterOwnPreviousOp(
@@ -517,8 +473,6 @@ fn a_new_look_changes_nothing_about_the_data() {
     release(&store, 0, &first());
     release(&store, 1, &restyled());
     let topic = items(&store);
-    // This device still has the first look: what the new one writes names
-    // the same rules, and is read.
     assert_eq!(rules(&restyled()), rules(&first()));
     store
         .receive(&topic, &add_item("a1", 0, "pa", rules(&restyled())))
@@ -540,12 +494,10 @@ fn what_newer_rules_made_waits_for_the_bundle_that_carries_them() {
         store
             .receive(&topic, &add_item("a1", 0, "pa", rules(&first())))
             .unwrap();
-        // Written under rules this device's bundle does not carry.
         store
             .receive(&topic, &add_item("a2", 1, "ous", rules(&stricter())))
             .unwrap();
         assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
-        // It keeps writing under its own rules.
         store
             .validate_op_to_write(
                 &topic,
@@ -557,8 +509,6 @@ fn what_newer_rules_made_waits_for_the_bundle_that_carries_them() {
             .unwrap();
         topic
     };
-    // The device moves to the new version's bundle: what waited is
-    // validated.
     let store = ToolStore::new(stricter(), Database::open(&path).unwrap()).unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1", "a2"]));
 }
@@ -573,27 +523,22 @@ fn nothing_builds_on_what_later_rules_made() {
     store
         .receive(&topic, &add_item("a1", 0, "pa", new))
         .unwrap();
-    // Under the first rules, naming something the later ones accepted: it
-    // is refused, as rules never read what later rules made.
     let mut names_later = add_item("b1", 0, "ous", old);
     names_later.op.written.author = author("bernat");
     names_later.op.written.op_type = "remove-item".to_string();
     names_later.op.written.payload = json!({ "item": op_hash("a1") });
     store.receive(&topic, &names_later).unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
-    // Under the later rules, the same is accepted.
     let mut names_same = names_later.clone();
     names_same.op.hash = op_hash("d1");
     names_same.op.written.author = author("dolors");
     names_same.op.written.rules = new;
     store.receive(&topic, &names_same).unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1", "d1"]));
-    // Nor does its own author go back to the first rules after it.
     store
         .receive(&topic, &add_item("a2", 1, "ous", old))
         .unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1", "d1"]));
-    // Side by side with it is fine: someone still on the old version.
     let mut beside = add_item("c1", 0, "un text ben llarg", old);
     beside.op.written.author = author("carme");
     store.receive(&topic, &beside).unwrap();
@@ -606,9 +551,6 @@ fn rules_that_were_replaced_do_not_come_back() {
     release(&store, 0, &first());
     release(&store, 1, &stricter());
 
-    // The first rules again, as they were: each set of rules has one place
-    // in the tool's past, which is how an operation's rules say when it was
-    // written. Not even a bundle can be made of it.
     let came_back = list(ANY_TEXT, "<h1>Hola</h1>")
         .bundle()
         .as_version_after(&stricter())
@@ -623,7 +565,6 @@ fn rules_that_were_replaced_do_not_come_back() {
     receive(&store, [again(&store)]);
     assert_eq!(store.versions.published().unwrap().len(), 2);
 
-    // The author's own device does not publish it either.
     let fresh = self::store(stricter());
     release(&fresh, 0, &first());
     release(&fresh, 1, &stricter());
@@ -631,7 +572,6 @@ fn rules_that_were_replaced_do_not_come_back() {
         rejection_of(&fresh, AUTHOR, &again(&fresh)),
         Some(VersionRejection::RulesCameBack)
     );
-    // The rules it has now, with another look, are no change of rules.
     let fresh = self::store(stricter());
     release(&fresh, 0, &first());
     release(&fresh, 1, &stricter());
@@ -672,13 +612,11 @@ fn anyone_but_the_author_asks_for_changes() {
     assert_eq!(requests[0].version, annas);
     assert_eq!(requests[0].merge_base, one);
 
-    // Asking is not publishing: the tool's versions are still the author's.
     assert_eq!(
         store.versions.published().unwrap(),
         std::slice::from_ref(&one)
     );
 
-    // Nor does it matter whether what one is on top of was asked for too.
     let bernats = edited_version("bernat's", &[&annas]);
     let ops = [
         version_op("bernat", 0, &bernats),
@@ -690,7 +628,6 @@ fn anyone_but_the_author_asks_for_changes() {
     assert_eq!(by_bernat.merge_base, one);
     assert_eq!(waiting().len(), 2);
 
-    // Before anything is signed, too.
     let unknown = edited_version("unknown", &[&one]);
     assert_eq!(
         rejection_of(
@@ -718,12 +655,10 @@ fn a_request_is_accepted_once_main_has_its_version() {
         version_op(ANNA, 0, &draft),
         version_op(ANNA, 1, &annas),
         change_request_op("r1", ANNA, 2, &annas),
-        // On top of it, before it is answered.
         version_op(ANNA, 3, &later),
         change_request_op("r2", ANNA, 4, &later),
     ];
 
-    // As it was asked, with nothing published since: it is the newest one.
     let store = self::store(first());
     release(&store, 0, &first());
     receive(&store, asking.clone());
@@ -737,8 +672,6 @@ fn a_request_is_accepted_once_main_has_its_version() {
     assert_eq!(accepted(&store), op_hashes(&["r1"]));
     let published = store.versions.published().unwrap();
     assert_eq!(published, [one.clone(), annas.clone()]);
-    // What it changed is still told from where it began, and what the next
-    // one changes from what was taken in.
     let requests = store.versions.change_requests().unwrap();
     assert_eq!(requests[0].merge_base, one);
     assert_eq!(requests[1].merge_base, annas);
@@ -749,7 +682,6 @@ fn a_request_is_accepted_once_main_has_its_version() {
     );
     assert_eq!(accepted(&store), [op_hash("r1"), op_hash("r2")]);
 
-    // With others published since, in a version made from both.
     let store = self::store(first());
     release(&store, 0, &first());
     receive(&store, asking);
@@ -778,8 +710,6 @@ fn the_authors_log_is_enough_to_follow_main() {
     let annas = edited_version("anna's", &[&draft]);
     let next = edited_version("next", &[&annas]);
 
-    // The author's device has what Anna asks for, and copies to its log what
-    // is not there.
     let store = store(first());
     release(&store, 0, &first());
     receive(
@@ -801,7 +731,6 @@ fn the_authors_log_is_enough_to_follow_main() {
         [draft.clone(), annas.clone()]
     );
     assert!(missing_from_authors_log(&one).is_empty());
-    // Before that, `main` can't go there.
     assert_eq!(
         rejection_of(&store, AUTHOR, &set_main_head_op(2, &annas)),
         Some(VersionRejection::UnknownVersion)
@@ -812,7 +741,6 @@ fn the_authors_log_is_enough_to_follow_main() {
         std::slice::from_ref(&annas)
     );
 
-    // Whoever never gets Anna's log, or gets one she forked, follows it all.
     let authors = [
         version_op(AUTHOR, 0, &one),
         set_main_head_op(1, &one),
@@ -897,8 +825,6 @@ fn what_names_a_version_waits_for_it() {
         .collect();
     assert_eq!(told, [one, two.clone(), annas]);
 
-    // Whatever comes after a refused one is refused when it arrives or
-    // after.
     let bernats = edited_version("bernat's", &[&two]);
     receive(
         &store,
@@ -944,16 +870,12 @@ fn the_order_versions_arrive_in_changes_nothing() {
         version_op("bernat", 0, &bernats),
         change_request_op("r3", "bernat", 1, &bernats),
         decline_op("d1", AUTHOR, 11, "r3"),
-        // The same edit, made by someone else too.
         version_op("dolors", 0, &bernats),
         change_request_op("r4", "dolors", 1, &bernats),
-        // From a version nobody published.
         version_op("carme", 0, &nowhere),
         change_request_op("x1", "carme", 1, &nowhere),
-        // From a first version the author left halfway, and took in later.
         version_op("ferran", 0, &stray),
         change_request_op("x2", "ferran", 1, &stray),
-        // Someone who begins the tool again.
         version_op("pere", 0, &one),
         version_op("pere", 1, &edited_version("pere's", &[&one])),
     ];
@@ -1028,7 +950,6 @@ fn the_author_declines_a_request_that_waits() {
     let declining =
         |request: &str| rejection_of(&store, AUTHOR, &decline_op("d", AUTHOR, 2, request));
 
-    // Only the author declines, and only a request.
     receive(&store, [decline_op("d0", ANNA, 2, "r1")]);
     assert_eq!(declining(&format!("{AUTHOR}-0")), answers_nothing);
     assert_eq!(requests_in_state(&store, RequestState::Waiting).len(), 2);
@@ -1044,8 +965,6 @@ fn the_author_declines_a_request_that_waits() {
     );
     assert_eq!(declining("r1"), answers_nothing);
 
-    // Once `main` has it, it was accepted, whatever was said before, and
-    // is no longer there to decline.
     receive(
         &store,
         [version_op(AUTHOR, 3, &annas), set_main_head_op(4, &annas)],
@@ -1093,19 +1012,14 @@ fn a_device_wants_the_newest_bundle_and_the_requests_that_are_its_business() {
             .collect()
     };
     let bundle_of = |tool: &Tool| (tool.bundle().hash(), author(AUTHOR));
-    // Nothing until a version arrives.
     assert!(wanted(ANNA).is_empty());
 
     release(&store, 0, &first());
     assert_eq!(wanted(ANNA), [bundle_of(&first())]);
 
-    // A newer version's bundle takes the place of the one before it.
     release(&store, 1, &restyled());
     assert_eq!(wanted(ANNA), [bundle_of(&restyled())]);
 
-    // A change request's bundle only reaches the tool's author and whoever
-    // asked, with that of the version it was made from, which others may
-    // have let go. Those of the versions in between reach nobody.
     let one = first_version();
     let draft = edited_version("a draft", &[&one]);
     let asked = edited_version("anna's", &[&draft]);
@@ -1122,7 +1036,6 @@ fn a_device_wants_the_newest_bundle_and_the_requests_that_are_its_business() {
     assert_eq!(wanted(ANNA), [bundle_of(&restyled()), requested, base]);
     assert_eq!(wanted(AUTHOR), [bundle_of(&restyled()), requested, base]);
     assert_eq!(wanted("bernat"), [bundle_of(&restyled())]);
-    // Once answered there is nothing left to compare.
     receive(&store, [decline_op("d1", AUTHOR, 4, "r1")]);
     assert_eq!(wanted(AUTHOR), [bundle_of(&restyled()), requested]);
 }
@@ -1137,7 +1050,6 @@ fn every_operation_taken_in_is_told_valid_yet_or_not() {
             .count()
     };
     let topic = items(&store);
-    // Waits for a version with its rules.
     let waiting = add_item("a1", 0, "pa", rules(&first()));
     store.receive(&topic, &waiting).unwrap();
     assert!(hashes(&store, &topic).is_empty());
@@ -1145,7 +1057,6 @@ fn every_operation_taken_in_is_told_valid_yet_or_not() {
 
     release(&store, 0, &first());
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
-    // The version, and `main` moving to it.
     assert_eq!(taken_in(), 2);
 }
 

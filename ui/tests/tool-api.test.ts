@@ -1,5 +1,3 @@
-// A tool's call to others that the person has to decide something of: it is
-// made again once they have, and they are asked no more than needed.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 

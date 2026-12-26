@@ -7,8 +7,7 @@ import { type Answer, simulateGateway } from '../setup/gateway.ts';
 import { inToolFrame, inToolWindow, leaveTool } from '../setup/gestures.ts';
 import { toolFile, ui } from '../setup/tool-files.ts';
 
-/** The coding agent breaks it another way the first time, so there is
- * something to fix again. */
+/** So that there is something to fix again. */
 const BROKEN_ANEW = 'anotherMissingFunction();';
 
 describe('a tool that goes wrong while someone uses it', () => {
@@ -37,7 +36,6 @@ describe('a tool that goes wrong while someone uses it', () => {
 				(await marta.$('editor-conversation').getText()).includes(said),
 			{ timeoutMsg: `the coding agent never said ${said}` },
 		);
-		// Nothing to talk over it, and the text box to go on from.
 		await marta.browser.$('#editor-typed').waitForDisplayed();
 		await marta.$('editor-hand-in').waitForClickable();
 		await marta.$('editor-hand-in').click();
@@ -79,7 +77,7 @@ describe('a tool that goes wrong while someone uses it', () => {
 	step(
 		'its window shows the new version, and what is wrong with it',
 		async () => {
-			// It loads again by itself, maybe just as it is tapped.
+			// It may load again just as it is tapped.
 			const failing = () =>
 				inToolFrame(marta, async () => {
 					await marta.browser.$('#fail').click();

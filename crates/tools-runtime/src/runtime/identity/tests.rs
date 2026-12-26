@@ -177,7 +177,6 @@ async fn a_tool_she_lets_know_gets_her_name_and_her_picture() {
 
     assert_eq!(told["name"], "Marta");
     assert_eq!(told["avatar"], json!(Base64(JPEG.to_vec())));
-    // Only this time: there is nothing to take back.
     assert_eq!(device.tools.identity_permissions().await.unwrap(), []);
     device.close().await;
 }

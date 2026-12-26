@@ -104,7 +104,6 @@ fn changing_the_rules_changes_the_network() {
     let with_notify_removed = read(word_list().without("notifications/words/add-word.js")).unwrap();
     assert_ne!(original.id(), stricter.id());
     assert_ne!(original.id(), made_private.id());
-    // A notification is not a rule.
     assert_eq!(original.id(), with_notify_removed.id());
 }
 

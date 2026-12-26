@@ -1,7 +1,5 @@
-//! What a talk with the voice model costs as it goes on. ElevenLabs charges
-//! the time it is connected and the text its model reads and writes, but
-//! says neither: the time is measured here, and the text guessed from what
-//! passes by.
+//! ElevenLabs charges the time a talk is connected and the text its model reads and writes,
+//! but says neither: the time is measured here, and the text guessed from what passes by.
 
 use std::time::Instant;
 
@@ -9,7 +7,6 @@ use serde::Deserialize;
 
 use crate::models::{ESTIMATED_BYTES_PER_TOKEN, VOICE, VoiceUsage};
 
-/// As much of what the model says as tells what it read and wrote.
 #[derive(Deserialize)]
 #[serde(tag = "type")]
 enum ModelEvent {
@@ -36,7 +33,7 @@ enum ModelEvent {
 
 pub(crate) struct TalkMeter {
     began_at: Instant,
-    /// All that was said and told so far: each response reads it again.
+    /// Each response reads all of it again.
     conversation_bytes: u64,
     read_bytes: u64,
     written_bytes: u64,
@@ -54,7 +51,6 @@ impl TalkMeter {
         }
     }
 
-    /// Text the phone put in the conversation.
     pub fn phone_told(&mut self, text: &str) {
         self.conversation_bytes += text.len() as u64;
     }
@@ -80,7 +76,7 @@ impl TalkMeter {
         }
     }
 
-    /// What the talk cost since this was last asked.
+    /// Counts them as charged from then on.
     pub fn credits_not_charged_yet(&mut self) -> u64 {
         let all = VOICE.credits_for(&self.usage());
         let not_charged = all.saturating_sub(self.charged_credits);

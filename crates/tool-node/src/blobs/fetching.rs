@@ -1,5 +1,4 @@
-//! Installing from a link: the bundle it names comes from the relay, before
-//! there is a tool to have a node.
+//! For installing from a link, before there is a tool to have a node.
 
 use std::collections::HashSet;
 
@@ -14,8 +13,6 @@ use crate::Blobs;
 /// Each may weigh as much as a blob may, all in memory until it is checked.
 const FILES_FETCHED_AT_ONCE: usize = 6;
 
-/// The bundle a link names, fetched from the relay: its list, then the
-/// files this device lacks, a few at a time.
 pub async fn fetch_bundle_from_relay(
     blobs: &Blobs,
     relay: &dyn BlobRelay,
@@ -25,7 +22,7 @@ pub async fn fetch_bundle_from_relay(
     if !blobs.has(root).await {
         download_blob(blobs, relay, root).await?;
     }
-    // Files with the same contents are one blob, fetched once.
+    // Files with the same contents are one blob.
     let files: HashSet<Hash> = blobs.bundle_blobs(bundle).await.into_iter().collect();
     futures::stream::iter(files)
         .map(|file| async move {

@@ -1,9 +1,4 @@
-//! Who is calling. People sign in with Google or Apple, through the
-//! phone's own sheet, and the phone brings the token that sheet signed for
-//! them. The gateway checks it against the keys its signer publishes, names
-//! the account after the person's number there, and hands back a session of
-//! its own that it signed and that runs out. Nothing is kept: a session is
-//! believed for its signature.
+//! Nothing is kept: a session is believed for its signature.
 
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
@@ -15,25 +10,18 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::Error;
 
-/// Someone whose tokens sign people in to the app.
 #[derive(Clone, Debug)]
 pub struct SignInProvider {
-    /// What the phone calls them, and what an account is named after:
-    /// under another name everybody would have another account.
+    /// Accounts are named after it: under another name everybody would have another account.
     name: &'static str,
-    /// Who its tokens say they are from.
     token_issuers: &'static [&'static str],
-    /// What the app is called there: the tokens its sign-in gives out are
-    /// for one of these and no other.
+    /// The audiences its tokens may be for.
     app_ids: Vec<String>,
-    /// Where they publish the keys they sign with.
     pub keys_url: String,
 }
 
 impl SignInProvider {
-    /// `client_ids` are the app's client ids at Google: the "web
-    /// application" one the phones sign in with, and the "desktop app" one
-    /// computers do.
+    /// The "web application" id the phones sign in with, and the computers' "desktop app" one.
     pub fn google(client_ids: Vec<String>) -> Self {
         SignInProvider {
             name: "google",
@@ -43,7 +31,6 @@ impl SignInProvider {
         }
     }
 
-    /// `bundle_id` is the app's in the App Store.
     pub fn apple(bundle_id: String) -> Self {
         SignInProvider {
             name: "apple",
@@ -54,10 +41,9 @@ impl SignInProvider {
     }
 }
 
-/// Who signs people in, and how the gateway's own sessions are signed.
 #[derive(Clone, Debug)]
 pub struct SignIn {
-    /// What sessions are signed with. Another one signs everybody out.
+    /// Another one signs everybody out.
     pub session_secret: String,
     pub providers: Vec<SignInProvider>,
 }
@@ -72,15 +58,12 @@ impl SignIn {
 }
 
 const SESSION_DURATION: Duration = Duration::from_secs(30 * 24 * 60 * 60);
-/// How soon a signer's keys may be fetched again for a key that is not
-/// among them.
 const KEYS_REFETCH_INTERVAL: Duration = Duration::from_secs(60);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Serialize, Deserialize)]
 struct Claims {
-    /// In a signer's token the person's number there; in a session, the
-    /// account.
+    /// The person's number at the provider in its token; the account in a session.
     sub: String,
     #[serde(default)]
     exp: u64,
@@ -110,11 +93,9 @@ impl Sessions {
         }
     }
 
-    /// The key of a signer's that signed a token, by the id the token names.
     async fn key(&self, signer: &Signer, id: &str) -> Result<DecodingKey, Error> {
         let mut keys = signer.published_keys.lock().await;
-        // Signers change their keys now and then: one that is not known may
-        // be new, but is not asked after more than once a minute.
+        // An unknown key may be a new one, but is not asked for more than once a minute.
         let ask = match &*keys {
             Some((keys, at)) => keys.find(id).is_none() && at.elapsed() > KEYS_REFETCH_INTERVAL,
             None => true,
@@ -134,12 +115,10 @@ impl Sessions {
         Ok(DecodingKey::from_jwk(key)?)
     }
 
-    /// The account of whoever a signer signed this token for, in this app.
     async fn verify_token(&self, signer: &Signer, token: &str) -> Result<String, Error> {
         let unsigned = || Error::NotSignedForTheApp(signer.provider.name);
         let header = decode_header(token).map_err(|_| unsigned())?;
-        // Signed with one of the signer's published keys, never with a
-        // secret: a token cannot pick a way of signing that needs no key.
+        // Never a secret: a token cannot pick a way of signing that needs no published key.
         if !matches!(header.alg, Algorithm::RS256 | Algorithm::ES256) {
             return Err(unsigned());
         }
@@ -148,14 +127,12 @@ impl Sessions {
         expected.set_audience(&signer.provider.app_ids);
         expected.set_issuer(signer.provider.token_issuers);
         let signed = decode::<Claims>(token, &key, &expected).map_err(|_| unsigned())?;
-        // Not the person's number itself: that is theirs, and stays here.
+        // Hashed: the person's number at the provider stays here.
         let account =
             blake3::hash(format!("{}:{}", signer.provider.name, signed.claims.sub).as_bytes());
         Ok(account.to_hex().to_string())
     }
 
-    /// Signs someone in with the token their provider signed for them.
-    /// Gives the session their calls then come with.
     pub async fn sign_in(&self, provider_name: &str, token: &str) -> Result<String, Error> {
         let mut signers = self.signers.iter();
         let signer = signers.find(|signer| signer.provider.name == provider_name);
@@ -171,8 +148,6 @@ impl Sessions {
         Ok(encode(&Header::default(), &session, &secret)?)
     }
 
-    /// The account a session is for, if this gateway signed it and it has
-    /// not run out.
     pub fn account(&self, session: &str) -> Option<String> {
         let secret = DecodingKey::from_secret(self.signin.session_secret.as_bytes()).ok()?;
         let signed = decode::<Claims>(session, &secret, &Validation::new(Algorithm::HS256));
@@ -180,7 +155,6 @@ impl Sessions {
     }
 }
 
-// What a session must outlive is the clock, which tests cannot wait for.
 #[cfg(test)]
 mod tests {
     use std::time::SystemTime;

@@ -10,15 +10,13 @@ describe('the tool editor, talked and typed to', () => {
 	const { launch, step } = temporaryDevices();
 	let app: App;
 
-	// A change asked for in green keeps running, for it to be stopped. The
-	// whole request is matched: the editor's instructions say "verdict".
+	// Matched whole: the editor's instructions say "verdict".
 	simulateGateway(asked =>
 		asked.includes('Fes el fons verd')
 			? undefined
 			: 'De moment no he canviat res.',
 	);
 
-	/** The conversation's lines, each as who said it and what. */
 	const lines = () =>
 		app.browser.execute(() =>
 			[
@@ -78,8 +76,6 @@ describe('the tool editor, talked and typed to', () => {
 		await app.$('editor-talk').click();
 		// The text bar has a stop of its own, there until it has faded out.
 		await typedBox(app).waitForExist({ reverse: true });
-		// The mic goes on listening while it runs: Stop is beside it, where
-		// Save was.
 		assert.ok(await app.$('editor-mute').isEnabled());
 		await app.$('editor-stop').waitForDisplayed();
 		await app.$('editor-stop').click();

@@ -2,7 +2,6 @@ use std::{fs, io, path::PathBuf};
 
 use tool::ToolId;
 
-/// Where everything the runtime keeps on the device lives.
 #[derive(Clone)]
 pub struct DataFolder {
     path: PathBuf,
@@ -21,8 +20,6 @@ impl DataFolder {
     }
 
     // TODO: keep these in the device keystore too.
-    /// The device's one key pair, which signs everything it publishes in every
-    /// tool.
     pub fn credentials(&self) -> io::Result<tool_node::Credentials> {
         let path = self.path.join("credentials.json");
         if let Ok(stored) = fs::read(&path)
@@ -35,14 +32,11 @@ impl DataFolder {
         Ok(credentials)
     }
 
-    /// Everything one tool's node stores: every version of the tool keeps
-    /// the same one.
     pub(crate) fn network_dir(&self, tool_id: ToolId) -> io::Result<PathBuf> {
         self.dir_among_networks(&tool_id.to_string())
     }
 
-    /// Where a node runs for a tool that is only looked at: a folder of its
-    /// own each time, which whoever asks for it removes.
+    /// The caller removes it.
     pub(crate) fn new_temporary_network_dir(&self) -> io::Result<PathBuf> {
         self.dir_among_networks(&format!("checking-{}", uuid::Uuid::new_v4().simple()))
     }
@@ -57,8 +51,6 @@ impl DataFolder {
         self.path.join("networks")
     }
 
-    /// The iroh-blobs store: the blobs tools' operations name, and the
-    /// bundles of installed tools.
     pub(crate) fn blob_store_dir(&self) -> PathBuf {
         self.path.join("blob-store")
     }

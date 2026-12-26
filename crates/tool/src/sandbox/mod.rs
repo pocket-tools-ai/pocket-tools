@@ -10,29 +10,23 @@ use crate::{OpHash, WrittenOp};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
-    /// Counted in the engine's interrupt checks, not single instructions:
-    /// QuickJS makes one every ten thousand loop turns or function calls.
+    /// QuickJS's interrupt checks: one every ten thousand loop turns or calls.
     pub steps: u64,
     pub memory_bytes: usize,
     /// Never for a rule, whose verdict can't depend on the clock.
     pub deadline: Option<Instant>,
 }
 
-/// Every peer must reach the same verdict on the same operation, so these are
-/// part of the protocol: changing them splits old and new app versions.
-/// A notification runs within the same.
+/// Part of the protocol: changing them splits old and new app versions.
 pub(crate) const VALIDATE_LIMITS: Limits = Limits {
     steps: 2_000,
     memory_bytes: 32 * 1024 * 1024,
     deadline: None,
 };
 
-// Part of the protocol, as the limits are: a rule that asks `ctx.getLog`
-// for more throws on every device.
+// Part of the protocol, as the limits are.
 pub const MAX_LOG_OPS: u32 = 1_000;
 
-// Only whether the file loads and exports its function: what it does with
-// real operations can't be known before it judges them.
 const EXPORT_CHECK_LIMITS: Limits = Limits {
     steps: 100,
     memory_bytes: 16 * 1024 * 1024,
@@ -57,24 +51,19 @@ pub enum SandboxError {
     Async(String),
 }
 
-/// What `ctx.get` and `ctx.getLog` answer inside a tool's rules: always a
-/// valid operation of the topic. Anything else stops the rule, which never
-/// sees it. What a rule asks for that is not the hash of an operation never
-/// gets here: the sandbox refuses it itself.
+/// An error stops the rule, which never sees it.
 pub trait OperationLookup {
     fn get(&self, hash: &OpHash) -> Result<WrittenOp, LookupError>;
     fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, LookupError>;
 }
 
-// Every device must reach the same verdict, and one that lacks an operation,
-// or has not judged it yet, can't tell what the others answer for it: the
-// rule stops there, and its verdict waits until that operation has its own.
+// The verdict waits for it: this device can't tell what those that have it
+// answer.
 #[derive(thiserror::Error, Debug, Clone, Copy, PartialEq, Eq)]
 #[error("it names operation {0}, which this device does not have")]
 pub struct MissingOp(pub OpHash);
 
-// As in Holochain, what an operation depends on being invalid makes it
-// invalid: a rule never has to handle a reference to nothing.
+// As in Holochain, what depends on an invalid operation is invalid.
 #[derive(thiserror::Error, Debug, Clone, PartialEq, Eq)]
 pub enum InvalidReference {
     #[error("it names operation {0}, which was refused")]
@@ -93,11 +82,8 @@ pub enum LookupError {
     Invalid(#[from] InvalidReference),
 }
 
-/// What answers a method the code calls, with its arguments.
 pub(crate) type AnswerMethod<'a> = dyn Fn(&str, Vec<Value>) -> Result<Value, String> + 'a;
 
-/// A topic with nothing in it to look up: whatever a rule names, it waits
-/// for.
 pub struct EmptyTopic;
 
 impl OperationLookup for EmptyTopic {
@@ -110,9 +96,6 @@ impl OperationLookup for EmptyTopic {
     }
 }
 
-/// Code of the tool that runs here, such as a `validate.js` or the
-/// `index.js` of a function, parsed once into bytecode that every call runs
-/// in a fresh, limited runtime.
 #[derive(Clone)]
 pub struct Script {
     source: String,
@@ -120,7 +103,6 @@ pub struct Script {
 }
 
 impl Script {
-    /// The script, once it is known to load and export `function`.
     pub(crate) fn compile(source: String, function: &str) -> Result<Self, SandboxError> {
         let bytecode = quickjs::compile(&source)?;
         quickjs::exports(&bytecode, function, EXPORT_CHECK_LIMITS)?;
@@ -130,10 +112,8 @@ impl Script {
         })
     }
 
-    /// Calls `function(args, ctx)`, where `ctx` holds `ctx_values` plus
-    /// `ctx.get` and `ctx.getLog`, answered by `context`. It stops at the
-    /// first lookup `context` does not answer with an operation: what the
-    /// rule would ask next may depend on the answer.
+    /// Stops at the first lookup that gives no operation: what the rule would
+    /// ask next may depend on it.
     pub(crate) fn call(
         &self,
         function: &str,
@@ -145,8 +125,6 @@ impl Script {
         quickjs::call(&self.bytecode, function, args, ctx_values, context, limits)
     }
 
-    /// Calls `function(args, ctx)`, where `ctx` has these methods, answered
-    /// by `answer`: what it refuses is thrown in the code.
     pub(crate) fn call_with_methods(
         &self,
         function: &str,

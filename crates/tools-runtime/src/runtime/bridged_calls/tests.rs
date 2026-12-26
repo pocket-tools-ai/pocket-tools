@@ -30,7 +30,6 @@ const ADDS_ITEM: &str = "export function call({ text }, ctx) {
     return {};
 }";
 
-/// A list that says what is in it.
 fn list(name: &str) -> TestTool {
     shopping_list()
         .name(name)
@@ -50,7 +49,6 @@ async fn list_with(device: &Device, name: &str, item: &str) -> ToolId {
     list
 }
 
-/// Says what the test has her say, in order, and keeps what she was asked.
 struct Marta {
     tools: ToolsRuntime,
     will_say: Mutex<VecDeque<Says>>,
@@ -59,11 +57,9 @@ struct Marta {
 
 enum Says {
     Only(Vec<ToolId>),
-    /// Lets these answer, only until the tool is closed.
     OnlyThisTime(Vec<ToolId>),
     Yes,
     No,
-    /// Closes it without deciding.
     Nothing,
 }
 
@@ -91,8 +87,7 @@ impl Marta {
     }
 }
 
-/// A tool on Marta's screen: it makes a call again each time she decides
-/// what it needs, as the interface does (`ui/src/lib/tool-api.ts`).
+/// Calls again each time she decides, as `ui/src/lib/tool-api.ts` does.
 struct Page {
     tool: Arc<Tool>,
     marta: Arc<Marta>,
@@ -230,7 +225,6 @@ async fn a_tool_reads_from_the_ones_the_person_grants() {
     let marta = Marta::at(&device);
     let summary = device.create(summary_of_items()).await;
     let page = page(&device, summary, &marta).await;
-    // No tool can answer: there is nothing to ask her.
     assert_eq!(
         page.call_all_named("items", &json!({})).await,
         Ok(json!([]))
@@ -255,7 +249,6 @@ async fn a_tool_reads_from_the_ones_the_person_grants() {
             .iter()
             .all(|target| target.permission.is_none())
     );
-    // It goes on without asking, now that she has said.
     assert_eq!(page.call_all_named("items", &json!({})).await, both);
     assert_eq!(marta.permissions_of_calls(), []);
     assert_eq!(
@@ -286,12 +279,9 @@ async fn of_several_granted_the_preferred_answers_when_only_one_should() {
     assert_eq!(page.call_one_named("items", &json!({})).await, from_viatge);
     assert_eq!(page.call_one_named("items", &json!({})).await, from_viatge);
     assert_eq!(marta.permissions_of_calls().len(), 2);
-    // That took no permission from the other.
     let all = page.call_all_named("items", &json!({})).await.unwrap();
     assert_eq!(all.as_array().unwrap().len(), 2);
 
-    // Where permissions are managed both are there, and each can be denied
-    // alone.
     let [permissions] = &device
         .tools
         .bridged_call_permissions(summary)
@@ -327,7 +317,6 @@ async fn of_several_granted_the_preferred_answers_when_only_one_should() {
             .set_bridged_call_permissions(caller, function_hash, both, Vec::new());
     granting.await.unwrap();
 
-    // The preferred one gone, no other takes its place unasked.
     device.tools.uninstall(viatge).await.unwrap();
     marta.will_say(Says::Nothing);
     assert_eq!(page.call_one_named("items", &json!({})).await, nobody());
@@ -369,7 +358,6 @@ async fn she_is_asked_again_for_a_new_tool_and_when_none_granted_is_left() {
     let permissions_of_calls = marta.permissions_of_calls();
     let denied = Some(Permission::Denied);
     assert_eq!(permissions_of_calls[0].targets[0].permission, denied);
-    // Letting none is an answer too.
     assert_eq!(
         page.call_all_named("items", &json!({})).await,
         Ok(json!([]))
@@ -590,7 +578,6 @@ async fn what_is_allowed_only_this_time_is_asked_again_once_the_tool_is_opened_a
     assert_eq!(page.call_all_named("items", &json!({})).await, from_compra);
     assert_eq!(page.call_all_named("items", &json!({})).await, from_compra);
     assert_eq!(marta.permissions_of_calls().len(), 1);
-    // Nothing of it was kept.
     let kept = device
         .tools
         .bridged_call_permissions(summary)

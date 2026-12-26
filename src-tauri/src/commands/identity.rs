@@ -5,7 +5,6 @@ use crate::changed::WithWhatChanged;
 use tool::ToolId;
 use tools_runtime::{AvatarChange, IdentityPermission, InstalledTool, Permission, ToolsRuntime};
 
-/// The installed tools, the identity tool among them.
 #[tauri::command]
 #[specta::specta]
 pub async fn installed_tools(
@@ -14,15 +13,14 @@ pub async fn installed_tools(
     Ok(tools.installed_tools().await)
 }
 
-/// The name the person goes by, empty until they say it, or nothing where
-/// there never was an identity tool.
+/// Empty until the person says it; `None` where there never was an identity tool.
 #[tauri::command]
 #[specta::specta]
 pub async fn identity_name(tools: State<'_, ToolsRuntime>) -> Result<Option<String>, CommandError> {
     Ok(tools.identity_name().await?)
 }
 
-/// The person's picture, in base64.
+/// In base64.
 #[tauri::command]
 #[specta::specta]
 pub async fn identity_avatar_jpeg(
@@ -42,7 +40,6 @@ pub async fn save_identity(
     Ok(tools.save_identity(&name, avatar).await?)
 }
 
-/// The tools that asked who the person is, and what they said to each.
 #[tauri::command]
 #[specta::specta]
 pub async fn identity_permissions(

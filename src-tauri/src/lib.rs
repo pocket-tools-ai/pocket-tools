@@ -33,20 +33,14 @@ macro_rules! run_or_build_env {
     };
 }
 
-/// The Supabase project tools sync and share through, as this device signs
-/// in to it with `credentials`: its URL and its publishable key. Set by
-/// `just dev` to the local one, and when the app is built, to the deployed
-/// one.
 pub fn supabase(credentials: tool_node::Credentials) -> Option<supabase_relay::Supabase> {
     let url = run_or_build_env!("SUPABASE_URL").filter(|url| !url.is_empty())?;
     let key = run_or_build_env!("SUPABASE_KEY").filter(|key| !key.is_empty())?;
     Some(supabase_relay::Supabase::new(&url, &key, credentials))
 }
 
-/// The iroh relay every device homes on, so that tools' nodes reach each
-/// other over the internet: n0's public one in Europe, unless IROH_RELAY_URL
-/// names another. One relay for everyone means a device is reached by its
-/// key alone.
+/// n0's public relay in Europe, unless IROH_RELAY_URL names another. One relay for everyone
+/// means a device is reached by its key alone.
 pub fn iroh_relay() -> Option<tool_node::RelayUrl> {
     let url = run_or_build_env!("IROH_RELAY_URL")
         .filter(|url| !url.is_empty())
@@ -56,14 +50,10 @@ pub fn iroh_relay() -> Option<tool_node::RelayUrl> {
         .ok()
 }
 
-/// Where the agent gateway that holds the tool editor's models answers. Set by
-/// `just dev` to the local one, until there is a deployed one.
 pub fn agent_gateway_url() -> Option<String> {
     run_or_build_env!("AGENT_GATEWAY_URL")
 }
 
-/// Where a tool's link points: the tool viewer, which the phone hands to
-/// the app where it is installed. Set by `just dev` to the local one.
 pub fn viewer_url() -> reqwest::Url {
     run_or_build_env!("VIEWER_URL")
         .filter(|url| !url.is_empty())
@@ -75,10 +65,8 @@ pub fn viewer_url() -> reqwest::Url {
         .unwrap_or_else(|| links::PUBLIC_VIEWER.parse().expect("a URL"))
 }
 
-/// The app's client at Google that this device signs in with: on a phone
-/// the "web application" one, which the phone's sheet gives tokens for; on
-/// a computer the "desktop app" one, whose secret a browser sign-in needs
-/// and Google does not count as secret. Set when the app is built, or run.
+/// A phone's sign-in sheet gives tokens for the "web application" client. A computer's browser
+/// sign-in needs the "desktop app" one's secret, which Google does not count as secret.
 pub fn google_client() -> Option<GoogleClient> {
     #[cfg(mobile)]
     let client = GoogleClient {
@@ -99,8 +87,6 @@ pub struct GoogleClient {
     pub secret: Option<String>,
 }
 
-/// The Sentry project the reports the person sends go to. Set when the app is
-/// built, or run; without it the app offers to send none.
 pub fn sentry_dsn() -> Option<tauri_plugin_sentry_reporting::Dsn> {
     let dsn = run_or_build_env!("SENTRY_DSN").filter(|dsn| !dsn.is_empty())?;
     dsn.parse()
@@ -108,8 +94,6 @@ pub fn sentry_dsn() -> Option<tauri_plugin_sentry_reporting::Dsn> {
         .ok()
 }
 
-/// Which of its environments Sentry keeps this build's reports under: the
-/// `ENV` that chose the settings it was built with.
 pub fn environment() -> &'static str {
     option_env!("ENV")
         .filter(|environment| !environment.is_empty())
@@ -182,9 +166,9 @@ pub fn run() {
             });
         },
     );
-    // A link opened while the app runs reaches the running app instead of
-    // starting another. Development and the e2e tests run several side by
-    // side. It must come before deep-link to hand links over.
+    // A link opened while the app runs reaches the running app, except in development and
+    // the e2e tests, which run several side by side. It must come before deep-link to
+    // hand links over.
     #[cfg(all(not(mobile), not(feature = "e2e-tests")))]
     let builder = if tauri::is_dev() {
         builder
@@ -235,14 +219,11 @@ pub fn run() {
     builder
         .manage(opened_queue)
         .plugin(tauri_plugin_fs::init())
-        // The tool editor's coding agent calls the agent gateway from the
-        // launcher's window, past what a webview may fetch.
+        // The coding agent calls the agent gateway past what a webview may fetch.
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_deep_link::init())
-        // Whoever uses the tool editor's models signs in with the phone's
-        // own sheet, and buys the plan that pays for them in its store.
         .plugin(tauri_plugin_google_auth::init())
         .plugin(tauri_plugin_iap::init())
         .plugin(tauri_plugin_sharekit::init())
@@ -263,7 +244,6 @@ pub fn run() {
                 }
             }
             open_requests::start_queueing_open_requests(app.handle());
-            // Its pages' ground until the interface draws, as a tool's window.
             #[cfg(desktop)]
             if let Some(window) = app.get_webview_window("main") {
                 let theme = window.theme().unwrap_or(tauri::Theme::Light);
@@ -304,13 +284,9 @@ pub fn run() {
         });
 }
 
-/// What the log file may weigh before another begins. The one before it is
-/// kept, so an error report never comes with an empty log.
+/// The file before it is kept, so an error report never comes with an empty log.
 const MAX_LOG_FILE_BYTES: u128 = 2 * 1024 * 1024;
 
-/// To the terminal and to a file in the app's log folder, which `DATA_DIR`
-/// keeps apart per instance: from now on, instead of wherever a push handled
-/// before the app started logged to (`logging.rs`).
 fn log_where_the_app_does(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let (plugin, level, log) = tauri_plugin_log::Builder::new()
         .level(log::LevelFilter::Info)
@@ -320,7 +296,7 @@ fn log_where_the_app_does(app: &tauri::AppHandle) -> Result<(), Box<dyn std::err
         })
         .max_file_size(MAX_LOG_FILE_BYTES)
         .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepSome(1))
-        // What a report the person sends carries.
+        // What an error report carries.
         .target(tauri_plugin_sentry_reporting::log_target(app))
         .split(app)?;
     logging::log_to(level, log);

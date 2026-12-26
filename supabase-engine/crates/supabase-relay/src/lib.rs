@@ -1,11 +1,5 @@
-//! The Supabase project the app keeps its relay in: every topic's logs in a
-//! table, read through the functions in `supabase/migrations` and stored
-//! through the store-operations Edge Function, and blobs in a public bucket,
-//! each named by its hash, kept in the encoding the node hands over and
-//! stored through the store-blob Edge Function, which checks it against the
-//! name. The device stores signed in with its p2panda key (`sign_in`), and
-//! registers there what the relay pushes it for
-//! (`Supabase::register_push_token`, `Supabase::set_push_subscriptions`).
+//! Operations and blobs are stored through Edge Functions, which check them first; both are
+//! read straight from the database's functions and the public bucket.
 
 mod sign_in;
 
@@ -54,9 +48,7 @@ pub enum BlobRefusal {
     LongerThanItsSize,
 }
 
-/// One Supabase project, reached with its publishable key by this device,
-/// which signs in with its key to store and to be pushed. Cheap to clone:
-/// clones share the session.
+/// Clones share the session.
 #[derive(Clone)]
 pub struct Supabase {
     url: String,
@@ -82,8 +74,7 @@ impl<'de> Deserialize<'de> for Base64 {
     }
 }
 
-// Where an operation goes is read from its header, by the relay as it
-// stores it and by the device as it takes it in.
+// Does not say where it goes: whoever takes it in reads that from its header.
 #[derive(Serialize, Deserialize)]
 struct SignedOperation {
     header: Base64,
@@ -93,8 +84,6 @@ struct SignedOperation {
 impl From<&Operation> for SignedOperation {
     fn from(operation: &Operation) -> Self {
         SignedOperation {
-            // p2panda only encodes a header through its own codec, so that
-            // it always turns back into the exact bytes it was signed over.
             header: Base64(operation.header.encode()),
             body: operation.body.as_ref().map(|body| Base64(body.to_bytes())),
         }
@@ -119,8 +108,7 @@ struct BlobRefused {
     refusal: BlobRefusal,
 }
 
-// The function keeps a log free of gaps, so a log split over two requests
-// goes in order: the operations of each topic are in log order already.
+// The function keeps a log free of gaps, so one split over two requests goes in order.
 fn in_requests(
     operations: &BTreeMap<Topic, Vec<Operation>>,
 ) -> Vec<BTreeMap<Topic, Vec<SignedOperation>>> {
@@ -151,16 +139,12 @@ impl Supabase {
         }
     }
 
-    /// The access token of the device's session: what calls to the
-    /// project's functions carry as their bearer.
     pub async fn access_token(&self) -> Result<String, SupabaseError> {
         self.session
             .access_token(&self.http, &self.url, &self.key, &self.credentials)
             .await
     }
 
-    /// Sends `request` to `path` as the signed-in device. A session Auth
-    /// turns down is signed in for again, once.
     async fn send_as_signed_in_device(
         &self,
         method: reqwest::Method,
@@ -188,8 +172,6 @@ impl Supabase {
         }
     }
 
-    /// Has the relay push this device's FCM token for the topics it
-    /// follows: the one token of its key, replacing any before.
     pub async fn register_push_token(&self, fcm_token: &str) -> Result<(), SupabaseError> {
         let row = json!({
             "public_key": self.credentials.verifying_key().to_hex(),
@@ -203,8 +185,6 @@ impl Supabase {
         Ok(())
     }
 
-    /// Stops the relay pushing to this device: with notifications off, it
-    /// keeps no token for it.
     pub async fn unregister_push_token(&self) -> Result<(), SupabaseError> {
         let key = self.credentials.verifying_key().to_hex();
         let path = format!("rest/v1/push_tokens?public_key=eq.{key}");
@@ -213,9 +193,7 @@ impl Supabase {
         Ok(())
     }
 
-    /// The topics this device wants pushes for, in each tool's network, now:
-    /// whatever it followed before and is not among them is dropped, in
-    /// networks it no longer names too.
+    /// Replaces all that was followed before, in networks `followed` does not name too.
     pub async fn set_push_subscriptions(
         &self,
         followed: &HashMap<ToolId, Vec<TopicId>>,
@@ -237,7 +215,6 @@ impl Supabase {
         Ok(())
     }
 
-    /// The project as a node's relay, for its logs and its blobs.
     pub fn relays(&self) -> Relays {
         Relays {
             operations: Arc::new(self.clone()),
@@ -245,8 +222,6 @@ impl Supabase {
         }
     }
 
-    // Every request starts as one of these two: storing and the functions
-    // ask for the project's key, reading the public bucket asks for none.
     fn post_with_key(&self, path: &str) -> reqwest::RequestBuilder {
         self.http
             .post(format!("{}/{path}", self.url))
@@ -279,7 +254,6 @@ async fn send_and_refuse_errors(
     refuse_error_response(request.send().await?).await
 }
 
-/// The response, if it is a success; what it refused, if not.
 async fn refuse_error_response(
     response: reqwest::Response,
 ) -> Result<reqwest::Response, SupabaseError> {
@@ -288,8 +262,7 @@ async fn refuse_error_response(
         return Ok(response);
     }
     let answer = response.text().await.unwrap_or_default();
-    // Storage answers whatever it refuses with 400, and says inside which
-    // refusal it is.
+    // Storage answers every refusal with 400, and says inside which one it is.
     let status = serde_json::from_str::<StorageRefusal>(&answer)
         .ok()
         .and_then(|refusal| refusal.status_code.parse().ok())
@@ -335,8 +308,7 @@ impl OperationRelay for Supabase {
         Ok(answers
             .into_iter()
             .map(|(topic, signed)| {
-                // One row that is no operation must not keep the rest from
-                // arriving; every device checks what does arrive.
+                // One row that is no operation must not keep the rest from arriving.
                 let operations = signed
                     .iter()
                     .filter_map(|signed| match signed.operation() {
@@ -390,7 +362,6 @@ impl BlobRelay for Supabase {
             if longest.is_none()
                 && let Some(size) = size_at_front(&encoded)
             {
-                // Dropping the response leaves the rest where it is.
                 if size > max_size {
                     return Ok(RelayBlob::TooLarge(size));
                 }
@@ -444,7 +415,6 @@ mod tests {
     fn a_long_push_goes_in_requests_the_function_has_time_for_in_log_order() {
         let marta = SigningKey::generate();
         let (one, other) = (Topic::random(), Topic::random());
-        // Topics go in the order of the map.
         let (first, second) = (one.min(other), one.max(other));
         let operations = BTreeMap::from([
             (first, log_of(&marta, first, 1500)),

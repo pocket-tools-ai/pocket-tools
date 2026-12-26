@@ -1,5 +1,4 @@
-//! What the shell can ask of the app. Tools never reach these: they only talk
-//! to the shell, through the tool API.
+//! Tools never reach these: they only talk to the shell, through the tool API.
 
 pub mod bridged_calls;
 pub mod editor;
@@ -19,9 +18,6 @@ pub use error::CommandError;
 use crate::changed::WithWhatChanged;
 use tools_runtime::ToolsRuntime;
 
-/// Answers with what `work` gives and what it changed of the tools: what
-/// differs between before and after it. The interface hears of those as
-/// the tools change, whoever changes them.
 async fn run_and_report_changed_tools<T, E>(
     tools: &ToolsRuntime,
     work: impl Future<Output = Result<T, E>>,

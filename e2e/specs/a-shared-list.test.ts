@@ -6,15 +6,13 @@ import { inToolFrame, sharedLink } from '../setup/gestures.ts';
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
 import { sharedListFile } from '../setup/tool-files.ts';
 
-// The other specs call the tool API from outside a tool that shows nothing.
-// This one touches the screen of the tool a new one starts as.
+// The other specs call the tool API. This one touches the tool's screen.
 describe('a shared list, used by two people', () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
 	let marta: App;
 	let joan: App;
 
-	/** Waits until what `selector` finds in the tool reads as `expected`. */
 	async function untilShown(
 		app: App,
 		selector: string,

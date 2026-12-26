@@ -1,5 +1,3 @@
-//! A tool's calls answered from its network, and from its store.
-
 use serde_json::{Value, json};
 use tool::api::{Base64, HostCall, NodeCall};
 use tool::{BlobHash, TopicId};
@@ -8,17 +6,12 @@ use tool_store::{Database, StoreError, StoredBlob};
 use crate::{ShownBlob, ToolNode, ToolNodeError};
 
 impl ToolNode {
-    /// Everything the tool's store holds on this device, copied to a
-    /// database in memory: what a tool editor's simulated backend starts from.
     pub fn store_copy(&self) -> Result<Database, StoreError> {
         self.store.copy_in_memory()
     }
 
-    /// Keeps bytes the tool stored, `mime` saying what they are; gives the
-    /// hash an operation names them by. `topic` is the topic of that
-    /// operation, which a private one needs: the bytes are encrypted to its
-    /// space before they are kept, so the hash is the ciphertext's. They are
-    /// kept until the node closes, and for good once an operation names
+    /// For a private topic the bytes are encrypted first, so the hash is the
+    /// ciphertext's. Kept only until the node closes, unless an operation names
     /// them.
     pub async fn store_blob(
         &self,
@@ -45,9 +38,6 @@ impl ToolNode {
         self.blobs().store(bytes, &stored).await
     }
 
-    /// A blob the tool shows: one it stored, or one an operation names,
-    /// once it is on this device. Decrypted, if it is of a private topic
-    /// this device is in.
     pub async fn read_blob(&self, hash: &BlobHash) -> Result<Option<ShownBlob>, ToolNodeError> {
         let Some(kept) = self.blobs().read_stored_or_named(hash).await? else {
             return Ok(None);
@@ -65,7 +55,6 @@ impl ToolNode {
         }))
     }
 
-    /// Answers a call the tool makes through the tool API.
     pub async fn answer(&self, call: NodeCall) -> Result<Value, ToolNodeError> {
         let call = match call {
             NodeCall::Store(call) => return Ok(self.store.answer_store_call(call)?),

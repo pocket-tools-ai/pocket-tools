@@ -1,5 +1,4 @@
-//! The personal space: what this person has, encrypted, with only them in it.
-//! It is in a network of its own, whose node runs as long as the runtime does.
+//! What this person has, encrypted, in a network with only them in it.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -23,8 +22,7 @@ use tool::{BundleHash, FunctionHash, ToolId};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
-/// Holds the id p2panda gave the personal space when it was created; p2panda
-/// can join a space it has, but can't say which ones it has.
+/// p2panda can't say which spaces it has, so the id it gave is kept here.
 const PERSONAL_SPACE_ID: &str = "personal-space-id";
 
 #[derive(thiserror::Error, Debug)]
@@ -37,20 +35,15 @@ pub enum PersonalSpaceError {
     Publish(String),
 }
 
-/// Enough for any of the person's devices to fetch the tool's bundle by
-/// its hash and join the network its data lives in.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolRecord {
-    /// Named after its genesis, the same whatever version it runs.
     // As the records already in personal spaces have it.
     #[serde(rename = "networkId")]
     pub tool_id: ToolId,
-    /// The bundle the tool runs.
     pub bundle_hash: BundleHash,
 }
 
-/// A tool that calls a function of another.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct BridgedCall {
@@ -66,18 +59,15 @@ pub enum Permission {
     Denied,
 }
 
-/// What the person has said of which tools answer a function that one of
-/// them calls.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct DecidedPermissions {
-    /// They have not decided on a tool that is not here.
+    /// A tool that is not here is undecided.
     pub permissions: HashMap<ToolId, Permission>,
-    /// The one that answers when only one should.
     pub preferred: Option<ToolId>,
 }
 
 impl DecidedPermissions {
-    /// Whether they are still on this device or not.
+    /// Some may not be on this device any more.
     pub fn granted(&self) -> impl Iterator<Item = ToolId> {
         self.permissions
             .iter()
@@ -86,7 +76,6 @@ impl DecidedPermissions {
     }
 }
 
-/// What can be published in the personal space.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub(crate) enum PersonalOp {
@@ -101,7 +90,6 @@ pub(crate) enum PersonalOp {
     },
     GrantBridgedCallPermission(BridgedCall),
     DenyBridgedCallPermission(BridgedCall),
-    /// Of those granted, the one that answers when only one should.
     SetPreferredBridgedCallTarget(BridgedCall),
     SetMicrophonePermission {
         #[serde(rename = "network_id")]
@@ -110,10 +98,8 @@ pub(crate) enum PersonalOp {
     },
 }
 
-/// What the personal space holds, after every operation so far.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct PersonalSpaceContents {
-    /// What a tool is called lives in its files, which can change.
     pub tools: Vec<ToolRecord>,
     pub identity_tool_id: Option<ToolId>,
     /// By the tool that calls and the function.
@@ -131,7 +117,7 @@ impl PersonalSpaceContents {
             .or_default()
     }
 
-    /// Says whether anything was applied: an operation is, once.
+    /// False if it was applied already.
     fn apply(&mut self, id: Hash, op: PersonalOp) -> bool {
         if !self.applied.insert(id) {
             return false;
@@ -187,13 +173,11 @@ pub(crate) struct PersonalSpace {
     applying: JoinHandle<()>,
 }
 
-/// The network the personal space of every device is in.
 fn network_id() -> [u8; 32] {
     *blake3::hash(b"app network").as_bytes()
 }
 
 impl PersonalSpace {
-    /// `dir` holds the node's database.
     pub async fn open(credentials: Credentials, dir: &Path) -> Result<Self, PersonalSpaceError> {
         let database = dir.join(NETWORK_DATABASE);
         let p2panda = p2panda::Node::builder()
@@ -273,8 +257,7 @@ impl PersonalSpace {
         self.contents.subscribe()
     }
 
-    /// Resolves once the operation is applied here, so whoever reads the
-    /// personal space right after sees it.
+    /// Resolves once it is applied here.
     pub async fn publish(&self, op: PersonalOp) -> Result<(), PersonalSpaceError> {
         let publish_error = |error: String| PersonalSpaceError::Publish(error);
         let _one_at_a_time = self.publishing.lock().await;
@@ -347,11 +330,9 @@ mod tests {
             .publish(PersonalOp::ToolInstalled(record()))
             .await
             .unwrap();
-        // There as soon as it is published.
         assert_eq!(personal_space.contents().borrow().tools, vec![record()]);
         personal_space.close().await;
 
-        // Reopened, everything is there before anyone asks.
         let personal_space = PersonalSpace::open(credentials, dir.path()).await.unwrap();
         assert_eq!(personal_space.contents().borrow().tools, vec![record()]);
         personal_space.close().await;
@@ -367,8 +348,6 @@ mod tests {
             Hash::digest(b"removed"),
             PersonalOp::ToolRemoved { tool_id }
         ));
-        // This device's own, back from the personal space after the tool
-        // went.
         assert!(!personal.apply(installed, PersonalOp::ToolInstalled(record())));
         assert!(personal.tools.is_empty());
     }

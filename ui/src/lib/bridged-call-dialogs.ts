@@ -10,9 +10,6 @@ import { askPermission } from './permission-dialog';
 import { mutate } from './queries/client';
 import type { BridgedCallDecisions } from './tool-api';
 
-// One of the person's tools calls another: they say which may answer, over
-// the tool that calls. One question at a time is on the screen.
-
 export const bridgedCallDialogs: BridgedCallDecisions = {
 	async decidePermissions(needed, toolClosed) {
 		const answer = await askForPermissions(needed, toolClosed);
@@ -65,13 +62,11 @@ function question(permissions: BridgedCallPermissions): string {
 	return m.bridged_call_adds(caller);
 }
 
-/** What they said: kept, or only this time, as Android asks for its own
- * permissions. */
 type PermissionsAnswer =
 	| { kind: 'kept'; granted: string[]; denied: string[]; preferred?: string }
 	| { kind: 'once'; targets: string[] };
 
-/** Gives null if they leave without deciding. */
+/** Null if they leave without deciding. */
 async function askForPermissions(
 	{
 		permissions,

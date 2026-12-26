@@ -1,8 +1,3 @@
-//! The tool editor between devices, with the coding agent's attempts made
-//! by the test as a model would ask for them: what an editor's draft is and
-//! what it runs on, what dropping an attempt leaves, and what being done
-//! makes of it.
-
 use serde_json::{Value, json};
 use tool::{
     HISTORY_DIR, ToolId,
@@ -26,7 +21,6 @@ enum Backend {
 }
 
 impl Editor {
-    /// A call as a draft makes it: a method's name and its arguments.
     async fn call(
         &self,
         backend: Backend,
@@ -41,8 +35,6 @@ impl Editor {
         Ok(answered.value)
     }
 
-    /// A change the coding agent makes with `work`, checked and finished
-    /// as the interface's loop does once the model is done.
     async fn change(
         &self,
         tools: &ToolsRuntime,
@@ -70,7 +62,6 @@ async fn retitle(attempt: &mut Attempt) -> Result<(), AttemptError> {
     attempt.edit_file(None, "ui/index.html", "Hola", "Llista")
 }
 
-/// One of the draft's page's files, by its path there.
 fn draft(editor: &Editor, path: &str) -> String {
     String::from_utf8(editor.draft_file(path).unwrap()).unwrap()
 }
@@ -82,8 +73,6 @@ async fn items_topic(editor: &Editor) -> String {
     topic.unwrap().as_str().unwrap().to_string()
 }
 
-/// Every item's text in the topic, read as a tool reads it: each log's
-/// length, then all of each log.
 async fn items_in(editor: &Editor, backend: Backend, topic: &str) -> Vec<String> {
     let logs = editor
         .call(backend, "allLogsForTopic", &[json!(topic)])
@@ -106,13 +95,11 @@ async fn items_in(editor: &Editor, backend: Backend, topic: &str) -> Vec<String>
     texts
 }
 
-/// What the draft on show sees in its shopping list: every item's text.
 async fn shown_items(editor: &Editor) -> Vec<String> {
     let topic = items_topic(editor).await;
     items_in(editor, Backend::Shown, &topic).await
 }
 
-/// Writes an item as the draft on show would.
 async fn write_shown(editor: &Editor, payload: Value) -> Result<Value, EditorsError> {
     let topic = items_topic(editor).await;
     let args = [json!(topic), json!("add-item"), payload, json!({})];
@@ -136,7 +123,6 @@ async fn the_draft_reads_what_the_tool_had_and_what_each_call_added() {
         .unwrap();
     assert_eq!(shown_items(&editor).await, ["llet", "pomes"]);
 
-    // What the rules refuse adds nothing.
     write_shown(&editor, json!({ "text": "" }))
         .await
         .unwrap_err();
@@ -158,13 +144,11 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
         (EditorMode::Editing, "Compra")
     );
     assert_eq!(draft(&editor, "index.html"), "<h1>Hola</h1>");
-    // What the app keeps is not part of a draft.
     assert!(editor.draft_file("genesis.json").is_none());
 
     let committed = editor.change(&marta.tools, retitle).await;
 
     assert!(committed.changed);
-    // The editor shows the draft; the tool itself is as it was.
     assert_eq!(draft(&editor, "index.html"), "<h1>Llista</h1>");
     assert_eq!(page_of(&marta, compra).await, "<h1>Hola</h1>");
 
@@ -174,7 +158,6 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
         .await
         .unwrap();
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
-    // Its genesis is the one it had: it is the same tool.
     let tool = marta.tools.compiled_tool(compra).await.unwrap();
     assert_eq!(tool.genesis().author, marta.author());
     assert!(editors.get(&opened.editor_id).is_err());
@@ -189,7 +172,6 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
     let compra = marta.create(shopping_list()).await;
     let joans = joan.install_shared(marta.share(compra).await).await;
     marta.tools.close(compra).await;
-    // Marta's version has to reach Joan for a change to be made on it.
     let node = joan.tools.open(joans).await.unwrap();
     until("Marta's version reaches Joan", async || {
         node.versions().can_write().unwrap().then_some(())
@@ -211,7 +193,6 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
     assert!(matches!(not_the_author, Err(EditorsError::Refused(_))));
     editor.create_change_request(&joan.tools).await.unwrap();
 
-    // It waits for Marta, even though it only changes the look.
     assert_eq!(page_of(&joan, joans).await, "<h1>Hola</h1>");
     marta.tools.open(compra).await.unwrap();
     let asked = until("the change request reaches the author", async || {
@@ -270,8 +251,6 @@ async fn a_dropped_attempt_leaves_the_draft_as_it_was_and_stops_what_works_on_it
         Err(EditorsError::NoAttempt)
     ));
 
-    // The next request works on the tool as it was, and being done with
-    // nothing changed changes nothing.
     let question = "què diu el títol?".to_string();
     editor
         .begin_attempt(&marta.tools, AgentRequest::Question { question })
@@ -376,7 +355,6 @@ async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
     let editor_id = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     let editor = editors.get(&editor_id).unwrap();
 
-    // The draft sees what the tool has, and writes next to it.
     assert_eq!(shown_items(&editor).await, ["pomes"]);
     write_shown(&editor, json!({ "text": "a" })).await.unwrap();
     write_shown(&editor, json!({ "text": "llet" }))
@@ -384,8 +362,7 @@ async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
         .unwrap();
     assert_eq!(shown_items(&editor).await, ["a", "llet", "pomes"]);
 
-    // New rules are tried by hand before anybody else has them. What was
-    // written here under the old ones is gone; the copy never is.
+    // What was written under the old rules is gone; the copy never is.
     editor
         .change(&marta.tools, async |attempt| {
             attempt.write_file(
@@ -399,8 +376,6 @@ async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
     let refused = write_shown(&editor, json!({ "text": "b" })).await;
     assert!(matches!(refused, Err(EditorsError::SimulatedBackend(_))));
 
-    // Being done publishes the files. What was written in the editor went
-    // nowhere: the tool has what it had.
     editor.publish_new_version(&marta.tools).await.unwrap();
     marta.tools.open(compra).await.unwrap();
     let only_pomes = [(marta.author(), "pomes".to_string())];
@@ -424,7 +399,6 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
     assert_eq!(called.unwrap()["name"], "Compra");
     assert!(marta.tools.installed_tools().await.is_empty());
 
-    // The first request gives it rules, which the draft runs on at once.
     editor
         .change(&marta.tools, async |attempt| {
             let topic = "rules/topics/items";
@@ -446,7 +420,6 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
     assert!(marta.tools.installed_tools().await.is_empty());
 
     let tool_id = editor.create_tool(&marta.tools).await.unwrap();
-    // It is Marta's, begins with the rules it was given, and has no data.
     let tool = marta.tools.compiled_tool(tool_id).await.unwrap();
     assert_eq!(tool.genesis().author, marta.author());
     assert_eq!(tool.name(), "Compra");
@@ -479,7 +452,6 @@ async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it()
         (opened.name.as_str(), opened.changed, opened.blank),
         ("Eina nova", false, true)
     );
-    // A new tool's first change starts it from an example.
     let request = "una llista".to_string();
     let begun = editor
         .begin_attempt(&marta.tools, AgentRequest::Change { request })
@@ -488,7 +460,6 @@ async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it()
     assert!(begun.opening.contains("copy_from_repository"));
     editor.drop_attempt();
 
-    // Named, nothing is made of it yet.
     editor.rename("Compra").await.unwrap();
     let named = editor.shown_draft();
     assert_eq!(
@@ -525,7 +496,6 @@ async fn a_tool_made_from_nothing_and_left_alone_never_exists() {
     let nothing_made = editors.close_once_handed_in(&editor_id, create).await;
 
     assert!(matches!(nothing_made, Err(EditorsError::Refused(_))));
-    // It stays open, to try again.
     assert!(editors.get(&editor_id).is_ok());
     assert!(marta.tools.installed_tools().await.is_empty());
     marta.close().await;
@@ -596,7 +566,6 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
         .create_change_request(&joan.tools)
         .await
         .unwrap();
-    // Meanwhile Marta changes the same title her own way.
     let martas_editor_id = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     let martas_editor = editors.get(&martas_editor_id).unwrap();
     assert!(matches!(
@@ -629,12 +598,9 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
         .unwrap();
     let editor = editors.get(&opened.editor_id).unwrap();
     assert_eq!(opened.mode, EditorMode::TryingRequest);
-    // Both changed the title: until the coding agent brings Joan's over,
-    // the draft keeps Marta's.
     assert_eq!(draft(&editor, "index.html"), "<h1>Mercat</h1>");
     assert_eq!(editor.shown_draft().conflicts, ["ui/index.html"]);
 
-    // The coding agent says what it does from its files.
     let described = editor
         .begin_attempt(&marta.tools, AgentRequest::Description)
         .await
@@ -648,7 +614,6 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
         .await
         .unwrap();
     assert!(resolving.opening.contains("<h1>Mercat</h1>"));
-    // Only once.
     assert!(editor.shown_draft().conflicts.is_empty());
     editor
         .work_on_attempt(async |attempt| {
@@ -683,7 +648,6 @@ async fn a_render_never_has_the_persons_data() {
     let editor_id = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     let editor = editors.get(&editor_id).unwrap();
     let items = [json!("items"), json!("")];
-    // Only an attempt's files are rendered.
     editor
         .call(Backend::Rendered, "topic", &items)
         .await
@@ -717,7 +681,6 @@ async fn a_render_never_has_the_persons_data() {
     assert_eq!(rendered, ["exemple", "llet"]);
     assert_eq!(shown_items(&editor).await, ["pomes"]);
 
-    // Files changed since are rendered on data of their own.
     let renamed =
         async |attempt: &mut Attempt| attempt.edit_file(None, "ui/index.html", "Llista", "Mercat");
     editor.work_on_attempt(renamed).await.unwrap();
@@ -734,8 +697,6 @@ const LISTS_ITEMS: &str = "export function call(input, ctx) {
     return { items };
 }";
 
-/// What the coding agent does for "show here what is in my list": gives the
-/// list a function, and the tool being edited the same as an external one.
 async fn call_the_list(attempt: &mut Attempt, list: ToolId) -> Result<(), AttemptError> {
     call_the_list_as(attempt, list, "items").await
 }
@@ -789,19 +750,16 @@ async fn another_tool_gets_the_function_that_the_edited_one_calls() {
                 .list_tools()
                 .contains(&format!("{compra} \"Compra\""))
         );
-        // The rest of another tool is not for here.
         let elsewhere = attempt.edit_file(Some(compra), "ui/index.html", "Hola", "Adéu");
         assert!(matches!(elsewhere, Err(AttemptError::NotAnAddition(_))));
         call_the_list(attempt, compra).await
     });
     working.await.unwrap();
-    // Nothing here is the person's: neither what the code runs on...
     let tried = editor.try_function(Some(compra), "items", json!({}));
     assert_eq!(tried.await.unwrap(), json!({ "items": ["exemple"] }));
     let failing =
         editor.work_on_attempt(async |attempt| attempt.failing_check(nothing_wrong()).await);
     assert_eq!(failing.await.unwrap(), None);
-    // ...nor what the draft gets of another tool.
     let made_up = json!({ "items": ["oli"] });
     let rendered = items_of_other_tools(&editor, Backend::Rendered).await;
     assert_eq!(rendered, made_up);
@@ -865,7 +823,6 @@ async fn a_function_for_someone_elses_tool_is_suggested_to_them() {
     assert!(!editor.shown_draft().changed_tools[0].is_author);
     editor.publish_new_version(&joan.tools).await.unwrap();
 
-    // His own is saved; hers waits for her.
     assert!(
         joan.tools
             .compiled_tool(joans)
@@ -961,7 +918,6 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
     let give_it = async |attempt: &mut Attempt| call_the_list(attempt, compra).await;
     editor.change(&marta.tools, give_it).await;
 
-    // Its page changed since: both stay.
     let page = shopping_list().ui("index.html", "<h1>Mercat</h1>");
     marta
         .tools
@@ -972,7 +928,6 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
     editor.change(&marta.tools, nothing).await;
     assert_eq!(editor.shown_draft().changed_tools.len(), 1);
 
-    // The same function was given to it otherwise: that can't be decided here.
     let another = definition("items", json!({}));
     let function = shopping_list().function("items", &another, LISTS_ITEMS);
     marta
@@ -986,15 +941,12 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
         "{refused:?}"
     );
 
-    // A question leaves it as it was, to be refused again.
     let question = "què diu el títol?".to_string();
     let asked = AgentRequest::Question { question };
     editor.begin_attempt(&marta.tools, asked).await.unwrap();
     editor.commit().await.unwrap();
     assert!(editor.publish_new_version(&marta.tools).await.is_err());
 
-    // Asked for again, the model is told, and starts from what the tool has
-    // now. That one stays as it is.
     let request = "torna-hi".to_string();
     let asked = AgentRequest::Change { request };
     let begun = editor.begin_attempt(&marta.tools, asked).await.unwrap();
@@ -1027,7 +979,6 @@ async fn a_draft_keeps_what_its_tool_got_since() {
     let editor = editors.get(&editor_id).unwrap();
     editor.change(&marta.tools, retitle).await;
 
-    // Another tool's editor gave it a function, and its title changed too.
     let items = definition("items", json!({ "readOnlyHint": true }));
     let since = shopping_list()
         .function("items", &items, LISTS_ITEMS)

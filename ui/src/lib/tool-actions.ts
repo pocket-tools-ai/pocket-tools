@@ -1,5 +1,3 @@
-// What can be done with a tool on this device, from its menu on the
-// launcher and from its info page alike.
 import { save } from '@tauri-apps/plugin-dialog';
 import { f7 } from 'framework7-svelte';
 
@@ -14,8 +12,6 @@ import { openShareSheet } from './share-sheet';
 import { showEditor } from './show-editor';
 import { lastRoute } from './tool-routes';
 
-/** Opens the tool in the tool editor, to change it by talking. Anyone but
- * its author suggests what they change there. */
 export async function editTool(tool: Tool) {
 	const opened = await alertOnFailure(m.editor_open_failed(), () =>
 		commands.openEditor(tool.id),
@@ -23,10 +19,7 @@ export async function editTool(tool: Tool) {
 	if (opened) showEditor(opened);
 }
 
-/** Hands the tool to the relay, then offers its link, which opens where the
- * person last was in it, to copy or to scan,
- * with how to pass it on, and on a phone to hand to the system's share
- * sheet: Android's WebView has no `navigator.share`. */
+/** Android's WebView has no `navigator.share`: the app opens the sheet. */
 export async function shareTool(tool: Tool) {
 	const link = await withPreloader(
 		m.tool_sharing(),
@@ -46,8 +39,6 @@ export async function shareTool(tool: Tool) {
 	});
 }
 
-/** Saves the tool as a `.tool` file, which another computer opens with the
- * app; nothing is uploaded. Only desktops have files to save to. */
 export async function exportTool(tool: Tool) {
 	const path = await save({
 		defaultPath: `${tool.name}.tool`,
@@ -60,7 +51,6 @@ export async function exportTool(tool: Tool) {
 	});
 }
 
-/** A new tool of this device's from this one, under a name of its own. */
 export function cloneTool(tool: Tool) {
 	f7.dialog.prompt(
 		m.tool_clone_name(),
@@ -77,7 +67,6 @@ export function cloneTool(tool: Tool) {
 	);
 }
 
-/** Asks first; `deleted` runs once it is gone. */
 export function deleteTool(tool: Tool, deleted?: () => void) {
 	f7.dialog.confirm(
 		m.tool_delete_confirm({ name: escapeHtml(tool.name) }),
@@ -89,8 +78,7 @@ export function deleteTool(tool: Tool, deleted?: () => void) {
 	);
 }
 
-/** The page with everything about the tool and what can be done with it,
- * once that is known: it shows whole from the start. */
+/** All of it is read first, so the page shows whole from the start. */
 export async function showToolManagement(tool: Tool) {
 	await Promise.all([
 		queryClient.query(toolQueries.tool(tool.id)),

@@ -1,8 +1,6 @@
 // Sound as the voice models take and give it: one channel of 16-bit samples,
 // little-endian, carried as base64 text.
 
-/** Averages a signal down to a lower rate. One at or under it comes back
- * as it is. */
 export function downsample(
 	samples: Float32Array,
 	fromRate: number,

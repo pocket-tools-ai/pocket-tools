@@ -2,6 +2,5 @@
 export const toolOfThisWindow =
 	new URLSearchParams(location.search).get('tool') ?? undefined;
 
-/** Where inside the tool its window opened, if a link pointed there. */
 export const routeOfThisWindow =
 	new URLSearchParams(location.search).get('route') ?? undefined;

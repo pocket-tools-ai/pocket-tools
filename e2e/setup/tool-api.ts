@@ -3,7 +3,6 @@ import { SYNC_TIMEOUT } from './relay.ts';
 
 type ShoppingListPayload = { text: string };
 
-/** Calls the tool API of the app's only tool, as the tool itself would. */
 export async function callTool(
 	app: App,
 	method: string,
@@ -31,7 +30,6 @@ export async function addItem(app: App, topicId: string, text: string) {
 	);
 }
 
-/** Every item's text in the topic, by anyone, sorted. */
 export async function itemTexts(app: App, topicId: string): Promise<string[]> {
 	return app.browser.execute(
 		async topicId =>
@@ -57,8 +55,7 @@ export async function untilItemTexts(
 	);
 }
 
-/** Sends a short-lived message from `from` until `to` hears it: they reach
- * only peers already connected, which takes a moment after opening. */
+/** They reach only peers already connected, which takes a moment. */
 export async function sendEphemeralUntilHeard(
 	from: App,
 	to: App,

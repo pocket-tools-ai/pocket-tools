@@ -1,13 +1,11 @@
 import { execFileSync } from 'node:child_process';
 
-/** The local Supabase every device syncs and shares tools through, which
- * `just e2e` starts and puts in SUPABASE_URL and SUPABASE_KEY. */
 export interface Relay {
 	url: string;
 	key: string;
 }
 
-/** Syncing goes through the relay, which is polled. */
+/** The relay is polled. */
 export const SYNC_TIMEOUT = 60_000;
 
 export function localRelay(): Relay {
@@ -17,8 +15,6 @@ export function localRelay(): Relay {
 	return { url, key };
 }
 
-/** Asks the relay's database as its owner, whose address `just e2e` puts in
- * SUPABASE_DB_URL. */
 function query(sql: string, variables: Record<string, string> = {}): string[] {
 	const database = process.env.SUPABASE_DB_URL;
 	if (!database) throw new Error('SUPABASE_DB_URL is not set: run `just e2e`');
@@ -32,8 +28,6 @@ function query(sql: string, variables: Record<string, string> = {}): string[] {
 		.filter(line => line.length > 0);
 }
 
-/** Whether the relay keeps the text as it was written: in an operation, or
- * in one of the blobs most recently handed to it. */
 export async function relayHasUnencrypted(
 	relay: Relay,
 	text: string,

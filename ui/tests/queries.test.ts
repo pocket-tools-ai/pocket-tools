@@ -1,5 +1,3 @@
-// What the interface reads of the app's data is read again as the app says
-// it changed: what a command changed, before the command resolves.
 import { QueryObserver } from '@tanstack/query-core';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';

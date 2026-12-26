@@ -1,7 +1,3 @@
-// The tool editor's coding agent, as it runs in the interface: the coding
-// model, reached through the agent gateway as whoever is signed in, and
-// the tools it is offered, which the app does on the request's attempt.
-// What the model is sent of the conversation so far is shaped here too.
 import { type UIMessage, toolDefinition } from '@tanstack/ai';
 import { createAnthropicChat } from '@tanstack/ai-anthropic';
 import { webFetchTool, webSearchTool } from '@tanstack/ai-anthropic/tools';
@@ -14,22 +10,18 @@ import { m } from '../paraglide/messages.js';
 import { mutate } from '../queries/client';
 import { shownPath, uiPath } from '../tool-files';
 
-/** How many times the model may answer within one request. */
 export const MAX_TURNS = 40;
-/** Stands for the answer of a model that finished without a word. */
+/** The answer of a model that finished without a word. */
 export const NOTHING_SAID = 'Done.';
 
 export type Work = 'change' | 'question' | 'introduction';
 
-/** How a request ended: answered, or not, which leaves nothing of it. */
 export type RequestEnd =
 	{ answered: string } | { stopped: true } | { failed: string };
 
-/** What the message a request opens with says of it, beyond what the model
- * is sent. */
 export interface RequestInfo {
 	asked: AgentRequest['kind'];
-	/** What the person typed, when they typed it. */
+	/** Only when they typed it. */
 	typed?: string;
 	ended?: RequestEnd;
 }
@@ -51,18 +43,16 @@ const pathProperty = (description: string) => ({
 	description,
 });
 
-/** Which tool a file is of: the one being edited, unless another is named. */
 const toolProperty = {
 	type: 'string',
 	description:
 		"The id of another of the person's tools, as list_tools gives it. Leave it out for the tool you are changing.",
 };
 
-// What the model gave a tool, as its schema says: the app refuses anything
-// else.
+// The app refuses what does not fit the tool's schema.
 const inputAs = <Input>(input: unknown) => input as Input;
 
-/** A command's refusal is its message: the model reads it. */
+/** The model reads the message. */
 async function withErrorMessage<T>(command: Promise<T>): Promise<T> {
 	try {
 		return await command;
@@ -71,19 +61,15 @@ async function withErrorMessage<T>(command: Promise<T>): Promise<T> {
 	}
 }
 
-/** Searching the web and reading a page, which the provider runs: the
- * agent gateway says in which version and how often, whatever is asked
- * here. */
+/** The agent gateway sets their version, and how often they may be used. */
 const webTools = () => [
 	webSearchTool({ name: 'web_search', type: 'web_search_20250305' }),
 	webFetchTool({}),
 ];
 
-/** Every tool the model is offered, the same for every request: Anthropic
- * holds the model's thinking only while they stay the same. A request that
- * may change nothing is offered the ones that write too, and the app
- * refuses them on its attempt. Each of the app's is done on the attempt at
- * the request, which a stop drops, a check under way with it. */
+/** The same for every request, also one that may change nothing, whose writes
+ * the app refuses: Anthropic holds the model's thinking only while they stay
+ * the same. */
 export function attemptTools(editorId: string) {
 	const abortAttemptOnStop = (context?: { abortSignal?: AbortSignal }) =>
 		context?.abortSignal?.addEventListener(
@@ -354,8 +340,6 @@ export function attemptTools(editorId: string) {
 	return tools.map(withDurationLogged);
 }
 
-/** Logs what a check found, by kind, to see what makes a change take
- * another round. */
 function logFindings(report: string) {
 	try {
 		const { problems = [], notes = [] } = JSON.parse(report) as {
@@ -372,8 +356,6 @@ function logFindings(report: string) {
 	}
 }
 
-/** Logs how long a tool the app runs took, to see where a request's time
- * goes beside the model's own. */
 function withDurationLogged<Tool extends { name: string; execute?: unknown }>(
 	tool: Tool,
 ): Tool {
@@ -394,14 +376,12 @@ function withDurationLogged<Tool extends { name: string; execute?: unknown }>(
 	};
 }
 
-/** What to tell the model when what the attempt changed does not pass the
- * check; nothing if it passes, or nothing changed, which needs no render. */
+/** Null if it passes, or nothing changed, which needs no render. */
 export async function checkFailureMessage(editorId: string) {
 	if (!(await commands.attemptIsUnchecked(editorId))) return null;
 	return commands.attemptFailingCheck(editorId, await renderAttempt(editorId));
 }
 
-/** The site a page is on, which says more to the person than its address. */
 function siteOf(url: string): string {
 	try {
 		return new URL(url).host || url;
@@ -410,8 +390,6 @@ function siteOf(url: string): string {
 	}
 }
 
-/** What a tool the model asked for is doing, for the person: a line short
- * enough to stand in for the answer while it is on its way. */
 export function describeToolCall(
 	name: string,
 	input: Record<string, unknown>,
@@ -450,7 +428,6 @@ export function describeToolCall(
 	}
 }
 
-/** Everything a message says in words. */
 export function textOf(message: UIMessage): string {
 	const texts = message.parts.flatMap(part =>
 		part.type === 'text' && part.content.trim() ? [part.content.trim()] : [],
@@ -463,13 +440,9 @@ interface Exchange {
 	messages: UIMessage[];
 }
 
-/** What the model is sent for the request the conversation ends with: the
- * requests answered before it, and all of it, each whole and as it was
- * sent. Anthropic holds the model's thinking, and its prompt cache, only
- * for a conversation sent again as it was, so nothing sent once is ever
- * changed: a request that was stopped or failed, which is never sent
- * again, only goes from its end. What the person and the voice said is
- * not for the model. */
+/** Anthropic holds the model's thinking, and its prompt cache, only for a
+ * conversation sent again as it was: nothing sent once is ever changed. Only
+ * a request that was stopped or failed goes, which is always the last one. */
 export function messagesForModel(messages: readonly UIMessage[]): UIMessage[] {
 	const exchanges: Exchange[] = [];
 	for (const message of messages) {
@@ -491,7 +464,6 @@ export function messagesForModel(messages: readonly UIMessage[]): UIMessage[] {
 	]);
 }
 
-/** Why a call failed, in the words of whoever refused it. */
 export function failureReason(error: Error): string {
 	const raw = (error as { rawEvent?: { error?: unknown } }).rawEvent?.error;
 	if (typeof raw === 'string') return raw;
@@ -499,13 +471,11 @@ export function failureReason(error: Error): string {
 	return typeof message === 'string' ? message : error.message;
 }
 
-/** The coding model behind the agent gateway, called as whoever is signed
- * in now: a new session is a new model. The model named is the gateway's
- * to say; this one only sizes what the adapter asks for. */
+/** A new session is a new model. The gateway chooses the model: the one named
+ * here only sizes what the adapter asks for. */
 export async function codingModel() {
 	const coding = await gatewaySession();
-	// The session is the gateway's to check: one that charges nobody takes
-	// none.
+	// A gateway that charges nobody takes no session.
 	return createAnthropicChat('claude-sonnet-5-5', coding.session ?? '', {
 		baseURL: coding.url,
 		auth: 'bearer',

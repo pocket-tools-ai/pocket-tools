@@ -8,8 +8,6 @@ use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter, write::SimpleFileO
 use super::{BundleError, ToolBundle};
 
 impl ToolBundle {
-    /// Refuses zips that unpack to more than `max_unpacked_bytes`, so a
-    /// stranger's link can't fill the device.
     pub fn from_zip(zip: &[u8], max_unpacked_bytes: u64) -> Result<Self, BundleError> {
         let mut archive = ZipArchive::new(Cursor::new(zip))?;
         let mut files = BTreeMap::new();
@@ -30,7 +28,6 @@ impl ToolBundle {
         Self::new(files)
     }
 
-    /// The files as a `.tool` file, to carry them outside the app.
     pub fn to_zip(&self) -> Result<Vec<u8>, BundleError> {
         let options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Deflated)

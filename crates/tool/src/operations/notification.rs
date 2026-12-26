@@ -11,7 +11,6 @@ pub struct Notification {
     pub body: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub large_icon: Option<LargeIcon>,
-    /// Notifications with the same thread stack as one conversation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thread: Option<String>,
     /// Path inside the tool to open on tap.
@@ -65,12 +64,8 @@ pub enum NotifyError {
 }
 
 impl Tool {
-    /// What a valid operation should show as a notification, if anything. `me`
-    /// lets the tool treat this device's own operations differently.
-    // A notification is how this device shows what was written, as the
-    // tool's pages are: it is the notification that says, whatever the
-    // rules the operation was written under, and it may read the hash and
-    // timestamp the signature gave the operation.
+    // Always today's notify, whatever rules the operation was written under: it
+    // shows the operation and does not judge it.
     pub fn notify(
         &self,
         topic_type: &str,

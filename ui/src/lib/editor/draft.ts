@@ -1,4 +1,3 @@
-// The draft a tool editor shows, as the app has it.
 import { type CreateQueryResult, createQuery } from '@tanstack/svelte-query';
 
 import {
@@ -15,36 +14,32 @@ export class Draft {
 	readonly mode: EditorMode;
 	private shown: CreateQueryResult<ShownDraft>;
 
-	/** Within a component, which the draft is shown in. */
+	/** Within a component, as `createQuery` needs. */
 	constructor(opened: OpenedEditor) {
 		this.editorId = opened.editorId;
 		this.mode = opened.mode;
 		this.shown = createQuery(() => editorQueries.draft(this.editorId));
 	}
 
-	// showEditor reads the draft before the editor is shown.
+	// showEditor reads the draft first, so it is there.
 	get name() {
 		return this.shown.data?.name ?? '';
 	}
 
-	/** A new tool, empty yet: the editor asks which tool it will be. */
 	get isBlank() {
 		return this.shown.data?.blank ?? this.mode === 'creating';
 	}
 
-	/** What is on show, which shows anew each time it changes; nothing
-	 * until the app has said. */
+	/** Changes each time they do; undefined until the app has said. */
 	get files() {
 		return this.shown.data?.files;
 	}
 
-	/** As the app has it now, for what to do with it. */
 	readDraft() {
 		return queryClient.query(editorQueries.draft(this.editorId));
 	}
 
-	/** Also while a change runs: the name is then given once it is over.
-	 * Resolves with the name as it was kept. */
+	/** While a change runs, the name is given once it is over. */
 	rename(asked: string): Promise<string> {
 		return mutate(commands.renameDraft(this.editorId, asked));
 	}

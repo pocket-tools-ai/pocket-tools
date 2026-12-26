@@ -1,6 +1,3 @@
-//! How every operation reaches the tool's store, whichever topic it is of:
-//! the ones p2panda delivers, and the ones this device publishes.
-
 use futures_core::Stream;
 use p2panda::{
     operation::{ExtensionsVariantV1, Header, LogId, SpacesHeaderArgs},
@@ -16,15 +13,13 @@ use crate::{
     p2panda_ids::{op_hash, p2panda_topic},
 };
 
-// The same operation can come more than once: when it is published and
-// again when it comes back through the topic, and again after a crash. A
-// second time changes nothing.
+// The same operation can come more than once: published and then back through
+// the topic, or again after a crash. The second time must change nothing.
 pub(crate) type IngestOperation<M> =
     fn(&ToolStore, &TopicId, &M, &Header) -> Result<(), StoreError>;
 
-/// Whether the operation was written in `topic`. p2panda takes whatever
-/// it is handed into the topic it is handed in, so whoever hands it over,
-/// a peer or the relay, could replay one topic's operations in another.
+/// p2panda takes whatever it is handed into the topic it is handed in, so a peer
+/// or the relay could replay one topic's operations in another.
 pub(crate) fn was_written_in(header: &Header, topic: &TopicId) -> bool {
     match &header.extensions.variant {
         ExtensionsVariantV1::Basic(basic) => {
@@ -36,8 +31,7 @@ pub(crate) fn was_written_in(header: &Header, topic: &TopicId) -> bool {
             | SpacesHeaderArgs::Application { space_id, .. } => {
                 space_id.as_bytes() == topic.as_bytes()
             }
-            // A member's key bundles and a group's members are of no one
-            // space.
+            // Key bundles and groups are of no one space.
             SpacesHeaderArgs::Member | SpacesHeaderArgs::Group { .. } => true,
         },
     }
@@ -56,8 +50,7 @@ pub(crate) fn ingest_arriving_operations<M: Payload>(
             };
             let header = operation.processed().header();
             if !was_written_in(header, &topic_id) {
-                // Acknowledged, so it is not handed over again: it never
-                // belongs here.
+                // Acknowledged below, so it does not come again.
                 log::warn!(
                     "Refused {} in {topic_id}: it was written in another topic",
                     header.hash()
@@ -68,7 +61,6 @@ pub(crate) fn ingest_arriving_operations<M: Payload>(
                 log::warn!("Could not ingest {hash} of {topic_id}: {error}");
                 continue;
             }
-            // Only now, so it is not replayed at the next start.
             if let Err(error) = operation.ack().await {
                 log::warn!("Could not acknowledge {}: {error}", header.hash());
             }
@@ -76,8 +68,6 @@ pub(crate) fn ingest_arriving_operations<M: Payload>(
     })
 }
 
-/// Resolves once what was published has been ingested here, so whoever
-/// reads right after sees it.
 pub(crate) async fn publish_and_ingest<M: Payload>(
     store: &ToolStore,
     topic_id: &TopicId,
