@@ -477,11 +477,11 @@ export class Conversation {
 	async introduceRequest() {
 		this.running = 'introduction';
 		try {
-			if ((await this.introducing({ kind: 'description' })) === 'refused')
+			if ((await this.askUntilAllowed({ kind: 'description' })) === 'refused')
 				return;
 			const draft = await queryClient.query(editorQueries.draft(this.editorId));
 			if (draft.conflicts.length === 0) return;
-			const resolved = await this.introducing({ kind: 'resolution' });
+			const resolved = await this.askUntilAllowed({ kind: 'resolution' });
 			if (resolved === 'refused') return;
 			if (resolved === 'failed') this.removeLastRequest();
 			if (resolved === 'failed' || !resolved.changed) {
@@ -504,10 +504,24 @@ export class Conversation {
 		if (last) this.removeRequest(last.id);
 	}
 
-	/** One step of introducing a change request. A step the gateway refused
-	 * runs again once what was missing is there; `refused` if it stays
-	 * missing, and the rest of the introduction would be refused too. */
-	private async introducing(asked: AgentRequest) {
+	/** Asked again once what the gateway refused it for, such as signing
+	 * in, is there. Says whether it was answered. */
+	async askFirstRequest(request: string): Promise<boolean> {
+		this.running = 'change';
+		try {
+			const outcome = await this.askUntilAllowed({ kind: 'change', request });
+			if (outcome === 'refused')
+				this.addLineOnlyForPerson('agent', m.editor_fix_not_asked());
+			return typeof outcome === 'object';
+		} finally {
+			this.running = undefined;
+		}
+	}
+
+	/** One step of what the editor asks by itself as it opens. A step the
+	 * gateway refused runs again once what was missing is there; `refused`
+	 * if it stays missing, and the rest would be refused too. */
+	private async askUntilAllowed(asked: AgentRequest) {
 		for (;;) {
 			try {
 				return await this.run(asked);

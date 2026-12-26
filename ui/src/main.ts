@@ -21,11 +21,11 @@ if (isWebviewTooOld()) {
 	throw new Error('the webview is too old to keep tools from the app');
 }
 
+await readAgainAsTheAppChanges();
 // A tool's own window shows the tool alone, and none of the app's data.
 // The launcher shows once the installed tools are known, never as empty
 // while they load.
 if (!toolOfThisWindow) {
-	await readAgainAsTheAppChanges();
 	await Promise.all([
 		queryClient.query(toolQueries.installed()).catch(error => {
 			console.error('Could not list the installed tools', error);

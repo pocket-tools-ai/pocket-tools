@@ -15,14 +15,17 @@
 	import { Finishing } from '../lib/editor/finishing';
 	import { LiveTalk } from '../lib/editor/live-talk.svelte';
 	import { mutate } from '../lib/queries/client';
+	import type { FirstRequest } from '../lib/show-editor';
 	import { ToolApi } from '../lib/tool-api';
 	import { toolFileUrl } from '../lib/tool-files';
 
 	let {
 		opened,
+		firstRequest,
 		f7router,
 	}: {
 		opened: OpenedEditor;
+		firstRequest?: FirstRequest;
 		f7router: { back(): void };
 	} = $props();
 
@@ -70,15 +73,21 @@
 
 	// The editor starts in a live talk, a new tool's as an existing one's,
 	// once the plan the store has for whoever is signed in was handed over;
-	// a change request once the coding agent has said what it does.
+	// a change request once the coding agent has said what it does. One
+	// opened with a request of its own, such as fixing what went wrong,
+	// begins on that and at the text box, where it can be stopped.
 	// Leaving the editor any way drops the draft, unless the person was done.
 	onMount(() => {
 		let left = false;
+		const request = untrack(() => firstRequest);
+		if (request) talk.end();
 		(async () => {
 			await access.handOverPlanFromStore();
 			if (!left && mode === 'tryingRequest')
 				await conversation.introduceRequest();
-			talk.beginFirst();
+			if (!request) talk.beginFirst();
+			else if (!left && (await conversation.askFirstRequest(request.text)))
+				request.onAnswered?.();
 		})();
 		return () => {
 			left = true;

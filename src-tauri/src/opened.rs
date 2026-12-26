@@ -13,7 +13,7 @@ use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_specta::Event;
 use tool::NetworkId;
 
-use crate::opened_files::is_tool_file;
+use crate::{commands::CommandError, opened_files::is_tool_file};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(
@@ -31,6 +31,9 @@ pub enum OpenRequest {
         tool_id: NetworkId,
         route: Option<String>,
     },
+    /// A tool that went wrong in its own window, which has no way to the
+    /// coding agent, and what to ask it.
+    ToolToFix { tool_id: NetworkId, request: String },
 }
 
 /// Tells the UI to take what just arrived.
@@ -185,6 +188,25 @@ fn notification_tapped(app: &AppHandle, tapped: Tapped) {
     if let Some(opened) = tapped.tapped_notification_to_open() {
         tell_ui_if(app, app.state::<OpenedQueue>().add([opened]));
     }
+}
+
+/// Opens the editor in the launcher's window, from a tool's own.
+#[tauri::command]
+#[specta::specta]
+pub fn fix_tool_in_launcher(
+    app: AppHandle,
+    tool_id: NetworkId,
+    request: String,
+) -> Result<(), CommandError> {
+    let launcher = app
+        .get_webview_window("main")
+        .ok_or("the launcher is closed")?;
+    let to_fix = OpenRequest::ToolToFix { tool_id, request };
+    tell_ui_if(&app, app.state::<OpenedQueue>().add([to_fix]));
+    #[cfg(desktop)]
+    let _ = launcher.unminimize();
+    let _ = launcher.set_focus();
+    Ok(())
 }
 
 /// What the system opened the app with since the UI last took it.

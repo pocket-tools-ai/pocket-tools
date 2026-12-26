@@ -73,6 +73,8 @@ export const commands = {
 	cloneTool: (toolId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("clone_tool", { toolId, name }, options),
 	/**  What the system opened the app with since the UI last took it. */
 	takeOpenRequests: (options?: InvokeOptions) => __TAURI_INVOKE<OpenRequest[]>("take_open_requests", undefined, options),
+	/**  Opens the editor in the launcher's window, from a tool's own. */
+	fixToolInLauncher: (toolId: string, request: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("fix_tool_in_launcher", { toolId, request }, options),
 	/**
 	 *  Starts editing the tool, on a draft of the version this device runs and
 	 *  a copy of its data.
@@ -466,7 +468,12 @@ export type OpenRequest =
 /**  A tool file, the same. */
 { kind: "toolFile"; file: string } | 
 /**  A tool's notification that was tapped: the tool, where it says. */
-{ kind: "notification"; toolId: string; route: string | null };
+{ kind: "notification"; toolId: string; route: string | null } | 
+/**
+ *  A tool that went wrong in its own window, which has no way to the
+ *  coding agent, and what to ask it.
+ */
+{ kind: "toolToFix"; toolId: string; request: string };
 
 /**  Tells the UI to take what just arrived. */
 export type OpenRequestArrived = null;

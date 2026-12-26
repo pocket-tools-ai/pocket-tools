@@ -12,7 +12,8 @@ window.addEventListener('message', event => {
 	const message = event.data;
 	if (message.kind === 'result') settleCall(message);
 	if (message.kind === 'membersChanged') {
-		for (const handler of membersChangedHandlers) handler({ topicId: message.topicId });
+		for (const handler of membersChangedHandlers)
+			handler({ topicId: message.topicId });
 	}
 	if (message.kind === 'newOperations') {
 		for (const handler of newOperationsHandlers) handler(message.grown);
@@ -27,8 +28,26 @@ window.addEventListener('message', event => {
 function settleCall({ id, error, value }) {
 	const call = pendingCalls.get(id);
 	pendingCalls.delete(id);
-	if (error === undefined) call?.resolve(value);
-	else call?.reject(new Error(error));
+	if (!call) return;
+	if (error === undefined) call.resolve(value);
+	else call.reject(callFailure(call, error));
+}
+
+// Its message is the app's, as it always was: tools may compare it. Its
+// stack says which call failed, and where in the tool it was made, not where
+// its answer arrived, which is the same for every call.
+function callFailure({ method, calledFrom }, error) {
+	const toolStackLines = String(calledFrom.stack ?? '')
+		.split('\n')
+		.filter(
+			line =>
+				line.trim() && line.trim() !== 'Error' && !line.includes('__api.js'),
+		);
+	const failure = new Error(error);
+	failure.stack = [`Error: ${method} failed: ${error}`, ...toolStackLines].join(
+		'\n',
+	);
+	return failure;
 }
 
 function send(message) {
@@ -36,10 +55,15 @@ function send(message) {
 }
 
 function call(method, ...args) {
+	return sendAndAwaitResult(method, { kind: 'call', method, args });
+}
+
+function sendAndAwaitResult(method, message) {
+	const calledFrom = new Error();
 	return new Promise((resolve, reject) => {
 		const id = ++lastId;
-		pendingCalls.set(id, { resolve, reject });
-		send({ kind: 'call', id, method, args });
+		pendingCalls.set(id, { resolve, reject, method, calledFrom });
+		send({ ...message, id });
 	});
 }
 
@@ -60,11 +84,7 @@ async function askAppToExpectMicrophoneRequest() {
 		offerApp();
 		throw refused('only the app has a microphone for a tool');
 	}
-	const asked = new Promise((resolve, reject) => {
-		const id = ++lastId;
-		pendingCalls.set(id, { resolve, reject });
-		send({ kind: 'microphone', id });
-	});
+	const asked = sendAndAwaitResult('getUserMedia', { kind: 'microphone' });
 	await asked.catch(error => {
 		throw refused(error.message);
 	});
@@ -291,7 +311,9 @@ export function topicLogs(topicId, onLogs) {
 		const all = [...logs.values()].map(log => ({ ...log, ops: [...log.ops] }));
 		const inOrder = all
 			.flatMap(log => log.ops)
-			.sort((a, b) => a.timestamp - b.timestamp || a.hash.localeCompare(b.hash));
+			.sort(
+				(a, b) => a.timestamp - b.timestamp || a.hash.localeCompare(b.hash),
+			);
 		callOnLogs(all, inOrder);
 	};
 

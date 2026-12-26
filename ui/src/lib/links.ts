@@ -10,6 +10,7 @@ import { alertFailure, withPreloader } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { mutate } from './queries/client';
+import { openEditorToFix } from './show-editor';
 import { showTool } from './show-tool';
 
 export function installFromLink(link: string) {
@@ -78,6 +79,8 @@ async function follow(opened: OpenRequest) {
 			return installFromFile(opened.file);
 		case 'notification':
 			return showTool(opened.toolId, opened.route ?? undefined);
+		case 'toolToFix':
+			await openEditorToFix(opened.toolId, { text: opened.request });
 	}
 }
 
@@ -97,8 +100,9 @@ function followWhatWaits() {
 }
 
 /** Follows what the system opens the app with: a tool's file or link, to
- * install or open, and a tool's notification that was tapped. What it
- * started with, and whatever comes while it runs. */
+ * install or open, and a tool's notification that was tapped; and a tool to
+ * fix, from its own window. What it started with, and whatever comes while
+ * it runs. */
 export async function followWhatOpensTheApp() {
 	await events.openRequestArrived.listen(followWhatWaits);
 	followWhatWaits();

@@ -31,6 +31,7 @@ pub fn typed() -> Builder<Wry> {
             commands::tools::catch_up_on_change_requests,
             commands::tools::clone_tool,
             opened::take_open_requests,
+            opened::fix_tool_in_launcher,
             commands::editor::open_editor,
             commands::editor::open_change_request,
             commands::editor::decline_change_request,

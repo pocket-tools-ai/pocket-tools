@@ -1,20 +1,23 @@
 <script lang="ts">
 	import { messageOf } from './errors';
+	import { type PageError, checkedPageError } from './page-errors';
 	import { chosenTheme } from './theme';
 	import type { ToolApi } from './tool-api';
 
 	/** Shows the tool at `src`, at `route` inside it if given, and answers
 	 * its calls with `api` once `ready` resolves: the tool loads, and can show
 	 * that it does, before what answers it is there. `onRoute` hears where in
-	 * it the person is each time the tool says. `askForMicrophone` resolves once
-	 * the person lets the tool use it and its next request will get it: without
-	 * one, it gets none. */
+	 * it the person is each time the tool says, and `onPageError` what went
+	 * wrong in its page. `askForMicrophone` resolves once the person lets the
+	 * tool use it and its next request will get it: without one, it gets
+	 * none. */
 	let {
 		api,
 		ready = Promise.resolve(),
 		src,
 		route,
 		onRoute,
+		onPageError,
 		askForMicrophone,
 		frame = $bindable(),
 	}: {
@@ -23,6 +26,7 @@
 		src: string;
 		route?: string;
 		onRoute?: (route: string) => void;
+		onPageError?: (error: PageError) => void;
 		askForMicrophone?: () => Promise<void>;
 		frame?: HTMLIFrameElement;
 	} = $props();
@@ -43,12 +47,13 @@
 		args: unknown[];
 	}
 
-	/** What the tool sends: a call to answer, that it wants the microphone, or
-	 * where in it the person is. */
+	/** What the tool sends: a call to answer, that it wants the microphone,
+	 * where in it the person is, or what went wrong in it. */
 	type ToolMessage = { toolApi?: true } & (
 		| ({ kind: 'call' } & ToolCall)
 		| { kind: 'microphone'; id: number }
 		| { kind: 'route'; route: unknown }
+		| { kind: 'pageError'; error: unknown }
 	);
 
 	function answer(message: object) {
@@ -85,6 +90,10 @@
 			answerWith(message.id, answerAboutMicrophone);
 		if (message.kind === 'route' && typeof message.route === 'string') {
 			onRoute?.(message.route);
+		}
+		if (message.kind === 'pageError') {
+			const error = checkedPageError(message.error);
+			if (error) onPageError?.(error);
 		}
 	}
 
