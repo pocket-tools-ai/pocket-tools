@@ -77,7 +77,6 @@
 	"editor_voice_listening": "Listening",
 	"editor_voice_muted": "Microphone muted",
 	"editor_voice_speaking": "Speaking",
-	"editor_voice_working": "Working",
 	"editor_no_microphone": "There is no microphone, or the app may not use it. You can type what you want.",
 	"editor_voice_unavailable": "There is no voice right now. You can type what you want.",
 	"editor_finish_failed": "It could not be saved",

@@ -15,6 +15,9 @@ const VOICE_RATE = 24000;
 /** A talk the agent gateway refused closes with this more than the HTTP
  * status it refuses a call with. */
 const REFUSAL_CLOSE_CODES_START = 4000;
+/** The model answers what the person said within this. What it took for
+ * speech and was not, such as a cough, it answers with nothing. */
+const ANSWER_TO_SPEECH_TIMEOUT_MS = 2000;
 
 /** As much of a WebSocket as this needs, so a test can stand in for it. */
 export interface LiveSocket {
@@ -65,13 +68,13 @@ function functionOfOneText(
 const FUNCTIONS = [
 	functionOfOneText(
 		'request_change',
-		'Changes the tool the person is looking at. It always edits the tool, takes from a few seconds to a minute, and answers with a sentence on what changed.',
+		'Changes the tool the person is looking at. It always edits the tool. It only begins the change, which takes from a few seconds to some minutes: a message says later what changed.',
 		'request',
 		'Everything the person asked to be different, complete, in their own words and language.',
 	),
 	functionOfOneText(
 		'ask_question',
-		'Answers a question about the tool as it is now: what it has, how it works, where something is. It never changes the tool.',
+		'Answers a question about the tool as it is now: what it has, how it works, where something is. It never changes the tool. It only begins to look: a message brings the answer later.',
 		'question',
 		"The person's question, in their own words and language.",
 	),
@@ -81,6 +84,13 @@ const FUNCTIONS = [
 		'name',
 		"The tool's new name: one to three words, in the person's language.",
 	),
+	{
+		type: 'function',
+		name: 'stop_request',
+		description:
+			'Stops the change or the question under way. Nothing of a stopped change stays.',
+		parameters: { type: 'object', properties: {} },
+	},
 ];
 
 /** What the talk is like. Which model talks, with which voice and for how
@@ -117,6 +127,7 @@ export type ModelEvent =
 	| { type: 'session.updated' }
 	| { type: 'error'; error?: { message?: string } }
 	| { type: 'input_audio_buffer.speech_started' }
+	| { type: 'input_audio_buffer.speech_stopped' }
 	| {
 			type: 'conversation.item.input_audio_transcription.completed';
 			transcript?: string;
@@ -180,11 +191,13 @@ export function startElevenRealtime(
 		/** The response the person talked over: what still comes of it is
 		 * neither played nor shown. */
 		let hushedResponseId: string | undefined;
-		// Calls not answered yet. The model gives up on them if it begins to
-		// answer something else, so meanwhile it hears nothing.
-		const unansweredCalls = new Set<string>();
-		/** Calls were answered, and the model was not asked to go on yet. */
-		let answersToSay = false;
+		/** It is telling how a request ended. */
+		let aboutRequest = false;
+		/** The person is talking, or about to be answered. */
+		let personsTurn = false;
+		let personsTurnTimeout: ReturnType<typeof setTimeout> | undefined;
+		/** What the model was told and did not speak of yet. */
+		let unspoken: 'nothing' | 'answer' | 'ended request' = 'nothing';
 
 		const speaker = parts.sound.speaker(now => {
 			speaking = now;
@@ -195,13 +208,11 @@ export function startElevenRealtime(
 			if (!over) socket.send(JSON.stringify(event));
 		};
 
-		const isHeard = () =>
-			listening &&
-			unansweredCalls.size === 0 &&
-			(parts.sound.cancelsEcho || !speaking);
+		const isHeard = () => listening && (parts.sound.cancelsEcho || !speaking);
 
 		const end = () => {
 			over = true;
+			clearTimeout(personsTurnTimeout);
 			microphone?.stop();
 			speaker.close();
 		};
@@ -224,33 +235,65 @@ export function startElevenRealtime(
 			},
 		};
 
-		/** The model takes one response at a time: what the calls answered is
-		 * said once the response that made them is over. */
-		function sayAnswersOnceFree() {
-			if (!answersToSay || responding || unansweredCalls.size > 0) return;
-			answersToSay = false;
+		/** Nobody is interrupted for it: neither the person nor what the model
+		 * is saying. */
+		function speakOnceFree() {
+			if (unspoken === 'nothing' || responding || personsTurn) return;
 			send({ type: 'response.create' });
+			responding = true;
+			aboutRequest = unspoken === 'ended request';
+			unspoken = 'nothing';
 		}
 
-		function run({ name, arguments: json }: FunctionCall): Promise<string> {
+		function tell(text: string) {
+			send({
+				type: 'conversation.item.create',
+				item: {
+					type: 'message',
+					role: 'user',
+					content: [{ type: 'input_text', text }],
+				},
+			});
+		}
+
+		/** Answers the call at once, since the model gives up on one that is
+		 * still open when the person says something else, and tells it how the
+		 * request ended when it does. */
+		function begin(what: string, request: Promise<string>): string {
+			const ended = (how: string) => {
+				tell(`(${what} ended: ${how})`);
+				unspoken = 'ended request';
+				speakOnceFree();
+			};
+			request.then(ended, error => ended(`not done. ${messageOf(error)}`));
+			return 'It has begun. A message will say how it ended.';
+		}
+
+		async function run({ name, arguments: json }: FunctionCall) {
 			const given = JSON.parse(json || '{}') as Record<string, unknown>;
 			const text = (argument: string) => String(given[argument] ?? '');
 			switch (name) {
 				case 'request_change':
-					return options.calls.requestChange(text('request'));
+					return begin(
+						'The change you asked for',
+						options.calls.requestChange(text('request')),
+					);
 				case 'ask_question':
-					return options.calls.askQuestion(text('question'));
+					return begin(
+						'The question you asked',
+						options.calls.askQuestion(text('question')),
+					);
 				case 'name_tool':
 					return options.calls.nameTool(text('name'));
+				case 'stop_request':
+					options.calls.stopRequest();
+					return 'Stopped, if anything was under way.';
 				default:
 					throw new Error(`There is no function ${name}`);
 			}
 		}
 
 		async function answer(call: FunctionCall) {
-			unansweredCalls.add(call.call_id);
-			// What the person was half saying would be answered before the call.
-			send({ type: 'input_audio_buffer.clear' });
 			let output: { result: string } | { error: string };
 			try {
 				output = { result: await run(call) };
@@ -265,9 +308,13 @@ export function startElevenRealtime(
 					output: JSON.stringify(output),
 				},
 			});
-			unansweredCalls.delete(call.call_id);
-			answersToSay = true;
-			sayAnswersOnceFree();
+			// It said it would do these before it called: it has nothing to add
+			// until they end.
+			const onlyBegun =
+				call.name === 'request_change' || call.name === 'ask_question';
+			if (onlyBegun && 'result' in output) return;
+			if (unspoken === 'nothing') unspoken = 'answer';
+			speakOnceFree();
 		}
 
 		async function listen() {
@@ -283,15 +330,9 @@ export function startElevenRealtime(
 				microphone = opened;
 				started = true;
 				if (options.opening) {
-					send({
-						type: 'conversation.item.create',
-						item: {
-							type: 'message',
-							role: 'user',
-							content: [{ type: 'input_text', text: options.opening }],
-						},
-					});
-					send({ type: 'response.create' });
+					tell(options.opening);
+					unspoken = 'answer';
+					speakOnceFree();
 				}
 				resolve(voice);
 			} catch (error) {
@@ -318,6 +359,15 @@ export function startElevenRealtime(
 				case 'input_audio_buffer.speech_started':
 					hushedResponseId = responseId;
 					speaker.hush();
+					clearTimeout(personsTurnTimeout);
+					personsTurn = true;
+					break;
+				case 'input_audio_buffer.speech_stopped':
+					clearTimeout(personsTurnTimeout);
+					personsTurnTimeout = setTimeout(() => {
+						personsTurn = false;
+						speakOnceFree();
+					}, ANSWER_TO_SPEECH_TIMEOUT_MS);
 					break;
 				case 'conversation.item.input_audio_transcription.completed':
 					if (event.transcript?.trim()) {
@@ -325,7 +375,15 @@ export function startElevenRealtime(
 					}
 					break;
 				case 'response.created':
+					// The answer to the person, unless it was asked for here.
+					if (!responding) {
+						aboutRequest = false;
+						// It has read what it was told, and speaks of it as it answers.
+						unspoken = 'nothing';
+					}
 					responding = true;
+					clearTimeout(personsTurnTimeout);
+					personsTurn = false;
 					responseId = event.response?.id;
 					said = '';
 					break;
@@ -338,7 +396,7 @@ export function startElevenRealtime(
 					const before = withoutVoiceTags(said);
 					said += event.delta;
 					const now = withoutVoiceTags(said);
-					if (now !== before) options.onSaid(now, before === '');
+					if (now !== before) options.onSaid(now, before === '', aboutRequest);
 					break;
 				}
 				case 'response.function_call_arguments.done':
@@ -346,7 +404,7 @@ export function startElevenRealtime(
 					break;
 				case 'response.done':
 					responding = false;
-					sayAnswersOnceFree();
+					speakOnceFree();
 					break;
 			}
 		}

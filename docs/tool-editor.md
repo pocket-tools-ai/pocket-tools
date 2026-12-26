@@ -43,9 +43,8 @@ what matters, so it takes the screen.
   - The two cross-fade into each other, the box growing out of the switch
     and the switch back out of the box.
 - **While a change runs**, the tool stays as it is until it reloads
-  changed. In voice the mic becomes **Stop**, an arc turning round a stop
-  square; in text Stop takes Save's place. Stop throws the
-  change away.
+  changed. **Stop**, an arc turning round a stop square, takes Save's place,
+  and throws the change away. The mic stays, and the talk goes on.
 - **Save** asks first, saying who gets it ("Tothom qui té l'eina els
   rebrà"), and the editor closes with a toast: "Desat", "Enviat a l'autor"
   or "Acceptat". **Quit** asks first only if something changed. A tool's
@@ -63,12 +62,16 @@ A voice model in front, a coding model behind. The voice model is fast and
 knows nothing about the tool. The coding model is slow and knows it all. The
 voice model reaches the coding model through exactly two typed calls:
 
-- **`request_change(request)`** always edits. Stop takes the mic's place,
-  and the tool reloads when the call comes back with a sentence on what
-  changed.
+- **`request_change(request)`** always edits. The tool reloads when the
+  change ends, with a sentence on what changed.
 - **`ask_question(question)`** never edits: the coding model gets the same
   files and the same tools, the app refuses any that would change the
   tool, and it comes back with an answer.
+
+Both only begin the request: the call is answered at once, and a message
+tells the voice model how it ended when it does. So the person can talk
+meanwhile, and interrupt. The voice waits to tell them until nobody is
+talking. It can also stop what runs, with `stop_request()`.
 
 So the app knows, before the coding model has done anything, whether the
 tool is about to change.
@@ -81,10 +84,11 @@ follows it. A name given while a change runs stays, whatever the change calls it
 read the manifest, so a tool that shows its own name asks the app for it
 (`manifest()`).
 
-While a change runs the microphone is not listened to. **Stop** is the only
-way to interrupt it, and it throws away whatever the change had done so far:
-the tool is as it was before that request. One request at a time: a second
-one while one runs is refused, not queued.
+While a change runs the talk goes on. **Stop**, touched or asked for by
+voice, throws away whatever the change had done so far: the tool is as it
+was before that request. One request at a time: a second one while one runs
+is refused, not queued. The voice model is told to keep in mind what the
+person asks for meanwhile, and to pass it on once the first has ended.
 
 ## The draft
 
@@ -403,12 +407,12 @@ microphone: it tells the end of a turn by the silence after it, and hangs up
 on whoever sends nothing for a minute. They are not heard:
 
 - while muted;
-- while a call is being answered. The model gives up on a call if it begins
-  to answer something else meanwhile, so a question can't be talked over
-  either, only stopped;
 - on a computer other than Linux, while the voice speaks: there the
   microphone hears it, since the webview cancels no echo. On a phone and on
   Linux the person can talk over it.
+
+The model gives up on a call that is still open when the person says
+something else. That is why the slow ones are answered as they begin.
 
 A talk is paid for by the minute, whoever speaks. So one in which nobody has
 spoken for three minutes, muted or not, ends, and the editor goes back home,

@@ -4,8 +4,9 @@
 import type { GatewaySession } from '../gateway';
 import { startElevenRealtime } from './eleven-realtime';
 
-/** What a voice model may ask of the tool editor. Both resolve with what to
- * tell the person, and reject with why it could not be done. */
+/** What a voice model may ask of the tool editor. They resolve with what to
+ * tell the person, and reject with why it could not be done. The talk goes
+ * on while a change or a question runs. */
 export interface VoiceCalls {
 	/** Always an edit of the tool. */
 	requestChange(request: string): Promise<string>;
@@ -13,6 +14,8 @@ export interface VoiceCalls {
 	askQuestion(question: string): Promise<string>;
 	/** Gives the tool another name, at once, without the coding model. */
 	nameTool(name: string): Promise<string>;
+	/** Stops the change or the question that runs, if one does. */
+	stopRequest(): void;
 }
 
 export interface VoiceOptions {
@@ -24,8 +27,9 @@ export interface VoiceOptions {
 	language: string;
 	calls: VoiceCalls;
 	/** What the model is saying, as text: all of its turn so far, and
-	 * whether this is the first of a turn. */
-	onSaid(text: string, newTurn: boolean): void;
+	 * whether this is the first of a turn; and whether it is telling how a
+	 * change or a question ended. */
+	onSaid(text: string, newTurn: boolean, aboutRequest: boolean): void;
 	/** What the person is saying, as text: all of their turn so far, and
 	 * whether this is the first of a turn. */
 	onHeard(text: string, newTurn: boolean): void;
@@ -95,11 +99,14 @@ export function voiceInstructions(
 	return `You are the voice of the tool editor in Eines de Butxaca, an app where people make small tools ("eines") for their phone by talking. The person is looking at their tool "${toolName}" and tells you how they want it.
 
 - Speak the person's language. Begin in Catalan, and switch if they speak another. Be brief and warm: one or two short sentences at a time.
-- You cannot see the tool or change it yourself. Three functions do:
-  - request_change, whenever they want anything about the tool to be different. Pass everything they asked for, complete, in their own words and language. Say a few words before you call it, such as "D'acord, ho canvio.": it takes a while, and they cannot talk to you until it is done.
-  - ask_question, whenever they ask what the tool has or how it works now.
+- You cannot see the tool or change it yourself. These functions do:
+  - request_change, whenever they want anything about the tool to be different. Pass everything they asked for, complete, in their own words and language. Say a few words before you call it, such as "D'acord, ho canvio.": it takes a while.
+  - ask_question, whenever they ask what the tool has or how it works now. Say a few words before you call it too, such as "Ara t'ho miro.".
+  - stop_request, whenever they want the change or the question under way stopped. Nothing of a stopped change stays.
   - name_tool, whenever they want the tool called something else, as in "call it X". It is instant. Pass the name they said; keep names short.
-- When a function answers, tell them what it said in one short sentence. If it was stopped, just say so. If it failed, say it could not be done and offer to try again.
+- request_change and ask_question only begin: a message in parentheses tells you later how each ended. Do not wait for it or guess it. Meanwhile go on talking with them, about anything they bring up on the tool.
+- Only one of them runs at a time. If they ask for something else to be different or known meanwhile, say you will do it next, and call for all of it together once you are told that the one under way ended.
+- When you are told how one ended, tell them in one short sentence. If it was stopped, just say so. If it failed, say it could not be done and offer to try again.
 - Never describe what the tool has or does from your own imagination: ask with ask_question.
 - If what they want is unclear, ask one short question before you call anything.
 - They are trying the tool on a copy of their data: nothing they write while editing is kept.

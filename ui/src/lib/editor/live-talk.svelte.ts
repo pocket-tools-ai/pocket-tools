@@ -38,10 +38,6 @@ export class LiveTalk {
 	private lastActiveAt = 0;
 	/** The turns still being said, as lines of the conversation that grow. */
 	private turns: Partial<Record<Line['from'], string>> = {};
-	/** A request it passed on was answered, and the answer is a line already:
-	 * the turn it says it in next is not one more. */
-	private answerShown = false;
-	private sayingTheAnswer = false;
 	private draft: Draft;
 	private conversation: Conversation;
 
@@ -70,17 +66,11 @@ export class LiveTalk {
 		} else if (this.silentForLong) this.end();
 	}
 
-	// A change is not talked over: only Stop interrupts it.
-	private get listening() {
-		return this.live === 'listening' && this.conversation.running !== 'change';
-	}
-
 	private hear() {
-		this.voice?.setListening(this.listening);
+		this.voice?.setListening(this.live === 'listening');
 	}
 
 	get talking(): Talk {
-		if (this.conversation.running) return 'working';
 		if (this.speaking) return 'speaking';
 		const live = this.live;
 		return live === 'listening' || live === 'muted' ? live : 'connecting';
@@ -114,14 +104,17 @@ export class LiveTalk {
 				opening: this.talkedBefore ? '' : voiceOpening(blank),
 				language: getLocale() === 'en' ? 'en-US' : 'ca-ES',
 				calls: {
-					requestChange: request =>
-						this.answered(conversation.ask('change', request)),
-					askQuestion: question =>
-						this.answered(conversation.ask('question', question)),
+					requestChange: request => conversation.ask('change', request),
+					askQuestion: question => conversation.ask('question', question),
+					stopRequest: () => conversation.stop(),
 					nameTool: async asked =>
 						`The tool is now called "${await draft.rename(asked)}".`,
 				},
-				onSaid: (said, newTurn) => this.turnGrew('agent', said, newTurn),
+				onSaid: (said, newTurn, aboutRequest) => {
+					// How a request ended is a line of the conversation already.
+					if (aboutRequest) this.lastActiveAt = Date.now();
+					else this.turnGrew('agent', said, newTurn);
+				},
 				onHeard: (heard, newTurn) => this.turnGrew('person', heard, newTurn),
 				onSpeaking: now => (this.speaking = now),
 				onClosed: ended => {
@@ -166,20 +159,8 @@ export class LiveTalk {
 		if (await this.conversation.refused(refused)) this.begin(true);
 	}
 
-	private answered<T>(asking: Promise<T>): Promise<T> {
-		return asking.finally(() => (this.answerShown = true));
-	}
-
 	private turnGrew(from: Line['from'], text: string, newTurn: boolean) {
 		this.lastActiveAt = Date.now();
-		if (from === 'agent') {
-			// What it says once an answer came in, in a turn of its own or in
-			// the one it asked from, is that answer again.
-			if (this.answerShown) this.sayingTheAnswer = true;
-			else if (newTurn) this.sayingTheAnswer = false;
-			this.answerShown = false;
-			if (this.sayingTheAnswer) return;
-		}
 		const turn = this.turns[from];
 		if (newTurn || turn === undefined)
 			this.turns[from] = this.conversation.say(from, text);
@@ -190,8 +171,6 @@ export class LiveTalk {
 		this.voice = undefined;
 		this.speaking = false;
 		this.turns = {};
-		this.answerShown = false;
-		this.sayingTheAnswer = false;
 	}
 
 	/** Back home, to the text box: what was said stays in the conversation. */
