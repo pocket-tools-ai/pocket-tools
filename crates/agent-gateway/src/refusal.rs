@@ -32,6 +32,7 @@ pub(crate) enum Refusal {
     VoiceNotSetUp,
     VoiceModelUnreachable,
     TalkDidNotBegin,
+    NotSaidInATalk,
 }
 
 impl Refusal {
@@ -42,7 +43,8 @@ impl Refusal {
             Refusal::NoPlansFromThatStore
             | Refusal::CallNotAnObject
             | Refusal::ToolsTheProviderRuns
-            | Refusal::TalkDidNotBegin => StatusCode::BAD_REQUEST,
+            | Refusal::TalkDidNotBegin
+            | Refusal::NotSaidInATalk => StatusCode::BAD_REQUEST,
             Refusal::ChargesNobody => StatusCode::NOT_FOUND,
             Refusal::SignersUnreachable
             | Refusal::PurchaseNotTaken
@@ -82,8 +84,9 @@ impl Refusal {
             Refusal::VoiceNotSetUp => "voice is not set up on this gateway",
             Refusal::VoiceModelUnreachable => "the voice model could not be reached",
             Refusal::TalkDidNotBegin => {
-                "a talk begins with its session, then its setup, each as JSON"
+                "a talk begins with its session, then its session.update, each as JSON"
             }
+            Refusal::NotSaidInATalk => "that can't be said in a talk",
         }
     }
 }

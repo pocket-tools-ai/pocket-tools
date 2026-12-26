@@ -1,8 +1,8 @@
 // The voice of the tool editor. The editor knows only this: a voice listens
-// and talks, and may ask for the things below. Gemini Live, in the files
-// next to this one, does it.
+// and talks, and may ask for the things below. ElevenLabs' Eleven Realtime,
+// in the files next to this one, does it.
 import type { GatewaySession } from '../gateway';
-import { startGeminiLive } from './gemini-live';
+import { startElevenRealtime } from './eleven-realtime';
 
 /** What a voice model may ask of the tool editor. Both resolve with what to
  * tell the person, and reject with why it could not be done. */
@@ -13,8 +13,6 @@ export interface VoiceCalls {
 	askQuestion(question: string): Promise<string>;
 	/** Gives the tool another name, at once, without the coding model. */
 	nameTool(name: string): Promise<string>;
-	/** The model gave up on what it asked for: the person talked over it. */
-	stop(): void;
 }
 
 export interface VoiceOptions {
@@ -22,8 +20,7 @@ export interface VoiceOptions {
 	instructions: string;
 	/** Said to the model as the session starts, for it to speak first. */
 	opening: string;
-	/** The language the person is likeliest to speak, such as `ca-ES`: a
-	 * hint for hearing them. */
+	/** The language the person is likeliest to speak, such as `ca-ES`. */
 	language: string;
 	calls: VoiceCalls;
 	/** What the model is saying, as text: all of its turn so far, and
@@ -52,7 +49,7 @@ type StartVoice = (
 	options: VoiceOptions,
 ) => Promise<Voice>;
 
-let start: StartVoice = startGeminiLive;
+let start: StartVoice = startElevenRealtime;
 
 /** For the end-to-end tests, which have no voice model to talk to. */
 export function simulateVoice(simulated: StartVoice) {

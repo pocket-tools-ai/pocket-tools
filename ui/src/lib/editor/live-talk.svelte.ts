@@ -18,6 +18,10 @@ import type { Draft } from './draft';
 
 /** A talk that lasted this long ran out of time, and is begun again. */
 const MIN_TALK_BEFORE_RENEWAL_MS = 60_000;
+/** A talk is paid for as long as it is open, also while nobody speaks: after
+ * this long in silence it ends, back at home. */
+const SILENCE_BEFORE_HANGING_UP_MS = 3 * 60_000;
+const SILENCE_CHECK_INTERVAL_MS = 10_000;
 
 export class LiveTalk {
 	/** `off` at home, with the text box; `muted` by the person. */
@@ -30,6 +34,8 @@ export class LiveTalk {
 	// rather than at home for the moment before it begins.
 	private firstTalkPending = true;
 	private left = false;
+	/** When either of them last spoke, or something was being done. */
+	private lastActiveAt = 0;
 	/** The turns still being said, as lines of the conversation that grow. */
 	private turns: Partial<Record<Line['from'], string>> = {};
 	/** A request it passed on was answered, and the answer is a line already:
@@ -44,6 +50,24 @@ export class LiveTalk {
 		this.draft = draft;
 		this.conversation = conversation;
 		$effect(() => this.hear());
+		$effect(() => {
+			const checking = setInterval(
+				() => this.hangUpAfterSilence(),
+				SILENCE_CHECK_INTERVAL_MS,
+			);
+			return () => clearInterval(checking);
+		});
+	}
+
+	private get silentForLong() {
+		return Date.now() - this.lastActiveAt > SILENCE_BEFORE_HANGING_UP_MS;
+	}
+
+	private hangUpAfterSilence() {
+		if (!this.voice) return;
+		if (this.speaking || this.conversation.running) {
+			this.lastActiveAt = Date.now();
+		} else if (this.silentForLong) this.end();
 	}
 
 	// A change is not talked over: only Stop interrupts it.
@@ -96,7 +120,6 @@ export class LiveTalk {
 						this.answered(conversation.ask('question', question)),
 					nameTool: async asked =>
 						`The tool is now called "${await draft.rename(asked)}".`,
-					stop: () => conversation.stop(),
 				},
 				onSaid: (said, newTurn) => this.turnGrew('agent', said, newTurn),
 				onHeard: (heard, newTurn) => this.turnGrew('person', heard, newTurn),
@@ -109,13 +132,17 @@ export class LiveTalk {
 					this.live = 'off';
 					const refused = refusedOf(ended);
 					if (refused) void this.beginOnceGranted(refused);
-					else if (Date.now() - startedAt > MIN_TALK_BEFORE_RENEWAL_MS)
+					else if (
+						Date.now() - startedAt > MIN_TALK_BEFORE_RENEWAL_MS &&
+						!this.silentForLong
+					)
 						this.begin();
 				},
 			});
 			// The person ended it, or left, while it was getting ready.
 			if (this.left || this.live !== 'connecting') return started.close();
 			this.voice = started;
+			this.lastActiveAt = Date.now();
 			this.talkedBefore = true;
 			this.live = 'listening';
 		} catch (error) {
@@ -144,6 +171,7 @@ export class LiveTalk {
 	}
 
 	private turnGrew(from: Line['from'], text: string, newTurn: boolean) {
+		this.lastActiveAt = Date.now();
 		if (from === 'agent') {
 			// What it says once an answer came in, in a turn of its own or in
 			// the one it asked from, is that answer again.
@@ -179,6 +207,7 @@ export class LiveTalk {
 		const live = this.live;
 		if (live !== 'listening' && live !== 'muted') return;
 		this.live = live === 'listening' ? 'muted' : 'listening';
+		this.lastActiveAt = Date.now();
 		// Within the person's tap, which is when a webview lets sound wake.
 		this.hear();
 	}
