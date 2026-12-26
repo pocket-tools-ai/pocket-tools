@@ -28,13 +28,13 @@
 	// in as a new bubble, as a message does, not as the waiting line changed.
 	const waited = new Set<string>();
 	$effect(() => {
-		for (const line of lines) if (line.awaiting) waited.add(line.id);
+		for (const line of lines) if (line.isWorking) waited.add(line.id);
 	});
 
 	const sameAsBefore = (at: number) => lines[at - 1]?.from === lines[at].from;
 	// What is being done now is a line of its own, not one more bubble.
 	const sameAsAfter = (at: number) =>
-		lines[at + 1]?.from === lines[at].from && !lines[at + 1].awaiting;
+		lines[at + 1]?.from === lines[at].from && !lines[at + 1].isWorking;
 </script>
 
 <div
@@ -54,8 +54,8 @@
 				tail
 			/>
 		{/if}
-		{#each lines as line, at (line.awaiting ? `${line.id}-working` : line.id)}
-			{#if line.awaiting}
+		{#each lines as line, at (line.isWorking ? `${line.id}-working` : line.id)}
+			{#if line.isWorking}
 				<WorkingLine text={line.text} />
 			{:else}
 				<Message

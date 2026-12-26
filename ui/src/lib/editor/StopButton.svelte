@@ -9,7 +9,7 @@
 
 	let { conversation }: { conversation: Conversation } = $props();
 
-	const changing = $derived(conversation.running === 'change');
+	const changing = $derived(conversation.isChanging);
 </script>
 
 <!-- Stops the change that runs, in Save's place meanwhile. -->

@@ -5,7 +5,7 @@
 
 	import MdiIcon from './MdiIcon.svelte';
 	import { commands } from './bindings';
-	import { alertOnFailure } from './dialogs';
+	import { doneOrAlert } from './dialogs';
 	import { m } from './paraglide/messages.js';
 	import { type PageError, requestToFix } from './page-errors';
 	import { openEditorToFix } from './show-editor';
@@ -43,10 +43,9 @@
 	}
 
 	async function askInLauncher(text: string) {
-		const isAsked = await alertOnFailure(m.editor_open_failed(), async () => {
-			await commands.fixToolInLauncher(toolId, text);
-			return true;
-		});
+		const isAsked = await doneOrAlert(m.editor_open_failed(), () =>
+			commands.fixToolInLauncher(toolId, text),
+		);
 		if (isAsked) onAskedToFix();
 	}
 </script>

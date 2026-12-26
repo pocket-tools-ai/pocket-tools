@@ -7,10 +7,7 @@
 	import FixItBar from '../lib/FixItBar.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { commands, events } from '../lib/bindings';
-	import {
-		dismissQuestions,
-		bridgedCallDialogs,
-	} from '../lib/bridged-call-dialogs';
+	import { bridgedCallDialogs } from '../lib/bridged-call-dialogs';
 	import { ToolMicrophone, toolsCanHaveMicrophone } from '../lib/microphone';
 	import { type PageError, withPageErrorAdded } from '../lib/page-errors';
 	import { toolQueries } from '../lib/queries/tools';
@@ -24,13 +21,18 @@
 		$props();
 
 	const toolId = $derived(f7route.params.toolId);
-	const api = $derived(new ToolApi({ tool: toolId }, bridgedCallDialogs));
-	const microphone = $derived(
-		new ToolMicrophone(toolId, { isOutOfSight, unloadTool }),
-	);
+	const { api, microphone, close } = $derived.by(() => {
+		const closing = new AbortController();
+		const page = { isOutOfSight, unloadTool };
+		return {
+			api: new ToolApi({ tool: toolId }, bridgedCallDialogs, closing.signal),
+			microphone: new ToolMicrophone(toolId, page, closing.signal),
+			close: () => closing.abort(),
+		};
+	});
+	$effect(() => close);
 	let isUnloaded = $state(false);
 	function unloadTool() {
-		routeToOpenAt = saidRoute ?? routeToOpenAt;
 		errorsSinceLoaded = [];
 		isUnloaded = true;
 	}
@@ -74,8 +76,10 @@
 	let shownBundle: string | undefined;
 	let reloads = $state(0);
 	let errorsSinceLoaded = $state<PageError[]>([]);
-	// Shown again, it opens where the person was.
-	let routeToOpenAt = $state(untrack(() => f7route.query.route));
+	// Where in the tool the person is, as it last said. Loaded again, it opens
+	// there. A notification of the place on screen doesn't show, one of
+	// anywhere else does.
+	let currentRoute = $state(untrack(() => f7route.query.route));
 	// Opening the tool may move it to its author's newest version, and so does
 	// saving a change to it, whose network then runs on the one before.
 	$effect(() => {
@@ -87,25 +91,9 @@
 	});
 	function reloadOnNewVersion() {
 		errorsSinceLoaded = [];
-		routeToOpenAt = saidRoute ?? routeToOpenAt;
 		openNetwork();
 		reloads += 1;
 	}
-
-	// Where in the tool the person is, as the tool last said: a notification
-	// of the place on screen doesn't show, one of anywhere else does.
-	let saidRoute = $state<string>();
-	const routeOnScreen = $derived(saidRoute ?? f7route.query.route ?? '/');
-
-	$effect(() => {
-		const onScreen = api;
-		const itsMicrophone = microphone;
-		return () => {
-			onScreen.leave();
-			itsMicrophone.leave();
-			dismissQuestions();
-		};
-	});
 
 	let shown = $state<HTMLElement>();
 
@@ -133,7 +121,9 @@
 			.routeOnScreenRequested(getCurrentWebviewWindow())
 			.listen(({ payload: { requestId, toolId: of } }) => {
 				if (of !== toolId || !onScreen()) return;
-				commands.answerRouteOnScreen(requestId, routeOnScreen).catch(() => {});
+				commands
+					.answerRouteOnScreen(requestId, currentRoute ?? '/')
+					.catch(() => {});
 			});
 		return () => {
 			listening.then(stop => stop()).catch(() => {});
@@ -156,12 +146,12 @@
 					{api}
 					ready={networkOpen}
 					src={toolFileUrl(toolId, 'index.html')}
-					route={routeToOpenAt}
+					route={currentRoute}
 					askForMicrophone={toolsCanHaveMicrophone
 						? microphone.letToolRequestIt
 						: undefined}
 					onRoute={route => {
-						saidRoute = route;
+						currentRoute = route;
 						rememberRoute(toolId, route);
 					}}
 					onPageError={error =>

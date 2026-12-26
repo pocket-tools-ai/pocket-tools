@@ -141,8 +141,9 @@ const appForTests = {
 		const toolId = await onlyToolId();
 		return watch<EphemeralMessage[]>(toolId, 'ephemeral', onHeard => {
 			const heard: EphemeralMessage[] = [];
-			return toolApi(toolId).onEphemeral(message => {
-				heard.push(message);
+			return toolApi(toolId).onEvent(event => {
+				if (event.kind !== 'ephemeral') return;
+				heard.push(event.message);
 				onHeard([...heard]);
 			});
 		});

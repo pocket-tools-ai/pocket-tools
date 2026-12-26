@@ -3,21 +3,19 @@ import { mount, unmount } from 'svelte';
 
 import BridgedCallTargets from './BridgedCallTargets.svelte';
 import { type BridgedCallPermissions, commands } from './bindings';
-import { alertOnFailure, callOnceClosed } from './dialogs';
+import { closedWith, doneOrAlert } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
+import { askPermission } from './permission-dialog';
 import { mutate } from './queries/client';
 import type { BridgedCallDecisions } from './tool-api';
 
 // One of the person's tools calls another: they say which may answer, over
 // the tool that calls. One question at a time is on the screen.
 
-let dismissQuestion = () => {};
-
-/** Asks the person at the screen of the tool that calls. */
 export const bridgedCallDialogs: BridgedCallDecisions = {
-	async decidePermissions(needed) {
-		const answer = await askForPermissions(needed);
+	async decidePermissions(needed, toolClosed) {
+		const answer = await askForPermissions(needed, toolClosed);
 		if (!answer) return false;
 		const { caller, functionHash } = needed.permissions;
 		if (answer.kind === 'once') {
@@ -25,32 +23,27 @@ export const bridgedCallDialogs: BridgedCallDecisions = {
 			return { caller, functionHash, callTargets, targets: answer.targets };
 		}
 		const { granted, denied, preferred } = answer;
-		const saved = await alertOnFailure(
-			m.bridged_call_save_failed(),
-			async () => {
+		return doneOrAlert(m.permission_save_failed(), async () => {
+			await mutate(
+				commands.setBridgedCallPermissions(
+					caller,
+					functionHash,
+					granted,
+					denied,
+				),
+			);
+			if (preferred)
 				await mutate(
-					commands.setBridgedCallPermissions(
+					commands.setPreferredBridgedCallTarget(
 						caller,
 						functionHash,
-						granted,
-						denied,
+						preferred,
 					),
 				);
-				if (preferred)
-					await mutate(
-						commands.setPreferredBridgedCallTarget(
-							caller,
-							functionHash,
-							preferred,
-						),
-					);
-				return true;
-			},
-		);
-		return saved ?? false;
+		});
 	},
 
-	confirmChange({ title, targetName }) {
+	confirmChange({ title, targetName }, toolClosed) {
 		return new Promise(resolve => {
 			const dialog = f7.dialog.confirm(
 				m.bridged_call_confirm({
@@ -60,15 +53,10 @@ export const bridgedCallDialogs: BridgedCallDecisions = {
 				m.bridged_call_confirm_title(),
 				() => resolve(true),
 			);
-			dismissQuestion = callOnceClosed(dialog, () => resolve(false));
+			closedWith(dialog, toolClosed, () => resolve(false));
 		});
 	},
 };
-
-/** For when the tool that asked is no longer on screen. */
-export function dismissQuestions() {
-	dismissQuestion();
-}
 
 function question(permissions: BridgedCallPermissions): string {
 	const caller = { caller: escapeHtml(permissions.callerName) };
@@ -83,14 +71,15 @@ type PermissionsAnswer =
 	| { kind: 'kept'; granted: string[]; denied: string[]; preferred?: string }
 	| { kind: 'once'; targets: string[] };
 
-/** Gives nothing if they leave without deciding. */
-function askForPermissions({
-	permissions,
-	callTargets,
-	targetsToCall,
-}: Parameters<
-	BridgedCallDecisions['decidePermissions']
->[0]): Promise<PermissionsAnswer | null> {
+/** Gives null if they leave without deciding. */
+async function askForPermissions(
+	{
+		permissions,
+		callTargets,
+		targetsToCall,
+	}: Parameters<BridgedCallDecisions['decidePermissions']>[0],
+	toolClosed: AbortSignal,
+): Promise<PermissionsAnswer | null> {
 	const choosesOne = callTargets === 'one';
 	const undecided = permissions.targets
 		.filter(({ permission }) => permission === null)
@@ -115,62 +104,39 @@ function askForPermissions({
 		return { kind: 'kept', granted, denied: others(shown) };
 	};
 
-	return new Promise(resolve => {
-		const dialog = f7.dialog.create({
+	const answer = await askPermission(
+		{
 			title: question(permissions),
-			content: '<div class="bridged-call-targets"></div>',
 			cssClass: 'bridged-call-dialog',
-			// As a system's: what a tool asks for is answered, not tapped away.
-			closeByBackdropClick: false,
-			destroyOnClose: true,
-			// One under the other, as Android's own: always, this time, no.
-			verticalButtons: true,
-			buttons: [
-				{
-					text: m.bridged_call_allow_always(),
-					strong: true,
-					onClick: () => resolve(allowing(chosen)),
-				},
-				{
-					text: m.bridged_call_allow_once(),
-					onClick: () => resolve({ kind: 'once', targets: chosen }),
-				},
-				{
-					text: canStayAsItWas
-						? m.bridged_call_leave_as_it_was()
-						: m.bridged_call_refuse(),
-					onClick: () => resolve(allowing(canStayAsItWas ? targetsToCall : [])),
-				},
-			],
-		});
-		const [allow, allowOnce, refuse] = dialog.el.querySelectorAll('button');
-		allow.dataset.testid = 'bridged-call-allow';
-		allowOnce.dataset.testid = 'bridged-call-allow-once';
-		refuse.dataset.testid = canStayAsItWas
-			? 'bridged-call-leave'
-			: 'bridged-call-refuse';
-		const choose = (toolIds: string[]) => {
-			chosen = toolIds;
-			for (const button of [allow, allowOnce]) {
-				button.disabled = chosen.length === 0;
-				button.classList.toggle('disabled', button.disabled);
-			}
-		};
-		choose(chosen);
-		const targets = mount(BridgedCallTargets, {
-			target: dialog.el.querySelector('.bridged-call-targets')!,
-			props: {
-				permissions,
-				choosesOne,
-				marksNew: !isFirstTime,
-				chosenAtFirst: chosen,
-				onChoose: choose,
+			refuseText: canStayAsItWas ? m.permission_leave_as_it_was() : undefined,
+			mountContent(target, setCanAllow) {
+				setCanAllow(chosen.length > 0);
+				const targets = mount(BridgedCallTargets, {
+					target,
+					props: {
+						permissions,
+						choosesOne,
+						marksNew: !isFirstTime,
+						chosenAtFirst: chosen,
+						onChoose(toolIds: string[]) {
+							chosen = toolIds;
+							setCanAllow(chosen.length > 0);
+						},
+					},
+				});
+				return () => void unmount(targets);
 			},
-		});
-		dismissQuestion = callOnceClosed(dialog, () => {
-			resolve(null);
-			void unmount(targets);
-		});
-		dialog.open();
-	});
+		},
+		toolClosed,
+	);
+	switch (answer) {
+		case 'always':
+			return allowing(chosen);
+		case 'once':
+			return { kind: 'once', targets: chosen };
+		case 'refused':
+			return allowing(canStayAsItWas ? targetsToCall : []);
+		case null:
+			return null;
+	}
 }

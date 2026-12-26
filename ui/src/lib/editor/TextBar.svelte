@@ -13,20 +13,18 @@
 	let {
 		conversation,
 		editorExit,
-		busy,
 		isBlank,
 		ontalk,
 	}: {
 		conversation: Conversation;
 		editorExit: EditorExit;
-		/** A request runs, or the draft is being handed in. */
-		busy: boolean;
 		/** A new tool, empty yet: the editor asks which tool it will be. */
 		isBlank: boolean;
 		ontalk(): void;
 	} = $props();
 
-	const changing = $derived(conversation.running === 'change');
+	const changing = $derived(conversation.isChanging);
+	const busy = $derived(conversation.isBusy);
 	const typing = $derived(conversation.typed.trim() !== '');
 
 	function send() {

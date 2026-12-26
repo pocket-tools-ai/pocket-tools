@@ -1,10 +1,10 @@
-import { f7 } from 'framework7-svelte';
 import { tick } from 'svelte';
 
 import { type Permission, commands } from './bindings';
-import { alertOnFailure, callOnceClosed } from './dialogs';
+import { doneOrAlert } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
+import { askPermission } from './permission-dialog';
 import { mutate, queryClient } from './queries/client';
 import { toolQueries } from './queries/tools';
 
@@ -12,10 +12,9 @@ export function saveMicrophonePermission(
 	toolId: string,
 	permission: Permission,
 ) {
-	return alertOnFailure(m.bridged_call_save_failed(), async () => {
-		await mutate(commands.setMicrophonePermission(toolId, permission));
-		return true;
-	});
+	return doneOrAlert(m.permission_save_failed(), () =>
+		mutate(commands.setMicrophonePermission(toolId, permission)),
+	);
 }
 
 // Windows' webview keeps for good what is answered to each address, so there
@@ -46,14 +45,17 @@ export class ToolMicrophone {
 	readonly page: ToolPage;
 	private toolId: string;
 	private allowedForNow = false;
-	private hasLeft = false;
+	private toolClosed: AbortSignal;
 	private asking?: Promise<boolean>;
-	private dismissQuestion = () => {};
 
-	constructor(toolId: string, page: ToolPage) {
+	constructor(toolId: string, page: ToolPage, toolClosed: AbortSignal) {
 		this.toolId = toolId;
 		this.page = page;
+		this.toolClosed = toolClosed;
 		microphones.add(this);
+		toolClosed.addEventListener('abort', () => microphones.delete(this), {
+			once: true,
+		});
 	}
 
 	/** Resolves once the tool's next request for the microphone will be let
@@ -62,65 +64,33 @@ export class ToolMicrophone {
 		if (this.page.isOutOfSight()) throw new Error('the tool is not on screen');
 		// Asked twice while the question is there, it is the same question.
 		this.asking ??= this.isAllowed().finally(() => (this.asking = undefined));
-		if (!(await this.asking) || this.hasLeft || this.page.isOutOfSight())
+		if (
+			!(await this.asking) ||
+			this.toolClosed.aborted ||
+			this.page.isOutOfSight()
+		)
 			throw new Error('the person does not let the tool use the microphone');
 		await expectMicrophoneRequest(this);
 	};
-
-	/** For when the tool is no longer on screen. */
-	leave() {
-		this.hasLeft = true;
-		microphones.delete(this);
-		this.dismissQuestion();
-	}
 
 	private async isAllowed() {
 		if (this.allowedForNow) return true;
 		const tool = await queryClient.query(toolQueries.tool(this.toolId));
 		if (tool.microphonePermission)
 			return tool.microphonePermission === 'granted';
-		if (this.hasLeft) return false;
-		const answer = await this.ask(tool.name);
+		if (this.toolClosed.aborted) return false;
+		const answer = await askPermission(
+			{
+				title: m.microphone_ask({ tool: escapeHtml(tool.name) }),
+				text: m.microphone_ask_hint({ tool: escapeHtml(tool.name) }),
+			},
+			this.toolClosed,
+		);
 		if (answer === 'always')
-			return (await saveMicrophonePermission(this.toolId, 'granted')) ?? false;
-		if (answer === 'never')
+			return saveMicrophonePermission(this.toolId, 'granted');
+		if (answer === 'refused')
 			await saveMicrophonePermission(this.toolId, 'denied');
 		this.allowedForNow = answer === 'once';
 		return this.allowedForNow;
-	}
-
-	/** Gives nothing if they leave without deciding. */
-	private ask(name: string) {
-		return new Promise<'always' | 'once' | 'never' | null>(resolve => {
-			const dialog = f7.dialog.create({
-				title: m.microphone_ask({ tool: escapeHtml(name) }),
-				text: m.microphone_ask_hint({ tool: escapeHtml(name) }),
-				// As the one for bridged calls, and as Android's own.
-				closeByBackdropClick: false,
-				destroyOnClose: true,
-				verticalButtons: true,
-				buttons: [
-					{
-						text: m.bridged_call_allow_always(),
-						strong: true,
-						onClick: () => resolve('always'),
-					},
-					{
-						text: m.bridged_call_allow_once(),
-						onClick: () => resolve('once'),
-					},
-					{
-						text: m.bridged_call_refuse(),
-						onClick: () => resolve('never'),
-					},
-				],
-			});
-			const [always, once, never] = dialog.el.querySelectorAll('button');
-			always.dataset.testid = 'microphone-allow';
-			once.dataset.testid = 'microphone-allow-once';
-			never.dataset.testid = 'microphone-refuse';
-			this.dismissQuestion = callOnceClosed(dialog, () => resolve(null));
-			dialog.open();
-		});
 	}
 }

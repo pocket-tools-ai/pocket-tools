@@ -121,6 +121,44 @@ export async function inToolFrame<T>(
 	});
 }
 
+/** Answers what the app asks over the tool, with the button of that test
+ * id. */
+export async function answerInToolWindow(app: App, button: string) {
+	await inToolWindow(app, async () => {
+		await app.$(button).waitForClickable();
+		await app.$(button).click();
+		await app.browser.$('.dialog.modal-in').waitForExist({ reverse: true });
+	});
+}
+
+export async function untilToolText(
+	app: App,
+	selector: string,
+	isExpected: (text: string) => boolean,
+	timeoutMsg: string,
+) {
+	await inToolFrame(app, () =>
+		app.browser.waitUntil(
+			async () => isExpected(await app.browser.$(selector).getText()),
+			{ timeout: 20_000, timeoutMsg },
+		),
+	);
+}
+
+/** As a person opens a tool file while the app runs. */
+export async function openToolFile(app: App, file: string) {
+	await app.browser.execute(
+		opened => void window.appForTests.openToolFile(opened),
+		file,
+	);
+}
+
+export async function installToolFile(app: App, file: string) {
+	await openToolFile(app, file);
+	await agreeToInstall(app);
+	await untilToolShown(app, 30_000);
+}
+
 /** Says yes when the app asks whether to install a shared tool. Someone's
  * tool is only offered once its author's versions arrived, through the
  * relay. */

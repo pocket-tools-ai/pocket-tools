@@ -18,7 +18,7 @@
 
 	import AccessStep from '../lib/AccessStep.svelte';
 	import Avatar from '../lib/Avatar.svelte';
-	import { AccountAction, trueOnceDone } from '../lib/account-action.svelte';
+	import { AccountAction } from '../lib/account-action.svelte';
 	import { messageOf } from '../lib/errors';
 	import { NoGateway, creditsQuery, refusedOf, signOut } from '../lib/gateway';
 	import { m } from '../lib/paraglide/messages.js';
@@ -80,8 +80,7 @@
 			<ListItem title={m.plan_signed_in()} data-testid="account-signed-in">
 				{#snippet after()}
 					<Link
-						onClick={() =>
-							accountAction.run(trueOnceDone(signOut), m.account_try_again())}
+						onClick={() => accountAction.run(signOut, m.account_try_again())}
 						disabled={accountAction.busy}
 						data-testid="account-sign-out"
 					>

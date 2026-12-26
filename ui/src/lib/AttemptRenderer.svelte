@@ -7,7 +7,7 @@
 
 	// Only here is it known that the page is still silent, and only here can
 	// it be let go.
-	const PATIENCE_SECONDS = 10;
+	const RENDER_TIMEOUT_SECONDS = 10;
 
 	interface Rendering {
 		id: number;
@@ -34,8 +34,8 @@
 		return new Promise(resolve => {
 			const id = ++lastId;
 			const giveUp = setTimeout(
-				() => finishRendering({ didNotFinishWithin: PATIENCE_SECONDS }),
-				PATIENCE_SECONDS * 1000,
+				() => finishRendering({ didNotFinishWithin: RENDER_TIMEOUT_SECONDS }),
+				RENDER_TIMEOUT_SECONDS * 1000,
 			);
 			const stopped = () => finishRendering({ couldNotRender: 'stopped' });
 			function finishRendering(page: RenderOutcome) {

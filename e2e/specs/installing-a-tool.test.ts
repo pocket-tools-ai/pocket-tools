@@ -4,13 +4,13 @@ import { describe } from 'node:test';
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
-	agreeToInstall,
 	dialog,
+	installToolFile,
 	leaveTool,
 	openTool,
+	openToolFile,
 	sharedLink,
 	toolAction,
-	untilToolShown,
 } from '../setup/gestures.ts';
 import { addItem, topicId, untilItemTexts } from '../setup/tool-api.ts';
 import { toolFile } from '../setup/tool-files.ts';
@@ -21,23 +21,13 @@ describe('a tool, from its link to everyone using it', () => {
 	let marta: App;
 	let joan: App;
 
-	/** As a person opens a tool file while the app runs. */
-	async function openToolFile(app: App, file: string) {
-		await app.browser.execute(
-			opened => void window.appForTests.openToolFile(opened),
-			file,
-		);
-	}
-
 	step('a new person gets an empty launcher', async () => {
 		marta = await devices.launch('marta');
 		await marta.untilPage('launcher-empty');
 	});
 
 	step('adds a tool from its file', async () => {
-		await openToolFile(marta, toolFile('shopping-list', devices.dir));
-		await agreeToInstall(marta);
-		await untilToolShown(marta, 30_000);
+		await installToolFile(marta, toolFile('shopping-list', devices.dir));
 		await leaveTool(marta);
 		await marta.untilPage('launcher-page');
 		assert.equal((await marta.$('tool-tile').getText()).trim(), 'Compra');

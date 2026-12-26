@@ -15,12 +15,12 @@
 		ListItem,
 		Navbar,
 		Page,
-		Toggle,
 		f7,
 		theme,
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
+	import PermissionSwitch from '../lib/PermissionSwitch.svelte';
 	import {
 		type ChangeRequestInfo,
 		type BridgedCallPermissions,
@@ -107,19 +107,6 @@
 			.map(({ toolId }) => installed.data?.find(({ id }) => id === toolId))
 			.map(tool => tool?.name);
 		return names.join(', ') || m.bridged_calls_nobody();
-	}
-
-	/** The switch is drawn again when what it was moved to was not saved. */
-	let timesNotSaved = $state(0);
-	let savingMicrophone = $state(false);
-
-	async function letItUseMicrophone(isLet: boolean) {
-		if (isLet === (tool?.microphonePermission === 'granted')) return;
-		const permission = isLet ? 'granted' : 'denied';
-		savingMicrophone = true;
-		const isSaved = await saveMicrophonePermission(toolId, permission);
-		savingMicrophone = false;
-		if (!isSaved) timesNotSaved += 1;
 	}
 
 	/** Opens the request in the tool editor, on the newest version. */
@@ -248,13 +235,11 @@
 					data-testid="tool-manage-microphone"
 				>
 					{#snippet after()}
-						{#key timesNotSaved}
-							<Toggle
-								checked={tool.microphonePermission === 'granted'}
-								disabled={savingMicrophone}
-								onToggleChange={letItUseMicrophone}
-							/>
-						{/key}
+						<PermissionSwitch
+							isGranted={tool.microphonePermission === 'granted'}
+							save={isLet =>
+								saveMicrophonePermission(toolId, isLet ? 'granted' : 'denied')}
+						/>
 					{/snippet}
 				</ListItem>
 			</List>

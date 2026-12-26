@@ -4,11 +4,12 @@ import { describe } from 'node:test';
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
+	answerInToolWindow,
 	inToolFrame,
-	inToolWindow,
 	leaveTool,
 	openTool,
 	toolAction,
+	untilToolText,
 } from '../setup/gestures.ts';
 import { toolFile } from '../setup/tool-files.ts';
 
@@ -20,22 +21,13 @@ describe('a tool that wants the microphone', () => {
 	const listen = () =>
 		inToolFrame(marta, () => marta.browser.$('#listen').click());
 
-	async function untilHeard(expected: RegExp) {
-		await inToolFrame(marta, () =>
-			marta.browser.waitUntil(
-				async () => expected.test(await marta.browser.$('#heard').getText()),
-				{ timeout: 20_000, timeoutMsg: `it never said ${expected}` },
-			),
+	const untilHeard = (expected: RegExp) =>
+		untilToolText(
+			marta,
+			'#heard',
+			text => expected.test(text),
+			`it never said ${expected}`,
 		);
-	}
-
-	async function answer(button: string) {
-		await inToolWindow(marta, async () => {
-			await marta.$(button).waitForClickable();
-			await marta.$(button).click();
-			await marta.browser.$('.dialog.modal-in').waitForExist({ reverse: true });
-		});
-	}
 
 	const LET = /^live/;
 	const REFUSED = /^NotAllowedError/;
@@ -51,12 +43,12 @@ describe('a tool that wants the microphone', () => {
 
 	step('gets it this time, and is asked about again once closed', async () => {
 		await listen();
-		await answer('microphone-allow-once');
+		await answerInToolWindow(marta, 'permission-allow-once');
 		await untilHeard(LET);
 		await leaveTool(marta);
 		await openTool(marta);
 		await listen();
-		await answer('microphone-refuse');
+		await answerInToolWindow(marta, 'permission-refuse');
 		await untilHeard(REFUSED);
 	});
 
