@@ -5,7 +5,6 @@ import { type App, untilRouterSettled } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
 	answerInToolWindow,
-	goBack,
 	inToolFrame,
 	installToolFile,
 } from '../setup/gestures.ts';
@@ -109,7 +108,7 @@ describe('who the person is, asked before anything else', () => {
 		await untilGreeted('Hola, Marta');
 
 		// The permissions read again who asked when they open.
-		await goBack(marta);
+		await marta.$('home-tab-tools').click();
 		await marta.untilPage('launcher-page');
 		await marta.$('home-tab-settings').click();
 		await marta.untilPage('settings-tab');

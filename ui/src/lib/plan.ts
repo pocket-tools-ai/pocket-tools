@@ -31,21 +31,14 @@ function planIn(bought: Purchase): BoughtPlan | undefined {
 		: { platform: 'android', token: bought.purchaseToken, product };
 }
 
-/** Also for a purchase that never reached the gateway before. Resolves with
- * whether the gateway took it. */
+/** Also for a purchase that never reached the gateway before. False when the
+ * store has no plan; rejects where there is no store, as on a computer. */
 export async function handOverPlanFromStore(): Promise<boolean> {
-	let plan: BoughtPlan | undefined;
-	try {
-		const { purchases } = await restorePurchases('subs');
-		plan = purchases.map(planIn).find(plan => plan);
-	} catch {
-		// No store to ask: a computer.
-	}
+	const { purchases } = await restorePurchases('subs');
+	const plan = purchases.map(planIn).find(plan => plan);
 	if (!plan) return false;
-	return handOverPlan(plan).then(
-		() => true,
-		() => false,
-	);
+	await handOverPlan(plan);
+	return true;
 }
 
 /** Undefined where there is no store to buy it in. */

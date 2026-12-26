@@ -11,6 +11,7 @@ import { saveSession } from './gateway';
 import { installFromFile } from './links';
 import { queryClient } from './queries/client';
 import { toolQueries } from './queries/tools';
+import { showTool } from './show-tool';
 import { setTheme } from './theme';
 import { ToolApi } from './tool-api';
 import { toolFileUrl } from './tool-files';
@@ -69,6 +70,7 @@ const appForTests = {
 		return response.text();
 	},
 	pressBack: goBack,
+	showToolAt: async (route: string) => showTool(await onlyToolId(), route),
 	setTheme,
 	/** `heard` is what the person says and `said` what the voice does. It asks for
 	 * the change `requested`, and names the tool `named`. */

@@ -232,7 +232,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await finishEditing(marta, 'editor-accept');
 		await marta.untilPage('requests-tab');
 		await marta.$('requests-empty').waitForDisplayed();
-		await goBack(marta);
+		await marta.$('home-tab-tools').click();
 		await marta.untilPage('launcher-page');
 		assert.equal(await tileName(marta), 'Compra de la setmana');
 		assert.ok(!(await marta.$('tool-tile-badge').isExisting()));
@@ -272,7 +272,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 			await untilIdle(marta);
 			await finishEditing(marta, 'editor-accept');
 			await marta.untilPage('requests-tab');
-			await goBack(marta);
+			await marta.$('home-tab-tools').click();
 			await marta.untilPage('launcher-page');
 
 			assert.equal(await tileName(marta), 'Compra i sopar');
