@@ -308,6 +308,15 @@ impl SpaceTopic {
         self.open.space.topic
     }
 
+    /// For whoever opens the node only to write in a private topic this device
+    /// was already in: it is in it again a moment after the node opens, and
+    /// until then what it publishes is refused.
+    pub async fn wait_until_joined(&self) -> Result<(), ToolNodeError> {
+        let space = &self.open.space;
+        space.wait_until_joined(blob_crypto::JOIN_WAIT).await?;
+        Ok(())
+    }
+
     /// Publishes an operation as this device's author, once the tool's rules
     /// accept it. Resolves with its hash after it has been ingested here, so
     /// whoever reads right after sees it. Refused until the author's version

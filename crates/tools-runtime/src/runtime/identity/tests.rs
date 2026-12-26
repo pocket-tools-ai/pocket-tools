@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, path::Path};
 
 use tool::{
     Tool,
-    api::{ApiCall, Base64, NodeCall},
+    api::{ApiCall, Base64},
     testing::TestTool,
 };
 
@@ -42,7 +42,7 @@ async fn device_with_identity() -> (Device, NetworkId) {
     let device = Device::new(&MemRelay::default()).await;
     device
         .tools
-        .install_or_update_identity_tool(shipped_identity_bundle())
+        .create_identity_tool_once(shipped_identity_bundle())
         .await
         .unwrap();
     let tool_id = device.tools.identity_tool_id().unwrap();
@@ -59,25 +59,11 @@ async fn call_tool_api(device: &Device, tool_id: NetworkId, method: &str, args: 
     device.tools.with_node(tool, answer).await.unwrap().unwrap()
 }
 
-async fn save_martas_identity(device: &Device, tool_id: NetworkId) {
-    let tool = device.tools.get(tool_id).await.unwrap();
-    // One node for all of it: what is stored lasts until it closes.
-    let save = async |node: &tool_node::ToolNode| {
-        let answer = async |method: &str, args: Value| {
-            let call = ApiCall::parse(method, args.as_array().unwrap()).unwrap();
-            let ApiCall::ToNode(call @ NodeCall::Host(_)) = call else {
-                panic!("{method} is not the node's");
-            };
-            node.answer(call).await.unwrap()
-        };
-        let space = answer("createSpace", json!(["identity"])).await;
-        let topic = serde_json::from_value(space.clone()).unwrap();
-        let avatar = node.store_blob(JPEG.to_vec(), "image/jpeg", Some(topic));
-        let avatar = avatar.await.unwrap();
-        let named = json!([space, "set-identity", { "name": "Marta" }, { "blobs": [avatar] }]);
-        answer("createOperation", named).await;
-    };
-    device.tools.with_node(tool, save).await.unwrap();
+fn marta() -> Identity {
+    Identity {
+        name: "Marta".to_string(),
+        avatar_jpeg_base64: serde_json::from_value(json!(Base64(JPEG.to_vec()))).unwrap(),
+    }
 }
 
 fn tool_that_calls_identity() -> TestTool {
@@ -89,11 +75,11 @@ fn tool_that_calls_identity() -> TestTool {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn it_is_installed_once_and_can_not_be_uninstalled() {
+async fn it_is_made_once_and_can_not_be_uninstalled() {
     let (device, tool_id) = device_with_identity().await;
     device
         .tools
-        .install_or_update_identity_tool(shipped_identity_bundle())
+        .create_identity_tool_once(shipped_identity_bundle())
         .await
         .unwrap();
 
@@ -103,7 +89,6 @@ async fn it_is_installed_once_and_can_not_be_uninstalled() {
     assert_eq!(installed[0].id, tool_id);
     device.tools.uninstall(tool_id).await.unwrap_err();
     let nobody_yet = Identity {
-        tool_id,
         name: String::new(),
         avatar_jpeg_base64: None,
     };
@@ -112,43 +97,44 @@ async fn it_is_installed_once_and_can_not_be_uninstalled() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_newer_one_the_app_carries_takes_its_place_with_its_data() {
+async fn it_is_hers_and_stays_as_she_leaves_it() {
     let (device, tool_id) = device_with_identity().await;
-    save_martas_identity(&device, tool_id).await;
+    device.tools.save_identity(marta()).await.unwrap();
+    let about = device.tools.tool_info(tool_id).await.unwrap();
+    assert!(about.is_author);
+
     let mut files = shipped_identity_files();
-    files.insert("ui/new.txt".to_string(), b"new".to_vec());
-
-    let newer = ToolBundle::new(files).unwrap();
+    files.insert("AGENTS.md".to_string(), b"What Marta wrote".to_vec());
     device
         .tools
-        .install_or_update_identity_tool(newer.clone())
+        .publish_new_version(tool_id, ToolBundle::new(files).unwrap())
+        .await
+        .unwrap();
+    let hers = device.tools.installed_tools().await[0].bundle;
+    device
+        .tools
+        .create_identity_tool_once(shipped_identity_bundle())
         .await
         .unwrap();
 
-    assert_eq!(device.tools.installed_tools().await.len(), 1);
-    let file = device.tools.tool_file(tool_id, "new.txt").await;
-    assert_eq!(file, Some(b"new".to_vec()));
-    let marta = Identity {
-        tool_id,
-        name: "Marta".to_string(),
-        avatar_jpeg_base64: serde_json::from_value(json!(Base64(JPEG.to_vec()))).unwrap(),
-    };
-    assert_eq!(device.tools.identity().await.unwrap(), Some(marta));
-    let runs = device.tools.installed_tools().await[0].bundle;
-    device
-        .tools
-        .install_or_update_identity_tool(newer)
-        .await
-        .unwrap();
-    assert_eq!(device.tools.installed_tools().await[0].bundle, runs);
+    let installed = device.tools.installed_tools().await;
+    assert_eq!(installed.len(), 1);
+    assert_eq!(installed[0].bundle, hers);
+    assert_eq!(device.tools.identity().await.unwrap(), Some(marta()));
     device.close().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn what_she_saves_is_in_a_private_topic_only() {
     let (device, tool_id) = device_with_identity().await;
-    save_martas_identity(&device, tool_id).await;
+    device.tools.save_identity(marta()).await.unwrap();
+    let renamed = Identity {
+        name: "Marta Puig".to_string(),
+        avatar_jpeg_base64: None,
+    };
+    device.tools.save_identity(renamed.clone()).await.unwrap();
 
+    assert_eq!(device.tools.identity().await.unwrap(), Some(renamed));
     let topics = call_tool_api(&device, tool_id, "listTopics", json!([])).await;
     let topics: Vec<_> = topics.as_array().unwrap().iter().collect();
     assert_eq!(topics.len(), 1, "{topics:?}");
@@ -159,7 +145,7 @@ async fn what_she_saves_is_in_a_private_topic_only() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tool_she_lets_know_gets_her_name_and_her_picture() {
     let (device, identity) = device_with_identity().await;
-    save_martas_identity(&device, identity).await;
+    device.tools.save_identity(marta()).await.unwrap();
     let chat = device.create(tool_that_calls_identity()).await;
     device.tools.open(chat).await.unwrap();
     let tool: Arc<Tool> = device.tools.get(chat).await.unwrap();

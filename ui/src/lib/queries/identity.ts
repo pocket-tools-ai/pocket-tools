@@ -1,13 +1,15 @@
 import { queryOptions } from '@tanstack/svelte-query';
 
-import { commands, events } from '../bindings';
+import { commands } from '../bindings';
 import { queryClient } from './client';
 import { keys } from './keys';
 
+const JPEG_DATA_URL = 'data:image/jpeg;base64,';
+
 export interface Identity {
-	toolId: string;
 	/** Empty until the person says it. */
 	name: string;
+	/** A square JPEG, in the address itself. */
 	avatarUrl?: string;
 }
 
@@ -21,29 +23,24 @@ export const identityQuery = () =>
 		queryFn: async (): Promise<Identity | null> => {
 			const identity = await commands.identity();
 			if (!identity) return null;
-			const { toolId, name, avatarJpegBase64 } = identity;
+			const { name, avatarJpegBase64 } = identity;
 			return {
-				toolId,
 				name,
 				avatarUrl: avatarJpegBase64
-					? `data:image/jpeg;base64,${avatarJpegBase64}`
+					? JPEG_DATA_URL + avatarJpegBase64
 					: undefined,
 			};
 		},
 	});
 
-/** The person changes who they are in the identity tool, as in any other: the
- * app only hears that something was written there. */
-export function refetchIdentityWhenItChanges() {
-	return events.newOperations.listen(({ payload: { origin } }) => {
-		const known = queryClient.getQueryData(identityQuery().queryKey);
-		if (known && 'tool' in origin && origin.tool === known.toolId)
-			// Also while nothing on screen shows it, as before the launcher does
-			// for the first time.
-			void queryClient.invalidateQueries({
-				queryKey: keys.identity,
-				refetchType: 'all',
-			});
+export async function saveIdentity({ name, avatarUrl }: Identity) {
+	const avatarJpegBase64 = avatarUrl?.slice(JPEG_DATA_URL.length) ?? null;
+	await commands.saveIdentity({ name, avatarJpegBase64 });
+	await queryClient.invalidateQueries({
+		queryKey: keys.identity,
+		// Also while nothing on screen shows it, as before the launcher does for
+		// the first time.
+		refetchType: 'all',
 	});
 }
 

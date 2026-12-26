@@ -10,6 +10,7 @@ export const commands = {
 	installedTools: (options?: InvokeOptions) => __TAURI_INVOKE<InstalledTool[]>("installed_tools", undefined, options),
 	/**  Who the person is, or nothing where there never was an identity tool. */
 	identity: (options?: InvokeOptions) => __TAURI_INVOKE<Identity | null>("identity", undefined, options),
+	saveIdentity: (identity: Identity, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_identity", { identity }, options),
 	tool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolInfo>("tool", { toolId }, options),
 	/**  The tool's versions, newest first, as its network last said. */
 	toolVersions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<VersionInfo[]>("tool_versions", { toolId }, options),
@@ -400,7 +401,6 @@ export type GoogleClient = {
 };
 
 export type Identity = {
-	toolId: string,
 	/**  Empty until the person says it. */
 	name: string,
 	avatarJpegBase64: string | null,

@@ -11,6 +11,7 @@ pub fn typed() -> Builder<Wry> {
         .commands(collect_commands![
             commands::personal::installed_tools,
             commands::personal::identity,
+            commands::personal::save_identity,
             commands::tools::tool,
             commands::tools::tool_versions,
             commands::tools::change_requests_to_answer,

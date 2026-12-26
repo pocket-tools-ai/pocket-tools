@@ -7,10 +7,7 @@ import App from './App.svelte';
 import './app.css';
 import { useDeviceLocale } from './lib/locale';
 import { queryClient, readAgainAsTheAppChanges } from './lib/queries/client';
-import {
-	identityQuery,
-	refetchIdentityWhenItChanges,
-} from './lib/queries/identity';
+import { identityQuery } from './lib/queries/identity';
 import { toolQueries } from './lib/queries/tools';
 import { toolOfThisWindow } from './lib/tool-window';
 
@@ -22,7 +19,6 @@ useDeviceLocale();
 // while they load.
 if (!toolOfThisWindow) {
 	await readAgainAsTheAppChanges();
-	await refetchIdentityWhenItChanges();
 	await Promise.all([
 		queryClient.query(toolQueries.installed()).catch(error => {
 			console.error('Could not list the installed tools', error);
