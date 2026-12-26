@@ -17,8 +17,8 @@ app treats it differently in four things:
   (`ui/src/pages/Identity.svelte`), and writes them to the tool
   (`save_identity`). The first time, the form comes before the launcher, until
   there is a name, and a link that opened the app waits for that too. Later it
-  opens from the account page, and has a switch for each tool that asked to see
-  it (`identity_permissions`).
+  opens from the account page, where another page has a switch for each tool that
+  asked to see it (`identity_permissions`).
 - **It is not in the launcher.** `InstalledTool.isIdentityTool` tells it apart.
 - **It can't be uninstalled**: the form would have nowhere to write.
 
