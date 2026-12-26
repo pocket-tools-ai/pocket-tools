@@ -10,6 +10,7 @@ import { endTalk, simulateVoice, typedBox } from './setup/editor.ts';
 import { startGateway } from './setup/gateway.ts';
 import {
 	agreeToInstall,
+	fillInIdentity,
 	openToolMenu,
 	toolAction,
 	toolMenuItem,
@@ -42,6 +43,7 @@ async function screensIn(theme: 'md' | 'ios') {
 	await mkdir(device);
 
 	let app = await App.launch(device, relay, desktop);
+	await fillInIdentity(app, 'Marta');
 	await app.page('launcher-empty');
 	await app.browser.execute(
 		theme => window.toolApiForTests.setTheme(theme),

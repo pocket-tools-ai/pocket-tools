@@ -117,7 +117,11 @@ impl RevenueCat {
 
     /// Takes credits from an account and says what it has left. `None` if
     /// it had fewer than that, and nothing was taken.
-    pub(crate) async fn take(&self, account: &str, credits: u64) -> Result<Option<u64>, Error> {
+    pub(crate) async fn take_credits_if_enough(
+        &self,
+        account: &str,
+        credits: u64,
+    ) -> Result<Option<u64>, Error> {
         let taking = json!({ "adjustments": { CURRENCY: -(credits as i64) } });
         let answer = self
             .http
@@ -140,7 +144,7 @@ impl RevenueCat {
     /// When the account's plan next renews, in milliseconds since the
     /// epoch: the soonest end of a period among its subscriptions that give
     /// access and go on past it.
-    pub(crate) async fn renews(&self, account: &str) -> Result<Option<u64>, Error> {
+    pub(crate) async fn next_renewal_time(&self, account: &str) -> Result<Option<u64>, Error> {
         let answer = self
             .http
             .get(self.customer(account, "/subscriptions"))

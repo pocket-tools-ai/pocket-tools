@@ -12,10 +12,23 @@ export interface Tool {
 	iconUrl?: string;
 }
 
-function shown({ id, manifest }: Pick<InstalledTool, 'id' | 'manifest'>): Tool {
+function toolWithNameAndIcon({
+	id,
+	manifest,
+	isIdentityTool,
+}: Pick<InstalledTool, 'id' | 'manifest'> & {
+	isIdentityTool?: boolean;
+}): Tool {
 	if (!manifest) return { id, name: m.tool_broken() };
-	return { id, name: manifest.name, iconUrl: toolIconUrl(id, manifest.icon) };
+	// The app made it for them: its files are the same in every language.
+	const name = isIdentityTool ? m.identity_title() : manifest.name;
+	return { id, name, iconUrl: toolIconUrl(id, manifest.icon) };
 }
+
+export type InstalledTools = (Tool & {
+	bundle: string;
+	isIdentityTool: boolean;
+})[];
 
 export const toolQueries = {
 	installed: () =>
@@ -24,8 +37,9 @@ export const toolQueries = {
 			// And the bundle each runs, which opening a tool may move it from.
 			queryFn: async () =>
 				(await commands.installedTools()).map(tool => ({
-					...shown(tool),
+					...toolWithNameAndIcon(tool),
 					bundle: tool.bundle,
+					isIdentityTool: tool.isIdentityTool,
 				})),
 		}),
 	about: (toolId: string) =>
@@ -33,13 +47,12 @@ export const toolQueries = {
 			queryKey: keys.tool(toolId),
 			queryFn: async () => {
 				const about = await commands.tool(toolId);
-				return { ...shown(about), isAuthor: about.isAuthor };
+				return {
+					...toolWithNameAndIcon(about),
+					isAuthor: about.isAuthor,
+					microphonePermission: about.microphonePermission,
+				};
 			},
-		}),
-	versions: (toolId: string) =>
-		queryOptions({
-			queryKey: keys.toolVersions(toolId),
-			queryFn: () => commands.toolVersions(toolId),
 		}),
 	changeRequestsToAnswer: (toolId: string) =>
 		queryOptions({

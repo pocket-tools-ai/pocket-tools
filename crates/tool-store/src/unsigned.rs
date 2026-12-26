@@ -38,7 +38,7 @@ impl ToolStore {
         payload: Value,
         blobs: Vec<BlobHash>,
     ) -> Result<OpHash, StoreError> {
-        let written = self.draft(topic, author, op_type, payload, blobs)?;
+        let written = self.validate_op_to_write(topic, author, op_type, payload, blobs)?;
         let seq = queries::next_seq(&self.database.lock().connection, topic, author)?;
         let timestamp = now_micros();
         let hash = made_up_hash(topic, author, seq, timestamp);

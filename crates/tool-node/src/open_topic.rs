@@ -83,13 +83,13 @@ pub(crate) async fn send_ephemeral(
 }
 
 /// A topic in the open, synced while this is kept.
-pub(crate) struct OpenTopic<M> {
+pub(crate) struct SyncingPublicTopic<M> {
     publisher: StreamPublisher<M>,
     publishing: Mutex<()>,
     tasks: Vec<Task>,
 }
 
-impl<M: Payload> OpenTopic<M> {
+impl<M: Payload> SyncingPublicTopic<M> {
     /// Starts syncing the topic. Gives its operations as they arrive, for
     /// whoever opened it to deal with.
     pub(crate) async fn open(
@@ -100,7 +100,7 @@ impl<M: Payload> OpenTopic<M> {
             .stream_from::<M>(p2panda_topic(&topic_id), StreamFrom::Frontier, None)
             .await
             .map_err(ToolNodeError::spawn)?;
-        let open = OpenTopic {
+        let open = SyncingPublicTopic {
             publisher,
             publishing: Mutex::default(),
             tasks: Vec::new(),
@@ -147,21 +147,21 @@ impl<M: Payload> OpenTopic<M> {
 /// What this device syncs of each topic, private or not, by the topic's
 /// id. Each topic opens once, however many ask for it at the same time,
 /// and opening one keeps nobody from the others.
-pub(crate) struct OpenTopics<T> {
+pub(crate) struct SyncingTopics<T> {
     by_id: std::sync::Mutex<HashMap<TopicId, Arc<OnceCell<Arc<T>>>>>,
     open_ids: watch::Sender<BTreeSet<TopicId>>,
 }
 
-impl<T> Default for OpenTopics<T> {
+impl<T> Default for SyncingTopics<T> {
     fn default() -> Self {
-        OpenTopics {
+        SyncingTopics {
             by_id: std::sync::Mutex::default(),
             open_ids: watch::Sender::default(),
         }
     }
 }
 
-impl<T> OpenTopics<T> {
+impl<T> SyncingTopics<T> {
     fn by_id(&self) -> std::sync::MutexGuard<'_, HashMap<TopicId, Arc<OnceCell<Arc<T>>>>> {
         self.by_id
             .lock()

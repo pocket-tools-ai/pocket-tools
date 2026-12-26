@@ -14,7 +14,7 @@
 		conversation,
 		finishing,
 		busy,
-		begins,
+		isBlank,
 		ontalk,
 	}: {
 		conversation: Conversation;
@@ -22,7 +22,7 @@
 		/** A request runs, or the draft is being handed in. */
 		busy: boolean;
 		/** A new tool, empty yet: the editor asks which tool it will be. */
-		begins: boolean;
+		isBlank: boolean;
 		ontalk(): void;
 	} = $props();
 
@@ -38,7 +38,7 @@
 
 <Messagebar
 	value={conversation.typed}
-	placeholder={begins ? m.editor_type_here() : m.editor_placeholder()}
+	placeholder={isBlank ? m.editor_type_here() : m.editor_placeholder()}
 	textareaId="editor-typed"
 	resizePage={false}
 	onInput={(event: Event) =>

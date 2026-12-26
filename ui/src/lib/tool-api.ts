@@ -5,7 +5,7 @@ import {
 	type CallOrigin,
 	type DecisionNeeded,
 	type EphemeralMessage,
-	type NewOperations,
+	type GrownLog,
 	type UndecidedCall,
 	type Value,
 	commands,
@@ -21,7 +21,7 @@ function stopping(listening: Promise<UnlistenFn>) {
 /** The person, for what only they can decide of a tool's calls to others.
  * Each resolves with whether they did, or said yes; permissions, also with
  * what they allowed only this time. */
-export interface Person {
+export interface BridgedCallDecisions {
 	decidePermissions(
 		needed: Extract<DecisionNeeded, { kind: 'permissions' }>,
 	): Promise<boolean | AllowedForNow>;
@@ -43,7 +43,7 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
  * Which calls there are is the app's to know: they go through as made. */
 export class ToolApi {
 	private origin: CallOrigin;
-	private person?: Person;
+	private bridgedCallDialogs?: BridgedCallDecisions;
 	/** What the person closed without deciding: not asked again until the
 	 * tool is opened again. */
 	private leftUndecided: UndecidedCall[] = [];
@@ -51,10 +51,10 @@ export class ToolApi {
 	private allowedForNow: AllowedForNow[] = [];
 	private hasLeft = false;
 
-	/** Without a `person`, a call that needs one to decide fails. */
-	constructor(origin: CallOrigin, person?: Person) {
+	/** Without `bridgedCallDialogs`, a call that needs one to decide fails. */
+	constructor(origin: CallOrigin, bridgedCallDialogs?: BridgedCallDecisions) {
 		this.origin = origin;
-		this.person = person;
+		this.bridgedCallDialogs = bridgedCallDialogs;
 	}
 
 	/** For when the tool is no longer on screen: it asks nothing more, and
@@ -95,18 +95,18 @@ export class ToolApi {
 			const answer = await this.callApp(method, args, confirmedTarget);
 			const needed = answer.decisionNeeded;
 			if (!needed) return answer.value;
-			if (!this.person) {
+			if (!this.bridgedCallDialogs) {
 				throw new Error('nobody is here to decide which tools may answer');
 			}
 			// It may have closed while the app looked.
 			if (this.hasLeft) continue;
 			if (needed.kind === 'confirmation') {
-				if (!(await this.person.confirmChange(needed))) {
+				if (!(await this.bridgedCallDialogs.confirmChange(needed))) {
 					throw new Error('the person did not allow it');
 				}
 				confirmedTarget = needed.target;
 			} else {
-				const decided = await this.person.decidePermissions(needed);
+				const decided = await this.bridgedCallDialogs.decidePermissions(needed);
 				if (typeof decided === 'object') {
 					this.allowedForNow.push(decided);
 					continue;
@@ -121,7 +121,7 @@ export class ToolApi {
 
 	/** Calls `onNew` each time a log of the tool's, in any topic, has new
 	 * operations, and returns a function that stops it. */
-	onNewOperations(onNew: (grown: NewOperations) => void) {
+	onNewOperations(onNew: (grown: GrownLog) => void) {
 		return stopping(
 			events.newOperations.listen(({ payload: { origin, ...grown } }) => {
 				if (this.isMine(origin)) onNew(grown);

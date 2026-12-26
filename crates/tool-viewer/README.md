@@ -31,7 +31,7 @@ The same way the app does, with the same code:
    private-topic calls, `myKeyBundle`) is refused: the page offers the app in
    Framework7's dialog, as the app's own dialogs look, and once it is
    closed, the tool's call rejects. `readOnly` from `./__api.js` is `true`
-   and `me()` is `null`: the templates show a bar along the bottom that says
+   and `me()` is `null`: the example tools show a bar along the bottom that says
    the tool can only be looked at, and keep their buttons, whose dialog is
    what says to get the app; tapping the bar opens it too, through the
    tool API's `offerApp()`. Private topics are never shown: the viewer's

@@ -16,7 +16,7 @@ export async function callTool(
 	);
 }
 
-export async function topicRef(app: App, topicType: string, key = '') {
+export async function topicId(app: App, topicType: string, key = '') {
 	return (await callTool(app, 'topic', topicType, key)) as string;
 }
 
@@ -58,7 +58,7 @@ export async function untilTexts(
 
 /** Sends a short-lived message from `from` until `to` hears it: they reach
  * only peers already connected, which takes a moment after opening. */
-export async function untilHeard(
+export async function sendEphemeralUntilHeard(
 	from: App,
 	to: App,
 	topicId: string,

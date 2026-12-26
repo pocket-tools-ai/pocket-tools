@@ -7,7 +7,7 @@ import Framework7 from './framework7.min.js';
 // only the app can make opens a dialog that offers the app, and once that
 // is closed, the tool hears the call failed.
 
-const said = {
+const textsByLanguage = {
 	ca: {
 		opening: 'Obrint l’eina…',
 		failed: 'Aquesta eina no es pot mostrar',
@@ -30,9 +30,9 @@ const said = {
 	},
 };
 const words = navigator.language?.toLowerCase().startsWith('ca')
-	? said.ca
-	: said.en;
-document.documentElement.lang = words === said.ca ? 'ca' : 'en';
+	? textsByLanguage.ca
+	: textsByLanguage.en;
+document.documentElement.lang = words === textsByLanguage.ca ? 'ca' : 'en';
 
 const appSite = document.querySelector('meta[name="app-site"]').content;
 const frame = document.querySelector('iframe');
@@ -105,7 +105,7 @@ function showTool() {
 	showStatus('');
 }
 
-function needsApp({ id, error }) {
+function offerAppAndFailCallOnceClosed({ id, error }) {
 	waitingForDialog.push({ id, error });
 	if (!dialog.opened) dialog.open();
 }
@@ -116,7 +116,7 @@ function failWaitingCalls() {
 	}
 }
 
-function heard(message) {
+function handleViewerMessage(message) {
 	switch (message.kind) {
 		case 'ready':
 			document.title = message.name;
@@ -132,7 +132,7 @@ function heard(message) {
 			return;
 		case 'result':
 			unanswered.delete(message.id);
-			if (message.needsApp) needsApp(message);
+			if (message.needsApp) offerAppAndFailCallOnceClosed(message);
 			else tellFrame(message);
 			return;
 		case 'newOperations':
@@ -148,7 +148,9 @@ function connect() {
 	const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
 	socket = new WebSocket(`${scheme}://${location.host}/__socket/${bundle}`);
 	socket.addEventListener('open', () => (reconnectIn = 1000));
-	socket.addEventListener('message', event => heard(JSON.parse(event.data)));
+	socket.addEventListener('message', event =>
+		handleViewerMessage(JSON.parse(event.data)),
+	);
 	socket.addEventListener('close', () => {
 		if (failed) return;
 		// Its calls will never be answered on this socket.

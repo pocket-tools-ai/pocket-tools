@@ -13,7 +13,7 @@
 		id: number;
 		editorId: string;
 		frame?: HTMLIFrameElement;
-		shown: (page: PageShown) => void;
+		finishRendering: (page: PageShown) => void;
 	}
 
 	const rendering = $state<Rendering[]>([]);
@@ -34,11 +34,11 @@
 		return new Promise(resolve => {
 			const id = ++lastId;
 			const giveUp = setTimeout(
-				() => shown({ didNotFinishWithin: PATIENCE_SECONDS }),
+				() => finishRendering({ didNotFinishWithin: PATIENCE_SECONDS }),
 				PATIENCE_SECONDS * 1000,
 			);
-			const stopped = () => shown({ nothingShowedIt: 'stopped' });
-			function shown(page: PageShown) {
+			const stopped = () => finishRendering({ nothingShowedIt: 'stopped' });
+			function finishRendering(page: PageShown) {
 				clearTimeout(giveUp);
 				stop?.removeEventListener('abort', stopped);
 				const at = rendering.findIndex(render => render.id === id);
@@ -46,7 +46,7 @@
 				resolve(page);
 			}
 			stop?.addEventListener('abort', stopped, { once: true });
-			rendering.push({ id, editorId, shown });
+			rendering.push({ id, editorId, finishRendering });
 		});
 	}
 
@@ -57,7 +57,7 @@
 		const from = rendering.find(
 			({ frame }) => frame?.contentWindow === event.source,
 		);
-		from?.shown({ rendered: event.data.report });
+		from?.finishRendering({ rendered: event.data.report });
 	}
 </script>
 
@@ -80,7 +80,7 @@
 	<!-- Not inert: that could keep the probe's hit tests from finding anything. -->
 	<div class="screen" aria-hidden="true">
 		<ToolFrame
-			api={new ToolApi({ render: render.editorId })}
+			api={new ToolApi({ renderOfEditor: render.editorId })}
 			src={toolFileUrl(`${render.editorId}.render`, 'index.html')}
 			bind:frame={render.frame}
 		/>

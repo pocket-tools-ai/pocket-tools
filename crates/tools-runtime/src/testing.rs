@@ -10,6 +10,7 @@ use tool::{Author, BundleHash, NetworkId, OpHash, ToolBundle, testing::TestTool}
 
 pub use crate::personal_space::ToolRecord;
 use crate::{DataFolder, PublishedCheck, ToolsChange, ToolsRuntime};
+pub use tool_node::testing::until;
 
 /// Hears what `changes` tells until it has told each of `expected`.
 pub async fn told(
@@ -23,7 +24,10 @@ pub async fn told(
             heard.extend(changed.expect("it tells for as long as the tools are"));
         }
     };
-    if tokio::time::timeout(PATIENCE, hearing).await.is_err() {
+    if tokio::time::timeout(Duration::from_secs(60), hearing)
+        .await
+        .is_err()
+    {
         panic!("{expected:?} were never all told, only {heard:?}");
     }
 }
@@ -81,7 +85,10 @@ impl Device {
     /// Makes a tool called Compra from files that are nobody's: it is this
     /// device's.
     pub async fn create(&self, files: TestTool) -> NetworkId {
-        let first_version = self.tools.made_here(files.bundle()).unwrap();
+        let first_version = self
+            .tools
+            .add_genesis_by_this_device(files.bundle())
+            .unwrap();
         self.tools.create_tool(first_version).await.unwrap()
     }
 
@@ -110,31 +117,15 @@ impl Device {
     }
 
     pub async fn close(&self) {
-        for record in self.tools.recorded() {
+        for record in self.tools.tool_records() {
             self.tools.close(record.network_id).await;
         }
         self.tools.shut_down().await;
     }
 }
 
-/// How long a test waits for something to reach another device.
-pub const PATIENCE: Duration = Duration::from_secs(60);
-
-pub async fn until<T>(what: &str, mut check: impl AsyncFnMut() -> Option<T>) -> T {
-    tokio::time::timeout(PATIENCE, async {
-        loop {
-            if let Some(done) = check().await {
-                return done;
-            }
-            tokio::time::sleep(Duration::from_millis(200)).await;
-        }
-    })
-    .await
-    .unwrap_or_else(|_| panic!("timed out waiting until {what}"))
-}
-
 pub fn record(device: &Device, tool_id: NetworkId) -> ToolRecord {
-    device.tools.record(tool_id).unwrap()
+    device.tools.tool_record(tool_id).unwrap()
 }
 
 /// The node of the tool, as it is if the tool is open, or opened.
@@ -149,7 +140,7 @@ async fn opened(device: &Device, tool_id: NetworkId) -> Arc<tool_node::ToolNode>
 /// Leaves the tool open.
 pub async fn items(device: &Device, tool_id: NetworkId) -> Vec<(Author, String)> {
     let node = opened(device, tool_id).await;
-    let topic = node.topic("items", "").await.unwrap();
+    let topic = node.subscribe_to_public_topic("items", "").await.unwrap();
     let mut items: Vec<(Author, String)> = tool_node::testing::ops_in(&node, topic.id())
         .into_iter()
         .filter(|op| op.written.op_type == "add-item")
@@ -171,7 +162,7 @@ pub async fn items(device: &Device, tool_id: NetworkId) -> Vec<(Author, String)>
 /// the tool open.
 pub async fn add(device: &Device, tool_id: NetworkId, payload: Value) -> Result<OpHash, String> {
     let node = opened(device, tool_id).await;
-    let topic = node.topic("items", "").await.unwrap();
+    let topic = node.subscribe_to_public_topic("items", "").await.unwrap();
     until("the tool can be written to", async || {
         node.versions().can_write().unwrap().then_some(())
     })

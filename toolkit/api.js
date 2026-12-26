@@ -1,4 +1,4 @@
-/* global window, Blob, btoa, console, URLSearchParams */
+/* global window, Blob, btoa, console, DOMException, URLSearchParams */
 // The only way out of a tool's sandbox: every call is a message to the app
 // that hosts the tool, and every answer is a message back.
 const pendingCalls = new Map();
@@ -42,6 +42,36 @@ function call(method, ...args) {
 		send({ kind: 'call', id, method, args });
 	});
 }
+
+const refused = message => new DOMException(message, 'NotAllowedError');
+
+// The browser doesn't ask the person which tool may listen: the app does, and
+// refuses every request it was not told to expect.
+function askTheAppBeforeTheMicrophone(devices) {
+	const getUserMedia = devices.getUserMedia.bind(devices);
+	devices.getUserMedia = async constraints => {
+		if (constraints?.audio) await askAppToExpectMicrophoneRequest();
+		return getUserMedia(constraints);
+	};
+}
+
+async function askAppToExpectMicrophoneRequest() {
+	if (readOnly) {
+		offerApp();
+		throw refused('only the app has a microphone for a tool');
+	}
+	const asked = new Promise((resolve, reject) => {
+		const id = ++lastId;
+		pendingCalls.set(id, { resolve, reject });
+		send({ kind: 'microphone', id });
+	});
+	await asked.catch(error => {
+		throw refused(error.message);
+	});
+}
+
+// There is none where the page is not secure.
+if (window.navigator.mediaDevices) askTheAppBeforeTheMicrophone(window.navigator.mediaDevices);
 
 /**
  * Tells whoever shows the tool where in it the person is now, such as
@@ -111,7 +141,8 @@ export const createOperation = (
 ) => call('createOperation', topicId, opType, payload, { blobs });
 
 /**
- * Keeps bytes on this device (a `Uint8Array`, an `ArrayBuffer` or a `Blob`),
+ * Keeps bytes on this device (a `Uint8Array`, an `ArrayBuffer`, a `Blob`, or
+ * text in base64, as another tool's function gives them),
  * `mime` saying what they are, such as 'image/jpeg', and resolves with
  * their hash. They are kept while the tool is open, until an operation
  * names them in its `blobs`: from then on they last as long as it does, and
@@ -123,7 +154,9 @@ export const createOperation = (
  */
 export async function storeBlob(bytes, mime = '', { topic } = {}) {
 	if (bytes instanceof Blob) bytes = await bytes.arrayBuffer();
-	return call('storeBlob', toBase64(new Uint8Array(bytes)), mime, { topic });
+	const base64 =
+		typeof bytes === 'string' ? bytes : toBase64(new Uint8Array(bytes));
+	return call('storeBlob', base64, mime, { topic });
 }
 
 function toBase64(bytes) {
@@ -154,8 +187,9 @@ export const callAll = (name, input = {}) => call('callAll', name, input);
 
 /**
  * Resolves with the id of the person using the tool: the `author` of the
- * operations they write, and their `member` id in private topics. The app
- * keeps no names or photos; a tool that shows them keeps its own. `null`
+ * operations they write, and their `member` id in private topics. Their name
+ * and photo come from the function `identity` of another of their tools, once
+ * they allow it (`callOne`); a tool that shows them keeps its own copy. `null`
  * for someone only looking (`readOnly`): there, a call that would write
  * offers the app, then rejects.
  */
@@ -241,13 +275,24 @@ export function topicLogs(topicId, onLogs) {
 	let following = true;
 	let readAll = false;
 
-	const tell = () => {
+	// What fails in the tool is not a read that failed: it comes out as uncaught, for the app to see.
+	const callOnLogs = (all, inOrder) => {
+		try {
+			onLogs(all, inOrder);
+		} catch (error) {
+			setTimeout(() => {
+				throw error;
+			});
+		}
+	};
+
+	const callOnLogsWithAllRead = () => {
 		if (!following || !readAll) return;
 		const all = [...logs.values()].map(log => ({ ...log, ops: [...log.ops] }));
 		const inOrder = all
 			.flatMap(log => log.ops)
 			.sort((a, b) => a.timestamp - b.timestamp || a.hash.localeCompare(b.hash));
-		onLogs(all, inOrder);
+		callOnLogs(all, inOrder);
 	};
 
 	async function read({ logId, author, length }) {
@@ -257,7 +302,7 @@ export function topicLogs(topicId, onLogs) {
 		for (const op of await getLog(topicId, logId, ops.length, length)) {
 			ops[op.position] = op;
 		}
-		tell();
+		callOnLogsWithAllRead();
 	}
 
 	// Listening before the first read, so nothing written in between is missed.
@@ -268,7 +313,7 @@ export function topicLogs(topicId, onLogs) {
 		.then(all => Promise.all(all.map(read)))
 		.then(() => {
 			readAll = true;
-			tell();
+			callOnLogsWithAllRead();
 		})
 		.catch(console.error);
 

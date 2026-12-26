@@ -169,6 +169,17 @@ impl ToolStore {
             .map(|stored| stored.op))
     }
 
+    pub fn last_op_of(&self, topic: &TopicId, author: &Author) -> Result<Option<Op>, StoreError> {
+        let connection = &self.database.lock().connection;
+        let lengths = operations::queries::log_lengths(connection, topic)?;
+        let Some((_, length)) = lengths.into_iter().find(|(of, _)| of == author) else {
+            return Ok(None);
+        };
+        let last = length.saturating_sub(1);
+        let ops = operations::queries::log_range(connection, topic, author, last, length)?;
+        Ok(ops.into_iter().map(|(_, op)| op).next())
+    }
+
     /// Everyone with a valid operation in the topic.
     pub fn authors(&self, topic: &TopicId) -> Result<Vec<Author>, StoreError> {
         if *topic == self.tool.versions_topic_id() {

@@ -7,7 +7,7 @@ use tool::{BundleHash, ToolBundle};
 use super::ToolsRuntime;
 
 #[derive(thiserror::Error, Debug)]
-pub enum SharingError {
+pub enum FetchSharedBundleError {
     #[error("there is no relay to share tools through")]
     NoRelay,
     #[error("the tool could not be fetched: {0}")]
@@ -21,15 +21,18 @@ impl ToolsRuntime {
     pub async fn fetch_shared_bundle(
         &self,
         bundle: BundleHash,
-    ) -> Result<ToolBundle, SharingError> {
+    ) -> Result<ToolBundle, FetchSharedBundleError> {
         // Installed already, or fetched before: no need for the relay, which
         // may be out of reach.
         if let Ok(Some(kept)) = self.blobs.read_bundle(bundle).await {
             return Ok(kept);
         }
-        let relays = self.relays.as_ref().ok_or(SharingError::NoRelay)?;
+        let relays = self
+            .relays
+            .as_ref()
+            .ok_or(FetchSharedBundleError::NoRelay)?;
         tool_node::fetch_bundle_from_relay(&self.blobs, &*relays.blobs, bundle)
             .await
-            .map_err(SharingError::Fetch)
+            .map_err(FetchSharedBundleError::Fetch)
     }
 }

@@ -48,7 +48,7 @@ pub(crate) struct Purchase {
     product: Option<String>,
 }
 
-pub(crate) struct Plans {
+pub(crate) struct AccountCredits {
     pub sessions: Sessions,
     revenuecat: RevenueCat,
     /// What each account had left, and when RevenueCat said so.
@@ -83,7 +83,7 @@ pub(crate) enum Charged {
 /// Who pays for one call, for as long as it lasts; what it reserved is
 /// released when it ends, however it ends.
 pub(crate) struct Payer {
-    plans: Arc<Plans>,
+    plans: Arc<AccountCredits>,
     account: String,
     reserved: u64,
 }
@@ -117,9 +117,9 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().expect("nothing panics while holding it")
 }
 
-impl Plans {
+impl AccountCredits {
     pub fn new(payment: PaymentConfig, http: reqwest::Client) -> Self {
-        Plans {
+        AccountCredits {
             sessions: Sessions::new(payment.signin, http),
             revenuecat: payment.revenuecat,
             cached_balances: Mutex::default(),
@@ -137,7 +137,7 @@ impl Plans {
     /// credits left. `reserving` is told how many of those their calls
     /// under way have not reserved, and says how many this call reserves,
     /// and what else it decided with them, or refuses it.
-    pub async fn admit<T>(
+    pub async fn authorize_call_and_reserve_credits<T>(
         self: &Arc<Self>,
         session: Option<&str>,
         reserving: impl FnOnce(u64) -> Result<(u64, T), Refusal>,
@@ -174,7 +174,7 @@ impl Plans {
         let looked_up = async {
             let left = self.revenuecat.balance(&account).await?;
             self.cache_balance(&account, left);
-            let renews = self.revenuecat.renews(&account).await?;
+            let renews = self.revenuecat.next_renewal_time(&account).await?;
             Ok::<_, Error>((left, renews))
         };
         let (left, renews) = looked_up.await.map_err(|why| {
@@ -238,7 +238,7 @@ impl Plans {
         // the credits already, and the next takes them again: charging
         // twice now and then costs less than never charging.
         let left = loop {
-            match self.take(account, credits).await {
+            match self.take_credits_or_all_left(account, credits).await {
                 Ok(left) => break left,
                 Err(why) if attempt < CHARGE_ATTEMPTS => {
                     tracing::info!("RevenueCat took nothing for a call, trying again: {why}");
@@ -266,13 +266,19 @@ impl Plans {
     }
 
     /// Takes `credits`, or all that is left if fewer are. Says what is left.
-    async fn take(&self, account: &str, credits: u64) -> Result<u64, Error> {
-        if let Some(left) = self.revenuecat.take(account, credits).await? {
+    async fn take_credits_or_all_left(&self, account: &str, credits: u64) -> Result<u64, Error> {
+        if let Some(left) = self
+            .revenuecat
+            .take_credits_if_enough(account, credits)
+            .await?
+        {
             return Ok(left);
         }
         let rest = self.revenuecat.balance(account).await?;
         if rest > 0 {
-            self.revenuecat.take(account, rest).await?;
+            self.revenuecat
+                .take_credits_if_enough(account, rest)
+                .await?;
         }
         Ok(0)
     }

@@ -26,8 +26,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::json;
 use tool::{BlobHash, NetworkId, TopicId};
 use tool_relay::{
-    BlobRelay, Change, Changes, Got, OperationRelay, RefusedLog, Relays, Wanted, encoded_length,
-    size_at_front,
+    BlobRelay, ChangeNumber, Changes, OperationRelay, RefusedLog, RelayBlob, Relays, Wanted,
+    encoded_length, size_at_front,
 };
 
 const BUCKET: &str = "blobs";
@@ -63,7 +63,7 @@ pub struct Supabase {
     key: String,
     credentials: Credentials,
     http: reqwest::Client,
-    session: Arc<sign_in::Sessions>,
+    session: Arc<sign_in::CachedSession>,
 }
 
 struct Base64(Vec<u8>);
@@ -161,7 +161,7 @@ impl Supabase {
 
     /// Sends `request` to `path` as the signed-in device. A session Auth
     /// turns down is signed in for again, once.
-    async fn signed_in(
+    async fn send_as_signed_in_device(
         &self,
         method: reqwest::Method,
         path: &str,
@@ -175,12 +175,12 @@ impl Supabase {
                 .request(method.clone(), format!("{}/{path}", self.url))
                 .header("apikey", &self.key)
                 .bearer_auth(&token);
-            match answered(request(call)).await {
+            match send_and_refuse_errors(request(call)).await {
                 Err(SupabaseError::Refused {
                     status: StatusCode::UNAUTHORIZED,
                     ..
                 }) if !retried => {
-                    self.session.turned_down(&token).await;
+                    self.session.forget_session_with_token(&token).await;
                     retried = true;
                 }
                 answer => return answer,
@@ -195,7 +195,7 @@ impl Supabase {
             "public_key": self.credentials.verifying_key().to_hex(),
             "fcm_token": fcm_token,
         });
-        self.signed_in(reqwest::Method::POST, "rest/v1/push_tokens", |call| {
+        self.send_as_signed_in_device(reqwest::Method::POST, "rest/v1/push_tokens", |call| {
             call.header("Prefer", "resolution=merge-duplicates,return=minimal")
                 .json(&row)
         })
@@ -208,7 +208,7 @@ impl Supabase {
     pub async fn unregister_push_token(&self) -> Result<(), SupabaseError> {
         let key = self.credentials.verifying_key().to_hex();
         let path = format!("rest/v1/push_tokens?public_key=eq.{key}");
-        self.signed_in(reqwest::Method::DELETE, &path, |call| call)
+        self.send_as_signed_in_device(reqwest::Method::DELETE, &path, |call| call)
             .await?;
         Ok(())
     }
@@ -228,7 +228,7 @@ impl Supabase {
             })
             .collect();
         let arguments = json!({ "followed": followed });
-        self.signed_in(
+        self.send_as_signed_in_device(
             reqwest::Method::POST,
             "rest/v1/rpc/set_push_subscriptions",
             |call| call.json(&arguments),
@@ -266,16 +266,21 @@ impl Supabase {
         arguments: serde_json::Value,
     ) -> Result<T, SupabaseError> {
         let call = self.post_with_key(&format!("rest/v1/rpc/{function}"));
-        Ok(answered(call.json(&arguments)).await?.json().await?)
+        Ok(send_and_refuse_errors(call.json(&arguments))
+            .await?
+            .json()
+            .await?)
     }
 }
 
-async fn answered(request: reqwest::RequestBuilder) -> Result<reqwest::Response, SupabaseError> {
-    answered_response(request.send().await?).await
+async fn send_and_refuse_errors(
+    request: reqwest::RequestBuilder,
+) -> Result<reqwest::Response, SupabaseError> {
+    refuse_error_response(request.send().await?).await
 }
 
 /// The response, if it is a success; what it refused, if not.
-async fn answered_response(
+async fn refuse_error_response(
     response: reqwest::Response,
 ) -> Result<reqwest::Response, SupabaseError> {
     let status = response.status();
@@ -301,7 +306,7 @@ struct StorageRefusal {
 async fn public_blob_if_held(
     read: reqwest::RequestBuilder,
 ) -> Result<Option<reqwest::Response>, SupabaseError> {
-    match answered(read).await {
+    match send_and_refuse_errors(read).await {
         Ok(response) => Ok(Some(response)),
         Err(SupabaseError::Refused {
             status: StatusCode::NOT_FOUND,
@@ -315,7 +320,7 @@ async fn public_blob_if_held(
 impl OperationRelay for Supabase {
     async fn changes(
         &self,
-        since: &BTreeMap<Topic, Change>,
+        since: &BTreeMap<Topic, ChangeNumber>,
     ) -> Result<BTreeMap<Topic, Changes>, anyhow::Error> {
         Ok(self.rpc("changed_logs", json!({ "since": since })).await?)
     }
@@ -358,7 +363,7 @@ impl OperationRelay for Supabase {
         for request in in_requests(&operations) {
             let body = json!({ "operations": request, "network": network.to_string() });
             let answer: StoreAnswer = self
-                .signed_in(
+                .send_as_signed_in_device(
                     reqwest::Method::POST,
                     "functions/v1/store-operations",
                     |call| call.json(&body),
@@ -374,9 +379,9 @@ impl OperationRelay for Supabase {
 
 #[async_trait::async_trait]
 impl BlobRelay for Supabase {
-    async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<Got, anyhow::Error> {
+    async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<RelayBlob, anyhow::Error> {
         let Some(mut response) = public_blob_if_held(self.get_public_blob(blob)).await? else {
-            return Ok(Got::Missing);
+            return Ok(RelayBlob::Missing);
         };
         let mut encoded = Vec::new();
         let mut longest = None;
@@ -387,7 +392,7 @@ impl BlobRelay for Supabase {
             {
                 // Dropping the response leaves the rest where it is.
                 if size > max_size {
-                    return Ok(Got::TooLarge(size));
+                    return Ok(RelayBlob::TooLarge(size));
                 }
                 longest = Some(encoded_length(size));
             }
@@ -398,7 +403,7 @@ impl BlobRelay for Supabase {
         if longest.is_none() {
             return Err(SupabaseError::BlobRefused(BlobRefusal::NoSize).into());
         }
-        Ok(Got::Encoded(encoded.into()))
+        Ok(RelayBlob::Encoded(encoded.into()))
     }
 
     async fn has(&self, blob: &BlobHash) -> Result<bool, anyhow::Error> {
@@ -414,7 +419,7 @@ impl BlobRelay for Supabase {
         let upload = self
             .post_with_key(&format!("functions/v1/store-blob/{blob}"))
             .body(encoded);
-        match answered(upload).await {
+        match send_and_refuse_errors(upload).await {
             Ok(_) => Ok(()),
             Err(SupabaseError::Refused {
                 status: StatusCode::UNPROCESSABLE_ENTITY,
@@ -431,7 +436,7 @@ impl BlobRelay for Supabase {
 #[cfg(test)]
 mod tests {
     use p2panda::SigningKey;
-    use tool_relay::{SeqNum, seq, testing::log_of};
+    use tool_relay::{SeqNum, seq_num_of, testing::log_of};
 
     use super::*;
 
@@ -469,7 +474,7 @@ mod tests {
             .iter()
             .filter_map(|request| request.get(&first))
             .flatten()
-            .map(|signed| seq(&signed.operation().unwrap()))
+            .map(|signed| seq_num_of(&signed.operation().unwrap()))
             .collect();
         assert_eq!(sent, (0..1500).collect::<Vec<_>>());
     }

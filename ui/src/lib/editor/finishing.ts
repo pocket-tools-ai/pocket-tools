@@ -87,7 +87,7 @@ function changedToolsTexts(changedTools: ChangedToolInfo[]): string[] {
 export class Finishing {
 	/** The draft is being handed in or declined: leaving does not drop it,
 	 * what hands it in does. */
-	settled = false;
+	isHandingInOrDeclining = false;
 	private draft: Draft;
 	private leaveEditor: () => void;
 
@@ -105,7 +105,7 @@ export class Finishing {
 	 * there is nothing to hand in: it only leaves. */
 	async finish() {
 		const { mode } = this.draft;
-		const { changed, name, changedTools } = await this.draft.now();
+		const { changed, name, changedTools } = await this.draft.readDraft();
 		const isHandedIn = changed || mode === 'tryingRequest';
 		if (!isHandedIn && changedTools.length === 0) return this.leaveEditor();
 		const handingIn = isHandedIn ? HANDING_IN[mode] : HANDING_IN_OTHER_TOOLS;
@@ -117,7 +117,7 @@ export class Finishing {
 
 	/** Leaves without handing anything in. */
 	async quit() {
-		const { changed, name, changedTools } = await this.draft.now();
+		const { changed, name, changedTools } = await this.draft.readDraft();
 		if (!changed && changedTools.length === 0) return this.leaveEditor();
 		f7.dialog.confirm(m.editor_discard_confirm(), escapeHtml(name), () =>
 			this.leaveEditor(),
@@ -126,15 +126,15 @@ export class Finishing {
 
 	// The editor is left first and the work done after: whatever moves the
 	// app while it runs could otherwise take the way back from under it.
-	private leaveToSettle() {
-		this.settled = true;
+	private leaveBeforeHandingInOrDeclining() {
+		this.isHandingInOrDeclining = true;
 		this.leaveEditor();
 	}
 
 	private async handIn({ handIn, failed }: HandingIn, name: string) {
 		// A second tap, before the editor is gone.
-		if (this.settled) return;
-		this.leaveToSettle();
+		if (this.isHandingInOrDeclining) return;
+		this.leaveBeforeHandingInOrDeclining();
 		// Publishing can take a while after the editor is gone: it shows,
 		// until what became of it does.
 		const working = f7.toast
@@ -163,8 +163,8 @@ export class Finishing {
 	/** Turns down the request being tried, and leaves. */
 	async decline() {
 		const { editorId } = this.draft;
-		if (this.settled) return;
-		this.leaveToSettle();
+		if (this.isHandingInOrDeclining) return;
+		this.leaveBeforeHandingInOrDeclining();
 		const declined = await alertOnFailure(
 			m.editor_decline_failed(),
 			async () => {

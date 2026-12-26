@@ -6,14 +6,14 @@ import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
 	agreeToInstall,
-	inTool,
+	inToolFrame,
 	leaveTool,
 	openTool,
 	untilToolShown,
 	webLink,
 } from '../setup/gestures.ts';
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
-import { addItem, topicRef } from '../setup/tool-api.ts';
+import { addItem, topicId } from '../setup/tool-api.ts';
 import { toolFile } from '../setup/tool-files.ts';
 import { Viewer, inViewedTool, phoneBrowser } from '../setup/viewer.ts';
 
@@ -61,10 +61,10 @@ describe('a shared tool, opened from its link without the app', () => {
 		);
 		await agreeToInstall(marta);
 		await untilToolShown(marta, 30_000);
-		const items = await topicRef(marta, 'items');
+		const items = await topicId(marta, 'items');
 		await addItem(marta, items, 'pomes');
 		await addItem(marta, items, 'peres');
-		await inTool(marta, async () => {
+		await inToolFrame(marta, async () => {
 			await untilListed(marta.browser, ['pomes', 'peres'], 10_000);
 			const pomes = await marta.browser.$('button.item=pomes');
 			await pomes.click();
@@ -113,7 +113,7 @@ describe('a shared tool, opened from its link without the app', () => {
 
 	step('what is written in the app arrives as it is written', async () => {
 		await openTool(marta);
-		await addItem(marta, await topicRef(marta, 'items'), 'llet');
+		await addItem(marta, await topicId(marta, 'items'), 'llet');
 		await inViewedTool(browser, () =>
 			untilListed(browser, ['pomes', 'peres', 'llet']),
 		);
@@ -155,7 +155,7 @@ describe('a shared tool, opened from its link without the app', () => {
 				'joan',
 				`einesdebutxaca://install?tool=${new URL(link).pathname.split('/')[1]}&route=${encodeURIComponent('/item/pomes/')}`,
 			);
-			await inTool(joan, () =>
+			await inToolFrame(joan, () =>
 				joan.browser
 					.$('#item-title=pomes')
 					.waitForDisplayed({ timeout: SYNC_TIMEOUT }),

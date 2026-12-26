@@ -21,7 +21,7 @@ use crate::opened_files::is_tool_file;
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-pub enum Opened {
+pub enum OpenRequest {
     /// A tool's link: the tool, to install, or to open if it is installed.
     ToolLink { link: String },
     /// A tool file, the same.
@@ -35,21 +35,21 @@ pub enum Opened {
 
 /// Tells the UI to take what just arrived.
 #[derive(Serialize, Clone, specta::Type, Event)]
-pub struct AppOpened;
+pub struct OpenRequestArrived;
 
 #[derive(Default)]
 pub struct OpenedQueue(Mutex<QueuedOpenings>);
 
 #[derive(Default)]
 struct QueuedOpenings {
-    waiting: Vec<Opened>,
+    waiting: Vec<OpenRequest>,
     links_handed_over: HashSet<String>,
 }
 
 impl OpenedQueue {
     /// Says whether anything was added: one already waiting is not again,
     /// as when a tap is told both ways as it starts the app.
-    fn add(&self, opened: impl IntoIterator<Item = Opened>) -> bool {
+    fn add(&self, opened: impl IntoIterator<Item = OpenRequest>) -> bool {
         let mut queue = self.lock();
         let mut added = false;
         for opened in opened {
@@ -80,9 +80,9 @@ impl OpenedQueue {
     /// nor of one an Android activity the system made again was made for.
     /// The plugin keeps it for as long as the app runs, so it is let through
     /// once.
-    fn take(&self, current_links: Vec<Url>) -> Vec<Opened> {
+    fn take(&self, current_links: Vec<Url>) -> Vec<OpenRequest> {
         let mut queue = self.lock();
-        let not_handed_over: Vec<Opened> = current_links
+        let not_handed_over: Vec<OpenRequest> = current_links
             .into_iter()
             .filter(|link| queue.links_handed_over.insert(link.to_string()))
             .map(tool_at)
@@ -99,17 +99,17 @@ impl OpenedQueue {
 }
 
 /// On some systems the deep-link plugin hands over files too.
-fn tool_at(url: Url) -> Opened {
+fn tool_at(url: Url) -> OpenRequest {
     if is_tool_file(&url) {
-        Opened::ToolFile { file: url.into() }
+        OpenRequest::ToolFile { file: url.into() }
     } else {
-        Opened::ToolLink { link: url.into() }
+        OpenRequest::ToolLink { link: url.into() }
     }
 }
 
 fn tell_ui_if(app: &AppHandle, added: bool) {
     if added {
-        let _ = AppOpened.emit(app);
+        let _ = OpenRequestArrived.emit(app);
     }
 }
 
@@ -168,13 +168,13 @@ struct TappedNotification {
 impl Tapped {
     /// The tool and place a notification shown by `notifications::show`
     /// or a push's handler opens; nothing for another action than tapping.
-    fn opens(&self) -> Option<Opened> {
+    fn tapped_notification_to_open(&self) -> Option<OpenRequest> {
         if self.action_id != "tap" {
             return None;
         }
         let extra = &self.notification.extra;
         let text = |key: &str| extra.get(key).and_then(|value| value.as_str());
-        Some(Opened::Notification {
+        Some(OpenRequest::Notification {
             tool_id: text("toolId")?.parse().ok()?,
             route: text("route").map(str::to_string),
         })
@@ -182,7 +182,7 @@ impl Tapped {
 }
 
 fn notification_tapped(app: &AppHandle, tapped: Tapped) {
-    if let Some(opened) = tapped.opens() {
+    if let Some(opened) = tapped.tapped_notification_to_open() {
         tell_ui_if(app, app.state::<OpenedQueue>().add([opened]));
     }
 }
@@ -190,7 +190,10 @@ fn notification_tapped(app: &AppHandle, tapped: Tapped) {
 /// What the system opened the app with since the UI last took it.
 #[tauri::command]
 #[specta::specta]
-pub fn take_opened(app: AppHandle, queue: tauri::State<'_, OpenedQueue>) -> Vec<Opened> {
+pub fn take_open_requests(
+    app: AppHandle,
+    queue: tauri::State<'_, OpenedQueue>,
+) -> Vec<OpenRequest> {
     // Read before taking the lock: it is a call into the plugin.
     let current_links = app.deep_link().get_current().unwrap_or_else(|error| {
         log::warn!("The link the app opened with could not be read: {error}");
@@ -215,7 +218,7 @@ mod tests {
         assert!(queue.add_files([file.clone()]));
         // The deep-link plugin may tell of it as well: it waits once.
         assert!(!queue.add_links([file.clone()]));
-        let opened = Opened::ToolFile { file: file.into() };
+        let opened = OpenRequest::ToolFile { file: file.into() };
         assert_eq!(queue.take(Vec::new()), [opened]);
         assert_eq!(queue.take(Vec::new()), []);
     }
@@ -249,7 +252,7 @@ mod tests {
     #[test]
     fn a_tap_told_both_ways_waits_once() {
         let queue = OpenedQueue::default();
-        let tapped = Opened::Notification {
+        let tapped = OpenRequest::Notification {
             tool_id: NetworkId::from([3; 32]),
             route: None,
         };
@@ -271,19 +274,19 @@ mod tests {
             .unwrap()
         };
         assert_eq!(
-            tap("tap").opens(),
-            Some(Opened::Notification {
+            tap("tap").tapped_notification_to_open(),
+            Some(OpenRequest::Notification {
                 tool_id,
                 route: Some("/item/pa/".to_string()),
             })
         );
-        assert_eq!(tap("dismiss").opens(), None);
+        assert_eq!(tap("dismiss").tapped_notification_to_open(), None);
     }
 
     #[test]
     fn the_link_the_app_started_with_comes_before_what_came_after() {
         let queue = OpenedQueue::default();
-        let tapped = Opened::Notification {
+        let tapped = OpenRequest::Notification {
             tool_id: NetworkId::from([1; 32]),
             route: None,
         };

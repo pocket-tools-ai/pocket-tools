@@ -30,16 +30,25 @@
 
 	// A file as whoever changes the tool knows it: the page's files are in
 	// ui/, and the app serves a render's in a folder of its own,
-	// wherever it serves tools from.
-	function inTool(url) {
-		try {
-			const parts = new URL(url).pathname.split('/');
-			const folder = parts.findIndex(part => part.endsWith('.render'));
-			const path = folder === -1 ? '' : parts.slice(folder + 1).join('/');
-			return path ? `ui/${path}` : url;
-		} catch {
-			return String(url ?? '');
-		}
+	// wherever it serves tools from: the one this page is at the top of.
+	const folder = new URL('.', window.location.href).href;
+	function pathInTool(url) {
+		const asked = String(url ?? '');
+		const [file] = asked.split(/[?#]/);
+		const isInFolder = file.startsWith(folder) && file !== folder;
+		return isInFolder ? `ui/${file.slice(folder.length)}` : asked;
+	}
+
+	// The browser gives a tool storage of its own, where its data would work here
+	// and reach nobody else.
+	for (const storage of ['localStorage', 'sessionStorage', 'indexedDB']) {
+		Object.defineProperty(window, storage, {
+			get() {
+				throw new Error(
+					`a tool keeps nothing in ${storage}: it stays on one device and can be lost. Its data goes in operations`,
+				);
+			},
+		});
 	}
 
 	function noteError(kind, message, at = '') {
@@ -48,7 +57,7 @@
 		}
 	}
 
-	function told(value) {
+	function asText(value) {
 		if (value instanceof Error) return value.stack || String(value);
 		if (typeof value === 'string') return value;
 		try {
@@ -68,24 +77,24 @@
 				const url = failed.src || failed.href || '';
 				noteError(
 					'resource-failed',
-					`${failed.tagName.toLowerCase()} could not load ${inTool(url)}`,
-					inTool(url),
+					`${failed.tagName.toLowerCase()} could not load ${pathInTool(url)}`,
+					pathInTool(url),
 				);
 				return;
 			}
 			const at = event.filename
-				? `${inTool(event.filename)}:${event.lineno}`
+				? `${pathInTool(event.filename)}:${event.lineno}`
 				: '';
 			noteError(
 				'uncaught-exception',
-				event.error ? told(event.error) : event.message,
+				event.error ? asText(event.error) : event.message,
 				at,
 			);
 		},
 		true,
 	);
 	window.addEventListener('unhandledrejection', event => {
-		noteError('unhandled-rejection', told(event.reason));
+		noteError('unhandled-rejection', asText(event.reason));
 	});
 	const consoleError = console.error.bind(console);
 	console.error = (...args) => {
@@ -309,7 +318,7 @@
 			report = {
 				errors,
 				layout: [],
-				outline: [`measuring failed: ${told(error)}`],
+				outline: [`measuring failed: ${asText(error)}`],
 			};
 		}
 		window.parent.postMessage({ toolRender: true, report }, '*');

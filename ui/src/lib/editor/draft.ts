@@ -28,7 +28,7 @@ export class Draft {
 	}
 
 	/** A new tool, empty yet: the editor asks which tool it will be. */
-	get begins() {
+	get isBlank() {
 		return this.shown.data?.blank ?? this.mode === 'creating';
 	}
 
@@ -39,7 +39,7 @@ export class Draft {
 	}
 
 	/** As the app has it now, for what to do with it. */
-	now() {
+	readDraft() {
 		return queryClient.query(editorQueries.draft(this.editorId));
 	}
 

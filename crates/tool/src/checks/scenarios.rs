@@ -156,9 +156,9 @@ fn play_topic<'a>(
             hash_by_name.insert(name.clone(), hash);
         }
         match (playground.validate(&op), step.refused) {
-            (Ok(Ok(())), false) => playground.keep(hash, op),
+            (Ok(Ok(())), false) => playground.add_accepted_op(hash, op),
             (Ok(Ok(())), true) => {
-                playground.refuse(hash);
+                playground.record_refused_op(hash);
                 problems.push(Problem::new(
                     SCENARIOS_PATH,
                     ProblemKind::ScenarioAccepted(format!(
@@ -167,7 +167,7 @@ fn play_topic<'a>(
                 ));
             }
             (Ok(Err(refusal)), refused) => {
-                playground.refuse(hash);
+                playground.record_refused_op(hash);
                 if !refused {
                     problems.push(Problem::new(
                         SCENARIOS_PATH,
@@ -187,7 +187,7 @@ fn play_topic<'a>(
             )),
             // Never accepted, as it says: what names it is refused, as it
             // would be on a device where it never got a verdict either.
-            (Err(_), true) => playground.refuse(hash),
+            (Err(_), true) => playground.record_refused_op(hash),
         }
     }
     (playground, problems)

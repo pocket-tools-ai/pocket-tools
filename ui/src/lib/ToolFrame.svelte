@@ -6,13 +6,16 @@
 	/** Shows the tool at `src`, at `route` inside it if given, and answers
 	 * its calls with `api` once `ready` resolves: the tool loads, and can show
 	 * that it does, before what answers it is there. `onRoute` hears where in
-	 * it the person is each time the tool says. */
+	 * it the person is each time the tool says. `askForMicrophone` resolves once
+	 * the person lets the tool use it and its next request will get it: without
+	 * one, it gets none. */
 	let {
 		api,
 		ready = Promise.resolve(),
 		src,
 		route,
 		onRoute,
+		askForMicrophone,
 		frame = $bindable(),
 	}: {
 		api: ToolApi;
@@ -20,6 +23,7 @@
 		src: string;
 		route?: string;
 		onRoute?: (route: string) => void;
+		askForMicrophone?: () => Promise<void>;
 		frame?: HTMLIFrameElement;
 	} = $props();
 
@@ -39,24 +43,35 @@
 		args: unknown[];
 	}
 
-	/** What the tool sends: a call to answer, or where in it the person is. */
+	/** What the tool sends: a call to answer, that it wants the microphone, or
+	 * where in it the person is. */
 	type ToolMessage = { toolApi?: true } & (
-		({ kind: 'call' } & ToolCall) | { kind: 'route'; route: unknown }
+		| ({ kind: 'call' } & ToolCall)
+		| { kind: 'microphone'; id: number }
+		| { kind: 'route'; route: unknown }
 	);
 
 	function answer(message: object) {
-		// A sandboxed frame has no origin of its own to name as the target.
 		frame?.contentWindow?.postMessage(message, '*');
 	}
 
-	async function answerCall({ id, method, args }: ToolCall) {
+	async function answerWith(id: number, work: () => Promise<unknown>) {
 		try {
-			await ready;
-			const value = await api.call(method, args);
-			answer({ kind: 'result', id, value });
+			answer({ kind: 'result', id, value: await work() });
 		} catch (error) {
 			answer({ kind: 'result', id, error: messageOf(error) });
 		}
+	}
+
+	async function answerCall({ method, args }: ToolCall) {
+		await ready;
+		return api.call(method, args);
+	}
+
+	async function answerAboutMicrophone() {
+		if (!askForMicrophone)
+			throw new Error('there is no microphone where the tool is shown now');
+		await askForMicrophone();
 	}
 
 	function onMessage(event: MessageEvent<ToolMessage>) {
@@ -64,7 +79,10 @@
 			return;
 		}
 		const message = event.data;
-		if (message.kind === 'call') answerCall(message);
+		if (message.kind === 'call')
+			answerWith(message.id, () => answerCall(message));
+		if (message.kind === 'microphone')
+			answerWith(message.id, answerAboutMicrophone);
 		if (message.kind === 'route' && typeof message.route === 'string') {
 			onRoute?.(message.route);
 		}
@@ -90,16 +108,16 @@
 	});
 </script>
 
-<!-- No allow-same-origin: the tool must not reach the shell or its storage.
-     End-to-end builds allow it, and serve tools from the app's origin, only
+<!-- allow-same-origin gives the tool the origin of its own address, which no
+     other tool has nor the app: without one the browser lets it use no
+     microphone. End-to-end builds serve tools from the app's origin, only
      because WebKitGTK's driver can't enter the frame otherwise. -->
 <iframe
 	bind:this={frame}
 	title="tool"
 	data-testid="tool-frame"
-	sandbox={import.meta.env.E2E_BUILD
-		? 'allow-scripts allow-forms allow-same-origin'
-		: 'allow-scripts allow-forms'}
+	sandbox="allow-scripts allow-forms allow-same-origin"
+	allow={askForMicrophone ? 'microphone' : undefined}
 	src={themedSrc}
 ></iframe>
 

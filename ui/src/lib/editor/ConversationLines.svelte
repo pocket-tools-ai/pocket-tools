@@ -7,11 +7,11 @@
 
 	let {
 		conversation,
-		begins,
+		isBlank,
 	}: {
 		conversation: Conversation;
 		/** A new tool, empty yet: the editor asks which tool it will be. */
-		begins: boolean;
+		isBlank: boolean;
 	} = $props();
 
 	const lines = $derived(conversation.lines);
@@ -48,7 +48,7 @@
 		{#if lines.length === 0}
 			<Message
 				type="received"
-				text={begins ? m.editor_new_tool_question() : m.editor_hint()}
+				text={isBlank ? m.editor_new_tool_question() : m.editor_hint()}
 				first
 				last
 				tail

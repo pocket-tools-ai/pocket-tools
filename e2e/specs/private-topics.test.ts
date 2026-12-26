@@ -9,7 +9,7 @@ import {
 	addItem,
 	callTool,
 	texts,
-	untilHeard,
+	sendEphemeralUntilHeard,
 	untilMembers,
 	untilTexts,
 } from '../setup/tool-api.ts';
@@ -65,8 +65,8 @@ describe('a private topic, between the people in it', () => {
 	});
 
 	step('both hear what the other sends while they have it open', async () => {
-		await untilHeard(marta, joan, martasList, 'escrivint…');
-		await untilHeard(joan, marta, joansList, 'jo també');
+		await sendEphemeralUntilHeard(marta, joan, martasList, 'escrivint…');
+		await sendEphemeralUntilHeard(joan, marta, joansList, 'jo també');
 	});
 
 	step('someone removed gets nothing written after', async () => {

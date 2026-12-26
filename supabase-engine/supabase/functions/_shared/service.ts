@@ -1,7 +1,7 @@
 // Calls the project's own APIs with the service role key Supabase gives
 // every Edge Function, which only these functions hold: it is what lets
 // them store where devices cannot.
-export function asService(
+export function postWithServiceKey(
   path: string,
   body: BodyInit,
   contentType: string,

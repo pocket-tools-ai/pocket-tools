@@ -109,8 +109,8 @@ impl VoiceSound {
                 // Ends once the stream is dropped, and with it the sender.
                 while let Ok(heard_now) = captured.recv() {
                     let played_now: Vec<f32> = played.sound.lock().unwrap().drain(..).collect();
-                    canceller.played(played.rate.load(Ordering::Relaxed), &played_now);
-                    canceller.heard(&heard_now, &mut cleaned);
+                    canceller.take_played_sound(played.rate.load(Ordering::Relaxed), &played_now);
+                    canceller.remove_echo(&heard_now, &mut cleaned);
                     while cleaned.len() >= CHUNK {
                         heard(pcm16(cleaned.drain(..CHUNK)));
                     }
@@ -239,7 +239,7 @@ impl VoiceSound {
     }
 
     /// Stops playing at once: the person talked over the model.
-    pub fn hush(&self) {
+    pub fn stop_playing(&self) {
         if let Some((_, speaker)) = self.speaker.lock().unwrap().as_ref() {
             speaker.queue.lock().unwrap().clear();
             speaker.speaking.store(false, Ordering::Relaxed);

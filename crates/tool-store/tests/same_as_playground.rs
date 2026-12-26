@@ -117,9 +117,9 @@ fn accepted_by_a_playground(tool: &Tool, written: &[Written]) -> Vec<bool> {
             let ReceivedOp { op, .. } = written.as_received(tool);
             let accepted = playground.validate(&op.written) == Ok(Ok(()));
             if accepted {
-                playground.keep(op.hash, op.written);
+                playground.add_accepted_op(op.hash, op.written);
             } else {
-                playground.refuse(op.hash);
+                playground.record_refused_op(op.hash);
             }
             accepted
         })
@@ -133,7 +133,11 @@ fn accepted_by_a_device<'a>(
 ) -> Vec<bool> {
     let store =
         released(ToolStore::new(tool.clone(), Database::open_in_memory().unwrap()).unwrap());
-    let topic = store.topics.topic("items", "").unwrap().id();
+    let topic = store
+        .topics
+        .subscribe_to_public_topic("items", "")
+        .unwrap()
+        .id();
     for arrived in as_they_arrive {
         store.receive(&topic, &arrived.as_received(tool)).unwrap();
     }

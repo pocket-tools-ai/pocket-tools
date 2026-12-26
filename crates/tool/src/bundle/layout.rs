@@ -11,6 +11,8 @@ const NOTIFICATIONS_DIR: &str = "notifications/";
 pub const MANIFEST_PATH: &str = "manifest.json";
 /// How the tool is built, for whoever changes it next.
 const AGENTS_PATH: &str = "AGENTS.md";
+/// What the tool can do, for whoever considers it or takes parts of it.
+const README_PATH: &str = "README.md";
 // Not among the rules, though it is about them: a tool that says more of
 // what it means still has the same ones.
 pub(crate) const SCENARIOS_PATH: &str = "scenarios.json";
@@ -35,7 +37,7 @@ pub fn ui_path(path: &str) -> String {
 }
 
 /// Whatever a version's files say here, the app puts its own in.
-pub fn is_kept_by_the_app(path: &str) -> bool {
+pub fn is_written_only_by_the_app(path: &str) -> bool {
     path == GENESIS_PATH || path.starts_with(HISTORY_DIR)
 }
 
@@ -104,6 +106,7 @@ fn has_a_place(path: &str, manifest: &Manifest) -> bool {
         || path == MANIFEST_PATH
         || path == manifest.icon
         || path == AGENTS_PATH
+        || path == README_PATH
         || path == SCENARIOS_PATH
         || [
             UI_DIR,

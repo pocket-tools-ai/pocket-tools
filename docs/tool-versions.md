@@ -21,7 +21,7 @@ byte for byte from then on.
   genesis written with other spaces is the same tool.
 - **The tool's id is its network's**, written as 64 lowercase hex: the same
   on every device that has it. Its data's folder, its record in the
-  personal space and its URLs (`tool://localhost/<id>/…`) go by it. A
+  personal space and its URLs (`tool://<id>.localhost/…`) go by it. A
   tool and its network are one: a device can't install the same network
   twice, and a clone has a network of its own.
 - `author` is the device that made the tool. Only the author publishes its
@@ -50,6 +50,7 @@ manifest.json                            its name and its icon
 icon.svg                                 the icon the manifest names, always an SVG
 genesis.json                             the tool's genesis, never changes
 AGENTS.md                                how it is built, for whoever changes it
+README.md                                what it can do
 scenarios.json                           what its rules are meant to accept and refuse
 ui/...                                   the page: all its frame can load
 rules/topics/<type>/...                  what judges operations, the same for everyone

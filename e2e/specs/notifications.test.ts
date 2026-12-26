@@ -5,7 +5,7 @@ import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import { sharedLink } from '../setup/gestures.ts';
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
-import { addItem, topicRef, untilTexts } from '../setup/tool-api.ts';
+import { addItem, topicId, untilTexts } from '../setup/tool-api.ts';
 import { toolFile } from '../setup/tool-files.ts';
 
 describe("a tool's notifications, on the desktop of whoever didn't write", () => {
@@ -36,9 +36,9 @@ describe("a tool's notifications, on the desktop of whoever didn't write", () =>
 			toolFile('notifying-list', devices.dir),
 		);
 		joan = await devices.launchToInstall('joan', await sharedLink(marta));
-		list = await topicRef(marta, 'items');
+		list = await topicId(marta, 'items');
 		// The fixture's page follows no topic of its own: as the tool would.
-		await topicRef(joan, 'items');
+		await topicId(joan, 'items');
 		// Someone with the tool in front of them is told nothing; its node
 		// runs only while it is open, so Joan leaves it open behind.
 		await joan.focusLauncher();

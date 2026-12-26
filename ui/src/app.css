@@ -150,3 +150,13 @@ body,
 .md .navbar-transparent .title {
 	opacity: 1 !important;
 }
+
+/* Framework7 leaves above the first group of a page what goes between two,
+ * far from its title. */
+.page-content > :is(.list, .block, .block-title):first-child {
+	margin-block-start: 16px;
+}
+
+.md .page-content > :is(.list, .block, .block-title):first-child {
+	margin-block-start: 8px;
+}

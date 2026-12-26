@@ -4,7 +4,7 @@
 // the tool what to show, or drops it.
 
 import { encodeBase64Url } from "jsr:@std/encoding@1/base64url";
-import { asService } from "./service.ts";
+import { postWithServiceKey } from "./service.ts";
 
 export type Stored = { topic: string; log: string; seq: number; hash: string };
 
@@ -119,7 +119,7 @@ export function message(fcmToken: string, network: string, stored: Stored) {
 type Target = Stored & { public_key: string; fcm_token: string };
 
 async function rpc(name: string, args: object): Promise<Response> {
-  const answer = await asService(
+  const answer = await postWithServiceKey(
     `/rest/v1/rpc/${name}`,
     JSON.stringify(args),
     "application/json",

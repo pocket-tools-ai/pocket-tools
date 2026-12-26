@@ -32,9 +32,11 @@ CREATE TABLE IF NOT EXISTS topics (
     rename_all_fields = "camelCase"
 )]
 pub enum Topic {
+    // Tools read this kind as `open`.
     /// Its id is worked out from its type and key, the same on every
     /// device.
-    Open {
+    #[serde(rename = "open")]
+    Public {
         id: TopicId,
         topic_type: String,
         /// What the tool named this topic within its type; empty for the
@@ -48,13 +50,13 @@ pub enum Topic {
 impl Topic {
     pub fn id(&self) -> TopicId {
         match self {
-            Topic::Open { id, .. } | Topic::Space { id, .. } => *id,
+            Topic::Public { id, .. } | Topic::Space { id, .. } => *id,
         }
     }
 
     pub fn topic_type(&self) -> &str {
         match self {
-            Topic::Open { topic_type, .. } | Topic::Space { topic_type, .. } => topic_type,
+            Topic::Public { topic_type, .. } | Topic::Space { topic_type, .. } => topic_type,
         }
     }
 }
@@ -73,11 +75,15 @@ impl Topics {
 
     /// The topic of this type with this key, the same one on every device
     /// that has the tool, which this device then subscribes to.
-    pub fn topic(&self, topic_type: &str, key: &str) -> Result<Topic, StoreError> {
+    pub fn subscribe_to_public_topic(
+        &self,
+        topic_type: &str,
+        key: &str,
+    ) -> Result<Topic, StoreError> {
         if self.is_private(topic_type)? {
             return Err(StoreError::PrivateTopicType(topic_type.to_string()));
         }
-        self.subscribe(Topic::Open {
+        self.subscribe(Topic::Public {
             id: self.tool.topic_id(topic_type, key)?,
             topic_type: topic_type.to_string(),
             key: key.to_string(),
@@ -86,7 +92,11 @@ impl Topics {
 
     /// The private topic of this type that p2panda knows as `topic_id`,
     /// which this device then subscribes to.
-    pub fn space(&self, topic_type: &str, topic_id: TopicId) -> Result<Topic, StoreError> {
+    pub fn subscribe_to_private_topic(
+        &self,
+        topic_type: &str,
+        topic_id: TopicId,
+    ) -> Result<Topic, StoreError> {
         if !self.is_private(topic_type)? {
             return Err(StoreError::PublicTopicType(topic_type.to_string()));
         }
@@ -106,7 +116,7 @@ impl Topics {
 
     fn subscribe(&self, topic: Topic) -> Result<Topic, StoreError> {
         let key = match &topic {
-            Topic::Open { key, .. } => Some(key.as_str()),
+            Topic::Public { key, .. } => Some(key.as_str()),
             Topic::Space { .. } => None,
         };
         self.database.lock().connection.execute(
@@ -144,7 +154,7 @@ impl Topics {
                 let id = hex_column(row, 0)?;
                 let topic_type = row.get(1)?;
                 Ok(match row.get::<_, Option<String>>(2)? {
-                    Some(key) => Topic::Open {
+                    Some(key) => Topic::Public {
                         id,
                         topic_type,
                         key,

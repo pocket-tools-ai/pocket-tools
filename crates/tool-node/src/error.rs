@@ -61,7 +61,7 @@ pub enum ToolNodeError {
     #[error(transparent)]
     Version(#[from] VersionRefusal),
     #[error(transparent)]
-    Node(#[from] StoreError),
+    Store(#[from] StoreError),
 }
 
 impl ToolNodeError {

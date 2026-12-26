@@ -46,7 +46,7 @@ impl<'a> Playground<'a> {
     /// Every hash the operation's rules look up with `ctx.get` or
     /// `ctx.getLog`, in order, up to the first that is not kept: the rules
     /// stop there.
-    pub fn looked_up(&self, op: &WrittenOp) -> Vec<OpHash> {
+    pub fn hashes_looked_up_by_rules(&self, op: &WrittenOp) -> Vec<OpHash> {
         let watching = Watching {
             playground: self,
             asked: RefCell::default(),
@@ -56,7 +56,7 @@ impl<'a> Playground<'a> {
     }
 
     /// For an operation the rules accepted, signed as `hash`.
-    pub fn keep(&mut self, hash: OpHash, op: WrittenOp) {
+    pub fn add_accepted_op(&mut self, hash: OpHash, op: WrittenOp) {
         let log = self.logs.entry(op.author).or_default();
         let seq = log.len() as u64;
         log.push(hash);
@@ -72,7 +72,7 @@ impl<'a> Playground<'a> {
 
     /// For an operation signed as `hash` that the rules refused: whatever
     /// names it from then on is refused too.
-    pub fn refuse(&mut self, hash: OpHash) {
+    pub fn record_refused_op(&mut self, hash: OpHash) {
         self.refused.insert(hash);
     }
 

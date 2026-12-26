@@ -16,14 +16,14 @@ use p2panda_core::Body;
 use tool::{Author, BlobHash, NetworkId};
 
 use crate::{
-    AuthorLog, BlobRelay, Change, Changes, Got, OperationRelay, Refusal, RefusedLog, Relays,
-    SeqNum, Wanted, encoded_length, log, seq, size_at_front,
+    AuthorLog, BlobRelay, ChangeNumber, Changes, OperationRelay, Refusal, RefusedLog, RelayBlob,
+    Relays, SeqNum, Wanted, author_log_of, encoded_length, seq_num_of, size_at_front,
 };
 
 #[derive(Default)]
 struct HeldLog {
     operations: BTreeMap<SeqNum, Operation>,
-    changed: Change,
+    changed: ChangeNumber,
 }
 
 #[derive(Default)]
@@ -39,10 +39,10 @@ impl Held {
             .logs
             .entry(topic)
             .or_default()
-            .entry(log(&operation))
+            .entry(author_log_of(&operation))
             .or_default();
-        log.changed = Change(self.last_change);
-        log.operations.insert(seq(&operation), operation);
+        log.changed = ChangeNumber(self.last_change);
+        log.operations.insert(seq_num_of(&operation), operation);
     }
 
     /// Why the relay would not keep the operation next in its log, if it
@@ -51,10 +51,10 @@ impl Held {
         let held = self
             .logs
             .get(topic)
-            .and_then(|logs| logs.get(&log(operation)));
+            .and_then(|logs| logs.get(&author_log_of(operation)));
         let last = held.and_then(|log| log.operations.last_key_value());
         let next = last.map_or(0, |(seq, _)| seq + 1);
-        let seq = seq(operation);
+        let seq = seq_num_of(operation);
         if seq < next {
             return Ok(false);
         }
@@ -139,7 +139,7 @@ impl MemRelay {
 impl OperationRelay for MemRelay {
     async fn changes(
         &self,
-        since: &BTreeMap<Topic, Change>,
+        since: &BTreeMap<Topic, ChangeNumber>,
     ) -> Result<BTreeMap<Topic, Changes>, anyhow::Error> {
         let held = self.held.lock().unwrap();
         let mut changed = BTreeMap::new();
@@ -202,7 +202,7 @@ impl OperationRelay for MemRelay {
         let mut refused: Vec<RefusedLog> = Vec::new();
         for (topic, operations) in operations {
             for operation in operations {
-                let log = log(&operation);
+                let log = author_log_of(&operation);
                 if refused.iter().any(|r| r.topic == topic && r.log == log) {
                     continue;
                 }
@@ -223,19 +223,19 @@ impl OperationRelay for MemRelay {
 
 #[async_trait::async_trait]
 impl BlobRelay for MemRelay {
-    async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<Got, anyhow::Error> {
+    async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<RelayBlob, anyhow::Error> {
         let Some(encoded) = self.blobs.lock().unwrap().get(blob).cloned() else {
-            return Ok(Got::Missing);
+            return Ok(RelayBlob::Missing);
         };
         let size =
             size_at_front(&encoded).ok_or_else(|| anyhow::anyhow!("its encoding has no size"))?;
         if size > max_size {
-            return Ok(Got::TooLarge(size));
+            return Ok(RelayBlob::TooLarge(size));
         }
         if encoded.len() as u64 > encoded_length(size) {
             anyhow::bail!("its encoding has {} bytes", encoded.len());
         }
-        Ok(Got::Encoded(encoded))
+        Ok(RelayBlob::Encoded(encoded))
     }
 
     async fn has(&self, blob: &BlobHash) -> Result<bool, anyhow::Error> {

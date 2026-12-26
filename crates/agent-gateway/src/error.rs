@@ -1,7 +1,5 @@
 use axum::http::StatusCode;
 
-use crate::signin::Provider;
-
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Error {
     #[error(transparent)]
@@ -19,7 +17,7 @@ pub(crate) enum Error {
     #[error("nobody signs in with {0} here")]
     NobodySignsInWith(String),
     #[error("{0} did not sign this for the app")]
-    NotSignedForTheApp(Provider),
+    NotSignedForTheApp(&'static str),
     #[error("the signer has no such key")]
     SignerHasNoSuchKey,
 }

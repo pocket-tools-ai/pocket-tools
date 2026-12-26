@@ -390,7 +390,9 @@ test('what the model asks for is done on the attempt, and shows while it is', as
 			'read_file',
 			'web_search',
 			'web_fetch',
-			'start_from_template',
+			'list_repository_files',
+			'read_repository_file',
+			'copy_from_repository',
 			'write_file',
 			'edit_file',
 			'delete_file',
@@ -416,7 +418,9 @@ test('a question is offered the same tools as a change, the web among them', asy
 			'read_file',
 			'web_search',
 			'web_fetch',
-			'start_from_template',
+			'list_repository_files',
+			'read_repository_file',
+			'copy_from_repository',
 			'write_file',
 			'edit_file',
 			'delete_file',
@@ -571,11 +575,11 @@ test('what was typed without a plan is back in the text box while the plan is of
 
 test('whoever was refused hears whether what was missing is there, once the offer is answered', async () => {
 	const { conversation, access } = anEditor();
-	const granted = conversation.refused('unpaid');
-	const again = conversation.refused('unpaid');
+	const granted = conversation.offerWhatIsMissingOrSayUsedUp('unpaid');
+	const again = conversation.offerWhatIsMissingOrSayUsedUp('unpaid');
 	await settled();
 
-	await access.offered(false);
+	await access.closeOffer(false);
 
 	assert.equal(access.offering, undefined);
 	assert.deepEqual([await granted, await again], [false, false]);
@@ -723,7 +727,7 @@ test('each call to the model is the one before it, with its answer and what is n
 test('the conversation is kept with the draft, and comes back with it', async () => {
 	const { conversation } = anEditor();
 	gateway.answers = [{ says: 'Fet.' }];
-	conversation.say('agent', 'Quina eina fem avui?');
+	conversation.addLineOnlyForPerson('agent', 'Quina eina fem avui?');
 	await conversation.ask('change', 'una llista', 'una llista');
 	await until('it is kept', () => kept !== null);
 
@@ -744,7 +748,7 @@ test('a change request whose introduction is refused, and stays so, is introduce
 	const introducing = conversation.introduceRequest();
 	await until('sign-in is offered', () => access.offering === 'sign-in');
 	assert.equal(conversation.running, 'introduction');
-	await access.offered(false);
+	await access.closeOffer(false);
 	await introducing;
 
 	assert.deepEqual(
@@ -777,7 +781,7 @@ test('a step of the introduction refused until someone signs in runs again once 
 
 	const introducing = conversation.introduceRequest();
 	await until('sign-in is offered', () => access.offering === 'sign-in');
-	await access.offered(true);
+	await access.closeOffer(true);
 	await introducing;
 
 	assert.deepEqual(said(conversation), [

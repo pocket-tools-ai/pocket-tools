@@ -4,12 +4,12 @@ import { save } from '@tauri-apps/plugin-dialog';
 import { f7 } from 'framework7-svelte';
 
 import { commands } from './bindings';
-import { offerToCopy } from './copyable-dialog';
 import { alertFailure, alertOnFailure, toast, withPreloader } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { mutate, queryClient } from './queries/client';
 import { type Tool, toolQueries } from './queries/tools';
+import { showShareDialog } from './share-dialog';
 import { openShareSheet } from './share-sheet';
 import { showEditor } from './show-editor';
 import { lastRoute } from './tool-routes';
@@ -34,25 +34,15 @@ export async function shareTool(tool: Tool) {
 		() => commands.shareTool(tool.id, lastRoute(tool.id)),
 	);
 	if (!link) return;
-	const isPhone = f7.device.android || f7.device.ios;
-	offerToCopy({
+	showShareDialog({
 		title: m.tool_share_title({ name: tool.name }),
 		explanation: m.tool_share_explanation(),
-		copyable: link,
-		scannable: true,
-		buttons: isPhone
-			? [
-					{
-						text: m.tool_share_sheet(),
-						strong: true,
-						onClick: () => {
-							openShareSheet(link).catch(error =>
-								alertFailure(m.tool_share_failed(), error),
-							);
-						},
-					},
-				]
-			: [],
+		link,
+		openShareSheet: () => {
+			openShareSheet(link).catch(error =>
+				alertFailure(m.tool_share_failed(), error),
+			);
+		},
 	});
 }
 

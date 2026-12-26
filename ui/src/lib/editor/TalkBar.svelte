@@ -35,7 +35,7 @@
 			listening: m.editor_voice_listening(),
 			muted: m.editor_voice_muted(),
 			speaking: m.editor_voice_speaking(),
-		}[talk.talking],
+		}[talk.orbState],
 	);
 </script>
 
@@ -49,11 +49,13 @@
 			type="button"
 			class="mic"
 			onclick={() => talk.toggleMute()}
-			disabled={talk.live === 'connecting'}
-			aria-label={talk.live === 'muted' ? m.editor_unmute() : m.editor_mute()}
+			disabled={talk.talkState === 'connecting'}
+			aria-label={talk.talkState === 'muted'
+				? m.editor_unmute()
+				: m.editor_mute()}
 			data-testid="editor-mute"
 		>
-			<VoiceOrb voice={talk.voice} talk={talk.talking} label={orbLabel} />
+			<VoiceOrb voice={talk.voice} orbState={talk.orbState} label={orbLabel} />
 		</button>
 		<Link
 			iconOnly

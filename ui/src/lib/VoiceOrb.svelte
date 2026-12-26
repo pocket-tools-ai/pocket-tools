@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	export type Talk = 'connecting' | 'listening' | 'muted' | 'speaking';
+	export type OrbState = 'connecting' | 'listening' | 'muted' | 'speaking';
 </script>
 
 <script lang="ts">
@@ -13,11 +13,11 @@
 	 * move with the model's while it speaks. */
 	let {
 		voice,
-		talk,
+		orbState,
 		label,
 	}: {
 		voice: Voice | undefined;
-		talk: Talk;
+		orbState: OrbState;
 		label: string;
 	} = $props();
 
@@ -27,8 +27,12 @@
 	$effect(() => {
 		const element = orb;
 		const heard = voice;
-		const whose = talk === 'speaking' ? 'model' : 'person';
-		if (!element || !heard || (talk !== 'listening' && talk !== 'speaking'))
+		const whose = orbState === 'speaking' ? 'model' : 'person';
+		if (
+			!element ||
+			!heard ||
+			(orbState !== 'listening' && orbState !== 'speaking')
+		)
 			return;
 		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 		let level = 0;
@@ -47,7 +51,7 @@
 </script>
 
 <div
-	class="orb {talk}"
+	class="orb {orbState}"
 	bind:this={orb}
 	role="img"
 	aria-label={label}
@@ -55,14 +59,14 @@
 >
 	<span class="halo"></span>
 	<span class="core">
-		{#if talk === 'speaking'}
+		{#if orbState === 'speaking'}
 			<span class="bars" aria-hidden="true">
 				<i style="--share: 0.55"></i>
 				<i style="--share: 1"></i>
 				<i style="--share: 0.8"></i>
 				<i style="--share: 0.45"></i>
 			</span>
-		{:else if talk === 'muted'}
+		{:else if orbState === 'muted'}
 			<MdiIcon path={mdiMicrophoneOff} />
 		{:else}
 			<MdiIcon path={mdiMicrophone} />

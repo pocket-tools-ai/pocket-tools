@@ -3,20 +3,20 @@
 
 use std::sync::Arc;
 
-use tool::{NetworkId, Problem, Tool, ToolBundle, is_kept_by_the_app};
+use tool::{NetworkId, Problem, Tool, ToolBundle, is_written_only_by_the_app};
 
 use crate::{
+    blank,
     changed_tools::{ChangedTool, ChangedTools},
     merge::merge,
     naming::renamed,
-    templates,
 };
 
 pub(crate) fn own_files(files: &ToolBundle) -> ToolBundle {
     let own = files
         .files()
         .iter()
-        .filter(|(path, _)| !is_kept_by_the_app(path))
+        .filter(|(path, _)| !is_written_only_by_the_app(path))
         .map(|(path, contents)| (path.clone(), contents.clone()))
         .collect();
     ToolBundle::new(own).expect("every path came from a bundle")
@@ -154,7 +154,7 @@ impl Draft {
     /// A tool made from nothing that nothing was made of yet, whatever it
     /// was named since.
     pub fn is_blank(&self) -> bool {
-        matches!(self.base, DraftBase::Unpublished(_)) && templates::is_blank(&self.files)
+        matches!(self.base, DraftBase::Unpublished(_)) && blank::is_blank(&self.files)
     }
 
     pub(crate) fn has_placeholder_name(&self) -> bool {
@@ -163,7 +163,11 @@ impl Draft {
 
     /// What a request that finished left of the draft. Says whether it is
     /// other than before.
-    pub(crate) fn becomes(&mut self, files: ToolBundle, changed_tools: ChangedTools) -> bool {
+    pub(crate) fn replace_files_and_changed_tools(
+        &mut self,
+        files: ToolBundle,
+        changed_tools: ChangedTools,
+    ) -> bool {
         self.changed_tools = changed_tools;
         let changed = files != self.files;
         if changed {

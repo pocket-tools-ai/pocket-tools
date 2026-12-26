@@ -19,7 +19,7 @@ import { createChat } from '@tanstack/ai-svelte';
 
 import { type AgentRequest, type Value, commands } from '../bindings';
 import { messageOf } from '../errors';
-import { type Refused, refusedOf } from '../gateway';
+import { type GatewayRefusalReason, refusedOf } from '../gateway';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { mutate, queryClient } from '../queries/client';
@@ -229,8 +229,8 @@ export class Conversation {
 		return lines;
 	}
 
-	/** Gives the line's id, to say it otherwise later. */
-	say(from: Line['from'], text: string): string {
+	/** Gives the line's id, to replace its text later. */
+	addLineOnlyForPerson(from: Line['from'], text: string): string {
 		const id = `said-${crypto.randomUUID()}`;
 		const said: UIMessage = {
 			id,
@@ -247,8 +247,7 @@ export class Conversation {
 		return id;
 	}
 
-	/** What a line says now: a turn of a talk, as it grows. */
-	resay(id: string, text: string) {
+	replaceLineText(id: string, text: string) {
 		this.chat.setMessages(
 			this.chat.messages.map(message => {
 				const said = shownOnlyLineOf(message);
@@ -278,8 +277,8 @@ export class Conversation {
 		);
 	}
 
-	/** Takes back the request `id` opened, and all of it: it was never said. */
-	private unsay(id: string) {
+	/** Takes back the request `id` opened, and everything after it. */
+	private removeRequest(id: string) {
 		const messages = this.chat.messages;
 		const at = messages.findIndex(message => message.id === id);
 		if (at >= 0) this.chat.setMessages(messages.slice(0, at));
@@ -288,11 +287,13 @@ export class Conversation {
 	/** The gateway refused a call: what is missing is offered, or the person
 	 * is told their plan's credits are used up. Resolves with whether what
 	 * was missing is there, once the person answered. */
-	refused(refused: Refused): Promise<boolean> {
-		return this.access.refuse(refused).then(refusal => {
+	offerWhatIsMissingOrSayUsedUp(
+		refused: GatewayRefusalReason,
+	): Promise<boolean> {
+		return this.access.offerWhatIsMissing(refused).then(refusal => {
 			if ('granted' in refusal) return refusal.granted;
 			const { renews } = refusal.usedUp;
-			this.say(
+			this.addLineOnlyForPerson(
 				'agent',
 				renews
 					? m.plan_used_up_until({
@@ -379,7 +380,7 @@ export class Conversation {
 		}
 		await mutate(commands.attemptAbort(this.editorId)).catch(() => {});
 		if ('refused' in outcome) {
-			this.unsay(id);
+			this.removeRequest(id);
 			throw new RequestRefused(outcome.refused);
 		}
 		this.end(id, outcome.ended);
@@ -414,7 +415,7 @@ export class Conversation {
 			if (error) {
 				const refused = refusedOf(error);
 				return refused
-					? { refused: this.refused(refused) }
+					? { refused: this.offerWhatIsMissingOrSayUsedUp(refused) }
 					: { ended: { failed: failureReason(error) } };
 			}
 			if (this.turnsLeft <= 0) return { ended: { failed: TOO_MANY_STEPS } };
@@ -482,10 +483,13 @@ export class Conversation {
 			if (draft.conflicts.length === 0) return;
 			const resolved = await this.introducing({ kind: 'resolution' });
 			if (resolved === 'refused') return;
-			if (resolved === 'failed') this.unsayLast();
+			if (resolved === 'failed') this.removeLastRequest();
 			if (resolved === 'failed' || !resolved.changed) {
 				const files = draft.conflicts.map(shownPath).join(', ');
-				this.say('agent', m.editor_request_left_out({ files }));
+				this.addLineOnlyForPerson(
+					'agent',
+					m.editor_request_left_out({ files }),
+				);
 			}
 		} finally {
 			this.running = undefined;
@@ -493,11 +497,11 @@ export class Conversation {
 	}
 
 	/** Takes back the last request, which came to nothing. */
-	private unsayLast() {
+	private removeLastRequest() {
 		const last = this.chat.messages
 			.filter(message => openingOf(message))
 			.at(-1);
-		if (last) this.unsay(last.id);
+		if (last) this.removeRequest(last.id);
 	}
 
 	/** One step of introducing a change request. A step the gateway refused

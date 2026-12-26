@@ -40,7 +40,7 @@ test('what a command changed is read again, where it is on screen, before the co
 test('what changed a tool as a whole has everything about it read again, and nothing about any other', async () => {
 	const about = [
 		keys.toolChangeRequests('a'),
-		keys.toolVersions('a'),
+		keys.bridgedCallPermissions('a'),
 		keys.toolChangeRequests('b'),
 	];
 	for (const key of about) queryClient.setQueryData(key, []);

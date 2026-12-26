@@ -13,7 +13,7 @@ use super::RUNNING_APP;
 use crate::{
     app_state::AppState,
     filesystem::FileSystem,
-    notifications::{claim_notification, on_screen, opens},
+    notifications::{claim_notification, is_person_looking_at_route, tap_target_extra},
 };
 
 /// How long a push may take to bring its operation in: Android lets go of
@@ -62,7 +62,9 @@ pub fn receive_push_notification(
     let handling = std::thread::Builder::new()
         .name("push".into())
         .stack_size(16 * 1024 * 1024)
-        .spawn(move || tauri::async_runtime::block_on(shown_for(pushed, context.data_dir)));
+        .spawn(move || {
+            tauri::async_runtime::block_on(notification_to_show_for_push(pushed, context.data_dir))
+        });
     match handling.map(std::thread::JoinHandle::join) {
         Ok(Ok(Ok(shown))) => shown,
         Ok(Ok(Err(error))) => {
@@ -91,7 +93,7 @@ pub fn fetching_push_notification_data(
 /// What the tool makes of the pushed operation, once it has come: nothing
 /// for a tool no longer here, or if something showed it already, or if the
 /// person is looking at where it opens.
-async fn shown_for(
+async fn notification_to_show_for_push(
     pushed: PushedOperation,
     data_dir: PathBuf,
 ) -> Result<Option<NotificationData>, Error> {
@@ -117,17 +119,20 @@ async fn shown_for(
         return Ok(None);
     }
     if let Some(app) = RUNNING_APP.get()
-        && on_screen(app, pushed.network, notification.route.as_deref()).await
+        && is_person_looking_at_route(app, pushed.network, notification.route.as_deref()).await
     {
         log::info!("{} is not shown: the person is looking at it", pushed.hash);
         return Ok(None);
     }
     log::info!("Showing {}", pushed.hash);
-    Ok(Some(shown(pushed.network, notification)))
+    Ok(Some(as_push_notification_data(
+        pushed.network,
+        notification,
+    )))
 }
 
-fn shown(tool_id: NetworkId, notification: Notification) -> NotificationData {
-    let extra = opens(tool_id, &notification)
+fn as_push_notification_data(tool_id: NetworkId, notification: Notification) -> NotificationData {
+    let extra = tap_target_extra(tool_id, &notification)
         .into_iter()
         .map(|(key, value)| (key.to_string(), Value::String(value)))
         .collect();

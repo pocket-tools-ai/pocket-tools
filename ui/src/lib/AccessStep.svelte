@@ -5,19 +5,19 @@
 	import { Button, Preloader, f7 } from 'framework7-svelte';
 
 	import { type Provider, signIn } from './account';
-	import { type Attempts, done } from './attempts.svelte';
-	import type { Missing } from './editor/access.svelte';
+	import { type AccountAction, trueOnceDone } from './account-action.svelte';
+	import type { MissingAccess } from './editor/access.svelte';
 	import { m } from './paraglide/messages.js';
-	import { buyPlan, findPlan, planPrice } from './plan';
+	import { buyPlan, handOverPlanFromStore, planPrice } from './plan';
 
 	let {
 		step,
-		attempts,
+		accountAction,
 		ondone = () => {},
 	}: {
-		step: Missing;
+		step: MissingAccess;
 		/** Shared with whoever shows this, which says why the last one failed. */
-		attempts: Attempts;
+		accountAction: AccountAction;
 		/** It is no longer missing. */
 		ondone?(): void;
 	} = $props();
@@ -37,8 +37,11 @@
 		if (step === 'plan') planPrice().then(found => (price = found ?? null));
 	});
 
-	async function attempt(doing: () => Promise<boolean>, failed: string) {
-		if (await attempts.attempt(doing, failed)) ondone();
+	async function runAccountAction(
+		doing: () => Promise<boolean>,
+		failed: string,
+	) {
+		if (await accountAction.run(doing, failed)) ondone();
 	}
 </script>
 
@@ -49,11 +52,11 @@
 			round
 			large
 			onClick={() =>
-				attempt(
-					done(() => signIn(provider)),
+				runAccountAction(
+					trueOnceDone(() => signIn(provider)),
 					m.plan_sign_in_failed(),
 				)}
-			disabled={attempts.busy}
+			disabled={accountAction.busy}
 			data-testid="plan-sign-in-{provider}"
 		>
 			{SIGN_IN_WITH[provider]()}
@@ -69,8 +72,8 @@
 		fill
 		round
 		large
-		onClick={() => attempt(done(buyPlan), m.plan_buy_failed())}
-		disabled={attempts.busy}
+		onClick={() => runAccountAction(trueOnceDone(buyPlan), m.plan_buy_failed())}
+		disabled={accountAction.busy}
 		data-testid="plan-subscribe"
 	>
 		{m.plan_subscribe()}
@@ -78,8 +81,8 @@
 	<Button
 		round
 		large
-		onClick={() => attempt(findPlan, m.plan_not_found())}
-		disabled={attempts.busy}
+		onClick={() => runAccountAction(handOverPlanFromStore, m.plan_not_found())}
+		disabled={accountAction.busy}
 	>
 		{m.plan_restore()}
 	</Button>
