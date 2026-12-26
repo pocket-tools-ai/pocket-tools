@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use tool::api::{ApiCall, NodeCall};
+use tool::api::ApiCall;
 use tool::{
     Author, GenesisNonce, HISTORY_DIR, Tool, ToolBundle, TopicId,
     testing::{TestTool, definition},
@@ -22,17 +22,10 @@ fn anna() -> Author {
 const THEIR_SPACE: &str = "00000000000000000000000000000000000000000000000000000000000000a2";
 const NOWHERE: &str = "00000000000000000000000000000000000000000000000000000000000000a3";
 
-fn node_call(method: &str, args: &[Value]) -> Result<NodeCall, String> {
-    match ApiCall::parse(method, args)? {
-        ApiCall::ToNode(call) => Ok(call),
-        ApiCall::ToOtherTools(_) => panic!("{method} is not for the node"),
-    }
-}
-
 /// A call the draft on show makes, as its page does: a method's name and its
 /// arguments.
 fn call(backend: &mut SimulatedBackend, method: &str, args: &[Value]) -> Result<Value, String> {
-    let answered = backend.answer(node_call(method, args)?);
+    let answered = backend.answer(ApiCall::parse(method, args)?);
     answered
         .map(|answered| answered.value)
         .map_err(|refusal| refusal.to_string())
@@ -322,7 +315,7 @@ fn each_call_tells_what_it_changed_as_a_tools_node_would() {
     let items = items_topic(&mut backend);
     let space = call(&mut backend, "createSpace", &[json!("secrets")]).unwrap();
     let mut changes = |method: &str, args: &[Value]| {
-        let call = node_call(method, args).unwrap();
+        let call = ApiCall::parse(method, args).unwrap();
         backend.answer(call).unwrap().events
     };
 
@@ -490,11 +483,8 @@ fn other_tools_answer_with_made_up_data_that_fits() {
         .external_function("meals", &meals)
         .external_function("prices", &with_examples)
         .bundle();
-    let (backend, _) = made_just_now(files);
-    let answer = |method: &str, args: &[Value]| match ApiCall::parse(method, args) {
-        Ok(ApiCall::ToOtherTools(call)) => backend.call_made_up_tool(&call),
-        other => panic!("{method} is not for other tools: {other:?}"),
-    };
+    let (mut backend, _) = made_just_now(files);
+    let mut answer = |method: &str, args: &[Value]| call(&mut backend, method, args);
 
     let one = answer("callOne", &[json!("meals"), json!({ "from": 1 })]).unwrap();
     assert!(one.is_object(), "{one}");

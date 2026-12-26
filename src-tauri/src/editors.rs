@@ -16,7 +16,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
-use tool::api::{CallToOtherTools, NodeCall};
+use tool::api::ApiCall;
 use tool::{
     BundleHash, NetworkId, OpHash, Problem, Tool, ToolBundle,
     api::{Access, Member},
@@ -805,34 +805,13 @@ impl Editors {
         Ok(trying.await??)
     }
 
-    /// What the draft gets for calling other tools, which are never the
-    /// person's.
-    pub async fn call_made_up_tool(
-        &self,
-        editor_id: &str,
-        draft_backend: DraftBackend,
-        call: &CallToOtherTools,
-    ) -> Result<Value, EditorsError> {
-        let session = self.session(editor_id)?;
-        let answered = match draft_backend {
-            DraftBackend::Shown => session.backend.lock().await.call_made_up_tool(call),
-            DraftBackend::Rendered => {
-                let running_attempt = session.running_attempt()?;
-                let rendered = session.rendered(&running_attempt).await?;
-                let (_, backend) = rendered.as_ref().expect("it was just made");
-                backend.call_made_up_tool(call)
-            }
-        };
-        answered.map_err(EditorsError::Refused)
-    }
-
     /// Answers a call through the tool API, from the editor's simulated
     /// backend: the draft on show's, or the copy a render runs on.
     pub async fn answer(
         &self,
         editor_id: &str,
         draft_backend: DraftBackend,
-        call: NodeCall,
+        call: ApiCall,
     ) -> Result<AnswerWithEvents, EditorsError> {
         let session = self.session(editor_id)?;
         let answered = match draft_backend {

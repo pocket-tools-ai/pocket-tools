@@ -10,7 +10,7 @@ use crate::{
     links, opened_files,
     pending_installs::{PendingInstall, PendingInstalls},
 };
-use tools_runtime::{ChangeRequestInfo, PublishedCheck, ToolInfo, ToolsRuntime, VersionInfo};
+use tools_runtime::{ChangeRequestInfo, PublishedCheck, ToolInfo, ToolsRuntime};
 
 #[tauri::command]
 #[specta::specta]
@@ -19,16 +19,6 @@ pub async fn tool(
     tool_id: NetworkId,
 ) -> Result<ToolInfo, CommandError> {
     Ok(tools.tool_info(tool_id).await?)
-}
-
-/// The tool's versions, newest first, as its network last said.
-#[tauri::command]
-#[specta::specta]
-pub fn tool_versions(
-    tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
-) -> Result<Vec<VersionInfo>, CommandError> {
-    Ok(tools.tool_versions(tool_id)?)
 }
 
 /// The change requests that wait for the person to answer them, newest first:

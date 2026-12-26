@@ -21,8 +21,8 @@ use serde_json::json;
 use supabase_relay::{BlobRefusal, Supabase, SupabaseError};
 use tool::{Author, BlobHash, GenesisNonce, NetworkId, Tool, TopicId, testing::TestTool};
 use tool_node::{
-    Blobs, Credentials, ToolNode, ToolNodeConfig,
-    testing::{ops_in, until},
+    Blobs, Credentials, ToolNode,
+    testing::{open_node_of_installed_tool, ops_in, until},
 };
 use tool_relay::{
     AuthorLog, BlobRelay, ChangeNumber, Changes, OperationRelay, Refusal, RefusedLog, RelayBlob,
@@ -468,28 +468,11 @@ async fn open_list(
 ) -> (ToolNode, Blobs) {
     let author = tool_node::author(&author.verifying_key());
     let tool = list_tool_of(author);
-    let rules = tool.rules_hash();
     let blobs = Blobs::open(&dir.join("blobs")).await.unwrap();
-    let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
-    blobs
-        .keep_running_bundle(tool.network_id(), bundle)
-        .await
-        .unwrap();
-    let node = ToolNode::open(ToolNodeConfig {
-        tool,
-        credentials: credentials.clone(),
-        blobs: blobs.clone(),
-        relays: Some(supabase().relays()),
-        iroh_relay: None,
-        dir: dir.to_path_buf(),
-    })
-    .await
-    .unwrap();
+    let relays = Some(supabase().relays());
+    let node = open_node_of_installed_tool(tool, credentials, blobs.clone(), relays, dir).await;
     if node.author() == author {
-        node.versions()
-            .publish_version_with_bundle(bundle, rules)
-            .await
-            .unwrap();
+        node.versions().publish_first_version().await.unwrap();
     }
     (node, blobs)
 }

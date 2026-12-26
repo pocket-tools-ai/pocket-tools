@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 
-use agent_gateway::{Config, Issuer, PaymentConfig, RevenueCat, SignIn, router};
+use agent_gateway::{Config, PaymentConfig, RevenueCat, SignIn, SignInProvider, router};
 use anyhow::bail;
 use clap::Parser;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
@@ -86,12 +86,15 @@ fn payment_config(args: &Args) -> anyhow::Result<Option<PaymentConfig>> {
         bail!("SESSION_SECRET is what sessions are signed with: at least 32 characters");
     }
     let mut signin = SignIn::new(secret.clone());
-    signin.google = args.google_client_id.clone().map(|phones| {
+    if let Some(phones) = args.google_client_id.clone() {
         let computers = args.google_desktop_client_id.clone();
-        Issuer::google([Some(phones), computers].into_iter().flatten().collect())
-    });
-    signin.apple = args.apple_bundle_id.clone().map(Issuer::apple);
-    if signin.google.is_none() && signin.apple.is_none() {
+        let client_ids = [Some(phones), computers].into_iter().flatten().collect();
+        signin.providers.push(SignInProvider::google(client_ids));
+    }
+    if let Some(bundle_id) = args.apple_bundle_id.clone() {
+        signin.providers.push(SignInProvider::apple(bundle_id));
+    }
+    if signin.providers.is_empty() {
         bail!("nobody could sign in: set GOOGLE_CLIENT_ID or APPLE_BUNDLE_ID");
     }
     let mut revenuecat = RevenueCat::new(key.clone(), project.clone());

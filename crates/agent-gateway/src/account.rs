@@ -53,10 +53,7 @@ async fn sign_in(
     State(plans): State<Arc<AccountCredits>>,
     Json(who): Json<SigningIn>,
 ) -> Result<Json<Value>, Refusal> {
-    let signing_in = async {
-        let provider = who.provider.parse()?;
-        plans.sessions.sign_in(provider, &who.token).await
-    };
+    let signing_in = async { plans.sessions.sign_in(&who.provider, &who.token).await };
     let session = signing_in.await.map_err(|why: Error| match why {
         // The signer's keys could not be fetched: the phone is not to take
         // that for a sign-in of its own that went wrong.

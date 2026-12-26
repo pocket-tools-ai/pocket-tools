@@ -23,8 +23,6 @@ export const commands = {
 	setMicrophonePermission: (toolId: string, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_microphone_permission", { toolId, permission }, options),
 	/**  Lets this window's next request for the microphone through. */
 	expectMicrophoneRequest: (options?: InvokeOptions) => __TAURI_INVOKE<void>("expect_microphone_request", undefined, options),
-	/**  The tool's versions, newest first, as its network last said. */
-	toolVersions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<VersionInfo[]>("tool_versions", { toolId }, options),
 	/**
 	 *  The change requests that wait for the person to answer them, newest first:
 	 *  none for a tool of someone else's.
@@ -327,7 +325,7 @@ export type ChangeRequestInfo = {
 
 export type Changed = 
 /**  Which tools there are, or what one is called or looks like. */
-{ kind: "installedTools" } | { kind: "tool"; toolId: string } | { kind: "toolVersions"; toolId: string } | { kind: "toolChangeRequests"; toolId: string } | { kind: "draft"; editorId: string };
+{ kind: "installedTools" } | { kind: "tool"; toolId: string } | { kind: "toolChangeRequests"; toolId: string } | { kind: "draft"; editorId: string };
 
 export type ChangedToolInfo = {
 	name: string,
@@ -601,12 +599,6 @@ export type UndecidedCall = {
 };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };
-
-export type VersionInfo = {
-	hash: string,
-	/**  The one this device runs. */
-	running: boolean,
-};
 
 export type WithWhatChanged<T> = {
 	value: T,

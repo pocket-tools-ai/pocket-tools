@@ -22,7 +22,6 @@ pub use bridged_calls::{
     AllowedForNow, BridgedCallError, BridgedCallPermissions, CallTargets, CallingTool,
     DecisionNeeded, UndecidedCall,
 };
-pub use change_requests::VersionInfo;
 pub use changes::{ToolsChange, ToolsSnapshot};
 pub use editing::DataCopy;
 pub use identity::{AvatarChange, IdentityPermission};
@@ -390,7 +389,6 @@ mod tests {
             &[
                 ToolsChange::InstalledTools,
                 ToolsChange::Tool { tool_id: compra },
-                ToolsChange::ToolVersions { tool_id: compra },
             ],
         )
         .await;
@@ -415,7 +413,6 @@ mod tests {
         for expected in [
             ToolsChange::InstalledTools,
             ToolsChange::Tool { tool_id: compra },
-            ToolsChange::ToolVersions { tool_id: compra },
             ToolsChange::ToolChangeRequests { tool_id: compra },
         ] {
             assert!(
@@ -423,7 +420,7 @@ mod tests {
                 "{expected:?} is not in {changed:?}"
             );
         }
-        assert_eq!(changed.len(), 4, "{changed:?}");
+        assert_eq!(changed.len(), 3, "{changed:?}");
 
         let before = marta.tools.snapshot();
         marta.tools.uninstall(mercat).await.unwrap();

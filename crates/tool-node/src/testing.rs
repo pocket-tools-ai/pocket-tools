@@ -1,16 +1,41 @@
 //! For tests of devices: a relay in memory, and what they read and wait on.
 
-use std::{path::Path, time::Duration};
+use std::{path::Path, sync::Arc, time::Duration};
 
-use tool::{Op, TopicId};
+use tool::{Op, Tool, TopicId};
 pub use tool_relay::testing::MemRelay;
 
-use crate::{Blobs, ToolNode};
+use crate::{Blobs, Credentials, Relays, ToolNode, ToolNodeConfig};
 
 pub async fn open_blobs_with_fast_gc(dir: &Path) -> Blobs {
     Blobs::open_with_gc_interval(dir, Duration::from_millis(200))
         .await
         .unwrap()
+}
+
+/// The node of a tool this device has installed: `blobs` has its bundle.
+pub async fn open_node_of_installed_tool(
+    tool: Arc<Tool>,
+    credentials: &Credentials,
+    blobs: Blobs,
+    relays: Option<Relays>,
+    dir: &Path,
+) -> ToolNode {
+    let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
+    blobs
+        .keep_running_bundle(tool.network_id(), bundle)
+        .await
+        .unwrap();
+    ToolNode::open(ToolNodeConfig {
+        tool,
+        credentials: credentials.clone(),
+        blobs,
+        relays,
+        iroh_relay: None,
+        dir: dir.to_path_buf(),
+    })
+    .await
+    .unwrap()
 }
 
 /// Every operation of the topic the node has now, each log in order.

@@ -12,7 +12,7 @@ use std::{
     time::Duration,
 };
 
-use agent_gateway::{Config, Issuer, PaymentConfig, RateLimit, RevenueCat, SignIn};
+use agent_gateway::{Config, PaymentConfig, RateLimit, RevenueCat, SignIn, SignInProvider};
 use axum::{
     Json, Router,
     body::Body,
@@ -543,11 +543,11 @@ pub const UNHURRIED: RateLimit = RateLimit {
 pub async fn payment_config(ledger: &Ledger) -> PaymentConfig {
     let secret = "a-secret-that-is-long-enough-to-sign-with";
     let mut signin = SignIn::new(secret.to_string());
-    let mut google = Issuer::google(vec![CLIENT_ID.into(), DESKTOP_CLIENT_ID.into()]);
+    let mut google = SignInProvider::google(vec![CLIENT_ID.into(), DESKTOP_CLIENT_ID.into()]);
     google.keys_url = Signer::google().serve().await;
-    let mut apple = Issuer::apple(BUNDLE_ID.to_string());
+    let mut apple = SignInProvider::apple(BUNDLE_ID.to_string());
     apple.keys_url = Signer::apple().serve().await;
-    (signin.google, signin.apple) = (Some(google), Some(apple));
+    signin.providers = vec![google, apple];
     let mut revenuecat = RevenueCat::new("the-revenuecat-secret".into(), "the-project".into());
     revenuecat.api_url = ledger.serve().await;
     revenuecat.google_key = Some("the-google-app-key".to_string());

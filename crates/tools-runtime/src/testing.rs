@@ -10,6 +10,7 @@ use tool::{Author, BundleHash, NetworkId, OpHash, ToolBundle, testing::TestTool}
 
 pub use crate::personal_space::ToolRecord;
 use crate::{DataFolder, PublishedCheck, ToolsChange, ToolsRuntime};
+pub use tool_node::testing::until;
 
 /// Hears what `changes` tells until it has told each of `expected`.
 pub async fn told(
@@ -23,7 +24,10 @@ pub async fn told(
             heard.extend(changed.expect("it tells for as long as the tools are"));
         }
     };
-    if tokio::time::timeout(PATIENCE, hearing).await.is_err() {
+    if tokio::time::timeout(Duration::from_secs(60), hearing)
+        .await
+        .is_err()
+    {
         panic!("{expected:?} were never all told, only {heard:?}");
     }
 }
@@ -118,22 +122,6 @@ impl Device {
         }
         self.tools.shut_down().await;
     }
-}
-
-/// How long a test waits for something to reach another device.
-pub const PATIENCE: Duration = Duration::from_secs(60);
-
-pub async fn until<T>(what: &str, mut check: impl AsyncFnMut() -> Option<T>) -> T {
-    tokio::time::timeout(PATIENCE, async {
-        loop {
-            if let Some(done) = check().await {
-                return done;
-            }
-            tokio::time::sleep(Duration::from_millis(200)).await;
-        }
-    })
-    .await
-    .unwrap_or_else(|_| panic!("timed out waiting until {what}"))
 }
 
 pub fn record(device: &Device, tool_id: NetworkId) -> ToolRecord {
