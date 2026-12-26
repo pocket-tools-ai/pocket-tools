@@ -58,7 +58,7 @@ pub(crate) struct BridgedCall {
     pub target: NetworkId,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum Permission {
     Granted,

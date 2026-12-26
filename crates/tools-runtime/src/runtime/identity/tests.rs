@@ -171,5 +171,58 @@ async fn a_tool_she_lets_know_gets_her_name_and_her_picture() {
 
     assert_eq!(told["name"], "Marta");
     assert_eq!(told["avatar"], json!(Base64(JPEG.to_vec())));
+    // Only this time: there is nothing to take back.
+    assert_eq!(device.tools.identity_permissions().await.unwrap(), []);
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn she_sees_who_may_know_her_and_takes_it_back() {
+    let (device, identity) = device_with_identity().await;
+    device.tools.save_identity(marta()).await.unwrap();
+    let chat = device.create(tool_that_calls_identity()).await;
+    device.tools.open(chat).await.unwrap();
+    let tool = device.tools.get(chat).await.unwrap();
+    let ask = async || {
+        let page = CallingTool::from_page(&device.tools, tool.clone(), vec![], vec![], None);
+        let (name, input) = ("identity".to_string(), json!({}));
+        page.call(CallToOtherTools::CallOne { name, input }).await
+    };
+    let Err(BridgedCallError::DecisionNeeded(needed)) = ask().await else {
+        panic!("nobody asked her");
+    };
+    let DecisionNeeded::Permissions { permissions, .. } = *needed else {
+        panic!("she was asked something else");
+    };
+    let always = device.tools.set_bridged_call_permissions(
+        chat,
+        permissions.function_hash,
+        vec![identity],
+        vec![],
+    );
+    always.await.unwrap();
+    let said = |permission| IdentityPermission {
+        tool_id: chat,
+        permission,
+    };
+    let granted = said(Permission::Granted);
+    let permissions = device.tools.identity_permissions().await.unwrap();
+    assert_eq!(permissions, std::slice::from_ref(&granted));
+    assert_eq!(ask().await.unwrap()["name"], "Marta");
+
+    let denied = said(Permission::Denied);
+    device
+        .tools
+        .set_identity_permission(denied.clone())
+        .await
+        .unwrap();
+    let permissions = device.tools.identity_permissions().await.unwrap();
+    assert_eq!(permissions, [denied]);
+    let Err(BridgedCallError::Failed(_)) = ask().await else {
+        panic!("it still knows her, or asks her again");
+    };
+
+    device.tools.set_identity_permission(granted).await.unwrap();
+    assert_eq!(ask().await.unwrap()["name"], "Marta");
     device.close().await;
 }

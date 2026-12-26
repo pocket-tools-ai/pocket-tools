@@ -12,6 +12,8 @@ pub fn typed() -> Builder<Wry> {
             commands::personal::installed_tools,
             commands::personal::identity,
             commands::personal::save_identity,
+            commands::personal::identity_permissions,
+            commands::personal::set_identity_permission,
             commands::tools::tool,
             commands::tools::tool_versions,
             commands::tools::change_requests_to_answer,
