@@ -3,10 +3,7 @@
 //! bridged call; only here is it known to be special. See
 //! `docs/identity.md`.
 
-use std::{
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -69,11 +66,10 @@ impl ToolsRuntime {
         // among the person's tools.
         self.personal_space
             .publish(PersonalOp::SetIdentityTool {
-                tool_id: new_tool.id(),
+                tool_id: new_tool.tool().id(),
             })
             .await?;
-        self.publish_first_version_and_install(Arc::new(new_tool))
-            .await?;
+        self.install_with_changing_locked(new_tool).await?;
         Ok(())
     }
 

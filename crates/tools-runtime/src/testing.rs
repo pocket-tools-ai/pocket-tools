@@ -96,7 +96,7 @@ impl Device {
     pub async fn install_shared(&self, bundle: BundleHash) -> ToolId {
         let bundle = self.tools.fetch_shared_bundle(bundle).await.unwrap();
         match self.tools.check_published(bundle).await.unwrap() {
-            PublishedCheck::Published(tool) => self.tools.install_published(tool).await.unwrap(),
+            PublishedCheck::Published(tool) => self.tools.install(tool).await.unwrap(),
             PublishedCheck::AlreadyInstalled(tool_id) => panic!("{tool_id} is installed already"),
         }
     }

@@ -11,34 +11,44 @@
 use std::{sync::Arc, time::Duration};
 
 use tool::{BundleHash, GenesisNonce, Tool, ToolBundle, ToolError, ToolId};
+use tool_node::{ToolNode, ToolNodeError};
 
 use super::{ToolsRuntime, ToolsRuntimeError, locked, run_blocking};
-use crate::personal_space::ToolRecord;
+use crate::personal_space::{PersonalOp, ToolRecord};
 
 /// How long installing, or asking the author for a change, waits for the
 /// author's versions to arrive.
 pub(super) const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Someone's tool, in a version that its author published, for the person to
-/// install or not. Only `check_published` gives one.
+/// Only `check_new_tool` and `check_published` give one, so nothing gets
+/// installed unchecked.
 #[derive(Debug)]
-pub struct PublishedTool(Tool);
+pub struct CheckedTool {
+    tool: Tool,
+    origin: Origin,
+}
 
-impl PublishedTool {
+#[derive(Debug)]
+enum Origin {
+    NewByThisDevice,
+    PublishedByItsAuthor,
+}
+
+impl CheckedTool {
     pub fn tool(&self) -> &Tool {
-        &self.0
+        &self.tool
     }
 }
 
 /// What a bundle that names an author is to this device.
 #[derive(Debug)]
 pub enum PublishedCheck {
-    Published(PublishedTool),
+    Published(CheckedTool),
     AlreadyInstalled(ToolId),
 }
 
 /// The tool these files make, if its rules keep the scenarios it comes with.
-async fn keeping_its_scenarios(bundle: ToolBundle) -> Result<Tool, ToolsRuntimeError> {
+async fn compile_and_check_scenarios(bundle: ToolBundle) -> Result<Tool, ToolsRuntimeError> {
     run_blocking(move || {
         let tool = bundle.compile()?;
         let broken = tool.check_scenarios();
@@ -67,8 +77,11 @@ impl ToolsRuntime {
     pub async fn check_new_tool(
         &self,
         first_version: ToolBundle,
-    ) -> Result<Tool, ToolsRuntimeError> {
-        keeping_its_scenarios(first_version).await
+    ) -> Result<CheckedTool, ToolsRuntimeError> {
+        Ok(CheckedTool {
+            tool: compile_and_check_scenarios(first_version).await?,
+            origin: Origin::NewByThisDevice,
+        })
     }
 
     /// Checks someone's tool before it is installed: its rules must keep the
@@ -79,7 +92,7 @@ impl ToolsRuntime {
         bundle: ToolBundle,
     ) -> Result<PublishedCheck, ToolsRuntimeError> {
         // Once, here: the versions that follow are its author's to check.
-        let tool = keeping_its_scenarios(bundle).await?;
+        let tool = compile_and_check_scenarios(bundle).await?;
         let tool_id = tool.id();
         if self.find_tool_record(tool_id).is_some() {
             return Ok(PublishedCheck::AlreadyInstalled(tool_id));
@@ -103,69 +116,79 @@ impl ToolsRuntime {
                     .to_string(),
             ));
         }
-        let tool = PublishedTool(Arc::unwrap_or_clone(tool));
-        Ok(PublishedCheck::Published(tool))
+        Ok(PublishedCheck::Published(CheckedTool {
+            tool: Arc::unwrap_or_clone(tool),
+            origin: Origin::PublishedByItsAuthor,
+        }))
     }
 
-    /// Installs someone's tool; gives its id.
-    pub async fn install_published(
-        &self,
-        PublishedTool(tool): PublishedTool,
-    ) -> Result<ToolId, ToolsRuntimeError> {
-        let _changing = self.changing.lock().await;
-        let tool_id = tool.id();
-        if self.find_tool_record(tool_id).is_some() {
-            return Ok(tool_id);
-        }
-        let bundle_hash = self.blobs.put_bundle(tool.bundle()).await?.0;
-        self.record_as_installed(Arc::new(tool), bundle_hash).await
-    }
-
-    /// Creates a tool of this device's from the files of its first version,
-    /// as `add_genesis_by_this_device` gives them, which must keep the scenarios they come
-    /// with: publishes them and installs it. Gives its id.
     pub async fn create_tool(
         &self,
         first_version: ToolBundle,
     ) -> Result<ToolId, ToolsRuntimeError> {
-        let made = keeping_its_scenarios(first_version).await?;
+        self.install(self.check_new_tool(first_version).await?)
+            .await
+    }
+
+    pub async fn install(&self, checked: CheckedTool) -> Result<ToolId, ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
-        self.publish_first_version_and_install(Arc::new(made)).await
+        self.install_with_changing_locked(checked).await
     }
 
-    /// Publishes the first version of a tool this device made, and installs
-    /// it; gives its id. Whoever calls holds the tool's changes.
-    pub(super) async fn publish_first_version_and_install(
+    pub(super) async fn install_with_changing_locked(
         &self,
-        made: Arc<Tool>,
-    ) -> Result<ToolId, ToolsRuntimeError> {
-        let bundle_hash = self
-            .with_node(made.clone(), async |node| {
-                let bundle_hash = node.versions().publish_first_version().await?;
-                // Read again at once, so that what it changed is told before
-                // this resolves.
-                self.refresh_known_versions(node).await?;
-                Ok::<_, ToolsRuntimeError>(bundle_hash)
-            })
-            .await??;
-        self.record_as_installed(made, bundle_hash).await
-    }
-
-    /// Keeps the bundle the tool runs and writes its record; gives its id.
-    async fn record_as_installed(
-        &self,
-        tool: Arc<Tool>,
-        bundle_hash: BundleHash,
+        CheckedTool { tool, origin }: CheckedTool,
     ) -> Result<ToolId, ToolsRuntimeError> {
         let tool_id = tool.id();
-        self.blobs.keep_running_bundle(tool_id, bundle_hash).await?;
-        locked(&self.compiled).insert(tool_id, tool);
-        self.save_record(ToolRecord {
-            tool_id,
-            bundle_hash,
-        })
-        .await?;
+        let tool = Arc::new(tool);
+        // Until the tool runs it, what stores the bundle keeps it.
+        let _stored;
+        match origin {
+            Origin::NewByThisDevice => {
+                self.change_versions(tool.clone(), async |node| {
+                    node.versions().publish_first_version().await
+                })
+                .await?;
+            }
+            // Agreed to twice.
+            Origin::PublishedByItsAuthor if self.find_tool_record(tool_id).is_some() => {
+                return Ok(tool_id);
+            }
+            Origin::PublishedByItsAuthor => {
+                _stored = self.blobs.put_bundle(tool.bundle()).await?;
+            }
+        }
+        self.run_version(tool).await?;
         Ok(tool_id)
+    }
+
+    pub async fn publish_new_version(
+        &self,
+        tool_id: ToolId,
+        files: ToolBundle,
+    ) -> Result<(), ToolsRuntimeError> {
+        let _changing = self.changing.lock().await;
+        let running = self.compiled_tool(tool_id).await?;
+        let newest = self
+            .change_versions(running, async |node| {
+                node.versions().publish_new_version(files).await
+            })
+            .await?;
+        self.run_version(newest).await
+    }
+
+    /// Whoever shows the versions is told before this resolves.
+    pub(super) async fn change_versions<T>(
+        &self,
+        tool: Arc<Tool>,
+        change: impl AsyncFnOnce(&ToolNode) -> Result<T, ToolNodeError>,
+    ) -> Result<T, ToolsRuntimeError> {
+        self.with_node(tool, async |node| {
+            let changed = change(node).await?;
+            self.refresh_known_versions(node).await?;
+            Ok(changed)
+        })
+        .await?
     }
 
     /// Makes sure the relay holds the bundle the tool runs; gives the hash a
@@ -187,23 +210,21 @@ impl ToolsRuntime {
         Ok(bundle)
     }
 
-    /// Makes the tool run another bundle, which this device has, and keeps
-    /// it instead of the one it ran. Whoever calls holds the tool's changes.
-    pub(super) async fn move_to(
-        &self,
-        record: ToolRecord,
-        tool: Arc<Tool>,
-        bundle_hash: BundleHash,
-    ) -> Result<(), ToolsRuntimeError> {
-        self.blobs
-            .keep_running_bundle(record.tool_id, bundle_hash)
+    /// This device must have its bundle already, and the caller hold
+    /// `changing`.
+    pub(super) async fn run_version(&self, tool: Arc<Tool>) -> Result<(), ToolsRuntimeError> {
+        let tool_id = tool.id();
+        let bundle_hash = tool.bundle().hash();
+        self.blobs.keep_running_bundle(tool_id, bundle_hash).await?;
+        locked(&self.compiled).insert(tool_id, tool);
+        // The record must never name a bundle the device could lose.
+        self.blobs.flush_to_disk().await?;
+        self.personal_space
+            .publish(PersonalOp::ToolInstalled(ToolRecord {
+                tool_id,
+                bundle_hash,
+            }))
             .await?;
-        locked(&self.compiled).insert(record.tool_id, tool);
-        self.save_record(ToolRecord {
-            bundle_hash,
-            ..record
-        })
-        .await?;
         Ok(())
     }
 }

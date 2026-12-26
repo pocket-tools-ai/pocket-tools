@@ -150,22 +150,20 @@ impl ToolsRuntime {
     /// that version, and the node it had closes.
     pub async fn move_to_newest_version(&self, tool_id: ToolId) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
-        let record = self.tool_record(tool_id)?;
         let running = self.compiled_tool(tool_id).await?;
+        let running_bundle = running.bundle().hash();
         let update = self.with_node(running, async |node| {
-            node.versions()
-                .check_newest_version(record.bundle_hash)
-                .await
+            node.versions().check_newest_version(running_bundle).await
         });
-        let (newer, bundle) = match update.await?? {
-            NewestVersionCheck::Ready { tool, bundle } => (tool, bundle),
+        let newer = match update.await?? {
+            NewestVersionCheck::Ready { tool, .. } => tool,
             NewestVersionCheck::Refused(reason) => {
                 log::warn!("The newest version of {tool_id} is refused: {reason}");
                 return Ok(());
             }
             NewestVersionCheck::UpToDate | NewestVersionCheck::BundleNotArrivedYet => return Ok(()),
         };
-        self.move_to(record, newer.clone(), bundle).await?;
+        self.run_version(newer.clone()).await?;
         if self.node(tool_id).await.is_ok() {
             self.open_node_for(&newer, Holder::Person).await?;
         }

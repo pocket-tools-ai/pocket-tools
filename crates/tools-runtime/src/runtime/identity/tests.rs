@@ -2,7 +2,6 @@ use std::{collections::BTreeMap, path::Path};
 
 use serde_json::Value;
 use tool::{
-    Tool,
     api::{ApiCall, CallToOtherTools},
     testing::TestTool,
 };
@@ -155,7 +154,7 @@ async fn a_tool_she_lets_know_gets_her_name_and_her_picture() {
     save_marta(&device).await;
     let chat = device.create(tool_that_calls_identity()).await;
     device.tools.open(chat).await.unwrap();
-    let tool: Arc<Tool> = device.tools.compiled_tool(chat).await.unwrap();
+    let tool = device.tools.compiled_tool(chat).await.unwrap();
     let ask = async |allowed: Vec<AllowedForNow>| {
         let page = CallingTool::from_page(&device.tools, tool.clone(), vec![], allowed, None);
         let (name, input) = ("identity".to_string(), json!({}));

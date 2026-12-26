@@ -5,11 +5,8 @@ use tool::{ToolBundle, ToolId};
 use super::{CommandError, run_and_report_changed_tools};
 
 use crate::{
-    changed::WithWhatChanged,
-    cloning::clone_tool as clone_as,
-    links,
-    pending_installs::{PendingInstall, PendingInstalls},
-    tool_files_of_the_system,
+    changed::WithWhatChanged, cloning::clone_tool as clone_as, links,
+    pending_installs::PendingInstalls, tool_files_of_the_system,
 };
 use tools_runtime::{ChangeRequestInfo, PublishedCheck, ToolInfo, ToolsRuntime};
 
@@ -148,22 +145,22 @@ async fn check_and_wait_for_agreement(
     bundle: ToolBundle,
     route: Option<String>,
 ) -> Result<ToolToInstallCheck, CommandError> {
-    let install = if bundle.has_genesis() {
+    let checked = if bundle.has_genesis() {
         match tools.check_published(bundle).await? {
-            PublishedCheck::Published(published) => PendingInstall::Published(published),
+            PublishedCheck::Published(published) => published,
             PublishedCheck::AlreadyInstalled(tool_id) => {
                 return Ok(ToolToInstallCheck::AlreadyInstalled { tool_id, route });
             }
         }
     } else {
         let first_version = tools.add_genesis_by_this_device(bundle)?;
-        PendingInstall::NewTool(tools.check_new_tool(first_version).await?)
+        tools.check_new_tool(first_version).await?
     };
-    let tool = install.tool();
+    let tool = checked.tool();
     let name = tool.name().to_string();
     let icon = tool.icon().as_str().into();
     Ok(ToolToInstallCheck::Pending {
-        pending_id: pending.add(install),
+        pending_id: pending.add(checked),
         name,
         icon,
         route,
@@ -177,16 +174,10 @@ pub async fn install(
     pending: State<'_, PendingInstalls>,
     pending_id: String,
 ) -> Result<WithWhatChanged<ToolId>, CommandError> {
-    let install = pending
+    let checked = pending
         .take(&pending_id)
         .ok_or("that install is no longer pending")?;
-    let installing = async {
-        match install {
-            PendingInstall::NewTool(tool) => tools.create_tool(tool.bundle().clone()).await,
-            PendingInstall::Published(published) => tools.install_published(published).await,
-        }
-    };
-    run_and_report_changed_tools(&tools, installing).await
+    run_and_report_changed_tools(&tools, tools.install(checked)).await
 }
 
 #[tauri::command]
