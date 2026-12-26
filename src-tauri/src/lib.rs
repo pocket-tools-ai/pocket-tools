@@ -13,8 +13,8 @@ mod logging;
 mod microphone;
 mod notifications;
 mod open_requests;
+mod opened_tool_files;
 mod pending_installs;
-mod tool_files_of_the_system;
 mod tool_folder_addresses;
 mod tool_folder_files;
 #[cfg(desktop)]
@@ -177,7 +177,7 @@ pub fn run() {
             let cwd = std::path::Path::new(&cwd);
             open_requests::queue_tool_files(
                 app,
-                tool_files_of_the_system::tool_files_in_args(argv.into_iter().skip(1), cwd),
+                opened_tool_files::tool_files_in_args(argv.into_iter().skip(1), cwd),
             );
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
@@ -209,12 +209,12 @@ pub fn run() {
     // Linux and Windows open a file with the app by passing it as an argument.
     let opened_queue = open_requests::OpenRequestQueue::default();
     if let Ok(cwd) = std::env::current_dir() {
-        opened_queue.add_files(tool_files_of_the_system::tool_files_in_args(
+        opened_queue.add_files(opened_tool_files::tool_files_in_args(
             std::env::args().skip(1),
             &cwd,
         ));
     }
-    let bindings = bindings::typed();
+    let bindings = bindings::typed_commands_and_events();
     let invoke_handler = bindings::invoke_handler(&bindings);
     builder
         .manage(opened_queue)

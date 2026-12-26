@@ -3,7 +3,7 @@ use tauri_specta::{Builder, collect_commands, collect_events};
 
 use crate::{changed, commands, open_requests};
 
-pub fn typed() -> Builder<Wry> {
+pub fn typed_commands_and_events() -> Builder<Wry> {
     Builder::new()
         .commands(collect_commands![
             commands::identity::installed_tools,
@@ -147,7 +147,7 @@ mod tests {
     fn the_committed_bindings_are_the_generated_ones() {
         let folder = tempfile::tempdir().unwrap();
         let generated = folder.path().join("bindings.ts");
-        typed()
+        typed_commands_and_events()
             // Nothing here is written one way and read another.
             .disable_serde_phases()
             // Lengths, positions and millisecond timestamps, all far below 2^53.

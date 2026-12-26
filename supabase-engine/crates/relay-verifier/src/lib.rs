@@ -27,7 +27,7 @@ const BASIC_VARIANT: u16 = 0;
 const IROH_BLOCK_SIZE: BlockSize = BlockSize::from_chunk_log(4);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Place {
+pub struct LogPosition {
     pub author: VerifyingKey,
     pub log_id: Hash,
     pub seq: SeqNum,
@@ -35,7 +35,7 @@ pub struct Place {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Verified {
-    pub place: Place,
+    pub place: LogPosition,
     pub hash: Hash,
     pub backlink: Option<Hash>,
 }
@@ -46,10 +46,10 @@ pub struct Verified {
 pub enum Refusal {
     NotAHeader,
     NoLog,
-    NotSigned(Place),
-    NotItsBody(Place),
+    NotSigned(LogPosition),
+    NotItsBody(LogPosition),
     /// Replayed into a topic it was not written in.
-    NotOfTopic(Place),
+    NotOfTopic(LogPosition),
 }
 
 // A header is `(version, verifying_key, signature, payload_size,
@@ -60,7 +60,7 @@ const PAYLOAD_SIZE_INDEX: usize = 3;
 
 /// Read from the CBOR: decoding a header with a wrong signature refuses it before saying where
 /// it goes.
-fn claimed_place(header: &[u8]) -> Option<Place> {
+fn claimed_place(header: &[u8]) -> Option<LogPosition> {
     let cbor = cbor_core::DecodeOptions::new().decode(header).ok()?;
     let fields = cbor.as_array().ok()?;
     let author = fields.get(VERIFYING_KEY_INDEX)?.as_bytes().ok()?;
@@ -69,7 +69,7 @@ fn claimed_place(header: &[u8]) -> Option<Place> {
     let seq_index = PAYLOAD_SIZE_INDEX + if payload_size > 0 { 2 } else { 1 };
     let seq = fields.get(seq_index)?.to_u64().ok()?.try_into().ok()?;
     let (_, log_id) = variant_and_log_id(fields.last()?)?;
-    Some(Place {
+    Some(LogPosition {
         author,
         log_id,
         seq,
@@ -94,7 +94,11 @@ fn log_id_of(topic: &Topic) -> Hash {
 // Checked once per operation the Edge Function is sent: a large refusal costs
 // nothing worth boxing it for.
 #[allow(clippy::result_large_err)]
-pub fn verified(topic: &Topic, header: &[u8], body: Option<&[u8]>) -> Result<Verified, Refusal> {
+pub fn verify_operation(
+    topic: &Topic,
+    header: &[u8],
+    body: Option<&[u8]>,
+) -> Result<Verified, Refusal> {
     let decoded = Header::<AnyExtensions>::decode(header);
     let header = match decoded {
         Ok(header) => header,
@@ -104,7 +108,7 @@ pub fn verified(topic: &Topic, header: &[u8], body: Option<&[u8]>) -> Result<Ver
         Err(_) => return Err(Refusal::NotAHeader),
     };
     let (variant, log_id) = variant_and_log_id(&header.extensions).ok_or(Refusal::NoLog)?;
-    let place = Place {
+    let place = LogPosition {
         author: header.verifying_key,
         log_id,
         seq: header.seq_num,
@@ -134,7 +138,7 @@ pub enum BlobRefusal {
     LongerThanItsSize,
 }
 
-pub fn verified_blob(hash: &[u8; 32], encoded: &[u8]) -> Result<(), BlobRefusal> {
+pub fn verify_blob(hash: &[u8; 32], encoded: &[u8]) -> Result<(), BlobRefusal> {
     let (size, mut tree_and_data) = encoded
         .split_first_chunk::<8>()
         .ok_or(BlobRefusal::NoSize)?;
@@ -181,11 +185,11 @@ mod tests {
             .chain(1, first.hash())
             .build(&marta, Extensions::from_topic(topic));
 
-        let verified = verified(&topic, &second.encode(), Some(b"peres")).unwrap();
+        let verified = verify_operation(&topic, &second.encode(), Some(b"peres")).unwrap();
         assert_eq!(
             verified,
             Verified {
-                place: Place {
+                place: LogPosition {
                     author: marta.verifying_key(),
                     log_id: Hash::from(*LogId::from_topic(topic).as_bytes()),
                     seq: 1,
@@ -202,10 +206,10 @@ mod tests {
         let topic = Topic::random();
         let mut header = first_of_a_log(&marta, topic, b"pomes");
         header.verifying_key = SigningKey::generate().verifying_key();
-        let refused = verified(&topic, &header.encode(), Some(b"pomes"));
+        let refused = verify_operation(&topic, &header.encode(), Some(b"pomes"));
         assert!(matches!(refused, Err(Refusal::NotSigned(place)) if place.seq == 0));
         assert_eq!(
-            verified(&topic, b"no header", None),
+            verify_operation(&topic, b"no header", None),
             Err(Refusal::NotAHeader)
         );
     }
@@ -216,11 +220,11 @@ mod tests {
         let header = first_of_a_log(&SigningKey::generate(), topic, b"pomes");
         let encoded = header.encode();
         assert!(matches!(
-            verified(&topic, &encoded, Some(b"junk")),
+            verify_operation(&topic, &encoded, Some(b"junk")),
             Err(Refusal::NotItsBody(_))
         ));
         assert!(matches!(
-            verified(&topic, &encoded, None),
+            verify_operation(&topic, &encoded, None),
             Err(Refusal::NotItsBody(_))
         ));
     }
@@ -229,7 +233,7 @@ mod tests {
     fn an_operation_of_another_topic_is_refused() {
         let header = first_of_a_log(&SigningKey::generate(), Topic::random(), b"pomes");
         assert!(matches!(
-            verified(&Topic::random(), &header.encode(), Some(b"pomes")),
+            verify_operation(&Topic::random(), &header.encode(), Some(b"pomes")),
             Err(Refusal::NotOfTopic(_))
         ));
     }
@@ -252,28 +256,28 @@ mod tests {
     fn a_blob_is_kept_only_under_its_own_hash() {
         let data = vec![7u8; 100_000];
         let (hash, encoding) = encoded(&data);
-        assert_eq!(verified_blob(hash.as_bytes(), &encoding), Ok(()));
+        assert_eq!(verify_blob(hash.as_bytes(), &encoding), Ok(()));
 
         let other = blake3::hash(b"something else");
         assert_eq!(
-            verified_blob(other.as_bytes(), &encoding),
+            verify_blob(other.as_bytes(), &encoding),
             Err(BlobRefusal::NotItsHash)
         );
         let mut tampered = encoding.clone();
         let last = tampered.len() - 1;
         tampered[last] ^= 1;
         assert_eq!(
-            verified_blob(hash.as_bytes(), &tampered),
+            verify_blob(hash.as_bytes(), &tampered),
             Err(BlobRefusal::NotItsHash)
         );
         let mut padded = encoding.clone();
         padded.extend([0; 10]);
         assert_eq!(
-            verified_blob(hash.as_bytes(), &padded),
+            verify_blob(hash.as_bytes(), &padded),
             Err(BlobRefusal::LongerThanItsSize)
         );
         assert_eq!(
-            verified_blob(hash.as_bytes(), &[1, 2]),
+            verify_blob(hash.as_bytes(), &[1, 2]),
             Err(BlobRefusal::NoSize)
         );
     }
@@ -285,7 +289,7 @@ mod tests {
             let mut encoding = size.to_le_bytes().to_vec();
             encoding.extend([0xab; 200_000]);
             assert_eq!(
-                verified_blob(hash.as_bytes(), &encoding),
+                verify_blob(hash.as_bytes(), &encoding),
                 Err(BlobRefusal::NotItsHash),
                 "{size}"
             );

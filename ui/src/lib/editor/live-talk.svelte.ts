@@ -3,7 +3,7 @@ import { toast } from '../dialogs';
 import {
 	type GatewayRefusalReason,
 	gatewaySession,
-	refusedOf,
+	refusalReasonOf,
 } from '../gateway';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -36,7 +36,7 @@ export class LiveTalk {
 	private left = false;
 	private lastActiveAt = 0;
 	/** The ids of the lines still being said. */
-	private turns: Partial<Record<Line['from'], string>> = {};
+	private growingLineIds: Partial<Record<Line['from'], string>> = {};
 	private requestUnderWay?: Promise<string>;
 	private draft: Draft;
 	private conversation: Conversation;
@@ -45,7 +45,7 @@ export class LiveTalk {
 	constructor(draft: Draft, conversation: Conversation) {
 		this.draft = draft;
 		this.conversation = conversation;
-		$effect(() => this.hear());
+		$effect(() => this.applyListening());
 		$effect(() => {
 			const checking = setInterval(
 				() => this.hangUpAfterSilence(),
@@ -67,7 +67,7 @@ export class LiveTalk {
 		} else if (this.silentForLong) this.end();
 	}
 
-	private hear() {
+	private applyListening() {
 		this.voice?.setListening(this.talkState === 'listening');
 	}
 
@@ -128,7 +128,7 @@ export class LiveTalk {
 					this.clearEndedTalk();
 					if (this.left) return;
 					this.talkState = 'off';
-					const refused = refusedOf(ended);
+					const refused = refusalReasonOf(ended);
 					if (refused) void this.beginOnceGranted(refused);
 					else if (
 						Date.now() - startedAt > MIN_TALK_BEFORE_RENEWAL_MS &&
@@ -148,7 +148,7 @@ export class LiveTalk {
 		} catch (error) {
 			this.talkState = 'off';
 			if (asked) console.warn('The tool editor has no voice', error);
-			const refused = refusedOf(error);
+			const refused = refusalReasonOf(error);
 			if (refused) void this.beginOnceGranted(refused);
 			if (refused || !asked) return;
 			const noMicrophone =
@@ -175,16 +175,19 @@ export class LiveTalk {
 
 	private turnGrew(from: Line['from'], text: string, newTurn: boolean) {
 		this.lastActiveAt = Date.now();
-		const turn = this.turns[from];
+		const turn = this.growingLineIds[from];
 		if (newTurn || turn === undefined)
-			this.turns[from] = this.conversation.addLineOnlyForPerson(from, text);
+			this.growingLineIds[from] = this.conversation.addLineOnlyForPerson(
+				from,
+				text,
+			);
 		else this.conversation.replaceLineText(turn, text);
 	}
 
 	private clearEndedTalk() {
 		this.voice = undefined;
 		this.speaking = false;
-		this.turns = {};
+		this.growingLineIds = {};
 	}
 
 	end() {
@@ -201,7 +204,7 @@ export class LiveTalk {
 		this.talkState = talkState === 'listening' ? 'muted' : 'listening';
 		this.lastActiveAt = Date.now();
 		// Within the person's tap, which is when a webview lets sound wake.
-		this.hear();
+		this.applyListening();
 	}
 
 	leave() {

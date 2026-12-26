@@ -27,8 +27,7 @@ use crate::{
 pub(crate) struct ToolTopics {
     pub(crate) open_topics: OpenTopics,
     pub(crate) p2panda: Arc<p2panda::Node>,
-    /// p2panda's own store of the tool's logs, as signed.
-    pub(crate) logs: SqliteStore,
+    pub(crate) signed_logs: SqliteStore,
     pub(crate) store: ToolStore,
     pub(crate) blobs: Blobs,
     pub(crate) me: Author,
@@ -45,11 +44,11 @@ impl ToolTopics {
         let opening = async {
             match topic {
                 Topic::Public { .. } => self.open_public(topic).await,
-                Topic::Space { .. } => self.open_private(topic).await,
+                Topic::Private { .. } => self.open_private(topic).await,
             }
         };
         let open = self.open_topics.get_or_open(id, opening).await?;
-        Ok(self.handle(open))
+        Ok(self.tool_topic_of(open))
     }
 
     async fn open_public(&self, topic: &Topic) -> Result<OpenTopic, ToolNodeError> {
@@ -77,7 +76,7 @@ impl ToolTopics {
         let id = topic.id();
         let ephemeral = ephemeral_stream(&self.p2panda, &id).await?;
         let (private, operations) =
-            SyncingPrivateTopic::open(&self.p2panda, id, self.logs.clone()).await?;
+            SyncingPrivateTopic::open(&self.p2panda, id, self.signed_logs.clone()).await?;
         Ok(self.handle_incoming_of_private(topic, private, operations, ephemeral))
     }
 
@@ -89,7 +88,7 @@ impl ToolTopics {
             return Err(StoreError::PublicTopicType(topic_type.to_string()).into());
         }
         let (id, private, operations) =
-            SyncingPrivateTopic::create(&self.p2panda, self.logs.clone()).await?;
+            SyncingPrivateTopic::create(&self.p2panda, self.signed_logs.clone()).await?;
         let ephemeral = ephemeral_stream(&self.p2panda, &id).await?;
         let topic = self
             .store
@@ -97,7 +96,7 @@ impl ToolTopics {
             .subscribe_to_private_topic(topic_type, id)?;
         let open = self.handle_incoming_of_private(&topic, private, operations, ephemeral);
         let open = self.open_topics.get_or_open(id, async { Ok(open) }).await?;
-        Ok(self.handle(open))
+        Ok(self.tool_topic_of(open))
     }
 
     fn handle_incoming_of_private(
@@ -158,10 +157,10 @@ impl ToolTopics {
 
     pub(crate) fn get(self: &Arc<Self>, topic_id: &TopicId) -> Option<ToolTopic> {
         let open = self.open_topics.get(topic_id)?;
-        Some(self.handle(open))
+        Some(self.tool_topic_of(open))
     }
 
-    fn handle(self: &Arc<Self>, open: Arc<OpenTopic>) -> ToolTopic {
+    fn tool_topic_of(self: &Arc<Self>, open: Arc<OpenTopic>) -> ToolTopic {
         ToolTopic {
             topics: self.clone(),
             open,

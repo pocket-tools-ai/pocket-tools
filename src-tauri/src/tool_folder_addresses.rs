@@ -7,7 +7,7 @@ use tauri::http::{Response, Uri};
 
 use tool::ToolId;
 use tool_frame::FolderFile;
-pub use tool_frame::{FolderRequest, status};
+pub use tool_frame::{FolderRequest, empty_response};
 use tool_node::ShownBlob;
 
 pub const SCHEME: &str = "tool";

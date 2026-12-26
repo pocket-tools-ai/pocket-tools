@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use crate::{
     editors::EditorsError, github_repositories::RepositoryError, links::NotAToolLink,
-    tool_files_of_the_system::OpenedFileError,
+    opened_tool_files::OpenedFileError,
 };
 use tool_node::ToolNodeError;
 use tools_runtime::{FetchSharedBundleError, ToolsRuntimeError};

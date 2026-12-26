@@ -10,7 +10,7 @@ import { queryClient } from './queries/client';
 
 const REQUEST_TIMEOUT_MS = 30_000;
 
-const account = new LazyStore('account.json');
+const accountStore = new LazyStore('account.json');
 const CREDITS = ['credits'] as const;
 
 export type GatewayRefusalReason = 'signedOut' | 'unpaid';
@@ -32,7 +32,9 @@ export class NoGateway extends Error {
 }
 
 /** The coding model's client has a `status` in its errors too. */
-export function refusedOf(error: unknown): GatewayRefusalReason | undefined {
+export function refusalReasonOf(
+	error: unknown,
+): GatewayRefusalReason | undefined {
 	const status = (error as { status?: unknown } | null | undefined)?.status;
 	if (status === 401) return 'signedOut';
 	if (status === 402) return 'unpaid';
@@ -54,13 +56,13 @@ export interface GatewaySession {
 export async function gatewaySession(): Promise<GatewaySession> {
 	const [url, session] = await Promise.all([
 		commands.gatewayUrl(),
-		account.get<string>('session'),
+		accountStore.get<string>('session'),
 	]);
 	if (!url) throw new NoGateway();
 	return { url: url.replace(/\/$/, ''), session: session ?? null };
 }
 
-async function ask<T>(path: string, body?: object): Promise<T> {
+async function callGateway<T>(path: string, body?: object): Promise<T> {
 	const { url, session } = await gatewaySession();
 	const headers: Record<string, string> = {};
 	if (session) headers.authorization = `Bearer ${session}`;
@@ -81,14 +83,14 @@ async function ask<T>(path: string, body?: object): Promise<T> {
 }
 
 export async function saveSession(session: string | null) {
-	if (session) await account.set('session', session);
-	else await account.delete('session');
-	await account.save();
+	if (session) await accountStore.set('session', session);
+	else await accountStore.delete('session');
+	await accountStore.save();
 	await queryClient.invalidateQueries({ queryKey: CREDITS });
 }
 
 export async function signInWithToken(provider: Provider, token: string) {
-	const { session } = await ask<{ session: string }>('/session', {
+	const { session } = await callGateway<{ session: string }>('/session', {
 		provider,
 		token,
 	});
@@ -98,7 +100,7 @@ export async function signInWithToken(provider: Provider, token: string) {
 export const signOut = () => saveSession(null);
 
 export async function handOverPlan(plan: BoughtPlan) {
-	await ask('/purchases', plan);
+	await callGateway('/purchases', plan);
 	await queryClient.invalidateQueries({ queryKey: CREDITS });
 }
 
@@ -111,7 +113,7 @@ export interface Credits {
 export const creditsQuery = () =>
 	queryOptions({
 		queryKey: CREDITS,
-		queryFn: () => ask<Credits>('/credits'),
+		queryFn: () => callGateway<Credits>('/credits'),
 		// Each call to the models spends them, with nothing to tell of it.
 		staleTime: 0,
 	});

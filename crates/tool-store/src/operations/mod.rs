@@ -33,7 +33,7 @@ pub(crate) fn receive(
     let validator = ToolTopicsValidator::new(tool, connection)?;
     // With any other at its place in the log, if the author forked it there.
     let at_its_place =
-        queries::at_place_in_log(connection, topic, &received.op.written.author, received.seq)?;
+        queries::ops_at_seq(connection, topic, &received.op.written.author, received.seq)?;
     let to_validate = at_its_place.into_iter().map(|(hash, _)| hash).collect();
     validate_with_dependents(&validator, connection, to_validate)
 }

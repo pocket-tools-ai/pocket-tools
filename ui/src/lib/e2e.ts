@@ -20,7 +20,7 @@ import { simulateVoice } from './voice/voice';
 
 declare global {
 	interface Window {
-		appForTests: ToolApiForTests;
+		appForTests: AppForTests;
 	}
 }
 
@@ -140,7 +140,7 @@ const appForTests = {
 		])) as Member[],
 };
 
-export type ToolApiForTests = typeof appForTests;
+export type AppForTests = typeof appForTests;
 
 /** From the launcher's window: a tool's own is there only while it is open. */
 export function exposeAppToTests() {

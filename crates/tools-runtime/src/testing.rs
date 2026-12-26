@@ -115,7 +115,7 @@ pub fn record(device: &Device, tool_id: ToolId) -> ToolRecord {
 }
 
 async fn open_node(device: &Device, tool_id: ToolId) -> Arc<tool_node::ToolNode> {
-    match device.tools.node(tool_id).await {
+    match device.tools.node_of_open_tool(tool_id).await {
         Ok(node) => node,
         Err(_) => device.tools.open(tool_id).await.unwrap(),
     }

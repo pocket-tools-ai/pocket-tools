@@ -21,7 +21,7 @@ use serde_json::json;
 use tool::{BlobHash, ToolId, TopicId};
 use tool_relay::{
     BlobRelay, ChangeNumber, Changes, OperationRelay, RefusedLog, RelayBlob, Relays, Wanted,
-    encoded_length, size_at_front,
+    blob_size_from_encoding, encoded_length,
 };
 
 const BUCKET: &str = "blobs";
@@ -109,7 +109,7 @@ struct BlobRefused {
 }
 
 // The function keeps a log free of gaps, so one split over two requests goes in order.
-fn in_requests(
+fn split_into_requests(
     operations: &BTreeMap<Topic, Vec<Operation>>,
 ) -> Vec<BTreeMap<Topic, Vec<SignedOperation>>> {
     let mut requests: Vec<BTreeMap<Topic, Vec<SignedOperation>>> = Vec::new();
@@ -332,7 +332,7 @@ impl OperationRelay for Supabase {
         operations: BTreeMap<Topic, Vec<Operation>>,
     ) -> Result<Vec<RefusedLog>, anyhow::Error> {
         let mut refused = Vec::new();
-        for request in in_requests(&operations) {
+        for request in split_into_requests(&operations) {
             let body = json!({ "operations": request, "network": network.to_string() });
             let answer: StoreAnswer = self
                 .send_as_signed_in_device(
@@ -356,22 +356,24 @@ impl BlobRelay for Supabase {
             return Ok(RelayBlob::Missing);
         };
         let mut encoded = Vec::new();
-        let mut longest = None;
+        let mut max_encoded_length = None;
         while let Some(chunk) = response.chunk().await? {
             encoded.extend_from_slice(&chunk);
-            if longest.is_none()
-                && let Some(size) = size_at_front(&encoded)
+            if max_encoded_length.is_none()
+                && let Some(size) = blob_size_from_encoding(&encoded)
             {
                 if size > max_size {
                     return Ok(RelayBlob::TooLarge(size));
                 }
-                longest = Some(encoded_length(size));
+                max_encoded_length = Some(encoded_length(size));
             }
-            if longest.is_some_and(|longest| encoded.len() as u64 > longest) {
+            if max_encoded_length
+                .is_some_and(|max_encoded_length| encoded.len() as u64 > max_encoded_length)
+            {
                 return Err(SupabaseError::BlobRefused(BlobRefusal::LongerThanItsSize).into());
             }
         }
-        if longest.is_none() {
+        if max_encoded_length.is_none() {
             return Err(SupabaseError::BlobRefused(BlobRefusal::NoSize).into());
         }
         Ok(RelayBlob::Encoded(encoded.into()))
@@ -421,7 +423,7 @@ mod tests {
             (second, log_of(&marta, second, 700)),
         ]);
 
-        let requests = in_requests(&operations);
+        let requests = split_into_requests(&operations);
 
         let sizes: Vec<Vec<(Topic, usize)>> = requests
             .iter()

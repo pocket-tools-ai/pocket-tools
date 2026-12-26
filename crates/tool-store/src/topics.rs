@@ -36,20 +36,21 @@ pub enum Topic {
         /// Empty for the one topic of its type the whole tool shares.
         key: String,
     },
-    /// A private topic, which p2panda calls a space and gives its id.
-    Space { id: TopicId, topic_type: String },
+    // Tools read it by this name.
+    #[serde(rename = "space")]
+    Private { id: TopicId, topic_type: String },
 }
 
 impl Topic {
     pub fn id(&self) -> TopicId {
         match self {
-            Topic::Public { id, .. } | Topic::Space { id, .. } => *id,
+            Topic::Public { id, .. } | Topic::Private { id, .. } => *id,
         }
     }
 
     pub fn topic_type(&self) -> &str {
         match self {
-            Topic::Public { topic_type, .. } | Topic::Space { topic_type, .. } => topic_type,
+            Topic::Public { topic_type, .. } | Topic::Private { topic_type, .. } => topic_type,
         }
     }
 }
@@ -88,7 +89,7 @@ impl Topics {
         if !self.is_private(topic_type)? {
             return Err(StoreError::PublicTopicType(topic_type.to_string()));
         }
-        self.subscribe(Topic::Space {
+        self.subscribe(Topic::Private {
             id: topic_id,
             topic_type: topic_type.to_string(),
         })
@@ -103,7 +104,7 @@ impl Topics {
     fn subscribe(&self, topic: Topic) -> Result<Topic, StoreError> {
         let key = match &topic {
             Topic::Public { key, .. } => Some(key.as_str()),
-            Topic::Space { .. } => None,
+            Topic::Private { .. } => None,
         };
         self.database.lock().connection.execute(
             "INSERT OR IGNORE INTO topics (topic, topic_type, key) VALUES (?1, ?2, ?3)",
@@ -142,7 +143,7 @@ impl Topics {
                         topic_type,
                         key,
                     },
-                    None => Topic::Space { id, topic_type },
+                    None => Topic::Private { id, topic_type },
                 })
             })?
             .collect::<Result<Vec<Topic>, _>>()?;

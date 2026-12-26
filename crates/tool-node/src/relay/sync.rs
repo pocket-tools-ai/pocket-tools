@@ -16,14 +16,16 @@ use crate::ToolNodeError;
 pub(crate) type TopicHeights = BTreeMap<Topic, Heights>;
 
 pub(crate) async fn our_heights(
-    logs: &SqliteStore,
+    signed_logs: &SqliteStore,
     topic: &Topic,
 ) -> Result<Heights, ToolNodeError> {
-    let by_author: BTreeMap<VerifyingKey, Vec<LogId>> =
-        logs.resolve(topic).await.map_err(ToolNodeError::database)?;
+    let by_author: BTreeMap<VerifyingKey, Vec<LogId>> = signed_logs
+        .resolve(topic)
+        .await
+        .map_err(ToolNodeError::database)?;
     let mut heights = Heights::new();
     for (author, log_ids) in by_author {
-        let log_heights = logs
+        let log_heights = signed_logs
             .get_log_heights(&author, &log_ids)
             .await
             .map_err(ToolNodeError::database)?;
@@ -40,22 +42,23 @@ pub(crate) async fn our_heights(
 }
 
 pub(crate) async fn our_heights_of(
-    logs: &SqliteStore,
+    signed_logs: &SqliteStore,
     topics: impl IntoIterator<Item = Topic>,
 ) -> Result<TopicHeights, ToolNodeError> {
     let mut ours = TopicHeights::new();
     for topic in topics {
-        ours.insert(topic, our_heights(logs, &topic).await?);
+        ours.insert(topic, our_heights(signed_logs, &topic).await?);
     }
     Ok(ours)
 }
 
 async fn operations_after(
-    logs: &SqliteStore,
+    signed_logs: &SqliteStore,
     log: &AuthorLog,
     after: Option<SeqNum>,
 ) -> Result<Vec<Operation>, ToolNodeError> {
-    logs.log_entries(&log.author, &log.log_id, after, None)
+    signed_logs
+        .log_entries(&log.author, &log.log_id, after, None)
         .map_err(ToolNodeError::database)?
         .map_err(ToolNodeError::database)
         .and_then(|entry| async move {
@@ -107,7 +110,7 @@ impl RelayState {
         Ok(())
     }
 
-    pub(crate) fn wanted(&self, ours: &TopicHeights) -> Wanted {
+    pub(crate) fn list_missing_here(&self, ours: &TopicHeights) -> Wanted {
         let mut wanted = Wanted::new();
         for (topic, held) in &self.relay_heights {
             let ours = ours.get(topic);
@@ -121,9 +124,9 @@ impl RelayState {
         wanted
     }
 
-    pub(crate) async fn missing(
+    pub(crate) async fn list_missing_on_relay(
         &self,
-        logs: &SqliteStore,
+        signed_logs: &SqliteStore,
         ours: &TopicHeights,
     ) -> Result<BTreeMap<Topic, Vec<Operation>>, ToolNodeError> {
         let mut missing = BTreeMap::new();
@@ -138,7 +141,7 @@ impl RelayState {
                 if relay_height.is_some_and(|relay_height| relay_height >= *height) {
                     continue;
                 }
-                missing_of_topic.extend(operations_after(logs, log, relay_height).await?);
+                missing_of_topic.extend(operations_after(signed_logs, log, relay_height).await?);
             }
             if !missing_of_topic.is_empty() {
                 missing.insert(*topic, missing_of_topic);
@@ -147,7 +150,7 @@ impl RelayState {
         Ok(missing)
     }
 
-    pub(crate) fn stored(
+    pub(crate) fn record_stored(
         &mut self,
         handed: &BTreeMap<Topic, Vec<Operation>>,
         refused: Vec<RefusedLog>,
@@ -176,7 +179,7 @@ impl RelayState {
 
 pub(crate) async fn holds_all_of(
     held: &TopicHeights,
-    logs: &SqliteStore,
+    signed_logs: &SqliteStore,
     topics: impl IntoIterator<Item = Topic>,
     author: VerifyingKey,
 ) -> Result<bool, ToolNodeError> {
@@ -184,7 +187,7 @@ pub(crate) async fn holds_all_of(
         let Some(held) = held.get(&topic) else {
             return Ok(false);
         };
-        let delivered = our_heights(logs, &topic)
+        let delivered = our_heights(signed_logs, &topic)
             .await?
             .into_iter()
             .filter(|(log, _)| log.author == author)

@@ -2,7 +2,7 @@ mod fixtures;
 
 use std::sync::Arc;
 
-use fixtures::{author, op_hash, released, the_tools_author, whole_logs};
+use fixtures::{author, op_hash, the_tools_author, whole_logs, with_first_version_published};
 use serde_json::{Value, json};
 use tool::{
     BlobHash, GenesisNonce, InvalidReference, MissingOp, Op, OpHash, Tool, TopicId, WrittenOp,
@@ -55,7 +55,9 @@ struct Chain {
 
 fn chain() -> Chain {
     let tool = chain_tool();
-    let store = released(ToolStore::new(tool, Database::open_in_memory().unwrap()).unwrap());
+    let store = with_first_version_published(
+        ToolStore::new(tool, Database::open_in_memory().unwrap()).unwrap(),
+    );
     let topic = store
         .topics
         .subscribe_to_public_topic("items", "")
@@ -112,7 +114,7 @@ impl Chain {
     }
 
     fn is_refused(&self, op: &str) -> bool {
-        let named = self.store.blobs_named().unwrap();
+        let named = self.store.list_blobs_named_by_ops().unwrap();
         !named.iter().any(|named| named.blob == blob_of(op))
     }
 

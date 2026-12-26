@@ -21,7 +21,7 @@ pub use credits::PaymentConfig;
 use refusal::Refusal;
 pub use revenuecat::RevenueCat;
 use serde_json::json;
-pub use signin::{SignIn, SignInProvider};
+pub use signin::{SignInConfig, SignInProvider};
 use tower_governor::{
     GovernorLayer, governor::GovernorConfigBuilder, key_extractor::SmartIpKeyExtractor,
 };
@@ -94,7 +94,7 @@ impl Config {
 struct AppState {
     config: Arc<Config>,
     http: reqwest::Client,
-    plans: Option<Arc<credits::AccountCredits>>,
+    account_credits: Option<Arc<credits::AccountCredits>>,
 }
 
 impl AppState {
@@ -104,9 +104,9 @@ impl AppState {
         session: Option<&str>,
         reserving: impl FnOnce(u64) -> Result<(u64, T), Refusal>,
     ) -> Result<Option<(credits::Payer, T)>, Refusal> {
-        match &self.plans {
-            Some(plans) => Ok(Some(
-                plans
+        match &self.account_credits {
+            Some(account_credits) => Ok(Some(
+                account_credits
                     .authorize_call_and_reserve_credits(session, reserving)
                     .await?,
             )),
@@ -122,7 +122,7 @@ pub(crate) fn session(headers: &HeaderMap) -> Option<&str> {
 
 pub fn router(config: Config) -> Router {
     let http = reqwest::Client::new();
-    let plans = config
+    let account_credits = config
         .payment
         .clone()
         .map(|payment| Arc::new(credits::AccountCredits::new(payment, http.clone())));
@@ -131,10 +131,10 @@ pub fn router(config: Config) -> Router {
         .layer(limited(config.coding_calls));
     let others = Router::new()
         .route("/voice/live", get(voice::live))
-        .merge(account::routes(plans.clone()))
+        .merge(account::routes(account_credits.clone()))
         .layer(limited(config.other_calls));
     let state = AppState {
-        plans,
+        account_credits,
         http,
         config: Arc::new(config),
     };

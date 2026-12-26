@@ -21,7 +21,7 @@ use super::{
     from_peers::{
         PeerFetchError, downloader_in, fetch_blob_from_peers, list_peers_that_may_have_blob,
     },
-    needed::needed,
+    needed::list_needed_blobs,
     relay::{download_blob, upload_blob},
     retries::Retries,
 };
@@ -107,7 +107,7 @@ impl BlobSync {
 
     /// Says whether any blob arrived.
     async fn sync_blobs_once(&self, retries: &mut Retries) -> Result<bool, ToolNodeError> {
-        let needed = needed(&self.store, &self.blobs, &self.me).await?;
+        let needed = list_needed_blobs(&self.store, &self.blobs, &self.me).await?;
         let tool_id = self.store.tool().id();
         // Kept before they are fetched, so what half arrived is kept too.
         self.blobs
@@ -212,7 +212,7 @@ impl BlobSync {
         if self.relay.is_none() {
             return true;
         }
-        let Ok(needed) = needed(&self.store, &self.blobs, &self.me).await else {
+        let Ok(needed) = list_needed_blobs(&self.store, &self.blobs, &self.me).await else {
             return false;
         };
         for hash in needed.keys() {

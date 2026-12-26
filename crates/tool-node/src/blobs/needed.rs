@@ -11,13 +11,13 @@ pub(super) struct NamedIn {
     pub author: Author,
 }
 
-pub(super) async fn needed(
+pub(super) async fn list_needed_blobs(
     store: &ToolStore,
     blobs: &Blobs,
     me: &Author,
 ) -> Result<BTreeMap<Hash, NamedIn>, StoreError> {
     let mut needed = BTreeMap::new();
-    for named in store.blobs_named()? {
+    for named in store.list_blobs_named_by_ops()? {
         needed.entry(iroh_hash(named.blob)).or_insert(NamedIn {
             topic: named.topic,
             author: named.author,

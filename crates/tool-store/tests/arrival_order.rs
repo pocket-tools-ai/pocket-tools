@@ -143,7 +143,7 @@ fn verdicts_after(order: &[usize]) -> Verdicts {
         .collect();
     valid.sort();
     let mut not_refused: Vec<BlobHash> = store
-        .blobs_named()
+        .list_blobs_named_by_ops()
         .unwrap()
         .into_iter()
         .map(|named| named.blob)

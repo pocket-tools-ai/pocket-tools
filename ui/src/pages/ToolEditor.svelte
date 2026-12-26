@@ -102,9 +102,9 @@
 >
 	<div class="editor">
 		<div class={conversation.isChanging ? 'tool changing' : 'tool'}>
-			{#if draft.files && !draft.isBlank}
+			{#if draft.filesHash && !draft.isBlank}
 				<!-- Anew for each change: what the last page subscribed to ends with it. -->
-				{#key draft.files}
+				{#key draft.filesHash}
 					<ToolFrame
 						{api}
 						src={toolFileUrl(`${editorId}.draft`, 'index.html')}
@@ -120,7 +120,7 @@
 		{#if access.offering}
 			<PlanSheet
 				missing={access.offering}
-				onclose={done => access.closeOffer(done)}
+				onclose={granted => access.closeOffer(granted)}
 			/>
 		{/if}
 	</div>

@@ -15,7 +15,7 @@ use tool::{Author, BlobHash, ToolId};
 
 use crate::{
     AuthorLog, BlobRelay, ChangeNumber, Changes, OperationRelay, Refusal, RefusedLog, RelayBlob,
-    Relays, SeqNum, Wanted, author_log_of, encoded_length, seq_num_of, size_at_front,
+    Relays, SeqNum, Wanted, author_log_of, blob_size_from_encoding, encoded_length, seq_num_of,
 };
 
 #[derive(Default)]
@@ -44,7 +44,7 @@ impl Held {
     }
 
     /// `Ok(false)` if it is held already.
-    fn refusal(&self, topic: &Topic, operation: &Operation) -> Result<bool, Refusal> {
+    fn check_should_keep(&self, topic: &Topic, operation: &Operation) -> Result<bool, Refusal> {
         let held = self
             .logs
             .get(topic)
@@ -193,7 +193,7 @@ impl OperationRelay for MemRelay {
                 if refused.iter().any(|r| r.topic == topic && r.log == log) {
                     continue;
                 }
-                match held.refusal(&topic, &operation) {
+                match held.check_should_keep(&topic, &operation) {
                     Ok(true) => held.keep(topic, operation),
                     Ok(false) => {}
                     Err(refusal) => refused.push(RefusedLog {
@@ -214,8 +214,8 @@ impl BlobRelay for MemRelay {
         let Some(encoded) = self.blobs.lock().unwrap().get(blob).cloned() else {
             return Ok(RelayBlob::Missing);
         };
-        let size =
-            size_at_front(&encoded).ok_or_else(|| anyhow::anyhow!("its encoding has no size"))?;
+        let size = blob_size_from_encoding(&encoded)
+            .ok_or_else(|| anyhow::anyhow!("its encoding has no size"))?;
         if size > max_size {
             return Ok(RelayBlob::TooLarge(size));
         }

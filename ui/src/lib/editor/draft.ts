@@ -31,8 +31,8 @@ export class Draft {
 	}
 
 	/** Changes each time they do; undefined until the app has said. */
-	get files() {
-		return this.shown.data?.files;
+	get filesHash() {
+		return this.shown.data?.filesHash;
 	}
 
 	readDraft() {

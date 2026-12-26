@@ -46,7 +46,7 @@ struct ViewerCount {
 
 struct OpenTool {
     node: Arc<ToolNode>,
-    presence: Arc<Mutex<ViewerCount>>,
+    viewer_count: Arc<Mutex<ViewerCount>>,
 }
 
 // Each network is locked on its own: opening one, which may wait for its
@@ -65,8 +65,8 @@ struct Inner {
     limits: Limits,
     slots: Mutex<HashMap<ToolId, Slot>>,
     /// Which network each bundle a link named is of, once fetched.
-    bundles: Mutex<HashMap<BundleHash, ToolId>>,
-    open: AtomicUsize,
+    tool_id_by_bundle: Mutex<HashMap<BundleHash, ToolId>>,
+    open_count: AtomicUsize,
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -102,15 +102,15 @@ fn last_viewed(dir: &Path) -> Option<SystemTime> {
 /// The tool's node stays open while this is held.
 pub struct ViewerGuard {
     pub node: Arc<ToolNode>,
-    presence: Arc<Mutex<ViewerCount>>,
+    viewer_count: Arc<Mutex<ViewerCount>>,
 }
 
 impl Drop for ViewerGuard {
     fn drop(&mut self) {
-        let mut presence = locked(&self.presence);
-        presence.watching -= 1;
-        if presence.watching == 0 {
-            presence.nobody_since = Some(Instant::now());
+        let mut viewer_count = locked(&self.viewer_count);
+        viewer_count.watching -= 1;
+        if viewer_count.watching == 0 {
+            viewer_count.nobody_since = Some(Instant::now());
         }
     }
 }
@@ -127,8 +127,8 @@ impl OpenTools {
             networks_dir: config.data_dir.join("networks"),
             limits: config.limits.clone(),
             slots: Mutex::default(),
-            bundles: Mutex::default(),
-            open: AtomicUsize::new(0),
+            tool_id_by_bundle: Mutex::default(),
+            open_count: AtomicUsize::new(0),
         })))
     }
 
@@ -148,13 +148,13 @@ impl OpenTools {
     }
 
     pub async fn open_tool_for_viewer(&self, bundle: BundleHash) -> Result<ViewerGuard, ViewError> {
-        let known = locked(&self.0.bundles).get(&bundle).copied();
+        let known = locked(&self.0.tool_id_by_bundle).get(&bundle).copied();
         let (tool_id, tool) = match known {
             Some(tool_id) => (tool_id, None),
             None => {
                 let tool = self.fetch(bundle).await?;
                 let tool_id = tool.id();
-                locked(&self.0.bundles).insert(bundle, tool_id);
+                locked(&self.0.tool_id_by_bundle).insert(bundle, tool_id);
                 (tool_id, Some(tool))
             }
         };
@@ -168,12 +168,12 @@ impl OpenTools {
             *open = Some(self.start(tool, bundle).await?);
         }
         let open = open.as_ref().expect("opened");
-        let mut presence = locked(&open.presence);
-        presence.watching += 1;
-        presence.nobody_since = None;
+        let mut viewer_count = locked(&open.viewer_count);
+        viewer_count.watching += 1;
+        viewer_count.nobody_since = None;
         Ok(ViewerGuard {
             node: open.node.clone(),
-            presence: open.presence.clone(),
+            viewer_count: open.viewer_count.clone(),
         })
     }
 
@@ -196,10 +196,10 @@ impl OpenTools {
     }
 
     async fn start(&self, tool: Tool, bundle: BundleHash) -> Result<OpenTool, ViewError> {
-        let limit = self.0.limits.open_tools;
+        let limit = self.0.limits.max_open_tools;
         let counted = self
             .0
-            .open
+            .open_count
             .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |open| {
                 (open < limit).then_some(open + 1)
             });
@@ -208,7 +208,7 @@ impl OpenTools {
         }
         let started = self.start_counted(tool, bundle).await;
         if started.is_err() {
-            self.0.open.fetch_sub(1, Ordering::SeqCst);
+            self.0.open_count.fetch_sub(1, Ordering::SeqCst);
         }
         started
     }
@@ -234,7 +234,7 @@ impl OpenTools {
         let node = match node.versions().check_newest_version(bundle).await? {
             NewestVersionCheck::Ready { tool, bundle } => {
                 node.close().await;
-                locked(&self.0.bundles).insert(bundle, tool_id);
+                locked(&self.0.tool_id_by_bundle).insert(bundle, tool_id);
                 self.open_node(tool, bundle).await?
             }
             NewestVersionCheck::Refused(reason) => {
@@ -246,7 +246,7 @@ impl OpenTools {
         tracing::info!(%tool_id, "opened");
         Ok(OpenTool {
             node: Arc::new(node),
-            presence: Arc::default(),
+            viewer_count: Arc::default(),
         })
     }
 
@@ -269,7 +269,11 @@ impl OpenTools {
         .await?)
     }
 
-    pub async fn find(&self, tool_id: ToolId, request: &FolderRequest<'_>) -> Option<FolderFile> {
+    pub async fn read_folder_file(
+        &self,
+        tool_id: ToolId,
+        request: &FolderRequest<'_>,
+    ) -> Option<FolderFile> {
         let slot = locked(&self.0.slots).get(&tool_id).cloned()?;
         let node = slot.lock().await.as_ref()?.node.clone();
         match request {
@@ -289,14 +293,14 @@ impl OpenTools {
     }
 
     pub fn start_closing_unused_tools(&self) {
-        let viewers = self.clone();
+        let open_tools = self.clone();
         tokio::spawn(async move {
             let mut idle = tokio::time::interval(LOOK_FOR_IDLE_EVERY);
             let mut forgotten = tokio::time::interval(LOOK_FOR_FORGOTTEN_EVERY);
             loop {
                 tokio::select! {
-                    _ = idle.tick() => viewers.close_idle().await,
-                    _ = forgotten.tick() => viewers.delete_tools_not_viewed_lately().await,
+                    _ = idle.tick() => open_tools.close_idle().await,
+                    _ = forgotten.tick() => open_tools.delete_tools_not_viewed_lately().await,
                 }
             }
         });
@@ -311,11 +315,11 @@ impl OpenTools {
                 continue;
             };
             let idle = open.as_ref().is_some_and(|open| {
-                let presence = locked(&open.presence);
-                presence.watching == 0
-                    && presence
+                let viewer_count = locked(&open.viewer_count);
+                viewer_count.watching == 0
+                    && viewer_count
                         .nobody_since
-                        .is_some_and(|since| since.elapsed() >= self.0.limits.idle)
+                        .is_some_and(|since| since.elapsed() >= self.0.limits.close_node_after)
             });
             if !idle {
                 continue;
@@ -334,7 +338,7 @@ impl OpenTools {
             }
         }
         open.node.close().await;
-        self.0.open.fetch_sub(1, Ordering::SeqCst);
+        self.0.open_count.fetch_sub(1, Ordering::SeqCst);
         if let Err(error) = self.0.blobs.release_needed_blobs(tool_id).await {
             tracing::warn!(%tool_id, %error, "its blobs could not be let go");
         }
@@ -346,7 +350,7 @@ impl OpenTools {
         let Ok(dirs) = std::fs::read_dir(&self.0.networks_dir) else {
             return;
         };
-        let retention = self.0.limits.retention;
+        let retention = self.0.limits.delete_data_after;
         for dir in dirs.flatten() {
             let Some(tool_id) = dir.file_name().to_str().and_then(|name| name.parse().ok()) else {
                 continue;
@@ -375,7 +379,7 @@ impl OpenTools {
 
     /// The caller holds the network's slot, and its node is not open.
     async fn delete_tool_data(&self, tool_id: ToolId) {
-        locked(&self.0.bundles).retain(|_, of| *of != tool_id);
+        locked(&self.0.tool_id_by_bundle).retain(|_, of| *of != tool_id);
         if let Err(error) = self.0.blobs.forget_tool(tool_id).await {
             tracing::warn!(%tool_id, %error, "its blobs could not be let go");
         }
@@ -393,6 +397,6 @@ impl OpenTools {
     }
 
     pub fn open_count(&self) -> usize {
-        self.0.open.load(Ordering::SeqCst)
+        self.0.open_count.load(Ordering::SeqCst)
     }
 }

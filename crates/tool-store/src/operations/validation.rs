@@ -3,7 +3,7 @@ use tool::{MissingOp, OpHash, RulesHash, Tool};
 
 use super::{
     ReadableOps,
-    queries::{self, PreviousOp, StoredOp},
+    queries::{self, StatusAndRules, StoredOp},
 };
 use crate::{
     Status, StoreError, topics,
@@ -55,7 +55,11 @@ impl<'a> ToolTopicsValidator<'a> {
         stored: &StoredOp,
     ) -> Result<Verdict, StoreError> {
         step!(reject_if_forked(connection, stored)?);
-        step!(find_rules(self.tool, &self.rules_oldest_first, stored));
+        step!(wait_for_known_rules(
+            self.tool,
+            &self.rules_oldest_first,
+            stored
+        ));
         let previous = queries::previous_in_log(connection, stored)?;
         step!(verdict_from_previous(previous.as_deref()));
         Ok(validate_after_previous(
@@ -139,7 +143,7 @@ impl TopicValidator for ToolTopicsValidator<'_> {
 
 /// Which of the two counts would otherwise depend on which a device got first.
 fn reject_if_forked(connection: &Connection, stored: &StoredOp) -> rusqlite::Result<Verdict> {
-    let here = queries::at_place_in_log(
+    let here = queries::ops_at_seq(
         connection,
         &stored.topic,
         &stored.op.written.author,
@@ -154,7 +158,11 @@ fn reject_if_forked(connection: &Connection, stored: &StoredOp) -> rusqlite::Res
 
 /// Waits for rules no published version has yet, or that only a newer bundle
 /// than this device's carries.
-fn find_rules(tool: &Tool, rules_oldest_first: &[RulesHash], stored: &StoredOp) -> Verdict {
+fn wait_for_known_rules(
+    tool: &Tool,
+    rules_oldest_first: &[RulesHash],
+    stored: &StoredOp,
+) -> Verdict {
     let named = stored.op.written.rules;
     if !rules_oldest_first.contains(&named) || tool.rules(&named).is_none() {
         return Verdict::Waiting;
@@ -162,7 +170,7 @@ fn find_rules(tool: &Tool, rules_oldest_first: &[RulesHash], stored: &StoredOp) 
     Verdict::Ready
 }
 
-fn verdict_from_previous(previous: Option<&[PreviousOp]>) -> Verdict {
+fn verdict_from_previous(previous: Option<&[StatusAndRules]>) -> Verdict {
     match previous {
         None => Verdict::Ready,
         Some([]) => Verdict::Waiting,
@@ -177,7 +185,7 @@ fn verdict_from_previous(previous: Option<&[PreviousOp]>) -> Verdict {
 pub(crate) fn validate_after_previous(
     rules_oldest_first: &[RulesHash],
     rules: &RulesHash,
-    previous: Option<&PreviousOp>,
+    previous: Option<&StatusAndRules>,
 ) -> Verdict {
     let place = |rules: &RulesHash| {
         rules_oldest_first

@@ -316,11 +316,10 @@ export type ShownDraft = {
 	/**  Being created, and nothing made of it yet. */
 	blank: boolean,
 	/**  Changes whenever the draft must be shown anew. */
-	files: string,
+	filesHash: string,
 	/**  Files that both the change request and the newest version changed, not resolved yet. */
 	conflicts: string[],
-	/**  The person's other tools that change with this one. */
-	changedTools: ChangedToolInfo[],
+	changedOtherTools: ChangedToolInfo[],
 };
 
 export type Target = {

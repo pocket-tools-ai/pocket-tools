@@ -3,8 +3,8 @@ mod fixtures;
 use std::time::Duration;
 
 use fixtures::{
-    Log, author, first_version, list_rules, list_tool, log_id, op_hash, published, released,
-    the_tools_author, whole_logs,
+    Log, author, first_version, list_rules, list_tool, log_id, op_hash, published,
+    the_tools_author, whole_logs, with_first_version_published,
 };
 use futures::{Stream, StreamExt};
 use serde_json::json;
@@ -18,7 +18,7 @@ use tool_store::{
 };
 
 fn list_with(database: Database) -> ToolStore {
-    released(ToolStore::new(list_tool(""), database).unwrap())
+    with_first_version_published(ToolStore::new(list_tool(""), database).unwrap())
 }
 
 fn list() -> ToolStore {
@@ -462,7 +462,7 @@ async fn everyone_who_wrote_in_the_tool_is_one_of_its_authors() {
     let unreleased = ToolStore::new(list_tool(""), Database::open_in_memory().unwrap()).unwrap();
     assert_eq!(unreleased.every_author().unwrap(), [the_tools_author()]);
 
-    let tool = released(unreleased);
+    let tool = with_first_version_published(unreleased);
     let version = Version {
         parents: vec![first_version(tool.tool()).hash()],
         ..first_version(tool.tool())

@@ -105,7 +105,7 @@ impl Draft {
     }
 
     /// A file both changed is as the draft has it.
-    pub fn files_on(&self, now: &Tool) -> ToolBundle {
+    pub fn merge_onto_current_version(&self, now: &Tool) -> ToolBundle {
         let merged = merge(self.base.tool().bundle(), now.bundle(), &self.files);
         let mut files = merged.files.files().clone();
         for conflict in merged.conflicts {

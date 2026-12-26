@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-import { refusedOf } from '../src/lib/gateway.ts';
+import { refusalReasonOf } from '../src/lib/gateway.ts';
 import {
 	type LiveParts,
 	type LiveSocket,
@@ -125,7 +125,8 @@ function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 			heard.turnsBegun.push(text);
 		},
 		onSpeaking: () => {},
-		onClosed: ended => heard.closed.push(refusedOf(ended) ?? ended.message),
+		onClosed: ended =>
+			heard.closed.push(refusalReasonOf(ended) ?? ended.message),
 	};
 	return { heard, options };
 }
@@ -464,7 +465,7 @@ test('a session that cannot start says why, and one that ends tells the editor',
 			turnedAway.parts,
 		);
 		turnedAway.socket.onclose?.({ code, reason: 'no' });
-		await assert.rejects(starting, error => refusedOf(error) === refused);
+		await assert.rejects(starting, error => refusalReasonOf(error) === refused);
 	}
 
 	const misunderstood = new Phone();

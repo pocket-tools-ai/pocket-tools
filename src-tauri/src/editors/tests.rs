@@ -466,7 +466,7 @@ async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it()
         (named.name.as_str(), named.changed, named.blank),
         ("Compra", true, true)
     );
-    assert_ne!(named.files, opened.files);
+    assert_ne!(named.files_hash, opened.files_hash);
 
     editor
         .change(&marta.tools, async |attempt| {
@@ -476,7 +476,7 @@ async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it()
     let made = editor.shown_draft();
     assert!(made.changed && !made.blank, "{made:?}");
     assert_eq!(made.name, "Compra");
-    assert_ne!(made.files, named.files);
+    assert_ne!(made.files_hash, named.files_hash);
     marta.close().await;
 }
 
@@ -773,7 +773,7 @@ async fn another_tool_gets_the_function_that_the_edited_one_calls() {
         name: "Compra".to_string(),
         is_author: true,
     };
-    assert_eq!(shown.changed_tools, [changed]);
+    assert_eq!(shown.changed_other_tools, [changed]);
     editor.publish_new_version(&marta.tools).await.unwrap();
     assert_eq!(
         marta
@@ -820,7 +820,7 @@ async fn a_function_for_someone_elses_tool_is_suggested_to_them() {
             call_the_list(attempt, joans).await
         })
         .await;
-    assert!(!editor.shown_draft().changed_tools[0].is_author);
+    assert!(!editor.shown_draft().changed_other_tools[0].is_author);
     editor.publish_new_version(&joan.tools).await.unwrap();
 
     assert!(
@@ -926,7 +926,7 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
         .unwrap();
     let nothing = async |_: &mut Attempt| Ok(());
     editor.change(&marta.tools, nothing).await;
-    assert_eq!(editor.shown_draft().changed_tools.len(), 1);
+    assert_eq!(editor.shown_draft().changed_other_tools.len(), 1);
 
     let another = definition("items", json!({}));
     let function = shopping_list().function("items", &another, LISTS_ITEMS);

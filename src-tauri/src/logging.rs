@@ -5,11 +5,11 @@ use std::sync::{OnceLock, RwLock};
 
 use log::{LevelFilter, Log, Metadata, Record};
 
-struct Swappable(RwLock<Box<dyn Log>>);
+struct SwappableLogger(RwLock<Box<dyn Log>>);
 
-static LOGGER: OnceLock<&'static Swappable> = OnceLock::new();
+static LOGGER: OnceLock<&'static SwappableLogger> = OnceLock::new();
 
-impl Swappable {
+impl SwappableLogger {
     fn writing_to(&self) -> std::sync::RwLockReadGuard<'_, Box<dyn Log>> {
         self.0
             .read()
@@ -17,7 +17,7 @@ impl Swappable {
     }
 }
 
-impl Log for Swappable {
+impl Log for SwappableLogger {
     fn enabled(&self, metadata: &Metadata) -> bool {
         self.writing_to().enabled(metadata)
     }
@@ -31,8 +31,8 @@ impl Log for Swappable {
     }
 }
 
-fn install(log: Box<dyn Log>) -> &'static Swappable {
-    let logger: &'static Swappable = Box::leak(Box::new(Swappable(RwLock::new(log))));
+fn install(log: Box<dyn Log>) -> &'static SwappableLogger {
+    let logger: &'static SwappableLogger = Box::leak(Box::new(SwappableLogger(RwLock::new(log))));
     // Nothing else in the process sets one.
     let _ = log::set_logger(logger);
     logger

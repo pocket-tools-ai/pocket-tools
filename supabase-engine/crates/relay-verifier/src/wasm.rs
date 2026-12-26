@@ -2,7 +2,7 @@
 
 use p2panda_core::Topic;
 
-use crate::{BlobRefusal, Place, Refusal, Verified, verified, verified_blob};
+use crate::{BlobRefusal, LogPosition, Refusal, Verified};
 
 // author, log id, sequence number (little-endian), hash, whether there is
 // a backlink, backlink.
@@ -23,7 +23,7 @@ pub unsafe extern "C" fn free(pointer: *mut u8, length: usize) {
     drop(unsafe { Vec::from_raw_parts(pointer, 0, length) });
 }
 
-fn write_place(out: &mut [u8], place: &Place) {
+fn write_place(out: &mut [u8], place: &LogPosition) {
     out[..32].copy_from_slice(place.author.as_bytes());
     out[32..64].copy_from_slice(place.log_id.as_bytes());
     out[64..72].copy_from_slice(&u64::from(place.seq).to_le_bytes());
@@ -60,7 +60,7 @@ pub unsafe extern "C" fn verify(
     let header = unsafe { std::slice::from_raw_parts(header, header_length) };
     let body = (has_body != 0).then(|| unsafe { std::slice::from_raw_parts(body, body_length) });
     let out = unsafe { std::slice::from_raw_parts_mut(out, VERIFIED_LENGTH) };
-    match verified(&topic, header, body) {
+    match crate::verify_operation(&topic, header, body) {
         Ok(verified) => {
             write_verified(out, &verified);
             0
@@ -95,7 +95,7 @@ pub unsafe extern "C" fn verify_blob(
     let hash = unsafe { std::slice::from_raw_parts(hash, 32) };
     let hash = <[u8; 32]>::try_from(hash).expect("32 bytes");
     let encoded = unsafe { std::slice::from_raw_parts(encoded, encoded_length) };
-    match verified_blob(&hash, encoded) {
+    match crate::verify_blob(&hash, encoded) {
         Ok(()) => 0,
         Err(BlobRefusal::NoSize) => 1,
         Err(BlobRefusal::NotItsHash) => 2,

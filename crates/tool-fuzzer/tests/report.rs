@@ -1,7 +1,7 @@
 use tool::testing::TestTool;
 use tool_fuzzer::report::{Report, check};
 
-const REFUSES_NOTHING: &str = "rules/topics/items/ops/check-item/validate.js";
+const CHECK_ITEM_VALIDATE_PATH: &str = "rules/topics/items/ops/check-item/validate.js";
 
 fn report_on(check_item: &str) -> Report {
     report_with(check_item, None)
@@ -52,7 +52,7 @@ fn rules_that_do_not_compile_are_a_problem() {
 
     assert!(!report.valid());
     assert_eq!(report.problems.len(), 1);
-    assert_eq!(report.problems[0].at, REFUSES_NOTHING);
+    assert_eq!(report.problems[0].at, CHECK_ITEM_VALIDATE_PATH);
     assert!(report.notes.is_empty());
 }
 

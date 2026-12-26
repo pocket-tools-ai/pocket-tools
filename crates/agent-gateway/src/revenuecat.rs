@@ -42,8 +42,8 @@ pub struct RevenueCat {
     pub secret_key: String,
     pub project: String,
     /// The public keys of the project's App Store and Play Store apps.
-    pub apple_key: Option<String>,
-    pub google_key: Option<String>,
+    pub app_store_public_key: Option<String>,
+    pub play_store_public_key: Option<String>,
     http: reqwest::Client,
 }
 
@@ -53,8 +53,8 @@ impl RevenueCat {
             api_url: "https://api.revenuecat.com".to_string(),
             secret_key,
             project,
-            apple_key: None,
-            google_key: None,
+            app_store_public_key: None,
+            play_store_public_key: None,
             http: reqwest::Client::new(),
         }
     }
@@ -67,8 +67,8 @@ impl RevenueCat {
         product: Option<&str>,
     ) -> Result<(), Error> {
         let app_key = match store {
-            Store::Ios => &self.apple_key,
-            Store::Android => &self.google_key,
+            Store::Ios => &self.app_store_public_key,
+            Store::Android => &self.play_store_public_key,
         };
         let app_key = app_key.as_ref().ok_or(Error::NoPlansFromThatStore)?;
         let purchase = json!({
@@ -92,7 +92,7 @@ impl RevenueCat {
     pub(crate) async fn balance(&self, account: &str) -> Result<u64, Error> {
         let answer = self
             .http
-            .get(self.currencies(account, "?include_empty_balances=true"))
+            .get(self.currencies_url(account, "?include_empty_balances=true"))
             .bearer_auth(&self.secret_key)
             .timeout(REQUEST_TIMEOUT)
             .send()
@@ -114,7 +114,7 @@ impl RevenueCat {
         let taking = json!({ "adjustments": { CURRENCY: -(credits as i64) } });
         let answer = self
             .http
-            .post(self.currencies(account, "/transactions"))
+            .post(self.currencies_url(account, "/transactions"))
             .bearer_auth(&self.secret_key)
             .timeout(REQUEST_TIMEOUT)
             .json(&taking)
@@ -134,7 +134,7 @@ impl RevenueCat {
     pub(crate) async fn next_renewal_time(&self, account: &str) -> Result<Option<u64>, Error> {
         let answer = self
             .http
-            .get(self.customer(account, "/subscriptions"))
+            .get(self.customer_url(account, "/subscriptions"))
             .bearer_auth(&self.secret_key)
             .timeout(REQUEST_TIMEOUT)
             .send()
@@ -155,11 +155,11 @@ impl RevenueCat {
             .min())
     }
 
-    fn currencies(&self, account: &str, path: &str) -> String {
-        self.customer(account, &format!("/virtual_currencies{path}"))
+    fn currencies_url(&self, account: &str, path: &str) -> String {
+        self.customer_url(account, &format!("/virtual_currencies{path}"))
     }
 
-    fn customer(&self, account: &str, path: &str) -> String {
+    fn customer_url(&self, account: &str, path: &str) -> String {
         let RevenueCat {
             api_url, project, ..
         } = self;

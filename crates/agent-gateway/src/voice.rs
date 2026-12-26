@@ -25,7 +25,7 @@ use tokio_tungstenite::{
 use crate::{
     AppState, VoiceApi,
     credits::{Charged, Payer},
-    models::VOICE,
+    models::VOICE_MODEL,
     refusal::Refusal,
     talk_meter::TalkMeter,
 };
@@ -90,7 +90,7 @@ fn first_session_update(mut asked: Value, voice: &VoiceApi) -> Result<Value, Ref
     if tools.is_some_and(|tools| tools.iter().any(|tool| tool["type"] != "function")) {
         return Err(Refusal::ToolsTheProviderRuns);
     }
-    session.insert("model".to_string(), VOICE.name.into());
+    session.insert("model".to_string(), VOICE_MODEL.name.into());
     // Text would be charged apart, and is not counted here.
     session.insert("output_modalities".to_string(), json!(["audio"]));
     session.insert("max_duration_seconds".to_string(), MAX_TALK_SECONDS.into());
@@ -118,7 +118,7 @@ const SOUND_EVENT: &str = "input_audio_buffer.append";
 
 /// Another `session.update`, or a response with settings of its own, could ask for a dearer
 /// model or for tools the provider runs.
-fn event_passed_on(said: &str) -> Result<PhoneEvent, Refusal> {
+fn parse_allowed_phone_event(said: &str) -> Result<PhoneEvent, Refusal> {
     let event: PhoneEvent = serde_json::from_str(said).map_err(|_| Refusal::NotSaidInATalk)?;
     let may_be_said = matches!(
         event.r#type.as_str(),
@@ -155,10 +155,12 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), TalkEnd> {
         .map_err(refused)?
         .to_string();
 
-    let mut model = connect_to_voice_model(voice).await.map_err(no_model)?;
+    let mut model = connect_to_voice_model(voice)
+        .await
+        .map_err(voice_model_unreachable)?;
     let mut meter = TalkMeter::start();
-    meter.phone_told(&session_update);
-    let (costs, ended) = charge_as_it_goes(payer);
+    meter.add_to_conversation(&session_update);
+    let (costs, ended) = spawn_talk_charging(payer);
     let began = model.send(ToModel::text(session_update)).await;
     let end = match began {
         Ok(()) => {
@@ -173,24 +175,24 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), TalkEnd> {
             )
             .await
         }
-        Err(why) => Err(no_model(why)),
+        Err(why) => Err(voice_model_unreachable(why)),
     };
     // However it ended, the model is hung up on: it charges for as long as it is
     // connected.
-    let _ = costs.send(meter.credits_not_charged_yet());
+    let _ = costs.send(meter.take_uncharged_credits());
     let _ = tokio::time::timeout(TALK_CLOSE_TIMEOUT, model.close(None)).await;
     let usage = meter.usage();
     tracing::info!(
         seconds = usage.connected.as_secs(),
         estimated_input_tokens = usage.input_tokens,
         estimated_output_tokens = usage.output_tokens,
-        credits = VOICE.credits_for(&usage),
+        credits = VOICE_MODEL.credits_for(&usage),
         "a talk ended"
     );
     end
 }
 
-fn no_model(why: tungstenite::Error) -> TalkEnd {
+fn voice_model_unreachable(why: tungstenite::Error) -> TalkEnd {
     tracing::warn!("no talk with the voice model: {why}");
     refused(Refusal::VoiceModelUnreachable)
 }
@@ -208,15 +210,15 @@ async fn pass_along(
         tokio::select! {
             Some(ended) = ended.recv() => return Err(ended),
             _ = charging.tick() => {
-                let _ = costs.send(meter.credits_not_charged_yet());
+                let _ = costs.send(meter.take_uncharged_credits());
             }
             said = phone.recv() => match said {
                 Some(Ok(ToPhone::Text(text))) => {
-                    let event = event_passed_on(&text).map_err(refused)?;
+                    let event = parse_allowed_phone_event(&text).map_err(refused)?;
                     if event.r#type != SOUND_EVENT {
-                        meter.phone_told(&text);
+                        meter.add_to_conversation(&text);
                     }
-                    model.send(ToModel::text(text.as_str())).await.map_err(no_model)?;
+                    model.send(ToModel::text(text.as_str())).await.map_err(voice_model_unreachable)?;
                 }
                 Some(Ok(ToPhone::Binary(_))) => return Err(refused(Refusal::NotSaidInATalk)),
                 Some(Ok(ToPhone::Ping(_) | ToPhone::Pong(_))) => {}
@@ -232,7 +234,7 @@ async fn pass_along(
                     }
                 }
                 Some(Ok(ToModel::Close(Some(why)))) => {
-                    return Err(told_of_the_models_end(why.code.into(), &why.reason));
+                    return Err(talk_end_from_model_close(why.code.into(), &why.reason));
                 }
                 Some(Ok(ToModel::Close(None)) | Err(_)) | None => {
                     return Err((MODEL_LEFT_CLOSE_CODE, String::new()));
@@ -245,7 +247,7 @@ async fn pass_along(
 
 /// ElevenLabs refuses the gateway's key with a code the phone would take for a refusal of the
 /// gateway's own.
-fn told_of_the_models_end(code: u16, reason: &str) -> TalkEnd {
+fn talk_end_from_model_close(code: u16, reason: &str) -> TalkEnd {
     if code >= REFUSAL_CLOSE_CODES_START {
         tracing::warn!(code, reason, "the voice model refused a talk");
         return refused(Refusal::VoiceModelUnreachable);
@@ -255,7 +257,7 @@ fn told_of_the_models_end(code: u16, reason: &str) -> TalkEnd {
 
 /// Apart from the talk, so that sound never waits on RevenueCat. Without a payer nothing ever
 /// ends the talk.
-fn charge_as_it_goes(
+fn spawn_talk_charging(
     payer: Option<Payer>,
 ) -> (mpsc::UnboundedSender<u64>, mpsc::Receiver<TalkEnd>) {
     let (costs, mut owed) = mpsc::unbounded_channel::<u64>();

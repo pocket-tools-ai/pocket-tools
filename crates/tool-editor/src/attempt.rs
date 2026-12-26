@@ -193,7 +193,10 @@ fn bundle_of(files: BTreeMap<String, Vec<u8>>) -> Result<ToolBundle, AttemptErro
 }
 
 /// `copied` called as `blank` is.
-fn renamed_copy(blank: &ToolBundle, copied: &ToolBundle) -> Result<ToolBundle, AttemptError> {
+fn copy_with_manifest_and_icon_of(
+    blank: &ToolBundle,
+    copied: &ToolBundle,
+) -> Result<ToolBundle, AttemptError> {
     let mut files = SplitFiles::split_off_manifest_and_icon(copied)?.other_files;
     files.extend(SplitFiles::split_off_manifest_and_icon(blank)?.manifest_and_icon);
     Ok(ToolBundle::new(files).expect("every path came from a bundle"))
@@ -291,7 +294,7 @@ impl Attempt {
         let copied = own_files(&bundle_of(copied)?);
         let is_blank = blank::is_blank(&self.draft.files);
         let files = if is_blank && copied.files().contains_key(MANIFEST_PATH) {
-            renamed_copy(&self.draft.files, &copied)?
+            copy_with_manifest_and_icon_of(&self.draft.files, &copied)?
         } else {
             let mut files = self.draft.files.files().clone();
             for (path, contents) in copied.files() {

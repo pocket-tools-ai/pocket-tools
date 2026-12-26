@@ -110,11 +110,10 @@ impl SyncTriggers {
 struct Syncing {
     relay: Arc<dyn OperationRelay>,
     tool_id: ToolId,
-    /// p2panda's own store of the tool's logs, as signed.
-    logs: SqliteStore,
+    signed_logs: SqliteStore,
     synced: Arc<SyncedTopics>,
     relay_state: RelayState,
-    held: watch::Sender<TopicHeights>,
+    relay_heights: watch::Sender<TopicHeights>,
 }
 
 impl Syncing {
@@ -124,10 +123,10 @@ impl Syncing {
         let open = self.synced.open_now();
         self.relay_state.keep_only(&open);
         self.relay_state.fetch_changes(relay, &open).await?;
-        let before = our_heights_of(&self.logs, open.iter().copied()).await?;
+        let before = our_heights_of(&self.signed_logs, open.iter().copied()).await?;
         let mut ours = before.clone();
         loop {
-            let wanted = self.relay_state.wanted(&ours);
+            let wanted = self.relay_state.list_missing_here(&ours);
             if wanted.is_empty() {
                 break;
             }
@@ -143,31 +142,34 @@ impl Syncing {
             }
             // Counted by what p2panda kept: what it refused would otherwise be
             // asked for again without end.
-            let now = our_heights_of(&self.logs, wanted.keys().copied()).await?;
+            let now = our_heights_of(&self.signed_logs, wanted.keys().copied()).await?;
             let grew = now.iter().any(|(topic, now)| ours.get(topic) != Some(now));
             ours.extend(now);
             if !grew {
                 break;
             }
         }
-        let missing = self.relay_state.missing(&self.logs, &ours).await?;
+        let missing = self
+            .relay_state
+            .list_missing_on_relay(&self.signed_logs, &ours)
+            .await?;
         let anything_went = !missing.is_empty();
         if anything_went {
             let refused = relay
                 .store(&self.tool_id, missing.clone())
                 .await
                 .map_err(ToolNodeError::relay)?;
-            self.relay_state.stored(&missing, refused);
+            self.relay_state.record_stored(&missing, refused);
         }
-        self.held
+        self.relay_heights
             .send_replace(self.relay_state.relay_heights.clone());
         Ok(ours != before || anything_went)
     }
 
-    async fn run(mut self, mut wakes: SyncTriggers) {
+    async fn run(mut self, mut triggers: SyncTriggers) {
         let mut wait = SHORTEST_WAIT;
         loop {
-            wakes.clear();
+            triggers.clear();
             let anything_came_or_went = match self.exchange().await {
                 Ok(anything_came_or_went) => anything_came_or_went,
                 Err(error) => {
@@ -180,7 +182,7 @@ impl Syncing {
             } else {
                 (wait * 2).min(LONGEST_WAIT)
             };
-            if tokio::time::timeout(wait, wakes.next()).await.is_ok() {
+            if tokio::time::timeout(wait, triggers.next()).await.is_ok() {
                 wait = SHORTEST_WAIT;
             }
         }
@@ -188,9 +190,9 @@ impl Syncing {
 }
 
 pub(crate) struct NodeRelay {
-    logs: SqliteStore,
+    signed_logs: SqliteStore,
     synced: Arc<SyncedTopics>,
-    held: watch::Receiver<TopicHeights>,
+    relay_heights: watch::Receiver<TopicHeights>,
     syncing: Task,
 }
 
@@ -198,14 +200,14 @@ impl NodeRelay {
     pub(crate) fn start(
         relay: Arc<dyn OperationRelay>,
         tool_id: ToolId,
-        logs: &SqliteStore,
+        signed_logs: &SqliteStore,
         synced: SyncedTopics,
         store_events: broadcast::Receiver<StoreEvent>,
         node_events: broadcast::Receiver<NodeEvent>,
     ) -> Self {
         let synced = Arc::new(synced);
-        let (held, held_now) = watch::channel(BTreeMap::new());
-        let wakes = SyncTriggers {
+        let (relay_heights, relay_heights_now) = watch::channel(BTreeMap::new());
+        let triggers = SyncTriggers {
             store: store_events,
             node: node_events,
             topics: synced.topics.open_topics.open_ids(),
@@ -213,23 +215,23 @@ impl NodeRelay {
         let syncing = Syncing {
             relay,
             tool_id,
-            logs: logs.clone(),
+            signed_logs: signed_logs.clone(),
             synced: synced.clone(),
             relay_state: RelayState::default(),
-            held,
+            relay_heights,
         };
         NodeRelay {
-            logs: logs.clone(),
+            signed_logs: signed_logs.clone(),
             synced,
-            held: held_now,
-            syncing: spawn(syncing.run(wakes)),
+            relay_heights: relay_heights_now,
+            syncing: spawn(syncing.run(triggers)),
         }
     }
 
     pub(crate) async fn holds_all_of(&self, author: VerifyingKey) -> Result<bool, ToolNodeError> {
-        let held = self.held.borrow().clone();
+        let relay_heights = self.relay_heights.borrow().clone();
         let open = self.synced.open_now();
-        holds_all_of(&held, &self.logs, open, author).await
+        holds_all_of(&relay_heights, &self.signed_logs, open, author).await
     }
 
     pub(crate) fn stop(&self) {

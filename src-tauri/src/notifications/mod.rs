@@ -75,7 +75,12 @@ pub async fn is_person_looking_at_route(
     tool_id: ToolId,
     route: Option<&str>,
 ) -> bool {
-    if app.state::<ToolsRuntime>().node(tool_id).await.is_err() {
+    if app
+        .state::<ToolsRuntime>()
+        .node_of_open_tool(tool_id)
+        .await
+        .is_err()
+    {
         return false;
     }
     #[cfg(desktop)]

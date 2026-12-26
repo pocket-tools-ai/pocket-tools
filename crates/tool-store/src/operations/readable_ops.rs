@@ -41,7 +41,11 @@ impl ReadableOps<'_> {
         }
     }
 
-    fn answered<T>(&self, hash: &OpHash, read: rusqlite::Result<T>) -> Result<T, LookupError> {
+    fn record_database_error<T>(
+        &self,
+        hash: &OpHash,
+        read: rusqlite::Result<T>,
+    ) -> Result<T, LookupError> {
         read.map_err(|error| {
             self.database_error.borrow_mut().get_or_insert(error);
             MissingOp(*hash).into()
@@ -52,7 +56,7 @@ impl ReadableOps<'_> {
     // it: a device that does not follow that topic can't tell it from one that
     // has not arrived, and every device must answer alike.
     fn readable(&self, hash: &OpHash) -> Result<StoredOp, LookupError> {
-        let stored = self.answered(hash, queries::op(self.connection, hash))?;
+        let stored = self.record_database_error(hash, queries::op(self.connection, hash))?;
         let Some(stored) = stored.filter(|stored| stored.topic == *self.topic) else {
             return Err(MissingOp(*hash).into());
         };
@@ -84,7 +88,7 @@ impl OperationLookup for ReadableOps<'_> {
             from_seq,
             newest.seq + 1,
         );
-        let log = self.answered(hash, log)?;
+        let log = self.record_database_error(hash, log)?;
         Ok(log.into_iter().map(|(_, op)| op.written).collect())
     }
 }
