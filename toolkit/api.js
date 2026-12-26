@@ -111,7 +111,8 @@ export const createOperation = (
 ) => call('createOperation', topicId, opType, payload, { blobs });
 
 /**
- * Keeps bytes on this device (a `Uint8Array`, an `ArrayBuffer` or a `Blob`),
+ * Keeps bytes on this device (a `Uint8Array`, an `ArrayBuffer`, a `Blob`, or
+ * text in base64, as another tool's function gives them),
  * `mime` saying what they are, such as 'image/jpeg', and resolves with
  * their hash. They are kept while the tool is open, until an operation
  * names them in its `blobs`: from then on they last as long as it does, and
@@ -123,7 +124,9 @@ export const createOperation = (
  */
 export async function storeBlob(bytes, mime = '', { topic } = {}) {
 	if (bytes instanceof Blob) bytes = await bytes.arrayBuffer();
-	return call('storeBlob', toBase64(new Uint8Array(bytes)), mime, { topic });
+	const base64 =
+		typeof bytes === 'string' ? bytes : toBase64(new Uint8Array(bytes));
+	return call('storeBlob', base64, mime, { topic });
 }
 
 function toBase64(bytes) {
@@ -154,8 +157,9 @@ export const callAll = (name, input = {}) => call('callAll', name, input);
 
 /**
  * Resolves with the id of the person using the tool: the `author` of the
- * operations they write, and their `member` id in private topics. The app
- * keeps no names or photos; a tool that shows them keeps its own. `null`
+ * operations they write, and their `member` id in private topics. Their name
+ * and photo come from the function `identity` of another of their tools, once
+ * they allow it (`callOne`); a tool that shows them keeps its own copy. `null`
  * for someone only looking (`readOnly`): there, a call that would write
  * offers the app, then rejects.
  */

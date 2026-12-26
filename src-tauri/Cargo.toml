@@ -13,6 +13,7 @@ tauri-build = { version = "2.7.3", default-features = false, features = [] }
 
 [dependencies]
 futures = "0.3"
+include_dir = "0.7"
 log = "0.4"
 tool-frame = { workspace = true }
 tool-node = { workspace = true }

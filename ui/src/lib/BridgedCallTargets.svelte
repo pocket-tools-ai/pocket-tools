@@ -4,6 +4,7 @@
 
 	import BridgedCallHint from './BridgedCallHint.svelte';
 	import type { BridgedCallPermissions } from './bindings';
+	import { bridgedCallTitle } from './bridged-call-title';
 	import { m } from './paraglide/messages.js';
 	import { queryClient } from './queries/client';
 	import { toolQueries } from './queries/tools';
@@ -43,6 +44,7 @@
 	}
 </script>
 
+<div class="dialog-text">«{bridgedCallTitle(permissions, installed.data)}»</div>
 <List dividersIos>
 	{#each permissions.targets as { toolId, permission } (toolId)}
 		{@const tool = toolOf(toolId)}

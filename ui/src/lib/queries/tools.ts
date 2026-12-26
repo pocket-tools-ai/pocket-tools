@@ -12,10 +12,23 @@ export interface Tool {
 	iconUrl?: string;
 }
 
-function shown({ id, manifest }: Pick<InstalledTool, 'id' | 'manifest'>): Tool {
+function shown({
+	id,
+	manifest,
+	isIdentityTool,
+}: Pick<InstalledTool, 'id' | 'manifest'> & {
+	isIdentityTool?: boolean;
+}): Tool {
 	if (!manifest) return { id, name: m.tool_broken() };
-	return { id, name: manifest.name, iconUrl: toolIconUrl(id, manifest.icon) };
+	// The app made it for them: its files are the same in every language.
+	const name = isIdentityTool ? m.identity_title() : manifest.name;
+	return { id, name, iconUrl: toolIconUrl(id, manifest.icon) };
 }
+
+export type InstalledTools = (Tool & {
+	bundle: string;
+	isIdentityTool: boolean;
+})[];
 
 export const toolQueries = {
 	installed: () =>
@@ -26,6 +39,7 @@ export const toolQueries = {
 				(await commands.installedTools()).map(tool => ({
 					...shown(tool),
 					bundle: tool.bundle,
+					isIdentityTool: tool.isIdentityTool,
 				})),
 		}),
 	about: (toolId: string) =>

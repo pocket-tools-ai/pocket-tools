@@ -1,0 +1,6 @@
+{
+	"identity": [
+		{ "author": "marta", "type": "set-identity", "payload": { "name": "Marta" } },
+		{ "author": "marta", "type": "set-identity", "payload": { "name": "  " }, "refused": true }
+	]
+}

@@ -130,7 +130,7 @@ impl ToolsRuntime {
 
     /// Publishes the first version of a tool this device made, and installs
     /// it; gives its id. Whoever calls holds the tool's changes.
-    async fn begin(&self, made: Arc<Tool>) -> Result<NetworkId, ToolsRuntimeError> {
+    pub(super) async fn begin(&self, made: Arc<Tool>) -> Result<NetworkId, ToolsRuntimeError> {
         let bundle_hash = self
             .with_node(made.clone(), async |node| {
                 let bundle_hash = node.versions().publish_first_version().await?;

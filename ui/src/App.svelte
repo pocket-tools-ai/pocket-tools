@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { QueryClientProvider } from '@tanstack/svelte-query';
-	import { App, View } from 'framework7-svelte';
+	import { App, View, f7, f7ready } from 'framework7-svelte';
 
 	import { listenToBackButton } from './lib/back-button';
 	import { commands } from './lib/bindings';
@@ -8,6 +8,10 @@
 	import { followWhatOpensTheApp } from './lib/links';
 	import { m } from './lib/paraglide/messages.js';
 	import { queryClient } from './lib/queries/client';
+	import {
+		identityNameQuery,
+		untilIdentityIsFilledIn,
+	} from './lib/queries/identity';
 	import { chosenTheme } from './lib/theme';
 	import { routeOfThisWindow, toolOfThisWindow } from './lib/tool-window';
 	import ToolRenderer from './lib/ToolRenderer.svelte';
@@ -18,7 +22,14 @@
 	const at = routeOfThisWindow
 		? `?route=${encodeURIComponent(routeOfThisWindow)}`
 		: '';
-	const firstPage = toolOfThisWindow ? `/tool/${toolOfThisWindow}/${at}` : '/';
+	const identityName = queryClient.getQueryData(identityNameQuery().queryKey);
+	// Who the person is comes before their tools, which will ask.
+	const asksIdentityFirst = !toolOfThisWindow && identityName === '';
+	const firstPage = asksIdentityFirst
+		? '/identity/'
+		: toolOfThisWindow
+			? `/tool/${toolOfThisWindow}/${at}`
+			: '/';
 
 	const params = {
 		name: m.app_name(),
@@ -32,13 +43,27 @@
 		dialog: { buttonOk: m.ok(), buttonCancel: m.cancel() },
 	};
 
+	const replaceIdentityWithLauncher = () =>
+		new Promise<void>(resolve =>
+			f7ready(() => {
+				const { router } = f7.views.main;
+				router.once('routeChanged', () => resolve());
+				router.navigate('/', { clearPreviousHistory: true });
+			}),
+		);
+
 	// Framework7 must have set up its views before anything opened can
 	// navigate. Followed once, in the launcher's window.
 	$effect(() => {
 		if (toolOfThisWindow) return;
-		followWhatOpensTheApp().catch(error =>
-			console.error('Could not follow what opens the app', error),
-		);
+		untilIdentityIsFilledIn()
+			.then(async () => {
+				if (asksIdentityFirst) await replaceIdentityWithLauncher();
+				await followWhatOpensTheApp();
+			})
+			.catch(error =>
+				console.error('Could not follow what opens the app', error),
+			);
 	});
 
 	$effect(() => {

@@ -64,10 +64,13 @@ fn gather(dir: &Dir, root: &std::path::Path, files: &mut BTreeMap<String, Vec<u8
 }
 
 fn files_in(folder: &str) -> Option<BTreeMap<String, Vec<u8>>> {
-    let dir = TEMPLATES.get_dir(folder)?;
+    TEMPLATES.get_dir(folder).map(files_in_embedded_dir)
+}
+
+pub fn files_in_embedded_dir(dir: &Dir) -> BTreeMap<String, Vec<u8>> {
     let mut files = BTreeMap::new();
     gather(dir, dir.path(), &mut files);
-    Some(files)
+    files
 }
 
 fn escaped(text: &str) -> String {

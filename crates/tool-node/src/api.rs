@@ -1,7 +1,7 @@
 //! A tool's calls answered from its network, and from its store.
 
 use serde_json::{Value, json};
-use tool::api::{HostCall, NodeCall};
+use tool::api::{Base64, HostCall, NodeCall};
 use tool::{BlobHash, TopicId};
 use tool_store::{Database, StoreError, StoredBlob};
 
@@ -99,6 +99,10 @@ impl ToolNode {
                 mime,
                 options,
             } => json!(self.store_blob(bytes.0, &mime, options.topic).await?),
+            HostCall::ReadBlob { hash } => {
+                let blob = self.read_blob(&hash).await?;
+                json!(Base64(blob.ok_or(ToolNodeError::BlobNotHere(hash))?.bytes))
+            }
             HostCall::CreateOperation {
                 topic_id,
                 op_type,

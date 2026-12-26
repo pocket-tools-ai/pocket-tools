@@ -10,7 +10,7 @@ use p2panda::{Credentials, RelayUrl, network::MdnsDiscoveryMode, node::AckPolicy
 use p2panda_store::SqliteStore;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tokio::sync::broadcast;
-use tool::{Author, Notification, OpHash, Tool, TopicId, api::NewOperations};
+use tool::{Author, Notification, Op, OpHash, Tool, TopicId, api::NewOperations};
 use tool_store::{Database, StoreError, StoreEvent, ToolStore, Topic};
 
 use crate::{
@@ -237,6 +237,11 @@ impl ToolNode {
     /// The tool's own topics this device is subscribed to, private or not.
     pub fn list_topics(&self) -> Result<Vec<Topic>, StoreError> {
         self.store.topics.subscribed()
+    }
+
+    /// What this device wrote last in the topic.
+    pub fn own_last_op(&self, topic: &TopicId) -> Result<Option<Op>, StoreError> {
+        self.store.last_op_of(topic, &self.author())
     }
 
     /// What the tool's notification makes of the operation `hash` in

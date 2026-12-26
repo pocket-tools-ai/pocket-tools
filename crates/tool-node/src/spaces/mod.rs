@@ -6,9 +6,12 @@ mod open_space;
 
 pub(crate) use open_space::OpenSpace;
 
-use std::sync::{
-    Arc, OnceLock,
-    atomic::{AtomicBool, Ordering},
+use std::{
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
 };
 
 use futures::StreamExt;
@@ -56,6 +59,24 @@ impl PrivateSpace {
     /// p2panda's space, once this device is in it.
     pub fn joined(&self) -> Result<&Space<Envelope>, ToolNodeError> {
         self.joined.get().ok_or(ToolNodeError::NotInTopicYet)
+    }
+
+    /// As `joined`, once this device is in it: also in a space it was in
+    /// before, that takes a moment each time the node opens.
+    pub async fn wait_until_joined(
+        &self,
+        limit: Duration,
+    ) -> Result<&Space<Envelope>, ToolNodeError> {
+        const CHECK_EVERY: Duration = Duration::from_millis(20);
+        let deadline = tokio::time::Instant::now() + limit;
+        loop {
+            let joined = self.joined();
+            let is_over = self.gave_up_joining() || tokio::time::Instant::now() >= deadline;
+            if joined.is_ok() || is_over {
+                return joined;
+            }
+            tokio::time::sleep(CHECK_EVERY).await;
+        }
     }
 
     pub async fn let_in(&self, space: Space<Envelope>) {
@@ -285,6 +306,15 @@ pub struct SpaceTopic {
 impl SpaceTopic {
     pub fn id(&self) -> TopicId {
         self.open.space.topic
+    }
+
+    /// For whoever opens the node only to write in a private topic this device
+    /// was already in: it is in it again a moment after the node opens, and
+    /// until then what it publishes is refused.
+    pub async fn wait_until_joined(&self) -> Result<(), ToolNodeError> {
+        let space = &self.open.space;
+        space.wait_until_joined(blob_crypto::JOIN_WAIT).await?;
+        Ok(())
     }
 
     /// Publishes an operation as this device's author, once the tool's rules

@@ -43,6 +43,15 @@ export async function goBack(app: App) {
 	await app.browser.$('.page-current .navbar .back').click();
 }
 
+/** The first time the app starts it asks the person who they are, before
+ * anything else. */
+export async function fillInIdentity(app: App, name: string) {
+	await app.page('identity-page');
+	await app.browser.$('.page-current input[name="name"]').setValue(name);
+	await app.$('identity-save').click();
+	await app.page('launcher-page');
+}
+
 export function dialog(app: App) {
 	return app.browser.$('.dialog.modal-in');
 }

@@ -6,8 +6,19 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
-	/**  The installed tools as the launcher lists them. */
+	/**  The installed tools, the identity tool among them. */
 	installedTools: (options?: InvokeOptions) => __TAURI_INVOKE<InstalledTool[]>("installed_tools", undefined, options),
+	/**
+	 *  The name the person goes by, empty until they say it, or nothing where
+	 *  there never was an identity tool.
+	 */
+	identityName: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("identity_name", undefined, options),
+	/**  The person's picture, in base64. */
+	identityAvatarJpeg: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("identity_avatar_jpeg", undefined, options),
+	saveIdentity: (name: string, avatar: AvatarChange, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_identity", { name, avatar }, options),
+	/**  The tools that asked who the person is, and what they said to each. */
+	identityPermissions: (options?: InvokeOptions) => __TAURI_INVOKE<IdentityPermission[]>("identity_permissions", undefined, options),
+	setIdentityPermission: (toolId: string, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_identity_permission", { toolId, permission }, options),
 	tool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolInfo>("tool", { toolId }, options),
 	/**  The tool's versions, newest first, as its network last said. */
 	toolVersions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<VersionInfo[]>("tool_versions", { toolId }, options),
@@ -259,6 +270,12 @@ export type AttemptStart = {
 };
 
 /**
+ *  What becomes of the person's picture as they save who they are. A picture
+ *  that could not be read is left as it was, not lost.
+ */
+export type AvatarChange = { kind: "leftAsItWas" } | { kind: "removed" } | { kind: "replaced"; jpegBase64: string };
+
+/**
  *  Who can answer a function that `caller` calls, and what the person has
  *  decided of each.
  */
@@ -391,6 +408,12 @@ export type GoogleClient = {
 	secret: string | null,
 };
 
+/**  A tool that asked who the person is, and what they said. */
+export type IdentityPermission = {
+	toolId: string,
+	permission: Permission,
+};
+
 export type InstalledTool = {
 	id: string,
 	/**
@@ -400,6 +423,7 @@ export type InstalledTool = {
 	manifest: Manifest | null,
 	/**  What it runs, until it moves to another version. */
 	bundle: string,
+	isIdentityTool: boolean,
 };
 
 export type LoggedOp = {

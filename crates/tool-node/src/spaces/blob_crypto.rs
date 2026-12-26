@@ -16,6 +16,8 @@ const NONCE_LEN: usize = 24;
 /// How long a space that was only just made or joined may take to have a
 /// secret to encrypt with.
 const SECRET_WAIT: Duration = Duration::from_secs(10);
+/// How long this device may take to be in the space again after the node opens.
+pub(super) const JOIN_WAIT: Duration = Duration::from_secs(10);
 const AUTHENTICATION_TAG_LEN: usize = 16;
 
 fn failed(error: impl std::fmt::Display) -> ToolNodeError {
@@ -24,7 +26,7 @@ fn failed(error: impl std::fmt::Display) -> ToolNodeError {
 
 impl SpaceTopic {
     pub(crate) async fn encrypt_blob(&self, plaintext: &[u8]) -> Result<Vec<u8>, ToolNodeError> {
-        let space = self.open.space.joined()?;
+        let space = self.open.space.wait_until_joined(JOIN_WAIT).await?;
         let deadline = tokio::time::Instant::now() + SECRET_WAIT;
         loop {
             let encrypted = space
@@ -49,7 +51,7 @@ impl SpaceTopic {
     }
 
     pub(crate) async fn decrypt_blob(&self, blob: &[u8]) -> Result<Vec<u8>, ToolNodeError> {
-        let space = self.open.space.joined()?;
+        let space = self.open.space.wait_until_joined(JOIN_WAIT).await?;
         if blob.len() < SECRET_ID_LEN + NONCE_LEN {
             return Err(ToolNodeError::NotAnEncryptedBlob);
         }
