@@ -1,3 +1,4 @@
+import type { RealtimeToken } from '@tanstack/ai/client';
 import { queryOptions } from '@tanstack/svelte-query';
 import { isTauri } from '@tauri-apps/api/core';
 import { fetch as fetchThroughTheApp } from '@tauri-apps/plugin-http';
@@ -81,6 +82,11 @@ async function callGateway<T>(path: string, body?: object): Promise<T> {
 		);
 	return said;
 }
+
+/** What the voice's realtime client connects with: the provider's signed URL,
+ * for the person signed in and with credits left. */
+export const voiceTalkToken = () =>
+	callGateway<RealtimeToken>('/voice/talk', {});
 
 export async function saveSession(session: string | null) {
 	if (session) await accountStore.set('session', session);

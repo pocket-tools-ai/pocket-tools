@@ -6,7 +6,6 @@ mod models;
 mod refusal;
 mod revenuecat;
 mod signin;
-mod talk_meter;
 mod voice;
 
 use std::{sync::Arc, time::Duration};
@@ -45,8 +44,7 @@ pub struct ModelApi {
 #[derive(Clone, Debug)]
 pub struct VoiceApi {
     pub api: ModelApi,
-    /// An id or a name; `None` is ElevenLabs' own choice.
-    pub voice_name: Option<String>,
+    pub agent_id: Option<String>,
     pub charged_every: Duration,
 }
 
@@ -72,7 +70,7 @@ impl Config {
                     api_url: "https://api.elevenlabs.io".to_string(),
                     api_key: elevenlabs_api_key,
                 },
-                voice_name: None,
+                agent_id: None,
                 charged_every: Duration::from_secs(30),
             },
             payment: None,
@@ -130,7 +128,7 @@ pub fn router(config: Config) -> Router {
         .route("/v1/messages", post(coding::messages))
         .layer(limited(config.coding_calls));
     let others = Router::new()
-        .route("/voice/live", get(voice::live))
+        .route("/voice/talk", post(voice::talk))
         .merge(account::routes(account_credits.clone()))
         .layer(limited(config.other_calls));
     let state = AppState {

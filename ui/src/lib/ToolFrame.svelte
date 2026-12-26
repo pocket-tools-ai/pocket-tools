@@ -37,10 +37,12 @@
 	const openedAt = untrack(() => route);
 
 	// The frame shares none of the app's storage: the tool learns these from its
-	// address.
+	// address. A look only when one was forced: otherwise the tool takes the
+	// device's, as Framework7 does.
+	const theme = chosenTheme();
 	const themedSrc = $derived(
 		`${src}?${new URLSearchParams({
-			theme: chosenTheme(),
+			...(theme !== 'auto' ? { theme } : {}),
 			...(openedAt ? { route: openedAt } : {}),
 		})}`,
 	);

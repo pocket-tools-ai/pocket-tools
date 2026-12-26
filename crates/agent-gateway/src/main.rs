@@ -8,7 +8,7 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 #[derive(Parser, Debug)]
 #[command(name = "agent-gateway")]
 #[command(
-    about = "Holds the keys of the tool editor's models: relays the coding model's calls and the talk with the voice model, for whoever signed in and holds a plan with credits left"
+    about = "Holds the keys of the tool editor's models: relays the coding model's calls and signs talks with the voice agent, for whoever signed in and holds a plan with credits left"
 )]
 struct Args {
     /// Address the HTTP API listens on
@@ -19,14 +19,14 @@ struct Args {
     #[arg(long, env = "ANTHROPIC_API_KEY", hide_env_values = true)]
     anthropic_api_key: Option<String>,
 
-    /// The key the talk with the voice model is opened with
+    /// The key talks with the voice agent are signed with
     #[arg(long, env = "ELEVENLABS_API_KEY", hide_env_values = true)]
     elevenlabs_api_key: Option<String>,
 
-    /// The id of the ElevenLabs voice it talks with; without one,
-    /// ElevenLabs' own choice
-    #[arg(long, env = "ELEVENLABS_VOICE")]
-    elevenlabs_voice: Option<String>,
+    /// The id of the voice agent at ElevenLabs, which `just dev voice-agent`
+    /// writes
+    #[arg(long, env = "ELEVENLABS_AGENT_ID")]
+    elevenlabs_agent_id: Option<String>,
 
     /// Charge nobody and let anybody call: for development only
     #[arg(long)]
@@ -129,12 +129,12 @@ async fn main() -> anyhow::Result<()> {
         given(args.anthropic_api_key.clone()),
         given(args.elevenlabs_api_key.clone()),
     );
-    config.voice.voice_name = given(args.elevenlabs_voice.clone());
+    config.voice.agent_id = given(args.elevenlabs_agent_id.clone());
     if config.coding.api_key.is_none() {
         tracing::warn!("no ANTHROPIC_API_KEY: the coding model is off");
     }
-    if config.voice.api.api_key.is_none() {
-        tracing::warn!("no ELEVENLABS_API_KEY: voice is off");
+    if config.voice.api.api_key.is_none() || config.voice.agent_id.is_none() {
+        tracing::warn!("no ELEVENLABS_API_KEY or no ELEVENLABS_AGENT_ID: voice is off");
     }
     config.payment = payment_config(&args)?;
     if config.payment.is_none() {

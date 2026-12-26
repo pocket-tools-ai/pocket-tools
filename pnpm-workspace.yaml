@@ -23,3 +23,6 @@ minimumReleaseAgeExclude:
   - '@tanstack/ai-svelte@1.5.0'
   - '@tanstack/ai-utils@1.2.0'
   - '@tanstack/ai@1.15.0'
+
+patchedDependencies:
+  '@tanstack/ai-elevenlabs@1.2.1': patches/@tanstack__ai-elevenlabs@1.2.1.patch

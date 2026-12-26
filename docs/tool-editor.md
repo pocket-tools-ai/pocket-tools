@@ -224,8 +224,10 @@ The app serves a tool nothing but the files in its `ui/`, the tool API
 A tool carries the libraries it uses in its own `ui/lib/`, Framework7
 included: its copy weighs about 1.5 MB. So a tool keeps
 looking as it was made whatever Framework7 the app moves to. The one thing
-the app passes is the look chosen in it, in the frame's address as
-`?theme=`, which the examples start Framework7 with.
+the app may pass is a look forced on it (from the console, or by the
+end-to-end tests), in the frame's address as `?theme=ios` or `?theme=md`,
+which the examples start Framework7 with. Otherwise there is none, and the
+tool takes the device's look: an `auto` there, the examples read as iOS.
 
 It is this device's from the moment it is created: its genesis names this
 device as its author, with a nonce of its own. It is nowhere but the editor
@@ -380,60 +382,55 @@ Tests stand in for the gateway.
 
 - **The coding model's calls go through the gateway**; the loop, the files,
   the check and the data stay on the phone.
-- **So does the talk with the voice model**, through a socket of the
-  gateway's that passes everything along both ways.
-- The gateway says which models those are, so they change with a new
-  gateway, without a new app.
+- **A talk with the voice begins at the gateway**: it gives whoever is signed
+  in with credits left a signed URL to the voice agent, and charges the talk
+  once ElevenLabs says what it cost. The talk itself goes from the phone to
+  ElevenLabs.
 - Each call carries the session of whoever is signed in. One the gateway
   refuses answers `401` or `402`, and the editor asks to sign in or offers
   the plan.
 
-The models, written in the gateway's code: Claude Sonnet 5.6 codes, Eleven
-Realtime Max talks: Mini says it makes a change and never calls for it.
+The coding model is written in the gateway's code: Claude Sonnet 5.6. The
+voice is an ElevenLabs agent running Eleven Realtime Max, which calls the
+editor's functions where Mini only said it would.
 
 ## The voice module
 
 `ui/src/lib/voice`. The editor knows one interface: start, stop listening,
 close, how loud the person and the voice are now, what each of them says as
-text, and the four calls a voice model may make. `eleven-realtime.ts` is the one
-implementation: a WebSocket through the agent gateway to ElevenLabs' Eleven
-Realtime, which speaks the protocol of OpenAI's Realtime API; sound
-going up and coming down as 24 kHz PCM (ElevenLabs takes no other), the four calls declared as
-functions, and both sides transcribed by the model. The tags the model
-directs its voice with, such as `[cheerful]`, are left out of what is shown.
-How loud each side is comes from an analyser on the microphone and one on
-what is played. `startVoice` starts it directly: another provider
-would be another file, and a choice between them there.
+text, and the four calls the voice may make. `realtime-voice.ts` is the one
+implementation, on TanStack AI's realtime client with its ElevenLabs
+adapter: another provider is another adapter and its token from the gateway.
+A patch of ours (`patches/`) makes the adapter mute the microphone, which it
+otherwise only says it does.
 
-The voice model is told to speak the person's language, Catalan unless they
-speak another, to say a few words before it calls, and never to describe a
-tool it cannot see. It is told what was said in the editor before it began,
-typed or spoken, so a talk goes on from the conversation. It greets only
-the first talk of an editor. Each of its turns, and each of the person's,
-is a line of the conversation that grows as it is said.
+`agent.ts` is what the agent is: its prompt, the same for every talk, and its
+four functions. `scripts/voice-agent.mts` (`just dev voice-agent`) writes
+them to ElevenLabs, and the app declares the same functions as client tools.
+What differs per talk the editor tells the agent as it begins, in a message
+plainly its own, "(Not the person but the editor: …)": the tool's name,
+whether it is new, what was said in the editor before, and whether to greet,
+which only the first talk of an editor does. How a change or a question
+ended goes the same way, a plan to be read whole. Told less plainly, the
+model answered the editor as if the person had said it.
 
-When the person is not heard, the model is sent silence in place of the
-microphone: it tells the end of a turn by the silence after it, and hangs up
-on whoever sends nothing for a minute. They are not heard:
+The voice is told to speak the person's language, Catalan unless they speak
+another, to say a few words before it calls, and never to describe a tool it
+cannot see. Each of its turns, and each of the person's, is a line of the
+conversation; what the editor tells it is not. The tags it directs its voice
+with, such as `[cheerful]`, are left out of what is shown.
 
-- while muted;
-- on a computer other than Linux, while the voice speaks: there the
-  microphone hears it, since the webview cancels no echo. On a phone and on
-  Linux the person can talk over it.
-
-The model gives up on a call that is still open when the person says
-something else. That is why the slow ones are answered as they begin.
+The slow calls are answered as they begin, and the agent is told later how
+they ended: so the person can go on talking, or stop it, meanwhile.
 
 A talk is paid for by the minute, whoever speaks. So one in which nobody has
 spoken for three minutes, muted or not, ends, and the editor goes back home,
 where the mic starts another. While a change is made it stays, to say what
-changed.
+changed. A talk that broke, after lasting over a minute, is begun again with
+what was said until then, and nobody is greeted again.
 
-ElevenLabs can't resume a talk. One that broke or reached two hours, after
-lasting over a minute, is begun again with what was said until then in its
-instructions, and nobody is greeted again; otherwise the editor goes back
-home. Each is a talk of its own for the gateway, admitted and paid for as
-any.
+On a computer the webview cancels no echo of what it plays: there the voice
+may hear itself, unless the person uses headphones.
 
 ## Left out on purpose
 
@@ -450,5 +447,5 @@ any.
   development; it has no droplet recipe yet.
 - **How good the voice is in Catalan.** Nobody measured it. Catalan is on
   Eleven Realtime's list of languages, and that is all that is known. The
-  voice it talks with by default is an English one: `ELEVENLABS_VOICE` on
-  the gateway names another.
+  agent's voice is ElevenLabs' default until `scripts/voice-agent.mts` names
+  another.

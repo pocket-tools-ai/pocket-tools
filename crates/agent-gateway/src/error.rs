@@ -20,4 +20,6 @@ pub(crate) enum Error {
     NotSignedForTheApp(&'static str),
     #[error("the signer has no such key")]
     SignerHasNoSuchKey,
+    #[error("the signed URL names no talk")]
+    SignedUrlNamesNoTalk,
 }

@@ -4,7 +4,9 @@ use std::time::Duration;
 
 use agent_gateway::{Config, RateLimit, router};
 use axum::http::StatusCode;
-use common::{Provider, coding_call, events_of, free_coding_config, said, serve, streamed};
+use common::{
+    Provider, coding_call, events_of, free_coding_config, post_json, said, serve, streamed,
+};
 use futures_util::StreamExt;
 use serde_json::{Value, json};
 
@@ -156,12 +158,9 @@ async fn only_tools_the_phone_runs_itself_and_the_web_ones_reach_the_coding_mode
 async fn a_gateway_without_keys_says_what_is_not_set_up() {
     let gateway = serve(router(Config::new(None, None))).await;
 
-    let live = format!("{}/voice/live", gateway.replacen("http", "ws", 1));
-    let refused = tokio_tungstenite::connect_async(live).await.unwrap_err();
-    let tokio_tungstenite::tungstenite::Error::Http(answer) = refused else {
-        panic!("{refused}");
-    };
-    assert_eq!(answer.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let (status, answer) = post_json(&format!("{gateway}/voice/talk"), &json!({})).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(answer["error"], "voice is not set up on this gateway");
 
     let (status, answer) = coding_call(&gateway, None, &json!({})).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);

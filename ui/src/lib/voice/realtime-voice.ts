@@ -1,0 +1,177 @@
+// The editor's voice on TanStack AI's realtime client: which provider talks
+// is the adapter's, and the token for a talk the agent gateway's.
+import { toolDefinition } from '@tanstack/ai';
+import { RealtimeClient } from '@tanstack/ai-client';
+import { elevenlabsRealtime } from '@tanstack/ai-elevenlabs';
+import type { RealtimeMessage } from '@tanstack/ai/client';
+
+import { messageOf } from '../errors';
+import { voiceTalkToken } from '../gateway';
+import { expectMicrophoneRequest } from '../microphone';
+import { type Line, VOICE_FUNCTIONS, requestEnded } from './agent';
+import type { Voice, VoiceCalls, VoiceOptions } from './voice';
+
+/** What the model says, without the tags it directs its voice with, such as
+ * `[cheerful]`. */
+export function removeVoiceTags(said: string): string {
+	return said
+		.replace(/\s*\[\p{Ll}[\p{L} '’-]*\]/gu, '')
+		.replace(/\s+/g, ' ')
+		.trim();
+}
+
+/** A line of the conversation: what the agent said, or the person's words
+ * as heard. What the editor told the agent comes as text, not audio, and is
+ * none. */
+export function lineToShow(message: RealtimeMessage): Line | undefined {
+	const transcript = message.parts
+		.map(part => (part.type === 'audio' ? (part.transcript ?? '') : ''))
+		.join(' ')
+		.trim();
+	if (message.role === 'assistant') {
+		const said = removeVoiceTags(transcript);
+		return said ? { from: 'agent', text: said } : undefined;
+	}
+	// A silence they kept is told as a turn of its own, "...".
+	const hasWords = /[\p{L}\p{N}]/u.test(transcript);
+	return hasWords ? { from: 'person', text: transcript } : undefined;
+}
+
+/** A change or a question is answered at once, and the agent is told how it
+ * ended when it does: `tellAgent` sends it. */
+export function startRequest(
+	what: string,
+	request: Promise<string>,
+	tellAgent: (text: string) => void,
+): string {
+	const tell = (how: string) => tellAgent(requestEnded(what, how));
+	request.then(tell, error => tell(`not done. ${messageOf(error)}`));
+	return 'It has begun. The editor will tell you how it ended.';
+}
+
+/** What the agent is answered when it calls one of `VOICE_FUNCTIONS`. */
+export async function answerToolCall(
+	name: string,
+	input: Record<string, unknown>,
+	calls: VoiceCalls,
+	tellAgent: (text: string) => void,
+): Promise<string> {
+	const text = (argument: string) => String(input[argument] ?? '');
+	switch (name) {
+		case 'request_change':
+			return startRequest(
+				'the change you asked for',
+				calls.requestChange(text('request')),
+				tellAgent,
+			);
+		case 'ask_question':
+			return startRequest(
+				'the question you asked',
+				calls.askQuestion(text('question')),
+				tellAgent,
+			);
+		case 'name_tool':
+			return calls.nameTool(text('name'));
+		case 'stop_request':
+			calls.stopRequest();
+			return 'Stopped, if anything was under way.';
+		default:
+			throw new Error(`There is no function ${name}`);
+	}
+}
+
+// ElevenLabs measures a level as the mean of the voice's spectrum, which
+// speech keeps low: measured in the app, a person speaking reaches about 0.04
+// and the agent about 0.3. Scaled so that speech reaches the top.
+const PERSON_LEVEL_SCALE = 14;
+const MODEL_LEVEL_SCALE = 2.5;
+
+export async function startRealtimeVoice(
+	options: VoiceOptions,
+): Promise<Voice> {
+	let isClosedByUs = false;
+	let isListening = true;
+	// The agent's next turn retells how a request ended: the conversation has
+	// the editor's own words for it already, and does not show it twice.
+	let isRetellingNext = false;
+	const tellHowItEnded = (text: string) => {
+		isRetellingNext = true;
+		client.sendText(text);
+	};
+
+	const tools = VOICE_FUNCTIONS.map(fn =>
+		toolDefinition({
+			name: fn.name,
+			description: fn.description,
+			inputSchema: fn.parameters,
+		}).client(input =>
+			answerToolCall(
+				fn.name,
+				(input ?? {}) as Record<string, unknown>,
+				options.calls,
+				tellHowItEnded,
+			).catch(error => `Error: ${messageOf(error)}`),
+		),
+	);
+
+	const client = new RealtimeClient({
+		adapter: elevenlabsRealtime(),
+		getToken: voiceTalkToken,
+		tools,
+		onMessage: message => {
+			const line = lineToShow(message);
+			if (!line) return;
+			if (line.from === 'person') {
+				// What it says next answers them.
+				isRetellingNext = false;
+				options.onHeard(line.text);
+			} else if (isRetellingNext) {
+				isRetellingNext = false;
+			} else {
+				options.onSaid(line.text, true);
+			}
+		},
+		onModeChange: mode => options.onSpeaking(mode === 'speaking'),
+		onDisconnect: () => {
+			if (!isClosedByUs) options.onClosed(new Error('the talk ended'));
+		},
+	});
+
+	// The app lets the webview have the microphone only when it expects it.
+	await expectMicrophoneRequest();
+	try {
+		await client.connect();
+	} catch (error) {
+		client.destroy();
+		throw error;
+	}
+	client.sendText(options.opening);
+	if (options.requestUnderWay)
+		startRequest(
+			'what was under way before this talk',
+			options.requestUnderWay,
+			tellHowItEnded,
+		);
+
+	return {
+		setListening(wanted) {
+			isListening = wanted;
+			if (wanted) client.startListening();
+			else client.stopListening();
+		},
+		levels() {
+			const audio = client.audio;
+			const person = isListening ? (audio?.inputLevel ?? 0) : 0;
+			const model = audio?.outputLevel ?? 0;
+			return {
+				person: Math.min(1, person * PERSON_LEVEL_SCALE),
+				model: Math.min(1, model * MODEL_LEVEL_SCALE),
+			};
+		},
+		close() {
+			if (isClosedByUs) return;
+			isClosedByUs = true;
+			void client.disconnect().finally(() => client.destroy());
+		},
+	};
+}

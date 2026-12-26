@@ -1,19 +1,9 @@
 import type { OrbState } from '../VoiceOrb.svelte';
 import { toast } from '../dialogs';
-import {
-	type GatewayRefusalReason,
-	gatewaySession,
-	refusalReasonOf,
-} from '../gateway';
+import { type GatewayRefusalReason, refusalReasonOf } from '../gateway';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import {
-	type Line,
-	type Voice,
-	startVoice,
-	voiceInstructions,
-	voiceOpening,
-} from '../voice/voice';
+import { talkOpening } from '../voice/agent';
+import { type Line, type Voice, startVoice } from '../voice/voice';
 import type { Conversation } from './conversation.svelte';
 import type { Draft } from './draft';
 
@@ -92,20 +82,16 @@ export class LiveTalk {
 		const startedAt = Date.now();
 		const { draft, conversation } = this;
 		try {
-			const [session, { name, blank }] = await Promise.all([
-				gatewaySession(),
-				draft.readDraft(),
-			]);
-			const started = await startVoice(session, {
-				instructions: voiceInstructions(
-					name,
-					blank,
-					conversation.lines.map(({ from, text }) => ({ from, text })),
-				),
-				// It greets once, not each time a talk begins.
-				opening: this.talkedBefore ? '' : voiceOpening(blank),
+			const { name, blank } = await draft.readDraft();
+			const started = await startVoice({
+				opening: talkOpening({
+					toolName: name,
+					isBlank: blank,
+					before: conversation.lines.map(({ from, text }) => ({ from, text })),
+					// It greets once, not each time a talk begins.
+					speaksFirst: !this.talkedBefore,
+				}),
 				requestUnderWay: this.requestUnderWay,
-				language: getLocale() === 'en' ? 'en-US' : 'ca-ES',
 				calls: {
 					requestChange: request =>
 						this.follow(conversation.ask('change', request)),
@@ -118,8 +104,7 @@ export class LiveTalk {
 				// All it says is shown, also how a request ended, which the
 				// conversation has a line of already.
 				onSaid: (said, newTurn) => this.turnGrew('agent', said, newTurn),
-				onHeard: (heard, isAboveAnswer) =>
-					this.turnGrew('person', heard, true, isAboveAnswer),
+				onHeard: heard => this.turnGrew('person', heard, true),
 				onSpeaking: now => (this.speaking = now),
 				onClosed: ended => {
 					// The person ended it: it is not renewed.
@@ -172,20 +157,13 @@ export class LiveTalk {
 		if (await this.conversation.handleGatewayRefusal(refused)) this.begin(true);
 	}
 
-	private turnGrew(
-		from: Line['from'],
-		text: string,
-		newTurn: boolean,
-		isAboveAnswer = false,
-	) {
+	private turnGrew(from: Line['from'], text: string, newTurn: boolean) {
 		this.lastActiveAt = Date.now();
 		const turn = this.growingLineIds[from];
-		const above = isAboveAnswer ? this.growingLineIds.agent : undefined;
 		if (newTurn || turn === undefined)
 			this.growingLineIds[from] = this.conversation.addLineOnlyForPerson(
 				from,
 				text,
-				above,
 			);
 		else this.conversation.replaceLineText(turn, text);
 	}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Message, Messages } from 'framework7-svelte';
+	import Markdown from 'svelte-exmarkdown';
 
 	import { m } from '../paraglide/messages.js';
 	import WorkingLine from './WorkingLine.svelte';
@@ -20,10 +21,21 @@
 	const working = $derived(lines.filter(line => line.isWorking));
 
 	let scroller = $state<HTMLElement>();
+	// What comes in follows only someone at the bottom: one who scrolled up to
+	// read stays there, as the working line changes every few seconds.
+	let isAtBottom = true;
+	const NEAR_THE_BOTTOM_PX = 24;
+
+	function noteWhereScrolled() {
+		if (!scroller) return;
+		const { scrollHeight, scrollTop, clientHeight } = scroller;
+		isAtBottom = scrollHeight - scrollTop - clientHeight < NEAR_THE_BOTTOM_PX;
+	}
 
 	$effect(() => {
 		const shown = lines.map(line => line.text).join('\n');
-		if (scroller && shown) scroller.scrollTop = scroller.scrollHeight;
+		if (scroller && shown && isAtBottom)
+			scroller.scrollTop = scroller.scrollHeight;
 	});
 
 	// Their answer comes in as a new bubble, not as the waiting line changed.
@@ -39,6 +51,7 @@
 <div
 	class="conversation"
 	bind:this={scroller}
+	onscroll={noteWhereScrolled}
 	aria-live="polite"
 	data-testid="editor-conversation"
 >
@@ -55,7 +68,6 @@
 		{#each said as line, at (line.id)}
 			<Message
 				type={line.from === 'person' ? 'sent' : 'received'}
-				text={line.text}
 				first={!sameAsBefore(at)}
 				last={!sameAsAfter(at)}
 				tail={!sameAsAfter(at)}
@@ -63,7 +75,16 @@
 				data-testid={line.from === 'person'
 					? 'editor-person-line'
 					: 'editor-agent-line'}
-			/>
+			>
+				{#snippet text()}
+					<!-- The agents write Markdown; what the person said is shown as said. -->
+					{#if line.from === 'person'}
+						{line.text}
+					{:else}
+						<div class="markdown"><Markdown md={line.text} /></div>
+					{/if}
+				{/snippet}
+			</Message>
 		{/each}
 		{#each working as line (`${line.id}-working`)}
 			<WorkingLine text={line.text} />
@@ -72,6 +93,18 @@
 </div>
 
 <style>
+	.markdown :global(:is(p, ul, ol)) {
+		margin: 0 0 0.5em;
+	}
+
+	.markdown :global(:is(ul, ol)) {
+		padding-inline-start: 1.25em;
+	}
+
+	.markdown :global(:last-child) {
+		margin-bottom: 0;
+	}
+
 	.conversation {
 		flex: 1;
 		min-width: 0;

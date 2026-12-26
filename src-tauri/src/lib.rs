@@ -19,8 +19,6 @@ mod tool_folder_addresses;
 mod tool_folder_files;
 #[cfg(desktop)]
 mod tool_windows;
-#[cfg(target_os = "linux")]
-mod voice_sound;
 
 use filesystem::FileSystem;
 use tauri::Manager;
@@ -106,8 +104,6 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let state = tauri::async_runtime::block_on(app_state::AppState::get_or_open(files))?;
     app.manage(pending_installs::PendingInstalls::default());
     app.manage(notifications::RouteOnScreenRequests::default());
-    #[cfg(target_os = "linux")]
-    app.manage(voice_sound::VoiceSound::default());
     #[cfg(desktop)]
     app.manage(tool_windows::ToolWindows::default());
     app.manage(state.tools.clone());
