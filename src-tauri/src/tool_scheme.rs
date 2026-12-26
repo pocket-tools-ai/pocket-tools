@@ -2,17 +2,19 @@
 //! a tool's from the bundle it runs and its network, an editor's from its
 //! draft, what its check renders and its copy of the tool's data.
 
-use tauri::http::{Response, StatusCode};
+use tauri::http::{Response, StatusCode, Uri};
 use tool_node::ShownBlob;
 
 use crate::{
     editors::Editors,
-    tool_protocol::{Folder, FolderRequest, parse, serve, status},
+    tool_protocol::{Folder, FolderRequest, folder_and_path, parse, serve, status},
 };
 use tools_runtime::ToolsRuntime;
 
-pub async fn respond(tools: &ToolsRuntime, editors: &Editors, uri_path: &str) -> Response<Vec<u8>> {
-    let Some((folder, request)) = parse(uri_path) else {
+pub async fn respond(tools: &ToolsRuntime, editors: &Editors, uri: &Uri) -> Response<Vec<u8>> {
+    let Some((folder, request)) =
+        folder_and_path(uri).and_then(|(folder, path)| parse(folder, path))
+    else {
         return status(StatusCode::NOT_FOUND);
     };
     let found = find(tools, editors, &folder, &request).await;
@@ -60,15 +62,11 @@ async fn find(
 }
 
 #[cfg(feature = "e2e-tests")]
-pub async fn respond_in_app_origin(app: &tauri::AppHandle, uri_path: &str) -> Response<Vec<u8>> {
+pub async fn respond_in_app_origin(app: &tauri::AppHandle, uri: &Uri) -> Response<Vec<u8>> {
     use tauri::{Manager, http::header};
-    if let Some(tool_path) = uri_path.strip_prefix("/__tools") {
-        return respond(
-            &app.state::<ToolsRuntime>(),
-            &app.state::<Editors>(),
-            tool_path,
-        )
-        .await;
+    let uri_path = uri.path();
+    if uri_path.starts_with("/__tools/") {
+        return respond(&app.state::<ToolsRuntime>(), &app.state::<Editors>(), uri).await;
     }
     // Taking over the app's scheme takes over Tauri's serving of its files.
     let Some(asset) = app.asset_resolver().get(uri_path.to_string()) else {
@@ -97,24 +95,25 @@ mod tests {
         (device, compra)
     }
 
-    async fn respond(device: &Device, uri_path: &str) -> Response<Vec<u8>> {
-        super::respond(&device.tools, &Editors::default(), uri_path).await
+    async fn respond(device: &Device, folder: Folder<'_>, path: &str) -> Response<Vec<u8>> {
+        let uri = format!("{}{path}", folder.url()).parse().unwrap();
+        super::respond(&device.tools, &Editors::default(), &uri).await
     }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn serves_the_files_of_a_tools_page_and_no_others() {
         let (device, compra) = with_tool().await;
-        let response = respond(&device, &format!("/{compra}/index.html")).await;
+        let response = respond(&device, Folder::Tool(compra), "index.html").await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.body().as_slice(), b"<h1>Hola</h1>");
         // Its page's alone: what else is in its bundle is not the page's to
         // read.
         for path in ["rules/topics/items/topic.json", "genesis.json", "icon.svg"] {
-            let elsewhere = respond(&device, &format!("/{compra}/{path}")).await;
+            let elsewhere = respond(&device, Folder::Tool(compra), path).await;
             assert_eq!(elsewhere.status(), StatusCode::NOT_FOUND);
         }
         // The launcher shows its icon, from a folder that has nothing else.
-        let icon = respond(&device, &format!("/{compra}.icon/icon.svg")).await;
+        let icon = respond(&device, Folder::Icon(compra), "icon.svg").await;
         assert_eq!(icon.body().as_slice(), b"<svg/>");
         assert_eq!(icon.headers()["content-type"], "image/svg+xml");
         device.close().await;
@@ -123,15 +122,20 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_missing_file_tool_or_editor_is_not_found() {
         let (device, compra) = with_tool().await;
-        let response = respond(&device, &format!("/{compra}/nope.js")).await;
+        let response = respond(&device, Folder::Tool(compra), "nope.js").await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         let not_installed = NetworkId::of(b"some other tool");
-        let no_tool = respond(&device, &format!("/{not_installed}/index.html")).await;
+        let no_tool = respond(&device, Folder::Tool(not_installed), "index.html").await;
         assert_eq!(no_tool.status(), StatusCode::NOT_FOUND);
-        let no_render = respond(&device, "/some-editor.render/index.html").await;
+        let no_render = respond(&device, Folder::RenderOfEditor("some-editor"), "index.html").await;
         assert_eq!(no_render.status(), StatusCode::NOT_FOUND);
         let blob = BlobHash::of(b"a picture");
-        let no_editor = respond(&device, &format!("/some-editor.draft/__blobs/{blob}")).await;
+        let no_editor = respond(
+            &device,
+            Folder::DraftOfEditor("some-editor"),
+            &format!("__blobs/{blob}"),
+        )
+        .await;
         assert_eq!(no_editor.status(), StatusCode::NOT_FOUND);
         device.close().await;
     }
@@ -144,11 +148,16 @@ mod tests {
             .store_blob(b"a picture".to_vec(), "image/png", None)
             .await
             .unwrap();
-        let shown = respond(&device, &format!("/{compra}/__blobs/{picture}")).await;
+        let shown = respond(&device, Folder::Tool(compra), &format!("__blobs/{picture}")).await;
         assert_eq!(shown.body().as_slice(), b"a picture");
         assert_eq!(shown.headers()[header::CONTENT_TYPE], "image/png");
         let elsewhere = BlobHash::of(b"elsewhere");
-        let missing = respond(&device, &format!("/{compra}/__blobs/{elsewhere}")).await;
+        let missing = respond(
+            &device,
+            Folder::Tool(compra),
+            &format!("__blobs/{elsewhere}"),
+        )
+        .await;
         assert_eq!(missing.status(), StatusCode::NOT_FOUND);
         device.close().await;
     }

@@ -1,4 +1,4 @@
-/* global window, Blob, btoa, console, URLSearchParams */
+/* global window, Blob, btoa, console, DOMException, URLSearchParams */
 // The only way out of a tool's sandbox: every call is a message to the app
 // that hosts the tool, and every answer is a message back.
 const pendingCalls = new Map();
@@ -42,6 +42,36 @@ function call(method, ...args) {
 		send({ kind: 'call', id, method, args });
 	});
 }
+
+const refused = message => new DOMException(message, 'NotAllowedError');
+
+// The browser doesn't ask the person which tool may listen: the app does, and
+// refuses every request it was not told to expect.
+function askTheAppBeforeTheMicrophone(devices) {
+	const getUserMedia = devices.getUserMedia.bind(devices);
+	devices.getUserMedia = async constraints => {
+		if (constraints?.audio) await letMeRequestMicrophone();
+		return getUserMedia(constraints);
+	};
+}
+
+async function letMeRequestMicrophone() {
+	if (readOnly) {
+		offerApp();
+		throw refused('only the app has a microphone for a tool');
+	}
+	const asked = new Promise((resolve, reject) => {
+		const id = ++lastId;
+		pendingCalls.set(id, { resolve, reject });
+		send({ kind: 'microphone', id });
+	});
+	await asked.catch(error => {
+		throw refused(error.message);
+	});
+}
+
+// There is none where the page is not secure.
+if (window.navigator.mediaDevices) askTheAppBeforeTheMicrophone(window.navigator.mediaDevices);
 
 /**
  * Tells whoever shows the tool where in it the person is now, such as

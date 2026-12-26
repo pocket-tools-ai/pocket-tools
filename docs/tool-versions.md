@@ -21,7 +21,7 @@ byte for byte from then on.
   genesis written with other spaces is the same tool.
 - **The tool's id is its network's**, written as 64 lowercase hex: the same
   on every device that has it. Its data's folder, its record in the
-  personal space and its URLs (`tool://localhost/<id>/…`) go by it. A
+  personal space and its URLs (`tool://<id>.localhost/…`) go by it. A
   tool and its network are one: a device can't install the same network
   twice, and a clone has a network of its own.
 - `author` is the device that made the tool. Only the author publishes its

@@ -100,6 +100,10 @@ pub(crate) enum PersonalOp {
     DenyBridgedCallPermission(BridgedCall),
     /// Of those granted, the one that answers when only one should.
     SetPreferredBridgedCallTarget(BridgedCall),
+    SetMicrophonePermission {
+        network_id: NetworkId,
+        permission: Permission,
+    },
 }
 
 /// What the personal space holds, after every operation so far.
@@ -110,6 +114,7 @@ pub(crate) struct PersonalSpaceContents {
     pub identity_tool_id: Option<NetworkId>,
     /// By the tool that calls and the function.
     pub decided_permissions: HashMap<(NetworkId, FunctionHash), DecidedPermissions>,
+    pub microphone_permissions: HashMap<NetworkId, Permission>,
     // What this device publishes is applied as it is published, and then
     // arrives like anyone's.
     applied: HashSet<Hash>,
@@ -145,6 +150,7 @@ impl PersonalSpaceContents {
                 // Installed again, it asks again.
                 self.decided_permissions
                     .retain(|(caller, _), _| *caller != network_id);
+                self.microphone_permissions.remove(&network_id);
             }
             PersonalOp::GrantBridgedCallPermission(call) => {
                 let decided = self.decided_permissions_mut(&call);
@@ -156,6 +162,12 @@ impl PersonalSpaceContents {
             }
             PersonalOp::SetPreferredBridgedCallTarget(call) => {
                 self.decided_permissions_mut(&call).preferred = Some(call.target);
+            }
+            PersonalOp::SetMicrophonePermission {
+                network_id,
+                permission,
+            } => {
+                self.microphone_permissions.insert(network_id, permission);
             }
         }
         true

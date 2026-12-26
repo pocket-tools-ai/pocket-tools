@@ -7,6 +7,7 @@ pub mod editor;
 mod error;
 pub mod error_reports;
 pub mod gateway;
+pub mod microphone;
 pub mod notifications;
 pub mod personal;
 pub mod tools;

@@ -8,6 +8,7 @@
 		dismissQuestions,
 		personOnScreen,
 	} from '../lib/bridged-call-dialogs';
+	import { ToolMicrophone, toolsCanHaveMicrophone } from '../lib/microphone';
 	import { queryClient } from '../lib/queries/client';
 	import { toolQueries } from '../lib/queries/tools';
 	import { ToolApi } from '../lib/tool-api';
@@ -21,6 +22,16 @@
 
 	const toolId = $derived(f7route.params.toolId);
 	const api = $derived(new ToolApi({ tool: toolId }, personOnScreen));
+	const microphone = $derived(
+		new ToolMicrophone(toolId, { isOutOfSight, unloadTool }),
+	);
+	let isUnloaded = $state(false);
+	let routeWhenUnloaded = $state<string>();
+	function unloadTool() {
+		routeWhenUnloaded = saidRoute;
+		isUnloaded = true;
+	}
+	const loadTool = () => (isUnloaded = false);
 
 	// The tool's network runs only while the tool is on screen, and opening
 	// it moves the tool to its author's newest version first. The tool loads
@@ -57,8 +68,10 @@
 
 	$effect(() => {
 		const onScreen = api;
+		const itsMicrophone = microphone;
 		return () => {
 			onScreen.leave();
+			itsMicrophone.leave();
 			dismissQuestions();
 		};
 	});
@@ -71,6 +84,14 @@
 		return (
 			document.visibilityState === 'visible' &&
 			shown?.closest('.page-current') != null
+		);
+	}
+
+	// One still coming in is not yet the router's current page.
+	function isOutOfSight() {
+		return (
+			document.visibilityState !== 'visible' ||
+			shown?.closest('.page-previous') != null
 		);
 	}
 
@@ -89,19 +110,31 @@
 	});
 </script>
 
-<Page name="tool" data-testid="tool-page" noNavbar noToolbar>
+<Page
+	name="tool"
+	data-testid="tool-page"
+	noNavbar
+	noToolbar
+	onPageBeforeIn={loadTool}
+	onPageAfterIn={loadTool}
+>
 	<div class="full-screen" bind:this={shown}>
 		{#key loadings}
-			<ToolFrame
-				{api}
-				ready={networkOpen}
-				src={toolFileUrl(toolId, 'index.html')}
-				route={f7route.query.route}
-				onRoute={route => {
-					saidRoute = route;
-					rememberRoute(toolId, route);
-				}}
-			/>
+			{#if !isUnloaded}
+				<ToolFrame
+					{api}
+					ready={networkOpen}
+					src={toolFileUrl(toolId, 'index.html')}
+					route={routeWhenUnloaded ?? f7route.query.route}
+					askForMicrophone={toolsCanHaveMicrophone
+						? microphone.letToolRequestIt
+						: undefined}
+					onRoute={route => {
+						saidRoute = route;
+						rememberRoute(toolId, route);
+					}}
+				/>
+			{/if}
 		{/key}
 	</div>
 	<!-- The tool fills the screen and swallows every touch, so the app keeps

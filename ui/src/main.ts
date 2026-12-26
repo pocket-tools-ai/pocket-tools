@@ -6,13 +6,20 @@ import { mount } from 'svelte';
 import App from './App.svelte';
 import './app.css';
 import { useDeviceLocale } from './lib/locale';
+import { m } from './lib/paraglide/messages.js';
 import { queryClient, readAgainAsTheAppChanges } from './lib/queries/client';
 import { identityNameQuery } from './lib/queries/identity';
 import { toolQueries } from './lib/queries/tools';
 import { toolOfThisWindow } from './lib/tool-window';
+import { isWebviewTooOld } from './lib/webview-too-old';
 
 Framework7.use(Framework7Svelte);
 useDeviceLocale();
+
+if (isWebviewTooOld()) {
+	document.body.textContent = m.webview_too_old();
+	throw new Error('the webview is too old to keep tools from the app');
+}
 
 // A tool's own window shows the tool alone, and none of the app's data.
 // The launcher shows once the installed tools are known, never as empty

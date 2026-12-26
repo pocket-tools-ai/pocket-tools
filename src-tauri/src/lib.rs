@@ -10,6 +10,7 @@ mod github_repositories;
 mod identity_tool;
 mod links;
 mod logging;
+mod microphone;
 mod notifications;
 mod opened;
 mod opened_files;
@@ -176,8 +177,7 @@ pub fn run() {
         |context, request, responder| {
             let app = context.app_handle().clone();
             tauri::async_runtime::spawn(async move {
-                let path = request.uri().path();
-                responder.respond(tool_scheme::respond_in_app_origin(&app, path).await);
+                responder.respond(tool_scheme::respond_in_app_origin(&app, request.uri()).await);
             });
         },
     );
@@ -197,16 +197,15 @@ pub fn run() {
             }
         }))
     };
-    // WebKitGTK denies any permission nobody answers, so the tool editor's
-    // voice would never hear. Only the app's own window, not a tool's, gets it.
-    #[cfg(target_os = "linux")]
-    let builder = builder.on_permission_request(|webview, kind| {
-        use tauri::webview::{PermissionKind, PermissionResponse};
-        match kind {
-            PermissionKind::Microphone if webview.label() == "main" => PermissionResponse::Allow,
-            _ => PermissionResponse::Default,
-        }
-    });
+    let builder = builder
+        .manage(microphone::ExpectedMicrophoneRequests::default())
+        .on_permission_request(|webview, kind| {
+            use tauri::webview::{PermissionKind, PermissionResponse};
+            match kind {
+                PermissionKind::Microphone => microphone::answer_request(&webview),
+                _ => PermissionResponse::Default,
+            }
+        });
     // Linux and Windows open a file with the app by passing it as an argument.
     let opened_queue = opened::OpenedQueue::default();
     if let Ok(cwd) = std::env::current_dir() {
@@ -261,7 +260,7 @@ pub fn run() {
                     let response = tool_scheme::respond(
                         &app.state::<tools_runtime::ToolsRuntime>(),
                         &app.state::<editors::Editors>(),
-                        request.uri().path(),
+                        request.uri(),
                     )
                     .await;
                     responder.respond(response);
