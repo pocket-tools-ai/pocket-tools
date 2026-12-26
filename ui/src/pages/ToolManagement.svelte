@@ -133,7 +133,7 @@
 	}
 
 	function sentDate(request: ChangeRequestInfo) {
-		// Operations are withDurationLogged in microseconds.
+		// Operations are timed in microseconds.
 		return new Date(request.timestamp / 1000).toLocaleString(undefined, {
 			dateStyle: 'medium',
 			timeStyle: 'short',

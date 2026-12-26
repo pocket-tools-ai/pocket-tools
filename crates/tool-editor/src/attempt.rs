@@ -8,11 +8,9 @@ use tool::{MANIFEST_PATH, Problem, ToolBundle, ToolId, is_written_only_by_the_ap
 
 use crate::{
     blank,
-    changed_tools::{
-        ChangedTool, ChangedTools, OtherTool, rebase_changes_onto_current_tools, with_changes,
-    },
+    changed_tools::{ChangedTool, OtherTool, rebase_changes_onto_current_tools, with_changes},
     check::check,
-    draft::{Draft, DraftBase, own_files},
+    draft::{Draft, own_files},
     merge::Conflict,
     naming::{SplitFiles, renamed},
     only_adds::{NotAnAddition, check_only_adds},
@@ -76,17 +74,14 @@ pub enum AttemptError {
 
 pub struct Attempt {
     mode: Mode,
-    files: ToolBundle,
+    draft: Draft,
     /// The rest of the person's tools, as they are on this device.
     other_tools: Vec<OtherTool>,
-    /// Those of them that this changes.
-    changed_tools: ChangedTools,
     /// What the draft was called when the request began.
     name_at_start: String,
     /// Nothing changed since the check last passed, or since the request
     /// began.
     checked: bool,
-    base: DraftBase,
 }
 
 /// A file as the model is shown it: text, cut short past what is worth
@@ -156,7 +151,7 @@ impl Request<'_> {
         match self {
             Request::Change(request) => {
                 let mut asked = format!("Change request: {request}");
-                if draft.has_placeholder_name() {
+                if draft.has_placeholder_name {
                     asked.push_str(&format!("\n\n{NAME_IT}"));
                 }
                 asked
@@ -227,21 +222,23 @@ impl Attempt {
     /// model is first told of it: the request, the files there are, and for
     /// a change to a tool that is still blank, how to start it.
     pub fn begin(draft: &Draft, other_tools: Vec<OtherTool>, request: Request) -> (Self, String) {
+        let changed_tools = rebase_changes_onto_current_tools(&draft.changed_tools, &other_tools);
         let attempt = Attempt {
             mode: request.mode(),
-            files: draft.files().clone(),
-            changed_tools: rebase_changes_onto_current_tools(&draft.changed_tools, &other_tools),
+            draft: Draft {
+                changed_tools,
+                ..draft.clone()
+            },
             other_tools,
             name_at_start: draft.name(),
             checked: true,
-            base: draft.base.clone(),
         };
         let files = format!(
             "\n\nThe tool's files now:\n{}",
-            list_of_files(&attempt.files)
+            list_of_files(&attempt.draft.files)
         );
         let begins = match attempt.mode {
-            Mode::Change if blank::is_blank(&attempt.files) => {
+            Mode::Change if blank::is_blank(&attempt.draft.files) => {
                 format!("\n\n{START_IT}{files}")
             }
             _ => files,
@@ -258,7 +255,7 @@ impl Attempt {
     /// model to know.
     fn changes_to_make_again(&self, draft: &Draft) -> String {
         let gone = draft.changed_tools.iter();
-        let gone = gone.filter(|(tool_id, _)| !self.changed_tools.contains_key(tool_id));
+        let gone = gone.filter(|(tool_id, _)| !self.draft.changed_tools.contains_key(tool_id));
         gone.map(|(tool_id, changed)| {
             let name = changed.before().tool.name();
             format!(
@@ -273,7 +270,7 @@ impl Attempt {
         if self.other_tools.is_empty() {
             return "The person has no other tools.".to_string();
         }
-        list_of_tools(&with_changes(&self.other_tools, &self.changed_tools))
+        list_of_tools(&with_changes(&self.other_tools, &self.draft.changed_tools))
     }
 
     fn other_tool(&self, tool_id: ToolId) -> Result<&OtherTool, AttemptError> {
@@ -285,9 +282,9 @@ impl Attempt {
     /// The files of the tool being edited, or of `other_tool`.
     fn files_of(&self, other_tool: Option<ToolId>) -> Result<&ToolBundle, AttemptError> {
         let Some(tool_id) = other_tool else {
-            return Ok(&self.files);
+            return Ok(&self.draft.files);
         };
-        match self.changed_tools.get(&tool_id) {
+        match self.draft.changed_tools.get(&tool_id) {
             Some(changed) => Ok(changed.files()),
             None => Ok(self.other_tool(tool_id)?.tool.bundle()),
         }
@@ -317,11 +314,11 @@ impl Attempt {
     ) -> Result<String, AttemptError> {
         self.check_may_change_files()?;
         let copied = own_files(&bundle_of(copied)?);
-        let is_blank = blank::is_blank(&self.files);
+        let is_blank = blank::is_blank(&self.draft.files);
         let files = if is_blank && copied.files().contains_key(MANIFEST_PATH) {
-            renamed_copy(&self.files, &copied)?
+            renamed_copy(&self.draft.files, &copied)?
         } else {
-            let mut files = self.files.files().clone();
+            let mut files = self.draft.files.files().clone();
             for (path, contents) in copied.files() {
                 match files.insert(path.clone(), contents.clone()) {
                     Some(own) if own != *contents && !is_blank => {
@@ -335,13 +332,13 @@ impl Attempt {
         self.replace_files(files)?;
         Ok(format!(
             "Copied. The tool's files:\n{}",
-            list_of_files(&self.files)
+            list_of_files(&self.draft.files)
         ))
     }
 
     fn replace_files(&mut self, files: ToolBundle) -> Result<(), AttemptError> {
         refuse_too_heavy(&files)?;
-        self.files = files;
+        self.draft.files = files;
         self.checked = false;
         Ok(())
     }
@@ -395,12 +392,12 @@ impl Attempt {
         }
         refuse_too_heavy(&changed)?;
         match other_tool {
-            None => self.files = changed,
+            None => self.draft.files = changed,
             Some(tool_id) => {
                 let before = self.other_tool(tool_id)?.clone();
                 match ChangedTool::new(before, &changed) {
-                    Some(changed) => self.changed_tools.insert(tool_id, changed),
-                    None => self.changed_tools.remove(&tool_id),
+                    Some(changed) => self.draft.changed_tools.insert(tool_id, changed),
+                    None => self.draft.changed_tools.remove(&tool_id),
                 };
             }
         }
@@ -416,16 +413,16 @@ impl Attempt {
     }
 
     pub fn files(&self) -> &ToolBundle {
-        &self.files
+        &self.draft.files
     }
 
     /// The version that the tool being edited, or `other_tool`, would have
     /// next, for its code to be tried.
     pub fn next_version(&self, other_tool: Option<ToolId>) -> Result<ToolBundle, AttemptError> {
         let Some(tool_id) = other_tool else {
-            return Ok(self.base.next_version(self.files.clone()));
+            return Ok(self.draft.next_version());
         };
-        match self.changed_tools.get(&tool_id) {
+        match self.draft.changed_tools.get(&tool_id) {
             Some(changed) => Ok(changed.next_version()),
             None => Ok(self.other_tool(tool_id)?.tool.bundle().clone()),
         }
@@ -440,9 +437,15 @@ impl Attempt {
     /// came of it.
     pub async fn check(&mut self, page: RenderOutcome) -> Result<String, AttemptError> {
         self.check_may_change_files()?;
-        let next = self.base.next_version(self.files.clone());
-        let before = self.base.tool().clone();
-        let checked = check(before, next, &self.other_tools, &self.changed_tools, page);
+        let next = self.draft.next_version();
+        let before = self.draft.base.tool().clone();
+        let checked = check(
+            before,
+            next,
+            &self.other_tools,
+            &self.draft.changed_tools,
+            page,
+        );
         let checked = checked.await;
         self.checked = checked.report.valid();
         Ok(checked.to_json_for_model())
@@ -472,15 +475,15 @@ impl Attempt {
     ) -> Result<bool, Problem> {
         // The model names a tool by writing its manifest alone: the letter of
         // the icon follows here.
-        let named = self.files.manifest()?.name;
+        let named = self.draft.files.manifest()?.name;
         let name = name_given_meanwhile.unwrap_or(&named);
         let files = if named == self.name_at_start && name == named {
-            self.files.clone()
+            self.draft.files.clone()
         } else {
-            renamed(&self.files, &self.name_at_start, name)?
+            renamed(&self.draft.files, &self.name_at_start, name)?
         };
         let changed_tools = match self.mode {
-            Mode::Change => self.changed_tools.clone(),
+            Mode::Change => self.draft.changed_tools.clone(),
             // Also those that can't be saved as they are, which saving says.
             Mode::Question => draft.changed_tools.clone(),
         };

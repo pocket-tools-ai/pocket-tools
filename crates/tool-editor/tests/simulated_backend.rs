@@ -72,7 +72,12 @@ fn new_tool(validate: &str) -> (SimulatedBackend, Draft) {
 
 /// The draft becomes these files, as after a change in the editor.
 fn change_draft(backend: &mut SimulatedBackend, draft: &Draft, files: ToolBundle) {
-    let next = draft.next_version_of(files).compile().unwrap();
+    let next = draft
+        .clone()
+        .with_files(&files)
+        .next_version()
+        .compile()
+        .unwrap();
     backend.switch_to_version(Arc::new(next)).unwrap();
 }
 
@@ -278,7 +283,12 @@ fn a_new_tool_is_the_one_its_first_version_would_begin() {
     // Nothing was published under the rules it had, so with others it
     // begins with those, as its first version will: the same author's,
     // with no past, and named after them.
-    let stricter = draft.next_version_of(files(LONG_TEXT)).compile().unwrap();
+    let stricter = draft
+        .clone()
+        .with_files(&files(LONG_TEXT))
+        .next_version()
+        .compile()
+        .unwrap();
     assert_eq!(stricter.genesis().author, me());
     assert_eq!(stricter.genesis().rules, stricter.rules_hash());
     assert!(

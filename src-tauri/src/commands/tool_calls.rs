@@ -16,7 +16,7 @@ use tool_editor::AnswerWithEvents;
 use tool_node::{EphemeralMessage, NodeEvent, TopicId};
 use tool_store::StoreEvent;
 
-use crate::editors::{DraftBackend, Editors};
+use crate::editors::Editors;
 use tools_runtime::{
     AllowedForNow, BridgedCallError, CallingTool, DecisionNeeded, ToolsRuntime, UndecidedCall,
 };
@@ -85,7 +85,7 @@ pub async fn tool_call(
     confirmed_target: Option<ToolId>,
 ) -> Result<ToolCallAnswer, CommandError> {
     let call = ApiCall::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
-    let (editor_id, draft_backend) = match &origin {
+    let AnswerWithEvents { value, events } = match &origin {
         CallOrigin::Tool(tool_id) => {
             // Only one that is open calls.
             let node = tools.node(*tool_id).await?;
@@ -111,12 +111,13 @@ pub async fn tool_call(
                 }
             };
         }
-        CallOrigin::DraftOfEditor(editor_id) => (editor_id, DraftBackend::Shown),
-        CallOrigin::RenderOfEditor(editor_id) => (editor_id, DraftBackend::Rendered),
+        CallOrigin::DraftOfEditor(editor_id) => editors.get(editor_id)?.answer_draft(call).await?,
+        CallOrigin::RenderOfEditor(editor_id) => {
+            editors.get(editor_id)?.answer_render(call).await?
+        }
     };
     // Nobody else is in an editor's simulated backend: what a tool's network
     // tells as it arrives is told here when the draft itself changes it.
-    let AnswerWithEvents { value, events } = editors.answer(editor_id, draft_backend, call).await?;
     for event in events {
         emit_node_event(&app, &origin, event);
     }

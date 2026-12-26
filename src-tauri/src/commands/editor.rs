@@ -29,9 +29,10 @@ async fn run_and_report_changed_tools_and_draft<T, E>(
 where
     CommandError: From<E>,
 {
-    let draft = editors.draft(editor_id).ok();
+    let shown_draft = || Some(editors.get(editor_id).ok()?.shown_draft());
+    let draft = shown_draft();
     let WithWhatChanged { value, mut changed } = run_and_report_changed_tools(tools, work).await?;
-    if editors.draft(editor_id).ok() != draft {
+    if shown_draft() != draft {
         changed.push(Changed::Draft {
             editor_id: editor_id.to_string(),
         });
@@ -66,7 +67,7 @@ pub async fn create_in_editor(
 #[tauri::command]
 #[specta::specta]
 pub fn draft(editors: State<'_, Editors>, editor_id: String) -> Result<ShownDraft, CommandError> {
-    Ok(editors.draft(&editor_id)?)
+    Ok(editors.get(&editor_id)?.shown_draft())
 }
 
 /// Gives the draft another name, without asking the coding agent. Resolves
@@ -79,7 +80,7 @@ pub async fn rename_draft(
     editor_id: String,
     name: String,
 ) -> Result<WithWhatChanged<String>, CommandError> {
-    let renaming = async { editors.rename(&editor_id, &name).await };
+    let renaming = async { editors.get(&editor_id)?.rename(&name).await };
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, renaming).await
 }
 
@@ -94,7 +95,7 @@ pub async fn attempt_begin(
     editor_id: String,
     asked: AgentRequest,
 ) -> Result<WithWhatChanged<AttemptStart>, CommandError> {
-    let beginning = editors.begin_attempt(&tools, &editor_id, asked);
+    let beginning = async { editors.get(&editor_id)?.begin_attempt(&tools, asked).await };
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, beginning).await
 }
 
@@ -107,8 +108,10 @@ pub async fn attempt_list_tools(
     editors: State<'_, Editors>,
     editor_id: String,
 ) -> Result<String, CommandError> {
-    let listing = editors.work_on_attempt(&editor_id, async |attempt| Ok(attempt.list_tools()));
-    Ok(listing.await?)
+    let editor = editors.get(&editor_id)?;
+    Ok(editor
+        .work_on_attempt(async |attempt| Ok(attempt.list_tools()))
+        .await?)
 }
 
 /// Every file of the tool, with its size.
@@ -119,9 +122,10 @@ pub async fn attempt_list_files(
     editor_id: String,
     other_tool: Option<ToolId>,
 ) -> Result<String, CommandError> {
-    let listing =
-        editors.work_on_attempt(&editor_id, async |attempt| attempt.list_files(other_tool));
-    Ok(listing.await?)
+    let editor = editors.get(&editor_id)?;
+    Ok(editor
+        .work_on_attempt(async |attempt| attempt.list_files(other_tool))
+        .await?)
 }
 
 #[tauri::command]
@@ -132,10 +136,10 @@ pub async fn attempt_read_file(
     other_tool: Option<ToolId>,
     path: String,
 ) -> Result<String, CommandError> {
-    let reading = editors.work_on_attempt(&editor_id, async |attempt| {
-        attempt.read_file(other_tool, &path)
-    });
-    Ok(reading.await?)
+    let editor = editors.get(&editor_id)?;
+    Ok(editor
+        .work_on_attempt(async |attempt| attempt.read_file(other_tool, &path))
+        .await?)
 }
 
 /// What there is in a public repository on GitHub, or in a folder of it.
@@ -149,7 +153,7 @@ pub async fn attempt_list_repository_files(
     folder: Option<String>,
 ) -> Result<String, CommandError> {
     let listing = github.list(&repository, folder.as_deref());
-    Ok(editors.wait_for_attempt(&editor_id, listing).await??)
+    Ok(editors.get(&editor_id)?.wait_for_attempt(listing).await??)
 }
 
 #[tauri::command]
@@ -162,7 +166,7 @@ pub async fn attempt_read_repository_file(
     path: String,
 ) -> Result<String, CommandError> {
     let reading = github.read(&repository, &path);
-    Ok(editors.wait_for_attempt(&editor_id, reading).await??)
+    Ok(editors.get(&editor_id)?.wait_for_attempt(reading).await??)
 }
 
 /// Copies what is in a folder of a repository, or only `paths` of it, into
@@ -180,15 +184,19 @@ pub async fn attempt_copy_from_repository(
 ) -> Result<String, CommandError> {
     let folder = folder.unwrap_or_default();
     let downloading = github.files(&repository, &folder, paths.as_deref());
-    let files = editors.wait_for_attempt(&editor_id, downloading).await??;
+    let files = editors
+        .get(&editor_id)?
+        .wait_for_attempt(downloading)
+        .await??;
     let to = to.unwrap_or_default();
     let copied = files
         .into_iter()
         .map(|(path, contents)| (join_folder(&to, &path), contents))
         .collect();
-    let copying =
-        editors.work_on_attempt(&editor_id, async |attempt| attempt.add_copied_files(copied));
-    Ok(copying.await?)
+    let editor = editors.get(&editor_id)?;
+    Ok(editor
+        .work_on_attempt(async |attempt| attempt.add_copied_files(copied))
+        .await?)
 }
 
 #[tauri::command]
@@ -200,10 +208,10 @@ pub async fn attempt_write_file(
     path: String,
     contents: String,
 ) -> Result<(), CommandError> {
-    let writing = editors.work_on_attempt(&editor_id, async |attempt| {
-        attempt.write_file(other_tool, &path, &contents)
-    });
-    Ok(writing.await?)
+    let editor = editors.get(&editor_id)?;
+    Ok(editor
+        .work_on_attempt(async |attempt| attempt.write_file(other_tool, &path, &contents))
+        .await?)
 }
 
 /// Replaces the one place `old` is in the file with `replacement`.
@@ -217,10 +225,10 @@ pub async fn attempt_edit_file(
     old: String,
     replacement: String,
 ) -> Result<(), CommandError> {
-    let editing = editors.work_on_attempt(&editor_id, async |attempt| {
-        attempt.edit_file(other_tool, &path, &old, &replacement)
-    });
-    Ok(editing.await?)
+    let editor = editors.get(&editor_id)?;
+    Ok(editor
+        .work_on_attempt(async |attempt| attempt.edit_file(other_tool, &path, &old, &replacement))
+        .await?)
 }
 
 #[tauri::command]
@@ -231,10 +239,10 @@ pub async fn attempt_delete_file(
     other_tool: Option<ToolId>,
     path: String,
 ) -> Result<(), CommandError> {
-    let deleting = editors.work_on_attempt(&editor_id, async |attempt| {
-        attempt.delete_file(other_tool, &path)
-    });
-    Ok(deleting.await?)
+    let editor = editors.get(&editor_id)?;
+    Ok(editor
+        .work_on_attempt(async |attempt| attempt.delete_file(other_tool, &path))
+        .await?)
 }
 
 /// Runs the code of `functions/<function_name>/` on made-up data. Resolves with
@@ -248,8 +256,10 @@ pub async fn attempt_try_function(
     function_name: String,
     input: Value,
 ) -> Result<String, CommandError> {
-    let trying = editors.try_function(&editor_id, other_tool, &function_name, input);
-    let output = trying.await?;
+    let editor = editors.get(&editor_id)?;
+    let output = editor
+        .try_function(other_tool, &function_name, input)
+        .await?;
     Ok(output.to_string())
 }
 
@@ -264,8 +274,10 @@ pub async fn attempt_check(
     editor_id: String,
     page: RenderOutcome,
 ) -> Result<String, CommandError> {
-    let checking = editors.work_on_attempt(&editor_id, async |attempt| attempt.check(page).await);
-    Ok(checking.await?)
+    let editor = editors.get(&editor_id)?;
+    Ok(editor
+        .work_on_attempt(async |attempt| attempt.check(page).await)
+        .await?)
 }
 
 /// Whether the attempt changed anything since the check last passed: only
@@ -276,8 +288,10 @@ pub async fn attempt_is_unchecked(
     editors: State<'_, Editors>,
     editor_id: String,
 ) -> Result<bool, CommandError> {
-    let asking = editors.work_on_attempt(&editor_id, async |attempt| Ok(attempt.is_unchecked()));
-    Ok(asking.await?)
+    let editor = editors.get(&editor_id)?;
+    Ok(editor
+        .work_on_attempt(async |attempt| Ok(attempt.is_unchecked()))
+        .await?)
 }
 
 /// What to tell the coding model when what its attempt changed does not
@@ -290,10 +304,10 @@ pub async fn attempt_failing_check(
     editor_id: String,
     page: RenderOutcome,
 ) -> Result<Option<String>, CommandError> {
-    let checking = editors.work_on_attempt(&editor_id, async |attempt| {
-        attempt.failing_check(page).await
-    });
-    Ok(checking.await?)
+    let editor = editors.get(&editor_id)?;
+    Ok(editor
+        .work_on_attempt(async |attempt| attempt.failing_check(page).await)
+        .await?)
 }
 
 /// The request finished: the attempt's files become the draft's.
@@ -304,7 +318,7 @@ pub async fn attempt_commit(
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
 ) -> Result<WithWhatChanged<CommitOutcome>, CommandError> {
-    let committing = editors.commit(&editor_id);
+    let committing = async { editors.get(&editor_id)?.commit().await };
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, committing).await
 }
 
@@ -318,7 +332,9 @@ pub async fn attempt_abort(
     editor_id: String,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     let dropping = async {
-        editors.drop_attempt(&editor_id);
+        if let Ok(editor) = editors.get(&editor_id) {
+            editor.drop_attempt();
+        }
         Ok::<_, CommandError>(())
     };
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, dropping).await
@@ -332,7 +348,7 @@ pub fn conversation(
     editors: State<'_, Editors>,
     editor_id: String,
 ) -> Result<Option<Value>, CommandError> {
-    Ok(editors.stored_conversation(&editor_id)?)
+    Ok(editors.get(&editor_id)?.stored_conversation())
 }
 
 #[tauri::command]
@@ -342,7 +358,8 @@ pub fn keep_conversation(
     editor_id: String,
     conversation: Option<Value>,
 ) -> Result<(), CommandError> {
-    Ok(editors.store_conversation(&editor_id, conversation)?)
+    editors.get(&editor_id)?.store_conversation(conversation);
+    Ok(())
 }
 
 /// The person is done with a tool that began from nothing: creates it, closes
@@ -354,7 +371,8 @@ pub async fn create_tool(
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
 ) -> Result<WithWhatChanged<ToolId>, CommandError> {
-    let done = editors.create_tool(&tools, &editor_id);
+    let done =
+        editors.close_once_handed_in(&editor_id, async |editor| editor.create_tool(&tools).await);
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
@@ -367,7 +385,9 @@ pub async fn publish_new_version(
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
 ) -> Result<WithWhatChanged<()>, CommandError> {
-    let done = editors.publish_new_version(&tools, &editor_id);
+    let done = editors.close_once_handed_in(&editor_id, async |editor| {
+        editor.publish_new_version(&tools).await
+    });
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
@@ -380,7 +400,9 @@ pub async fn create_change_request(
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
 ) -> Result<WithWhatChanged<()>, CommandError> {
-    let done = editors.create_change_request(&tools, &editor_id);
+    let done = editors.close_once_handed_in(&editor_id, async |editor| {
+        editor.create_change_request(&tools).await
+    });
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
@@ -393,7 +415,9 @@ pub async fn accept_change_request(
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
 ) -> Result<WithWhatChanged<()>, CommandError> {
-    let done = editors.accept_change_request(&tools, &editor_id);
+    let done = editors.close_once_handed_in(&editor_id, async |editor| {
+        editor.accept_change_request(&tools).await
+    });
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
@@ -406,7 +430,9 @@ pub async fn save_other_tools(
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
 ) -> Result<WithWhatChanged<Vec<ChangedToolInfo>>, CommandError> {
-    let done = editors.save_other_tools(&tools, &editor_id);
+    let done = editors.close_once_handed_in(&editor_id, async |editor| {
+        editor.save_other_tools(&tools).await
+    });
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
@@ -449,6 +475,8 @@ pub async fn decline_change_request(
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
 ) -> Result<WithWhatChanged<()>, CommandError> {
-    let declining = editors.decline_change_request(&tools, &editor_id);
+    let declining = editors.close_once_handed_in(&editor_id, async |editor| {
+        editor.decline_change_request(&tools).await
+    });
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, declining).await
 }
