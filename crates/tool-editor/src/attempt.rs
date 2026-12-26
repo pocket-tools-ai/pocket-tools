@@ -30,6 +30,7 @@ pub enum Request<'a> {
     Describe {
         base: &'a ToolBundle,
         requested: &'a ToolBundle,
+        language: &'a str,
     },
     Resolve(&'a [Conflict]),
 }
@@ -139,8 +140,12 @@ impl Request<'_> {
                 asked
             }
             Request::Question(question) => format!("Question: {question}"),
-            Request::Describe { base, requested } => {
-                let mut asked = String::from(DESCRIBE);
+            Request::Describe {
+                base,
+                requested,
+                language,
+            } => {
+                let mut asked = format!("{DESCRIBE} Answer in {language}.");
                 let (was, asks) = (base.files(), requested.files());
                 let paths: BTreeSet<&String> = was.keys().chain(asks.keys()).collect();
                 for path in paths

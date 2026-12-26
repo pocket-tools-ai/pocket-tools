@@ -162,7 +162,7 @@ impl Editor {
         let request = match (&asked, &self.target) {
             (AgentRequest::Change { request }, _) => Request::Change(request),
             (AgentRequest::Question { question }, _) => Request::Question(question),
-            (AgentRequest::Description, EditTarget::ChangeRequest { tried, .. }) => {
+            (AgentRequest::Description { language }, EditTarget::ChangeRequest { tried, .. }) => {
                 let ChangeRequestBundles {
                     merge_base,
                     requested,
@@ -170,13 +170,14 @@ impl Editor {
                 Request::Describe {
                     base: merge_base,
                     requested,
+                    language,
                 }
             }
             (AgentRequest::Resolution, EditTarget::ChangeRequest { conflicts, .. }) => {
                 resolved = std::mem::take(&mut *locked(conflicts));
                 Request::Resolve(&resolved)
             }
-            (AgentRequest::Description | AgentRequest::Resolution, _) => {
+            (AgentRequest::Description { .. } | AgentRequest::Resolution, _) => {
                 return Err(not_trying_a_request());
             }
         };

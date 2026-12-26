@@ -107,8 +107,11 @@ pub enum AgentRequest {
     Question {
         question: String,
     },
-    /// What the change request the editor tries does.
-    Description,
+    /// What the change request the editor tries does, told in `language`, the name of
+    /// the person's (such as "Catalan"): nothing they wrote says which it is.
+    Description {
+        language: String,
+    },
     /// Brings the change request's side of the conflicts into the draft. Only once: if this does
     /// not finish, they stay as the newest version has them.
     Resolution,

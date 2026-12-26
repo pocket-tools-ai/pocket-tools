@@ -14,6 +14,7 @@ import { createChat } from '@tanstack/ai-svelte';
 import { type AgentRequest, type Value, commands } from '../bindings';
 import { messageOf } from '../errors';
 import { type GatewayRefusalReason, refusalReasonOf } from '../gateway';
+import { languageName } from '../locale';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { mutate, queryClient } from '../queries/client';
@@ -465,8 +466,10 @@ export class Conversation {
 	async introduceChangeRequest() {
 		await this.whileRunning('introduction', async () => {
 			if (
-				(await this.askRetryingOnceGranted({ kind: 'description' })) ===
-				'refused'
+				(await this.askRetryingOnceGranted({
+					kind: 'description',
+					language: languageName(),
+				})) === 'refused'
 			)
 				return;
 			const draft = await queryClient.query(editorQueries.draft(this.editorId));

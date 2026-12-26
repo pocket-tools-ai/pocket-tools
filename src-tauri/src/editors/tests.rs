@@ -570,7 +570,12 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     let martas_editor = editors.get(&martas_editor_id).unwrap();
     assert!(matches!(
         martas_editor
-            .begin_attempt(&marta.tools, AgentRequest::Description)
+            .begin_attempt(
+                &marta.tools,
+                AgentRequest::Description {
+                    language: "Catalan".into()
+                }
+            )
             .await,
         Err(EditorsError::Refused(_))
     ));
@@ -602,7 +607,12 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     assert_eq!(editor.shown_draft().conflicts, ["ui/index.html"]);
 
     let described = editor
-        .begin_attempt(&marta.tools, AgentRequest::Description)
+        .begin_attempt(
+            &marta.tools,
+            AgentRequest::Description {
+                language: "Catalan".into(),
+            },
+        )
         .await
         .unwrap();
     assert!(described.opening.contains("## ui/index.html"));

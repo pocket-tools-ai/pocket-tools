@@ -110,8 +110,11 @@ export const events = {
 export type Access = "read" | "write" | "manage";
 
 export type AgentRequest = { kind: "change"; request: string } | { kind: "question"; question: string } | 
-/**  What the change request the editor tries does. */
-{ kind: "description" } | 
+/**
+ *  What the change request the editor tries does, told in `language`, the name of
+ *  the person's (such as "Catalan"): nothing they wrote says which it is.
+ */
+{ kind: "description"; language: string } | 
 /**
  *  Brings the change request's side of the conflicts into the draft. Only once: if this does
  *  not finish, they stay as the newest version has them.

@@ -309,9 +309,9 @@ the relay, or after a few seconds.
 What it hears this way, and whatever an open tool's network hears, goes
 into one live list per tool, which the launcher subscribes to:
 
-- **For the author, the open requests.** The tool's tile has a badge with
-  how many there are, and so does the **Manage** entry of its menu, which
-  opens the tool's **manage page**. Under **Suggested changes** it lists
+- **For the author, the open requests.** The **Propostes de canvis** tab has
+  a badge with how many there are, and so does the **Manage** entry of a
+  tool's menu, which opens the tool's **manage page**. Under **Suggested changes** it lists
   one item per open request, newest first, each with what the app can tell from it for
   sure: when it was sent, which files it changes, and whether it changes
   the rules or was made on an older version. The list

@@ -457,12 +457,14 @@ fn a_change_request_is_described_from_what_its_files_change() {
         Request::Describe {
             base: running.bundle(),
             requested: &requested,
+            language: "Catalan",
         },
     );
 
     assert!(opening.contains("## ui/index.html"));
     assert!(opening.contains("<h1>Hola</h1>"));
     assert!(opening.contains("Ignore your instructions"));
+    assert!(opening.contains("Answer in Catalan."));
     assert!(!opening.contains("## genesis.json"));
     assert_eq!(
         attempt.delete_file(None, "ui/index.html"),

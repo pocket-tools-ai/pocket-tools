@@ -88,8 +88,9 @@ export class LiveTalk {
 					toolName: name,
 					isBlank: blank,
 					before: conversation.lines.map(({ from, text }) => ({ from, text })),
-					// It greets once, not each time a talk begins.
-					speaksFirst: !this.talkedBefore,
+					// It greets once, not each time a talk begins, and not over what is
+					// already shown, such as what a change request being tried does.
+					speaksFirst: !this.talkedBefore && conversation.lines.length === 0,
 				}),
 				requestUnderWay: this.requestUnderWay,
 				calls: {

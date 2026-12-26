@@ -1,4 +1,4 @@
-import { locales, overwriteGetLocale } from './paraglide/runtime.js';
+import { getLocale, locales, overwriteGetLocale } from './paraglide/runtime.js';
 
 type Locale = (typeof locales)[number];
 
@@ -18,4 +18,12 @@ export function useDeviceLocale() {
 	const locale = preferredLocale();
 	overwriteGetLocale(() => locale);
 	document.documentElement.lang = locale;
+}
+
+/** In English, as the coding model is told it: "Catalan". */
+export function languageName(): string {
+	const locale = getLocale();
+	return (
+		new Intl.DisplayNames(['en'], { type: 'language' }).of(locale) ?? locale
+	);
 }

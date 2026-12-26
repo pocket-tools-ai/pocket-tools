@@ -19,7 +19,6 @@
 	import { createQuery } from '@tanstack/svelte-query';
 
 	import MdiIcon from '../../lib/MdiIcon.svelte';
-	import ChangeRequestsBadge from '../../lib/ChangeRequestsBadge.svelte';
 	import { installFromFile } from '../../lib/links';
 	import { m } from '../../lib/paraglide/messages.js';
 	import {
@@ -115,7 +114,6 @@
 		>
 			<span class="icon">
 				{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
-				<ChangeRequestsBadge toolId={tool.id} />
 			</span>
 			<span class="name">{tool.name}</span>
 		</button>
@@ -239,7 +237,6 @@
 	}
 
 	.tile .icon {
-		position: relative;
 		width: 64px;
 		height: 64px;
 	}

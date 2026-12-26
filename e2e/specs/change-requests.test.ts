@@ -147,8 +147,8 @@ describe('a change someone asks the author for, from editing to everyone having 
 			async () => {
 				await comeBack(marta);
 				return (
-					(await marta.$('tool-tile-badge').isExisting()) &&
-					(await marta.$('tool-tile-badge').getText()).trim() === '1'
+					(await marta.$('home-requests-badge').isExisting()) &&
+					(await marta.$('home-requests-badge').getText()).trim() === '1'
 				);
 			},
 			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the request never arrived' },
@@ -235,7 +235,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await goBack(marta);
 		await marta.untilPage('launcher-page');
 		assert.equal(await tileName(marta), 'Compra de la setmana');
-		assert.ok(!(await marta.$('tool-tile-badge').isExisting()));
+		assert.ok(!(await marta.$('home-requests-badge').isExisting()));
 	});
 
 	step('the person who asked gets it', async () => {
