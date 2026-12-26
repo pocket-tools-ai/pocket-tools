@@ -1,52 +1,64 @@
 <script lang="ts">
 	import { mdiClose } from '@mdi/js';
 	import { Button } from 'framework7-svelte';
+	import { onDestroy } from 'svelte';
 
 	import MdiIcon from './MdiIcon.svelte';
 	import { commands } from './bindings';
 	import { alertOnFailure } from './dialogs';
 	import { m } from './paraglide/messages.js';
 	import { type PageError, requestToFix } from './page-errors';
-	import { showEditor } from './show-editor';
+	import { openEditorToFix } from './show-editor';
+	import { toolOfThisWindow } from './tool-window';
 
-	// The editor opens as editing always does: the author's fix is the tool's
-	// next version, anyone else's goes to the author.
 	let {
 		toolId,
 		errors,
-		onEditorOpened,
-	}: { toolId: string; errors: PageError[]; onEditorOpened?: () => void } =
+		onAskedToFix,
+	}: { toolId: string; errors: PageError[]; onAskedToFix: () => void } =
 		$props();
 
 	let dismissed = $state(false);
 	// One editor for one tap: a second would ask, and pay, twice.
 	let openingEditor = $state(false);
 
-	async function openEditorToFix() {
+	let left = false;
+	onDestroy(() => (left = true));
+
+	async function askToFix() {
 		if (openingEditor) return;
 		openingEditor = true;
+		const text = requestToFix(errors);
 		try {
-			const request = requestToFix(errors);
-			const opened = await alertOnFailure(m.editor_open_failed(), () =>
-				commands.openEditor(toolId),
-			);
-			if (!opened) return;
-			onEditorOpened?.();
-			await showEditor(opened, request);
+			if (toolOfThisWindow) await askInLauncher(text);
+			else
+				await openEditorToFix(
+					toolId,
+					{ text, onAnswered: onAskedToFix },
+					() => !left,
+				);
 		} finally {
 			openingEditor = false;
 		}
+	}
+
+	async function askInLauncher(text: string) {
+		const isAsked = await alertOnFailure(m.editor_open_failed(), async () => {
+			await commands.fixToolInLauncher(toolId, text);
+			return true;
+		});
+		if (isAsked) onAskedToFix();
 	}
 </script>
 
 {#if errors.length > 0 && !dismissed}
 	<div class="fix-it" role="alert" data-testid="fix-it-bar">
-		<span class="message">{m.tool_went_wrong()}</span>
+		<span class="what-happened">{m.tool_went_wrong()}</span>
 		<Button
 			fill
 			small
 			disabled={openingEditor}
-			onClick={openEditorToFix}
+			onClick={askToFix}
 			data-testid="fix-it">{m.tool_fix_it()}</Button
 		>
 		<Button
@@ -75,7 +87,7 @@
 		box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
 	}
 
-	.message {
+	.what-happened {
 		flex: 1;
 	}
 </style>

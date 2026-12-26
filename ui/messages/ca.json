@@ -11,6 +11,7 @@
 	"tool_went_wrong": "Alguna cosa ha fallat",
 	"tool_fix_it": "Arregla-ho",
 	"tool_fix_it_dismiss": "Ara no",
+	"editor_fix_not_asked": "No s'ha arreglat res. Pots tornar-ho a provar des de l'eina.",
 	"tool_sharing": "Compartint l'eina…",
 	"tool_share_failed": "No s'ha pogut compartir l'eina",
 	"tool_save_file": "Exporta",

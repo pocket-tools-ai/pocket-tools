@@ -505,11 +505,14 @@ export class Conversation {
 	}
 
 	/** Asked again once what the gateway refused it for, such as signing
-	 * in, is there. */
-	async askFirstRequest(request: string) {
+	 * in, is there. Says whether it was answered. */
+	async askFirstRequest(request: string): Promise<boolean> {
 		this.running = 'change';
 		try {
-			await this.askUntilAllowed({ kind: 'change', request });
+			const outcome = await this.askUntilAllowed({ kind: 'change', request });
+			if (outcome === 'refused')
+				this.addLineOnlyForPerson('agent', m.editor_fix_not_asked());
+			return typeof outcome === 'object';
 		} finally {
 			this.running = undefined;
 		}

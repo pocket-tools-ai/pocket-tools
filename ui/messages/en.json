@@ -11,6 +11,7 @@
 	"tool_went_wrong": "Something went wrong",
 	"tool_fix_it": "Fix it",
 	"tool_fix_it_dismiss": "Not now",
+	"editor_fix_not_asked": "Nothing was fixed. You can try again from the tool.",
 	"tool_sharing": "Sharing the tool…",
 	"tool_share_failed": "The tool could not be shared",
 	"tool_save_file": "Export",

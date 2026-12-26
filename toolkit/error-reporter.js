@@ -14,10 +14,13 @@
 	// A file as whoever changes the tool knows it: the page's files are in
 	// ui/, whatever folder they are served from.
 	const folder = new URL('./', location.href).href;
+	// Without what comes after a page's address: it says where in the tool
+	// the person is, which is theirs.
 	const withToolPaths = text =>
 		String(text ?? '')
 			.split(folder)
-			.join('ui/');
+			.join('ui/')
+			.replace(/(ui\/[^\s?#:)]*)[?#][^\s:)]*/g, '$1');
 
 	function report(kind, message, stack) {
 		if (HARMLESS_MESSAGES.some(harmless => harmless.test(message))) return;
@@ -32,6 +35,7 @@
 	}
 
 	const describe = value => {
+		if (value === undefined) return 'It gave no reason';
 		if (value instanceof Error) return `${value.name}: ${value.message}`;
 		if (typeof value === 'string') return value;
 		try {
@@ -61,8 +65,8 @@
 				);
 				return;
 			}
-			// A classic script's error, which the frame's lack of an origin
-			// hides: it says nothing to fix by.
+			// A classic script's error, hidden where the frame has no origin,
+			// as on the web: it says nothing to fix by.
 			if (!event.error && !event.filename) return;
 			const at = event.filename
 				? `at ${event.filename}:${event.lineno}:${event.colno}`
