@@ -1,19 +1,25 @@
-import Account from './pages/Account.svelte';
 import BridgedCall from './pages/BridgedCall.svelte';
+import Feedback from './pages/Feedback.svelte';
+import Help from './pages/Help.svelte';
+import Home from './pages/Home.svelte';
 import Identity from './pages/Identity.svelte';
-import IdentityPermissions from './pages/IdentityPermissions.svelte';
-import Launcher from './pages/Launcher.svelte';
+import Permissions from './pages/Permissions.svelte';
+import ProfileName from './pages/ProfileName.svelte';
 import Tool from './pages/Tool.svelte';
 import ToolEditor from './pages/ToolEditor.svelte';
 import ToolManagement from './pages/ToolManagement.svelte';
+import Usage from './pages/Usage.svelte';
 
 export default [
-	{ path: '/', component: Launcher },
+	{ path: '/', component: Home },
 	{ path: '/tool/:toolId/', component: Tool },
 	{ path: '/tool/:toolId/manage/', component: ToolManagement },
 	{ path: '/tool/:toolId/calls/:functionHash/', component: BridgedCall },
 	{ path: '/editor/:editorId/', component: ToolEditor },
-	{ path: '/account/', component: Account },
+	{ path: '/usage/', component: Usage },
+	{ path: '/permissions/', component: Permissions },
+	{ path: '/help/', component: Help },
+	{ path: '/help/feedback/', component: Feedback },
 	{ path: '/identity/', component: Identity },
-	{ path: '/identity/permissions/', component: IdentityPermissions },
+	{ path: '/profile/name/', component: ProfileName },
 ];

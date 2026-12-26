@@ -14,6 +14,8 @@ allowBuilds:
   # dbus-next's optional native socket, for passing file descriptors; the
   # e2e fake desktop passes none.
   usocket: false
+  # Builds its dist when installed from git.
+  tauri-plugin-virtual-keyboard@https://codeload.github.com/dash-chat/tauri-plugin-virtual-keyboard/tar.gz/cc8c6870f7255b9f06f428bac77ac77396e4eaaa: true
 
 minimumReleaseAgeExclude:
   - '@tanstack/ai-anthropic@1.4.1'
@@ -21,3 +23,6 @@ minimumReleaseAgeExclude:
   - '@tanstack/ai-svelte@1.5.0'
   - '@tanstack/ai-utils@1.2.0'
   - '@tanstack/ai@1.15.0'
+
+patchedDependencies:
+  '@tanstack/ai-elevenlabs@1.2.1': patches/@tanstack__ai-elevenlabs@1.2.1.patch

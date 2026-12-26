@@ -24,6 +24,9 @@ export interface RequestInfo {
 	/** Only when they typed it. */
 	typed?: string;
 	ended?: RequestEnd;
+	/** The line its answer is shown in, where it came: the voice may have
+	 * said more while it ran. */
+	answerLine?: string;
 }
 
 export const readsOnly = (asked: AgentRequest['kind']) =>

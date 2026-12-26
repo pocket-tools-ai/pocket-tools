@@ -6,7 +6,7 @@ import { temporaryDevices } from '../setup/devices.ts';
 import { simulateGateway } from '../setup/gateway.ts';
 import { goBack } from '../setup/gestures.ts';
 
-describe('the account page, from the launcher', () => {
+describe('the usage page, from the settings', () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
 	let marta: App;
@@ -15,15 +15,16 @@ describe('the account page, from the launcher', () => {
 		credits: { left: 40, renews: Date.UTC(2027, 0, 15) },
 	});
 
-	const openAccount = async () => {
+	const openUsage = async () => {
 		await marta.untilPage('launcher-page');
-		await marta.$('launcher-account').click();
-		await marta.untilPage('account-page');
+		await marta.$('home-tab-settings').click();
+		await marta.$('settings-usage').$('.item-link').click();
+		await marta.untilPage('usage-page');
 	};
 
 	step('someone signed out is offered to sign in', async () => {
 		marta = await devices.launch('marta');
-		await openAccount();
+		await openUsage();
 		await marta.$('account-signed-out').waitForDisplayed();
 		assert.ok(await marta.$('plan-sign-in-google').isDisplayed());
 	});
@@ -43,7 +44,7 @@ describe('the account page, from the launcher', () => {
 
 	step('whoever signed in still is once the app starts again', async () => {
 		marta = await devices.launch('marta');
-		await openAccount();
+		await openUsage();
 		await marta.$('account-credits').waitForDisplayed();
 	});
 

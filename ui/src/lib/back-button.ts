@@ -31,6 +31,11 @@ export function goBack() {
 		'.page-current [data-back]',
 	);
 	if (pagesOwnWayBack) return pagesOwnWayBack.click();
+	// From another tab of the home page, back goes to the tools first.
+	const otherHomeTab = document.querySelector(
+		'.page-current.home .tab-active:not(#home-tools)',
+	);
+	if (otherHomeTab) return void f7.tab.show('#home-tools');
 	// Framework7 keeps its history out of the webview's: Android on its own
 	// would close the app from any page.
 	const { router } = f7.views.main;

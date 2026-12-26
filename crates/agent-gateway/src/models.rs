@@ -1,18 +1,20 @@
 //! A credit is a hundredth of a cent of what the models cost us.
 
-use std::time::Duration;
-
 use serde::Deserialize;
 
-// What a call reads is only known afterwards, and what a cut-off call or a talk wrote is
-// never said: both are guessed from their size. A guess of what is read is priced as
-// written to the cache, the dearest way to read.
+// What a call reads is only known afterwards, and what a cut-off call wrote is never
+// said: both are guessed from their size. A guess of what is read is priced as written
+// to the cache, the dearest way to read.
 pub(crate) const ESTIMATED_BYTES_PER_TOKEN: u64 = 4;
 
 const CREDITS_PER_DOLLAR: f64 = 10_000.0;
 
 fn credits(dollars_for_a_million_times_tokens: f64) -> u64 {
-    (dollars_for_a_million_times_tokens / 1_000_000.0 * CREDITS_PER_DOLLAR).ceil() as u64
+    credits_for_dollars(dollars_for_a_million_times_tokens / 1_000_000.0)
+}
+
+pub(crate) fn credits_for_dollars(dollars: f64) -> u64 {
+    (dollars * CREDITS_PER_DOLLAR).ceil() as u64
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -32,13 +34,6 @@ pub(crate) const CODING_MODEL: CodingModel = CodingModel {
     dollars_per_million_tokens_read_from_cache: 0.1,
     dollars_per_million_output_tokens: 10.0,
     dollars_per_web_search: 0.01,
-};
-
-pub(crate) const VOICE_MODEL: VoiceModel = VoiceModel {
-    name: "eleven_realtime_v1_mini",
-    dollars_per_minute: 0.08,
-    dollars_per_million_input_tokens: 0.2,
-    dollars_per_million_output_tokens: 6.0,
 };
 
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
@@ -82,30 +77,5 @@ impl CodingModel {
         (affordable / self.dollars_per_million_output_tokens)
             .floor()
             .max(0.0) as u64
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct VoiceModel {
-    pub name: &'static str,
-    dollars_per_minute: f64,
-    dollars_per_million_input_tokens: f64,
-    dollars_per_million_output_tokens: f64,
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct VoiceUsage {
-    pub connected: Duration,
-    pub input_tokens: u64,
-    pub output_tokens: u64,
-}
-
-impl VoiceModel {
-    pub(crate) fn credits_for(&self, usage: &VoiceUsage) -> u64 {
-        credits(
-            usage.connected.as_secs_f64() / 60.0 * self.dollars_per_minute * 1_000_000.0
-                + usage.input_tokens as f64 * self.dollars_per_million_input_tokens
-                + usage.output_tokens as f64 * self.dollars_per_million_output_tokens,
-        )
     }
 }

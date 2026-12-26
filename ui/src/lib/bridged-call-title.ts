@@ -12,3 +12,14 @@ export function bridgedCallTitle(
 	);
 	return isAnsweredByIdentityTool ? m.identity_permission_title() : title;
 }
+
+/** The tools the person lets answer the call, as a line under its title. */
+export function namesOfGranted(
+	{ targets }: Pick<BridgedCallPermissions, 'targets'>,
+	installed: InstalledTools = [],
+): string {
+	const names = targets
+		.filter(({ permission }) => permission === 'granted')
+		.map(({ toolId }) => installed.find(({ id }) => id === toolId)?.name);
+	return names.join(', ') || m.bridged_calls_nobody();
+}

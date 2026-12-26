@@ -1,0 +1,17 @@
+diff --git a/dist/esm/realtime/adapter.js b/dist/esm/realtime/adapter.js
+index ee169a91415721362978aa1d8da60e99656f896d..bb1f7bf0f12be90b50d289376a6b2e0f60a1505a 100644
+--- a/dist/esm/realtime/adapter.js
++++ b/dist/esm/realtime/adapter.js
+@@ -122,9 +122,12 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
+ 			emit("status_change", { status: "idle" });
+ 		},
+ 		async startAudioCapture() {
++			conversation?.setMicMuted(false);
+ 			emit("mode_change", { mode: "listening" });
+ 		},
+ 		stopAudioCapture() {
++			// Not heard while stopped, as the mute it stands for.
++			conversation?.setMicMuted(true);
+ 			emit("mode_change", { mode: "idle" });
+ 		},
+ 		sendText(text) {

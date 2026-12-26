@@ -81,10 +81,10 @@ const appForTests = {
 		named = '',
 	} = {}) => {
 		const talking = () => 0.45 + 0.25 * Math.sin(performance.now() / 180);
-		simulateVoice(async (_session, options) => {
+		simulateVoice(async options => {
 			setTimeout(() => {
 				if (heard) options.onHeard(heard);
-				if (said) options.onSaid(said, true, false);
+				if (said) options.onSaid(said, true);
 				if (requested) options.calls.requestChange(requested).catch(() => {});
 				if (named)
 					options.calls

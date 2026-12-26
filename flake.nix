@@ -70,7 +70,7 @@
             ]
             ++ lib.optionals pkgs.stdenv.isLinux [
               pkgs.cmake
-              # webrtc-audio-processing-sys generates its bindings with bindgen.
+              # rquickjs-sys and libcrux generate their bindings with bindgen.
               pkgs.rustPlatform.bindgenHook
               pkgs.gsettings-desktop-schemas
               pkgs.shared-mime-info
@@ -89,10 +89,6 @@
                 gdk-pixbuf
                 librsvg
                 dbus
-                # The tool editor's voice plays and hears through ALSA, which PipeWire
-                # serves, and cancels its own echo with WebRTC's audio processing.
-                alsa-lib
-                webrtc-audio-processing
                 # The webview hears and plays sound through GStreamer, which finds
                 # plugins only on GST_PLUGIN_SYSTEM_PATH_1_0: gstreamer's setup hook
                 # sets it from these. Without them the microphone has 0 devices.

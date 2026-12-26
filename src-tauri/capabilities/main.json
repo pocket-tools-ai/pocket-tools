@@ -11,6 +11,7 @@
 		"core:app:allow-exit",
 		"dialog:allow-save",
 		"google-auth:default",
-		"iap:default"
+		"iap:default",
+		"virtual-keyboard:default"
 	]
 }

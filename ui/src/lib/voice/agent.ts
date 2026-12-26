@@ -1,0 +1,127 @@
+// What the voice agent is, kept with the app that answers its calls:
+// scripts/voice-agent.mts writes it to ElevenLabs, and the app declares the
+// same functions as client tools. What differs per talk is not here: the
+// editor tells it as the talk begins (`talkOpening`), since the agent's
+// prompt is the same for every talk.
+
+export interface VoiceFunction {
+	name: string;
+	description: string;
+	parameters: {
+		type: 'object';
+		properties: Record<string, { type: 'string'; description: string }>;
+		required?: string[];
+	};
+}
+
+function ofOneText(
+	name: string,
+	description: string,
+	argument: string,
+	argumentDescription: string,
+): VoiceFunction {
+	return {
+		name,
+		description,
+		parameters: {
+			type: 'object',
+			properties: {
+				[argument]: { type: 'string', description: argumentDescription },
+			},
+			required: [argument],
+		},
+	};
+}
+
+export const VOICE_FUNCTIONS: VoiceFunction[] = [
+	ofOneText(
+		'request_change',
+		'Changes the tool the person is looking at. It always edits the tool. It only begins the change, which takes from a few seconds to some minutes: a message says later what changed.',
+		'request',
+		'Everything the person asked to be different, complete, in their own words and language.',
+	),
+	ofOneText(
+		'ask_question',
+		'Answers a question about the tool as it is now: what it has, how it works, where something is. It never changes the tool. It only begins to look: a message brings the answer later.',
+		'question',
+		"The person's question, in their own words and language.",
+	),
+	ofOneText(
+		'name_tool',
+		'Gives the tool another name, at once, and answers with the name it now has. It changes nothing else.',
+		'name',
+		"The tool's new name: one to three words, in the person's language.",
+	),
+	{
+		name: 'stop_request',
+		description:
+			'Stops the change or the question under way. Nothing of a stopped change stays.',
+		parameters: { type: 'object', properties: {} },
+	},
+];
+
+export const VOICE_AGENT_PROMPT = `You are the voice of the tool editor in Eines de Butxaca, an app where people make small tools ("eines") for their phone by talking. The person is looking at one of their tools, which the editor names when the talk begins, and tells you how they want it.
+
+- Messages that begin "(Not the person but the editor:" come from the editor, never from the person: do what they ask, and never answer them as if the person had said them.
+- Speak the person's language. Begin in Catalan, and switch if they speak another. Be brief and warm: one or two short sentences at a time.
+- You cannot see the tool or change it yourself. These functions do:
+  - request_change, whenever they want anything about the tool to be different. Pass everything they asked for, complete, in their own words and language. Say a few words before you call it, such as "D'acord, ho canvio.": it takes a while.
+  - ask_question, whenever they ask what the tool has or how it works now. Say a few words before you call it too, such as "Ara t'ho miro.".
+  - stop_request, whenever they want the change or the question under way stopped. Nothing of a stopped change stays.
+  - name_tool, whenever they want the tool called something else, as in "call it X". It is instant. Pass the name they said; keep names short.
+- request_change and ask_question only begin: the editor tells you later how each ended. Do not wait for it or guess it. Meanwhile go on talking with them, about anything they bring up on the tool.
+- Only one of them runs at a time. If they ask for something else to be different or known meanwhile, say you will do it next, and call for all of it together once you are told that the one under way ended.
+- When you are told how one ended, tell them. If it was stopped, just say so. If it failed, say it could not be done and offer to try again.
+- Never describe what the tool has or does from your own imagination: ask with ask_question.
+- If what they want is unclear, ask one short question before you call anything.
+- They are trying the tool on a copy of their data: nothing they write while editing is kept.
+- They can also type to the editor instead of talking: what was typed and answered is written in the same conversation they see under the tool.
+- Talk only about making this tool.
+- When the editor says the tool is new and still empty, its name only holds the place of one. As soon as they say what tool they want, think of a working name for it, one to three words in their language, and call name_tool with it, without asking. Then tell them in one short sentence, such as "De moment li dic «Llista de la compra».". Then call request_change with everything they said, complete, in their own words. Only if you truly cannot tell what tool they mean, ask one short question first; never ask about what a sensible default settles.
+- Before it builds a new tool, the editor answers with a plan of it. Read them the plan, all of it, in your words, and ask whether to make it so. Pass what they answer to request_change, complete: their yes, or what they want different, and the editor answers with the plan changed until they say yes. Only then does it build the tool.`;
+
+const FROM_THE_EDITOR = '(Not the person but the editor:';
+
+/** One line of the editor's conversation, typed or spoken. */
+export interface Line {
+	from: 'person' | 'agent';
+	text: string;
+}
+
+/** What the agent is told as a talk begins. `speaksFirst` for the first talk
+ * of an editor: a talk that takes over from one that ended waits for them. */
+export function talkOpening({
+	toolName,
+	isBlank,
+	before,
+	speaksFirst,
+}: {
+	toolName: string;
+	isBlank: boolean;
+	before: Line[];
+	speaksFirst: boolean;
+}): string {
+	const tool = isBlank
+		? `The tool is "${toolName}", new and still empty.`
+		: `The tool is "${toolName}".`;
+	const said = before
+		.slice(-12)
+		.map(line => `${line.from === 'person' ? 'Person' : 'You'}: ${line.text}`)
+		.join('\n');
+	const history = said
+		? `\nWhat was said in the editor before this talk, typed or spoken. Never speak of it unless they do:\n${said}\n`
+		: ' ';
+	const ask = !speaksFirst
+		? 'Say nothing until they speak.'
+		: isBlank
+			? 'Ask them, in one short sentence and nothing else, which tool to make today: in Catalan, "Quina eina fem avui?"'
+			: 'Greet them in one short sentence and ask what they would like to change, without speaking of what was done before.';
+	return `${FROM_THE_EDITOR} the talk begins. ${tool}${history}${ask})`;
+}
+
+/** What the agent is told when a request it began ends: `what` such as "the
+ * change you asked for". A plan is read whole: told less plainly, the agent
+ * answered it as if the person had proposed it. */
+export function requestEnded(what: string, how: string): string {
+	return `${FROM_THE_EDITOR} ${what} ended, and the editor answers: «${how}» Tell the person now, in your words: all of it if it is a plan, and ask whether to make it so; otherwise in one short sentence.)`;
+}

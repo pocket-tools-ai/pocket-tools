@@ -85,51 +85,10 @@ pub fn typed_commands_and_events() -> Builder<Wry> {
         .typ::<tool::api::Member>()
 }
 
-fn of_the_app<F>(handler: F) -> F
-where
-    F: Fn(Invoke<Wry>) -> bool + Send + Sync + 'static,
-{
-    handler
-}
-
-macro_rules! called_by_name {
-    ($($(#[$only:meta])? $module:ident :: $command:ident),* $(,)?) => {
-        (
-            [$($(#[$only])? stringify!($command)),*],
-            of_the_app(tauri::generate_handler![
-                $($(#[$only])? commands::$module::$command),*
-            ]),
-        )
-    };
-}
-
 pub fn invoke_handler(
     typed: &Builder<Wry>,
 ) -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
-    let typed = typed.invoke_handler();
-    // specta can't describe the voice's raw bytes, and the voice is there on Linux only,
-    // while the bindings must read the same everywhere.
-    let (names, by_name) = called_by_name![
-        #[cfg(target_os = "linux")]
-        voice::open_microphone,
-        #[cfg(target_os = "linux")]
-        voice::close_microphone,
-        #[cfg(target_os = "linux")]
-        voice::open_speaker,
-        #[cfg(target_os = "linux")]
-        voice::play_voice,
-        #[cfg(target_os = "linux")]
-        voice::stop_playing_voice,
-        #[cfg(target_os = "linux")]
-        voice::close_speaker,
-    ];
-    move |invoke| {
-        if names.contains(&invoke.message.command()) {
-            by_name(invoke)
-        } else {
-            typed(invoke)
-        }
-    }
+    typed.invoke_handler()
 }
 
 #[cfg(test)]

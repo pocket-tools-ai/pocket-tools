@@ -42,6 +42,13 @@ agent-gateway:
     exec > >(tee -a .dbs/dev/agent-gateway.log) 2>&1
     exec cargo run -p agent-gateway -- --free --addr 127.0.0.1:${AGENT_GATEWAY_PORT:-3002}
 
+# the tool editor's voice agent, written to ElevenLabs with the key in .env.local: updated when ELEVENLABS_AGENT_ID names it, made otherwise
+voice-agent:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f .env.local ]; then set -a; . ./.env.local; set +a; fi
+    exec node scripts/voice-agent.mts
+
 # the tool viewer alone, on VIEWER_PORT (3000 if unset), against the local Supabase; the app's links point at it under `just dev`
 viewer:
     #!/usr/bin/env bash

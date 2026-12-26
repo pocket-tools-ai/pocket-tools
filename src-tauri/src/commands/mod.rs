@@ -10,8 +10,6 @@ pub mod microphone;
 pub mod notifications;
 pub mod tool_calls;
 pub mod tools;
-#[cfg(target_os = "linux")]
-pub mod voice;
 
 pub use error::CommandError;
 

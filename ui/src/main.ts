@@ -2,6 +2,7 @@ import Framework7Svelte from 'framework7-svelte';
 import 'framework7/css/bundle';
 import Framework7 from 'framework7/lite-bundle';
 import { mount } from 'svelte';
+import 'tauri-plugin-virtual-keyboard';
 
 import App from './App.svelte';
 import './app.css';

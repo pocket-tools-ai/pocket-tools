@@ -77,6 +77,22 @@ interface Asking {
 	typed?: string;
 }
 
+const shownOnlyMessage = (
+	id: string,
+	from: Line['from'],
+	text: string,
+): UIMessage => ({
+	id,
+	role: 'activity',
+	parts: [
+		{
+			type: 'activity',
+			activityType: SHOWN_ONLY_ACTIVITY,
+			content: { from, text },
+		},
+	],
+});
+
 const shownOnlyLineOf = (message: UIMessage): ShownOnlyLine | undefined => {
 	const part = message.parts[0];
 	return message.role === 'activity' &&
@@ -171,9 +187,17 @@ export class Conversation {
 		const messages = this.chat.messages;
 		const lines: ConversationLine[] = [];
 		const last = messages.filter(message => requestInfoOf(message)).at(-1);
+		// An answer is shown as its request, which waited for it.
+		const requestOfAnswer = new Map(
+			messages.flatMap(message => {
+				const answerLine = requestInfoOf(message)?.answerLine;
+				return answerLine ? [[answerLine, message.id] as const] : [];
+			}),
+		);
 		messages.forEach((message, at) => {
 			const said = shownOnlyLineOf(message);
-			if (said) return lines.push({ id: message.id, ...said });
+			const id = requestOfAnswer.get(message.id) ?? message.id;
+			if (said) return lines.push({ id, ...said });
 			const opening = requestInfoOf(message);
 			if (!opening) return;
 			if (opening.typed)
@@ -182,6 +206,7 @@ export class Conversation {
 					from: 'person',
 					text: opening.typed,
 				});
+			if (opening.answerLine) return;
 			if (opening.ended)
 				return lines.push({
 					id: message.id,
@@ -215,18 +240,10 @@ export class Conversation {
 
 	addLineOnlyForPerson(from: Line['from'], text: string): string {
 		const id = `said-${crypto.randomUUID()}`;
-		const said: UIMessage = {
-			id,
-			role: 'activity',
-			parts: [
-				{
-					type: 'activity',
-					activityType: SHOWN_ONLY_ACTIVITY,
-					content: { from, text },
-				},
-			],
-		};
-		this.chat.setMessages([...this.chat.messages, said]);
+		this.chat.setMessages([
+			...this.chat.messages,
+			shownOnlyMessage(id, from, text),
+		]);
 		return id;
 	}
 
@@ -246,17 +263,22 @@ export class Conversation {
 		);
 	}
 
+	/** Its answer goes last, where it came, after what was said meanwhile. */
 	private markRequestEnded(id: string, ended: RequestEnd) {
-		this.chat.setMessages(
-			this.chat.messages.map(message => {
-				const opening = requestInfoOf(message);
-				if (message.id !== id || !opening) return message;
-				return {
-					...message,
-					metadata: { ...message.metadata, opening: { ...opening, ended } },
-				};
-			}),
-		);
+		const answerLine = `said-${crypto.randomUUID()}`;
+		const answer = shownOnlyMessage(answerLine, 'agent', endedText(ended));
+		const marked = this.chat.messages.map(message => {
+			const opening = requestInfoOf(message);
+			if (message.id !== id || !opening) return message;
+			return {
+				...message,
+				metadata: {
+					...message.metadata,
+					opening: { ...opening, ended, answerLine },
+				},
+			};
+		});
+		this.chat.setMessages([...marked, answer]);
 	}
 
 	/** With everything after it. */
