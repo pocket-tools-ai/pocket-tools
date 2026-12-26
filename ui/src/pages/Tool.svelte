@@ -12,7 +12,7 @@
 		bridgedCallDialogs,
 	} from '../lib/bridged-call-dialogs';
 	import { ToolMicrophone, toolsCanHaveMicrophone } from '../lib/microphone';
-	import { type PageError, addedIfNew } from '../lib/page-errors';
+	import { type PageError, withPageErrorAdded } from '../lib/page-errors';
 	import { toolQueries } from '../lib/queries/tools';
 	import { ToolApi } from '../lib/tool-api';
 	import { toolFileUrl } from '../lib/tool-files';
@@ -76,7 +76,7 @@
 	let errorsSinceLoaded = $state<PageError[]>([]);
 	// Shown again, it opens where the person was.
 	let routeToOpenAt = $state(untrack(() => f7route.query.route));
-	// Opening the tool may move it to its author's newest version, and so does
+	// RequestInfo the tool may move it to its author's newest version, and so does
 	// saving a change to it, whose network then runs on the one before.
 	$effect(() => {
 		const running = runningBundle;
@@ -165,7 +165,7 @@
 						rememberRoute(toolId, route);
 					}}
 					onPageError={error =>
-						(errorsSinceLoaded = addedIfNew(errorsSinceLoaded, error))}
+						(errorsSinceLoaded = withPageErrorAdded(errorsSinceLoaded, error))}
 				/>
 			{/if}
 		{/key}

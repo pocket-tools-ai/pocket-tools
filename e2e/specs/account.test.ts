@@ -16,9 +16,9 @@ describe('the account page, from the launcher', () => {
 	});
 
 	const openAccount = async () => {
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 		await marta.$('launcher-account').click();
-		await marta.page('account-page');
+		await marta.untilPage('account-page');
 	};
 
 	step('someone signed out is offered to sign in', async () => {
@@ -32,7 +32,7 @@ describe('the account page, from the launcher', () => {
 		'once signed in, it shows the credits left and the renewal',
 		async () => {
 			await marta.browser.execute(() =>
-				window.toolApiForTests.signInAs('a session'),
+				window.appForTests.signInAs('a session'),
 			);
 			await marta.$('account-credits').waitForDisplayed();
 			const credits = await marta.$('account-credits').getText();
@@ -51,6 +51,6 @@ describe('the account page, from the launcher', () => {
 		await marta.$('account-sign-out').click();
 		await marta.$('account-signed-out').waitForDisplayed();
 		await goBack(marta);
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 	});
 });

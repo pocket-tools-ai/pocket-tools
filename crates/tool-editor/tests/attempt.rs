@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, sync::Arc};
 use serde_json::Value;
 use tool::{Author, GenesisNonce, Tool, ToolBundle, testing::TestTool};
 use tool_editor::{
-    Attempt, AttemptError, Draft, MAX_DRAFT_BYTES, PageShown, RenderReport, Request,
+    Attempt, AttemptError, Draft, MAX_DRAFT_BYTES, RenderOutcome, RenderReport, Request,
 };
 
 const VALIDATE: &str = "rules/topics/items/ops/add-item/validate.js";
@@ -23,7 +23,7 @@ fn shopping_list() -> Arc<Tool> {
     let nonce = GenesisNonce::from([0xbb; 16]);
     let bundle = files
         .bundle()
-        .made_by(Author::fictional("the author"), nonce);
+        .with_genesis_of(Author::fictional("the author"), nonce);
     Arc::new(bundle.compile().unwrap())
 }
 
@@ -53,7 +53,7 @@ fn only(files: Files, dir: &str) -> Files {
 
 /// A tool made just now, still blank.
 fn blank_tool() -> Draft {
-    let blank = tool_editor::blank("Eina nova").made_by_fictional_author("me");
+    let blank = tool_editor::blank_tool_files("Eina nova").made_by_fictional_author("me");
     Draft::of_a_new_tool(Arc::new(blank.compile().unwrap()))
 }
 
@@ -69,8 +69,8 @@ fn change(draft: &Draft, asked: &str) -> (Attempt, String) {
     Attempt::begin(draft, Vec::new(), Request::Change(asked))
 }
 
-fn nothing_wrong() -> PageShown {
-    PageShown::Rendered(RenderReport::default())
+fn nothing_wrong() -> RenderOutcome {
+    RenderOutcome::Rendered(RenderReport::default())
 }
 
 fn retitle(attempt: &mut Attempt) {
@@ -197,7 +197,7 @@ async fn a_change_of_the_rules_is_checked_as_the_version_it_would_become() {
     // The draft holds the tool's own files; its past is the app's to add.
     let next = draft.files().clone().as_version_after(&running);
     let next = next.compile().unwrap();
-    assert_eq!(next.network_id(), running.network_id());
+    assert_eq!(next.id(), running.id());
     assert!(next.rules(&running.rules_hash()).is_some());
 }
 
@@ -210,15 +210,15 @@ async fn a_question_reads_and_cannot_change() {
     assert!(opening.starts_with("Question: què diu el títol?"));
     assert_eq!(
         attempt.write_file(None, "ui/index.html", "<h1>Adéu</h1>"),
-        Err(AttemptError::AQuestion)
+        Err(AttemptError::CannotChangeInAQuestion)
     );
     assert_eq!(
         attempt.check(nothing_wrong()).await,
-        Err(AttemptError::AQuestion)
+        Err(AttemptError::CannotChangeInAQuestion)
     );
     assert_eq!(
         attempt.add_copied_files(an_example()),
-        Err(AttemptError::AQuestion)
+        Err(AttemptError::CannotChangeInAQuestion)
     );
     assert_eq!(
         attempt.read_file(None, "ui/index.html").unwrap(),
@@ -403,7 +403,7 @@ fn a_tool_that_is_something_already_is_not_replaced_by_an_example() {
     assert!(!opening.contains("copy_from_repository"));
     assert_eq!(
         attempt.add_copied_files(an_example()),
-        Err(AttemptError::HasItsOwn("manifest.json".to_string()))
+        Err(AttemptError::FileAlreadyExists("manifest.json".to_string()))
     );
 }
 
@@ -432,7 +432,7 @@ fn a_part_never_takes_the_place_of_what_the_tool_has() {
 
     assert_eq!(
         attempt.add_copied_files(only(an_example(), "ui/")),
-        Err(AttemptError::HasItsOwn("ui/index.html".to_string()))
+        Err(AttemptError::FileAlreadyExists("ui/index.html".to_string()))
     );
     assert!(!attempt.list_files(None).unwrap().contains("library.js"));
 
@@ -483,7 +483,7 @@ fn a_change_request_is_described_from_what_its_files_change() {
     // Like a question, it changes nothing.
     assert_eq!(
         attempt.delete_file(None, "ui/index.html"),
-        Err(AttemptError::AQuestion)
+        Err(AttemptError::CannotChangeInAQuestion)
     );
 }
 
@@ -508,7 +508,7 @@ mod other_tools {
         let draft = Draft::of(Arc::new(summary));
         let other_tools = vec![OtherTool {
             tool: list.clone(),
-            is_mine: true,
+            is_author: true,
         }];
         let request = Request::Change("mostra què hi ha a la llista");
         let (mut attempt, _) = Attempt::begin(&draft, other_tools, request);
@@ -516,7 +516,7 @@ mod other_tools {
         attempt
             .write_file(None, "external-functions/items.json", &called.to_string())
             .unwrap();
-        let list = Some(list.network_id());
+        let list = Some(list.id());
         attempt
             .write_file(
                 list,

@@ -2,7 +2,7 @@ use std::{collections::VecDeque, sync::Mutex};
 
 use serde_json::{Value, json};
 use tool::{
-    NetworkId,
+    ToolId,
     testing::{TestTool, definition},
 };
 
@@ -10,7 +10,7 @@ use super::*;
 use crate::{
     ToolsRuntimeError,
     personal_space::Permission,
-    testing::{Device, MemRelay, add_item, items, shopping_list},
+    testing::{Device, MemRelay, add_item, read_items, shopping_list},
 };
 
 fn reads(name: &str) -> Value {
@@ -43,7 +43,7 @@ fn summary_of_items() -> TestTool {
         .external_function("items", &reads("items"))
 }
 
-async fn list_with(device: &Device, name: &str, item: &str) -> NetworkId {
+async fn list_with(device: &Device, name: &str, item: &str) -> ToolId {
     let list = device.create(list(name)).await;
     add_item(device, list, item).await;
     device.tools.close(list).await;
@@ -58,9 +58,9 @@ struct Marta {
 }
 
 enum Says {
-    Only(Vec<NetworkId>),
+    Only(Vec<ToolId>),
     /// Lets these answer, only until the tool is closed.
-    OnlyThisTime(Vec<NetworkId>),
+    OnlyThisTime(Vec<ToolId>),
     Yes,
     No,
     /// Closes it without deciding.
@@ -183,7 +183,7 @@ async fn choose(
     tools: &ToolsRuntime,
     permissions: &BridgedCallPermissions,
     call_targets: CallTargets,
-    chosen: Vec<NetworkId>,
+    chosen: Vec<ToolId>,
 ) {
     let (caller, function_hash) = (permissions.caller, permissions.function_hash);
     let not_chosen = permissions.targets.iter();
@@ -206,8 +206,8 @@ async fn choose(
         .unwrap();
 }
 
-async fn page(device: &Device, tool_id: NetworkId, marta: &Arc<Marta>) -> Page {
-    let tool = device.tools.get(tool_id).await.unwrap();
+async fn page(device: &Device, tool_id: ToolId, marta: &Arc<Marta>) -> Page {
+    let tool = device.tools.compiled_tool(tool_id).await.unwrap();
     let marta = marta.clone();
     Page {
         tool,
@@ -216,7 +216,7 @@ async fn page(device: &Device, tool_id: NetworkId, marta: &Arc<Marta>) -> Page {
     }
 }
 
-fn output_of(tool_id: NetworkId, name: &str, output: Value) -> Value {
+fn output_of(tool_id: ToolId, name: &str, output: Value) -> Value {
     json!({ "tool": { "id": tool_id, "name": name }, "output": output })
 }
 
@@ -486,7 +486,7 @@ async fn what_a_page_adds_is_written_as_the_person() {
         .await
         .unwrap();
 
-    let written = items(&device, compra).await;
+    let written = read_items(&device, compra).await;
     assert_eq!(written, [(device.author(), "pa".to_string())]);
     let to_all = page.call_all_named("add", &json!({ "text": "pa" })).await;
     assert!(to_all.unwrap_err().contains("callOne"));
@@ -511,7 +511,7 @@ async fn what_may_change_things_is_confirmed_each_time() {
     marta.will_say(Says::No);
     page.call_one_named("rename", &input).await.unwrap_err();
 
-    assert_eq!(items(&device, compra).await.len(), 1);
+    assert_eq!(read_items(&device, compra).await.len(), 1);
     let last_asked = marta.asked.lock().unwrap().pop().unwrap();
     let to_confirm = DecisionNeeded::Confirmation {
         title: "rename".to_string(),
@@ -541,7 +541,7 @@ async fn code_that_answers_can_not_call_what_writes() {
     marta.will_say(Says::Only(vec![sneaky]));
     let refused = page.call_one_named("items", &json!({})).await.unwrap_err();
     assert!(refused.contains("only a tool's page"), "{refused}");
-    assert!(items(&device, compra).await.is_empty());
+    assert!(read_items(&device, compra).await.is_empty());
     device.close().await;
 }
 
@@ -569,7 +569,7 @@ async fn code_that_catches_what_the_person_has_to_decide_publishes_nothing() {
     marta.will_say(Says::Only(vec![pantry]));
     let added = page.call_one_named("add", &json!({ "text": "oli" })).await;
     added.unwrap();
-    assert!(items(&device, compra).await.is_empty());
+    assert!(read_items(&device, compra).await.is_empty());
     device.close().await;
 }
 

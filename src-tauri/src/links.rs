@@ -19,12 +19,12 @@ pub const MAX_ZIP_BYTES: u64 = 16 * 1024 * 1024;
 
 #[derive(thiserror::Error, Debug)]
 #[error("{0} is not a link to a tool")]
-pub struct NotALink(String);
+pub struct NotAToolLink(String);
 
 /// What a link names: the tool's bundle, and where inside the tool it
 /// points, if anywhere.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Link {
+pub struct ToolLink {
     pub bundle: BundleHash,
     /// Where inside the tool, as the tool said it, with its query if it has
     /// one: `/item/abc/`.
@@ -57,12 +57,12 @@ fn share_link_at(viewer: &Url, bundle: &BundleHash, route: Option<&str>) -> Stri
 }
 
 /// The bundle the link names, and where inside the tool it points.
-pub fn parse_tool_link(link: &str) -> Result<Link, NotALink> {
+pub fn parse_tool_link(link: &str) -> Result<ToolLink, NotAToolLink> {
     parse_tool_link_of_viewer(&crate::viewer_url(), link)
 }
 
-fn parse_tool_link_of_viewer(viewer: &Url, link: &str) -> Result<Link, NotALink> {
-    let not_a_link = || NotALink(link.to_string());
+fn parse_tool_link_of_viewer(viewer: &Url, link: &str) -> Result<ToolLink, NotAToolLink> {
+    let not_a_link = || NotAToolLink(link.to_string());
     let public_viewer = Url::parse(PUBLIC_VIEWER).expect("a URL");
     let at_a_viewer = |parsed: &Url| {
         parsed.origin() == viewer.origin() || parsed.origin() == public_viewer.origin()
@@ -86,7 +86,7 @@ fn parse_tool_link_of_viewer(viewer: &Url, link: &str) -> Result<Link, NotALink>
         _ => return Err(not_a_link()),
     };
     let bundle = BundleHash::from_link_name(&hash).ok_or_else(not_a_link)?;
-    Ok(Link {
+    Ok(ToolLink {
         bundle,
         route: route.as_deref().and_then(normalize_route),
     })
@@ -104,7 +104,7 @@ mod tests {
     fn a_link_names_a_kept_tool_by_its_hash() {
         let hash = hash();
         let name = hash.link_name();
-        let at_the_start = Link {
+        let at_the_start = ToolLink {
             bundle: hash,
             route: None,
         };
@@ -129,7 +129,7 @@ mod tests {
             link,
             format!("https://eina.einesdebutxaca.cat/{name}#/item/abc/")
         );
-        let at_the_item = Link {
+        let at_the_item = ToolLink {
             bundle: hash,
             route: Some("/item/abc/".to_string()),
         };
@@ -152,7 +152,7 @@ mod tests {
         let local: Url = "http://127.0.0.1:3000".parse().unwrap();
         let link = share_link_at(&local, &hash, Some("/item/abc/"));
         assert_eq!(link, format!("http://127.0.0.1:3000/{name}#/item/abc/"));
-        let at_the_item = Link {
+        let at_the_item = ToolLink {
             bundle: hash,
             route: Some("/item/abc/".to_string()),
         };

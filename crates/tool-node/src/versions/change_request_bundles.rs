@@ -8,7 +8,7 @@ use super::{VersionRefusal, compile};
 use crate::{ToolNode, ToolNodeError};
 
 #[derive(Clone, Debug)]
-pub struct RequestBundles {
+pub struct ChangeRequestBundles {
     pub merge_base: ToolBundle,
     pub requested: ToolBundle,
 }
@@ -16,16 +16,16 @@ pub struct RequestBundles {
 impl ToolNode {
     /// The bundle of a waiting change request and that of the version it was
     /// made on, for the tool's author. Waits for each to arrive, up to
-    /// `patience`, and refuses a request whose rules are not the ones it
+    /// `timeout`, and refuses a request whose rules are not the ones it
     /// names.
     pub async fn change_request_bundles(
         &self,
         change_request: OpHash,
-        patience: Duration,
-    ) -> Result<RequestBundles, ToolNodeError> {
+        timeout: Duration,
+    ) -> Result<ChangeRequestBundles, ToolNodeError> {
         let request = self.versions().waiting_change_request(change_request)?;
         let arrived = async |bundle| {
-            let arrived = self.blobs().bundle_once_arrived(bundle, patience).await;
+            let arrived = self.blobs().bundle_once_arrived(bundle, timeout).await;
             arrived.ok_or(VersionRefusal::ChangeNotArrived)
         };
         let requested = arrived(request.version.bundle).await?;
@@ -34,7 +34,7 @@ impl ToolNode {
         if tool.rules_hash() != request.version.rules {
             return Err(VersionRefusal::NotTheRulesItNames.into());
         }
-        Ok(RequestBundles {
+        Ok(ChangeRequestBundles {
             merge_base: arrived(request.merge_base.bundle).await?,
             requested,
         })

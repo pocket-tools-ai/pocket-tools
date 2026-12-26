@@ -85,12 +85,12 @@ pub async fn respond_in_app_origin(app: &tauri::AppHandle, uri: &Uri) -> Respons
 #[cfg(test)]
 mod tests {
     use tauri::http::header;
-    use tool::{BlobHash, NetworkId};
+    use tool::{BlobHash, ToolId};
 
     use super::*;
     use tools_runtime::testing::{Device, MemRelay, shopping_list};
 
-    async fn with_tool() -> (Device, NetworkId) {
+    async fn with_tool() -> (Device, ToolId) {
         let device = Device::new(&MemRelay::default()).await;
         let compra = device.create(shopping_list()).await;
         (device, compra)
@@ -128,7 +128,7 @@ mod tests {
         let (device, compra) = with_tool().await;
         let response = respond(&device, Folder::Tool(compra), "nope.js").await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
-        let not_installed = NetworkId::of(b"some other tool");
+        let not_installed = ToolId::of(b"some other tool");
         let no_tool = respond(&device, Folder::Tool(not_installed), "index.html").await;
         assert_eq!(no_tool.status(), StatusCode::NOT_FOUND);
         let no_render = respond(&device, Folder::RenderOfEditor("some-editor"), "index.html").await;

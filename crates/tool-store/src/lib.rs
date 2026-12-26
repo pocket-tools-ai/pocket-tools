@@ -20,7 +20,7 @@ pub mod versions;
 
 pub use database::Database;
 pub use ephemeral::{EphemeralBody, EphemeralRefusal, MAX_EPHEMERAL_BYTES};
-pub use error::{OwnPreviousOp, Rejection, StoreError};
+pub use error::{OwnPreviousOp, StoreError, WriteRejection};
 pub use events::StoreEvent;
 pub use logs::Logs;
 pub use named_blobs::NamedBlob;
@@ -29,9 +29,9 @@ pub use status::Status;
 pub use stored_blobs::{MAX_BLOB_BYTES, StoredBlob, StoredBlobs};
 pub use topics::{Topic, Topics, subscribed_ids_in};
 pub use versions::{
-    Branch, BranchHistory, CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE,
+    Branch, BranchHistory, CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, NeededBundle,
     ReceivedVersionOp, RequestState, SET_BRANCH_HEAD_OP_TYPE, VERSION_OP_TYPE, Version,
-    VersionGraph, VersionOp, VersionRejection, VersionsStore, WantedBundle,
+    VersionGraph, VersionOp, VersionRejection, VersionsStore,
 };
 
 use std::sync::Arc;
@@ -94,8 +94,8 @@ impl ToolStore {
         let became_valid = self.database.in_one_transaction(|connection| {
             operations::receive(&self.tool, connection, topic, received)
         })?;
-        self.tell(logs::grown(became_valid).map(StoreEvent::LogGrew));
-        self.tell([StoreEvent::OperationIngested]);
+        self.send_events(logs::list_grown_logs(became_valid).map(StoreEvent::LogGrew));
+        self.send_events([StoreEvent::OperationIngested]);
         Ok(())
     }
 
@@ -106,8 +106,11 @@ impl ToolStore {
     pub fn receive_version(&self, received: &ReceivedVersionOp) -> Result<(), StoreError> {
         let (version_events, operations) = self.database.in_one_transaction(|connection| {
             let versions = versions::store::receive(connection, self.tool.genesis(), received)?;
-            let version_events =
-                versions::store::events_for(connection, self.tool.genesis(), versions)?;
+            let version_events = versions::store::events_of_valid_version_ops(
+                connection,
+                self.tool.genesis(),
+                versions,
+            )?;
             let newly_published: Vec<RulesHash> = version_events
                 .iter()
                 .filter_map(|event| match event {
@@ -119,9 +122,9 @@ impl ToolStore {
                 .validate_waiting_for_rules(connection, &newly_published)?;
             Ok((version_events, operations))
         })?;
-        self.tell(version_events);
-        self.tell(logs::grown(operations).map(StoreEvent::LogGrew));
-        self.tell([StoreEvent::OperationIngested]);
+        self.send_events(version_events);
+        self.send_events(logs::list_grown_logs(operations).map(StoreEvent::LogGrew));
+        self.send_events([StoreEvent::OperationIngested]);
         Ok(())
     }
 
@@ -131,7 +134,7 @@ impl ToolStore {
         self.events.subscribe()
     }
 
-    fn tell(&self, events: impl IntoIterator<Item = StoreEvent>) {
+    fn send_events(&self, events: impl IntoIterator<Item = StoreEvent>) {
         for event in events {
             // Nobody may be listening.
             let _ = self.events.send(event);
@@ -150,8 +153,8 @@ impl ToolStore {
         let connection = &database.connection;
         let topic_type = topics::topic_type(connection, topic)?
             .ok_or_else(|| StoreError::UnknownTopic(topic.to_string()))?;
-        let rules = versions::store::rules_in_order(connection, self.tool.genesis())?;
-        Ok(operations::ReadableOps::ask(
+        let rules = versions::store::published_rules_oldest_first(connection, self.tool.genesis())?;
+        Ok(operations::ReadableOps::with_readable_ops(
             connection,
             topic,
             &rules,

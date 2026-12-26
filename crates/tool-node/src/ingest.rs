@@ -87,7 +87,7 @@ pub(crate) async fn publish_and_ingest<M: Payload>(
 ) -> Result<OpHash, ToolNodeError> {
     let published = publishing.await?;
     ingest(store, topic_id, message, &published.header)?;
-    drop(published.in_log_order);
+    drop(published.publishing_lock);
     Ok(op_hash(&published.header))
 }
 

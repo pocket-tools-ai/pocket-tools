@@ -16,7 +16,7 @@ use p2panda::{
 };
 pub use p2panda_core::SeqNum;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use tool::{BlobHash, NetworkId};
+use tool::{BlobHash, ToolId};
 
 /// One author's log, written `<author>.<log id>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -162,7 +162,7 @@ pub trait OperationRelay: Send + Sync + 'static {
     /// what it did not hold.
     async fn store(
         &self,
-        network: &NetworkId,
+        network: &ToolId,
         operations: BTreeMap<Topic, Vec<Operation>>,
     ) -> Result<Vec<RefusedLog>, anyhow::Error>;
 }

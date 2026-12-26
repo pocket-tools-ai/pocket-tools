@@ -15,7 +15,7 @@ pub(crate) enum Error {
     #[error("no plans from that store here")]
     NoPlansFromThatStore,
     #[error("nobody signs in with {0} here")]
-    NobodySignsInWith(String),
+    UnknownSignInProvider(String),
     #[error("{0} did not sign this for the app")]
     NotSignedForTheApp(&'static str),
     #[error("the signer has no such key")]

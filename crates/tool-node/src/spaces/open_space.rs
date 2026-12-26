@@ -112,7 +112,7 @@ impl OpenSpace {
 
     /// Signs the message as this device's author, encrypted to the space.
     pub(crate) async fn publish(&self, message: Envelope) -> Result<Published<'_>, ToolNodeError> {
-        let in_log_order = self.publishing.lock().await;
+        let publishing_lock = self.publishing.lock().await;
         let hash = {
             let joined = self.space.joined()?;
             let published = joined
@@ -133,7 +133,7 @@ impl OpenSpace {
         let operation = operation.ok_or(ToolNodeError::NotKept)?;
         Ok(Published {
             header: operation.header,
-            in_log_order,
+            publishing_lock,
         })
     }
 

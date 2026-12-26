@@ -31,7 +31,7 @@ pub struct EphemeralMessage {
 
 /// Hears the topic's short-lived messages as they arrive, for as long as the
 /// task it gives is held.
-pub(crate) fn listen(
+pub(crate) fn receive_ephemeral_messages(
     store: ToolStore,
     me: Author,
     events: broadcast::Sender<NodeEvent>,
@@ -40,7 +40,7 @@ pub(crate) fn listen(
 ) -> Task {
     spawn(async move {
         while let Some(gossiped) = arriving.next().await {
-            if let Some(message) = accept(&store, &me, &topic, &gossiped) {
+            if let Some(message) = validate_received_message(&store, &me, &topic, &gossiped) {
                 // Nobody listening is fine: the message was for whoever was.
                 let _ = events.send(NodeEvent::EphemeralReceived(message));
             }
@@ -51,7 +51,7 @@ pub(crate) fn listen(
 /// The message as tools see it, if someone else sent it, under a version
 /// whose rules this device's interface reads, its type exists there and its
 /// payload fits the schema.
-fn accept(
+fn validate_received_message(
     store: &ToolStore,
     me: &Author,
     topic: &Topic,

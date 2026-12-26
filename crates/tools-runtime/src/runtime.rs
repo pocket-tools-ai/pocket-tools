@@ -15,7 +15,7 @@ use std::{
 };
 
 use serde::Serialize;
-use tool::{Author, BlobHash, BundleError, Manifest, NetworkId, Tool, ToolError};
+use tool::{Author, BlobHash, BundleError, Manifest, Tool, ToolError, ToolId};
 use tool_node::{Blobs, KnownVersions, RelayUrl, Relays, ShownBlob, ToolNodeError, VersionRefusal};
 
 pub use bridged_calls::{
@@ -38,9 +38,9 @@ use networks::Networks;
 #[derive(thiserror::Error, Debug)]
 pub enum ToolsRuntimeError {
     #[error("{0} is not a tool on this device")]
-    UnknownTool(NetworkId),
+    UnknownTool(ToolId),
     #[error("tool {0} is not open")]
-    NotOpen(NetworkId),
+    NotOpen(ToolId),
     #[error("the bundle this tool runs is not on this device")]
     NoBundle,
     #[error("{0}")]
@@ -83,12 +83,12 @@ pub struct ToolsRuntime {
     iroh_relay: Option<RelayUrl>,
     networks: Arc<Networks>,
     tool_events: tokio::sync::mpsc::UnboundedSender<ToolEvent>,
-    compiled: Arc<Mutex<HashMap<NetworkId, Arc<Tool>>>>,
+    compiled: Arc<Mutex<HashMap<ToolId, Arc<Tool>>>>,
     /// One change to a tool's files or record at a time.
     changing: Arc<tokio::sync::Mutex<()>>,
     /// The versions and change requests this device knows of for each tool,
     /// also while its network is closed.
-    known_versions: Arc<tokio::sync::watch::Sender<HashMap<NetworkId, KnownVersions>>>,
+    known_versions: Arc<tokio::sync::watch::Sender<HashMap<ToolId, KnownVersions>>>,
     catching_up: Arc<AtomicBool>,
     /// Told each time a tool's node has closed: the topics it follows may
     /// have changed while it ran.
@@ -98,7 +98,7 @@ pub struct ToolsRuntime {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct InstalledTool {
-    pub id: NetworkId,
+    pub id: ToolId,
     /// None when its files no longer make a tool: it is still listed, so
     /// that it can be deleted.
     pub manifest: Option<Manifest>,
@@ -110,7 +110,7 @@ pub struct InstalledTool {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolInfo {
-    pub id: NetworkId,
+    pub id: ToolId,
     /// None when its files no longer make a tool.
     pub manifest: Option<Manifest>,
     /// This device made the tool: it answers change requests, and asks for
@@ -163,7 +163,7 @@ impl ToolsRuntime {
         self.personal_space.close().await;
     }
 
-    pub async fn get(&self, tool_id: NetworkId) -> Result<Arc<Tool>, ToolsRuntimeError> {
+    pub async fn compiled_tool(&self, tool_id: ToolId) -> Result<Arc<Tool>, ToolsRuntimeError> {
         if let Some(tool) = locked(&self.compiled).get(&tool_id) {
             return Ok(tool.clone());
         }
@@ -177,11 +177,11 @@ impl ToolsRuntime {
 
     /// The person's tools but `tool_id`, and but those whose files no longer
     /// make a tool.
-    pub async fn tools_other_than(&self, tool_id: NetworkId) -> Vec<Arc<Tool>> {
+    pub async fn tools_other_than(&self, tool_id: ToolId) -> Vec<Arc<Tool>> {
         let mut other_tools = Vec::new();
         for record in self.tool_records() {
-            if record.network_id != tool_id {
-                other_tools.extend(self.get(record.network_id).await.ok());
+            if record.tool_id != tool_id {
+                other_tools.extend(self.compiled_tool(record.tool_id).await.ok());
             }
         }
         other_tools
@@ -189,7 +189,7 @@ impl ToolsRuntime {
 
     /// Removes the tool from this device, with its data and every blob it
     /// kept, but for those something else keeps.
-    pub async fn uninstall(&self, tool_id: NetworkId) -> Result<(), ToolsRuntimeError> {
+    pub async fn uninstall(&self, tool_id: ToolId) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         if self.identity_tool_id() == Some(tool_id) {
             return Err(ToolsRuntimeError::Refused(
@@ -202,9 +202,7 @@ impl ToolsRuntime {
         self.close_and_wait(tool_id).await;
         fs::remove_dir_all(self.data_folder.network_dir(tool_id)?)?;
         self.personal_space
-            .publish(PersonalOp::ToolRemoved {
-                network_id: tool_id,
-            })
+            .publish(PersonalOp::ToolRemoved { tool_id })
             .await?;
         self.blobs.forget_tool(tool_id).await?;
         Ok(())
@@ -212,12 +210,12 @@ impl ToolsRuntime {
 
     /// The bundle the tool runs as a `.tool` file: the zip of its files, to
     /// carry it elsewhere.
-    pub async fn zip(&self, tool_id: NetworkId) -> Result<Vec<u8>, ToolsRuntimeError> {
+    pub async fn pack_as_tool_file(&self, tool_id: ToolId) -> Result<Vec<u8>, ToolsRuntimeError> {
         Ok(self.bundle(tool_id).await?.to_zip()?)
     }
 
     /// The bundle the tool runs.
-    pub async fn bundle(&self, tool_id: NetworkId) -> Result<tool::ToolBundle, ToolsRuntimeError> {
+    pub async fn bundle(&self, tool_id: ToolId) -> Result<tool::ToolBundle, ToolsRuntimeError> {
         let record = self.tool_record(tool_id)?;
         self.blobs
             .read_bundle(record.bundle_hash)
@@ -229,10 +227,10 @@ impl ToolsRuntime {
         let mut installed = Vec::new();
         for record in self.tool_records() {
             installed.push(InstalledTool {
-                id: record.network_id,
+                id: record.tool_id,
                 manifest: self.blobs.manifest(record.bundle_hash).await,
                 bundle: record.bundle_hash,
-                is_identity_tool: self.identity_tool_id() == Some(record.network_id),
+                is_identity_tool: self.identity_tool_id() == Some(record.tool_id),
             });
         }
         installed
@@ -242,11 +240,11 @@ impl ToolsRuntime {
     /// without opening any.
     pub fn followed_topics(
         &self,
-    ) -> Result<HashMap<NetworkId, Vec<tool::TopicId>>, ToolsRuntimeError> {
+    ) -> Result<HashMap<ToolId, Vec<tool::TopicId>>, ToolsRuntimeError> {
         let mut followed = HashMap::new();
         for record in self.tool_records() {
-            let dir = self.data_folder.network_dir(record.network_id)?;
-            followed.insert(record.network_id, tool_node::subscribed_topics_in(&dir)?);
+            let dir = self.data_folder.network_dir(record.tool_id)?;
+            followed.insert(record.tool_id, tool_node::subscribed_topics_in(&dir)?);
         }
         Ok(followed)
     }
@@ -255,9 +253,9 @@ impl ToolsRuntime {
         self.nodes_closed.subscribe()
     }
 
-    pub async fn tool_info(&self, tool_id: NetworkId) -> Result<ToolInfo, ToolsRuntimeError> {
+    pub async fn tool_info(&self, tool_id: ToolId) -> Result<ToolInfo, ToolsRuntimeError> {
         let record = self.tool_record(tool_id)?;
-        let is_author = match self.get(tool_id).await {
+        let is_author = match self.compiled_tool(tool_id).await {
             Ok(tool) => self.is_author(&tool)?,
             // Its files no longer make a tool: it is only there to delete.
             Err(_) => false,
@@ -274,18 +272,18 @@ impl ToolsRuntime {
         self.personal_space.contents().borrow().tools.clone()
     }
 
-    pub(crate) fn tool_record(&self, tool_id: NetworkId) -> Result<ToolRecord, ToolsRuntimeError> {
+    pub(crate) fn tool_record(&self, tool_id: ToolId) -> Result<ToolRecord, ToolsRuntimeError> {
         self.find_tool_record(tool_id)
             .ok_or(ToolsRuntimeError::UnknownTool(tool_id))
     }
 
-    fn find_tool_record(&self, tool_id: NetworkId) -> Option<ToolRecord> {
+    fn find_tool_record(&self, tool_id: ToolId) -> Option<ToolRecord> {
         let personal = self.personal_space.contents();
         let record = personal
             .borrow()
             .tools
             .iter()
-            .find(|record| record.network_id == tool_id)
+            .find(|record| record.tool_id == tool_id)
             .cloned();
         record
     }
@@ -307,7 +305,7 @@ impl ToolsRuntime {
 
     async fn save_record(&self, record: ToolRecord) -> Result<(), ToolsRuntimeError> {
         // The record must never name a bundle the device could lose.
-        self.blobs.persist().await?;
+        self.blobs.flush_to_disk().await?;
         self.personal_space
             .publish(PersonalOp::ToolInstalled(record))
             .await?;
@@ -316,14 +314,14 @@ impl ToolsRuntime {
 
     /// A blob of the tool, as it shows it: through its node, which reads
     /// private ones, and knows of no other tool's.
-    pub async fn tool_blob(&self, tool_id: NetworkId, blob: &BlobHash) -> Option<ShownBlob> {
-        let tool = self.get(tool_id).await.ok()?;
+    pub async fn tool_blob(&self, tool_id: ToolId, blob: &BlobHash) -> Option<ShownBlob> {
+        let tool = self.compiled_tool(tool_id).await.ok()?;
         let shown = self.with_node(tool, async |node| node.read_blob(blob).await);
         shown.await.ok()?.ok()?
     }
 
     /// The tool's icon, straight from the bundle it runs.
-    pub async fn tool_icon(&self, tool_id: NetworkId) -> Option<Vec<u8>> {
+    pub async fn tool_icon(&self, tool_id: ToolId) -> Option<Vec<u8>> {
         let record = self.tool_record(tool_id).ok()?;
         self.blobs.icon(record.bundle_hash).await
     }
@@ -331,7 +329,7 @@ impl ToolsRuntime {
     /// One of the files the tool's page is made of, by its path there,
     /// straight from the bundle it runs: showing a tool needs its files, not
     /// its rules compiled.
-    pub async fn tool_file(&self, tool_id: NetworkId, path: &str) -> Option<Vec<u8>> {
+    pub async fn tool_file(&self, tool_id: ToolId, path: &str) -> Option<Vec<u8>> {
         let record = self.tool_record(tool_id).ok()?;
         self.blobs.ui_file(record.bundle_hash, path).await
     }
@@ -355,7 +353,7 @@ pub async fn run_blocking<T: Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{Device, MemRelay, record, shopping_list, told};
+    use crate::testing::{Device, MemRelay, record, shopping_list, wait_for_changes};
 
     #[tokio::test(flavor = "multi_thread")]
     async fn the_installed_tools_are_listed_with_their_names_and_icons() {
@@ -384,7 +382,7 @@ mod tests {
             microphone_permission: None,
         };
         assert_eq!(marta.tools.tool_info(compra).await.unwrap(), about);
-        told(
+        wait_for_changes(
             &mut changes,
             &[
                 ToolsChange::InstalledTools,

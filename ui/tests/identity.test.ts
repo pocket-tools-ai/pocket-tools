@@ -6,20 +6,20 @@ import { call } from '../../identity/functions/identity/index.js';
 import { type AvatarChange, commands } from '../src/lib/bindings.ts';
 import { queryClient } from '../src/lib/queries/client.ts';
 import {
-	identityNameQuery,
+	identityQueries,
 	saveIdentity,
 	untilIdentityIsFilledIn,
 } from '../src/lib/queries/identity.ts';
 
 const readIdentityAgain = () =>
 	queryClient.invalidateQueries({
-		queryKey: identityNameQuery().queryKey,
+		queryKey: identityQueries.name().queryKey,
 		refetchType: 'all',
 	});
 
 async function waitingFirstScreen() {
 	commands.identityName = async () => '';
-	await queryClient.query(identityNameQuery());
+	await queryClient.query(identityQueries.name());
 	const waiting = { isOver: false };
 	void untilIdentityIsFilledIn().then(() => (waiting.isOver = true));
 	return waiting;

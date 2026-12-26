@@ -11,7 +11,7 @@ import { toolQueries } from '../src/lib/queries/tools.ts';
 import { isWebviewTooOld } from '../src/lib/webview-too-old.ts';
 
 function toolLetAlways(toolId: string, isOutOfSight: () => boolean) {
-	queryClient.setQueryData(toolQueries.about(toolId).queryKey, {
+	queryClient.setQueryData(toolQueries.tool(toolId).queryKey, {
 		id: toolId,
 		name: toolId,
 		isAuthor: true,

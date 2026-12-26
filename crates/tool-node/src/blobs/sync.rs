@@ -22,7 +22,9 @@ use tool_store::{StoreEvent, ToolStore};
 
 use super::{
     blob_hash,
-    from_peers::{Missed, downloader_in, fetch_capped, who_may_have},
+    from_peers::{
+        PeerFetchError, downloader_in, fetch_blob_from_peers, list_peers_that_may_have_blob,
+    },
     needed::needed,
     relay::{download_blob, upload_blob},
     retries::Retries,
@@ -69,7 +71,7 @@ impl BlobSync {
         relay: Option<Arc<dyn BlobRelay>>,
         iroh: &iroh::Endpoint,
     ) -> Self {
-        let downloader = downloader_in(store.tool().network_id(), &blobs, iroh);
+        let downloader = downloader_in(store.tool().id(), &blobs, iroh);
         BlobSync {
             blobs,
             store: store.clone(),
@@ -99,7 +101,7 @@ impl BlobSync {
             // Everything so far counts as seen before looking, so what is
             // ingested meanwhile is not missed.
             events = events.resubscribe();
-            match self.reconcile(&mut retries).await {
+            match self.sync_blobs_once(&mut retries).await {
                 // What arrived may be a bundle's list, whose files are
                 // needed from now on.
                 Ok(true) => continue,
@@ -116,12 +118,12 @@ impl BlobSync {
 
     /// One pass of making this device match what the tool needs. Says
     /// whether any blob arrived.
-    async fn reconcile(&self, retries: &mut Retries) -> Result<bool, ToolNodeError> {
+    async fn sync_blobs_once(&self, retries: &mut Retries) -> Result<bool, ToolNodeError> {
         let needed = needed(&self.store, &self.blobs, &self.me).await?;
-        let network = self.store.tool().network_id();
+        let tool_id = self.store.tool().id();
         // Kept before they are fetched, so what half arrived is kept too.
         self.blobs
-            .keep_only_needed_blobs(network, needed.keys().copied().collect())
+            .keep_only_needed_blobs(tool_id, needed.keys().copied().collect())
             .await
             .map_err(ToolNodeError::blobs)?;
         retries.keep_only(|hash| needed.contains_key(hash));
@@ -135,14 +137,17 @@ impl BlobSync {
             if self.blobs.has(*hash).await {
                 here.push(*hash);
             } else {
-                missing.push((*hash, who_may_have(&self.store, &self.me, named_in)));
+                missing.push((
+                    *hash,
+                    list_peers_that_may_have_blob(&self.store, &self.me, named_in),
+                ));
             }
         }
-        self.hand_to_relay(here, retries).await;
+        self.upload_missing_to_relay(here, retries).await;
         Ok(self.fetch(missing, retries).await)
     }
 
-    async fn hand_to_relay(&self, here: Vec<Hash>, retries: &mut Retries) {
+    async fn upload_missing_to_relay(&self, here: Vec<Hash>, retries: &mut Retries) {
         let Some(relay) = &self.relay else {
             return;
         };
@@ -175,32 +180,32 @@ impl BlobSync {
                     // Nobody may be listening.
                     let _ = self.arrived.send(blob_hash(hash));
                 }
-                Err(Missed::TooLarge(size)) => {
+                Err(PeerFetchError::TooLarge(size)) => {
                     log::warn!("Refused blob {hash}: it weighs {size} bytes");
                     retries.never_try_again(hash);
                 }
-                Err(Missed::Failed(reason)) => retries.schedule_next_try(hash, &reason),
+                Err(PeerFetchError::Failed(reason)) => retries.schedule_next_try(hash, &reason),
             }
         }
         any_arrived
     }
 
     /// From the relay first, then from the first of `peers` that serves it.
-    async fn fetch_one(&self, hash: Hash, peers: Vec<EndpointId>) -> Result<(), Missed> {
-        let mut missed = Missed::Failed("nobody who has it could be reached".to_string());
+    async fn fetch_one(&self, hash: Hash, peers: Vec<EndpointId>) -> Result<(), PeerFetchError> {
+        let mut missed = PeerFetchError::Failed("nobody who has it could be reached".to_string());
         if let Some(relay) = &self.relay {
             match download_blob(&self.blobs, relay.as_ref(), hash).await {
                 Ok(()) => {
                     self.on_relay().insert(hash);
                     return Ok(());
                 }
-                Err(failed) => missed = Missed::Failed(failed),
+                Err(failed) => missed = PeerFetchError::Failed(failed),
             }
         }
         if peers.is_empty() {
             return Err(missed);
         }
-        fetch_capped(&self.downloader, &self.blobs, hash, peers).await
+        fetch_blob_from_peers(&self.downloader, &self.blobs, hash, peers).await
     }
 
     /// Hands every blob of the bundle to the relay, whether the tool's

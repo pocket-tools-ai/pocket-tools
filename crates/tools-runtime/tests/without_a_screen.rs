@@ -4,13 +4,13 @@
 
 use serde_json::json;
 use tool::{
-    NetworkId,
+    ToolId,
     api::CallToOtherTools,
     testing::{TestTool, definition},
 };
 use tools_runtime::{BridgedCallError, CallingTool, DataFolder, DecisionNeeded, ToolsRuntime};
 
-async fn create(runtime: &ToolsRuntime, files: TestTool) -> NetworkId {
+async fn create(runtime: &ToolsRuntime, files: TestTool) -> ToolId {
     let first_version = runtime.add_genesis_by_this_device(files.bundle()).unwrap();
     runtime.create_tool(first_version).await.unwrap()
 }
@@ -21,7 +21,7 @@ async fn decide(runtime: &ToolsRuntime, needed: DecisionNeeded) {
     let DecisionNeeded::Permissions { permissions, .. } = needed else {
         panic!("this program lets no tool change anything");
     };
-    let can_answer: Vec<NetworkId> = permissions
+    let can_answer: Vec<ToolId> = permissions
         .targets
         .iter()
         .map(|target| target.tool_id)
@@ -64,7 +64,7 @@ async fn a_program_without_a_screen_creates_tools_and_carries_calls_between_them
 
     let calling_tool = CallingTool::from_page(
         &runtime,
-        runtime.get(caller).await.unwrap(),
+        runtime.compiled_tool(caller).await.unwrap(),
         Vec::new(),
         Vec::new(),
         None,

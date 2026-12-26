@@ -11,7 +11,7 @@ import type { Relay } from './relay.ts';
 
 declare global {
 	interface Window {
-		toolApiForTests: ToolApiForTests;
+		appForTests: ToolApiForTests;
 	}
 }
 
@@ -91,7 +91,7 @@ export class App {
 	/** Waits for the page with this test id, or holding what has it, to be
 	 * current, and for the transition to it to end: the router ignores taps
 	 * until then. */
-	async page(testId: string, timeout = UI_TIMEOUT) {
+	async untilPage(testId: string, timeout = UI_TIMEOUT) {
 		// The page under the current one counts as displayed to the driver, so
 		// only the router's own mark tells the two apart.
 		const onPage = `[data-testid="${testId}"]`;

@@ -13,8 +13,8 @@ use tool::{
     api::{GrownLog, LoggedOp, TopicLog},
 };
 use tool_store::{
-    Database, ReceivedOp, ReceivedVersionOp, Rejection, StoreError, StoreEvent, ToolStore, Version,
-    VersionOp,
+    Database, ReceivedOp, ReceivedVersionOp, StoreError, StoreEvent, ToolStore, Version, VersionOp,
+    WriteRejection,
 };
 
 fn list_with(database: Database) -> ToolStore {
@@ -111,8 +111,8 @@ async fn a_tool_never_writes_a_group_change() {
     );
     assert!(matches!(
         forged,
-        Err(StoreError::Rejected(Rejection::Rules(
-            tool::Rejection::GroupOp(_)
+        Err(StoreError::Rejected(WriteRejection::Rules(
+            tool::RulesRejection::GroupOp(_)
         )))
     ));
 

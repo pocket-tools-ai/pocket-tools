@@ -38,7 +38,7 @@ fn list(add_item: &str) -> TestTool {
 fn versions() -> (Tool, Tool) {
     let first = list(ANY_TEXT)
         .bundle()
-        .made_by(the_tools_author(), GenesisNonce::from([0; 16]))
+        .with_genesis_of(the_tools_author(), GenesisNonce::from([0; 16]))
         .compile()
         .unwrap();
     let stricter = list(SHORT_TEXT)

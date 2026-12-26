@@ -93,7 +93,7 @@ export function deleteTool(tool: Tool, deleted?: () => void) {
  * once that is known: it shows whole from the start. */
 export async function showToolManagement(tool: Tool) {
 	await Promise.all([
-		queryClient.query(toolQueries.about(tool.id)),
+		queryClient.query(toolQueries.tool(tool.id)),
 		queryClient.query(toolQueries.changeRequestsToAnswer(tool.id)),
 		queryClient.query(toolQueries.myNewestChangeRequest(tool.id)),
 	]).catch(error => console.error(`Could not read about ${tool.id}`, error));

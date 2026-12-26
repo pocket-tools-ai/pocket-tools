@@ -90,7 +90,7 @@
 		);
 	}
 
-	function prefer(target: string) {
+	function savePreferredTarget(target: string) {
 		if (preferred === target) return;
 		preferred = target;
 		void save(
@@ -146,7 +146,7 @@
 							title={tool?.name}
 							checked={preferred === toolId}
 							disabled={saving}
-							onChange={() => prefer(toolId)}
+							onChange={() => savePreferredTarget(toolId)}
 							data-testid="bridged-call-preferred"
 						/>
 					{/each}

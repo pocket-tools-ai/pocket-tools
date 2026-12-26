@@ -21,21 +21,23 @@ pub use bundle::{
     },
     lineage::Genesis,
 };
-pub use checks::playground::Playground;
+pub use checks::in_memory_topic::InMemoryTopic;
 pub use compile::problems::{Problem, ProblemKind, ToolError};
 pub use icon::Icon;
 pub use ids::{
-    Author, BlobHash, BundleHash, FunctionHash, GenesisNonce, LogId, NetworkId, OpHash, RulesHash,
+    Author, BlobHash, BundleHash, FunctionHash, GenesisNonce, LogId, OpHash, RulesHash, ToolId,
     TopicId, VersionHash,
 };
 pub use operations::{
     notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError},
     op::{Op, WrittenOp},
-    validation::Rejection,
+    validation::RulesRejection,
 };
 pub use rules::{
     GroupOp, Name, OpType, OpTypeLookup, Tool, TopicType, UnknownOpType, VERSIONS_TOPIC_TYPE,
 };
-pub use sandbox::{InvalidReference, MissingOp, NoContext, SandboxError, TopicContext, Unanswered};
+pub use sandbox::{
+    EmptyTopic, InvalidReference, LookupError, MissingOp, OperationLookup, SandboxError,
+};
 pub use schema::{Schema, SchemaMismatch};
 pub use tool_name::tool_name;

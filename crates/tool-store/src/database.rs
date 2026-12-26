@@ -87,7 +87,7 @@ where
 {
     row.get::<_, String>(index)?
         .parse()
-        .map_err(|error| not_as_written(index, error))
+        .map_err(|error| corrupt_column_error(index, error))
 }
 
 /// As `hex_column`, for a column that may hold nothing.
@@ -97,11 +97,14 @@ where
     T::Err: Error + Send + Sync + 'static,
 {
     row.get::<_, Option<String>>(index)?
-        .map(|hex| hex.parse().map_err(|error| not_as_written(index, error)))
+        .map(|hex| {
+            hex.parse()
+                .map_err(|error| corrupt_column_error(index, error))
+        })
         .transpose()
 }
 
-pub(crate) fn not_as_written(
+pub(crate) fn corrupt_column_error(
     index: usize,
     error: impl Error + Send + Sync + 'static,
 ) -> rusqlite::Error {

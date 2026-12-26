@@ -11,7 +11,7 @@ use tool_store::{ToolStore, Topic};
 use crate::{
     Blobs, Envelope, NodeEvent, ToolNodeError,
     envelope::{ingest_envelope, validated_envelope_to_publish},
-    ephemeral::listen,
+    ephemeral::receive_ephemeral_messages,
     ingest::{ingest_arriving_operations, publish_and_ingest},
     open_topic::{
         EphemeralPublisher, SyncingPublicTopic, SyncingTopics, ephemeral_stream, send_ephemeral,
@@ -49,7 +49,7 @@ impl ToolTopics {
                 ingest_envelope,
             ));
             let (short_lived, heard) = ephemeral_stream(&self.p2panda, &id).await?;
-            open.attach(listen(
+            open.attach(receive_ephemeral_messages(
                 self.store.clone(),
                 self.me,
                 self.events.clone(),

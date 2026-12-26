@@ -39,7 +39,7 @@ fn shipped_identity_bundle() -> ToolBundle {
     ToolBundle::new(shipped_identity_files()).unwrap()
 }
 
-async fn device_with_identity() -> (Device, NetworkId) {
+async fn device_with_identity() -> (Device, ToolId) {
     let device = Device::new(&MemRelay::default()).await;
     device
         .tools
@@ -50,12 +50,12 @@ async fn device_with_identity() -> (Device, NetworkId) {
     (device, tool_id)
 }
 
-async fn call_tool_api(device: &Device, tool_id: NetworkId, method: &str, args: Value) -> Value {
+async fn call_tool_api(device: &Device, tool_id: ToolId, method: &str, args: Value) -> Value {
     let args = args.as_array().unwrap();
     let ApiCall::ToNode(call) = ApiCall::parse(method, args).unwrap() else {
         panic!("{method} is for other tools");
     };
-    let tool = device.tools.get(tool_id).await.unwrap();
+    let tool = device.tools.compiled_tool(tool_id).await.unwrap();
     let answer = async |node: &tool_node::ToolNode| node.answer(call).await;
     device.tools.with_node(tool, answer).await.unwrap().unwrap()
 }
@@ -155,7 +155,7 @@ async fn a_tool_she_lets_know_gets_her_name_and_her_picture() {
     save_marta(&device).await;
     let chat = device.create(tool_that_calls_identity()).await;
     device.tools.open(chat).await.unwrap();
-    let tool: Arc<Tool> = device.tools.get(chat).await.unwrap();
+    let tool: Arc<Tool> = device.tools.compiled_tool(chat).await.unwrap();
     let ask = async |allowed: Vec<AllowedForNow>| {
         let page = CallingTool::from_page(&device.tools, tool.clone(), vec![], allowed, None);
         let (name, input) = ("identity".to_string(), json!({}));
@@ -189,7 +189,7 @@ async fn she_sees_who_may_know_her_and_takes_it_back() {
     save_marta(&device).await;
     let chat = device.create(tool_that_calls_identity()).await;
     device.tools.open(chat).await.unwrap();
-    let tool = device.tools.get(chat).await.unwrap();
+    let tool = device.tools.compiled_tool(chat).await.unwrap();
     let ask = async || {
         let page = CallingTool::from_page(&device.tools, tool.clone(), vec![], vec![], None);
         let (name, input) = ("identity".to_string(), json!({}));

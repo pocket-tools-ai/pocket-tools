@@ -27,7 +27,7 @@ impl PendingInstall {
 pub struct PendingInstalls(Mutex<HashMap<String, PendingInstall>>);
 
 impl PendingInstalls {
-    pub fn keep(&self, pending: PendingInstall) -> String {
+    pub fn add(&self, pending: PendingInstall) -> String {
         let id = uuid::Uuid::new_v4().to_string();
         self.0
             .lock()

@@ -54,9 +54,9 @@ describe('a shared tool, opened from its link without the app', () => {
 
 	step('someone shares a tool from where they are in it', async () => {
 		marta = await devices.launch('marta');
-		await marta.page('launcher-empty');
+		await marta.untilPage('launcher-empty');
 		await marta.browser.execute(
-			file => void window.toolApiForTests.openToolFile(file),
+			file => void window.appForTests.openToolFile(file),
 			toolFile('viewable-list', devices.dir),
 		);
 		await agreeToInstall(marta);
@@ -89,7 +89,7 @@ describe('a shared tool, opened from its link without the app', () => {
 			devices.relay,
 		);
 		browser = await phoneBrowser();
-		await browser.url(viewer.here(link));
+		await browser.url(viewer.urlFor(link));
 		await browser
 			.$('[data-testid="tool-frame"]')
 			.waitForDisplayed({ timeout: SYNC_TIMEOUT });

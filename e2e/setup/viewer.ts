@@ -48,7 +48,7 @@ export class Viewer {
 
 	/** The shared link, as this viewer answers it: what the phone's browser
 	 * opens where the app is not installed. */
-	here(link: string): string {
+	urlFor(link: string): string {
 		const shared = new URL(link);
 		return `${this.url}${shared.pathname}${shared.hash}`;
 	}

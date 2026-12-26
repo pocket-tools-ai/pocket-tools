@@ -15,7 +15,7 @@ use serde::Serialize;
 use tauri::{AppHandle, EventTarget, WebviewWindow};
 use tauri_specta::Event;
 use tokio::sync::oneshot;
-use tool::NetworkId;
+use tool::ToolId;
 
 /// Only a page of the tool the person can see answers: past this, nobody
 /// is looking at the tool, and the notification shows.
@@ -33,7 +33,7 @@ pub struct RouteOnScreenRequests {
 #[serde(rename_all = "camelCase")]
 pub struct RouteOnScreenRequested {
     pub request_id: u32,
-    pub tool_id: NetworkId,
+    pub tool_id: ToolId,
 }
 
 impl RouteOnScreenRequests {
@@ -43,7 +43,7 @@ impl RouteOnScreenRequests {
         &self,
         app: &AppHandle,
         window: &WebviewWindow,
-        tool_id: NetworkId,
+        tool_id: ToolId,
     ) -> Option<String> {
         let request_id = self.last_request_id.fetch_add(1, Ordering::Relaxed);
         let (answer, answered) = oneshot::channel();

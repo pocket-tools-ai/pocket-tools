@@ -1,5 +1,5 @@
 <script module lang="ts">
-	import type { PageShown, RenderReport } from './bindings';
+	import type { RenderOutcome, RenderReport } from './bindings';
 
 	// Each time the tool editor's coding agent checks an attempt, its files
 	// are shown here as on a phone, out of sight. A probe in the page
@@ -13,7 +13,7 @@
 		id: number;
 		editorId: string;
 		frame?: HTMLIFrameElement;
-		finishRendering: (page: PageShown) => void;
+		finishRendering: (page: RenderOutcome) => void;
 	}
 
 	const rendering = $state<Rendering[]>([]);
@@ -25,10 +25,10 @@
 	export function renderAttempt(
 		editorId: string,
 		stop?: AbortSignal,
-	): Promise<PageShown> {
+	): Promise<RenderOutcome> {
 		if (mounted === 0) {
 			return Promise.resolve({
-				nothingShowedIt: 'this window has nowhere to show a tool',
+				couldNotRender: 'this window has nowhere to show a tool',
 			});
 		}
 		return new Promise(resolve => {
@@ -37,8 +37,8 @@
 				() => finishRendering({ didNotFinishWithin: PATIENCE_SECONDS }),
 				PATIENCE_SECONDS * 1000,
 			);
-			const stopped = () => finishRendering({ nothingShowedIt: 'stopped' });
-			function finishRendering(page: PageShown) {
+			const stopped = () => finishRendering({ couldNotRender: 'stopped' });
+			function finishRendering(page: RenderOutcome) {
 				clearTimeout(giveUp);
 				stop?.removeEventListener('abort', stopped);
 				const at = rendering.findIndex(render => render.id === id);

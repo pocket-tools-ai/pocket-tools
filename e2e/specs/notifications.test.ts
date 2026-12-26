@@ -5,7 +5,7 @@ import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import { sharedLink } from '../setup/gestures.ts';
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
-import { addItem, topicId, untilTexts } from '../setup/tool-api.ts';
+import { addItem, topicId, untilItemTexts } from '../setup/tool-api.ts';
 import { toolFile } from '../setup/tool-files.ts';
 
 describe("a tool's notifications, on the desktop of whoever didn't write", () => {
@@ -66,7 +66,7 @@ describe("a tool's notifications, on the desktop of whoever didn't write", () =>
 		// shows, "llet" has come every way it was going to.
 		await addItem(marta, list, 'ous');
 		await untilShown(joan, 'joan', 'ous');
-		await untilTexts(marta, list, ['llet', 'ous']);
+		await untilItemTexts(marta, list, ['llet', 'ous']);
 		assert.deepEqual((await bodies('joan')).sort(), ['llet', 'ous']);
 	});
 
@@ -79,7 +79,7 @@ describe("a tool's notifications, on the desktop of whoever didn't write", () =>
 			await addItem(marta, list, 'pa');
 			await addItem(marta, list, 'formatge');
 			await untilShown(joan, 'joan', 'formatge');
-			await untilTexts(joan, list, ['formatge', 'llet', 'ous', 'pa']);
+			await untilItemTexts(joan, list, ['formatge', 'llet', 'ous', 'pa']);
 			assert.deepEqual((await bodies('joan')).sort(), [
 				'formatge',
 				'llet',

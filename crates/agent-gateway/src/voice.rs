@@ -56,7 +56,7 @@ type TalkEnd = (u16, String);
 
 fn refused(refusal: Refusal) -> TalkEnd {
     let code = REFUSAL_CLOSE_CODES_START + refusal.status().as_u16();
-    (code, refusal.words().to_string())
+    (code, refusal.message().to_string())
 }
 
 pub(crate) async fn live(

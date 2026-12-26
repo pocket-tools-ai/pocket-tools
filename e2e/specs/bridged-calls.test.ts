@@ -7,9 +7,9 @@ import {
 	agreeToInstall,
 	dialog,
 	inToolFrame,
-	leaveTool,
-	manageTool,
 	inToolWindow,
+	leaveTool,
+	openManagePage,
 	untilToolShown,
 } from '../setup/gestures.ts';
 import { type FixtureTool, toolFile } from '../setup/tool-files.ts';
@@ -21,7 +21,7 @@ describe('a tool that calls another', () => {
 
 	async function install(name: FixtureTool) {
 		await marta.browser.execute(
-			opened => void window.toolApiForTests.openToolFile(opened),
+			opened => void window.appForTests.openToolFile(opened),
 			toolFile(name, devices.dir),
 		);
 		await agreeToInstall(marta);
@@ -51,7 +51,7 @@ describe('a tool that calls another', () => {
 
 	step('has a list, and recipes that call it', async () => {
 		marta = await devices.launch('marta');
-		await marta.page('launcher-empty');
+		await marta.untilPage('launcher-empty');
 		await install('answering-list');
 		await leaveTool(marta);
 		await install('asking-recipes');
@@ -89,12 +89,12 @@ describe('a tool that calls another', () => {
 	}
 
 	step('no longer reads it once the person takes that back', async () => {
-		await manageTool(marta, 'Receptes');
-		await marta.page('tool-manage-page');
+		await openManagePage(marta, 'Receptes');
+		await marta.untilPage('tool-manage-page');
 		await marta.browser
 			.$('[data-testid="tool-manage-bridged-call"] .item-link')
 			.click();
-		await marta.page('bridged-call-page');
+		await marta.untilPage('bridged-call-page');
 		await touchListSwitch();
 		await tap('#read');
 		await untilAnswered('');
@@ -108,7 +108,7 @@ describe('a tool that calls another', () => {
 
 	step('says it still may when taking that back is not saved', async () => {
 		await marta.browser.execute(() =>
-			window.toolApiForTests.failToSavePermissions(),
+			window.appForTests.failToSavePermissions(),
 		);
 		await listSwitch().click();
 		await dialog(marta).waitForDisplayed();

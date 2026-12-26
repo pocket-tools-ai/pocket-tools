@@ -141,7 +141,7 @@ async fn nothing_is_published_if_it_may_not_write_in_one_of_the_topics() {
             writes_in_both,
         )
         .bundle()
-        .made_by(key_of(&me), GenesisNonce::from([0; 16]))
+        .with_genesis_of(key_of(&me), GenesisNonce::from([0; 16]))
         .compile()
         .unwrap();
     let tool = Arc::new(tool);

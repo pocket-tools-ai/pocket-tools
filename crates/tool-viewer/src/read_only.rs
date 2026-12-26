@@ -10,7 +10,7 @@ use tool::api::{HostCall, NodeCall};
 pub const NEEDS_THE_APP: &str = "This needs the Eines de Butxaca app";
 
 #[derive(Debug, PartialEq)]
-pub enum ReadOnly {
+pub enum ReadOnlyAnswer {
     /// The node answers it, as it would in the app.
     Ask(NodeCall),
     /// Answered as it is for nobody in particular.
@@ -20,18 +20,18 @@ pub enum ReadOnly {
 }
 
 /// How the viewer takes a call.
-pub fn read_only(call: NodeCall) -> ReadOnly {
+pub fn decide_for_viewer(call: NodeCall) -> ReadOnlyAnswer {
     let host = match call {
-        NodeCall::Store(_) => return ReadOnly::Ask(call),
+        NodeCall::Store(_) => return ReadOnlyAnswer::Ask(call),
         NodeCall::Host(host) => host,
     };
     match host {
         // Subscribing to a topic in the open only reads it: a private type
         // is refused by the store.
-        HostCall::Topic { .. } | HostCall::Manifest {} => ReadOnly::Ask(NodeCall::Host(host)),
+        HostCall::Topic { .. } | HostCall::Manifest {} => ReadOnlyAnswer::Ask(NodeCall::Host(host)),
         // Whoever looks is nobody the tool knows, and in no private topic.
-        HostCall::Me {} => ReadOnly::Answer(Value::Null),
-        HostCall::GetMembers { .. } => ReadOnly::Answer(json!([])),
+        HostCall::Me {} => ReadOnlyAnswer::Answer(Value::Null),
+        HostCall::GetMembers { .. } => ReadOnlyAnswer::Answer(json!([])),
         // Its key bundle would let someone add the viewer to a private
         // topic, whose data it would then show to anyone.
         HostCall::MyKeyBundle {}
@@ -42,7 +42,7 @@ pub fn read_only(call: NodeCall) -> ReadOnly {
         | HostCall::CreateSpace { .. }
         | HostCall::JoinSpace { .. }
         | HostCall::AddMember { .. }
-        | HostCall::RemoveMember { .. } => ReadOnly::NeedsApp,
+        | HostCall::RemoveMember { .. } => ReadOnlyAnswer::NeedsApp,
     }
 }
 
@@ -55,9 +55,9 @@ mod tests {
     const TOPIC: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
     const MEMBER: &str = "00000000000000000000000000000000000000000000000000000000000000bb";
 
-    fn taken(method: &str, args: &[Value]) -> ReadOnly {
+    fn taken(method: &str, args: &[Value]) -> ReadOnlyAnswer {
         match ApiCall::parse(method, args) {
-            Ok(ApiCall::ToNode(call)) => read_only(call),
+            Ok(ApiCall::ToNode(call)) => decide_for_viewer(call),
             other => panic!("{method} is not for the node: {other:?}"),
         }
     }
@@ -74,12 +74,15 @@ mod tests {
             ("getLogByTimestamp", vec![json!(TOPIC), json!(MEMBER)]),
             ("topic", vec![json!("items"), json!("")]),
         ] {
-            assert!(matches!(taken(method, &args), ReadOnly::Ask(_)), "{method}");
+            assert!(
+                matches!(taken(method, &args), ReadOnlyAnswer::Ask(_)),
+                "{method}"
+            );
         }
-        assert_eq!(taken("me", &[]), ReadOnly::Answer(Value::Null));
+        assert_eq!(taken("me", &[]), ReadOnlyAnswer::Answer(Value::Null));
         assert_eq!(
             taken("getMembers", &[json!(TOPIC)]),
-            ReadOnly::Answer(json!([]))
+            ReadOnlyAnswer::Answer(json!([]))
         );
     }
 
@@ -104,7 +107,7 @@ mod tests {
             ),
             ("removeMember", vec![json!(TOPIC), json!(MEMBER)]),
         ] {
-            assert_eq!(taken(method, &args), ReadOnly::NeedsApp, "{method}");
+            assert_eq!(taken(method, &args), ReadOnlyAnswer::NeedsApp, "{method}");
         }
     }
 }

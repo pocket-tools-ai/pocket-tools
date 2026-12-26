@@ -2,7 +2,8 @@ use std::cell::RefCell;
 
 use rusqlite::Connection;
 use tool::{
-    InvalidReference, MissingOp, OpHash, RulesHash, TopicContext, TopicId, Unanswered, WrittenOp,
+    InvalidReference, LookupError, MissingOp, OpHash, OperationLookup, RulesHash, TopicId,
+    WrittenOp,
 };
 
 use super::queries::{self, StoredOp};
@@ -26,7 +27,7 @@ impl ReadableOps<'_> {
     /// What `ask` makes of what an operation written under `rules` may
     /// read. A lookup the database failed makes it an error: whatever the
     /// rule decided after it counts for nothing.
-    pub(crate) fn ask<T>(
+    pub(crate) fn with_readable_ops<T>(
         connection: &Connection,
         topic: &TopicId,
         rules_oldest_first: &[RulesHash],
@@ -46,7 +47,7 @@ impl ReadableOps<'_> {
         }
     }
 
-    fn answered<T>(&self, hash: &OpHash, read: rusqlite::Result<T>) -> Result<T, Unanswered> {
+    fn answered<T>(&self, hash: &OpHash, read: rusqlite::Result<T>) -> Result<T, LookupError> {
         read.map_err(|error| {
             self.database_error.borrow_mut().get_or_insert(error);
             MissingOp(*hash).into()
@@ -57,7 +58,7 @@ impl ReadableOps<'_> {
     // final status. One of another topic is never answered, as on a device
     // that lacks it: a device that does not follow that topic can't tell
     // it from one of this topic that has not arrived.
-    fn readable(&self, hash: &OpHash) -> Result<StoredOp, Unanswered> {
+    fn readable(&self, hash: &OpHash) -> Result<StoredOp, LookupError> {
         let stored = self.answered(hash, queries::op(self.connection, hash))?;
         let Some(stored) = stored.filter(|stored| stored.topic == *self.topic) else {
             return Err(MissingOp(*hash).into());
@@ -73,14 +74,14 @@ impl ReadableOps<'_> {
     }
 }
 
-impl TopicContext for ReadableOps<'_> {
-    fn get(&self, hash: &OpHash) -> Result<WrittenOp, Unanswered> {
+impl OperationLookup for ReadableOps<'_> {
+    fn get(&self, hash: &OpHash) -> Result<WrittenOp, LookupError> {
         Ok(self.readable(hash)?.op.written)
     }
 
     // A valid operation's log is valid up to it, each under the same rules
     // as the next or earlier ones: what comes before it is readable too.
-    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, Unanswered> {
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, LookupError> {
         let newest = self.readable(hash)?;
         let from_seq = (newest.seq + 1).saturating_sub(max_ops as u64);
         let log = queries::log_range(

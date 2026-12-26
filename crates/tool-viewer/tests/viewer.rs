@@ -43,7 +43,7 @@ fn list_of(credentials: &Credentials) -> Arc<Tool> {
             "export function validate() { return true; }",
         )
         .bundle()
-        .made_by(author, GenesisNonce::from([7; 16]))
+        .with_genesis_of(author, GenesisNonce::from([7; 16]))
         .compile()
         .unwrap();
     Arc::new(tool)
@@ -119,7 +119,7 @@ async fn viewer(relay: &MemRelay, limits: Limits) -> Viewer {
 fn limits() -> Limits {
     Limits {
         idle: Duration::ZERO,
-        versions_patience: Duration::from_secs(20),
+        versions_timeout: Duration::from_secs(20),
         ..Limits::default()
     }
 }
@@ -151,9 +151,9 @@ impl Page {
     }
 
     async fn next(&mut self) -> Value {
-        let patience = Duration::from_secs(60);
+        let timeout = Duration::from_secs(60);
         loop {
-            let message = tokio::time::timeout(patience, self.socket.next())
+            let message = tokio::time::timeout(timeout, self.socket.next())
                 .await
                 .expect("the viewer said something in time")
                 .expect("the socket is open")
@@ -252,7 +252,7 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     let (mut page, ready) = Page::open(&viewer, bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
     assert_eq!(ready["name"], "Compra");
-    let network = marta.node.tool().network_id().to_string();
+    let network = marta.node.tool().id().to_string();
     assert_eq!(ready["tool"], network);
 
     // Its files, kept to their own folder.
@@ -367,7 +367,7 @@ async fn a_bundle_its_author_never_published_is_not_shown() {
     let relay = MemRelay::default();
     let marta = marta_shares(&relay, false).await;
     let limits = Limits {
-        versions_patience: Duration::from_secs(2),
+        versions_timeout: Duration::from_secs(2),
         ..limits()
     };
     let viewer = viewer(&relay, limits).await;

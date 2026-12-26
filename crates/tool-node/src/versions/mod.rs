@@ -2,16 +2,16 @@
 //! publishes them, editing the tool, asking for changes and answering them,
 //! and moving along the versions.
 
+mod change_request_bundles;
 mod editing;
 mod known;
 mod publishing;
 mod refusal;
-mod trying;
 mod updates;
 
+pub use change_request_bundles::ChangeRequestBundles;
 pub use known::{ChangeRequestInfo, KnownVersions};
 pub use refusal::VersionRefusal;
-pub use trying::RequestBundles;
 pub use updates::{
     NewestVersionCheck, WhyVersionIsRefused, check_author_published_in_temporary_node,
 };

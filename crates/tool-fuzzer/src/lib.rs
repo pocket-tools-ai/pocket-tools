@@ -7,7 +7,7 @@ use rand_chacha::ChaCha8Rng;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tool::{
-    Author, MissingOp, OpHash, Playground, Rejection, SandboxError, Schema, Tool, WrittenOp,
+    Author, InMemoryTopic, MissingOp, OpHash, RulesRejection, SandboxError, Schema, Tool, WrittenOp,
 };
 
 const MAX_EXAMPLE_CHARS: usize = 200;
@@ -157,7 +157,7 @@ fn fuzz_topic(
     findings: &mut Findings,
 ) {
     let authors: Vec<Author> = (0..3).map(|_| Author::from(made_up(rng))).collect();
-    let mut topic = Playground::new(tool, topic_type);
+    let mut topic = InMemoryTopic::new(tool, topic_type);
     let mut tallies: BTreeMap<&str, Tally> = BTreeMap::new();
     // By operation type: the generic path of each field validate.js looked
     // up, and the types of the operations it accepted it pointing at.
@@ -211,7 +211,7 @@ fn fuzz_topic(
             );
         }
         match &first {
-            Ok(Err(Rejection::Failed(
+            Ok(Err(RulesRejection::Failed(
                 error @ (SandboxError::OutOfSteps | SandboxError::OutOfMemory),
             ))) => {
                 let (kind, what) = if *error == SandboxError::OutOfSteps {
@@ -229,7 +229,7 @@ fn fuzz_topic(
                 );
                 continue;
             }
-            Ok(Err(Rejection::Failed(error))) => {
+            Ok(Err(RulesRejection::Failed(error))) => {
                 findings.note(
                     format!("{where_}/threw"),
                     Finding::new(
@@ -240,7 +240,7 @@ fn fuzz_topic(
                 );
                 continue;
             }
-            Ok(Err(Rejection::NotTrue(verdict))) if !verdict.is_boolean() => {
+            Ok(Err(RulesRejection::NotTrue(verdict))) if !verdict.is_boolean() => {
                 findings.note(
                     format!("{where_}/not-boolean"),
                     Finding::new(
@@ -378,7 +378,7 @@ fn largest_payload(root: &Value, schema: &Value, depth: u32) -> f64 {
 /// up: each string is swapped for a hash of its own, so a hash asked for
 /// tells which field it came from.
 fn looked_up(
-    topic: &Playground,
+    topic: &InMemoryTopic,
     schema: &Schema,
     payload: &Value,
     rng: &mut ChaCha8Rng,
@@ -443,7 +443,7 @@ fn with_references(
     value: Value,
     at: &str,
     known: &BTreeMap<String, BTreeSet<String>>,
-    topic: &Playground,
+    topic: &InMemoryTopic,
     rng: &mut ChaCha8Rng,
     refs: &mut Vec<ReferenceField>,
 ) -> Value {
@@ -482,7 +482,7 @@ fn with_references(
 
 /// An earlier operation, of whatever type, and its type: a rule never sees
 /// a reference to anything else.
-fn pick_ref(topic: &Playground, rng: &mut ChaCha8Rng) -> Option<(OpHash, String)> {
+fn pick_ref(topic: &InMemoryTopic, rng: &mut ChaCha8Rng) -> Option<(OpHash, String)> {
     let (hash, op) = topic.ops().choose(rng)?;
     Some((*hash, op.op_type.clone()))
 }
@@ -628,7 +628,7 @@ fn with_short_hashes(value: &Value) -> Value {
     }
 }
 
-fn accepted(verdict: &Result<Result<(), Rejection>, MissingOp>) -> bool {
+fn accepted(verdict: &Result<Result<(), RulesRejection>, MissingOp>) -> bool {
     matches!(verdict, Ok(Ok(())))
 }
 

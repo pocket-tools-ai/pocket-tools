@@ -8,17 +8,17 @@
 	import QuitButton from './QuitButton.svelte';
 	import StopButton from './StopButton.svelte';
 	import type { Conversation } from './conversation.svelte';
-	import type { Finishing } from './finishing';
+	import type { EditorExit } from './editor-exit';
 
 	let {
 		conversation,
-		finishing,
+		editorExit,
 		busy,
 		isBlank,
 		ontalk,
 	}: {
 		conversation: Conversation;
-		finishing: Finishing;
+		editorExit: EditorExit;
 		/** A request runs, or the draft is being handed in. */
 		busy: boolean;
 		/** A new tool, empty yet: the editor asks which tool it will be. */
@@ -30,7 +30,7 @@
 	const typing = $derived(conversation.typed.trim() !== '');
 
 	function send() {
-		if (!conversation.send()) return;
+		if (!conversation.sendTyped()) return;
 		// Through Framework7, which also shrinks the box back to one line.
 		f7.messagebar.get('.page-current .messagebar')?.clear();
 	}
@@ -50,7 +50,7 @@
 	}}
 	data-testid="editor-messagebar"
 >
-	{#snippet innerStart()}<QuitButton {finishing} disabled={busy} />{/snippet}
+	{#snippet innerStart()}<QuitButton {editorExit} disabled={busy} />{/snippet}
 	<!-- Back to talking, inside the box at its end as chat apps have it,
 	     until something is typed and send takes over. -->
 	{#snippet afterArea()}
@@ -80,7 +80,7 @@
 		>
 			<MdiIcon path={mdiSend} />
 		</Link>
-		<FinishButton {finishing} disabled={busy} away={typing || changing} />
+		<FinishButton {editorExit} disabled={busy} away={typing || changing} />
 		<StopButton {conversation} />
 	{/snippet}
 </Messagebar>

@@ -8,7 +8,7 @@ use tool::{
     BlobHash, GenesisNonce, InvalidReference, MissingOp, Op, OpHash, Tool, TopicId, WrittenOp,
     testing::TestTool,
 };
-use tool_store::{Database, ReceivedOp, Rejection, StoreError, ToolStore};
+use tool_store::{Database, ReceivedOp, StoreError, ToolStore, WriteRejection};
 
 const SCHEMA: &str = r#"{ "type": "object" }"#;
 
@@ -45,7 +45,7 @@ fn chain_tool() -> Arc<Tool> {
             }",
         )
         .bundle()
-        .made_by(the_tools_author(), GenesisNonce::from([0; 16]))
+        .with_genesis_of(the_tools_author(), GenesisNonce::from([0; 16]))
         .compile()
         .unwrap();
     Arc::new(tool)
@@ -272,9 +272,9 @@ fn an_op_naming_one_of_another_topic_waits_for_ever() {
 
 fn refused_by_rules(drafted: Result<WrittenOp, StoreError>) -> Option<InvalidReference> {
     match drafted {
-        Err(StoreError::Rejected(Rejection::Rules(tool::Rejection::InvalidReference(why)))) => {
-            Some(why)
-        }
+        Err(StoreError::Rejected(WriteRejection::Rules(
+            tool::RulesRejection::InvalidReference(why),
+        ))) => Some(why),
         _ => None,
     }
 }

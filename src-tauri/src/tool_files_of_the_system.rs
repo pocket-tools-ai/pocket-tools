@@ -1,6 +1,6 @@
 //! Tool files the system hands the app: a `.tool` someone tapped in a chat, in
 //! their downloads or in a file manager. They wait with the rest of what the
-//! app is opened with (`opened.rs`).
+//! app is opened with (`open_requests.rs`).
 
 use std::{io::Read, path::Path};
 
@@ -39,7 +39,7 @@ pub fn is_tool_file(url: &Url) -> bool {
 
 /// The files among a command line's arguments, which is how Linux and Windows
 /// open a file with the app: a path, relative to `cwd`, or a `file://` URL.
-pub fn in_args(args: impl IntoIterator<Item = String>, cwd: &Path) -> Vec<Url> {
+pub fn tool_files_in_args(args: impl IntoIterator<Item = String>, cwd: &Path) -> Vec<Url> {
     args.into_iter()
         .filter_map(|arg| match Url::parse(&arg) {
             Ok(url) if url.scheme() == "file" => Some(url),
@@ -86,7 +86,7 @@ mod tests {
     #[test]
     fn tool_files_are_picked_out_of_the_command_line() {
         let cwd = Path::new("/home/marta");
-        let found = in_args(
+        let found = tool_files_in_args(
             [
                 "einesdebutxaca://install?url=https%3A%2F%2Fa.cat%2Fb.tool".to_string(),
                 "compra.tool".to_string(),

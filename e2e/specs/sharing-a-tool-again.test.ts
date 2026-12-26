@@ -52,7 +52,7 @@ describe('a tool shared again after the app was reopened', () => {
 			devices.relay,
 		);
 		browser = await phoneBrowser();
-		await browser.url(viewer.here(link));
+		await browser.url(viewer.urlFor(link));
 		await browser
 			.$('[data-testid="tool-frame"]')
 			.waitForDisplayed({ timeout: SYNC_TIMEOUT });
@@ -72,7 +72,7 @@ describe('a tool shared again after the app was reopened', () => {
 
 	step('after reopening the app, sharing it again is quick', async () => {
 		marta = await devices.launch('marta');
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 		await sharedInTime(marta);
 	});
 });

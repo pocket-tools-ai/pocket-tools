@@ -80,7 +80,7 @@
 
 	/** A tool is made in the tool editor, by talking: it begins there from
 	 * nothing, under a name that holds its place until it has one. */
-	async function createByTalking() {
+	async function openEditorForNewTool() {
 		const opened = await alertOnFailure(m.editor_open_failed(), () =>
 			commands.createInEditor(m.editor_new_tool_name()),
 		);
@@ -129,7 +129,7 @@
 			{#if theme.ios}
 				<Link
 					iconOnly
-					onclick={createByTalking}
+					onclick={openEditorForNewTool}
 					data-testid="launcher-make"
 					aria-label={m.launcher_make()}
 				>
@@ -147,7 +147,7 @@
 				href="#create"
 				onclick={event => {
 					event.preventDefault();
-					createByTalking();
+					openEditorForNewTool();
 				}}
 				data-testid="launcher-make"
 				aria-label={m.launcher_make()}

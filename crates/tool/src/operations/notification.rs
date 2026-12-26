@@ -1,4 +1,4 @@
-use crate::sandbox::{SandboxError, TopicContext, Unanswered, VALIDATE_LIMITS};
+use crate::sandbox::{LookupError, OperationLookup, SandboxError, VALIDATE_LIMITS};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, json};
 
@@ -59,7 +59,7 @@ pub enum NotifyError {
     #[error("notify {0}")]
     Failed(SandboxError),
     #[error("notify {0}")]
-    Unanswered(#[from] Unanswered),
+    LookupError(#[from] LookupError),
     #[error("notify returned something that is not a notification: {0}")]
     NotANotification(String),
 }
@@ -75,7 +75,7 @@ impl Tool {
         &self,
         topic_type: &str,
         op: &Op,
-        context: &dyn TopicContext,
+        context: &dyn OperationLookup,
         me: &Author,
     ) -> Result<Option<Notification>, NotifyError> {
         let notify = match self.op_type(&self.rules_hash(), topic_type, &op.written.op_type) {

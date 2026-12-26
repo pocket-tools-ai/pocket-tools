@@ -13,10 +13,10 @@ static BLANK_TOOL: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../blank-tool");
 const LETTER: &str = "{letter}";
 const BLANK_ICON: &str = "icon.svg";
 
-fn gather(dir: &Dir, root: &std::path::Path, files: &mut BTreeMap<String, Vec<u8>>) {
+fn collect_files(dir: &Dir, root: &std::path::Path, files: &mut BTreeMap<String, Vec<u8>>) {
     for entry in dir.entries() {
         match entry {
-            DirEntry::Dir(inner) => gather(inner, root, files),
+            DirEntry::Dir(inner) => collect_files(inner, root, files),
             DirEntry::File(file) => {
                 let path = file
                     .path()
@@ -33,7 +33,7 @@ fn gather(dir: &Dir, root: &std::path::Path, files: &mut BTreeMap<String, Vec<u8
 
 pub fn files_in_embedded_dir(dir: &Dir) -> BTreeMap<String, Vec<u8>> {
     let mut files = BTreeMap::new();
-    gather(dir, dir.path(), &mut files);
+    collect_files(dir, dir.path(), &mut files);
     files
 }
 
@@ -57,7 +57,7 @@ pub(crate) fn letter_icon(name: &str) -> String {
 }
 
 /// The files a new tool called `name` begins with.
-pub fn blank(name: &str) -> ToolBundle {
+pub fn blank_tool_files(name: &str) -> ToolBundle {
     let mut files = files_in_embedded_dir(&BLANK_TOOL);
     files.insert(BLANK_ICON.to_string(), letter_icon("").into_bytes());
     let unnamed = ToolBundle::new(files).expect("its paths are plain");
@@ -69,5 +69,5 @@ pub(crate) fn is_blank(files: &ToolBundle) -> bool {
     let made = |files: &ToolBundle| {
         SplitFiles::split_off_manifest_and_icon(files).map(|files| files.other_files)
     };
-    made(files).is_ok_and(|rest| Ok(rest) == made(&blank("")))
+    made(files).is_ok_and(|rest| Ok(rest) == made(&blank_tool_files("")))
 }

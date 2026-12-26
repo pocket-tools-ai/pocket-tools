@@ -11,11 +11,11 @@
 	import { buyPlan, handOverPlanFromStore, planPrice } from './plan';
 
 	let {
-		step,
+		missing,
 		accountAction,
 		ondone = () => {},
 	}: {
-		step: MissingAccess;
+		missing: MissingAccess;
 		/** Shared with whoever shows this, which says why the last one failed. */
 		accountAction: AccountAction;
 		/** It is no longer missing. */
@@ -34,7 +34,7 @@
 	/** `null` where there is no store to buy it in. */
 	let price = $state<string | null>();
 	$effect(() => {
-		if (step === 'plan') planPrice().then(found => (price = found ?? null));
+		if (missing === 'plan') planPrice().then(found => (price = found ?? null));
 	});
 
 	async function runAccountAction(
@@ -45,7 +45,7 @@
 	}
 </script>
 
-{#if step === 'sign-in'}
+{#if missing === 'sign-in'}
 	{#each providers as provider (provider)}
 		<Button
 			fill

@@ -3,11 +3,11 @@
 	import { createQuery } from '@tanstack/svelte-query';
 
 	import MdiIcon from './MdiIcon.svelte';
-	import { identityAvatarUrlQuery } from './queries/identity';
+	import { identityQueries } from './queries/identity';
 
 	let { size }: { size: number } = $props();
 
-	const avatarUrl = createQuery(() => identityAvatarUrlQuery());
+	const avatarUrl = createQuery(() => identityQueries.avatarUrl());
 </script>
 
 {#if avatarUrl.data}

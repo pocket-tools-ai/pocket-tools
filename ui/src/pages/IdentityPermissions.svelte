@@ -12,13 +12,13 @@
 	import { alertOnFailure } from '../lib/dialogs';
 	import { m } from '../lib/paraglide/messages.js';
 	import {
-		identityPermissionsQuery,
+		identityQueries,
 		saveIdentityPermission,
 	} from '../lib/queries/identity';
 	import { toolQueries } from '../lib/queries/tools';
 
 	const installed = createQuery(() => toolQueries.installed());
-	const permissions = createQuery(() => identityPermissionsQuery());
+	const permissions = createQuery(() => identityQueries.permissions());
 	const toolsThatAsked = $derived(
 		(permissions.data ?? []).map(({ toolId, permission }) => ({
 			toolId,

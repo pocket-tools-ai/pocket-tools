@@ -4,7 +4,7 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use tool::{NetworkId, Tool, ToolBundle};
+use tool::{Tool, ToolBundle, ToolId};
 
 use crate::{
     draft::own_files,
@@ -16,7 +16,7 @@ use crate::{
 #[derive(Clone)]
 pub struct OtherTool {
     pub tool: Arc<Tool>,
-    pub is_mine: bool,
+    pub is_author: bool,
 }
 
 /// Another tool that changes with the one being edited.
@@ -26,7 +26,7 @@ pub struct ChangedTool {
     files: ToolBundle,
 }
 
-pub type ChangedTools = BTreeMap<NetworkId, ChangedTool>;
+pub type ChangedTools = BTreeMap<ToolId, ChangedTool>;
 
 impl ChangedTool {
     /// Nothing if these are the files it had before.
@@ -62,7 +62,7 @@ pub(crate) fn rebase_changes_onto_current_tools(
     other_tools: &[OtherTool],
 ) -> ChangedTools {
     let still_to_make = other_tools.iter().filter_map(|now| {
-        let tool_id = now.tool.network_id();
+        let tool_id = now.tool.id();
         let merged = changed_tools.get(&tool_id)?.merge_into(&now.tool);
         if !merged.conflicts.is_empty() {
             return None;
@@ -79,11 +79,11 @@ pub(crate) fn with_changes(
     changed_tools: &ChangedTools,
 ) -> Vec<OtherTool> {
     let with_its_change = |other: &OtherTool| {
-        let changed = changed_tools.get(&other.tool.network_id())?;
+        let changed = changed_tools.get(&other.tool.id())?;
         let tool = Arc::new(changed.next_version().compile().ok()?);
         Some(OtherTool {
             tool,
-            is_mine: other.is_mine,
+            is_author: other.is_author,
         })
     };
     other_tools

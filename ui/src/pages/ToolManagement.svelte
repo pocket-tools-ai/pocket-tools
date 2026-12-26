@@ -50,7 +50,7 @@
 	} = $props();
 
 	const toolId = $derived(f7route.params.toolId);
-	const toolAbout = createQuery(() => toolQueries.about(toolId));
+	const toolQuery = createQuery(() => toolQueries.tool(toolId));
 	const requestsToAnswer = createQuery(() =>
 		toolQueries.changeRequestsToAnswer(toolId),
 	);
@@ -61,7 +61,7 @@
 	const callPermissions = createQuery(() =>
 		toolQueries.bridgedCallPermissions(toolId),
 	);
-	const tool = $derived(toolAbout.data);
+	const tool = $derived(toolQuery.data);
 	const toAnswer = $derived(requestsToAnswer.data);
 	const myRequest = $derived(myNewestRequest.data);
 
@@ -123,7 +123,7 @@
 	}
 
 	/** Opens the request in the tool editor, on the newest version. */
-	async function tryOut(request: ChangeRequestInfo) {
+	async function openChangeRequest(request: ChangeRequestInfo) {
 		const opened = await withPreloader(
 			m.change_request_opening(),
 			m.change_request_open_failed(),
@@ -132,15 +132,15 @@
 		if (opened) showEditor(opened);
 	}
 
-	function sent(request: ChangeRequestInfo) {
-		// Operations are timed in microseconds.
+	function sentDate(request: ChangeRequestInfo) {
+		// Operations are withDurationLogged in microseconds.
 		return new Date(request.timestamp / 1000).toLocaleString(undefined, {
 			dateStyle: 'medium',
 			timeStyle: 'short',
 		});
 	}
 
-	function about(request: ChangeRequestInfo) {
+	function changeRequestFacts(request: ChangeRequestInfo) {
 		const facts = [];
 		if (request.changesRules) facts.push(m.change_request_changes_rules());
 		if (request.isBehindMain) facts.push(m.change_request_behind_main());
@@ -195,11 +195,11 @@
 						<ListItem
 							link="#"
 							title={m.change_request_title()}
-							after={sent(request)}
-							text={about(request)}
+							after={sentDate(request)}
+							text={changeRequestFacts(request)}
 							data-testid="change-request"
 							data-behind-main={request.isBehindMain}
-							onClick={() => tryOut(request)}
+							onClick={() => openChangeRequest(request)}
 						/>
 					{/each}
 				</List>

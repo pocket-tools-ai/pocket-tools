@@ -11,7 +11,7 @@ pub enum NotAnAddition {
     #[error(
         "in another tool only new functions/<name>/ folders, scenarios.json and AGENTS.md can be written, not {0}"
     )]
-    OutOfReach(String),
+    NotWritableInOtherTool(String),
     #[error(
         "that tool already has functions/{0}, and others may call it as it is: add another function beside it"
     )]
@@ -19,7 +19,7 @@ pub enum NotAnAddition {
     #[error(
         "in another tool {0} can only be added to: all that it had must stay as it was, in the same order"
     )]
-    TakesSomethingAway(String),
+    RemovesExistingContent(String),
 }
 
 /// Whether the file at `path`, which was changed from `before` to `after`,
@@ -39,14 +39,14 @@ pub(crate) fn check_only_adds(
     if keeps_it_all {
         Ok(())
     } else {
-        Err(NotAnAddition::TakesSomethingAway(path.to_string()))
+        Err(NotAnAddition::RemovesExistingContent(path.to_string()))
     }
 }
 
 fn check_is_a_new_function(before: &ToolBundle, path: &str) -> Result<(), NotAnAddition> {
     let in_functions = path.strip_prefix("functions/");
     let Some((name, _)) = in_functions.and_then(|inside| inside.split_once('/')) else {
-        return Err(NotAnAddition::OutOfReach(path.to_string()));
+        return Err(NotAnAddition::NotWritableInOtherTool(path.to_string()));
     };
     let folder = format!("functions/{name}/");
     if before.files().keys().any(|had| had.starts_with(&folder)) {
@@ -97,7 +97,7 @@ mod tests {
     }
 
     fn takes_away(path: &str) -> Result<(), NotAnAddition> {
-        Err(NotAnAddition::TakesSomethingAway(path.to_string()))
+        Err(NotAnAddition::RemovesExistingContent(path.to_string()))
     }
 
     #[test]
@@ -141,7 +141,7 @@ mod tests {
         let there = NotAnAddition::AlreadyHasFunction("items".to_string());
         assert_eq!(check("functions/items/other.js"), Err(there));
         for path in ["ui/index.html", "functions/items", "manifest.json"] {
-            let out_of_reach = NotAnAddition::OutOfReach(path.to_string());
+            let out_of_reach = NotAnAddition::NotWritableInOtherTool(path.to_string());
             assert_eq!(check(path), Err(out_of_reach));
         }
     }

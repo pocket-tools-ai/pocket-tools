@@ -17,7 +17,7 @@ use tokio::sync::{
     broadcast::{self, error::RecvError},
     watch,
 };
-use tool::{NetworkId, TopicId};
+use tool::{ToolId, TopicId};
 use tool_relay::OperationRelay;
 use tool_store::{StoreEvent, VersionOp};
 
@@ -28,7 +28,7 @@ use crate::{
     spaces::ToolSpaces,
     topics::ToolTopics,
 };
-use sync::{Known, TopicHeights, holds_all_of, our_heights_of};
+use sync::{RelayState, TopicHeights, holds_all_of, our_heights_of};
 
 const SHORTEST_WAIT: Duration = Duration::from_secs(2);
 const LONGEST_WAIT: Duration = Duration::from_secs(30);
@@ -86,16 +86,16 @@ async fn import<M: Serialize>(
 /// What sets off an exchange with the relay before the next round is due:
 /// the store ingesting an operation, this device's or anyone's, a private
 /// topic's members changing, which writes to its space, and a topic opening.
-struct Wakes {
+struct SyncTriggers {
     store: broadcast::Receiver<StoreEvent>,
     node: broadcast::Receiver<NodeEvent>,
     topics: watch::Receiver<BTreeSet<TopicId>>,
     spaces: watch::Receiver<BTreeSet<TopicId>>,
 }
 
-impl Wakes {
+impl SyncTriggers {
     /// Whatever happened until now counts as seen.
-    fn forget_until_now(&mut self) {
+    fn clear(&mut self) {
         self.store = self.store.resubscribe();
         self.node = self.node.resubscribe();
         self.topics.mark_unchanged();
@@ -133,11 +133,11 @@ impl Wakes {
 struct Syncing {
     relay: Arc<dyn OperationRelay>,
     /// The tool's, which the relay is told as it stores.
-    network: NetworkId,
+    tool_id: ToolId,
     /// p2panda's own store of the tool's logs, as signed.
     logs: SqliteStore,
     synced: Arc<SyncedTopics>,
-    known: Known,
+    relay_state: RelayState,
     held: watch::Sender<TopicHeights>,
 }
 
@@ -147,12 +147,12 @@ impl Syncing {
     async fn exchange(&mut self) -> Result<bool, ToolNodeError> {
         let relay = self.relay.as_ref();
         let open = self.synced.open_now();
-        self.known.keep_only(&open);
-        self.known.catch_up(relay, &open).await?;
+        self.relay_state.keep_only(&open);
+        self.relay_state.fetch_changes(relay, &open).await?;
         let before = our_heights_of(&self.logs, open.iter().copied()).await?;
         let mut ours = before.clone();
         loop {
-            let wanted = self.known.wanted(&ours);
+            let wanted = self.relay_state.wanted(&ours);
             if wanted.is_empty() {
                 break;
             }
@@ -176,25 +176,26 @@ impl Syncing {
                 break;
             }
         }
-        let missing = self.known.missing(&self.logs, &ours).await?;
+        let missing = self.relay_state.missing(&self.logs, &ours).await?;
         let anything_went = !missing.is_empty();
         if anything_went {
             let refused = relay
-                .store(&self.network, missing.clone())
+                .store(&self.tool_id, missing.clone())
                 .await
                 .map_err(ToolNodeError::relay)?;
-            self.known.stored(&missing, refused);
+            self.relay_state.stored(&missing, refused);
         }
-        self.held.send_replace(self.known.held.clone());
+        self.held
+            .send_replace(self.relay_state.relay_heights.clone());
         Ok(ours != before || anything_went)
     }
 
     /// Asks the relay again soon while operations come or go, and less and
     /// less often while none do, unless something wakes it.
-    async fn run(mut self, mut wakes: Wakes) {
+    async fn run(mut self, mut wakes: SyncTriggers) {
         let mut wait = SHORTEST_WAIT;
         loop {
-            wakes.forget_until_now();
+            wakes.clear();
             let anything_came_or_went = match self.exchange().await {
                 Ok(anything_came_or_went) => anything_came_or_went,
                 Err(error) => {
@@ -226,7 +227,7 @@ pub(crate) struct NodeRelay {
 impl NodeRelay {
     pub(crate) fn start(
         relay: Arc<dyn OperationRelay>,
-        network: NetworkId,
+        tool_id: ToolId,
         logs: &SqliteStore,
         synced: SyncedTopics,
         store_events: broadcast::Receiver<StoreEvent>,
@@ -234,7 +235,7 @@ impl NodeRelay {
     ) -> Self {
         let synced = Arc::new(synced);
         let (held, held_now) = watch::channel(BTreeMap::new());
-        let wakes = Wakes {
+        let wakes = SyncTriggers {
             store: store_events,
             node: node_events,
             topics: synced.topics.open_topics.open_ids(),
@@ -242,10 +243,10 @@ impl NodeRelay {
         };
         let syncing = Syncing {
             relay,
-            network,
+            tool_id,
             logs: logs.clone(),
             synced: synced.clone(),
-            known: Known::default(),
+            relay_state: RelayState::default(),
             held,
         };
         NodeRelay {

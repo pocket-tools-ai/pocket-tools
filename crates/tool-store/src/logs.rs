@@ -86,7 +86,7 @@ impl Logs {
 
 /// The logs that got the operations that just became valid, each once, with
 /// the length it has now.
-pub(crate) fn grown(became_valid: Vec<StoredOp>) -> impl Iterator<Item = GrownLog> {
+pub(crate) fn list_grown_logs(became_valid: Vec<StoredOp>) -> impl Iterator<Item = GrownLog> {
     let mut grown: Vec<GrownLog> = Vec::new();
     for stored in became_valid {
         let now = length_with(&stored);

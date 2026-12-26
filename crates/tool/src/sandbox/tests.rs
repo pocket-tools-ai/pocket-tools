@@ -1,6 +1,6 @@
 use super::{
-    InvalidReference, Limits, MAX_LOG_OPS, MissingOp, NoContext, SandboxError, TopicContext,
-    Unanswered, quickjs,
+    EmptyTopic, InvalidReference, Limits, LookupError, MAX_LOG_OPS, MissingOp, OperationLookup,
+    SandboxError, quickjs,
 };
 use serde_json::{Map, Value, json};
 
@@ -13,14 +13,14 @@ const LIMITS: Limits = Limits {
 };
 
 fn call(source: &str, function: &str, args: Value) -> Result<Value, SandboxError> {
-    call_with(source, function, args, &NoContext, LIMITS)
+    call_with(source, function, args, &EmptyTopic, LIMITS)
 }
 
 fn call_with(
     source: &str,
     function: &str,
     args: Value,
-    host: &dyn TopicContext,
+    host: &dyn OperationLookup,
     limits: Limits,
 ) -> Result<Value, SandboxError> {
     call_missing(source, function, args, host, limits).expect("it names no missing operation")
@@ -30,9 +30,9 @@ fn call_missing(
     source: &str,
     function: &str,
     args: Value,
-    host: &dyn TopicContext,
+    host: &dyn OperationLookup,
     limits: Limits,
-) -> Result<Result<Value, SandboxError>, Unanswered> {
+) -> Result<Result<Value, SandboxError>, LookupError> {
     let bytecode = match quickjs::compile(source) {
         Ok(bytecode) => bytecode,
         Err(error) => return Ok(Err(error)),
@@ -65,8 +65,8 @@ fn add_word(word: &str) -> WrittenOp {
     }
 }
 
-impl TopicContext for OneOpPast {
-    fn get(&self, hash: &OpHash) -> Result<WrittenOp, Unanswered> {
+impl OperationLookup for OneOpPast {
+    fn get(&self, hash: &OpHash) -> Result<WrittenOp, LookupError> {
         match *hash {
             hash if hash == the_one_op() => Ok(add_word("poma")),
             hash if hash == refused_op() => Err(InvalidReference::NamesRejectedOp(hash).into()),
@@ -74,7 +74,7 @@ impl TopicContext for OneOpPast {
         }
     }
 
-    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, Unanswered> {
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, LookupError> {
         self.get(hash)?;
         let log = ["pa", "oli", "poma"];
         Ok(log[log.len().saturating_sub(max_ops)..]
@@ -184,7 +184,7 @@ fn hoarding_memory_runs_out_of_memory() {
         deadline: None,
     };
     assert_eq!(
-        call_with(source, "validate", json!({}), &NoContext, limits),
+        call_with(source, "validate", json!({}), &EmptyTopic, limits),
         Err(SandboxError::OutOfMemory)
     );
 }
@@ -200,7 +200,7 @@ fn the_step_budget_gives_the_same_verdict_every_run() {
         (0..80)
             .map(|steps| {
                 let limits = Limits { steps, ..LIMITS };
-                call_with(source, "validate", json!({}), &NoContext, limits).is_ok()
+                call_with(source, "validate", json!({}), &EmptyTopic, limits).is_ok()
             })
             .collect()
     };
@@ -224,7 +224,7 @@ fn the_memory_budget_gives_the_same_verdict_every_run() {
                     memory_bytes: 100_000 + step * 50_000,
                     deadline: None,
                 };
-                call_with(source, "validate", json!({}), &NoContext, limits).is_ok()
+                call_with(source, "validate", json!({}), &EmptyTopic, limits).is_ok()
             })
             .collect()
     };
@@ -409,7 +409,7 @@ fn ctx_carries_the_values_it_is_given() {
         "notify",
         &json!({ "author": "marta" }),
         &ctx_values,
-        &NoContext,
+        &EmptyTopic,
         LIMITS,
     );
     assert_eq!(returned, Ok(Ok(json!(true))));

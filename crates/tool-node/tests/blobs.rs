@@ -46,7 +46,7 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
     // there.
     marta.close_once_delivered(Duration::from_secs(60)).await;
     // The tool's version, `main` moving to it, and the item.
-    assert_eq!(relay.held_by(&marta.author()), 3);
+    assert_eq!(relay.count_operations_of(&marta.author()), 3);
     assert!(relay.holds_blob(&picture_hash));
 
     let joan = open_list_through(
@@ -124,7 +124,7 @@ async fn a_picture_the_relay_lacks_comes_from_whoever_wrote_in_the_topic() {
 
     let joans = Credentials::generate();
     let joan = open_list_through(joans_dir.path(), &joans, &martas, Some(operations_only())).await;
-    joan.meet_at(marta.endpoint_addr().await.unwrap())
+    joan.add_peer_address(marta.endpoint_addr().await.unwrap())
         .await
         .unwrap();
     let mut arrived = joan.blobs().arrived();
@@ -153,7 +153,7 @@ async fn a_picture_squatted_on_at_the_relay_comes_from_whoever_wrote_in_the_topi
     let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
     let picture_hash = BlobHash::of(&picture());
     let larger_than_any = (tool_store::MAX_BLOB_BYTES + 1).to_le_bytes().to_vec();
-    relay.hold_blob_as_is(picture_hash, larger_than_any.into());
+    relay.insert_blob_unchecked(picture_hash, larger_than_any.into());
     let stored = marta
         .store_blob(picture(), "image/png", Some(items.id()))
         .await
@@ -166,7 +166,7 @@ async fn a_picture_squatted_on_at_the_relay_comes_from_whoever_wrote_in_the_topi
 
     let joans = Credentials::generate();
     let joan = open_list_through(joans_dir.path(), &joans, &martas, Some(relay.relays())).await;
-    joan.meet_at(marta.endpoint_addr().await.unwrap())
+    joan.add_peer_address(marta.endpoint_addr().await.unwrap())
         .await
         .unwrap();
     until_writable(&joan).await;
@@ -262,7 +262,7 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
         .store_blob(b"not yet".to_vec(), "", None)
         .await
         .unwrap();
-    let network = *node.tool().network_id().as_bytes();
+    let network = *node.tool().id().as_bytes();
 
     let in_the_network = alpn_in(&network);
     assert_eq!(
@@ -395,7 +395,7 @@ async fn a_change_request_brings_the_version_it_was_made_from() {
         .await
         .unwrap();
     blobs
-        .keep_running_bundle(first.network_id(), next_bundle)
+        .keep_running_bundle(first.id(), next_bundle)
         .await
         .unwrap();
     drop(kept);
@@ -482,7 +482,7 @@ async fn as_served(node: &ToolNode, blob: BlobHash) -> Vec<u8> {
     let folder = tempfile::tempdir().unwrap();
     let theirs = tool_node::Blobs::open(folder.path()).await.unwrap();
     let endpoint = outsider().await;
-    let alpn = alpn_in(node.tool().network_id().as_bytes());
+    let alpn = alpn_in(node.tool().id().as_bytes());
     let connection = endpoint
         .connect(node.endpoint_addr().await.unwrap(), &alpn)
         .await
@@ -610,7 +610,7 @@ async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
 /// The blobs the node keeps for its tool, whatever else keeps them.
 async fn kept_for_the_tool(node: &ToolNode) -> HashSet<BlobHash> {
     let tags = node.blobs().blobs_of_every_tool().store().tags();
-    let prefix = format!("tool/{}/needed/", node.tool().network_id());
+    let prefix = format!("tool/{}/needed/", node.tool().id());
     let kept: Vec<_> = tags
         .list_prefix(prefix)
         .await
@@ -628,7 +628,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
     let node = open_list(dir.path(), &credentials, &credentials).await;
-    let alpn = alpn_in(node.tool().network_id().as_bytes());
+    let alpn = alpn_in(node.tool().id().as_bytes());
     let first = node.tool().clone();
     let first_list = BlobHash::from(*first.bundle().hash().as_bytes());
     let icon = BlobHash::of(first.icon().as_str().as_bytes());
@@ -691,7 +691,7 @@ async fn what_the_relay_holds_under_another_hash_is_refused() {
         panic!("the relay holds the bundle")
     };
     let claimed = BlobHash::of(b"something else");
-    relay.hold_blob_as_is(claimed, encoded);
+    relay.insert_blob_unchecked(claimed, encoded);
 
     let elsewhere = tempfile::tempdir().unwrap();
     let blobs = tool_node::Blobs::open(elsewhere.path()).await.unwrap();

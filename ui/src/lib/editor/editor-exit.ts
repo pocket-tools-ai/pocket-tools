@@ -61,7 +61,7 @@ const HANDING_IN_OTHER_TOOLS: HandingIn = {
 	async handIn(editorId) {
 		const saved = await mutate(commands.saveOtherTools(editorId));
 		if (saved.length === 0) return undefined;
-		return saved.some(({ isMine }) => isMine)
+		return saved.some(({ isAuthor }) => isAuthor)
 			? m.tool_edit_published()
 			: m.tool_edit_requested();
 	},
@@ -74,8 +74,8 @@ function changedToolsTexts(changedTools: ChangedToolInfo[]): string[] {
 		escapeHtml(
 			new Intl.ListFormat(getLocale()).format(tools.map(({ name }) => name)),
 		);
-	const mine = changedTools.filter(({ isMine }) => isMine);
-	const theirs = changedTools.filter(({ isMine }) => !isMine);
+	const mine = changedTools.filter(({ isAuthor }) => isAuthor);
+	const theirs = changedTools.filter(({ isAuthor }) => !isAuthor);
 	return [
 		...(mine.length ? [m.editor_also_changes({ names: names(mine) })] : []),
 		...(theirs.length
@@ -84,7 +84,7 @@ function changedToolsTexts(changedTools: ChangedToolInfo[]): string[] {
 	];
 }
 
-export class Finishing {
+export class EditorExit {
 	/** The draft is being handed in or declined: leaving does not drop it,
 	 * what hands it in does. */
 	isHandingInOrDeclining = false;
@@ -103,7 +103,7 @@ export class Finishing {
 	/** Saving, sending a suggestion and accepting a request are asked once
 	 * more: none of them can be taken back from here. With nothing changed
 	 * there is nothing to hand in: it only leaves. */
-	async finish() {
+	async confirmAndHandIn() {
 		const { mode } = this.draft;
 		const { changed, name, changedTools } = await this.draft.readDraft();
 		const isHandedIn = changed || mode === 'tryingRequest';
@@ -149,13 +149,13 @@ export class Finishing {
 			);
 			return { said };
 		});
-		if (!handedIn) return this.backToTheDraft();
+		if (!handedIn) return this.reopenEditor();
 		if (handedIn.said) toast(handedIn.said);
 	}
 
 	// The editor was left before the work failed: it opens again on the
 	// draft, which nothing dropped, to try again from.
-	private backToTheDraft() {
+	private reopenEditor() {
 		const { editorId, mode } = this.draft;
 		showEditor({ editorId, mode });
 	}
@@ -172,7 +172,7 @@ export class Finishing {
 				return true;
 			},
 		);
-		if (!declined) return this.backToTheDraft();
+		if (!declined) return this.reopenEditor();
 		toast(m.tool_change_request_declined());
 	}
 }

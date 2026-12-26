@@ -4,17 +4,17 @@
 use tauri::{Wry, ipc::Invoke};
 use tauri_specta::{Builder, collect_commands, collect_events};
 
-use crate::{changed, commands, opened};
+use crate::{changed, commands, open_requests};
 
 pub fn typed() -> Builder<Wry> {
     Builder::new()
         .commands(collect_commands![
-            commands::personal::installed_tools,
-            commands::personal::identity_name,
-            commands::personal::identity_avatar_jpeg,
-            commands::personal::save_identity,
-            commands::personal::identity_permissions,
-            commands::personal::set_identity_permission,
+            commands::identity::installed_tools,
+            commands::identity::identity_name,
+            commands::identity::identity_avatar_jpeg,
+            commands::identity::save_identity,
+            commands::identity::identity_permissions,
+            commands::identity::set_identity_permission,
             commands::tools::tool,
             commands::microphone::set_microphone_permission,
             commands::microphone::expect_microphone_request,
@@ -30,8 +30,8 @@ pub fn typed() -> Builder<Wry> {
             commands::tools::save_tool_file,
             commands::tools::catch_up_on_change_requests,
             commands::tools::clone_tool,
-            opened::take_open_requests,
-            opened::fix_tool_in_launcher,
+            open_requests::take_open_requests,
+            open_requests::fix_tool_in_launcher,
             commands::editor::open_editor,
             commands::editor::open_change_request,
             commands::editor::decline_change_request,
@@ -65,9 +65,9 @@ pub fn typed() -> Builder<Wry> {
             commands::gateway::gateway_url,
             commands::gateway::google_client,
             commands::error_reports::can_send_error_reports,
-            commands::data::open_tool,
-            commands::data::close_tool,
-            commands::data::tool_call,
+            commands::tool_calls::open_tool,
+            commands::tool_calls::close_tool,
+            commands::tool_calls::tool_call,
             commands::bridged_calls::get_bridged_call_permissions,
             commands::bridged_calls::set_bridged_call_permissions,
             commands::bridged_calls::set_preferred_bridged_call_target,
@@ -75,11 +75,11 @@ pub fn typed() -> Builder<Wry> {
         ])
         .events(collect_events![
             changed::Changed,
-            commands::data::NewOperationsEvent,
-            commands::data::MembersChangedEvent,
-            commands::data::EphemeralEvent,
+            commands::tool_calls::NewOperationsEvent,
+            commands::tool_calls::MembersChangedEvent,
+            commands::tool_calls::EphemeralEvent,
             commands::tools::ToolClosed,
-            opened::OpenRequestArrived,
+            open_requests::OpenRequestArrived,
             crate::notifications::RouteOnScreenRequested,
         ])
         // What `tool_call` answers as plain JSON: no typed command names

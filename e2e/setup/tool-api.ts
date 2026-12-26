@@ -10,7 +10,7 @@ export async function callTool(
 	...args: unknown[]
 ): Promise<unknown> {
 	return app.browser.execute(
-		async (method, args) => window.toolApiForTests.call(method, args),
+		async (method, args) => window.appForTests.call(method, args),
 		method,
 		args,
 	);
@@ -32,10 +32,10 @@ export async function addItem(app: App, topicId: string, text: string) {
 }
 
 /** Every item's text in the topic, by anyone, sorted. */
-export async function texts(app: App, topicId: string): Promise<string[]> {
+export async function itemTexts(app: App, topicId: string): Promise<string[]> {
 	return app.browser.execute(
 		async topicId =>
-			(await window.toolApiForTests.ops(topicId))
+			(await window.appForTests.ops(topicId))
 				.filter(op => op.type === 'add-item')
 				.map(op => (op.payload as ShoppingListPayload).text)
 				.sort(),
@@ -43,7 +43,7 @@ export async function texts(app: App, topicId: string): Promise<string[]> {
 	);
 }
 
-export async function untilTexts(
+export async function untilItemTexts(
 	app: App,
 	topicId: string,
 	expected: string[],
@@ -51,7 +51,8 @@ export async function untilTexts(
 ) {
 	await app.browser.waitUntil(
 		async () =>
-			JSON.stringify(await texts(app, topicId)) === JSON.stringify(expected),
+			JSON.stringify(await itemTexts(app, topicId)) ===
+			JSON.stringify(expected),
 		{ timeout, timeoutMsg: `the tool never showed ${expected.join(', ')}` },
 	);
 }
@@ -69,7 +70,7 @@ export async function sendEphemeralUntilHeard(
 		async () => {
 			await callTool(from, 'sendEphemeral', topicId, 'typing', { text });
 			const heard = await to.browser.execute(() =>
-				window.toolApiForTests.ephemeral(),
+				window.appForTests.ephemeral(),
 			);
 			return heard.find(
 				message =>
@@ -83,7 +84,7 @@ export async function sendEphemeralUntilHeard(
 
 export async function members(app: App, topicId: string) {
 	return app.browser.execute(
-		topicId => window.toolApiForTests.members(topicId),
+		topicId => window.appForTests.members(topicId),
 		topicId,
 	);
 }

@@ -11,9 +11,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Listener, Manager, Url};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_specta::Event;
-use tool::NetworkId;
+use tool::ToolId;
 
-use crate::{commands::CommandError, opened_files::is_tool_file};
+use crate::{commands::CommandError, tool_files_of_the_system::is_tool_file};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(
@@ -28,12 +28,12 @@ pub enum OpenRequest {
     ToolFile { file: String },
     /// A tool's notification that was tapped: the tool, where it says.
     Notification {
-        tool_id: NetworkId,
+        tool_id: ToolId,
         route: Option<String>,
     },
     /// A tool that went wrong in its own window, which has no way to the
     /// coding agent, and what to ask it.
-    ToolToFix { tool_id: NetworkId, request: String },
+    ToolToFix { tool_id: ToolId, request: String },
 }
 
 /// Tells the UI to take what just arrived.
@@ -41,7 +41,7 @@ pub enum OpenRequest {
 pub struct OpenRequestArrived;
 
 #[derive(Default)]
-pub struct OpenedQueue(Mutex<QueuedOpenings>);
+pub struct OpenRequestQueue(Mutex<QueuedOpenings>);
 
 #[derive(Default)]
 struct QueuedOpenings {
@@ -49,7 +49,7 @@ struct QueuedOpenings {
     links_handed_over: HashSet<String>,
 }
 
-impl OpenedQueue {
+impl OpenRequestQueue {
     /// Says whether anything was added: one already waiting is not again,
     /// as when a tap is told both ways as it starts the app.
     fn add(&self, opened: impl IntoIterator<Item = OpenRequest>) -> bool {
@@ -66,7 +66,11 @@ impl OpenedQueue {
 
     /// The tool files among `urls`, kept: links are the deep-link plugin's.
     pub fn add_files(&self, urls: impl IntoIterator<Item = Url>) -> bool {
-        self.add(urls.into_iter().filter(is_tool_file).map(tool_at))
+        self.add(
+            urls.into_iter()
+                .filter(is_tool_file)
+                .map(open_request_for_url),
+        )
     }
 
     /// Each link opened, even one opened before: the person opened it again.
@@ -75,7 +79,7 @@ impl OpenedQueue {
         self.lock()
             .links_handed_over
             .extend(links.iter().map(Url::to_string));
-        self.add(links.into_iter().map(tool_at))
+        self.add(links.into_iter().map(open_request_for_url))
     }
 
     /// Everything waiting, after the link the app was opened with if no
@@ -88,7 +92,7 @@ impl OpenedQueue {
         let not_handed_over: Vec<OpenRequest> = current_links
             .into_iter()
             .filter(|link| queue.links_handed_over.insert(link.to_string()))
-            .map(tool_at)
+            .map(open_request_for_url)
             .collect();
         queue.waiting.splice(0..0, not_handed_over);
         std::mem::take(&mut queue.waiting)
@@ -102,7 +106,7 @@ impl OpenedQueue {
 }
 
 /// On some systems the deep-link plugin hands over files too.
-fn tool_at(url: Url) -> OpenRequest {
+fn open_request_for_url(url: Url) -> OpenRequest {
     if is_tool_file(&url) {
         OpenRequest::ToolFile { file: url.into() }
     } else {
@@ -110,23 +114,23 @@ fn tool_at(url: Url) -> OpenRequest {
     }
 }
 
-fn tell_ui_if(app: &AppHandle, added: bool) {
+fn notify_ui_if_added(app: &AppHandle, added: bool) {
     if added {
         let _ = OpenRequestArrived.emit(app);
     }
 }
 
 /// Keeps the tool files among `urls`, and tells the UI.
-pub fn files_arrived(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
-    tell_ui_if(app, app.state::<OpenedQueue>().add_files(urls));
+pub fn queue_tool_files(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
+    notify_ui_if_added(app, app.state::<OpenRequestQueue>().add_files(urls));
 }
 
 /// Keeps what the system opens the app with from now on.
-pub fn queue_what_arrives(app: &AppHandle) {
+pub fn start_queueing_open_requests(app: &AppHandle) {
     let handle = app.clone();
     app.deep_link().on_open_url(move |event| {
-        let added = handle.state::<OpenedQueue>().add_links(event.urls());
-        tell_ui_if(&handle, added);
+        let added = handle.state::<OpenRequestQueue>().add_links(event.urls());
+        notify_ui_if_added(&handle, added);
     });
     // No event may tell of the tap that started the app: read before
     // listening, and one told both ways waits once.
@@ -186,7 +190,7 @@ impl Tapped {
 
 fn notification_tapped(app: &AppHandle, tapped: Tapped) {
     if let Some(opened) = tapped.tapped_notification_to_open() {
-        tell_ui_if(app, app.state::<OpenedQueue>().add([opened]));
+        notify_ui_if_added(app, app.state::<OpenRequestQueue>().add([opened]));
     }
 }
 
@@ -195,14 +199,14 @@ fn notification_tapped(app: &AppHandle, tapped: Tapped) {
 #[specta::specta]
 pub fn fix_tool_in_launcher(
     app: AppHandle,
-    tool_id: NetworkId,
+    tool_id: ToolId,
     request: String,
 ) -> Result<(), CommandError> {
     let launcher = app
         .get_webview_window("main")
         .ok_or("the launcher is closed")?;
     let to_fix = OpenRequest::ToolToFix { tool_id, request };
-    tell_ui_if(&app, app.state::<OpenedQueue>().add([to_fix]));
+    notify_ui_if_added(&app, app.state::<OpenRequestQueue>().add([to_fix]));
     #[cfg(desktop)]
     let _ = launcher.unminimize();
     let _ = launcher.set_focus();
@@ -214,7 +218,7 @@ pub fn fix_tool_in_launcher(
 #[specta::specta]
 pub fn take_open_requests(
     app: AppHandle,
-    queue: tauri::State<'_, OpenedQueue>,
+    queue: tauri::State<'_, OpenRequestQueue>,
 ) -> Vec<OpenRequest> {
     // Read before taking the lock: it is a call into the plugin.
     let current_links = app.deep_link().get_current().unwrap_or_else(|error| {
@@ -234,7 +238,7 @@ mod tests {
 
     #[test]
     fn only_tool_files_are_kept_as_files() {
-        let queue = OpenedQueue::default();
+        let queue = OpenRequestQueue::default();
         assert!(!queue.add_files([Url::parse("https://einesdebutxaca.cat/").unwrap()]));
         let file = Url::parse("file:///tmp/compra.tool").unwrap();
         assert!(queue.add_files([file.clone()]));
@@ -247,35 +251,35 @@ mod tests {
 
     #[test]
     fn the_link_the_app_started_with_is_taken_once() {
-        let queue = OpenedQueue::default();
-        assert_eq!(queue.take(vec![link(1)]), [tool_at(link(1))]);
+        let queue = OpenRequestQueue::default();
+        assert_eq!(queue.take(vec![link(1)]), [open_request_for_url(link(1))]);
         // As a webview loaded again asks, with the plugin still holding it.
         assert_eq!(queue.take(vec![link(1)]), []);
     }
 
     #[test]
     fn a_link_handed_over_is_not_taken_again_as_the_current_one() {
-        let queue = OpenedQueue::default();
+        let queue = OpenRequestQueue::default();
         assert!(queue.add_links([link(2)]));
         // Opened twice before the UI took it: one is enough.
         assert!(!queue.add_links([link(2)]));
-        assert_eq!(queue.take(vec![link(2)]), [tool_at(link(2))]);
+        assert_eq!(queue.take(vec![link(2)]), [open_request_for_url(link(2))]);
         assert_eq!(queue.take(vec![link(2)]), []);
     }
 
     #[test]
     fn a_link_opened_again_opens_again() {
-        let queue = OpenedQueue::default();
-        assert_eq!(queue.take(vec![link(4)]), [tool_at(link(4))]);
+        let queue = OpenRequestQueue::default();
+        assert_eq!(queue.take(vec![link(4)]), [open_request_for_url(link(4))]);
         assert!(queue.add_links([link(4)]));
-        assert_eq!(queue.take(vec![link(4)]), [tool_at(link(4))]);
+        assert_eq!(queue.take(vec![link(4)]), [open_request_for_url(link(4))]);
     }
 
     #[test]
     fn a_tap_told_both_ways_waits_once() {
-        let queue = OpenedQueue::default();
+        let queue = OpenRequestQueue::default();
         let tapped = OpenRequest::Notification {
-            tool_id: NetworkId::from([3; 32]),
+            tool_id: ToolId::from([3; 32]),
             route: None,
         };
         assert!(queue.add([tapped.clone()]));
@@ -285,7 +289,7 @@ mod tests {
 
     #[test]
     fn a_tap_opens_the_tool_where_its_notification_says() {
-        let tool_id = NetworkId::from([2; 32]);
+        let tool_id = ToolId::from([2; 32]);
         let tap = |action: &str| {
             serde_json::from_value::<Tapped>(serde_json::json!({
                 "actionId": action,
@@ -307,12 +311,15 @@ mod tests {
 
     #[test]
     fn the_link_the_app_started_with_comes_before_what_came_after() {
-        let queue = OpenedQueue::default();
+        let queue = OpenRequestQueue::default();
         let tapped = OpenRequest::Notification {
-            tool_id: NetworkId::from([1; 32]),
+            tool_id: ToolId::from([1; 32]),
             route: None,
         };
         queue.add([tapped.clone()]);
-        assert_eq!(queue.take(vec![link(3)]), [tool_at(link(3)), tapped]);
+        assert_eq!(
+            queue.take(vec![link(3)]),
+            [open_request_for_url(link(3)), tapped]
+        );
     }
 }

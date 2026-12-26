@@ -2,7 +2,7 @@
 //! each.
 
 use serde::{Deserialize, Serialize};
-use tool::{FunctionHash, NetworkId, Tool, functions::FunctionDefinition};
+use tool::{FunctionHash, Tool, ToolId, functions::FunctionDefinition};
 
 use super::super::{ToolsRuntime, ToolsRuntimeError};
 use crate::personal_space::{BridgedCall, DecidedPermissions, Permission, PersonalOp};
@@ -12,7 +12,7 @@ use crate::personal_space::{BridgedCall, DecidedPermissions, Permission, Persona
 #[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct BridgedCallPermissions {
-    pub caller: NetworkId,
+    pub caller: ToolId,
     pub caller_name: String,
     pub function_hash: FunctionHash,
     pub title: String,
@@ -22,10 +22,10 @@ pub struct BridgedCallPermissions {
     pub targets: Vec<Target>,
     /// The one that answers when only one should. It may be one that can't
     /// any more.
-    pub preferred: Option<NetworkId>,
+    pub preferred: Option<ToolId>,
     /// Whether one that can't answer any more was granted.
     #[serde(skip)]
-    granted_is_gone: bool,
+    granted_a_missing_tool: bool,
 }
 
 /// How many of the targets granted a call goes to.
@@ -41,16 +41,16 @@ pub enum CallTargets {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Target {
-    pub tool_id: NetworkId,
+    pub tool_id: ToolId,
     /// None until the person decides.
     pub permission: Option<Permission>,
 }
 
 impl BridgedCallPermissions {
-    pub(super) fn targets_to_call(&self, call_targets: CallTargets) -> Vec<NetworkId> {
+    pub(super) fn targets_to_call(&self, call_targets: CallTargets) -> Vec<ToolId> {
         let is_granted = |target: &&Target| target.permission == Some(Permission::Granted);
         let granted = self.targets.iter().filter(is_granted);
-        let granted: Vec<NetworkId> = granted.map(|target| target.tool_id).collect();
+        let granted: Vec<ToolId> = granted.map(|target| target.tool_id).collect();
         match (call_targets, self.preferred) {
             (CallTargets::All, _) => granted,
             // When it can't any more, no other takes its place unasked.
@@ -67,7 +67,7 @@ impl BridgedCallPermissions {
     pub(super) fn has_something_to_decide(&self, call_targets: CallTargets) -> bool {
         let is_undecided = |target: &Target| target.permission.is_none();
         let is_granted = |target: &Target| target.permission == Some(Permission::Granted);
-        let granted_some = self.granted_is_gone || self.targets.iter().any(is_granted);
+        let granted_some = self.granted_a_missing_tool || self.targets.iter().any(is_granted);
         let none_to_call = self.targets_to_call(call_targets).is_empty();
         !self.targets.is_empty()
             && (self.targets.iter().any(is_undecided) || (none_to_call && granted_some))
@@ -77,7 +77,7 @@ impl BridgedCallPermissions {
 impl ToolsRuntime {
     fn decided_permissions(
         &self,
-        caller: NetworkId,
+        caller: ToolId,
         function_hash: FunctionHash,
     ) -> DecidedPermissions {
         let personal = self.personal_space.contents();
@@ -94,15 +94,15 @@ impl ToolsRuntime {
         caller: &Tool,
         definition: &FunctionDefinition,
     ) -> BridgedCallPermissions {
-        let caller_id = caller.network_id();
+        let caller_id = caller.id();
         let decided = self.decided_permissions(caller_id, definition.hash);
         let other_tools = self.tools_other_than(caller_id).await;
         let targets: Vec<Target> = other_tools
             .iter()
             .filter(|tool| tool.function(&definition.hash).is_some())
             .map(|tool| Target {
-                tool_id: tool.network_id(),
-                permission: decided.permissions.get(&tool.network_id()).copied(),
+                tool_id: tool.id(),
+                permission: decided.permissions.get(&tool.id()).copied(),
             })
             .collect();
         BridgedCallPermissions {
@@ -113,7 +113,7 @@ impl ToolsRuntime {
             read_only: definition.is_read_only(),
             destructive: definition.is_destructive(),
             preferred: decided.preferred,
-            granted_is_gone: decided
+            granted_a_missing_tool: decided
                 .granted()
                 .any(|granted| targets.iter().all(|target| target.tool_id != granted)),
             targets,
@@ -124,9 +124,9 @@ impl ToolsRuntime {
     /// something.
     pub async fn bridged_call_permissions(
         &self,
-        tool_id: NetworkId,
+        tool_id: ToolId,
     ) -> Result<Vec<BridgedCallPermissions>, ToolsRuntimeError> {
-        let tool = self.get(tool_id).await?;
+        let tool = self.compiled_tool(tool_id).await?;
         let mut permissions_of_calls = Vec::new();
         for definition in tool.external_functions().values() {
             let decided = self.decided_permissions(tool_id, definition.hash);
@@ -145,10 +145,10 @@ impl ToolsRuntime {
     /// person would be asked about them again.
     pub async fn set_bridged_call_permissions(
         &self,
-        caller: NetworkId,
+        caller: ToolId,
         function_hash: FunctionHash,
-        granted: Vec<NetworkId>,
-        mut denied: Vec<NetworkId>,
+        granted: Vec<ToolId>,
+        mut denied: Vec<ToolId>,
     ) -> Result<(), ToolsRuntimeError> {
         if granted.is_empty() {
             denied.extend(self.decided_permissions(caller, function_hash).granted());
@@ -174,9 +174,9 @@ impl ToolsRuntime {
     /// changes no permission.
     pub async fn set_preferred_bridged_call_target(
         &self,
-        caller: NetworkId,
+        caller: ToolId,
         function_hash: FunctionHash,
-        target: NetworkId,
+        target: ToolId,
     ) -> Result<(), ToolsRuntimeError> {
         let decided = self.decided_permissions(caller, function_hash);
         if !decided.granted().any(|granted| granted == target) {

@@ -337,7 +337,7 @@ Its tools:
   rest and folds it in. So that a check sees what the same turn wrote, the
   model's tools run one at a time. The attempt's files are served apart
   from the draft on show, at `<editor id>.render`. The interface
-  (`ToolRenderer.svelte`, once, at the root, in the launcher's window only)
+  (`AttemptRenderer.svelte`, once, at the root, in the launcher's window only)
   loads them in a frame of 390×844 out of sight, sandboxed and answered as
   the draft on show is. The interface can't look into the frame, so the
   page looks at itself: at that address alone, `index.html` gets a probe

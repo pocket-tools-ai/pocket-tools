@@ -19,7 +19,7 @@ use p2panda_core::Body;
 use reqwest::StatusCode;
 use serde_json::json;
 use supabase_relay::{BlobRefusal, Supabase, SupabaseError};
-use tool::{Author, BlobHash, GenesisNonce, NetworkId, Tool, TopicId, testing::TestTool};
+use tool::{Author, BlobHash, GenesisNonce, Tool, ToolId, TopicId, testing::TestTool};
 use tool_node::{
     Blobs, Credentials, ToolNode,
     testing::{open_node_of_installed_tool, ops_in, until},
@@ -45,8 +45,8 @@ fn supabase() -> Supabase {
 }
 
 /// The tool's network the tests store for.
-fn network() -> NetworkId {
-    NetworkId::from([7; 32])
+fn network() -> ToolId {
+    ToolId::from([7; 32])
 }
 
 /// Different on every run, as the bucket keeps what it gets.
@@ -453,7 +453,7 @@ fn list_tool_of(author: Author) -> Arc<Tool> {
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
         )
         .bundle()
-            .made_by(author, GenesisNonce::from([0; 16]))
+            .with_genesis_of(author, GenesisNonce::from([0; 16]))
             .compile()
             .unwrap();
     Arc::new(tool)
@@ -571,7 +571,7 @@ async fn only_a_device_signed_in_with_its_key_stores() {
 #[ignore = "needs a local Supabase"]
 async fn a_device_registers_what_it_is_pushed_for() {
     let supabase = supabase_as(Credentials::generate());
-    let (kept, removed) = (NetworkId::from([9; 32]), NetworkId::from([10; 32]));
+    let (kept, removed) = (ToolId::from([9; 32]), ToolId::from([10; 32]));
     let (one, other) = (TopicId::from([1; 32]), TopicId::from([2; 32]));
 
     supabase.register_push_token("a token").await.unwrap();
@@ -640,7 +640,7 @@ async fn user_of(supabase: &Supabase) -> String {
 #[tokio::test]
 #[ignore = "needs a local Supabase"]
 async fn an_operation_is_pushed_to_every_follower_but_its_author_and_its_uploader() {
-    let network = NetworkId::from([11; 32]);
+    let network = ToolId::from([11; 32]);
     let topic = TopicId::from(<[u8; 32]>::try_from(unique_bytes(32)).unwrap());
     let [author, uploader, follower] = [(); 3].map(|()| Credentials::generate());
     for (credentials, token) in [

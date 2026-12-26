@@ -102,7 +102,9 @@ impl VersionsTopic {
     }
 
     async fn publish(&self, version_op: VersionOp) -> Result<OpHash, ToolNodeError> {
-        self.store.versions.validate_draft(&self.me, &version_op)?;
+        self.store
+            .versions
+            .validate_version_op_to_write(&self.me, &version_op)?;
         let publishing = self.topic.publish(version_op.clone());
         publish_and_ingest(
             &self.store,

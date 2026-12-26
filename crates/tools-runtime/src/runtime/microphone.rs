@@ -1,11 +1,11 @@
-use tool::NetworkId;
+use tool::ToolId;
 
 use super::{ToolsRuntime, ToolsRuntimeError};
 use crate::personal_space::{Permission, PersonalOp};
 
 impl ToolsRuntime {
     /// None until the person decides.
-    pub(super) fn microphone_permission(&self, tool_id: NetworkId) -> Option<Permission> {
+    pub(super) fn microphone_permission(&self, tool_id: ToolId) -> Option<Permission> {
         let personal = self.personal_space.contents();
         let decided = personal
             .borrow()
@@ -17,12 +17,12 @@ impl ToolsRuntime {
 
     pub async fn set_microphone_permission(
         &self,
-        tool_id: NetworkId,
+        tool_id: ToolId,
         permission: Permission,
     ) -> Result<(), ToolsRuntimeError> {
         self.tool_record(tool_id)?;
         let decided = PersonalOp::SetMicrophonePermission {
-            network_id: tool_id,
+            tool_id,
             permission,
         };
         self.personal_space.publish(decided).await?;

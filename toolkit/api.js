@@ -67,7 +67,7 @@ function sendAndAwaitResult(method, message) {
 	});
 }
 
-const refused = message => new DOMException(message, 'NotAllowedError');
+const notAllowedError = message => new DOMException(message, 'NotAllowedError');
 
 // The browser doesn't ask the person which tool may listen: the app does, and
 // refuses every request it was not told to expect.
@@ -82,16 +82,17 @@ function askTheAppBeforeTheMicrophone(devices) {
 async function askAppToExpectMicrophoneRequest() {
 	if (readOnly) {
 		offerApp();
-		throw refused('only the app has a microphone for a tool');
+		throw notAllowedError('only the app has a microphone for a tool');
 	}
 	const asked = sendAndAwaitResult('getUserMedia', { kind: 'microphone' });
 	await asked.catch(error => {
-		throw refused(error.message);
+		throw notAllowedError(error.message);
 	});
 }
 
 // There is none where the page is not secure.
-if (window.navigator.mediaDevices) askTheAppBeforeTheMicrophone(window.navigator.mediaDevices);
+if (window.navigator.mediaDevices)
+	askTheAppBeforeTheMicrophone(window.navigator.mediaDevices);
 
 /**
  * Tells whoever shows the tool where in it the person is now, such as

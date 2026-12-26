@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use tool::{Author, OpHash, VersionHash};
 
 pub use graph::{BranchHistory, MAX_PARENTS, Version, VersionGraph};
-pub use store::{VersionsStore, WantedBundle};
+pub use store::{NeededBundle, VersionsStore};
 
 pub const VERSION_OP_TYPE: &str = "version";
 pub const SET_BRANCH_HEAD_OP_TYPE: &str = "set-branch-head";

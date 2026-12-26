@@ -6,7 +6,7 @@ use tauri::{
 };
 use tauri_specta::Event;
 use tokio::sync::Mutex;
-use tool::NetworkId;
+use tool::ToolId;
 
 use tools_runtime::ToolsRuntime;
 
@@ -37,11 +37,11 @@ fn system_theme(app: &AppHandle) -> Theme {
         .unwrap_or(Theme::Light)
 }
 
-fn label(tool_id: NetworkId) -> String {
+fn label(tool_id: ToolId) -> String {
     format!("{LABEL_PREFIX}{tool_id}")
 }
 
-pub fn window_of(app: &AppHandle, tool_id: NetworkId) -> Option<tauri::WebviewWindow> {
+pub fn window_of(app: &AppHandle, tool_id: ToolId) -> Option<tauri::WebviewWindow> {
     app.get_webview_window(&label(tool_id))
 }
 
@@ -49,7 +49,7 @@ pub fn window_of(app: &AppHandle, tool_id: NetworkId) -> Option<tauri::WebviewWi
 /// `route` inside the tool if given.
 pub async fn show(
     app: &AppHandle,
-    tool_id: NetworkId,
+    tool_id: ToolId,
     title: &str,
     route: Option<&str>,
 ) -> tauri::Result<()> {
@@ -82,7 +82,7 @@ pub async fn show(
     Ok(())
 }
 
-async fn release_network(app: AppHandle, tool_id: NetworkId) {
+async fn release_network(app: AppHandle, tool_id: ToolId) {
     let windows = app.state::<ToolWindows>();
     let _closing = windows.0.lock().await;
     if app.get_webview_window(&label(tool_id)).is_some() {
@@ -92,7 +92,7 @@ async fn release_network(app: AppHandle, tool_id: NetworkId) {
     let _ = ToolClosed(tool_id).emit(&app);
 }
 
-pub fn close(app: &AppHandle, tool_id: NetworkId) {
+pub fn close(app: &AppHandle, tool_id: ToolId) {
     if let Some(window) = app.get_webview_window(&label(tool_id)) {
         let _ = window.close();
     }

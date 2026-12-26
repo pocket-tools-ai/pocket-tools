@@ -30,19 +30,19 @@ pub(crate) async fn upload_blob(
         .export_bao(hash, ChunkRanges::all())
         .bao_to_vec()
         .await?;
-    let patience = upload_patience(encoded.len());
-    let first = tokio::time::timeout(patience, relay.put(&blob, encoded.clone().into())).await;
+    let timeout = upload_patience(encoded.len());
+    let first = tokio::time::timeout(timeout, relay.put(&blob, encoded.clone().into())).await;
     match first {
         Ok(Ok(())) => return Ok(()),
         Ok(Err(error)) => log::warn!("Uploading {blob} failed, trying again: {error}"),
-        Err(_) => log::warn!("Uploading {blob} took over {patience:?}, trying again"),
+        Err(_) => log::warn!("Uploading {blob} took over {timeout:?}, trying again"),
     }
     if relay.has(&blob).await? {
         return Ok(());
     }
-    tokio::time::timeout(patience, relay.put(&blob, encoded.into()))
+    tokio::time::timeout(timeout, relay.put(&blob, encoded.into()))
         .await
-        .map_err(|_| anyhow::anyhow!("the relay took over {patience:?} to take {blob}"))?
+        .map_err(|_| anyhow::anyhow!("the relay took over {timeout:?} to take {blob}"))?
 }
 
 /// Long enough for a slow phone connection to send `bytes`, at 64 KiB a
@@ -141,7 +141,7 @@ mod tests {
         let only_its_size = too_large.to_le_bytes().to_vec();
         counted
             .relay
-            .hold_blob_as_is(blob_hash(hash), only_its_size.into());
+            .insert_blob_unchecked(blob_hash(hash), only_its_size.into());
 
         let (_ours, ours) = store().await;
         let missed = download_blob(&ours, &counted, hash).await;
@@ -158,7 +158,7 @@ mod tests {
         let hash = IrohHash::new(b"says little, holds much");
         let mut encoded = 10u64.to_le_bytes().to_vec();
         encoded.extend(vec![0u8; 1_000_000]);
-        relay.hold_blob_as_is(blob_hash(hash), encoded.into());
+        relay.insert_blob_unchecked(blob_hash(hash), encoded.into());
 
         let (_ours, ours) = store().await;
         let refused = download_blob(&ours, &relay, hash).await;

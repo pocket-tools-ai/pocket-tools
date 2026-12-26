@@ -2,7 +2,7 @@
 //! `docs/microphone.md`.
 
 use tauri::{State, Webview, Wry};
-use tool::NetworkId;
+use tool::ToolId;
 use tools_runtime::{Permission, ToolsRuntime};
 
 use super::{CommandError, run_and_report_changed_tools};
@@ -12,7 +12,7 @@ use crate::{changed::WithWhatChanged, microphone::ExpectedMicrophoneRequests};
 #[specta::specta]
 pub async fn set_microphone_permission(
     tools: State<'_, ToolsRuntime>,
-    tool_id: NetworkId,
+    tool_id: ToolId,
     permission: Permission,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     run_and_report_changed_tools(&tools, tools.set_microphone_permission(tool_id, permission)).await

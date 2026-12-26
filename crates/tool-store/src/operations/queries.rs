@@ -3,7 +3,7 @@ use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId, WrittenOp};
 
 use crate::{
     ReceivedOp, Status,
-    database::{hex_column, not_as_written},
+    database::{corrupt_column_error, hex_column},
 };
 
 pub(crate) const SCHEMA: &str = "
@@ -416,12 +416,13 @@ fn logged_op(row: &rusqlite::Row<'_>) -> rusqlite::Result<(u64, Op)> {
         written: WrittenOp {
             author: hex_column(row, 2)?,
             op_type: row.get(4)?,
-            payload: serde_json::from_str(&payload).map_err(|error| not_as_written(5, error))?,
+            payload: serde_json::from_str(&payload)
+                .map_err(|error| corrupt_column_error(5, error))?,
             rules: hex_column(row, 6)?,
             blobs: blobs
                 .iter()
                 .flat_map(|blobs| blobs.split(','))
-                .map(|blob| blob.parse().map_err(|error| not_as_written(7, error)))
+                .map(|blob| blob.parse().map_err(|error| corrupt_column_error(7, error)))
                 .collect::<Result<_, _>>()?,
         },
     };

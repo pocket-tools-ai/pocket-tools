@@ -1,6 +1,6 @@
 use std::{fs, io, path::PathBuf};
 
-use tool::NetworkId;
+use tool::ToolId;
 
 /// Where everything the runtime keeps on the device lives.
 #[derive(Clone)]
@@ -37,8 +37,8 @@ impl DataFolder {
 
     /// Everything one tool's node stores: every version of the tool keeps
     /// the same one.
-    pub(crate) fn network_dir(&self, network: NetworkId) -> io::Result<PathBuf> {
-        self.dir_among_networks(&network.to_string())
+    pub(crate) fn network_dir(&self, tool_id: ToolId) -> io::Result<PathBuf> {
+        self.dir_among_networks(&tool_id.to_string())
     }
 
     /// Where a node runs for a tool that is only looked at: a folder of its

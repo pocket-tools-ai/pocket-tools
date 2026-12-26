@@ -5,16 +5,16 @@
 	import { listenToBackButton } from './lib/back-button';
 	import { commands } from './lib/bindings';
 	import { offerToReportLastCrash } from './lib/error-reports';
-	import { followWhatOpensTheApp } from './lib/links';
+	import { handleOpenRequests } from './lib/links';
 	import { m } from './lib/paraglide/messages.js';
 	import { queryClient } from './lib/queries/client';
 	import {
-		identityNameQuery,
+		identityQueries,
 		untilIdentityIsFilledIn,
 	} from './lib/queries/identity';
 	import { chosenTheme } from './lib/theme';
 	import { routeOfThisWindow, toolOfThisWindow } from './lib/tool-window';
-	import ToolRenderer from './lib/ToolRenderer.svelte';
+	import AttemptRenderer from './lib/AttemptRenderer.svelte';
 	import routes from './routes';
 
 	const THEME_COLOR = '#1f2869';
@@ -22,7 +22,9 @@
 	const at = routeOfThisWindow
 		? `?route=${encodeURIComponent(routeOfThisWindow)}`
 		: '';
-	const identityName = queryClient.getQueryData(identityNameQuery().queryKey);
+	const identityName = queryClient.getQueryData(
+		identityQueries.name().queryKey,
+	);
 	// Who the person is comes before their tools, which will ask.
 	const asksIdentityFirst = !toolOfThisWindow && identityName === '';
 	const firstPage = asksIdentityFirst
@@ -59,7 +61,7 @@
 		untilIdentityIsFilledIn()
 			.then(async () => {
 				if (asksIdentityFirst) await replaceIdentityWithLauncher();
-				await followWhatOpensTheApp();
+				await handleOpenRequests();
 			})
 			.catch(error =>
 				console.error('Could not follow what opens the app', error),
@@ -100,6 +102,6 @@
 		<View main url={firstPage} mdSwipeBack />
 	</App>
 	{#if !toolOfThisWindow}
-		<ToolRenderer />
+		<AttemptRenderer />
 	{/if}
 </QueryClientProvider>

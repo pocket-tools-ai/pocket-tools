@@ -31,7 +31,7 @@ use tool_store::{StoreError, ToolStore, Topic};
 use crate::{
     Blobs, Envelope, NodeEvent, ToolNodeError, TopicId,
     envelope::{ingest_envelope, validated_envelope_to_publish},
-    ephemeral::listen,
+    ephemeral::receive_ephemeral_messages,
     ingest::{ingest_arriving_operations, publish_and_ingest},
     open_topic::{EphemeralSubscription, SyncingTopics, Task, spawn},
     p2panda_ids::{author, verifying_key},
@@ -253,7 +253,7 @@ impl ToolSpaces {
             tokio_stream::StreamExt::filter(ephemeral_messages, move |gossiped| {
                 space.may_write(&author(&gossiped.author()))
             });
-        open.attach(listen(
+        open.attach(receive_ephemeral_messages(
             self.store.clone(),
             self.me,
             self.events.clone(),

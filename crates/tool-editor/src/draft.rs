@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use tool::{NetworkId, Problem, Tool, ToolBundle, is_written_only_by_the_app};
+use tool::{Problem, Tool, ToolBundle, ToolId, is_written_only_by_the_app};
 
 use crate::{
     blank,
@@ -46,7 +46,7 @@ impl DraftBase {
             // the same author's tool, beginning with these rules.
             DraftBase::Unpublished(tool) => {
                 let genesis = tool.genesis();
-                files.made_by(genesis.author, genesis.nonce)
+                files.with_genesis_of(genesis.author, genesis.nonce)
             }
             DraftBase::Published(running) => files.as_version_after(running),
         }
@@ -106,8 +106,8 @@ impl Draft {
         &self.files
     }
 
-    pub fn tool_id(&self) -> NetworkId {
-        self.base.tool().network_id()
+    pub fn tool_id(&self) -> ToolId {
+        self.base.tool().id()
     }
 
     pub fn changed_tools(&self) -> impl Iterator<Item = &ChangedTool> {
@@ -115,7 +115,7 @@ impl Draft {
     }
 
     /// Its change is saved: it is no longer one of this draft's.
-    pub fn remove_changed_tool(&mut self, tool_id: &NetworkId) {
+    pub fn remove_changed_tool(&mut self, tool_id: &ToolId) {
         self.changed_tools.remove(tool_id);
     }
 

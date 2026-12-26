@@ -4,21 +4,21 @@
 
 	import MdiIcon from '../MdiIcon.svelte';
 	import { m } from '../paraglide/messages.js';
-	import type { Finishing } from './finishing';
+	import type { EditorExit } from './editor-exit';
 
-	let { finishing, disabled }: { finishing: Finishing; disabled: boolean } =
+	let { editorExit, disabled }: { editorExit: EditorExit; disabled: boolean } =
 		$props();
 
-	const declines = $derived(finishing.mode === 'tryingRequest');
+	const declines = $derived(editorExit.mode === 'tryingRequest');
 </script>
 
 <!-- Quit, or decline a request being tried: always at the bottom left. -->
 <Link
 	iconOnly
-	onclick={() => (declines ? finishing.decline() : finishing.quit())}
+	onclick={() => (declines ? editorExit.decline() : editorExit.quit())}
 	{disabled}
 	aria-label={declines ? m.editor_decline() : m.editor_close()}
-	data-testid={declines ? 'editor-decline' : 'editor-discard'}
+	data-testid={declines ? 'editor-decline' : 'editor-quit'}
 	// Back leaves a request being tried without declining it.
 	data-back={declines ? undefined : true}
 >

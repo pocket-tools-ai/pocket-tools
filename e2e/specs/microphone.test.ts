@@ -5,9 +5,9 @@ import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
 	inToolFrame,
+	inToolWindow,
 	leaveTool,
 	openTool,
-	inToolWindow,
 	toolAction,
 } from '../setup/gestures.ts';
 import { toolFile } from '../setup/tool-files.ts';
@@ -17,7 +17,8 @@ describe('a tool that wants the microphone', () => {
 	const { step } = devices;
 	let marta: App;
 
-	const listen = () => inToolFrame(marta, () => marta.browser.$('#listen').click());
+	const listen = () =>
+		inToolFrame(marta, () => marta.browser.$('#listen').click());
 
 	async function untilHeard(expected: RegExp) {
 		await inToolFrame(marta, () =>
@@ -64,7 +65,7 @@ describe('a tool that wants the microphone', () => {
 		await untilHeard(REFUSED);
 		await leaveTool(marta);
 		await toolAction(marta, 'manage');
-		await marta.page('tool-manage-page');
+		await marta.untilPage('tool-manage-page');
 		const letIt = marta.browser.$(
 			'[data-testid="tool-manage-microphone"] .toggle',
 		);
@@ -72,7 +73,7 @@ describe('a tool that wants the microphone', () => {
 		await letIt.click();
 		await marta.browser.waitUntil(() => letIt.$('input').isSelected());
 		await marta.browser.$('.page-current .navbar .back').click();
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 		await openTool(marta);
 		await listen();
 		await untilHeard(LET);

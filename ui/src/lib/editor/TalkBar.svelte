@@ -9,19 +9,19 @@
 	import QuitButton from './QuitButton.svelte';
 	import StopButton from './StopButton.svelte';
 	import type { Conversation } from './conversation.svelte';
-	import type { Finishing } from './finishing';
+	import type { EditorExit } from './editor-exit';
 	import type { LiveTalk } from './live-talk.svelte';
 
 	let {
 		talk,
 		conversation,
-		finishing,
+		editorExit,
 		busy,
 		ontype,
 	}: {
 		talk: LiveTalk;
 		conversation: Conversation;
-		finishing: Finishing;
+		editorExit: EditorExit;
 		/** A request runs, or the draft is being handed in. */
 		busy: boolean;
 		ontype(): void;
@@ -40,7 +40,7 @@
 </script>
 
 <Toolbar bottom class="talking">
-	<ToolbarPane><QuitButton {finishing} disabled={busy} /></ToolbarPane>
+	<ToolbarPane><QuitButton {editorExit} disabled={busy} /></ToolbarPane>
 	<!-- The switch: the circle, the one microphone, which mutes when
 	     touched, and the keyboard beside it. A pane as the others, by
 	     hand: ToolbarPane drops its own class when given one. -->
@@ -69,7 +69,7 @@
 	<!-- The mic goes on listening while a change runs, which is stopped
 	     apart from it. -->
 	<ToolbarPane>
-		<FinishButton {finishing} disabled={busy} away={changing} />
+		<FinishButton {editorExit} disabled={busy} away={changing} />
 		<StopButton {conversation} />
 	</ToolbarPane>
 </Toolbar>

@@ -28,7 +28,7 @@ export async function toolAction(app: App, action: ToolAction) {
 }
 
 /** Opens the manage page of the tool of that name, of several. */
-export async function manageTool(app: App, name: string) {
+export async function openManagePage(app: App, name: string) {
 	for await (const tile of app.browser.$$('[data-testid="tool-tile"]')) {
 		if (!(await tile.getText()).includes(name)) continue;
 		await openMenuOf(app, tile);
@@ -46,10 +46,10 @@ export async function goBack(app: App) {
 /** The first time the app starts it asks the person who they are, before
  * anything else. */
 export async function fillInIdentity(app: App, name: string) {
-	await app.page('identity-page');
+	await app.untilPage('identity-page');
 	await app.browser.$('.page-current input[name="name"]').setValue(name);
 	await app.$('identity-save').click();
-	await app.page('launcher-page');
+	await app.untilPage('launcher-page');
 }
 
 export function dialog(app: App) {
@@ -93,7 +93,10 @@ export async function openTool(app: App) {
 
 /** Does `use` in the tool's window, over the tool, and goes back to driving
  * the launcher's. */
-export async function inToolWindow<T>(app: App, use: () => Promise<T>): Promise<T> {
+export async function inToolWindow<T>(
+	app: App,
+	use: () => Promise<T>,
+): Promise<T> {
 	await app.browser.switchToWindow((await toolWindow(app))!);
 	try {
 		return await use();
@@ -104,7 +107,10 @@ export async function inToolWindow<T>(app: App, use: () => Promise<T>): Promise<
 
 /** Does `use` inside the tool itself, as a person touching its screen, and
  * goes back to driving the launcher's window. */
-export async function inToolFrame<T>(app: App, use: () => Promise<T>): Promise<T> {
+export async function inToolFrame<T>(
+	app: App,
+	use: () => Promise<T>,
+): Promise<T> {
 	return inToolWindow(app, async () => {
 		await app.browser.switchFrame(app.$('tool-frame'));
 		try {
@@ -132,7 +138,7 @@ export async function agreeToInstall(app: App, timeout = UI_TIMEOUT) {
 /** The web link the person gets when they share the tool: it opens where
  * they last were in it. */
 export async function webLink(app: App): Promise<string> {
-	return app.browser.execute(() => window.toolApiForTests.shareLink());
+	return app.browser.execute(() => window.appForTests.shareLink());
 }
 
 /** The link to the app's tool, as a desktop app gets it: on a phone the web

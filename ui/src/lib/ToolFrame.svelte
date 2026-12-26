@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { messageOf } from './errors';
-	import { type PageError, checkedPageError } from './page-errors';
+	import { type PageError, parsePageError } from './page-errors';
 	import { chosenTheme } from './theme';
 	import type { ToolApi } from './tool-api';
 
@@ -92,7 +92,7 @@
 			onRoute?.(message.route);
 		}
 		if (message.kind === 'pageError') {
-			const error = checkedPageError(message.error);
+			const error = parsePageError(message.error);
 			if (error) onPageError?.(error);
 		}
 	}

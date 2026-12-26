@@ -11,7 +11,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tool::{
-    FunctionHash, NetworkId, Op, Tool, ToolBundle, TopicId, api::Base64, functions::ToolFunction,
+    FunctionHash, Op, Tool, ToolBundle, ToolId, TopicId, api::Base64, functions::ToolFunction,
 };
 use tool_node::{SpaceTopic, ToolNode, ToolNodeError};
 use tool_store::Topic;
@@ -43,7 +43,7 @@ pub enum AvatarChange {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct IdentityPermission {
-    pub tool_id: NetworkId,
+    pub tool_id: ToolId,
     pub permission: Permission,
 }
 
@@ -69,7 +69,7 @@ impl ToolsRuntime {
         // among the person's tools.
         self.personal_space
             .publish(PersonalOp::SetIdentityTool {
-                network_id: new_tool.network_id(),
+                tool_id: new_tool.id(),
             })
             .await?;
         self.publish_first_version_and_install(Arc::new(new_tool))
@@ -87,7 +87,7 @@ impl ToolsRuntime {
         let tool_id = self.identity_tool_id().ok_or_else(|| {
             ToolsRuntimeError::Refused("there is no identity tool to save it in".to_string())
         })?;
-        let tool = self.get(tool_id).await?;
+        let tool = self.compiled_tool(tool_id).await?;
         self.with_node(tool, async |node| {
             let private_topic = private_topic_of_identity(node).await?;
             let avatar = match avatar {
@@ -103,7 +103,7 @@ impl ToolsRuntime {
                     let blob = node.store_blob(jpeg, "image/jpeg", topic).await?;
                     // What is saved must never name a picture the device could
                     // lose.
-                    self.blobs.persist().await?;
+                    self.blobs.flush_to_disk().await?;
                     Some(blob)
                 }
             };
@@ -132,7 +132,7 @@ impl ToolsRuntime {
         if tool_node::subscribed_topics_in(&dir).is_ok_and(|topics| topics.is_empty()) {
             return Ok(Some(String::new()));
         }
-        let tool = self.get(tool_id).await?;
+        let tool = self.compiled_tool(tool_id).await?;
         let deadline = Instant::now() + NAME_WAIT;
         let saved = self
             .with_node_by(deadline, tool, async |node| saved_identity(node))
@@ -149,7 +149,7 @@ impl ToolsRuntime {
         let Some(tool_id) = self.identity_tool_id() else {
             return Ok(None);
         };
-        let tool = self.get(tool_id).await?;
+        let tool = self.compiled_tool(tool_id).await?;
         self.with_node(tool, async |node| {
             let saved = saved_identity(node)?;
             let Some(blob) = saved.and_then(|op| op.written.blobs.first().copied()) else {
@@ -172,10 +172,7 @@ impl ToolsRuntime {
             let permissions = &decided.get(&(tool_id, function_hash))?.permissions;
             permissions.get(&identity_tool).copied()
         };
-        let tool_ids = self
-            .tool_records()
-            .into_iter()
-            .map(|record| record.network_id);
+        let tool_ids = self.tool_records().into_iter().map(|record| record.tool_id);
         Ok(tool_ids
             .filter_map(|tool_id| {
                 let permission = permission_of(tool_id)?;
@@ -213,13 +210,13 @@ impl ToolsRuntime {
 
     async fn identity_function_hash(
         &self,
-        identity_tool: NetworkId,
+        identity_tool: ToolId,
     ) -> Result<FunctionHash, ToolsRuntimeError> {
-        let tool = self.get(identity_tool).await?;
+        let tool = self.compiled_tool(identity_tool).await?;
         Ok(identity_function(&tool)?.definition.hash)
     }
 
-    pub(super) fn identity_tool_id(&self) -> Option<NetworkId> {
+    pub(super) fn identity_tool_id(&self) -> Option<ToolId> {
         self.personal_space.contents().borrow().identity_tool_id
     }
 }

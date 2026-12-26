@@ -35,7 +35,7 @@ use tool::api::{ApiCall, HostCall, NodeCall};
 use tool_node::{NodeEvent, NodeEvents, ToolNode};
 use tool_store::StoreEvent;
 
-use crate::{AppState, NEEDS_THE_APP, ReadOnly, bundle_in, read_only};
+use crate::{AppState, NEEDS_THE_APP, ReadOnlyAnswer, bundle_in, decide_for_viewer};
 
 /// More than any call of the tool API that only reads.
 const MAX_MESSAGE_BYTES: usize = 64 * 1024;
@@ -59,10 +59,10 @@ pub(crate) async fn upgrade(
         return StatusCode::NOT_FOUND.into_response();
     };
     ws.max_message_size(MAX_MESSAGE_BYTES)
-        .on_upgrade(move |socket| bridge(socket, state, bundle))
+        .on_upgrade(move |socket| serve_page_socket(socket, state, bundle))
 }
 
-async fn bridge(socket: WebSocket, state: AppState, bundle: BundleHash) {
+async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHash) {
     let (mut to_page, mut from_page) = socket.split();
     let watching = match state.viewers.open_tool_for_viewer(bundle).await {
         Ok(watching) => watching,
@@ -80,7 +80,7 @@ async fn bridge(socket: WebSocket, state: AppState, bundle: BundleHash) {
     let events = node.events();
     let ready = json!({
         "kind": "ready",
-        "tool": node.tool().network_id(),
+        "tool": node.tool().id(),
         "name": node.tool().name(),
     });
     if to_page
@@ -104,7 +104,7 @@ async fn bridge(socket: WebSocket, state: AppState, bundle: BundleHash) {
             }
         }
     });
-    let hearing = tokio::spawn(hear(node.clone(), events, tell.clone()));
+    let hearing = tokio::spawn(forward_node_events(node.clone(), events, tell.clone()));
     let calls_at_once = Arc::new(tokio::sync::Semaphore::new(CALLS_AT_ONCE));
     let topics = Arc::new(PageTopics {
         opened: Mutex::default(),
@@ -148,10 +148,10 @@ async fn answer(node: &ToolNode, call: ToolCall, topics: &PageTopics) -> Value {
         Ok(ApiCall::ToOtherTools(call)) => return result(call.result_when_no_tool_answers()),
         Err(refused) => return result(Err(refused)),
     };
-    let call = match read_only(call) {
-        ReadOnly::Ask(call) => call,
-        ReadOnly::Answer(value) => return result(Ok(value)),
-        ReadOnly::NeedsApp => {
+    let call = match decide_for_viewer(call) {
+        ReadOnlyAnswer::Ask(call) => call,
+        ReadOnlyAnswer::Answer(value) => return result(Ok(value)),
+        ReadOnlyAnswer::NeedsApp => {
             return json!({ "kind": "result", "id": id, "needsApp": true, "error": NEEDS_THE_APP });
         }
     };
@@ -187,7 +187,11 @@ impl PageTopics {
 }
 
 /// What the tool hears, as the app tells it.
-async fn hear(node: Arc<ToolNode>, mut events: NodeEvents, tell: mpsc::Sender<Value>) {
+async fn forward_node_events(
+    node: Arc<ToolNode>,
+    mut events: NodeEvents,
+    tell: mpsc::Sender<Value>,
+) {
     loop {
         let heard = match events.recv().await {
             Ok(event) => vec![event],

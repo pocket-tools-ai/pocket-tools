@@ -14,7 +14,7 @@ export type MissingAccess = 'sign-in' | 'plan';
 export type Refusal =
 	{ granted: Promise<boolean> } | { usedUp: { renews: Date | undefined } };
 
-export class Access {
+export class GatewayAccess {
 	offering = $state<MissingAccess>();
 	private planHandedOver = false;
 	private answerOffer?: (granted: boolean) => void;
@@ -24,15 +24,15 @@ export class Access {
 		this.planHandedOver = await handOverPlanFromStore();
 	}
 
-	async offerWhatIsMissing(refused: GatewayRefusalReason): Promise<Refusal> {
-		if (refused === 'unpaid') return this.unpaid();
+	async offerMissingAccess(refused: GatewayRefusalReason): Promise<Refusal> {
+		if (refused === 'unpaid') return this.offerPlanUnlessPaid();
 		signOut().catch(error => console.error('Could not sign out', error));
 		return this.offer('sign-in');
 	}
 
 	// The store's plan may never have reached the gateway: it is handed over
 	// again before anyone is told their credits are used up.
-	private async unpaid(): Promise<Refusal> {
+	private async offerPlanUnlessPaid(): Promise<Refusal> {
 		const handedOverBefore = this.planHandedOver;
 		this.planHandedOver = await handOverPlanFromStore();
 		if (!this.planHandedOver) return this.offer('plan');

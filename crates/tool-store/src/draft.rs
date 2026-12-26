@@ -7,7 +7,7 @@ use serde_json::Value;
 use tool::{Author, BlobHash, TopicId, WrittenOp};
 
 use crate::{
-    Rejection, Status, StoreError, ToolStore,
+    Status, StoreError, ToolStore, WriteRejection,
     error::OwnPreviousOp,
     operations::{ReadableOps, queries, validate_after_previous},
     topics,
@@ -48,7 +48,7 @@ impl ToolStore {
             rules: self.tool().rules_hash(),
         };
         let rules_oldest_first =
-            versions::store::rules_in_order(connection, self.tool().genesis())?;
+            versions::store::published_rules_oldest_first(connection, self.tool().genesis())?;
         let previous = queries::newest_in_log(connection, topic, author)?;
         let after_previous = match previous.as_ref().map(|previous| previous.status) {
             Some(Status::Received) => Err(OwnPreviousOp::Unjudged),
@@ -64,15 +64,15 @@ impl ToolStore {
                 }
             }
         };
-        after_previous.map_err(Rejection::from)?;
-        ReadableOps::ask(
+        after_previous.map_err(WriteRejection::from)?;
+        ReadableOps::with_readable_ops(
             connection,
             topic,
             &rules_oldest_first,
             &written.rules,
             |readable| self.tool().validate(&topic_type, &written, readable),
         )??
-        .map_err(Rejection::from)?;
+        .map_err(WriteRejection::from)?;
         Ok(written)
     }
 }

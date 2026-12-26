@@ -2,7 +2,7 @@
 //! by the system, unless the person is looking at the very place in the tool
 //! it would open: elsewhere in the tool, it still shows. A phone also shows
 //! them for pushes (`push`). Tapping one opens the tool at the route it
-//! names (`opened.rs`).
+//! names (`open_requests.rs`).
 
 mod notified_operations;
 #[cfg(mobile)]
@@ -11,7 +11,7 @@ mod route_on_screen;
 
 use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::{NotificationExt, PermissionState};
-use tool::{NetworkId, Notification, OpHash};
+use tool::{Notification, OpHash, ToolId};
 
 use crate::links;
 use tools_runtime::ToolsRuntime;
@@ -21,7 +21,7 @@ pub use route_on_screen::{RouteOnScreenRequested, RouteOnScreenRequests};
 
 /// Shows what the tool's notification made of the operation `hash`, unless a
 /// push's handler showed it already.
-pub async fn show(app: &AppHandle, tool_id: NetworkId, hash: &OpHash, notification: Notification) {
+pub async fn show(app: &AppHandle, tool_id: ToolId, hash: &OpHash, notification: Notification) {
     if !claim_notification(&app.state::<NotifiedOperations>(), hash).await
         || is_person_looking_at_route(app, tool_id, notification.route.as_deref()).await
     {
@@ -59,7 +59,7 @@ pub async fn show(app: &AppHandle, tool_id: NetworkId, hash: &OpHash, notificati
 /// What a notification carries for its tap to open the tool where it says:
 /// the same whoever shows it, the app or a push's handler.
 pub fn tap_target_extra(
-    tool_id: NetworkId,
+    tool_id: ToolId,
     notification: &Notification,
 ) -> Vec<(&'static str, String)> {
     let mut extra = vec![("toolId", tool_id.to_string())];
@@ -81,7 +81,7 @@ pub async fn claim_notification(notified: &NotifiedOperations, hash: &OpHash) ->
 /// say they have it, on a page the person can see, as the page says.
 pub async fn is_person_looking_at_route(
     app: &AppHandle,
-    tool_id: NetworkId,
+    tool_id: ToolId,
     route: Option<&str>,
 ) -> bool {
     if app.state::<ToolsRuntime>().node(tool_id).await.is_err() {

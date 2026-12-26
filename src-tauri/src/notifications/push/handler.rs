@@ -7,7 +7,7 @@ use std::{path::PathBuf, time::Duration};
 use jni::{JNIEnv, objects::JClass};
 use serde_json::Value;
 use tauri_plugin_notification::{NotificationData, ReceivePushNotificationContext};
-use tool::{NetworkId, Notification, OpHash, TopicId};
+use tool::{Notification, OpHash, ToolId, TopicId};
 
 use super::RUNNING_APP;
 use crate::{
@@ -25,16 +25,16 @@ type Error = Box<dyn std::error::Error + Send + Sync>;
 /// Comes as a notification, the shape the plugin reads a push as: its title
 /// `network.topic`, its body the operation's hash.
 struct PushedOperation {
-    network: NetworkId,
+    tool_id: ToolId,
     topic: TopicId,
     hash: OpHash,
 }
 
 impl PushedOperation {
     fn read(push: &NotificationData) -> Option<PushedOperation> {
-        let (network, topic) = push.title.as_deref()?.split_once('.')?;
+        let (tool_id, topic) = push.title.as_deref()?.split_once('.')?;
         Some(PushedOperation {
-            network: network.parse().ok()?,
+            tool_id: tool_id.parse().ok()?,
             topic: topic.parse().ok()?,
             hash: push.body.as_deref()?.parse().ok()?,
         })
@@ -55,7 +55,7 @@ pub fn receive_push_notification(
         "A push for {} in topic {} of {}",
         pushed.hash,
         pushed.topic,
-        pushed.network
+        pushed.tool_id
     );
     // The thread FCM calls on has a small stack, too small for opening a
     // node.
@@ -98,7 +98,7 @@ async fn notification_to_show_for_push(
     data_dir: PathBuf,
 ) -> Result<Option<NotificationData>, Error> {
     let state = AppState::get_or_open(FileSystem::from_app_data_dir(data_dir)?).await?;
-    let tool = state.tools.get(pushed.network).await?;
+    let tool = state.tools.get(pushed.tool_id).await?;
     let bringing = state
         .tools
         .with_node(tool, async |node| {
@@ -119,19 +119,19 @@ async fn notification_to_show_for_push(
         return Ok(None);
     }
     if let Some(app) = RUNNING_APP.get()
-        && is_person_looking_at_route(app, pushed.network, notification.route.as_deref()).await
+        && is_person_looking_at_route(app, pushed.tool_id, notification.route.as_deref()).await
     {
         log::info!("{} is not shown: the person is looking at it", pushed.hash);
         return Ok(None);
     }
     log::info!("Showing {}", pushed.hash);
     Ok(Some(as_push_notification_data(
-        pushed.network,
+        pushed.tool_id,
         notification,
     )))
 }
 
-fn as_push_notification_data(tool_id: NetworkId, notification: Notification) -> NotificationData {
+fn as_push_notification_data(tool_id: ToolId, notification: Notification) -> NotificationData {
     let extra = tap_target_extra(tool_id, &notification)
         .into_iter()
         .map(|(key, value)| (key.to_string(), Value::String(value)))

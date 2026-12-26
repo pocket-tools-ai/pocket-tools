@@ -1,7 +1,7 @@
 //! Publishing a new version of one of the tools or asking its author for a
 //! change, which its node does, and what the editor works on a copy of.
 
-use tool::{NetworkId, OpHash, ToolBundle};
+use tool::{OpHash, ToolBundle, ToolId};
 use tool_node::{Member, ToolNodeError, TopicId};
 use tool_store::{Database, Topic};
 
@@ -21,12 +21,12 @@ impl ToolsRuntime {
     /// moves to it.
     pub async fn publish_new_version(
         &self,
-        tool_id: NetworkId,
+        tool_id: ToolId,
         files: ToolBundle,
     ) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         let record = self.tool_record(tool_id)?;
-        let running = self.get(tool_id).await?;
+        let running = self.compiled_tool(tool_id).await?;
         let newest = self
             .with_node(running, async |node| {
                 let newest = node.versions().publish_new_version(files).await?;
@@ -43,12 +43,12 @@ impl ToolsRuntime {
     /// but them. This device stays on the version it runs.
     pub async fn create_change_request(
         &self,
-        tool_id: NetworkId,
+        tool_id: ToolId,
         files: ToolBundle,
     ) -> Result<OpHash, ToolsRuntimeError> {
         // Not while the tool is removed or moves to another version.
         let _changing = self.changing.lock().await;
-        let running = self.get(tool_id).await?;
+        let running = self.compiled_tool(tool_id).await?;
         self.with_node(running, async |node| {
             // On a tool only just installed it may still be on its way. If it
             // doesn't come, the request is refused for that.
@@ -64,10 +64,10 @@ impl ToolsRuntime {
 
     /// Everything the tool has on this device, private topics too: what the
     /// tool editor works on a copy of. It never leaves the device.
-    pub async fn copy_tool_data(&self, tool_id: NetworkId) -> Result<DataCopy, ToolsRuntimeError> {
+    pub async fn copy_tool_data(&self, tool_id: ToolId) -> Result<DataCopy, ToolsRuntimeError> {
         // Not while the tool is removed or moves to another version.
         let _changing = self.changing.lock().await;
-        let tool = self.get(tool_id).await?;
+        let tool = self.compiled_tool(tool_id).await?;
         let read = self.with_node(tool, async |node| {
             let mut members = Vec::new();
             for topic in node.list_topics()? {

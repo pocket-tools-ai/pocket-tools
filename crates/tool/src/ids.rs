@@ -121,7 +121,7 @@ macro_rules! hash_type {
 hash_type!(BundleHash);
 hash_type!(BlobHash);
 hash_type!(RulesHash);
-hash_type!(NetworkId);
+hash_type!(ToolId);
 hash_type!(TopicId);
 hash_type!(OpHash);
 hash_type!(VersionHash);
@@ -211,7 +211,7 @@ mod tests {
         assert!(upper.parse::<BundleHash>().is_err());
         assert!("abc".parse::<RulesHash>().is_err());
         assert!("zz".repeat(32).parse::<OpHash>().is_err());
-        assert!(serde_json::from_str::<NetworkId>("\"\"").is_err());
+        assert!(serde_json::from_str::<ToolId>("\"\"").is_err());
     }
 
     #[test]

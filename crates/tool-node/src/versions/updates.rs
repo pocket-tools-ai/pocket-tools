@@ -122,11 +122,11 @@ impl VersionsTopic {
 impl ToolNode {
     /// Whether the author the tool's genesis names has published exactly
     /// this bundle: waits for the author's versions to arrive, up to
-    /// `patience`.
+    /// `timeout`.
     pub async fn wait_until_author_published_bundle(
         &self,
         bundle: BundleHash,
-        patience: Duration,
+        timeout: Duration,
     ) -> bool {
         // Listening before the first read, so a version that arrives in
         // between is not missed.
@@ -149,7 +149,7 @@ impl ToolNode {
                 }
             }
         };
-        tokio::time::timeout(patience, arrived)
+        tokio::time::timeout(timeout, arrived)
             .await
             .unwrap_or(false)
     }
@@ -158,25 +158,25 @@ impl ToolNode {
 /// Whether the author the tool's genesis names has published exactly this
 /// bundle, for someone who does not have the tool yet: joins its network in
 /// `passing.dir` for as long as it takes the author's versions to arrive, up
-/// to `patience`, and leaves nothing behind.
+/// to `timeout`, and leaves nothing behind.
 pub async fn check_author_published_in_temporary_node(
     temporary_node: ToolNodeConfig,
-    patience: Duration,
+    timeout: Duration,
 ) -> Result<bool, ToolNodeError> {
     let bundle = temporary_node.tool.bundle().hash();
-    let network = temporary_node.tool.network_id();
+    let tool_id = temporary_node.tool.id();
     let (blobs, dir) = (temporary_node.blobs.clone(), temporary_node.dir.clone());
     let published = async {
         let node = ToolNode::open(temporary_node).await?;
         let published = node
-            .wait_until_author_published_bundle(bundle, patience)
+            .wait_until_author_published_bundle(bundle, timeout)
             .await;
         node.close().await;
         Ok(published)
     }
     .await;
     // Whatever happened, nothing of it stays.
-    let _ = blobs.forget_tool(network).await;
+    let _ = blobs.forget_tool(tool_id).await;
     let _ = std::fs::remove_dir_all(dir);
     published
 }

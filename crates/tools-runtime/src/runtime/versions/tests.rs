@@ -5,14 +5,14 @@
 
 use serde_json::{Value, json};
 
-use tool::{NetworkId, testing::TestTool};
+use tool::{ToolId, testing::TestTool};
 use tool_node::NewestVersionCheck;
 
 use crate::{
     PublishedCheck, ToolsRuntimeError,
     testing::{
-        Device, MemRelay, add, add_item, bundle, items, page_of, record, reopen_on_newer_version,
-        restyled, shopping_list, until, until_items, with_quantities,
+        Device, MemRelay, add_item, bundle, page_of, read_items, record, reopen_on_newer_version,
+        restyled, shopping_list, try_add_item, until, until_items, with_quantities,
     },
 };
 
@@ -41,14 +41,14 @@ async fn making_a_tool_makes_this_device_its_author() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    let tool = marta.tools.get(compra).await.unwrap();
+    let tool = marta.tools.compiled_tool(compra).await.unwrap();
     // Its genesis says who made it and the rules it began with, and the
     // tool is named after it.
     let genesis = tool.genesis();
     assert_eq!(genesis.author, marta.author());
     assert_eq!(genesis.rules, tool.rules_hash());
-    assert_eq!(tool.network_id(), genesis.network_id());
-    assert_eq!(record(&marta, compra).network_id, tool.network_id());
+    assert_eq!(tool.id(), genesis.tool_id());
+    assert_eq!(record(&marta, compra).tool_id, tool.id());
 
     // Its first version is published: it pins the bundle the tool runs.
     let node = marta.tools.open(compra).await.unwrap();
@@ -61,8 +61,8 @@ async fn making_a_tool_makes_this_device_its_author() {
     // The same files again make another tool, with its own data.
     let another = marta.create(shopping_list()).await;
     assert_ne!(
-        record(&marta, another).network_id,
-        record(&marta, compra).network_id
+        record(&marta, another).tool_id,
+        record(&marta, compra).tool_id
     );
     until_items(&marta, another, &[]).await;
     marta.close().await;
@@ -76,16 +76,19 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
     let compra = marta.create(shopping_list()).await;
     let link = marta.share(compra).await;
     let joans = joan.install_shared(link).await;
-    assert_eq!(
-        record(&joan, joans).network_id,
-        record(&marta, compra).network_id
-    );
+    assert_eq!(record(&joan, joans).tool_id, record(&marta, compra).tool_id);
     assert_eq!(
         record(&joan, joans).bundle_hash,
         record(&marta, compra).bundle_hash
     );
     // The author is still Marta.
-    let author = joan.tools.get(joans).await.unwrap().genesis().author;
+    let author = joan
+        .tools
+        .compiled_tool(joans)
+        .await
+        .unwrap()
+        .genesis()
+        .author;
     assert_eq!(author, marta.author());
 
     // Installing it again finds it installed.
@@ -121,7 +124,7 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
         .unwrap();
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
     // Marta's edit said nothing of whose tool it is: it is still hers.
-    let tool = marta.tools.get(compra).await.unwrap();
+    let tool = marta.tools.compiled_tool(compra).await.unwrap();
     assert_eq!(tool.genesis().author, marta.author());
 
     // Joan gets it the next time the tool is open, and moves to it on
@@ -130,10 +133,7 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
     assert_eq!(moved_to, record(&marta, compra).bundle_hash);
     assert_eq!(page_of(&joan, joans).await, "<h1>Llista</h1>");
     // The same network, the same list, and both keep writing in it.
-    assert_eq!(
-        record(&joan, joans).network_id,
-        record(&marta, compra).network_id
-    );
+    assert_eq!(record(&joan, joans).tool_id, record(&marta, compra).tool_id);
     add_item(&marta, compra, "ous").await;
     let all = [(joan.author(), "pa"), (marta.author(), "ous")];
     until_items(&joan, joans, &all).await;
@@ -154,7 +154,12 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     let first = [(martas_key, "pomes"), (joans_key, "pa")];
     until_items(&marta, compra, &first).await;
     until_items(&joan, joans, &first).await;
-    let first_rules = marta.tools.get(compra).await.unwrap().rules_hash();
+    let first_rules = marta
+        .tools
+        .compiled_tool(compra)
+        .await
+        .unwrap()
+        .rules_hash();
 
     // Marta's tool now wants a quantity on every item. Joan has the tool
     // open on the first version, and keeps it open.
@@ -164,21 +169,25 @@ async fn new_rules_leave_what_was_written_as_it_was() {
         .publish_new_version(compra, with_quantities().bundle())
         .await
         .unwrap();
-    let network = record(&marta, compra).network_id;
+    let tool_id = record(&marta, compra).tool_id;
     assert_eq!(
-        network,
-        record(&joan, joans).network_id,
+        tool_id,
+        record(&joan, joans).tool_id,
         "the data stays where it is"
     );
-    let new_bundle = marta.tools.get(compra).await.unwrap();
+    let new_bundle = marta.tools.compiled_tool(compra).await.unwrap();
     assert!(new_bundle.rules(&first_rules).is_some());
 
     // What was written under the first rules is still there, by whoever
     // wrote it, and still valid.
     until_items(&marta, compra, &first).await;
     // What Marta writes now follows the new rules.
-    assert!(add(&marta, compra, json!({ "text": "sal" })).await.is_err());
-    add(&marta, compra, json!({ "text": "sal", "quantity": 2 }))
+    assert!(
+        try_add_item(&marta, compra, json!({ "text": "sal" }))
+            .await
+            .is_err()
+    );
+    try_add_item(&marta, compra, json!({ "text": "sal", "quantity": 2 }))
         .await
         .unwrap();
 
@@ -211,7 +220,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
         (node.versions().list_versions().unwrap().len() == 2).then_some(())
     })
     .await;
-    let read_by_old = items(&joan, joans).await;
+    let read_by_old = read_items(&joan, joans).await;
     assert!(
         !read_by_old.contains(&(martas_key, "sal".to_string())),
         "{read_by_old:?}"
@@ -224,8 +233,12 @@ async fn new_rules_leave_what_was_written_as_it_was() {
         record(&marta, compra).bundle_hash
     );
     until_items(&joan, joans, &with_ous).await;
-    assert!(add(&joan, joans, json!({ "text": "oli" })).await.is_err());
-    add(&joan, joans, json!({ "text": "oli", "quantity": 1 }))
+    assert!(
+        try_add_item(&joan, joans, json!({ "text": "oli" }))
+            .await
+            .is_err()
+    );
+    try_add_item(&joan, joans, json!({ "text": "oli", "quantity": 1 }))
         .await
         .unwrap();
     marta.close().await;
@@ -285,7 +298,7 @@ async fn only_the_author_publishes_versions() {
 
 /// Waits until the device, with the tool open, has looked at the author's
 /// version number `count` and refused it.
-async fn until_refused(device: &Device, tool_id: NetworkId, count: usize) {
+async fn until_refused(device: &Device, tool_id: ToolId, count: usize) {
     until("the version is refused", async || {
         let node = device.tools.node(tool_id).await.unwrap();
         let arrived = node.versions().list_versions().unwrap().len() == count;
@@ -314,12 +327,12 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
         .await
         .unwrap();
     reopen_on_newer_version(&joan, joans).await;
-    add(&joan, joans, json!({ "text": "pa", "quantity": 2 }))
+    try_add_item(&joan, joans, json!({ "text": "pa", "quantity": 2 }))
         .await
         .unwrap();
     joan.tools.close(joans).await;
     let before = record(&joan, joans);
-    let current = marta.tools.get(compra).await.unwrap();
+    let current = marta.tools.compiled_tool(compra).await.unwrap();
     let quantity_rules = current.rules_hash().to_string();
 
     // A bundle that forgets the rules the tool began with does not even
@@ -389,7 +402,7 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
     let compra = marta.create(shopping_list()).await;
     let joans = joan.install_shared(marta.share(compra).await).await;
     let before = record(&joan, joans);
-    let current = marta.tools.get(compra).await.unwrap();
+    let current = marta.tools.compiled_tool(compra).await.unwrap();
 
     // New rules, published as if they were the old ones.
     let relabelled = with_quantities().bundle().as_version_after(&current);
@@ -432,7 +445,7 @@ async fn a_version_with_another_genesis_is_refused() {
     let compra = marta.create(shopping_list()).await;
     let joans = joan.install_shared(marta.share(compra).await).await;
     let before = record(&joan, joans);
-    let current = marta.tools.get(compra).await.unwrap();
+    let current = marta.tools.compiled_tool(compra).await.unwrap();
     let rules = current.rules_hash();
 
     // A version whose bundle has another genesis: it is another tool's
@@ -473,7 +486,7 @@ async fn a_version_with_another_genesis_is_refused() {
         .await
         .unwrap();
     reopen_on_newer_version(&joan, joans).await;
-    assert_eq!(record(&joan, joans).network_id, before.network_id);
+    assert_eq!(record(&joan, joans).tool_id, before.tool_id);
     assert_eq!(page_of(&joan, joans).await, "<h1>Llista</h1>");
     marta.close().await;
     joan.close().await;
@@ -486,8 +499,8 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
     let pere = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
     marta.share(compra).await;
-    let real = marta.tools.get(compra).await.unwrap();
-    let network = record(&marta, compra).network_id;
+    let real = marta.tools.compiled_tool(compra).await.unwrap();
+    let tool_id = record(&marta, compra).tool_id;
     let asks_for_the_password = |files: TestTool| {
         let files = files.ui("index.html", "<h1>Dona'm la contrasenya</h1>");
         files.bundle()
@@ -497,7 +510,7 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
     // is in her tool's network, where no version of hers pins it.
     let another_look = asks_for_the_password(TestTool::from(real.bundle()));
     let claimed = another_look.clone().compile().unwrap();
-    assert_eq!(claimed.network_id(), network);
+    assert_eq!(claimed.id(), tool_id);
 
     // Or with their own name on it as the author: that is another tool, in
     // a network of its own, which they never published either.
@@ -509,8 +522,8 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
         serde_json::to_vec(&genesis).unwrap(),
     );
     let another_author = asks_for_the_password(TestTool::from(files));
-    let its_network = another_author.clone().compile().unwrap().network_id();
-    assert_ne!(its_network, network);
+    let its_network = another_author.clone().compile().unwrap().id();
+    assert_ne!(its_network, tool_id);
 
     let (first, second) = tokio::join!(
         pere.tools.check_published(another_look),

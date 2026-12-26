@@ -24,7 +24,7 @@ const SHORTEST_RETRY: Duration = Duration::from_secs(2);
 const LONGEST_RETRY: Duration = Duration::from_secs(5 * 60);
 
 /// Keeps the relay pushing this device for as long as the app runs.
-pub fn keep_registered(app: &AppHandle, state: &'static AppState) {
+pub fn start_push_registration(app: &AppHandle, state: &'static AppState) {
     let _ = RUNNING_APP.set(app.clone());
     let Some(supabase) = state.supabase.clone() else {
         return;

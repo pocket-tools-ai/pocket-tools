@@ -126,14 +126,14 @@ enum Cost {
     Used(CodingUsage),
     /// What it was let in for: the model may have read and written that
     /// much, and did not say.
-    AllThatWasReserved,
+    WholeReservation,
 }
 
 async fn charge(payer: Option<Payer>, cost: Cost) {
     let Some(payer) = payer else { return };
     let credits = match cost {
         Cost::Used(usage) => CODING.credits_for(&usage),
-        Cost::AllThatWasReserved => payer.reserved(),
+        Cost::WholeReservation => payer.reserved(),
     };
     payer.charge(credits).await;
 }
@@ -198,7 +198,7 @@ pub(crate) async fn messages(
         ..provider_reads
     };
     let reserving = |unreserved: u64| {
-        let max_tokens = asked_tokens.min(CODING.most_output_for(unreserved, &reading));
+        let max_tokens = asked_tokens.min(CODING.max_output_tokens_for(unreserved, &reading));
         if max_tokens < MIN_TOKENS {
             return Err(Refusal::TooFewCredits);
         }
@@ -240,7 +240,7 @@ pub(crate) async fn messages(
         // without the answer coming back.
         unanswered => {
             tracing::warn!("the coding model did not answer: {unanswered:?}");
-            charge(payer, Cost::AllThatWasReserved).await;
+            charge(payer, Cost::WholeReservation).await;
             return Err(Refusal::CodingModelUnreachable);
         }
     };
@@ -421,7 +421,7 @@ impl StreamedUsage {
     fn cost(&self) -> Cost {
         match self.usage {
             // It may have read and written without a word of it coming back.
-            None => Cost::AllThatWasReserved,
+            None => Cost::WholeReservation,
             Some(usage) if self.ended => Cost::Used(usage),
             // Cut off before it said all it wrote: about what came back.
             Some(usage) => Cost::Used(CodingUsage {

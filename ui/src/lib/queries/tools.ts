@@ -42,15 +42,15 @@ export const toolQueries = {
 					isIdentityTool: tool.isIdentityTool,
 				})),
 		}),
-	about: (toolId: string) =>
+	tool: (toolId: string) =>
 		queryOptions({
 			queryKey: keys.tool(toolId),
 			queryFn: async () => {
-				const about = await commands.tool(toolId);
+				const tool = await commands.tool(toolId);
 				return {
-					...toolWithNameAndIcon(about),
-					isAuthor: about.isAuthor,
-					microphonePermission: about.microphonePermission,
+					...toolWithNameAndIcon(tool),
+					isAuthor: tool.isAuthor,
+					microphonePermission: tool.microphonePermission,
 				};
 			},
 		}),

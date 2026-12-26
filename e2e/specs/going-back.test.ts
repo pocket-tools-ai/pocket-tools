@@ -23,7 +23,7 @@ describe("Android's back, from wherever the person is", () => {
 	simulateGateway(() => "D'acord.");
 
 	const pressBack = () =>
-		marta.browser.execute(() => window.toolApiForTests.pressBack());
+		marta.browser.execute(() => window.appForTests.pressBack());
 
 	const openModals = () =>
 		marta.browser.execute(
@@ -41,7 +41,7 @@ describe("Android's back, from wherever the person is", () => {
 			toolFile('shopping-list', devices.dir),
 		);
 		await leaveTool(marta);
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 	});
 
 	step("closes the tool's menu, and the launcher stays", async () => {
@@ -49,30 +49,30 @@ describe("Android's back, from wherever the person is", () => {
 		await marta.browser.$('.tool-menu.modal-in').waitForDisplayed();
 		await pressBack();
 		await untilNoModal();
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 	});
 
 	step("leaves the tool's manage page for the launcher", async () => {
 		await toolAction(marta, 'manage');
-		await marta.page('tool-manage-page');
+		await marta.untilPage('tool-manage-page');
 		await pressBack();
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 	});
 
 	step(
 		'closes a question asked on the manage page, which then stays',
 		async () => {
 			await toolAction(marta, 'manage');
-			await marta.page('tool-manage-page');
+			await marta.untilPage('tool-manage-page');
 			await marta.browser
 				.$('[data-testid="tool-manage-delete"] .item-link')
 				.click();
 			await dialog(marta).waitForDisplayed();
 			await pressBack();
 			await untilNoModal();
-			await marta.page('tool-manage-page');
+			await marta.untilPage('tool-manage-page');
 			await pressBack();
-			await marta.page('launcher-page');
+			await marta.untilPage('launcher-page');
 			// Closing the question is not saying yes to it.
 			assert.equal(
 				(await marta.browser.$$('[data-testid="tool-tile"]')).length,
@@ -84,8 +84,8 @@ describe("Android's back, from wherever the person is", () => {
 	step('leaves the editor for the page it was opened from', async () => {
 		await simulateVoice(marta, { said: 'Hola!' });
 		await toolAction(marta, 'edit');
-		await marta.page('tool-editor-page');
+		await marta.untilPage('tool-editor-page');
 		await pressBack();
-		await marta.page('launcher-page');
+		await marta.untilPage('launcher-page');
 	});
 });

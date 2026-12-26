@@ -4,40 +4,40 @@
 //! runs nowhere until the author accepts it, on the newest version, or
 //! declines it.
 
-use tool::{NetworkId, testing::TestTool};
+use tool::{ToolId, testing::TestTool};
 use tool_node::OpHash;
 use tool_store::RequestState;
 
 use crate::{
-    ChangeRequestInfo, RequestBundles, ToolsChange, ToolsRuntimeError,
+    ChangeRequestBundles, ChangeRequestInfo, ToolsChange, ToolsRuntimeError,
     testing::{
         Device, MemRelay, add_item, page_of, record, reopen_on_newer_version, restyled,
-        shopping_list, told, until, until_items, with_quantities,
+        shopping_list, until, until_items, wait_for_changes, with_quantities,
     },
 };
 
 /// Edits the tool as someone who is not its author: the edit goes to the
 /// author. Gives the change request's hash.
-async fn ask_for(device: &Device, tool_id: NetworkId, files: TestTool) -> OpHash {
+async fn ask_for(device: &Device, tool_id: ToolId, files: TestTool) -> OpHash {
     let asking = device.tools.create_change_request(tool_id, files.bundle());
     asking.await.unwrap();
     my_newest_request(device, tool_id).await.hash
 }
 
-async fn newest_version_parent_count(device: &Device, tool_id: NetworkId) -> usize {
+async fn newest_version_parent_count(device: &Device, tool_id: ToolId) -> usize {
     let node = device.tools.open(tool_id).await.unwrap();
     let newest = node.versions().list_versions().unwrap().pop().unwrap();
     device.tools.close(tool_id).await;
     newest.parents.len()
 }
 
-async fn my_newest_request(device: &Device, tool_id: NetworkId) -> ChangeRequestInfo {
+async fn my_newest_request(device: &Device, tool_id: ToolId) -> ChangeRequestInfo {
     let asked = device.tools.my_newest_change_request(tool_id).await;
     asked.unwrap().expect("it asked for a change")
 }
 
 /// Opens the tool for a moment, for its network to bring what is new.
-async fn catch_up(device: &Device, tool_id: NetworkId) {
+async fn open_until_versions_arrive(device: &Device, tool_id: ToolId) {
     device.tools.open(tool_id).await.unwrap();
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     device.tools.close(tool_id).await;
@@ -47,18 +47,18 @@ async fn catch_up(device: &Device, tool_id: NetworkId) {
 /// author.
 async fn until_to_answer(
     author: &Device,
-    tool_id: NetworkId,
+    tool_id: ToolId,
     check: impl Fn(&[ChangeRequestInfo]) -> bool,
 ) -> Vec<ChangeRequestInfo> {
     until("the change request reaches the author", async || {
-        catch_up(author, tool_id).await;
+        open_until_versions_arrive(author, tool_id).await;
         let to_answer = author.tools.change_requests_to_answer(tool_id).await;
         Some(to_answer.unwrap()).filter(|to_answer| check(to_answer))
     })
     .await
 }
 
-async fn until_nothing_to_answer(author: &Device, tool_id: NetworkId) {
+async fn until_nothing_to_answer(author: &Device, tool_id: ToolId) {
     until("answering it closes it", async || {
         let to_answer = author.tools.change_requests_to_answer(tool_id).await;
         to_answer.unwrap().is_empty().then_some(())
@@ -67,9 +67,9 @@ async fn until_nothing_to_answer(author: &Device, tool_id: NetworkId) {
 }
 
 /// Catches up until the change the device asked for is `state`.
-async fn until_my_request_is(device: &Device, tool_id: NetworkId, state: RequestState) {
+async fn until_my_request_is(device: &Device, tool_id: ToolId, state: RequestState) {
     until("whoever asked hears of the answer", async || {
-        catch_up(device, tool_id).await;
+        open_until_versions_arrive(device, tool_id).await;
         (my_newest_request(device, tool_id).await.state == state).then_some(())
     })
     .await;
@@ -77,8 +77,8 @@ async fn until_my_request_is(device: &Device, tool_id: NetworkId, state: Request
 
 /// The change request brought onto the newest version, as the editor would
 /// show it to the author.
-async fn draft(author: &Device, tool_id: NetworkId, change_request: OpHash) -> tool_editor::Merged {
-    let RequestBundles {
+async fn draft(author: &Device, tool_id: ToolId, change_request: OpHash) -> tool_editor::Merged {
+    let ChangeRequestBundles {
         merge_base,
         requested,
     } = author
@@ -86,13 +86,13 @@ async fn draft(author: &Device, tool_id: NetworkId, change_request: OpHash) -> t
         .change_request_bundles(tool_id, change_request)
         .await
         .unwrap();
-    let newest = author.tools.get(tool_id).await.unwrap();
+    let newest = author.tools.compiled_tool(tool_id).await.unwrap();
     tool_editor::merge(&merge_base, newest.bundle(), &requested)
 }
 
 /// Waits until the change request reaches the author, and accepts it as the
 /// draft brings it onto the newest version.
-async fn accept(author: &Device, tool_id: NetworkId, change_request: OpHash) {
+async fn accept(author: &Device, tool_id: ToolId, change_request: OpHash) {
     until_to_answer(author, tool_id, |to_answer| {
         to_answer
             .iter()
@@ -155,7 +155,7 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
             .is_some_and(|request| request.changed_files.is_some())
     })
     .await;
-    told(
+    wait_for_changes(
         &mut martas_changes,
         &[ToolsChange::ToolChangeRequests { tool_id: compra }],
     )
@@ -240,13 +240,18 @@ async fn a_request_made_before_the_rules_changed_keeps_the_new_rules() {
         .publish_new_version(compra, with_quantities().bundle())
         .await
         .unwrap();
-    let new_rules = marta.tools.get(compra).await.unwrap().rules_hash();
+    let new_rules = marta
+        .tools
+        .compiled_tool(compra)
+        .await
+        .unwrap()
+        .rules_hash();
 
     // Joan's look comes over, and Marta's rules stay.
     let to_answer = until_to_answer(&marta, compra, |to_answer| !to_answer.is_empty()).await;
     assert!(to_answer[0].is_behind_main && !to_answer[0].changes_rules);
     accept(&marta, compra, change_request).await;
-    let accepted = marta.tools.get(compra).await.unwrap();
+    let accepted = marta.tools.compiled_tool(compra).await.unwrap();
     assert_eq!(accepted.rules_hash(), new_rules);
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
     // It was made from Marta's and from Joan's.
@@ -282,7 +287,7 @@ async fn a_request_on_top_of_another_is_accepted_after_it() {
 
     accept(&marta, compra, one).await;
     accept(&marta, compra, other).await;
-    let newest = marta.tools.get(compra).await.unwrap();
+    let newest = marta.tools.compiled_tool(compra).await.unwrap();
     assert_eq!(newest.ui_file("index.html").unwrap(), b"<h1>Llista</h1>");
     assert_eq!(newest.ui_file("later.css").unwrap(), b"h1 { color: red }");
     // Nothing was published in between: they are the versions Joan made.
