@@ -57,6 +57,8 @@ tauri-plugin-wdio-webdriver = { version = "1.5", optional = true }
 cpal = "0.18"
 rubato = "5.0"
 webrtc-audio-processing = "2.1"
+# The release wry is on.
+webkit2gtk = { version = "2.0", optional = true }
 
 # Phones have no system OpenSSL to link: it is built from source for them.
 [target."cfg(any(target_os = \"android\", target_os = \"ios\"))".dependencies]
@@ -73,9 +75,10 @@ android_logger = "0.15"
 # the end-to-end tests and `just dev tauri`.
 webdriver = ["dep:tauri-plugin-wdio-webdriver"]
 # Also serves tools from the app's own origin, where the driver can enter
-# their frames, lets several instances run side by side, and lets
-# VOICE_ECHO_CANCELLER=off turn the echo canceller off.
-e2e-tests = ["webdriver"]
+# their frames, lets several instances run side by side, gives pages a
+# made-up microphone, and lets VOICE_ECHO_CANCELLER=off turn the echo
+# canceller off.
+e2e-tests = ["webdriver", "dep:webkit2gtk"]
 
 [dev-dependencies]
 tool = { workspace = true, features = ["testing"] }

@@ -36,9 +36,7 @@ describe('a tool that wants the microphone', () => {
 		});
 	}
 
-	// A computer that runs the tests may have no microphone: being let is
-	// getting as far as finding that out.
-	const LET = /^(live|NotFoundError)/;
+	const LET = /^live/;
 	const REFUSED = /^NotAllowedError/;
 
 	step('gets none if it does not ask through the app', async () => {
