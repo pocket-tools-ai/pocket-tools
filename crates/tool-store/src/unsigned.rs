@@ -1,7 +1,5 @@
-//! Writing where there is no network to sign an operation and carry it, as
-//! in a tool editor's simulated backend: a store nobody else reaches. What is
-//! written is validated as anything this device writes, then taken in as
-//! if it had arrived, under a hash made up here.
+//! Writing with no network to sign and carry operations, for the simulated
+//! backend of a tool's editor.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -13,7 +11,7 @@ use crate::{
     operations::queries,
 };
 
-// Stamped as it is "signed", as p2panda stamps a header with its clock.
+// In microseconds, as p2panda stamps operations.
 fn now_micros() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -21,15 +19,11 @@ fn now_micros() -> u64 {
         .unwrap_or_default()
 }
 
-/// Stands for the hash a signed operation has: no two operations taken in
-/// here share their place in a log.
 fn made_up_hash(topic: &TopicId, author: &Author, seq: u64, timestamp: u64) -> OpHash {
     OpHash::of(format!("unsigned:{topic}:{author}:{seq}:{timestamp}").as_bytes())
 }
 
 impl ToolStore {
-    /// Writes an operation as `author`, if the tool's rules accept it;
-    /// gives its hash.
     pub fn write_unsigned(
         &self,
         topic: &TopicId,
@@ -51,10 +45,8 @@ impl ToolStore {
         Ok(hash)
     }
 
-    /// Has the tool's author publish what lets this device write under the
-    /// rules of the bundle it runs: the version the tool began with, if
-    /// none has arrived, and then one with these rules. Refused where the
-    /// author could not publish them either.
+    /// The tool's first version must have the rules its genesis names, whichever
+    /// this device runs.
     pub fn publish_unsigned_versions(&self) -> Result<(), StoreError> {
         if self.versions.published()?.is_empty() {
             self.publish_unsigned_version(self.tool().genesis().rules)?;

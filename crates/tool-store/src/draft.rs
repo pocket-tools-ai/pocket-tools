@@ -1,7 +1,5 @@
-//! What this device is about to publish in one of the tool's own topics,
-//! before it is signed: once an operation is in its author's log it can't
-//! be taken back, and everything they write after a refused one is refused
-//! too.
+//! Checked before it is signed: an operation in its author's log can't be
+//! taken back, and all they write after a refused one is refused too.
 
 use serde_json::Value;
 use tool::{Author, BlobHash, TopicId, WrittenOp};
@@ -16,15 +14,8 @@ use crate::{
 };
 
 impl ToolStore {
-    /// Refused unless the tool's rules accept it from `author`, and until
-    /// the tool's author has published a version with the rules it is
-    /// written under, the rules of the bundle this device runs. What the
-    /// rules saw is all of it the signature does not add: signed, it is the
-    /// same operation to every device that validates it.
-    // Nothing waits here: what this device can't answer for, the rules
-    // would judge otherwise once it arrives, so the draft is refused. The
-    // same goes for the author's own operation before it, which every
-    // device judges before this one.
+    /// Refuses what would wait if it had arrived: what is missing may change
+    /// the verdict once it comes.
     pub fn validate_op_to_write(
         &self,
         topic: &TopicId,

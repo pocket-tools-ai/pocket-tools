@@ -21,8 +21,7 @@ const BINARY = path.join(TARGET, 'debug', 'einesdebutxaca');
 export const UI_TIMEOUT = 20_000;
 const QUIT_TIMEOUT = 10_000;
 
-/** Framework7's router ignores taps until a move between pages ends: the
- * app's, or a tool's when the driver is in its frame. */
+/** Framework7's router ignores taps until a move between pages ends. */
 export async function untilRouterSettled(
 	browser: WebdriverIO.Browser,
 	timeout = UI_TIMEOUT,
@@ -36,8 +35,6 @@ export async function untilRouterSettled(
 	);
 }
 
-/** One person's app on their device, driven through the WebDriver server the
- * e2e build embeds. */
 export class App {
 	private process: ChildProcess;
 	readonly browser: WebdriverIO.Browser;
@@ -47,9 +44,8 @@ export class App {
 		this.browser = browser;
 	}
 
-	/** `dataDir` is the device: launching again on it is reopening the app.
-	 * `desktop` is the session it runs in, which shows its notifications.
-	 * `args` are what the system passes, such as a link the person opened. */
+	/** `dataDir` is the device. `args` are what the system passes, such as a link
+	 * the person opened. */
 	static async launch(
 		dataDir: string,
 		relay: Relay,
@@ -88,9 +84,6 @@ export class App {
 		return new App(app, browser);
 	}
 
-	/** Waits for the page with this test id, or holding what has it, to be
-	 * current, and for the transition to it to end: the router ignores taps
-	 * until then. */
 	async untilPage(testId: string, timeout = UI_TIMEOUT) {
 		// The page under the current one counts as displayed to the driver, so
 		// only the router's own mark tells the two apart.
@@ -101,21 +94,17 @@ export class App {
 		await untilRouterSettled(this.browser, timeout);
 	}
 
-	/** As the person switches to the launcher, a tool's window still open
-	 * behind it: the system gives the launcher the focus. */
 	async focusLauncher() {
 		await this.focusWindow('Eines de Butxaca');
 		await this.untilToolFocused(false);
 	}
 
-	/** As the person switches back to the window of the tool named `name`. */
 	async focusTool(name: string) {
 		await this.focusWindow(name);
 		await this.untilToolFocused(true);
 	}
 
-	/** The system tells the app of a change of focus after xdotool returns:
-	 * this waits until the tool's window has heard. */
+	/** The system tells the app of a change of focus after xdotool returns. */
 	private async untilToolFocused(focused: boolean) {
 		const windows = await this.browser.getWindowHandles();
 		const tool = windows.find(window => window.startsWith('tool-'));
@@ -134,8 +123,7 @@ export class App {
 
 	private async focusWindow(title: string) {
 		const run = promisify(execFile);
-		// Both of this app's and of that name: on its own, xdotool takes a
-		// window that meets either.
+		// Without `--all`, xdotool takes a window that meets either.
 		const { stdout } = await run('xdotool', [
 			'search',
 			'--all',
@@ -168,8 +156,7 @@ export class App {
 			const late = new Promise<boolean>(resolve => {
 				timer = setTimeout(resolve, ms, false);
 			});
-			// Left running, it would keep the spec's process there until it is
-			// over.
+			// Left running, it would keep the spec's process waiting.
 			return Promise.race([exited, late]).finally(() => clearTimeout(timer));
 		};
 		this.process.kill();

@@ -1,10 +1,6 @@
-//! A tool's blobs on the move. One loop makes what this device holds match
-//! what the tool needs here (`needed.rs`): it keeps what is needed and lets
-//! go of the rest, fetches what is missing, from the relay first
-//! (`relay.rs`) and then from others in the tool's network
-//! (`from_peers.rs`), and hands the relay what it lacks. Nobody tells it
-//! anything: it looks again whenever the tool's stores take an operation in,
-//! and now and then.
+//! One loop makes what this device holds match what the tool needs here. Nobody
+//! tells it anything: it looks again whenever an operation is ingested, and now
+//! and then.
 
 use std::{
     collections::HashSet,
@@ -31,12 +27,11 @@ use super::{
 };
 use crate::{Blobs, ToolNodeError};
 
-/// How long the loop rests when no operation arrives: what changed without
-/// one, like someone who has a missing blob coming online, is seen then.
+/// What changes without an operation, like someone who has a missing blob coming
+/// online, is seen then.
 const LOOK_AGAIN_EVERY: Duration = Duration::from_secs(60);
 const FETCHED_AT_ONCE: usize = 4;
 
-/// What the node's serving and its loop share. Cheap to clone.
 #[derive(Clone)]
 pub(super) struct BlobSync {
     pub(super) blobs: Blobs,
@@ -45,17 +40,14 @@ pub(super) struct BlobSync {
     relay: Option<Arc<dyn BlobRelay>>,
     downloader: Downloader,
     arrived: broadcast::Sender<BlobHash>,
-    /// The blobs the relay is known to hold, for as long as the node runs:
-    /// it is not asked about them again.
+    /// What the relay is known to hold, so it is not asked again.
     on_relay: Arc<Mutex<HashSet<Hash>>>,
 }
 
-/// Resolves once the store ingests an operation, valid yet or not: its
-/// blobs are fetched before it is. Never if the store is gone.
+/// Valid yet or not: its blobs are fetched before it is.
 async fn until_operation_ingested(events: &mut broadcast::Receiver<StoreEvent>) {
     loop {
         match events.recv().await {
-            // Some went unheard: one of them was an operation ingested.
             Ok(StoreEvent::OperationIngested) | Err(RecvError::Lagged(_)) => return,
             Ok(_) => {}
             Err(RecvError::Closed) => std::future::pending().await,
@@ -83,7 +75,6 @@ impl BlobSync {
         }
     }
 
-    /// Each blob that arrives on this device from someone else.
     pub(super) fn arrived(&self) -> broadcast::Receiver<BlobHash> {
         self.arrived.subscribe()
     }
@@ -98,12 +89,10 @@ impl BlobSync {
         let mut events = self.store.events();
         let mut retries = Retries::default();
         loop {
-            // Everything so far counts as seen before looking, so what is
-            // ingested meanwhile is not missed.
+            // Before looking, so what is ingested meanwhile is not missed.
             events = events.resubscribe();
             match self.sync_blobs_once(&mut retries).await {
-                // What arrived may be a bundle's list, whose files are
-                // needed from now on.
+                // What arrived may be a bundle's list, whose files are needed now.
                 Ok(true) => continue,
                 Ok(false) => {}
                 Err(error) => log::warn!("Could not sync the tool's blobs: {error}"),
@@ -116,8 +105,7 @@ impl BlobSync {
         }
     }
 
-    /// One pass of making this device match what the tool needs. Says
-    /// whether any blob arrived.
+    /// Says whether any blob arrived.
     async fn sync_blobs_once(&self, retries: &mut Retries) -> Result<bool, ToolNodeError> {
         let needed = needed(&self.store, &self.blobs, &self.me).await?;
         let tool_id = self.store.tool().id();
@@ -177,7 +165,6 @@ impl BlobSync {
                 Ok(()) => {
                     any_arrived = true;
                     retries.forget_after_success(&hash);
-                    // Nobody may be listening.
                     let _ = self.arrived.send(blob_hash(hash));
                 }
                 Err(PeerFetchError::TooLarge(size)) => {
@@ -190,7 +177,6 @@ impl BlobSync {
         any_arrived
     }
 
-    /// From the relay first, then from the first of `peers` that serves it.
     async fn fetch_one(&self, hash: Hash, peers: Vec<EndpointId>) -> Result<(), PeerFetchError> {
         let mut missed = PeerFetchError::Failed("nobody who has it could be reached".to_string());
         if let Some(relay) = &self.relay {
@@ -208,8 +194,6 @@ impl BlobSync {
         fetch_blob_from_peers(&self.downloader, &self.blobs, hash, peers).await
     }
 
-    /// Hands every blob of the bundle to the relay, whether the tool's
-    /// versions name it or not. Refused without a relay.
     pub(super) async fn upload_bundle(&self, bundle: BundleHash) -> Result<(), ToolNodeError> {
         let relay = self.relay.as_ref().ok_or(ToolNodeError::NoRelay)?;
         for hash in self.blobs.bundle_blobs(bundle).await {
@@ -224,8 +208,6 @@ impl BlobSync {
         Ok(())
     }
 
-    /// Whether the relay holds every blob the tool needs that this device
-    /// has. True without a relay: there is nobody to send to.
     pub(super) async fn has_nothing_left_to_send(&self) -> bool {
         if self.relay.is_none() {
             return true;

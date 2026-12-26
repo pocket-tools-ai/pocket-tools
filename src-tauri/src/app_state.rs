@@ -1,7 +1,6 @@
-//! What the app and a push's handler share. On Android a push is handled in
-//! the app's process, whether the app is open or not, so whoever comes first
-//! opens the device's tools, and the other takes them: two
-//! of them on the same databases would trip over each other.
+//! On Android a push is handled in the app's process, whether the app is open or not:
+//! whoever comes first opens the tools and the other shares them, since two on the same
+//! databases would trip over each other.
 
 use std::sync::Mutex;
 
@@ -14,11 +13,8 @@ use crate::{filesystem::FileSystem, notifications::NotifiedOperations};
 pub struct AppState {
     pub tools: ToolsRuntime,
     pub notified: NotifiedOperations,
-    /// Where the device registers for pushes, which only a phone does.
     #[cfg(mobile)]
     pub supabase: Option<supabase_relay::Supabase>,
-    /// Taken by the app, which shows what the open tools' networks say;
-    /// until then, and in a push's handler, nobody listens.
     tool_events: Mutex<Option<UnboundedReceiver<ToolEvent>>>,
 }
 
@@ -35,7 +31,6 @@ pub enum AppStateError {
 static APP_STATE: OnceCell<AppState> = OnceCell::const_new();
 
 impl AppState {
-    /// The device whose data is in `files`, opened if nothing opened it yet.
     pub async fn get_or_open(files: FileSystem) -> Result<&'static AppState, AppStateError> {
         APP_STATE.get_or_try_init(|| AppState::open(files)).await
     }
@@ -46,8 +41,7 @@ impl AppState {
         let relays = supabase.as_ref().map(supabase_relay::Supabase::relays);
         let (tools, tool_events) =
             ToolsRuntime::open_in(data_folder, relays, crate::iroh_relay()).await?;
-        // Without it the rest still works: the tools are there, and those that
-        // ask who the person is are told nobody answers.
+        // The rest works without it.
         if let Err(error) = crate::identity_tool::create_identity_tool_once(&tools).await {
             log::error!("The identity tool could not be made: {error}");
         }
@@ -61,8 +55,7 @@ impl AppState {
         })
     }
 
-    /// What the open tools' networks say, for the one who shows it: the
-    /// first to ask.
+    /// `None` for all but the first to ask.
     pub fn take_tool_events(&self) -> Option<UnboundedReceiver<ToolEvent>> {
         self.tool_events
             .lock()

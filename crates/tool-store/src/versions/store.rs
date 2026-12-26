@@ -48,16 +48,12 @@ CREATE TABLE IF NOT EXISTS version_dependencies (
 ) WITHOUT ROWID;
 ";
 
-/// The tool's versions topic on this device: what its author published and
-/// what others asked for, each validated by the app's own rules.
-/// Cheap to clone: every clone is the same data.
 #[derive(Clone)]
 pub struct VersionsStore {
     tool: Arc<Tool>,
     database: SharedDatabase,
 }
 
-/// One operation of the versions topic, as kept.
 struct Stored {
     received: ReceivedVersionOp,
     status: Status,
@@ -218,9 +214,8 @@ fn dependencies_have_arrived(
     Ok(!needs_main || !heads_of_main_oldest_first(connection, genesis)?.is_empty())
 }
 
-/// Each set of rules the tool has had, oldest first. Rules never come back
-/// once replaced, so each has one place here, but for the rules of no
-/// files, under which nothing is written.
+/// Rules never come back once replaced, so each has one place here, except the
+/// rules of no files, under which nothing is written.
 pub(crate) fn published_rules_oldest_first(
     connection: &Connection,
     genesis: &Genesis,
@@ -236,8 +231,8 @@ fn distinct_rules_in_order(published: &[Version]) -> Vec<RulesHash> {
     rules
 }
 
-/// Whether this device can write: the author has published a version with
-/// the rules of the bundle it runs, which is what it writes under.
+/// This device writes under the rules of the bundle it runs, so a published
+/// version must have them.
 pub(crate) fn can_write(connection: &Connection, tool: &Tool) -> rusqlite::Result<bool> {
     Ok(published_rules_oldest_first(connection, tool.genesis())?.contains(&tool.rules_hash()))
 }
@@ -302,11 +297,8 @@ fn change_requests_oldest_first(
         .collect())
 }
 
-/// The app's rules for the versions topic, the same for every tool.
-///
-/// For a received operation, called once everything before it in its
-/// author's log is valid, so what this device has of the author's log is
-/// what came before it.
+/// For a received operation, called only once all before it in its author's log
+/// is valid.
 fn validate(
     connection: &Connection,
     genesis: &Genesis,
@@ -340,8 +332,7 @@ fn validate(
     }
 }
 
-/// Without this, whoever lacks someone else's log could read nothing the
-/// author published after merging a version of theirs.
+/// Otherwise whoever lacks someone else's log could not follow `main`.
 fn are_in_log_of(
     connection: &Connection,
     author: &Author,
@@ -392,9 +383,8 @@ fn validate_new_head_of_main(
     if !is_descendant {
         return Ok(Err(VersionRejection::NotADescendantOfMain));
     }
-    // Each set of rules has one place in the tool's past, which is how the
-    // rules an operation names say when it was written. Nothing is written
-    // under the rules of no files.
+    // Each set of rules has one place in the tool's past, so the rules an
+    // operation names say when it was written. None names those of no files.
     let past_rules = distinct_rules_in_order(&heads);
     let rules_come_back =
         past_rules.last() != Some(&new_head.rules) && past_rules.contains(&new_head.rules);
@@ -404,8 +394,8 @@ fn validate_new_head_of_main(
     Ok(Ok(()))
 }
 
-/// It must come from the first head of `main`, and not from another root the
-/// author published, as is left when publishing a new tool stops halfway.
+/// Another root the author published does not count: publishing a new tool may
+/// have stopped halfway and left one.
 fn validate_change_request(
     connection: &Connection,
     genesis: &Genesis,
@@ -456,8 +446,7 @@ impl TopicValidator for VersionsTopicValidator<'_> {
         if status.is_final() {
             return Ok(None);
         }
-        // Two operations the author signed at one place in their log are
-        // both refused, with all after them: otherwise which one counts
+        // Both operations of a fork are refused: otherwise the one that counts
         // would depend on which a device got first.
         let forked = ops_at_seq(connection, &received.author, received.seq)?.len() > 1;
         let mut dependencies = Vec::new();
@@ -493,9 +482,8 @@ impl TopicValidator for VersionsTopicValidator<'_> {
         Ok(Some((received, status)))
     }
 
-    /// The next in its author's log, whatever declines it, whatever names
-    /// the version it is and, once there is a `main`, the change requests
-    /// that waited for one.
+    /// With the first head of `main`, also the change requests that waited for
+    /// one.
     fn dependents_of(
         &self,
         connection: &Connection,
@@ -536,10 +524,6 @@ impl TopicValidator for VersionsTopicValidator<'_> {
     }
 }
 
-/// Ingests an operation of the versions topic, whoever published it and in
-/// whatever order it arrives, and validates everything that was waiting for
-/// it. Gives those that became valid, in the order they did. An operation
-/// this device already has changes nothing.
 pub(crate) fn receive(
     connection: &Connection,
     genesis: &Genesis,
@@ -631,7 +615,6 @@ impl VersionsStore {
         VersionsStore { tool, database }
     }
 
-    /// Every version the author published that this device has, oldest first.
     pub fn published(&self) -> Result<Vec<Version>, StoreError> {
         Ok(heads_of_main_oldest_first(
             &self.database.lock().connection,
@@ -639,7 +622,6 @@ impl VersionsStore {
         )?)
     }
 
-    /// Every change request, each as the author answered it, oldest first.
     pub fn change_requests(&self) -> Result<Vec<ChangeRequest>, StoreError> {
         Ok(change_requests_oldest_first(
             &self.database.lock().connection,
@@ -659,17 +641,10 @@ impl VersionsStore {
         Ok(graph.missing_history_oldest_first(version, |hash| in_log.contains(hash)))
     }
 
-    /// Whether this device can write: the author has published a version
-    /// with the rules of the bundle it runs, which is what it writes under.
-    /// Not until the author's versions arrive, and never if the author
-    /// didn't publish these rules.
     pub fn can_write(&self) -> Result<bool, StoreError> {
         Ok(can_write(&self.database.lock().connection, &self.tool)?)
     }
 
-    /// Validates what `author` is about to publish in the versions topic,
-    /// before it is signed: once it is in their log it can't be taken back,
-    /// and everything they write after a refused operation is refused too.
     pub fn validate_version_op_to_write(
         &self,
         author: &Author,
@@ -680,8 +655,6 @@ impl VersionsStore {
             .map_err(|rejection| StoreError::Rejected(WriteRejection::from(rejection)))
     }
 
-    /// Where the author's next operation goes in their log of the versions
-    /// topic.
     pub(crate) fn next_seq(&self, author: &Author) -> Result<u64, StoreError> {
         let next: u64 = self.database.lock().connection.query_row(
             "SELECT COALESCE(MAX(seq) + 1, 0) FROM version_ops WHERE author = ?1",
@@ -691,9 +664,8 @@ impl VersionsStore {
         Ok(next)
     }
 
-    /// The bundles this device fetches and keeps. A waiting change request
-    /// brings its merge base too: the author compares the two, and may no
-    /// longer have the older one, which whoever asks does.
+    /// A waiting change request brings its merge base too: the author compares
+    /// the two, and may no longer have it. Whoever asks does.
     pub fn list_needed_bundles(&self, me: &Author) -> Result<Vec<NeededBundle>, StoreError> {
         let genesis = self.tool.genesis();
         let database = self.database.lock();
@@ -719,7 +691,6 @@ impl VersionsStore {
         Ok(wanted)
     }
 
-    /// Everyone with a valid operation in the versions topic.
     pub(crate) fn authors(&self) -> Result<Vec<Author>, StoreError> {
         let database = self.database.lock();
         let mut query = database.connection.prepare(
@@ -733,8 +704,6 @@ impl VersionsStore {
     }
 }
 
-/// A bundle this device should hold, and who published the operation that
-/// names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NeededBundle {
     pub bundle: BundleHash,

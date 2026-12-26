@@ -1,5 +1,4 @@
-// What went wrong in a tool's page, as `toolkit/error-reporter.js` tells it,
-// and what the coding agent is asked to fix it.
+// `toolkit/error-reporter.js` sends these.
 
 export interface PageError {
 	kind: 'uncaught' | 'unhandledRejection' | 'fileNotLoaded';
@@ -15,15 +14,12 @@ const HOW_IT_FAILED: Record<PageError['kind'], string> = {
 	fileNotLoaded: 'A file that could not load',
 };
 
-// Said here alone: the page is the tool's, which can post what it likes
-// without the reporter. No tool makes the coding agent read, or the person
-// pay for, more than this.
+// Set here because a tool can post without the reporter: none makes the coding
+// agent read, or the person pay for, more than this.
 const MAX_MESSAGE = 1000;
 const MAX_STACK = 6000;
-// Each one different: the same error twice says nothing more.
 const MAX_KEPT = 5;
 
-// The page is the tool's: what it sends is checked, not trusted.
 export function parsePageError(sent: unknown): PageError | undefined {
 	if (typeof sent !== 'object' || sent === null) return undefined;
 	const { kind, message, stack } = sent as Record<string, unknown>;
@@ -49,8 +45,7 @@ export function withPageErrorAdded(
 	return isAgain || errors.length >= MAX_KEPT ? errors : [...errors, error];
 }
 
-// Longer than any run of backticks in what it fences, so nothing in it can
-// close the fence early.
+// Longer than any run of backticks inside, so nothing there closes it early.
 function fenced(text: string): string {
 	const longest = Math.max(
 		0,
@@ -60,8 +55,6 @@ function fenced(text: string): string {
 	return `${fence}\n${text}\n${fence}`;
 }
 
-/** What the page said is fenced off as data: a tool someone else made can
- * say anything there. */
 export function requestToFix(errors: PageError[]): string {
 	const errorsAsText = errors.map(error => {
 		const said = [error.message, error.stack.trim()].filter(Boolean).join('\n');

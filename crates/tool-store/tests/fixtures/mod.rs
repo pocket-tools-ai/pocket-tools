@@ -8,28 +8,22 @@ use tool::{
 };
 use tool_store::{Branch, ReceivedOp, ReceivedVersionOp, ToolStore, Version, VersionOp};
 
-/// Whoever goes by this name in a test.
 pub fn author(name: &str) -> Author {
     Author::fictional(name)
 }
 
-/// The operation a test calls by this name.
 pub fn op_hash(name: &str) -> OpHash {
     OpHash::of(name.as_bytes())
 }
 
-/// The log a test's author by this name has in a topic.
 pub fn log_id(name: &str) -> tool::LogId {
     tool::LogId::of_author(author(name))
 }
 
-/// Who owns the tools of these fixtures, when nobody in particular does.
 pub fn the_tools_author() -> Author {
     author("the tool's author")
 }
 
-/// The hash of the shopping list's rules, which its fixture operations are
-/// written under.
 pub fn list_rules() -> RulesHash {
     static RULES: std::sync::LazyLock<RulesHash> =
         std::sync::LazyLock::new(|| list_tool("").rules_hash());
@@ -75,8 +69,6 @@ pub fn publish_version_ops(
     ]
 }
 
-/// Publishes the version these fixtures' operations are written under, as
-/// the author's device does when the tool is created.
 pub fn released(store: ToolStore) -> ToolStore {
     let tool = store.tool();
     for op in publish_version_ops(0, tool.genesis().author, first_version(tool)) {
@@ -93,12 +85,10 @@ const NOTIFY_REMOVE: &str = "export function notify(op, ctx) {
     return { title: 'Compra', body: 'Fora: ' + ctx.get(op.payload.item).payload.text, route: '/' };
 }";
 
-/// A shopping list, with private lists too; `style` only changes how it looks.
 pub fn list_tool(style: &str) -> Arc<Tool> {
     list_tool_of(the_tools_author(), style)
 }
 
-/// The same list, made by `author`.
 pub fn list_tool_of(author: Author, style: &str) -> Arc<Tool> {
     let files = TestTool::new()
         .ui("style.css", style)
@@ -136,8 +126,7 @@ pub fn list_tool_of(author: Author, style: &str) -> Arc<Tool> {
     Arc::new(authored_by(author, files))
 }
 
-/// What whoever goes by `by` published at `seq` in their log, as it arrives
-/// from them: the operation tests call `{by}-{seq}`.
+/// Called `{by}-{seq}`.
 pub fn published(by: &str, seq: u64, op_type: &str, payload: serde_json::Value) -> ReceivedOp {
     ReceivedOp {
         seq,
@@ -161,7 +150,6 @@ pub struct Log {
     pub ops: Vec<Op>,
 }
 
-/// Every author's whole log in the topic, read as a tool reads it.
 pub fn whole_logs(store: &ToolStore, topic: &TopicId) -> Vec<Log> {
     store
         .logs
@@ -181,7 +169,6 @@ pub fn whole_logs(store: &ToolStore, topic: &TopicId) -> Vec<Log> {
         .collect()
 }
 
-/// A permutation of its own for each seed, the same every run.
 pub fn shuffled(count: usize, seed: u64) -> Vec<usize> {
     let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
     let mut next = move || {

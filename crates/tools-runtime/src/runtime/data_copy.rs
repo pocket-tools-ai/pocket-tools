@@ -4,18 +4,14 @@ use tool_store::{Database, Topic};
 
 use super::{ToolsRuntime, ToolsRuntimeError};
 
-/// What the tool has on this device, copied.
 pub struct DataCopy {
-    /// Everything its store holds, in memory.
     pub store: Database,
-    /// Each of its private topics with who is in it, as far as this device
-    /// knows: nobody, where it is not in it itself.
+    /// No members where this device is not in the topic.
     pub members: Vec<(TopicId, Vec<Member>)>,
 }
 
 impl ToolsRuntime {
-    /// Everything the tool has on this device, private topics too: what the
-    /// tool editor works on a copy of. It never leaves the device.
+    /// Private topics too: it must never leave the device.
     pub async fn copy_tool_data(&self, tool_id: ToolId) -> Result<DataCopy, ToolsRuntimeError> {
         // Not while the tool is removed or moves to another version.
         let _changing = self.changing.lock().await;

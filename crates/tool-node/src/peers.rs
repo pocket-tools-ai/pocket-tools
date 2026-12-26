@@ -1,7 +1,5 @@
-//! Reaching the others in a tool's network over the internet, not only on
-//! the local network. Every device homes on the one iroh relay the app
-//! gives, so whoever has written in the tool is reached there by their key
-//! alone: no lookup service says where anyone is.
+//! Every device homes on the one iroh relay the app gives, so an author's key is
+//! enough to reach them there: no lookup service is needed.
 
 use std::{collections::HashSet, sync::Arc};
 
@@ -15,9 +13,6 @@ use crate::{
     p2panda_ids::verifying_key,
 };
 
-/// Dials, through the relay, everyone who has written in the tool: those
-/// the store already has, then each new author as their operations arrive,
-/// for as long as the task it gives is held.
 pub(crate) fn dial_authors(
     p2panda: Arc<p2panda::Node>,
     relay: RelayUrl,
@@ -25,7 +20,7 @@ pub(crate) fn dial_authors(
     store: ToolStore,
 ) -> Task {
     spawn(async move {
-        // Listening before reading, so nobody who arrives in between is missed.
+        // Listening before reading, so nobody is missed in between.
         let mut events = store.events();
         let mut dialed = Dialed::default();
         let dial = async |author: VerifyingKey| {
@@ -44,14 +39,13 @@ pub(crate) fn dial_authors(
                 Ok(StoreEvent::ChangeRequested(request)) => {
                     dialed.mark_dialed_and_give_new(&[request.author], &me)
                 }
-                // Only the tool's author publishes these, and whoever wrote
-                // an operation that is not valid yet is not dialed for it.
+                // Only the tool's author publishes the first two, and nobody is
+                // dialed for an operation that is not valid yet.
                 Ok(
                     StoreEvent::VersionPublished(_)
                     | StoreEvent::ChangeRequestDeclined { .. }
                     | StoreEvent::OperationIngested,
                 ) => continue,
-                // Some went unheard: whoever wrote them is in the store.
                 Err(RecvError::Lagged(_)) => {
                     dialed.mark_every_author_dialed_and_give_new(&store, &me)
                 }
@@ -64,14 +58,10 @@ pub(crate) fn dial_authors(
     })
 }
 
-/// Whoever p2panda was already told to dial in this run: it is told of each
-/// author once, however many operations of theirs arrive.
 #[derive(Default)]
 struct Dialed(HashSet<Author>);
 
 impl Dialed {
-    /// Those of `authors` still to dial, who from now on count as dialed.
-    /// Never this device, and nobody whose bytes are not a key.
     fn mark_dialed_and_give_new(&mut self, authors: &[Author], me: &Author) -> Vec<VerifyingKey> {
         authors
             .iter()
@@ -80,7 +70,6 @@ impl Dialed {
             .collect()
     }
 
-    /// Everyone who has written in the tool and is still to dial.
     fn mark_every_author_dialed_and_give_new(
         &mut self,
         store: &ToolStore,
@@ -105,7 +94,6 @@ mod tests {
         author(&p2panda::Credentials::generate().verifying_key())
     }
 
-    /// Bytes no device signs with: no point of the curve.
     fn not_a_key() -> Author {
         (0..=u8::MAX)
             .map(|byte| Author::from([byte; 32]))

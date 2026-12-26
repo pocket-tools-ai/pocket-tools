@@ -1,7 +1,3 @@
-//! One exchange with the relay over the topics a node has open: what changed
-//! there since the last one is asked, what the relay has beyond this device
-//! is pulled, then what this device has beyond the relay is pushed.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use futures::TryStreamExt;
@@ -17,10 +13,8 @@ use tool_relay::{
 
 use crate::ToolNodeError;
 
-/// How far each log of each topic is held, by this device or by the relay.
 pub(crate) type TopicHeights = BTreeMap<Topic, Heights>;
 
-/// What this device holds of a topic's logs, in its p2panda store.
 pub(crate) async fn our_heights(
     logs: &SqliteStore,
     topic: &Topic,
@@ -71,27 +65,20 @@ async fn operations_after(
         .await
 }
 
-/// What a device knows of the relay from one exchange to the next.
 #[derive(Default)]
 pub(crate) struct RelayState {
-    /// What the relay holds of each topic open.
     pub relay_heights: TopicHeights,
-    /// The last change of each topic open the relay told of.
     pub last_changes: BTreeMap<Topic, ChangeNumber>,
-    /// Logs the relay turned down: not handed to it again while the node
-    /// runs.
+    /// Not handed to it again while the node runs.
     pub refused: BTreeSet<(Topic, AuthorLog)>,
 }
 
 impl RelayState {
-    /// Forgets what it knew of topics no longer open: if one opens again,
-    /// the relay is asked about it from the start.
     pub(crate) fn keep_only(&mut self, open: &BTreeSet<Topic>) {
         self.relay_heights.retain(|topic, _| open.contains(topic));
         self.last_changes.retain(|topic, _| open.contains(topic));
     }
 
-    /// Asks what changed of the open topics since the last time.
     pub(crate) async fn fetch_changes(
         &mut self,
         relay: &dyn OperationRelay,
@@ -120,8 +107,6 @@ impl RelayState {
         Ok(())
     }
 
-    /// The logs the relay holds further than `ours`, from where `ours`
-    /// ends.
     pub(crate) fn wanted(&self, ours: &TopicHeights) -> Wanted {
         let mut wanted = Wanted::new();
         for (topic, held) in &self.relay_heights {
@@ -136,8 +121,6 @@ impl RelayState {
         wanted
     }
 
-    /// What this device holds beyond the relay of the logs it has not
-    /// turned down.
     pub(crate) async fn missing(
         &self,
         logs: &SqliteStore,
@@ -164,8 +147,6 @@ impl RelayState {
         Ok(missing)
     }
 
-    /// Counts what was handed to the relay as held, but for the logs it
-    /// turned down.
     pub(crate) fn stored(
         &mut self,
         handed: &BTreeMap<Topic, Vec<Operation>>,
@@ -193,8 +174,6 @@ impl RelayState {
     }
 }
 
-/// Whether `held`, what the relay had of the topics when last asked, has
-/// everything `author` wrote in them.
 pub(crate) async fn holds_all_of(
     held: &TopicHeights,
     logs: &SqliteStore,

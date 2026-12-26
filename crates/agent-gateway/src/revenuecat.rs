@@ -1,5 +1,3 @@
-//! RevenueCat keeps the plans' credits. This is all that talks to it.
-
 use std::{str::FromStr, time::Duration};
 
 use axum::http::StatusCode;
@@ -8,10 +6,7 @@ use serde_json::{Value, json};
 use crate::error::Error;
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
-/// The code of the RevenueCat currency a credit is.
 const CURRENCY: &str = "CRD";
-/// The `auto_renewal_status`es of a subscription that goes on past its
-/// period; changing product is still a plan.
 const RENEWING_STATUSES: [&str; 3] = ["will_renew", "has_already_renewed", "will_change_product"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,15 +36,12 @@ impl FromStr for Store {
     }
 }
 
-/// The RevenueCat project the plans' credits are kept in.
 #[derive(Clone, Debug)]
 pub struct RevenueCat {
     pub api_url: String,
-    /// A secret key of the project's, for its v2 API.
     pub secret_key: String,
     pub project: String,
-    /// The public keys of the project's App Store and Play Store apps,
-    /// which a purchase is handed over with.
+    /// The public keys of the project's App Store and Play Store apps.
     pub apple_key: Option<String>,
     pub google_key: Option<String>,
     http: reqwest::Client,
@@ -67,8 +59,6 @@ impl RevenueCat {
         }
     }
 
-    /// Passes on the plan a phone bought in `store`, for RevenueCat to
-    /// check there, follow from then on, and give the account its credits.
     pub(crate) async fn register_purchase(
         &self,
         store: Store,
@@ -115,8 +105,7 @@ impl RevenueCat {
         Ok(credits_in(&balances).unwrap_or(0))
     }
 
-    /// Takes credits from an account and says what it has left. `None` if
-    /// it had fewer than that, and nothing was taken.
+    /// `None` if it had fewer than that, and nothing was taken.
     pub(crate) async fn take_credits_if_enough(
         &self,
         account: &str,
@@ -141,9 +130,7 @@ impl RevenueCat {
         }
     }
 
-    /// When the account's plan next renews, in milliseconds since the
-    /// epoch: the soonest end of a period among its subscriptions that give
-    /// access and go on past it.
+    /// In milliseconds since the epoch.
     pub(crate) async fn next_renewal_time(&self, account: &str) -> Result<Option<u64>, Error> {
         let answer = self
             .http
@@ -188,7 +175,6 @@ fn credits_in(balances: &Value) -> Option<u64> {
     Some(credits["balance"].as_u64().unwrap_or(0))
 }
 
-/// What RevenueCat answered, if it did not refuse.
 async fn read_answer(answer: reqwest::Response) -> Result<Value, Error> {
     let status = answer.status();
     let body = answer.text().await?;

@@ -12,7 +12,6 @@
 	const changing = $derived(conversation.isChanging);
 </script>
 
-<!-- Stops the change that runs, in Save's place meanwhile. -->
 <Link
 	iconOnly
 	class={changing ? 'swap working' : 'swap away'}

@@ -8,12 +8,10 @@ use common::{Provider, coding_call, events_of, free_coding_config, said, serve, 
 use futures_util::StreamExt;
 use serde_json::{Value, json};
 
-/// A gateway whose coding model is `provider`; gives the gateway's URL.
 async fn gateway_coding_with(provider: &Provider) -> String {
     serve(router(free_coding_config(provider).await)).await
 }
 
-/// What the Messages API's clients send, as TanStack AI's adapter does.
 fn asked() -> Value {
     json!({
         "model": "the-dearest-model",
@@ -46,9 +44,6 @@ async fn a_coding_call_is_made_with_the_gateways_key_and_model() {
         call.headers["anthropic-beta"],
         "thinking-binding-controls-2026-08-01"
     );
-    // The phone picks neither the model nor how much it may write, and
-    // nothing the gateway does not know goes through. A thinking block
-    // whose conversation the phone shortened since is left out, not refused.
     assert_eq!(
         call.body,
         json!({
@@ -91,7 +86,6 @@ async fn a_streamed_answer_comes_back_as_it_is_written_and_as_it_was_written() {
         .unwrap();
     assert_eq!(answered.headers()["content-type"], "text/event-stream");
     let mut events = answered.bytes_stream();
-    // The first event comes before the provider is done.
     let first = tokio::time::timeout(Duration::from_millis(200), events.next()).await;
     let mut all = String::from_utf8(first.unwrap().unwrap().unwrap().to_vec()).unwrap();
     assert!(all.starts_with("event: message_start"), "{all}");
@@ -126,7 +120,6 @@ async fn only_tools_the_phone_runs_itself_and_the_web_ones_reach_the_coding_mode
         async move { coding_call(&gateway, None, &body).await.0 }
     };
 
-    // Any other the provider would run, and bill for, is not passed on.
     for theirs in [
         json!({ "type": "code_execution_20260521", "name": "code_execution" }),
         json!({ "type": "bash_20250124", "name": "bash" }),
@@ -140,8 +133,6 @@ async fn only_tools_the_phone_runs_itself_and_the_web_ones_reach_the_coding_mode
     assert_eq!(call(json!([own])).await, StatusCode::OK);
     assert_eq!(provider.calls()[0].body["tools"], json!([own]));
 
-    // Searching the web and reading a page go in the version and within
-    // the limits the gateway says, whatever the phone asked of them.
     let searching = json!({ "type": "web_search_20250305", "name": "web_search",
         "max_uses": 50, "allowed_domains": ["example.com"] });
     let fetching = json!({ "type": "web_fetch_20250910", "name": "web_fetch", "max_uses": 50,

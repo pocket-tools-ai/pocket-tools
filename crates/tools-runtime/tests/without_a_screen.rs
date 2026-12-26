@@ -1,7 +1,3 @@
-//! A program with no screen, built on the runtime alone: it creates two
-//! tools, one calls the other, and what a person would be asked it decides
-//! by a rule of its own.
-
 use serde_json::json;
 use tool::{
     ToolId,
@@ -15,8 +11,6 @@ async fn create(runtime: &ToolsRuntime, files: TestTool) -> ToolId {
     runtime.create_tool(first_version).await.unwrap()
 }
 
-/// The rule: whichever tools can answer may, and nothing is ever changed or
-/// deleted.
 async fn decide(runtime: &ToolsRuntime, needed: DecisionNeeded) {
     let DecisionNeeded::Permissions { permissions, .. } = needed else {
         panic!("this program lets no tool change anything");

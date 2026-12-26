@@ -1,5 +1,3 @@
-//! Signing in, handing over the plan a phone bought, and what it has left.
-
 use std::sync::Arc;
 
 use axum::{
@@ -18,8 +16,6 @@ use crate::{
     session,
 };
 
-/// `/session`, `/purchases` and `/credits`. On a gateway that charges
-/// nobody there is nobody to be, and each answers so.
 pub(crate) fn routes<S: Clone + Send + Sync + 'static>(
     plans: Option<Arc<AccountCredits>>,
 ) -> Router<S> {
@@ -42,21 +38,17 @@ async fn charges_nobody() -> Refusal {
 
 #[derive(Deserialize)]
 struct SigningIn {
-    /// Who signed the token: `google` or `apple`.
     provider: String,
     token: String,
 }
 
-/// Signs someone in with the token their provider signed for them in the
-/// app. Answers the session their calls come with from then on.
 async fn sign_in(
     State(plans): State<Arc<AccountCredits>>,
     Json(who): Json<SigningIn>,
 ) -> Result<Json<Value>, Refusal> {
     let signing_in = async { plans.sessions.sign_in(&who.provider, &who.token).await };
     let session = signing_in.await.map_err(|why: Error| match why {
-        // The signer's keys could not be fetched: the phone is not to take
-        // that for a sign-in of its own that went wrong.
+        // Not the phone's fault: it must not hear that its sign-in was wrong.
         Error::Http(_) | Error::Json(_) => {
             tracing::warn!("a signer's keys could not be fetched: {why}");
             Refusal::SignersUnreachable
@@ -69,7 +61,6 @@ async fn sign_in(
     Ok(Json(json!({ "session": session })))
 }
 
-/// Takes the plan a phone bought in its store, for whoever is signed in.
 async fn purchase(
     State(plans): State<Arc<AccountCredits>>,
     headers: HeaderMap,

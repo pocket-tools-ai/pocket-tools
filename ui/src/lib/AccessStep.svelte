@@ -1,7 +1,5 @@
 <script lang="ts">
-	// Signing in, or getting the plan: in the phone's store, or, if it was
-	// bought already, found there again. A computer has no store to buy it in:
-	// it uses the plan of whoever signs in, bought on their phone.
+	// A computer has no store: it uses the plan its person bought on their phone.
 	import { Button, Preloader, f7 } from 'framework7-svelte';
 
 	import { type Provider, signIn } from './account';
@@ -16,9 +14,8 @@
 		ondone = () => {},
 	}: {
 		missing: MissingAccess;
-		/** Shared with whoever shows this, which says why the last one failed. */
+		/** Whoever shows this shows its failure too. */
 		accountAction: AccountAction;
-		/** It is no longer missing. */
 		ondone?(): void;
 	} = $props();
 

@@ -1,5 +1,3 @@
-//! What changed of the tools, for whoever shows them to read it again.
-
 use std::collections::HashMap;
 
 use tool::{FunctionHash, ToolId};
@@ -10,7 +8,7 @@ use crate::personal_space::{DecidedPermissions, Permission, ToolRecord};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ToolsChange {
-    /// Which tools there are, or what one is called or looks like.
+    /// Also when a tool's name or icon changes.
     InstalledTools,
     Tool {
         tool_id: ToolId,
@@ -20,10 +18,8 @@ pub enum ToolsChange {
     },
 }
 
-/// Everything there is to show of the tools comes from these: the
-/// record of each in the personal space, and what each one's network last
-/// said of its versions. Whatever differs between two of them is what
-/// changed.
+/// Everything shown of the tools comes from these: what differs between two of
+/// them is what changed.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ToolsSnapshot {
     records: Vec<ToolRecord>,
@@ -40,8 +36,7 @@ impl ToolsSnapshot {
                 changed.push(change);
             }
         };
-        // The list shows what each tool is called, from the files of the
-        // version it runs.
+        // The list shows each tool's name, from the files of the version it runs.
         if self.records != before.records {
             tell(ToolsChange::InstalledTools);
         }
@@ -109,10 +104,6 @@ impl ToolsRuntime {
         }
     }
 
-    /// What changes from now on, each time it does: a tool is installed,
-    /// moves to another version or goes, here or on another of the
-    /// person's devices, or a tool's network hears of its versions and
-    /// change requests.
     pub fn changes(&self) -> impl futures::Stream<Item = Vec<ToolsChange>> + Send + use<> {
         let tools = self.clone();
         let mut personal = self.personal_space.contents();

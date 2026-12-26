@@ -1,11 +1,9 @@
-// Which platform's look the interface takes: Framework7 picks it when it
-// starts, so choosing another one starts the interface again.
+// Framework7 picks the look as it starts, so changing it reloads the page.
 
 export type Theme = 'auto' | 'ios' | 'md';
 
 const STORAGE_KEY = 'ui-theme';
 
-/** The look chosen on this device, or the platform's own. */
 export function chosenTheme(): Theme {
 	try {
 		const kept = localStorage.getItem(STORAGE_KEY);
@@ -16,7 +14,6 @@ export function chosenTheme(): Theme {
 	return 'auto';
 }
 
-/** Keeps the look for this device, and starts the interface again in it. */
 export function setTheme(theme: Theme) {
 	try {
 		if (theme === 'auto') localStorage.removeItem(STORAGE_KEY);

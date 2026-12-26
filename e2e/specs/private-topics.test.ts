@@ -25,7 +25,6 @@ describe('a private topic, between the people in it', () => {
 	let joansId: string;
 
 	step('two people get a tool with private lists', async () => {
-		// Whoever installs the fixture makes the tool theirs.
 		marta = await devices.launchToInstall(
 			'marta',
 			toolFile('secret-lists', devices.dir),
@@ -35,7 +34,6 @@ describe('a private topic, between the people in it', () => {
 
 	step('one starts a private list and adds the other', async () => {
 		martasList = (await callTool(marta, 'createSpace', 'lists')) as string;
-		// Shared however the tool chooses to, such as in a public operation.
 		joansList = (await callTool(
 			joan,
 			'joinSpace',
@@ -70,8 +68,7 @@ describe('a private topic, between the people in it', () => {
 	});
 
 	step('someone removed gets nothing written after', async () => {
-		// Another list the two still share, to know when what Marta writes
-		// after has reached Joan.
+		// It shows when what Marta writes after has reached Joan.
 		const ourList = (await callTool(marta, 'createSpace', 'lists')) as string;
 		await callTool(joan, 'joinSpace', 'lists', ourList);
 		const joansBundle = (await callTool(joan, 'myKeyBundle')) as string;

@@ -1,13 +1,11 @@
-// The app's own microphone and speaker, for Linux: there the webview cancels
-// no echo, so the app plays the voice model and hears the microphone itself,
-// and takes what it played out of what it heard.
+// For Linux, whose webview cancels no echo: the app itself takes what it played
+// out of what it heard.
 import { Channel, invoke } from '@tauri-apps/api/core';
 
 import type { Microphone } from './audio';
 import type { LiveSound } from './sound';
 
-/** How loud 16-bit samples are, from 0 to 1, as the webview's microphone
- * measures it: speech reaches the top, a quiet room stays near the bottom. */
+/** On the same scale as `loudnessOf` in audio.ts. */
 export function loudnessOfPcm16(pcm16: Uint8Array): number {
 	const view = new DataView(pcm16.buffer, pcm16.byteOffset, pcm16.byteLength);
 	const samples = Math.floor(pcm16.byteLength / 2);
@@ -62,8 +60,7 @@ function speaker(onSpeaking: (speaking: boolean) => void) {
 	};
 	const opened = invoke<number>('open_speaker', { news });
 	opened.catch(error => console.warn('The speaker could not open', error));
-	// Pieces go one after another, so none overtakes the one before; those
-	// still waiting when it is hushed are not played.
+	// One after another, so no piece overtakes another.
 	let queue: Promise<unknown> = opened;
 	let hushes = 0;
 	const stopSpeaking = () => {

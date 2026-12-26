@@ -8,9 +8,6 @@ use crate::{
     Tool, WrittenOp,
 };
 
-/// A tool's rules applied to one topic kept in memory, its operations
-/// arriving one after the other: each validated as a device validates it,
-/// then kept or refused by whoever plays it.
 pub struct InMemoryTopic<'a> {
     tool: &'a Tool,
     topic_type: String,
@@ -37,15 +34,11 @@ impl<'a> InMemoryTopic<'a> {
         }
     }
 
-    /// The verdict on the operation, keeping nothing: none while it names
-    /// one that was neither kept nor refused, which a device waits for.
     pub fn validate(&self, op: &WrittenOp) -> Result<Result<(), RulesRejection>, MissingOp> {
         self.tool.validate(&self.topic_type, op, self)
     }
 
-    /// Every hash the operation's rules look up with `ctx.get` or
-    /// `ctx.getLog`, in order, up to the first that is not kept: the rules
-    /// stop there.
+    /// Up to the first one not accepted, where the rules stop.
     pub fn hashes_looked_up_by_rules(&self, op: &WrittenOp) -> Vec<OpHash> {
         let watching = LookupRecorder {
             in_memory_topic: self,
@@ -55,7 +48,6 @@ impl<'a> InMemoryTopic<'a> {
         watching.asked.into_inner()
     }
 
-    /// For an operation the rules accepted, signed as `hash`.
     pub fn add_accepted_op(&mut self, hash: OpHash, op: WrittenOp) {
         let log = self.logs.entry(op.author).or_default();
         let seq = log.len() as u64;
@@ -70,13 +62,10 @@ impl<'a> InMemoryTopic<'a> {
         self.ops.push((hash, op));
     }
 
-    /// For an operation signed as `hash` that the rules refused: whatever
-    /// names it from then on is refused too.
     pub fn record_refused_op(&mut self, hash: OpHash) {
         self.refused.insert(hash);
     }
 
-    /// What the topic accepted, oldest first.
     pub fn ops(&self) -> &[(OpHash, WrittenOp)] {
         &self.ops
     }

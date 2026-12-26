@@ -26,8 +26,7 @@ impl<M: Payload> SyncingPublicTopic<M> {
         Ok((syncing, operations))
     }
 
-    /// What ingests operations of the topic that came some other way than
-    /// p2panda's own sync.
+    /// Ingests operations that came some other way than p2panda's own sync.
     pub(crate) fn importer(&self) -> StreamPublisher<M> {
         self.publisher.clone()
     }

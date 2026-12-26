@@ -1,6 +1,4 @@
-//! One tool's data on this device, with no network in it: what arrives is
-//! handed to it, and it says what became valid, all of it as one stream of
-//! `StoreEvent`s.
+//! One tool's data on this device, with no network: `tool-node` brings it what arrives.
 
 mod answer_store_call;
 mod database;
@@ -41,9 +39,6 @@ use operations::ToolTopicsValidator;
 use tokio::sync::broadcast;
 use tool::{Author, Notification, NotifyError, Op, OpHash, RulesHash, Tool, TopicId};
 
-/// The tool's versions, its own topics with the logs of valid operations in
-/// them, and what this device knows of the blobs it stored.
-/// Cheap to clone: every clone is the same data.
 #[derive(Clone)]
 pub struct ToolStore {
     tool: Arc<Tool>,
@@ -58,9 +53,8 @@ pub struct ToolStore {
 impl ToolStore {
     pub fn new(tool: Arc<Tool>, database: Database) -> Result<Self, StoreError> {
         let database = SharedDatabase::new(database);
-        // What was waiting for rules the bundle did not carry may be judged now:
-        // the app has come back with a newer one. Nobody listens yet: what
-        // becomes valid here is read like the rest.
+        // A newer bundle may carry the rules some operations waited for. Nobody
+        // listens to the events yet, so none are sent.
         database.in_one_transaction(|connection| {
             let validator = ToolTopicsValidator::new(&tool, connection)?;
             validator.validate_waiting_for_rules(connection, &validator.rules_oldest_first)
@@ -80,16 +74,10 @@ impl ToolStore {
         &self.tool
     }
 
-    /// Everything the store holds, copied to a database in memory: a store
-    /// opened on it has this one's data and shares none of it.
     pub fn copy_in_memory(&self) -> Result<Database, StoreError> {
         Ok(self.database.lock().copy_in_memory()?)
     }
 
-    /// Ingests an operation of one of the tool's own topics, whoever
-    /// published it and in whatever order it arrives, and validates it and
-    /// whatever was waiting for it. An operation this device already has
-    /// changes nothing.
     pub fn receive(&self, topic: &TopicId, received: &ReceivedOp) -> Result<(), StoreError> {
         let became_valid = self.database.in_one_transaction(|connection| {
             operations::receive(&self.tool, connection, topic, received)
@@ -99,10 +87,6 @@ impl ToolStore {
         Ok(())
     }
 
-    /// Ingests an operation of the versions topic, whoever published it
-    /// and in whatever order it arrives, and validates it and whatever was
-    /// waiting for it, in the tool's own topics too. An operation this device
-    /// already has changes nothing.
     pub fn receive_version(&self, received: &ReceivedVersionOp) -> Result<(), StoreError> {
         let (version_events, operations) = self.database.in_one_transaction(|connection| {
             let versions = versions::store::receive(connection, self.tool.genesis(), received)?;
@@ -128,21 +112,16 @@ impl ToolStore {
         Ok(())
     }
 
-    /// Everything that happens in the store from now on. What is there
-    /// already is read from `versions` and `logs`.
     pub fn events(&self) -> broadcast::Receiver<StoreEvent> {
         self.events.subscribe()
     }
 
     fn send_events(&self, events: impl IntoIterator<Item = StoreEvent>) {
         for event in events {
-            // Nobody may be listening.
             let _ = self.events.send(event);
         }
     }
 
-    /// What the tool's notification makes of a valid operation of one of its
-    /// own topics, for `me`: it reads what the operation's rules could.
     pub fn notification(
         &self,
         topic: &TopicId,
@@ -163,7 +142,6 @@ impl ToolStore {
         )?)
     }
 
-    /// The operation with this hash in `topic`, once it is valid here.
     pub fn valid_op(&self, topic: &TopicId, hash: &OpHash) -> Result<Option<Op>, StoreError> {
         let database = self.database.lock();
         let stored = operations::queries::op(&database.connection, hash)?;
@@ -183,7 +161,6 @@ impl ToolStore {
         Ok(ops.into_iter().map(|(_, op)| op).next())
     }
 
-    /// Everyone with a valid operation in the topic.
     pub fn authors(&self, topic: &TopicId) -> Result<Vec<Author>, StoreError> {
         if *topic == self.tool.versions_topic_id() {
             self.versions.authors()
@@ -192,8 +169,6 @@ impl ToolStore {
         }
     }
 
-    /// Everyone who has written in the tool: its author, and whoever has a
-    /// valid operation in the versions topic or in any of the tool's own.
     pub fn every_author(&self) -> Result<Vec<Author>, StoreError> {
         let mut authors = vec![self.tool.genesis().author];
         let in_the_versions_topic = self.versions.authors()?;

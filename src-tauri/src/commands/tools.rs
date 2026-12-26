@@ -19,8 +19,7 @@ pub async fn tool(
     Ok(tools.tool_info(tool_id).await?)
 }
 
-/// The change requests that wait for the person to answer them, newest first:
-/// none for a tool of someone else's.
+/// Empty for someone else's tool.
 #[tauri::command]
 #[specta::specta]
 pub async fn change_requests_to_answer(
@@ -30,7 +29,6 @@ pub async fn change_requests_to_answer(
     Ok(tools.change_requests_to_answer(tool_id).await?)
 }
 
-/// The newest change the person asked the tool's author for, if any.
 #[tauri::command]
 #[specta::specta]
 pub async fn my_newest_change_request(
@@ -40,8 +38,6 @@ pub async fn my_newest_change_request(
     Ok(tools.my_newest_change_request(tool_id).await?)
 }
 
-/// Removes the tool from this device, with its data, closing its window
-/// first where it has one.
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_tool(
@@ -56,15 +52,12 @@ pub async fn delete_tool(
     run_and_report_changed_tools(&tools, tools.uninstall(tool_id)).await
 }
 
-/// Tells the other windows that a tool's window, and its network, closed.
-// A phone has no tool windows to close, and the interface hears the same
-// events everywhere.
+// A phone has no tool windows, but the bindings must read the same everywhere.
 #[cfg_attr(mobile, allow(dead_code))]
 #[derive(Serialize, Clone, specta::Type, tauri_specta::Event)]
 pub struct ToolClosed(pub ToolId);
 
-/// Shows the tool in a window of its own and answers true, where there are
-/// windows; a phone answers false and shows it in the one it has.
+/// False on a phone, which shows the tool in the one window it has.
 #[tauri::command]
 #[specta::specta]
 pub async fn show_tool_window(
@@ -86,8 +79,6 @@ pub async fn show_tool_window(
     }
 }
 
-/// A shared tool, checked: waiting for the person to agree to install it, or
-/// installed before.
 #[derive(Serialize, specta::Type)]
 #[serde(
     tag = "kind",
@@ -99,7 +90,6 @@ pub enum ToolToInstallCheck {
         pending_id: String,
         name: String,
         icon: Vec<u8>,
-        /// Where in the tool the link points, to show it there.
         route: Option<String>,
     },
     AlreadyInstalled {
@@ -108,7 +98,6 @@ pub enum ToolToInstallCheck {
     },
 }
 
-/// Gets the tool a link points to, and checks it as `checked` does.
 #[tauri::command]
 #[specta::specta]
 pub async fn check_tool_link(
@@ -121,9 +110,7 @@ pub async fn check_tool_link(
     check_and_wait_for_agreement(&tools, &pending, bundle, link.route).await
 }
 
-/// Reads a tool file, by its URL or its path, and checks it as `checked`
-/// does. Files are those the system opened with the app or that were dropped
-/// on it.
+/// `file` is a URL the system opened the app with, or the path of a file dropped on it.
 #[tauri::command]
 #[specta::specta]
 pub async fn check_tool_file(
@@ -136,9 +123,8 @@ pub async fn check_tool_file(
     check_and_wait_for_agreement(&tools, &pending, bundle, None).await
 }
 
-/// Checks a tool: its rules must compile, and if its files name an author,
-/// that author must have published exactly this version. Files that name none
-/// are a new tool of this device's, once the person agrees.
+/// With a genesis, its author must have published exactly this version; without one it is a
+/// new tool of this device's.
 async fn check_and_wait_for_agreement(
     tools: &ToolsRuntime,
     pending: &PendingInstalls,
@@ -186,9 +172,6 @@ pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
     pending.take(&pending_id);
 }
 
-/// Makes sure the relay holds the tool and gives its link, which opens it
-/// at `route` inside it if given: in the app where it is installed, and
-/// to look at on the web where it is not.
 #[tauri::command]
 #[specta::specta]
 pub async fn share_tool(
@@ -200,8 +183,6 @@ pub async fn share_tool(
     Ok(links::share_link(&hash, route.as_deref()))
 }
 
-/// Writes an installed tool as a `.tool` file at `path`, for someone to open
-/// with the app. Nothing leaves the device but the file.
 #[tauri::command]
 #[specta::specta]
 pub async fn save_tool_file(
@@ -213,8 +194,6 @@ pub async fn save_tool_file(
     Ok(())
 }
 
-/// Clones the tool as a new tool of this device's, called `name`; gives the
-/// clone's id.
 #[tauri::command]
 #[specta::specta]
 pub async fn clone_tool(
@@ -225,8 +204,6 @@ pub async fn clone_tool(
     run_and_report_changed_tools(&tools, clone_as(&tools, tool_id, &name)).await
 }
 
-/// Opens every tool's network for a moment, so that change requests and
-/// their answers come in, told as they do. Resolves once done.
 #[tauri::command]
 #[specta::specta]
 pub async fn catch_up_on_change_requests(

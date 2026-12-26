@@ -2,12 +2,10 @@ use serde::Serialize;
 
 use crate::SandboxError;
 
-/// Something in a tool's files that keeps it from working.
 #[derive(thiserror::Error, Debug, Clone, PartialEq, Eq, Serialize)]
 #[error("{file}: {kind}")]
 pub struct Problem {
-    /// The file or folder inside the tool, such as
-    /// `rules/topics/votes/ops/vote/schema.json` or `rules/topics/votes/ops/vote`.
+    /// Or a folder, such as `rules/topics/votes/ops/vote`.
     pub file: String,
     #[serde(flatten)]
     pub kind: ProblemKind,
@@ -112,7 +110,6 @@ impl From<SandboxError> for ProblemKind {
     }
 }
 
-/// Every problem that keeps these files from being a tool that works.
 #[derive(thiserror::Error, Debug)]
 #[error("it is not a tool that works: {}", problems_list(.0))]
 pub struct ToolError(pub Vec<Problem>);

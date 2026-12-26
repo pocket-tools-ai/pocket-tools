@@ -1,7 +1,3 @@
-//! A tool's versions are a graph, as Git's commits are: each names the ones
-//! it was made from, its parents. So nothing else has to say what a version
-//! was made on, what it takes in, or what two of them have in common.
-
 use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
@@ -9,20 +5,18 @@ use tool::{BundleHash, RulesHash, VersionHash};
 
 pub const MAX_PARENTS: usize = 2;
 
-/// The tool at one point: its files, and the versions it was made from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Version {
     pub bundle: BundleHash,
-    /// As whoever made it says: checked against the bundle before it runs.
+    /// As whoever made it says, so checked against the bundle before it runs.
     pub rules: RulesHash,
     pub parents: Vec<VersionHash>,
 }
 
 impl Version {
-    /// The same whoever publishes it, unlike the hash of the operation that
-    /// carries it.
+    /// The same whoever publishes it, unlike the operation's hash.
     pub fn hash(&self) -> VersionHash {
-        // Every part has the same length, so no two versions write the same.
+        // Every part has the same length, so no two versions write the same bytes.
         let mut bytes = Vec::with_capacity(32 * (2 + self.parents.len()));
         bytes.extend(self.bundle.as_bytes());
         bytes.extend(self.rules.as_bytes());
@@ -59,9 +53,8 @@ impl VersionGraph {
         self.nearest_ancestor_where(one, |hash| ancestors_of_other.contains(hash))
     }
 
-    /// If a version matches, so must every ancestor of it: the search stops at
-    /// the first that does. Branches merged into each other crosswise can
-    /// leave several, equally near: every device then picks the same one.
+    /// If a version matches, so must all its ancestors. When several are equally
+    /// near, every device picks the same one.
     pub fn nearest_ancestor_where(
         &self,
         version: VersionHash,
@@ -109,8 +102,7 @@ impl VersionGraph {
             .collect()
     }
 
-    /// The version and its ancestors, but for those `already_present`, which
-    /// must come with all of their own.
+    /// `already_present` must hold for all the ancestors of one it holds for.
     pub fn missing_history_oldest_first(
         &self,
         version: VersionHash,
@@ -143,7 +135,6 @@ impl VersionGraph {
 
 pub struct BranchHistory<'a> {
     graph: &'a VersionGraph,
-    /// For each version in the branch, which of its heads brought it in.
     head_index_by_version: HashMap<VersionHash, usize>,
 }
 
@@ -219,7 +210,6 @@ mod tests {
         let first = version("1", &[]);
         assert_eq!(first.hash(), version("1", &[]).hash());
         assert_ne!(first.hash(), version("2", &[]).hash());
-        // The same files made from another version are another version.
         let second = version("2", &[&first]);
         assert_ne!(version("1", &[&second]).hash(), first.hash());
     }
@@ -250,15 +240,11 @@ mod tests {
         };
 
         assert_eq!(common(&b, &two), Some(one.clone()));
-        // Once taken in, what comes after goes on from there.
         assert_eq!(common(&c, &four), Some(b.clone()));
-        // One that comes from the other is what they have in common.
         assert_eq!(common(&two, &four), Some(two.clone()));
         assert_eq!(common(&two, &two), Some(two.clone()));
         assert_eq!(common(&version("elsewhere", &[]), &two), None);
 
-        // A branch that took `main` in, and went on: the last of the two it
-        // comes from.
         let caught_up = version("caught up", &[&b, &two]);
         let graph: VersionGraph = [&one, &two, &a, &b, &three, &caught_up]
             .into_iter()
@@ -268,7 +254,6 @@ mod tests {
         assert_eq!(with_two, Some(&two));
 
         let main = BranchHistory::new(&graph, &[one.clone(), two.clone(), three.clone()]);
-        // Before the branch took it in, and what goes on from it since.
         assert_eq!(main.merge_base(b.hash()), Some(&one));
         assert!(main.contains(&a.hash()) && !main.contains(&caught_up.hash()));
         assert!(

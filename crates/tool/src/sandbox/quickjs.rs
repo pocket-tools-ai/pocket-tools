@@ -25,9 +25,8 @@ type CompileIntrinsics = (
     intrinsic::Promise,
 );
 
-// No Date, Performance or WeakRef: a verdict must not depend on the clock or
-// on when the garbage collector runs. No Eval either: a call only runs the
-// bytecode it was handed.
+// No Date, Performance or WeakRef: a verdict must not depend on the clock or on
+// when garbage is collected. No Eval: a call only runs its bytecode.
 type CallIntrinsics = (
     intrinsic::Json,
     intrinsic::MapSet,
@@ -39,13 +38,10 @@ type CallIntrinsics = (
 
 type LookupErrorSlot = Rc<RefCell<Option<LookupError>>>;
 
-// QuickJS counts its memory by what the platform's malloc says it handed
-// out, plus an overhead that differs between Apple's platforms and the
-// rest, and collects garbage when that count passes a threshold: a rule
-// could run out of memory on one phone and not on another. So QuickJS is
-// given no limit and never collects on its own, and this allocator refuses
-// what goes over `left`, counting the bytes QuickJS asks for, rounded as
-// `RustAllocator` rounds them: the same on every device.
+// QuickJS counts memory and collects garbage by what the platform's malloc
+// reports, so a rule could run out of memory on one phone and not on another.
+// So QuickJS gets no limit and never collects on its own, and this allocator
+// counts the bytes it asks for, the same on every device.
 struct Budgeted {
     left: usize,
 }
@@ -88,8 +84,8 @@ unsafe impl Allocator for Budgeted {
     }
 
     unsafe fn realloc(&mut self, ptr: *mut u8, new_size: usize) -> *mut u8 {
-        // Always moved, so the old and the new are both counted for a
-        // moment, whatever the platform's realloc could do in place.
+        // Always moved, so the old and the new both count, whatever the
+        // platform's realloc could do in place.
         let moved = self.alloc(new_size);
         if ptr.is_null() || moved.is_null() {
             return moved;
@@ -134,15 +130,11 @@ enum RanOutOf {
     Time,
 }
 
-/// Runs `body` in a fresh runtime held to `limits`, telling the limits
-/// running out apart from what the module threw.
 fn in_fresh_runtime<T>(
     limits: Limits,
     stopped: &LookupErrorSlot,
     body: impl for<'js> FnOnce(&Ctx<'js>) -> rquickjs::Result<T>,
 ) -> Result<T, SandboxError> {
-    // A fresh runtime per call: nothing a module keeps in memory survives
-    // into the next call, and the step count always starts from zero.
     let runtime = budgeted_runtime(limits.memory_bytes)?;
     let context = Context::custom::<CallIntrinsics>(&runtime)
         .map_err(|error| SandboxError::Threw(error.to_string()))?;
@@ -153,8 +145,7 @@ fn in_fresh_runtime<T>(
         let stopped = stopped.clone();
         let mut steps_left = limits.steps;
         move || {
-            // A rule that catches what a lookup with no operation
-            // throws is stopped all the same, which it can't catch.
+            // So that a rule that catches a failed lookup is stopped too.
             if stopped.borrow().is_some() {
                 return true;
             }
@@ -206,7 +197,7 @@ pub(super) fn call(
             ctx_object(ctx, ctx_values, context, &stopped)
         })
     });
-    // Whatever the rule did after that lookup, it decided nothing.
+    // Whatever the rule did after that lookup decides nothing.
     if let Some(unanswered) = stopped.take() {
         return Err(unanswered);
     }
@@ -235,8 +226,6 @@ pub(super) fn call_with_methods(
     returned.json(function)
 }
 
-/// A function that hands its arguments to `answer`, as JSON, and gives what
-/// it answers.
 fn host_function<'js>(
     ctx: &Ctx<'js>,
     method: &'static str,
@@ -258,7 +247,7 @@ fn host_function<'js>(
     )
 }
 
-/// `null` for what JSON has no way to say.
+/// `null` for what JSON can't say.
 fn json_of<'js>(ctx: &Ctx<'js>, value: rquickjs::Value<'js>) -> rquickjs::Result<Value> {
     let Some(json) = ctx.json_stringify(value)? else {
         return Ok(Value::Null);
@@ -266,7 +255,6 @@ fn json_of<'js>(ctx: &Ctx<'js>, value: rquickjs::Value<'js>) -> rquickjs::Result
     serde_json::from_str(&json.to_string()?).map_err(|_| Error::Unknown)
 }
 
-/// Whether the module loads and exports `function`, without calling it.
 pub(super) fn exports(bytecode: &[u8], function: &str, limits: Limits) -> Result<(), SandboxError> {
     let exported = in_fresh_runtime(limits, &LookupErrorSlot::default(), |ctx| {
         let module = evaluate(ctx, bytecode)?;
@@ -311,8 +299,8 @@ fn run<'js>(
     bytecode: &[u8],
     function: &str,
     args: &Value,
-    // Made once the module is evaluated: when each is made counts in what a
-    // rule may use, which must be the same on every device.
+    // Made once the module is evaluated: the order counts in the memory a rule
+    // uses, which must be the same on every device.
     ctx_argument: impl FnOnce(&Ctx<'js>) -> rquickjs::Result<Object<'js>>,
 ) -> rquickjs::Result<Returned> {
     let module = evaluate(ctx, bytecode)?;
@@ -327,7 +315,6 @@ fn run<'js>(
 
 enum Returned {
     Json(Value),
-    // What it resolves to would only be known once the rule had stopped.
     Promise,
 }
 
@@ -350,9 +337,6 @@ fn is_thenable(returned: &rquickjs::Value<'_>) -> rquickjs::Result<bool> {
     Ok(object.get::<_, rquickjs::Value>("then")?.is_function())
 }
 
-/// What `host` answers for what the rule named, unless it or an earlier
-/// lookup of the same run gave no operation: then the rule is stopped, and
-/// the first such answer kept.
 fn look_up<'js, T: Serialize>(
     ctx: &Ctx<'js>,
     stopped: &LookupErrorSlot,

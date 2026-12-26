@@ -8,26 +8,19 @@ use super::{
 };
 use crate::{Author, GenesisNonce, Problem, ProblemKind, RulesHash, Tool, ToolId};
 
-/// What a tool is from the day it is made, and never changes: the contents
-/// of its `genesis.json`, which every version's bundle carries as it was
-/// first written. The tool is named after it: its network is the hash of
-/// what it says. Files without one are not a tool.
+/// The same in every version of a tool, which is named after it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Genesis {
-    /// Who made the tool. Only the author publishes its versions.
     pub author: Author,
     pub nonce: GenesisNonce,
-    /// The rules the tool began with: its first version has them, so a
-    /// tool's network can only begin one way.
+    /// Those of the first version.
     pub rules: RulesHash,
 }
 
 impl Genesis {
-    // Named after what the genesis says, not how its file spells it: the
-    // same genesis written with other spaces is the same tool, in the same
-    // network, and every part has a fixed length, so none runs into the
-    // next.
+    // From the fields, not the file's text, whose spacing must not matter. Each
+    // has a fixed length, so none runs into the next.
     pub fn tool_id(&self) -> ToolId {
         let mut hasher = blake3::Hasher::new();
         hasher.update(self.author.as_bytes());
@@ -38,17 +31,11 @@ impl Genesis {
 }
 
 impl ToolBundle {
-    /// Whether someone made a tool of these files. Without a genesis they
-    /// are nobody's: whoever wants a tool of them makes it theirs.
     pub fn has_genesis(&self) -> bool {
         self.files.contains_key(layout::GENESIS_PATH)
     }
 
-    /// The same files as a tool `author` makes now: what turns files that
-    /// are nobody's, or a clone of someone's, into the bundle a tool begins
-    /// as, by writing its genesis. It begins with none of the past the files
-    /// carried, since its data starts empty. `nonce` tells it apart from
-    /// another the same author makes with the same rules.
+    /// Drops the history: a new tool has no data written under earlier rules.
     pub fn with_genesis_of(mut self, author: Author, nonce: GenesisNonce) -> Self {
         self.files.retain(|path, _| !path.starts_with(HISTORY_DIR));
         let genesis = Genesis {
@@ -64,17 +51,12 @@ impl ToolBundle {
         self
     }
 
-    /// For whoever compiles files nobody made a tool of, to check them or
-    /// to test with them: the same made-up tool each time.
     pub fn made_by_fictional_author(self, name: &str) -> Self {
         self.with_genesis_of(Author::fictional(name), GenesisNonce::from([0; 16]))
     }
 
-    /// These files as the version of the tool that comes after `previous`:
-    /// the same genesis, byte for byte, whatever these files said, and every
-    /// earlier rule set kept under `history/`, `previous`'s own too if these
-    /// files change the rules. Whatever these files had under `history/` is
-    /// replaced: the past is not theirs to write.
+    /// Genesis and history come from `previous`, whatever these files say: the
+    /// past is not theirs to write.
     pub fn as_version_after(mut self, previous: &Tool) -> Self {
         self.files.retain(|path, _| !path.starts_with(HISTORY_DIR));
         self.files.insert(
@@ -99,9 +81,6 @@ impl ToolBundle {
     }
 }
 
-/// The tool's genesis: who made it, a nonce and the rules it began with,
-/// all as lowercase hex. Files without one are a problem like one that
-/// can't be read.
 pub(crate) fn genesis(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
@@ -124,8 +103,7 @@ pub(crate) fn genesis(
     genesis
 }
 
-/// `genesis.json` as it is written, so that well-formed JSON with something
-/// that is not hex in it is an invalid genesis rather than invalid JSON.
+/// Strings, so that what is not hex is an invalid genesis, not invalid JSON.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct WrittenGenesis {
@@ -144,8 +122,6 @@ impl WrittenGenesis {
     }
 }
 
-/// The earlier rules a bundle carries: for each `history/<hash>/`, its files
-/// with that prefix taken off. What else is under `history/` is a problem.
 pub(crate) fn history(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,

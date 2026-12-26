@@ -1,6 +1,4 @@
-//! The identity tool: who the person is, in a tool of their own that the app
-//! makes for them. It is one more tool to the others, which ask it with a
-//! bridged call; only here is it known to be special. See
+//! To the other tools it is one more tool, asked with a bridged call. See
 //! `docs/identity.md`.
 
 use std::time::{Duration, Instant};
@@ -23,8 +21,7 @@ const SET_IDENTITY_OP_TYPE: &str = "set-identity";
 /// The app's first screen waits for the name.
 const NAME_WAIT: Duration = Duration::from_secs(5);
 
-/// What becomes of the person's picture as they save who they are. A picture
-/// that could not be read is left as it was, not lost.
+/// `LeftAsItWas` is also for a picture that could not be read, not to lose it.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum AvatarChange {
@@ -36,7 +33,6 @@ pub enum AvatarChange {
     },
 }
 
-/// A tool that asked who the person is, and what they said.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct IdentityPermission {
@@ -45,9 +41,8 @@ pub struct IdentityPermission {
 }
 
 impl ToolsRuntime {
-    /// Makes the identity tool the first time, with this device as its author.
-    /// From then on it is the person's: it stays as they have it, whatever
-    /// files a later version of the app carries.
+    /// From then on it stays as the person has it, whatever files a later version of
+    /// the app carries.
     pub async fn create_identity_tool_once(
         &self,
         files: ToolBundle,
@@ -61,9 +56,8 @@ impl ToolsRuntime {
             .check_new_tool(self.add_genesis_by_this_device(files)?)
             .await?;
         let _changing = self.changing.lock().await;
-        // Said before it is installed: stopped in between, the next start
-        // makes another, where the other way round this one would be left
-        // among the person's tools.
+        // Before it is installed: stopped in between, the next start makes another.
+        // The other way round, this one would be left among the person's tools.
         self.personal_space
             .publish(PersonalOp::SetIdentityTool {
                 tool_id: new_tool.tool().id(),
@@ -115,15 +109,13 @@ impl ToolsRuntime {
         .await?
     }
 
-    /// The name the person goes by, empty until they say it, or nothing where
-    /// there never was an identity tool. Without their picture, which takes
-    /// being in the private topic again.
+    /// Empty until they say it; None if there is no identity tool.
     pub async fn identity_name(&self) -> Result<Option<String>, ToolsRuntimeError> {
         let Some(tool_id) = self.identity_tool_id() else {
             return Ok(None);
         };
-        // Known without opening its node: too slow a first start would go on
-        // without asking them.
+        // Without opening its node: were that too slow, the first start would go
+        // on without asking them.
         let dir = self.data_folder.network_dir(tool_id)?;
         if tool_node::subscribed_topics_in(&dir).is_ok_and(|topics| topics.is_empty()) {
             return Ok(Some(String::new()));

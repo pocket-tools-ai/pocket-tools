@@ -1,6 +1,3 @@
-//! What the interface calls and hears, said once: the app answers from these
-//! lists, and `ui/src/lib/bindings.ts` is written from them.
-
 use tauri::{Wry, ipc::Invoke};
 use tauri_specta::{Builder, collect_commands, collect_events};
 
@@ -82,8 +79,7 @@ pub fn typed() -> Builder<Wry> {
             open_requests::OpenRequestArrived,
             crate::notifications::RouteOnScreenRequested,
         ])
-        // What `tool_call` answers as plain JSON: no typed command names
-        // them.
+        // `tool_call` answers with these as plain JSON, so no command's type names them.
         .typ::<tool::api::TopicLog>()
         .typ::<tool::api::LoggedOp>()
         .typ::<tool::api::Member>()
@@ -107,15 +103,12 @@ macro_rules! called_by_name {
     };
 }
 
-/// Answers every command: the typed ones, and those the interface calls by
-/// name.
 pub fn invoke_handler(
     typed: &Builder<Wry>,
 ) -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     let typed = typed.invoke_handler();
-    // specta can't describe the raw bytes the voice goes as, and the voice
-    // is there on Linux only, where the bindings must read the same as
-    // anywhere.
+    // specta can't describe the voice's raw bytes, and the voice is there on Linux only,
+    // while the bindings must read the same everywhere.
     let (names, by_name) = called_by_name![
         #[cfg(target_os = "linux")]
         voice::open_microphone,
@@ -149,18 +142,15 @@ mod tests {
 
     const COMMITTED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../ui/src/lib/bindings.ts");
 
-    /// `just bindings` runs this with `UPDATE_BINDINGS` set, which writes the
-    /// file instead of failing.
+    /// `just bindings` runs this with `UPDATE_BINDINGS` set, to write the file.
     #[test]
     fn the_committed_bindings_are_the_generated_ones() {
         let folder = tempfile::tempdir().unwrap();
         let generated = folder.path().join("bindings.ts");
         typed()
-            // One shape per type: nothing here is written one way and read
-            // another.
+            // Nothing here is written one way and read another.
             .disable_serde_phases()
-            // They cross as JSON numbers either way: lengths, positions and
-            // millisecond timestamps, all far below 2^53.
+            // Lengths, positions and millisecond timestamps, all far below 2^53.
             .dangerously_cast_bigints_to_number()
             .export(Typescript::default(), &generated)
             .unwrap();

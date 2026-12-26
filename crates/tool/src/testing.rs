@@ -1,13 +1,9 @@
-//! Tools for tests, made by saying what they have rather than where each
-//! file goes.
-
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
 use crate::{Tool, ToolBundle, bundle::layout};
 
-/// A definition that takes and gives any object, titled as it is named.
 pub fn definition(name: &str, annotations: Value) -> Value {
     json!({
         "name": name,
@@ -19,7 +15,6 @@ pub fn definition(name: &str, annotations: Value) -> Value {
     })
 }
 
-/// The files of a tool, as they are when nobody made it yet.
 #[derive(Clone, Debug)]
 pub struct TestTool {
     files: BTreeMap<String, Vec<u8>>,
@@ -31,7 +26,6 @@ impl Default for TestTool {
     }
 }
 
-/// To change files a test already has.
 impl From<&ToolBundle> for TestTool {
     fn from(bundle: &ToolBundle) -> Self {
         TestTool {
@@ -47,7 +41,6 @@ impl From<BTreeMap<String, Vec<u8>>> for TestTool {
 }
 
 impl TestTool {
-    /// Only a manifest and an icon: the least a tool can be.
     pub fn new() -> Self {
         TestTool {
             files: BTreeMap::new(),
@@ -56,7 +49,6 @@ impl TestTool {
         .icon("<svg/>")
     }
 
-    /// A file anywhere, for a test about where files go.
     pub fn file(mut self, path: &str, contents: impl AsRef<[u8]>) -> Self {
         self.files
             .insert(path.to_string(), contents.as_ref().to_vec());
@@ -78,7 +70,6 @@ impl TestTool {
         self.file("icon.svg", svg)
     }
 
-    /// One of the files of its page.
     pub fn ui(self, path: &str, contents: impl AsRef<[u8]>) -> Self {
         self.file(&layout::ui_path(path), contents)
     }
@@ -117,18 +108,15 @@ impl TestTool {
         self.file(&path, source)
     }
 
-    /// A kind of short-lived message.
     pub fn ephemeral(self, topic_type: &str, message: &str, schema: impl AsRef<[u8]>) -> Self {
         let path = format!("rules/topics/{topic_type}/ephemeral/{message}/schema.json");
         self.file(&path, schema)
     }
 
-    /// What shows an operation as a notification.
     pub fn notify(self, topic_type: &str, op_type: &str, source: impl AsRef<[u8]>) -> Self {
         self.file(&format!("notifications/{topic_type}/{op_type}.js"), source)
     }
 
-    /// A function other tools can call.
     pub fn function(self, name: &str, definition: &Value, source: impl AsRef<[u8]>) -> Self {
         self.file(
             &format!("functions/{name}/definition.json"),
@@ -156,7 +144,6 @@ impl TestTool {
         ToolBundle::new(self.files).expect("a test's paths are inside the tool")
     }
 
-    /// Compiled, made by someone made up: the same tool each time.
     pub fn compile(self) -> Tool {
         let made = self.bundle().made_by_fictional_author("the author");
         made.compile().expect("a test's tool works")

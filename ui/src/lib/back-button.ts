@@ -19,29 +19,27 @@ export function goBack() {
 		-1,
 	);
 	if (topmost) {
-		// A preloader is work under way, which back does not stop; so is a
-		// modal marked busy, as the plan's sheet is while someone signs in
-		// or buys.
+		// Work under way, which back must not stop.
 		const working =
 			topmost.classList.contains('dialog-preloader') ||
 			topmost.dataset.busy !== undefined;
 		if (!working) topmost.f7Modal?.close();
 		return;
 	}
-	// A page whose way back asks first, as the editor's does, marks it.
+	// A page that asks before it is left, as the editor does.
 	const pagesOwnWayBack = document.querySelector<HTMLElement>(
 		'.page-current [data-back]',
 	);
 	if (pagesOwnWayBack) return pagesOwnWayBack.click();
-	// Framework7 keeps its pages' history to itself, not in the webview's:
-	// Android on its own would close the app from any page.
+	// Framework7 keeps its history out of the webview's: Android on its own
+	// would close the app from any page.
 	const { router } = f7.views.main;
 	if (router.history.length > 1) router.back();
 	// Once listened to, back no longer leaves the app on its own.
 	else void exit(0);
 }
 
-// Other platforms have no back button, nor the command to listen to one.
+// Other platforms don't have the command to listen to it.
 export function listenToBackButton(): () => void {
 	if (!f7.device.android) return () => {};
 	const listening = onBackButtonPress(goBack);

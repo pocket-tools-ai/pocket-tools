@@ -1,9 +1,5 @@
-//! What the system opens the app with: a tool file someone tapped, a tool's
-//! link, a tool's notification. Each waits here until the UI takes it, and
-//! is taken once: the app may still be starting when it arrives, and a
-//! webview that loads again must not open it again. The deep-link plugin
-//! keeps the link that started the app for as long as the app runs, so a
-//! link is let through once.
+//! Each request waits until the UI takes it, and is taken once: the app may still be starting when
+//! it arrives, and a webview that loads again must not open it again.
 
 use std::{collections::HashSet, sync::Mutex};
 
@@ -22,21 +18,23 @@ use crate::{commands::CommandError, tool_files_of_the_system::is_tool_file};
     rename_all_fields = "camelCase"
 )]
 pub enum OpenRequest {
-    /// A tool's link: the tool, to install, or to open if it is installed.
-    ToolLink { link: String },
-    /// A tool file, the same.
-    ToolFile { file: String },
-    /// A tool's notification that was tapped: the tool, where it says.
+    ToolLink {
+        link: String,
+    },
+    ToolFile {
+        file: String,
+    },
     Notification {
         tool_id: ToolId,
         route: Option<String>,
     },
-    /// A tool that went wrong in its own window, which has no way to the
-    /// coding agent, and what to ask it.
-    ToolToFix { tool_id: ToolId, request: String },
+    /// From the tool's own window, which has no way to the coding agent.
+    ToolToFix {
+        tool_id: ToolId,
+        request: String,
+    },
 }
 
-/// Tells the UI to take what just arrived.
 #[derive(Serialize, Clone, specta::Type, Event)]
 pub struct OpenRequestArrived;
 
@@ -50,8 +48,7 @@ struct QueuedOpenings {
 }
 
 impl OpenRequestQueue {
-    /// Says whether anything was added: one already waiting is not again,
-    /// as when a tap is told both ways as it starts the app.
+    /// False if all were waiting already, as when a tap is told both ways as it starts the app.
     fn add(&self, opened: impl IntoIterator<Item = OpenRequest>) -> bool {
         let mut queue = self.lock();
         let mut added = false;
@@ -64,7 +61,7 @@ impl OpenRequestQueue {
         added
     }
 
-    /// The tool files among `urls`, kept: links are the deep-link plugin's.
+    /// Leaves links to the deep-link plugin.
     pub fn add_files(&self, urls: impl IntoIterator<Item = Url>) -> bool {
         self.add(
             urls.into_iter()
@@ -73,7 +70,7 @@ impl OpenRequestQueue {
         )
     }
 
-    /// Each link opened, even one opened before: the person opened it again.
+    /// Even links opened before: the person opened them again.
     fn add_links(&self, links: impl IntoIterator<Item = Url>) -> bool {
         let links: Vec<Url> = links.into_iter().collect();
         self.lock()
@@ -82,11 +79,9 @@ impl OpenRequestQueue {
         self.add(links.into_iter().map(open_request_for_url))
     }
 
-    /// Everything waiting, after the link the app was opened with if no
-    /// event handed it over yet: none tells of the one that started the app,
-    /// nor of one an Android activity the system made again was made for.
-    /// The plugin keeps it for as long as the app runs, so it is let through
-    /// once.
+    /// `current_links` has the link that started the app, or for which Android made its activity
+    /// again: no event tells of it, and the plugin keeps it for as long as the app runs, so it
+    /// is let through once.
     fn take(&self, current_links: Vec<Url>) -> Vec<OpenRequest> {
         let mut queue = self.lock();
         let not_handed_over: Vec<OpenRequest> = current_links
@@ -120,12 +115,10 @@ fn notify_ui_if_added(app: &AppHandle, added: bool) {
     }
 }
 
-/// Keeps the tool files among `urls`, and tells the UI.
 pub fn queue_tool_files(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
     notify_ui_if_added(app, app.state::<OpenRequestQueue>().add_files(urls));
 }
 
-/// Keeps what the system opens the app with from now on.
 pub fn start_queueing_open_requests(app: &AppHandle) {
     let handle = app.clone();
     app.deep_link().on_open_url(move |event| {
@@ -147,7 +140,6 @@ pub fn start_queueing_open_requests(app: &AppHandle) {
             notification_tapped(app, tapped);
         }
     }
-    // Only a phone tells of taps.
     let handle = app.clone();
     app.listen(
         "notification://action-performed",
@@ -158,7 +150,6 @@ pub fn start_queueing_open_requests(app: &AppHandle) {
     );
 }
 
-/// What the notification plugin says of a tap, as much as is read of it.
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Tapped {
@@ -173,8 +164,6 @@ struct TappedNotification {
 }
 
 impl Tapped {
-    /// The tool and place a notification shown by `notifications::show`
-    /// or a push's handler opens; nothing for another action than tapping.
     fn tapped_notification_to_open(&self) -> Option<OpenRequest> {
         if self.action_id != "tap" {
             return None;
@@ -194,7 +183,6 @@ fn notification_tapped(app: &AppHandle, tapped: Tapped) {
     }
 }
 
-/// Opens the editor in the launcher's window, from a tool's own.
 #[tauri::command]
 #[specta::specta]
 pub fn fix_tool_in_launcher(
@@ -213,7 +201,6 @@ pub fn fix_tool_in_launcher(
     Ok(())
 }
 
-/// What the system opened the app with since the UI last took it.
 #[tauri::command]
 #[specta::specta]
 pub fn take_open_requests(
@@ -242,7 +229,6 @@ mod tests {
         assert!(!queue.add_files([Url::parse("https://einesdebutxaca.cat/").unwrap()]));
         let file = Url::parse("file:///tmp/compra.tool").unwrap();
         assert!(queue.add_files([file.clone()]));
-        // The deep-link plugin may tell of it as well: it waits once.
         assert!(!queue.add_links([file.clone()]));
         let opened = OpenRequest::ToolFile { file: file.into() };
         assert_eq!(queue.take(Vec::new()), [opened]);
@@ -253,7 +239,6 @@ mod tests {
     fn the_link_the_app_started_with_is_taken_once() {
         let queue = OpenRequestQueue::default();
         assert_eq!(queue.take(vec![link(1)]), [open_request_for_url(link(1))]);
-        // As a webview loaded again asks, with the plugin still holding it.
         assert_eq!(queue.take(vec![link(1)]), []);
     }
 
@@ -261,7 +246,6 @@ mod tests {
     fn a_link_handed_over_is_not_taken_again_as_the_current_one() {
         let queue = OpenRequestQueue::default();
         assert!(queue.add_links([link(2)]));
-        // Opened twice before the UI took it: one is enough.
         assert!(!queue.add_links([link(2)]));
         assert_eq!(queue.take(vec![link(2)]), [open_request_for_url(link(2))]);
         assert_eq!(queue.take(vec![link(2)]), []);

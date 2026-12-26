@@ -1,6 +1,5 @@
 use tool::{Problem, ProblemKind, testing::TestTool};
 
-/// A shared list where `check-item` and `remove-item` refer to an `add-item`.
 fn list_tool() -> TestTool {
     let item = r#"{ "type": "object", "required": ["item"], "additionalProperties": false,
         "properties": { "item": { "type": "string", "minLength": 1, "maxLength": 128 } } }"#;

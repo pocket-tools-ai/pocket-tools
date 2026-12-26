@@ -1,5 +1,4 @@
-//! A bridged call: one of the person's tools calls another. Which may is the person's to say (see `permissions`): a call that
-//! needs them to decide something fails saying what, having done nothing,
+//! A call that needs the person to decide something fails having done nothing,
 //! and is made again once they have. See `docs/bridged-calls.md`.
 
 mod permissions;
@@ -24,12 +23,9 @@ use tool_node::{OtherTools, ToolNodeError};
 use super::ToolsRuntime;
 
 const MAX_DEPTH: usize = 5;
-/// How long a tool has to answer, with the time its network takes to open
-/// and what it calls on others. Two that wait for each other's would wait
-/// for ever.
+/// Of the whole chain: two tools that wait for each other would never end.
 const ANSWER_LIMIT: Duration = Duration::from_secs(30);
 
-/// What only the person can decide, before the call can be made.
 #[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]
 #[serde(
     tag = "kind",
@@ -37,16 +33,15 @@ const ANSWER_LIMIT: Duration = Duration::from_secs(30);
     rename_all_fields = "camelCase"
 )]
 pub enum DecisionNeeded {
-    /// Which tools may answer: kept with `set_bridged_call_permissions`
-    /// and, for one alone, `set_preferred_bridged_call_target`, or
-    /// an `UndecidedCall` from then on.
+    /// Answered with `set_bridged_call_permissions`, `AllowedForNow` or
+    /// `UndecidedCall`.
     Permissions {
         permissions: BridgedCallPermissions,
         call_targets: CallTargets,
-        /// Those it would go to as things are.
+        /// If the person decides nothing.
         targets_to_call: Vec<ToolId>,
     },
-    /// Whether `target` may do this now: if so, it is the `confirmed_target`.
+    /// If they agree, the call is made again with it as `confirmed_target`.
     Confirmation {
         title: String,
         target: ToolId,
@@ -54,8 +49,7 @@ pub enum DecisionNeeded {
     },
 }
 
-/// A call whose permissions the person was asked for, and left for later: it
-/// goes to those it can as things are.
+/// The person was asked and left it for later: it goes to those granted already.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct UndecidedCall {
@@ -64,8 +58,7 @@ pub struct UndecidedCall {
     pub call_targets: CallTargets,
 }
 
-/// A call the person let go to `targets` only this time: until the tool that
-/// calls is closed, nothing kept.
+/// Until the tool that calls is closed. Nothing is kept.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AllowedForNow {
@@ -95,19 +88,17 @@ impl From<String> for BridgedCallError {
     }
 }
 
-/// A tool as it calls the others: from its page, or from the code of a
-/// function as it answers another call.
 #[derive(Clone)]
 pub struct CallingTool {
     tools: ToolsRuntime,
     tool: Arc<Tool>,
     left_undecided: Arc<[UndecidedCall]>,
     allowed_for_now: Arc<[AllowedForNow]>,
-    /// The one the person let make a change, with this call only.
+    /// For this call only.
     confirmed_target: Option<ToolId>,
-    /// The tools called to get here, this one the last: none for a page.
+    /// This one last; empty for a page.
     call_chain: Vec<ToolId>,
-    /// When the first of them has to have answered.
+    /// Of the whole chain.
     deadline: Option<Instant>,
 }
 
@@ -183,7 +174,7 @@ impl CallingTool {
     ) -> Result<Value, BridgedCallError> {
         let mut results = Vec::new();
         for &id in targets {
-            // Deleted since: it is not one of them any more.
+            // Deleted since.
             let Ok(target) = self.tools.compiled_tool(id).await else {
                 continue;
             };
@@ -284,9 +275,7 @@ impl CallingTool {
     }
 }
 
-/// The code of a function as it calls the others. One that needs the person
-/// to decide stops it, and nothing it did is kept: it is executed again
-/// once they have.
+/// Stopped for a decision, it runs again from the start once they have decided.
 struct CallingFunction {
     tool: CallingTool,
     decision_needed: Mutex<Option<Box<DecisionNeeded>>>,

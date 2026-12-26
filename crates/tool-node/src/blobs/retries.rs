@@ -1,6 +1,3 @@
-//! When to try again what failed for a blob: fetching it, or handing it to
-//! the relay.
-
 use std::{
     collections::HashMap,
     time::{Duration, Instant},
@@ -12,7 +9,7 @@ const FIRST_RETRY: Duration = Duration::from_secs(2);
 const LAST_RETRY: Duration = Duration::from_secs(30);
 
 struct Retry {
-    /// Never, for a blob larger than any may be.
+    /// None for a blob larger than any may be: it is never tried again.
     at: Option<Instant>,
     wait: Duration,
 }
@@ -34,7 +31,6 @@ impl Retries {
         self.0.remove(hash);
     }
 
-    /// Waits longer each time, up to half a minute.
     pub(super) fn schedule_next_try(&mut self, hash: Hash, why: &str) {
         let wait = self.0.get(&hash).map_or(FIRST_RETRY, |retry| retry.wait);
         if wait < LAST_RETRY && wait * 2 >= LAST_RETRY {

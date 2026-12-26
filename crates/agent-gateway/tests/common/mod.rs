@@ -1,5 +1,3 @@
-//! What the gateway's tests stand on: simulations of a model's provider, for
-//! those who sign people in and for RevenueCat.
 #![allow(dead_code)]
 
 use std::{
@@ -42,8 +40,6 @@ pub async fn serve(app: Router) -> String {
     url
 }
 
-/// A call with this body, as whoever this session is for: how it went, and
-/// what was answered.
 pub async fn post_as(url: &str, session: Option<&str>, body: &Value) -> (StatusCode, Value) {
     let mut call = reqwest::Client::new().post(url).json(body);
     if let Some(session) = session {
@@ -68,16 +64,12 @@ pub async fn post_json(url: &str, body: &Value) -> (StatusCode, Value) {
     post_as(url, None, body).await
 }
 
-/// What a simulated service was sent on one call.
 #[derive(Clone)]
 pub struct Call {
     pub headers: HeaderMap,
     pub body: Value,
 }
 
-/// Stands for a provider's Messages API: answers what the test wrote for
-/// it, a message streamed event by event as the API streams it, and keeps
-/// what it was sent.
 #[derive(Clone, Default)]
 pub struct Provider {
     answers: Arc<Mutex<VecDeque<(StatusCode, Value)>>>,
@@ -87,7 +79,6 @@ pub struct Provider {
     hung_up_on: Arc<AtomicBool>,
 }
 
-/// Marks an answer dropped before its last event went out.
 struct HangUp {
     hung_up_on: Arc<AtomicBool>,
     finished: bool,
@@ -106,7 +97,6 @@ fn event(data: Value) -> String {
     format!("event: {kind}\ndata: {data}\n\n")
 }
 
-/// A whole message of the Messages API as the events that stream it.
 pub fn streamed(message: &Value) -> Vec<String> {
     let mut start = message.clone();
     start["content"] = json!([]);
@@ -159,7 +149,6 @@ impl Provider {
         }
     }
 
-    /// Answers each call only after `a_while`.
     pub fn slowly(self, a_while: Duration) -> Self {
         Provider {
             thinks_for: a_while,
@@ -167,7 +156,6 @@ impl Provider {
         }
     }
 
-    /// Streams each event of an answer `apart` from the one before.
     pub fn writing_every(self, apart: Duration) -> Self {
         Provider {
             writes_every: apart,
@@ -179,12 +167,10 @@ impl Provider {
         self.calls.lock().unwrap().clone()
     }
 
-    /// Whoever called left before the last event of an answer.
     pub fn was_hung_up_on(&self) -> bool {
         self.hung_up_on.load(Ordering::SeqCst)
     }
 
-    /// Serves at `path`; gives the URL to reach it at.
     pub async fn serve(&self, path: &str) -> String {
         async fn answer(
             State(provider): State<Provider>,
@@ -226,7 +212,6 @@ impl Provider {
     }
 }
 
-/// What the coding model answers, having read and written this much.
 pub fn said(content: Value, read: u64, written: u64) -> (StatusCode, Value) {
     (
         StatusCode::OK,
@@ -240,7 +225,6 @@ pub fn said(content: Value, read: u64, written: u64) -> (StatusCode, Value) {
     )
 }
 
-/// The data of every event of a streamed answer.
 pub fn events_of(stream: &str) -> Vec<Value> {
     let data = stream
         .lines()
@@ -249,8 +233,6 @@ pub fn events_of(stream: &str) -> Vec<Value> {
         .collect()
 }
 
-/// A coding call with this body, as whoever this session is for: how it
-/// went, and what was answered, a refusal's JSON or a stream's text.
 pub async fn coding_call(
     gateway: &str,
     session: Option<&str>,
@@ -267,14 +249,10 @@ pub async fn coding_call(
     (status, response.text().await.unwrap())
 }
 
-/// The app's client ids at Google, for phones and for computers, and its
-/// bundle id at Apple.
 pub const CLIENT_ID: &str = "the-app.apps.googleusercontent.com";
 pub const DESKTOP_CLIENT_ID: &str = "the-app-on-computers.apps.googleusercontent.com";
 pub const BUNDLE_ID: &str = "cat.einesdebutxaca.app";
 
-/// Stands for someone who signs people in, Google or Apple: a key,
-/// published where they publish their own, and tokens signed with it.
 pub struct Signer {
     pub name: &'static str,
     issuer: &'static str,
@@ -283,7 +261,7 @@ pub struct Signer {
 }
 
 impl Signer {
-    /// Making a key takes a moment: every test's signers have the same one.
+    /// Making a key takes a moment, so all tests share one.
     fn key() -> EncodingKey {
         static KEY: OnceLock<EncodingKey> = OnceLock::new();
         KEY.get_or_init(Signer::new_key).clone()
@@ -312,7 +290,6 @@ impl Signer {
         }
     }
 
-    /// Someone who signs as Google does, with a key of their own.
     pub fn impostor() -> Self {
         Signer {
             key: Signer::new_key(),
@@ -320,7 +297,6 @@ impl Signer {
         }
     }
 
-    /// Serves the keys; gives the URL they are at.
     pub async fn serve(&self) -> String {
         let mut key = Jwk::from_encoding_key(&self.key, Algorithm::RS256).unwrap();
         key.common.key_id = Some("key-1".to_string());
@@ -329,8 +305,6 @@ impl Signer {
         format!("{}/keys", serve(app).await)
     }
 
-    /// The token the phone's sheet hands the app for `who`, with these
-    /// claims over the usual ones.
     pub fn token_with(&self, who: &str, claims: Value) -> String {
         let mut token = json!({
             "iss": self.issuer,
@@ -351,25 +325,19 @@ impl Signer {
     }
 }
 
-/// Stands for RevenueCat: keeps each customer's credits, and gives a plan's
-/// to the customer whose purchase it is handed.
 #[derive(Clone, Default)]
 pub struct Ledger {
     credits: Arc<Mutex<HashMap<String, i64>>>,
-    /// What a purchase gives the customer it is handed over for.
     plan_gives: i64,
-    /// The purchases handed over: the headers and the body of each.
     pub purchases: Arc<Mutex<Vec<Call>>>,
-    /// Each customer's, one for each purchase, renewing at `RENEWS_AT`.
     subscriptions: Arc<Mutex<HashMap<String, Vec<Value>>>>,
     down: Arc<std::sync::atomic::AtomicBool>,
     takes_nothing: Arc<std::sync::atomic::AtomicBool>,
-    /// How often credits were asked to be taken, taken or not.
     pub takings_asked: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 pub const CURRENCY: &str = "CRD";
-/// When every plan bought renews, in milliseconds since the epoch.
+/// In milliseconds since the epoch.
 pub const RENEWS_AT: u64 = 1_900_000_000_000;
 
 impl Ledger {
@@ -380,7 +348,6 @@ impl Ledger {
         }
     }
 
-    /// From now on RevenueCat answers nothing, until it is `up` again.
     pub fn go_down(&self) {
         self.down.store(true, std::sync::atomic::Ordering::SeqCst);
     }
@@ -389,8 +356,6 @@ impl Ledger {
         self.down.store(false, std::sync::atomic::Ordering::SeqCst);
     }
 
-    /// From now on RevenueCat says what customers have, but takes nothing,
-    /// until it `takes_again`.
     pub fn take_nothing(&self) {
         self.takes_nothing
             .store(true, std::sync::atomic::Ordering::SeqCst);
@@ -408,12 +373,10 @@ impl Ledger {
         Ok(())
     }
 
-    /// What a customer has, if RevenueCat ever heard of them.
     pub fn credits(&self, customer: &str) -> Option<i64> {
         self.credits.lock().unwrap().get(customer).copied()
     }
 
-    /// The only customer there is.
     pub fn customer(&self) -> String {
         let credits = self.credits.lock().unwrap();
         assert_eq!(credits.len(), 1, "{credits:?}");
@@ -427,7 +390,6 @@ impl Ledger {
         }))
     }
 
-    /// Serves RevenueCat's API as a gateway set up with `payment_config` calls it.
     pub async fn serve(&self) -> String {
         type Refused = (StatusCode, Json<Value>);
         fn secret(headers: &HeaderMap) -> Result<(), Refused> {
@@ -532,14 +494,11 @@ impl Ledger {
     }
 }
 
-/// A limit no test runs into.
 pub const UNHURRIED: RateLimit = RateLimit {
     burst: 1000,
     every: std::time::Duration::from_millis(1),
 };
 
-/// A gateway's settings for who pays: whoever Google or Apple signs in,
-/// with their plans' credits in `ledger`.
 pub async fn payment_config(ledger: &Ledger) -> PaymentConfig {
     let secret = "a-secret-that-is-long-enough-to-sign-with";
     let mut signin = SignIn::new(secret.to_string());
@@ -554,8 +513,6 @@ pub async fn payment_config(ledger: &Ledger) -> PaymentConfig {
     PaymentConfig { signin, revenuecat }
 }
 
-/// Signs `who` in at a gateway, as the app does with the token of the
-/// phone's sheet. Gives their session.
 pub async fn sign_in(gateway: &str, signer: &Signer, who: &str) -> String {
     let signing_in = json!({ "provider": signer.name, "token": signer.token(who) });
     let (status, answer) = post_json(&format!("{gateway}/session"), &signing_in).await;
@@ -563,7 +520,6 @@ pub async fn sign_in(gateway: &str, signer: &Signer, who: &str) -> String {
     answer["session"].as_str().unwrap().to_string()
 }
 
-/// Hands a gateway the plan a phone bought under `token` in Google Play.
 pub async fn buy(gateway: &str, session: &str, token: &str) -> StatusCode {
     let plan = json!({ "platform": "android", "token": token, "product": "plan_monthly" });
     post_as(&format!("{gateway}/purchases"), Some(session), &plan)
@@ -571,7 +527,6 @@ pub async fn buy(gateway: &str, session: &str, token: &str) -> StatusCode {
         .0
 }
 
-/// A gateway whose coding model is `provider` and that charges nobody.
 pub async fn free_coding_config(provider: &Provider) -> Config {
     let mut config = Config::new(Some("the-secret-key".to_string()), None);
     config.coding.api_url = provider.serve("/v1/messages").await;

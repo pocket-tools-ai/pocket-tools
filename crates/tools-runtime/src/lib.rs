@@ -1,13 +1,5 @@
-//! The person's tools on this device: which are installed, installing and
-//! removing them, the version each runs, the network of each while it is
-//! open, and the calls one makes to another. Each tool alone is `tool-node`'s;
-//! this holds all of them, and is what an app, or a program with no screen,
-//! is built on.
-//!
-//! It shows nothing and waits for nobody. What only the person can decide,
-//! such as which tools may answer a call, it answers with (`DecisionNeeded`):
-//! an app asks them in a dialog, a program without a screen goes by a rule of
-//! its own, and either makes the call again.
+//! It shows nothing and waits for nobody: what only the person can decide it
+//! answers with (`DecisionNeeded`), and whoever uses it makes the call again.
 
 mod data_folder;
 mod personal_space;

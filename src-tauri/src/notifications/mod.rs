@@ -1,8 +1,5 @@
-//! What a tool's notification makes of an operation someone else wrote, shown
-//! by the system, unless the person is looking at the very place in the tool
-//! it would open: elsewhere in the tool, it still shows. A phone also shows
-//! them for pushes (`push`). Tapping one opens the tool at the route it
-//! names (`open_requests.rs`).
+//! A notification is not shown when the person is looking at the very place in the tool it would
+//! open; elsewhere in the tool, it still shows.
 
 mod notified_operations;
 #[cfg(mobile)]
@@ -19,8 +16,6 @@ use tools_runtime::ToolsRuntime;
 pub use notified_operations::NotifiedOperations;
 pub use route_on_screen::{RouteOnScreenRequested, RouteOnScreenRequests};
 
-/// Shows what the tool's notification made of the operation `hash`, unless a
-/// push's handler showed it already.
 pub async fn show(app: &AppHandle, tool_id: ToolId, hash: &OpHash, notification: Notification) {
     if !claim_notification(&app.state::<NotifiedOperations>(), hash).await
         || is_person_looking_at_route(app, tool_id, notification.route.as_deref()).await
@@ -56,8 +51,6 @@ pub async fn show(app: &AppHandle, tool_id: ToolId, hash: &OpHash, notification:
     }
 }
 
-/// What a notification carries for its tap to open the tool where it says:
-/// the same whoever shows it, the app or a push's handler.
 pub fn tap_target_extra(
     tool_id: ToolId,
     notification: &Notification,
@@ -67,8 +60,7 @@ pub fn tap_target_extra(
     extra
 }
 
-/// Claims the notification of the operation `hash` for the caller, to show
-/// it: false if it was claimed before. Shown anyway if the record can't tell.
+/// False if it was claimed before.
 pub async fn claim_notification(notified: &NotifiedOperations, hash: &OpHash) -> bool {
     notified.claim(hash).await.unwrap_or_else(|error| {
         log::warn!("Showing a notification not knowing if it was: {error}");
@@ -76,9 +68,8 @@ pub async fn claim_notification(notified: &NotifiedOperations, hash: &OpHash) ->
     })
 }
 
-/// The person has the tool open at `route`, none being its start, in a
-/// window that has the focus on a desktop; on a phone, whose windows never
-/// say they have it, on a page the person can see, as the page says.
+/// Without a `route`, the tool's start. A phone's windows never say they have the focus: there
+/// only a page the person can see answers.
 pub async fn is_person_looking_at_route(
     app: &AppHandle,
     tool_id: ToolId,

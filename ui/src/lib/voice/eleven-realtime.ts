@@ -1,7 +1,4 @@
-// ElevenLabs' Eleven Realtime as the tool editor's voice: one WebSocket
-// through the agent gateway, the microphone going up as 16 kHz PCM, the
-// model's voice coming down as 24 kHz PCM, and the editor's calls declared
-// as functions. It speaks the protocol of OpenAI's Realtime API.
+// It speaks the protocol of OpenAI's Realtime API:
 // https://elevenlabs.io/docs/eleven-agents/guides/openai-realtime-compatibility
 import { messageOf } from '../errors';
 import { GatewayRefused, type GatewaySession } from '../gateway';
@@ -10,22 +7,17 @@ import { fromBase64, fromPcm16, toBase64 } from './pcm';
 import { type LiveSound, soundFor } from './sound';
 import type { Voice, VoiceOptions } from './voice';
 
-/** The rate the model always talks at. */
 const VOICE_RATE = 24000;
-/** A talk the agent gateway refused closes with this more than the HTTP
- * status it refuses a call with. */
+/** The gateway closes a refused talk with this more than the HTTP status. */
 const REFUSAL_CLOSE_CODES_START = 4000;
-/** The model answers what the person said within this. What it took for
- * speech and was not, such as a cough, it answers with nothing. */
+/** What it took for speech and was not, such as a cough, it never answers. */
 const ANSWER_TO_SPEECH_TIMEOUT_MS = 2000;
 /** ElevenLabs now and then lets a request to speak go without a word. */
 const BEGINNING_TO_SPEAK_TIMEOUT_MS = 5000;
 const MOST_TIMES_ASKED_IN_VAIN = 3;
-/** What the person said mostly comes as text after the answer to it has
- * begun, which is shown below it. */
+/** What the person said mostly comes as text after its answer has begun. */
 const TRANSCRIPT_TIMEOUT_MS = 2000;
 
-/** As much of a WebSocket as this needs, so a test can stand in for it. */
 export interface LiveSocket {
 	onopen: ((event: unknown) => void) | null;
 	onmessage: ((event: { data: unknown }) => void) | null;
@@ -99,8 +91,7 @@ const FUNCTIONS = [
 	},
 ];
 
-/** What the talk is like. Which model talks, with which voice and for how
- * long at most, is the gateway's to say. */
+/** The gateway chooses the model, its voice and how long it may talk. */
 function sessionUpdate({ instructions, language }: VoiceOptions) {
 	return {
 		type: 'session.update',
@@ -116,8 +107,8 @@ function sessionUpdate({ instructions, language }: VoiceOptions) {
 						create_response: true,
 						interrupt_response: true,
 					},
-					// The language alone, `ca` of `ca-ES`. The model also answers in
-					// it: without one, in English.
+					// The language alone, `ca` of `ca-ES`. Without it the model answers in
+					// English.
 					transcription: { language: language.split('-')[0] },
 				},
 				output: { format: { type: 'audio/pcm' } },
@@ -128,7 +119,6 @@ function sessionUpdate({ instructions, language }: VoiceOptions) {
 	};
 }
 
-/** The events of the model's this listens to. */
 export type ModelEvent =
 	| { type: 'session.updated' }
 	| { type: 'error'; error?: { message?: string } }
@@ -167,8 +157,8 @@ function parseEvent(data: unknown): ModelEvent | undefined {
 	}
 }
 
-/** What the model says, without the tags it directs its voice with, such as
- * `[cheerful]`, nor one it has only begun to write. */
+/** The model directs its voice with tags such as `[cheerful]`. The last one may
+ * be half written. */
 export function withoutVoiceTags(transcript: string): string {
 	return transcript
 		.replace(/\s*\[\p{Ll}[\p{L} '’-]*(\]|$)/gu, '')
@@ -176,8 +166,6 @@ export function withoutVoiceTags(transcript: string): string {
 		.trimStart();
 }
 
-/** Starts a talk through the agent gateway. Resolves once the model listens
- * to the microphone; rejects if the talk or the microphone can't be had. */
 export function startElevenRealtime(
 	{ url, session }: GatewaySession,
 	options: VoiceOptions,
@@ -190,28 +178,22 @@ export function startElevenRealtime(
 		let over = false;
 		let listening = true;
 		let speaking = false;
-		/** The response under way, and what it said so far. */
 		let responding = false;
 		let responseId: string | undefined;
 		let said = '';
-		/** As much of it as is shown. */
 		let shown = '';
 		let isTranscriptDue = false;
 		let transcriptTimeout: ReturnType<typeof setTimeout> | undefined;
-		/** The response under way began a change or a question. */
 		let hasBegunRequest = false;
 		let requestsUnderWay = 0;
-		/** The response the person talked over: what still comes of it is
-		 * neither played nor shown. */
 		let hushedResponseId: string | undefined;
 		/** It is telling how a request ended. */
 		let aboutRequest = false;
-		/** The person is talking, or about to be answered. */
+		/** They are talking, or about to be answered. */
 		let personsTurn = false;
 		let personsTurnTimeout: ReturnType<typeof setTimeout> | undefined;
-		/** What the model was told and did not speak of yet. */
+		/** What it was told and did not speak of yet. */
 		let unspoken: 'nothing' | 'answer' | 'ended request' = 'nothing';
-		/** What it was asked to speak of and has not begun to. */
 		let askedToSpeakOf: 'answer' | 'ended request' | undefined;
 		let askedToSpeakTimeout: ReturnType<typeof setTimeout> | undefined;
 		let timesAskedInVain = 0;
@@ -254,8 +236,6 @@ export function startElevenRealtime(
 			},
 		};
 
-		/** Nobody is interrupted for it: neither the person nor what the model
-		 * is saying. */
 		function speakOnceFree() {
 			if (unspoken === 'nothing') return;
 			if (responding || askedToSpeakOf || personsTurn) return;
@@ -306,9 +286,8 @@ export function startElevenRealtime(
 			});
 		}
 
-		/** Answers the call at once, since the model gives up on one that is
-		 * still open when the person says something else, and tells it how the
-		 * request ended when it does. */
+		/** Answered at once: the model gives up on a call still open when the person
+		 * says something else. */
 		function beginRequest(what: string, request: Promise<string>): string {
 			requestsUnderWay++;
 			const ended = (how: string) => {
@@ -363,7 +342,6 @@ export function startElevenRealtime(
 					output: JSON.stringify(output),
 				},
 			});
-			// How these end is told when they do.
 			const isToldLater =
 				isRequest(call) ||
 				(call.name === 'stop_request' && requestsUnderWay > 0);
@@ -443,8 +421,7 @@ export function startElevenRealtime(
 					if (said && shown !== withoutVoiceTags(said))
 						stopWaitingForTranscript();
 					aboutRequest = askedToSpeakOf === 'ended request';
-					// Answering the person, it has read what it was told too, and
-					// speaks of it.
+					// Answering the person, it speaks of what it was told too.
 					if (!askedToSpeakOf) unspoken = 'nothing';
 					clearTimeout(askedToSpeakTimeout);
 					askedToSpeakOf = undefined;
@@ -472,7 +449,7 @@ export function startElevenRealtime(
 					break;
 				case 'response.done':
 					responding = false;
-					// It is to say so as it begins one, and did not.
+					// It should say so as it begins one, and did not.
 					if (hasBegunRequest && !said && unspoken === 'nothing')
 						unspoken = 'answer';
 					speakOnceFree();

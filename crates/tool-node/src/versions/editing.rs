@@ -1,7 +1,5 @@
-//! Changing a tool, with the whole edited bundle. Its author publishes a new
-//! version, for everyone. Anyone else creates a change request, which runs
-//! nowhere, not even on their own device, until the author accepts it, as it
-//! was asked or changed, and so publishes it as a version.
+//! A change request runs nowhere, not even on the device that asks, until the
+//! author accepts it.
 
 use std::sync::Arc;
 
@@ -13,14 +11,10 @@ use super::{VersionRefusal, VersionsTopic, compile};
 use crate::ToolNodeError;
 
 impl VersionsTopic {
-    /// Whether this device made the tool, and so alone publishes its
-    /// versions.
     pub fn is_author(&self) -> bool {
         self.store.tool().genesis().author == self.me
     }
 
-    /// Publishes the tool as this device runs it, as its author, who just
-    /// made it; gives the hash of its bundle.
     pub async fn publish_first_version(&self) -> Result<BundleHash, ToolNodeError> {
         let tool = self.store.tool();
         let (bundle, _kept) = self.store_bundle(tool).await?;
@@ -29,8 +23,6 @@ impl VersionsTopic {
         Ok(bundle)
     }
 
-    /// Publishes these files as the tool's newest version, for everyone, as
-    /// its author. Gives the tool they make, for this device to move to.
     pub async fn publish_new_version(&self, files: ToolBundle) -> Result<Arc<Tool>, ToolNodeError> {
         if !self.is_author() {
             return Err(VersionRefusal::OnlyTheAuthorPublishes.into());
@@ -42,9 +34,8 @@ impl VersionsTopic {
         Ok(next)
     }
 
-    /// Asks the tool's author to make these files its newest version, as
-    /// anyone but them. It says nothing of what it changes: the author's own
-    /// side tells them.
+    /// It says nothing of what it changes: those words would be a stranger's, so
+    /// the author's own side tells them.
     pub async fn create_change_request(&self, files: ToolBundle) -> Result<OpHash, ToolNodeError> {
         if self.is_author() {
             return Err(VersionRefusal::TheAuthorAsksNobody.into());
@@ -61,10 +52,7 @@ impl VersionsTopic {
             .await
     }
 
-    /// Accepts a waiting change request, as the tool's author: `files`, the
-    /// request as the author tried and maybe changed it, become the tool's
-    /// newest version, for everyone. Gives the tool they make, for this device
-    /// to move to.
+    /// `files` is the request as the author tried it, and maybe changed it.
     pub async fn accept_change_request(
         &self,
         change_request: OpHash,
@@ -78,7 +66,6 @@ impl VersionsTopic {
         Ok(next)
     }
 
-    /// Turns a waiting change request down, as the tool's author.
     pub async fn decline_change_request(
         &self,
         change_request: OpHash,
@@ -87,7 +74,6 @@ impl VersionsTopic {
         self.publish_decline(change_request).await
     }
 
-    /// The waiting request with this hash, for the tool's author alone.
     pub(super) fn waiting_change_request(
         &self,
         change_request: OpHash,
@@ -102,14 +88,12 @@ impl VersionsTopic {
         Ok(request.ok_or(VersionRefusal::NotWaitingForAnAnswer)?)
     }
 
-    /// Kept until what this gives is dropped: by then a version has to name it.
+    /// Kept only while the tag is held: by then a version has to name it.
     async fn store_bundle(&self, tool: &Tool) -> Result<(BundleHash, TempTag), ToolNodeError> {
         let stored = self.blobs.put_bundle(tool.bundle()).await;
         stored.map_err(ToolNodeError::blobs)
     }
 
-    /// These files as the version after the one this device runs. Refused if
-    /// it is that one again, or a file is larger than a blob may be.
     async fn next_version(&self, files: ToolBundle) -> Result<Arc<Tool>, ToolNodeError> {
         let running = self.store.tool();
         let next = files.as_version_after(running);

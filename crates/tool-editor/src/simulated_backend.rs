@@ -1,13 +1,6 @@
-//! A simulated backend for a tool while it is edited: the tool on show in the
-//! editor reads and writes here instead of in its network. It is the tool's
-//! own store, in memory: it starts as a copy of the data the tool has on
-//! this device, and what is written is validated by the draft's rules as
-//! the tool's node would, so new rules can be tried by hand before anyone
-//! else gets them. Nothing written here leaves the editor.
-//!
-//! What a store does not hold is made up beside it, since nobody else is
-//! here: who is in each private topic is a list, a key bundle is any text,
-//! short-lived messages go nowhere, and blobs stay in memory.
+//! The tool on show in the editor reads and writes here, in a copy of its data in
+//! memory: nothing written leaves the editor. What a store does not hold (members,
+//! key bundles, short-lived messages, blobs) is made up beside it.
 
 use std::{
     cell::RefCell,
@@ -32,7 +25,6 @@ use tool_store::{
 
 const KEY_BUNDLE_PREFIX: &str = "simulated-key-bundle:";
 
-/// How long the code of a function being tried may run.
 const TRIED_FUNCTION_LIMIT: Duration = Duration::from_secs(30);
 
 #[derive(thiserror::Error, Debug)]
@@ -52,26 +44,21 @@ fn refused<T>(why: impl Into<String>) -> Result<T, SimulatedBackendError> {
 #[derive(Clone)]
 struct SimulatedBlob {
     bytes: Vec<u8>,
-    /// What the tool said it is.
     mime: String,
-    /// The private topic it was stored for, which alone can name it.
-    /// Nothing is encrypted here: it is only remembered as such.
+    /// Only remembered: nothing is encrypted here.
     private_topic: Option<TopicId>,
 }
 
 pub struct SimulatedBackend {
     me: Author,
-    /// The tool's data as it was copied, which nothing is written to.
     copied: Database,
-    /// The copy and what was written in the editor, by the draft's rules.
     store: ToolStore,
     blobs: HashMap<BlobHash, SimulatedBlob>,
     members: HashMap<TopicId, Vec<Member>>,
     created_private_topics_count: u64,
 }
 
-/// The store of `tool` over `data`. The tool's author publishes a draft's
-/// rules nowhere but here, so that what is written under them is valid.
+/// Published nowhere but here, so that what is written under them is valid.
 fn open_store_with_draft_rules(
     tool: Arc<Tool>,
     data: Database,
@@ -90,16 +77,12 @@ fn subscribe_again(store: &ToolStore, topic: &Topic) -> Result<Topic, StoreError
     }
 }
 
-/// What a call the draft made answered, and what it changed in the store as
-/// a tool's node would tell it.
 pub struct AnswerWithEvents {
     pub value: Value,
     pub events: Vec<NodeEvent>,
 }
 
 impl SimulatedBackend {
-    /// For `tool` as this device runs it, or as it made it, on `copied`, a copy
-    /// of the data it has. `me` is the id of the person editing.
     pub fn new(
         me: Author,
         tool: Arc<Tool>,
@@ -115,15 +98,12 @@ impl SimulatedBackend {
         })
     }
 
-    /// Who is in a private topic the tool really has, as far as this device
-    /// knows.
     pub fn set_members(&mut self, topic_id: TopicId, members: Vec<Member>) {
         self.members.insert(topic_id, members);
     }
 
-    /// The draft changed: `tool` is its next version, compiled. With
-    /// other rules, what was written here under the ones before is gone;
-    /// the copied data stays, and so do the topics started here.
+    /// With other rules, what was written here under the ones before is gone; the
+    /// copied data stays, and so do the topics started here.
     // A tool on show holds the operations it has read and is only ever told
     // of new ones: whoever calls this with other rules must load the tool
     // again, or it goes on showing what is gone.
@@ -145,9 +125,8 @@ impl SimulatedBackend {
         Ok(())
     }
 
-    /// For what the coding model sees of `tool` as it runs, which is never
-    /// the person's data: `tool` with what its scenarios write in the topic
-    /// that everyone shares of each type, and nothing else.
+    /// For what the coding model sees of `tool` as it runs, which must never be the
+    /// person's data.
     pub fn with_scenario_data(tool: Arc<Tool>) -> Result<SimulatedBackend, SimulatedBackendError> {
         let me = Author::fictional("someone");
         let backend = SimulatedBackend::new(me, tool.clone(), Database::open_in_memory()?)?;
@@ -178,12 +157,10 @@ impl SimulatedBackend {
         Ok(backend)
     }
 
-    /// The draft as it runs here.
     pub fn tool(&self) -> &Arc<Tool> {
         self.store.tool()
     }
 
-    /// A blob the tool stored in the editor, and what it said it is.
     pub fn blob(&self, hash: &BlobHash) -> Option<(Vec<u8>, String)> {
         let blob = self.blobs.get(hash)?;
         Some((blob.bytes.clone(), blob.mime.clone()))
@@ -202,7 +179,6 @@ impl SimulatedBackend {
         Some(me.access)
     }
 
-    /// Refused in a private topic this device may only read, or is not in.
     fn check_may_write(&self, topic_id: &TopicId) -> Result<(), SimulatedBackendError> {
         if self.is_private(topic_id)? && !self.access(topic_id).is_some_and(Access::may_write) {
             return refused("this device may not write in this private topic");
@@ -220,9 +196,8 @@ impl SimulatedBackend {
         Ok(self.members.entry(*topic_id).or_default())
     }
 
-    /// What the draft gets for calling other tools, as one made-up tool answers:
-    /// none of the person's data in the others comes into an editor, where
-    /// the coding model could get to see it.
+    /// None of the person's data in other tools comes into an editor, where the
+    /// coding model could get to see it.
     fn call_made_up_tool(&self, call: &CallToOtherTools) -> Result<Value, String> {
         let definition = self.tool().external_function_called(call)?;
         let (CallToOtherTools::CallOne { input, .. } | CallToOtherTools::CallAll { input, .. }) =
@@ -244,7 +219,6 @@ impl SimulatedBackend {
         Ok(json!([CalledToolResult { tool, result }]))
     }
 
-    /// Answers a call the draft makes through the tool API.
     pub fn answer(&mut self, call: ApiCall) -> Result<AnswerWithEvents, SimulatedBackendError> {
         let call = match call {
             ApiCall::ToNode(call) => call,
@@ -273,7 +247,6 @@ impl SimulatedBackend {
         Ok(AnswerWithEvents { value, events })
     }
 
-    /// Runs the code of `function` on what is here, and gives its output.
     pub fn try_function(
         self,
         function: &ToolFunction,
@@ -332,8 +305,7 @@ impl SimulatedBackend {
                 payload,
                 options,
             } => json!(self.create_operation(topic_id, &op_type, payload, options.blobs)?),
-            // Validated as the tool's node would. There is nobody else here
-            // to receive it.
+            // Only validated: nobody else is here to receive it.
             HostCall::SendEphemeral {
                 topic_id,
                 message_type,
@@ -397,7 +369,6 @@ impl SimulatedBackend {
         Ok(hash)
     }
 
-    /// As the person editing, by the draft's rules.
     fn create_operation(
         &mut self,
         topic_id: TopicId,
@@ -437,7 +408,7 @@ impl SimulatedBackend {
         Ok(topic_id)
     }
 
-    /// Any text stands for a key bundle: whoever goes by it is the member.
+    /// Any text stands for a key bundle.
     fn add_member(
         &mut self,
         topic_id: &TopicId,

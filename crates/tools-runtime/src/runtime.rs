@@ -71,9 +71,7 @@ impl From<ToolNodeError> for ToolsRuntimeError {
     }
 }
 
-/// The tools on this device: the bundles they run, each compiled once, and the
-/// record of them in the personal space.
-/// Cheap to clone: every clone is the same runtime.
+/// Every clone is the same runtime.
 #[derive(Clone)]
 pub struct ToolsRuntime {
     data_folder: DataFolder,
@@ -84,14 +82,12 @@ pub struct ToolsRuntime {
     networks: Arc<Networks>,
     tool_events: tokio::sync::mpsc::UnboundedSender<ToolEvent>,
     compiled: Arc<Mutex<HashMap<ToolId, Arc<Tool>>>>,
-    /// One change to a tool's files or record at a time.
+    /// Held during each change to a tool's files or record.
     changing: Arc<tokio::sync::Mutex<()>>,
-    /// The versions and change requests this device knows of for each tool,
-    /// also while its network is closed.
+    /// Also of tools whose network is closed.
     known_versions: Arc<tokio::sync::watch::Sender<HashMap<ToolId, KnownVersions>>>,
     catching_up: Arc<AtomicBool>,
-    /// Told each time a tool's node has closed: the topics it follows may
-    /// have changed while it ran.
+    /// The topics a tool follows may have changed while its node ran.
     nodes_closed: Arc<tokio::sync::watch::Sender<()>>,
 }
 
@@ -99,10 +95,8 @@ pub struct ToolsRuntime {
 #[serde(rename_all = "camelCase")]
 pub struct InstalledTool {
     pub id: ToolId,
-    /// None when its files no longer make a tool: it is still listed, so
-    /// that it can be deleted.
+    /// None when its files no longer make a tool: still listed, to be deleted.
     pub manifest: Option<Manifest>,
-    /// What it runs, until it moves to another version.
     pub bundle: tool::BundleHash,
     pub is_identity_tool: bool,
 }
@@ -113,18 +107,13 @@ pub struct ToolInfo {
     pub id: ToolId,
     /// None when its files no longer make a tool.
     pub manifest: Option<Manifest>,
-    /// This device made the tool: it answers change requests, and asks for
-    /// none.
     pub is_author: bool,
-    /// None until the tool asks for it and the person decides.
+    /// None until the person decides.
     pub microphone_permission: Option<Permission>,
 }
 
 impl ToolsRuntime {
-    /// The tools whose data is in `data_folder`, and what the networks of the
-    /// open ones say from now on, for whoever shows them. They sync and are
-    /// shared through `relays`, and their nodes reach each other over the
-    /// internet at `iroh_relay`. Only one may have the same folder open.
+    /// Only one runtime may have the same folder open.
     pub async fn open_in(
         data_folder: DataFolder,
         relays: Option<Relays>,
@@ -136,8 +125,7 @@ impl ToolsRuntime {
         )
         .await?;
         let blobs = Blobs::open(&data_folder.blob_store_dir()).await?;
-        // Without a limit: nothing an open tool's network says is dropped
-        // on its way to whoever shows it, who only hands it on.
+        // Without a limit: nothing a tool's network says may be dropped.
         let (sending, tool_events) = tokio::sync::mpsc::unbounded_channel();
         let runtime = ToolsRuntime {
             data_folder,
@@ -156,8 +144,6 @@ impl ToolsRuntime {
         Ok((runtime, tool_events))
     }
 
-    /// As the program ends: lets every network go, waiting a little while
-    /// for what was written in them to be delivered.
     pub async fn shut_down(&self) {
         self.close_all().await;
         self.personal_space.close().await;
@@ -168,15 +154,12 @@ impl ToolsRuntime {
             return Ok(tool.clone());
         }
         let bundle = self.bundle(tool_id).await?;
-        // Compiling a tool loads each of its scripts: off the async threads, and
-        // without holding up every other tool meanwhile.
         let tool = Arc::new(run_blocking(move || Ok(bundle.compile()?)).await?);
         locked(&self.compiled).insert(tool_id, tool.clone());
         Ok(tool)
     }
 
-    /// The person's tools but `tool_id`, and but those whose files no longer
-    /// make a tool.
+    /// Leaves out those whose files no longer make a tool.
     pub async fn tools_other_than(&self, tool_id: ToolId) -> Vec<Arc<Tool>> {
         let mut other_tools = Vec::new();
         for record in self.tool_records() {
@@ -187,8 +170,6 @@ impl ToolsRuntime {
         other_tools
     }
 
-    /// Removes the tool from this device, with its data and every blob it
-    /// kept, but for those something else keeps.
     pub async fn uninstall(&self, tool_id: ToolId) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         if self.identity_tool_id() == Some(tool_id) {
@@ -208,13 +189,10 @@ impl ToolsRuntime {
         Ok(())
     }
 
-    /// The bundle the tool runs as a `.tool` file: the zip of its files, to
-    /// carry it elsewhere.
     pub async fn pack_as_tool_file(&self, tool_id: ToolId) -> Result<Vec<u8>, ToolsRuntimeError> {
         Ok(self.bundle(tool_id).await?.to_zip()?)
     }
 
-    /// The bundle the tool runs.
     pub async fn bundle(&self, tool_id: ToolId) -> Result<tool::ToolBundle, ToolsRuntimeError> {
         let record = self.tool_record(tool_id)?;
         self.blobs
@@ -236,8 +214,7 @@ impl ToolsRuntime {
         installed
     }
 
-    /// For each installed tool, the topics this device follows in it, read
-    /// without opening any.
+    /// Opens no network.
     pub fn followed_topics(
         &self,
     ) -> Result<HashMap<ToolId, Vec<tool::TopicId>>, ToolsRuntimeError> {
@@ -257,7 +234,7 @@ impl ToolsRuntime {
         let record = self.tool_record(tool_id)?;
         let is_author = match self.compiled_tool(tool_id).await {
             Ok(tool) => self.is_author(&tool)?,
-            // Its files no longer make a tool: it is only there to delete.
+            // Its files no longer make a tool.
             Err(_) => false,
         };
         Ok(ToolInfo {
@@ -288,38 +265,30 @@ impl ToolsRuntime {
         record
     }
 
-    /// This device's key: who it is in every tool, and the author of the
-    /// tools it makes.
     pub fn me(&self) -> Result<Author, ToolsRuntimeError> {
         Ok(tool_node::author(
             &self.data_folder.credentials()?.verifying_key(),
         ))
     }
 
-    /// Whether this device made the tool, and so alone publishes its
-    /// versions.
     pub fn is_author(&self, tool: &Tool) -> Result<bool, ToolsRuntimeError> {
         let me = self.me()?;
         Ok(tool.genesis().author == me)
     }
 
-    /// A blob of the tool, as it shows it: through its node, which reads
-    /// private ones, and knows of no other tool's.
+    /// Through the tool's node, which knows of no other tool's blobs.
     pub async fn tool_blob(&self, tool_id: ToolId, blob: &BlobHash) -> Option<ShownBlob> {
         let tool = self.compiled_tool(tool_id).await.ok()?;
         let shown = self.with_node(tool, async |node| node.read_blob(blob).await);
         shown.await.ok()?.ok()?
     }
 
-    /// The tool's icon, straight from the bundle it runs.
     pub async fn tool_icon(&self, tool_id: ToolId) -> Option<Vec<u8>> {
         let record = self.tool_record(tool_id).ok()?;
         self.blobs.icon(record.bundle_hash).await
     }
 
-    /// One of the files the tool's page is made of, by its path there,
-    /// straight from the bundle it runs: showing a tool needs its files, not
-    /// its rules compiled.
+    /// Compiles nothing: showing a tool needs its files, not its rules.
     pub async fn tool_file(&self, tool_id: ToolId, path: &str) -> Option<Vec<u8>> {
         let record = self.tool_record(tool_id).ok()?;
         self.blobs.ui_file(record.bundle_hash, path).await
@@ -332,7 +301,6 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// Runs `work`, which blocks, off the async threads.
 pub async fn run_blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, ToolsRuntimeError> + Send + 'static,
 ) -> Result<T, ToolsRuntimeError> {

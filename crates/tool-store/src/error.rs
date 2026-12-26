@@ -2,7 +2,6 @@ use tool::UnknownOpType;
 
 use super::versions::VersionRejection;
 
-/// Why an operation this device is about to write is refused.
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum WriteRejection {
     #[error(transparent)]
@@ -14,8 +13,8 @@ pub enum WriteRejection {
 }
 
 /// Every device judges an author's operation after the one before it in
-/// their log, so what comes after one that is not valid, or that later
-/// rules accepted, would be refused whatever it says.
+/// their log, so one written after any of these would be refused whatever
+/// it says.
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum OwnPreviousOp {
     #[error(

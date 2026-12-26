@@ -1,7 +1,6 @@
 use tool::testing::TestTool;
 use tool_fuzzer::{Findings, Kind};
 
-/// A shared list where `check-item` and `remove-item` refer to an `add-item`.
 fn list_tool() -> TestTool {
     let item = r#"{ "type": "object", "required": ["item"], "additionalProperties": false,
         "properties": { "item": { "type": "string", "minLength": 1, "maxLength": 128 } } }"#;
@@ -48,13 +47,11 @@ fn a_sound_tool_has_nothing_to_report() {
 
 #[test]
 fn accepting_a_reference_to_any_type_is_noted() {
-    // Looks the item up, then forgets to check what it is.
     let findings = fuzz(list_tool().validate(
         "items",
         "check-item",
         "export function validate(op, ctx) { ctx.get(op.payload.item); return true; }",
     ));
-    // Found by watching ctx.get: the schema says nothing about references.
     assert!(has(&findings.notes, Kind::AcceptsSeveralTypes));
     assert_eq!(findings.problems, Vec::new());
 }

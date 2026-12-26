@@ -65,7 +65,7 @@
 	const toAnswer = $derived(requestsToAnswer.data);
 	const myRequest = $derived(myNewestRequest.data);
 
-	// Exporting writes a file, which only a desktop has where to put.
+	// Only a desktop has where to put the file.
 	const actions = $derived(
 		tool
 			? [
@@ -109,7 +109,6 @@
 		return names.join(', ') || m.bridged_calls_nobody();
 	}
 
-	/** Opens the request in the tool editor, on the newest version. */
 	async function openChangeRequest(request: ChangeRequestInfo) {
 		const opened = await withPreloader(
 			m.change_request_opening(),
@@ -151,8 +150,6 @@
 			</div>
 		</div>
 
-		<!-- What can be done with it, as round buttons with their
-		     names under them. -->
 		<div class="actions">
 			{#each actions as action (action.id)}
 				<button

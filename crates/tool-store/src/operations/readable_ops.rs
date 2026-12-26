@@ -9,24 +9,18 @@ use tool::{
 use super::queries::{self, StoredOp};
 use crate::Status;
 
-/// What a validate function may look at: the valid operations of `topic`
-/// written under `readable_rules`, the rules of the operation being
-/// validated or drafted and every earlier rules: a rule never has to read
-/// what later rules accepted.
+/// Only what was written under the same rules or earlier ones: a rule never has
+/// to read what later rules accepted.
 pub(crate) struct ReadableOps<'a> {
     connection: &'a Connection,
     topic: &'a TopicId,
     readable_rules: &'a [RulesHash],
-    // A lookup the database fails to answer stops the rule as a missing
-    // operation does, but no verdict may come of it: the caller takes the
-    // error instead, and the transaction is rolled back.
+    // A lookup the database fails to answer looks to the rule like a missing
+    // operation, so this error must win over any verdict.
     database_error: RefCell<Option<rusqlite::Error>>,
 }
 
 impl ReadableOps<'_> {
-    /// What `ask` makes of what an operation written under `rules` may
-    /// read. A lookup the database failed makes it an error: whatever the
-    /// rule decided after it counts for nothing.
     pub(crate) fn with_readable_ops<T>(
         connection: &Connection,
         topic: &TopicId,
@@ -54,10 +48,9 @@ impl ReadableOps<'_> {
         })
     }
 
-    // Every device answers alike for an operation of this topic with its
-    // final status. One of another topic is never answered, as on a device
-    // that lacks it: a device that does not follow that topic can't tell
-    // it from one of this topic that has not arrived.
+    // An operation of another topic is never answered, even if this device has
+    // it: a device that does not follow that topic can't tell it from one that
+    // has not arrived, and every device must answer alike.
     fn readable(&self, hash: &OpHash) -> Result<StoredOp, LookupError> {
         let stored = self.answered(hash, queries::op(self.connection, hash))?;
         let Some(stored) = stored.filter(|stored| stored.topic == *self.topic) else {
@@ -79,8 +72,8 @@ impl OperationLookup for ReadableOps<'_> {
         Ok(self.readable(hash)?.op.written)
     }
 
-    // A valid operation's log is valid up to it, each under the same rules
-    // as the next or earlier ones: what comes before it is readable too.
+    // All before a readable operation in its log is readable too: it is valid,
+    // and under the same rules or earlier ones.
     fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, LookupError> {
         let newest = self.readable(hash)?;
         let from_seq = (newest.seq + 1).saturating_sub(max_ops as u64);

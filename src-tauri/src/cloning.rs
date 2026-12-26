@@ -1,13 +1,8 @@
-//! Cloning a tool: a new tool of this device's, made from the version it
-//! runs, under a name of its own. Nothing ties it to the original: the clone
-//! has its own genesis, network and versions, and nothing goes back
-//! upstream. Its data starts empty: nothing of the original's is carried
-//! over.
+//! Nothing ties a clone to the original, and none of the original's data is carried over.
 
 use tool::{ToolError, ToolId, tool_name};
 use tools_runtime::{ToolsRuntime, ToolsRuntimeError};
 
-/// Clones the tool as a new one called `name`; gives the clone's id.
 pub async fn clone_tool(
     tools: &ToolsRuntime,
     tool_id: ToolId,

@@ -1,7 +1,3 @@
-//! The networks of the tools open right now. A network's node runs while its
-//! tool is open (and briefly after, to deliver); closed tools catch up
-//! through the relay when opened.
-
 use std::{
     collections::HashMap,
     io,
@@ -20,13 +16,9 @@ use tool_store::StoreEvent;
 
 use super::{ToolsRuntime, ToolsRuntimeError, locked};
 
-/// How long a closed tool's node may keep running to hand what this device
-/// published to the relay.
 const DELIVERY_LIMIT: Duration = Duration::from_secs(30);
-/// How long shutting down waits for the networks it lets go.
 const EXIT_LIMIT: Duration = Duration::from_secs(3);
 
-/// Something that happened in the network of an open tool.
 pub struct ToolEvent {
     pub tool_id: ToolId,
     pub kind: ToolEventKind,
@@ -34,9 +26,8 @@ pub struct ToolEvent {
 
 pub enum ToolEventKind {
     Node(NodeEvent),
-    /// For an operation someone else wrote, as the tool's notification shows
-    /// it. Recorded as shown only by whoever shows it: a push's handler, with
-    /// nobody there to show what a tool's network says, is not beaten to it.
+    /// For an operation someone else wrote. Only whoever shows it records it as
+    /// shown, or a push's handler would take it for shown when nobody saw it.
     Notification {
         hash: OpHash,
         notification: Notification,
@@ -52,22 +43,19 @@ struct Network {
     open: Option<OpenNetwork>,
     /// Kept as the node closes and opens again on another version.
     is_open_by_person: bool,
-    /// Handing what it published to the relay before closing: its databases
-    /// are in use until it has.
+    /// Its databases are in use until this is done.
     closing_in_background: Option<ClosingInBackground>,
 }
 
 struct ClosingInBackground {
     closing: JoinHandle<()>,
-    /// Someone waits for its databases: what is left to hand over goes the
-    /// next time.
+    /// Someone waits for its databases: the rest is delivered the next time.
     stop_delivering: CancellationToken,
 }
 
 struct OpenNetwork {
     node: Arc<ToolNode>,
     tool: Arc<Tool>,
-    /// How many pieces of work use it now.
     work_count: Arc<watch::Sender<usize>>,
     /// No more work joins it: it closes once the work on it is done.
     closing: bool,
@@ -84,7 +72,6 @@ impl OpenNetwork {
     }
 }
 
-/// Keyed by network, which is also the tool: a network is one tool's.
 #[derive(Default)]
 pub(super) struct Networks(Mutex<HashMap<ToolId, Slot>>);
 
@@ -98,16 +85,12 @@ impl Networks {
     }
 }
 
-/// Who keeps a network running.
 enum Holder {
-    /// The person, who has the tool open, until they close it.
     Person,
-    /// A piece of the runtime's own work, or its user's, until it is done.
     Work,
 }
 
-// However the work ends, done, failed, dropped or panicking, it holds the
-// network no more.
+// On drop, so work that fails or panics lets go of the network too.
 struct WorkInProgress {
     tools: ToolsRuntime,
     tool_id: ToolId,
@@ -134,8 +117,6 @@ impl Drop for WorkInProgress {
 }
 
 impl ToolsRuntime {
-    /// Starts the network of the tool's data, on the version the tool runs; it
-    /// runs until the tool is closed.
     pub async fn open(&self, tool_id: ToolId) -> Result<Arc<ToolNode>, ToolsRuntimeError> {
         // Not while the tool's files or record are changing: it would open
         // the version being replaced.
@@ -145,9 +126,7 @@ impl ToolsRuntime {
         Ok(node)
     }
 
-    /// Moves the tool to its author's newest version, if it reached this
-    /// device and is sound. If the tool is open its network starts again on
-    /// that version, and the node it had closes.
+    /// Does nothing unless that version has reached this device and is sound.
     pub async fn move_to_newest_version(&self, tool_id: ToolId) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         let running = self.compiled_tool(tool_id).await?;
@@ -170,9 +149,7 @@ impl ToolsRuntime {
         Ok(())
     }
 
-    /// Runs `work` on the node of `tool`'s network: the one that is open if
-    /// the tool is, or one opened for the occasion, which then delivers what
-    /// it published and closes.
+    /// Opens the network for the occasion if the tool is closed.
     pub async fn with_node<T>(
         &self,
         tool: Arc<Tool>,
@@ -182,7 +159,7 @@ impl ToolsRuntime {
         Ok(work(&node).await)
     }
 
-    /// As `with_node`, or nothing if the network is not open by `deadline`.
+    /// None if the network is not open by `deadline`.
     pub(super) async fn with_node_by<T>(
         &self,
         deadline: Instant,
@@ -201,9 +178,8 @@ impl ToolsRuntime {
         Ok(Some(work(&node).await))
     }
 
-    /// The node of `tool`'s network, opened if it was not, and held open by
-    /// `holder`: work holds it until what this gives for it is dropped. One
-    /// open on other files closes first, once the work on it is done.
+    /// `WorkInProgress` holds it open until dropped. A node open on other files
+    /// closes first, once the work on it is done.
     async fn open_node_for(
         &self,
         tool: &Arc<Tool>,
@@ -271,7 +247,7 @@ impl ToolsRuntime {
         }
     }
 
-    /// The node of a tool the person has open.
+    /// Only of a tool the person has open.
     pub async fn node(&self, tool_id: ToolId) -> Result<Arc<ToolNode>, ToolsRuntimeError> {
         let slot = self.networks.slot(tool_id);
         let it = slot.lock().await;
@@ -280,7 +256,6 @@ impl ToolsRuntime {
         node.ok_or(ToolsRuntimeError::NotOpen(tool_id))
     }
 
-    /// The person closed the tool: its network is let go.
     pub async fn close(&self, tool_id: ToolId) {
         // Not while it opens, which would hold it again.
         let _changing = self.changing.lock().await;
@@ -288,9 +263,7 @@ impl ToolsRuntime {
         self.close_if_unused(tool_id).await;
     }
 
-    /// Closes the tool's network once the work on it is done, and waits
-    /// until its node has delivered and closed: then nothing uses its
-    /// databases.
+    /// Afterwards nothing uses its databases.
     pub(super) async fn close_and_wait(&self, tool_id: ToolId) {
         let slot = self.networks.slot(tool_id);
         let mut it = slot.lock().await;
@@ -310,8 +283,6 @@ impl ToolsRuntime {
         }
     }
 
-    /// Every network nothing works on is let go, and
-    /// waited for a little while it delivers.
     pub(super) async fn close_all(&self) {
         let mut closing_in_background = Vec::new();
         for slot in self.networks.all() {
@@ -332,8 +303,6 @@ impl ToolsRuntime {
         }
     }
 
-    /// If neither the person nor any work holds the network open, its node
-    /// delivers what is left in the background, then closes.
     async fn close_if_unused(&self, tool_id: ToolId) {
         let slot = self.networks.slot(tool_id);
         let mut it = slot.lock().await;
@@ -351,7 +320,6 @@ impl ToolsRuntime {
         let stop_delivering = CancellationToken::new();
         let delivery_stopped = stop_delivering.clone();
         let closing = tokio::spawn(async move {
-            // Without a relay, there is nobody to deliver to.
             if has_relay {
                 tokio::select! {
                     () = open.node.wait_until_relay_has_everything(DELIVERY_LIMIT) => {}
@@ -369,10 +337,6 @@ impl ToolsRuntime {
         });
     }
 
-    /// Everything `node` says, from the one stream it has, until the task
-    /// this gives is aborted, as its network closes: whoever shows the tool
-    /// gets it all, and what it says of the tool's versions and change
-    /// requests is kept.
     fn listen_to(&self, node: &Arc<ToolNode>) -> JoinHandle<()> {
         let tool_id = node.tool().id();
         // Listening before the first read, so nothing in between is missed.
@@ -468,14 +432,12 @@ mod tests {
     async fn the_app_works_on_a_tools_network_open_or_closed() {
         let relay = MemRelay::default();
         let device = Device::new(&relay).await;
-        // Same files, two tools: each is its own, with its own data.
         let compra = device.create(shopping_list()).await;
         let mercat = device.create(shopping_list()).await;
         let first = device.tools.open(compra).await.unwrap();
         let second = device.tools.open(mercat).await.unwrap();
         assert!(!Arc::ptr_eq(&first, &second));
 
-        // While the tool is open, with the node that runs for it.
         let tool = device.tools.compiled_tool(compra).await.unwrap();
         let on_the_open_node = device
             .tools
@@ -485,7 +447,6 @@ mod tests {
         assert!(on_the_open_node);
         assert!(device.tools.node(compra).await.is_ok());
 
-        // Once it is closed, with one opened for the occasion.
         device.tools.close(compra).await;
         assert!(device.tools.node(compra).await.is_err());
         let versions = device
@@ -501,8 +462,6 @@ mod tests {
         device.close().await;
     }
 
-    /// Starts work on the tool's network that runs until it is told to end,
-    /// and gives what ends it.
     async fn working_on(device: &Device, tool_id: ToolId) -> oneshot::Sender<()> {
         let tool = device.tools.compiled_tool(tool_id).await.unwrap();
         let (end, ended) = oneshot::channel::<()>();

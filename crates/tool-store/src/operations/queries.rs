@@ -69,7 +69,7 @@ pub(crate) fn authors_of_every_topic(connection: &Connection) -> rusqlite::Resul
     Ok(authors)
 }
 
-/// Whether it was ingested: not one this device already has.
+/// False for one this device already has.
 pub(crate) fn insert_received(
     connection: &Connection,
     topic: &TopicId,
@@ -105,14 +105,12 @@ pub(crate) fn insert_received(
     Ok(true)
 }
 
-/// What validating an operation takes of the one before it in its author's log.
 pub(crate) struct PreviousOp {
     pub status: Status,
     pub rules: RulesHash,
 }
 
-/// The operations at this place in the author's log of the topic, in the
-/// order they arrived: more than one where the author forked it.
+/// More than one where the author forked the log.
 pub(crate) fn at_place_in_log(
     connection: &Connection,
     topic: &TopicId,
@@ -135,8 +133,7 @@ pub(crate) fn at_place_in_log(
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// What is before `stored` in its author's log, empty if it has not
-/// arrived. Nothing at all for the first of a log.
+/// None for the first of a log, empty if the one before has not arrived.
 pub(crate) fn previous_in_log(
     connection: &Connection,
     stored: &StoredOp,
@@ -158,9 +155,7 @@ pub(crate) fn previous_in_log(
     ))
 }
 
-/// The last operation in the author's log of the topic that this device
-/// has, whatever its status: what the author's next one builds on. Where
-/// the log forks there, one that is not valid.
+/// Whatever its status. Where the log forks there, one that is not valid.
 pub(crate) fn newest_in_log(
     connection: &Connection,
     topic: &TopicId,
@@ -183,8 +178,6 @@ pub(crate) fn newest_in_log(
         .optional()?)
 }
 
-// The final status of an operation is written by `set_valid` and
-// `set_rejected`, and by nothing else: it waits for nothing any more.
 fn set_status(connection: &Connection, hash: &OpHash, status: Status) -> rusqlite::Result<()> {
     connection
         .prepare_cached("UPDATE operations SET status = ?1, waits_for = NULL WHERE hash = ?2")?
@@ -200,8 +193,6 @@ pub(crate) fn set_valid(connection: &Connection, hash: &OpHash) -> rusqlite::Res
     set_status(connection, hash, Status::Valid)
 }
 
-/// Has the operation with this hash wait until `missing`, which its rules
-/// named, has its final status.
 pub(crate) fn set_waiting_for(
     connection: &Connection,
     hash: &OpHash,
@@ -213,9 +204,8 @@ pub(crate) fn set_waiting_for(
     Ok(())
 }
 
-/// Operations that still wait for their final status and name these rules,
-/// in the order they arrived. Not those waiting for an operation their rules
-/// named: the rules arriving again changes nothing for them.
+/// Not those waiting for an operation their rules named: the rules arriving
+/// again changes nothing for them.
 pub(crate) fn waiting_for_rules(
     connection: &Connection,
     rules: &RulesHash,
@@ -231,9 +221,7 @@ pub(crate) fn waiting_for_rules(
     Ok(hashes)
 }
 
-/// The operations that wait for `stored`, in the order they arrived: the
-/// next in its author's log, and those of its topic whose rules named it.
-/// One of another topic that named it waits on: no rule is answered with
+/// One of another topic that named `stored` waits on: no rule is answered with
 /// another topic's operation.
 pub(crate) fn dependents_of(
     connection: &Connection,
@@ -260,8 +248,6 @@ pub(crate) fn dependents_of(
     Ok(hashes)
 }
 
-/// The author's valid operations with a sequence number from `start` up
-/// to, not including, `end`, oldest first.
 pub(crate) fn log_range(
     connection: &Connection,
     topic: &TopicId,
@@ -279,8 +265,6 @@ pub(crate) fn log_range(
     )
 }
 
-/// The author's valid operations whose timestamp is `start` or later and
-/// before `end`, in the log's order. Without a bound, that side is open.
 pub(crate) fn log_between_timestamps(
     connection: &Connection,
     topic: &TopicId,
@@ -297,7 +281,6 @@ pub(crate) fn log_between_timestamps(
     )
 }
 
-/// The author's valid operations that `also` holds for, oldest first.
 /// `also` names its own parameters from `?4` on.
 fn log_where(
     connection: &Connection,
@@ -319,8 +302,7 @@ fn log_where(
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Each author with a valid operation in the topic and how many they have.
-/// A valid log has no gaps, so that is one past its highest sequence number.
+/// A valid log has no gaps, so `MAX(seq) + 1` is its length.
 pub(crate) fn log_lengths(
     connection: &Connection,
     topic: &TopicId,
@@ -336,7 +318,6 @@ pub(crate) fn log_lengths(
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// The operation with this hash, whatever its status.
 pub(crate) fn op(connection: &Connection, hash: &OpHash) -> rusqlite::Result<Option<StoredOp>> {
     Ok(connection
         .prepare_cached(&format!(
@@ -354,8 +335,6 @@ pub(crate) fn op(connection: &Connection, hash: &OpHash) -> rusqlite::Result<Opt
         .optional()?)
 }
 
-/// The topic of the first operation to arrive that names the blob and the
-/// rules have not refused.
 pub(crate) fn topic_naming_blob(
     connection: &Connection,
     blob: &BlobHash,
@@ -373,8 +352,6 @@ pub(crate) fn topic_naming_blob(
         .optional()?)
 }
 
-/// Each blob an operation the rules have not refused names, with the
-/// operation's topic and author, in the order they arrived.
 pub(crate) fn blobs_named(
     connection: &Connection,
 ) -> rusqlite::Result<Vec<(TopicId, Author, BlobHash)>> {
@@ -397,7 +374,6 @@ pub(crate) fn blobs_named(
 pub(crate) struct StoredOp {
     pub topic: TopicId,
     pub status: Status,
-    /// Its position in its author's log.
     pub seq: u64,
     pub op: Op,
 }
@@ -405,8 +381,6 @@ pub(crate) struct StoredOp {
 const OP_COLUMNS: &str = "seq, hash, author, timestamp, op_type, payload, rules,
     (SELECT group_concat(blob, ',' ORDER BY place) FROM operation_blobs WHERE op = operations.hash)";
 
-/// The operation a row of `OP_COLUMNS` holds, with its position in its
-/// author's log.
 fn logged_op(row: &rusqlite::Row<'_>) -> rusqlite::Result<(u64, Op)> {
     let payload: String = row.get(5)?;
     let blobs: Option<String> = row.get(7)?;
@@ -429,7 +403,6 @@ fn logged_op(row: &rusqlite::Row<'_>) -> rusqlite::Result<(u64, Op)> {
     Ok((row.get(0)?, op))
 }
 
-/// Where the author's next operation goes in their log of the topic.
 pub(crate) fn next_seq(
     connection: &Connection,
     topic: &TopicId,

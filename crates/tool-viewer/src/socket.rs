@@ -1,8 +1,3 @@
-//! The bridge between a tool's frame in someone's browser and the tool's
-//! node here: the page around the frame passes on the tool's calls, and
-//! hears back their answers and what the tool hears in the app: new
-//! operations, and short-lived messages.
-//!
 //! The page sends `{ id, method, args }` for each call. It hears, as JSON:
 //! - `{ kind: "ready", tool, name }` once the tool's node is open, `tool`
 //!   being the folder its files are served from;
@@ -39,7 +34,6 @@ use crate::{AppState, NEEDS_THE_APP, ReadOnlyAnswer, bundle_in, decide_for_viewe
 
 /// More than any call of the tool API that only reads.
 const MAX_MESSAGE_BYTES: usize = 64 * 1024;
-/// Calls answered at once for one page: more wait.
 const CALLS_AT_ONCE: usize = 16;
 
 #[derive(Deserialize)]
@@ -91,7 +85,6 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHas
         return;
     }
 
-    // Everything for the page goes through one writer.
     let (tell, mut told) = mpsc::channel::<Value>(256);
     let writing = tokio::spawn(async move {
         while let Some(message) = told.recv().await {
@@ -163,9 +156,8 @@ async fn answer(node: &ToolNode, call: ToolCall, topics: &PageTopics) -> Value {
     result(node.answer(call).await.map_err(|error| error.to_string()))
 }
 
-/// The topics a page had the viewer open. Anyone may open a page, and have
-/// the tool subscribe to any number of keys: past `limit`, a new one is
-/// refused.
+/// Anyone may open a page: without `limit` it could have the viewer sync any
+/// number of topics.
 struct PageTopics {
     opened: Mutex<HashSet<(String, String)>>,
     limit: usize,
@@ -186,7 +178,6 @@ impl PageTopics {
     }
 }
 
-/// What the tool hears, as the app tells it.
 async fn forward_node_events(
     node: Arc<ToolNode>,
     mut events: NodeEvents,

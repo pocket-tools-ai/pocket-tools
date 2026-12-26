@@ -1,5 +1,3 @@
-//! For tests of devices: a relay in memory, and what they read and wait on.
-
 use std::{path::Path, sync::Arc, time::Duration};
 
 use tool::{Op, Tool, TopicId};
@@ -13,7 +11,6 @@ pub async fn open_blobs_with_fast_gc(dir: &Path) -> Blobs {
         .unwrap()
 }
 
-/// The node of a tool this device has installed: `blobs` has its bundle.
 pub async fn open_node_of_installed_tool(
     tool: Arc<Tool>,
     credentials: &Credentials,
@@ -35,7 +32,6 @@ pub async fn open_node_of_installed_tool(
     .unwrap()
 }
 
-/// Every operation of the topic the node has now, each log in order.
 pub fn ops_in(node: &ToolNode, topic: TopicId) -> Vec<Op> {
     let logs = &node.store.logs;
     let mut ops = Vec::new();

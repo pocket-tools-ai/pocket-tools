@@ -9,7 +9,6 @@ use super::*;
 
 const COMMIT: &str = "c0ffee";
 
-/// Answers as GitHub does for one repository, `someone/tools`, with `files`.
 async fn github_with(files: &[(&str, &str)]) -> (GithubRepositories, Arc<AtomicUsize>) {
     let tree: Vec<_> = files
         .iter()

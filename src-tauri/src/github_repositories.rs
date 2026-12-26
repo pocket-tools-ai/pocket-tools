@@ -1,5 +1,4 @@
-//! Public repositories on GitHub, for the coding agent to read and to copy
-//! from. Nothing of the person or their tools is sent.
+//! Nothing of the person or their tools is sent.
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -21,7 +20,7 @@ const MAX_LISTED: usize = 500;
 const DOWNLOADS_AT_ONCE: usize = 8;
 /// With nothing coming in, not in all: on a slow phone a library takes minutes.
 const SILENCE_LIMIT: Duration = Duration::from_secs(30);
-/// What a repository has in the place of a file it keeps in Git LFS.
+/// What stands for a file kept in Git LFS.
 const LFS_POINTER_START: &[u8] = b"version https://git-lfs.github.com/spec/";
 
 #[derive(thiserror::Error, Debug)]
@@ -70,7 +69,6 @@ impl Display for Repository {
 }
 
 impl Repository {
-    /// `owner/name`, or its address on GitHub.
     fn parse(text: &str) -> Result<Self, RepositoryError> {
         let short = text.trim().trim_end_matches('/');
         let short = short.strip_prefix("https://github.com/").unwrap_or(short);
@@ -92,8 +90,7 @@ impl Repository {
     }
 }
 
-/// The files of a repository at one commit, so that what is read and copied
-/// goes together whatever is pushed meanwhile.
+/// At one commit, so that what is read and copied goes together whatever is pushed meanwhile.
 struct Snapshot {
     repository: Repository,
     commit: String,
@@ -101,7 +98,7 @@ struct Snapshot {
 }
 
 impl Snapshot {
-    /// The files in a folder, by their path inside it. All of them for ``.
+    /// By their path inside it.
     fn files_in(&self, folder: &str) -> Result<BTreeMap<&str, usize>, RepositoryError> {
         let folder = folder.trim_matches('/');
         let files: BTreeMap<&str, usize> = self
@@ -137,8 +134,6 @@ pub fn join_folder(folder: &str, path: &str) -> String {
     }
 }
 
-/// A line for each file or, when there are many, for each file and folder
-/// directly there, with how many files that has.
 fn listing(files: &BTreeMap<&str, usize>) -> String {
     if files.len() <= MAX_LISTED_WHOLE {
         let lines = files
@@ -238,7 +233,7 @@ impl GithubRepositories {
         }
     }
 
-    /// What there is in a folder, or in all of it as it is now.
+    /// Only listing it whole looks for a newer commit.
     pub async fn list(
         &self,
         repository: &str,
@@ -262,8 +257,7 @@ impl GithubRepositories {
         String::from_utf8(contents).map_err(|_| RepositoryError::NotText(path.to_string()))
     }
 
-    /// The files in a folder by their path inside it, or only those at
-    /// `paths`, each a file or a folder with all that is in it.
+    /// By their path inside the folder; each of `paths` is a file or a folder in it.
     pub async fn files(
         &self,
         repository: &str,
@@ -302,7 +296,7 @@ impl GithubRepositories {
             .await
     }
 
-    /// As the repository was when it was last listed whole.
+    /// As it was when last listed whole.
     async fn snapshot(&self, repository: &Repository) -> Result<Arc<Snapshot>, RepositoryError> {
         let seen = self.seen.lock().unwrap().get(repository).cloned();
         match seen {
@@ -311,7 +305,7 @@ impl GithubRepositories {
         }
     }
 
-    /// As the repository is now or, while GitHub doesn't say, as it was.
+    /// As it was, while GitHub doesn't say how it is now.
     async fn newest_snapshot(
         &self,
         repository: &Repository,

@@ -22,9 +22,7 @@ if (isWebviewTooOld()) {
 }
 
 await refetchOnAppChanges();
-// A tool's own window shows the tool alone, and none of the app's data.
-// The launcher shows once the installed tools are known, never as empty
-// while they load.
+// So that the launcher never shows as empty while the tools load.
 if (!toolOfThisWindow) {
 	await Promise.all([
 		queryClient.query(toolQueries.installed()).catch(error => {

@@ -10,8 +10,6 @@ const PROBE = readFileSync(
 
 type Listener = (event: object) => void;
 
-/** A page at `href` with the probe in it, as far as it takes to hear what
- * went wrong. */
 function probedPage(href: string) {
 	const listeners: Record<string, Listener> = {};
 	const timers: (() => void)[] = [];

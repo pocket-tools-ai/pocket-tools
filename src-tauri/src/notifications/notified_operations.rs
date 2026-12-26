@@ -1,24 +1,18 @@
-//! Which operations have already been shown as a notification on this
-//! device, whoever showed them: the app as its node takes an operation in, or
-//! the handler of a push, which on iOS runs in a process of its own over the
-//! same files. Each shows an operation only if it is the first to record it,
-//! so the same operation never shows twice.
+//! The app and the handler of a push, which on iOS runs in a process of its own, write to the same
+//! file: each shows an operation only if it is the first to record it.
 
 use std::{path::Path, time::Duration};
 
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use tool::OpHash;
 
-/// One for the whole device, every tool's operations together. Cheap to
-/// clone.
 #[derive(Clone, Debug)]
 pub struct NotifiedOperations {
     pool: sqlx::SqlitePool,
 }
 
 impl NotifiedOperations {
-    /// Opens the record at `path`, made if there is none. Two processes may
-    /// write to it at once: WAL, and waiting for the other's write.
+    /// Two processes may write to it at once: WAL, and waiting for the other's write.
     pub async fn open(path: &Path) -> Result<Self, sqlx::Error> {
         let options = SqliteConnectOptions::new()
             .filename(path)
@@ -45,8 +39,7 @@ impl NotifiedOperations {
         Ok(NotifiedOperations { pool })
     }
 
-    /// Claims the notification of the operation `hash` for the caller, to show
-    /// it. False if another path claimed it before: it is that one's.
+    /// False if it was claimed before.
     pub async fn claim(&self, hash: &OpHash) -> Result<bool, sqlx::Error> {
         let inserted = sqlx::query(
             "INSERT OR IGNORE INTO notified_operations (hash, notified_at) VALUES (?, ?)",
@@ -77,7 +70,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("notified.db");
         let app = NotifiedOperations::open(&path).await.unwrap();
-        // As the push handler would, over the same file.
         let push = NotifiedOperations::open(&path).await.unwrap();
         let (one, other) = (OpHash::from([1; 32]), OpHash::from([2; 32]));
 

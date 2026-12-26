@@ -1,7 +1,3 @@
-//! Tool files the system hands the app: a `.tool` someone tapped in a chat, in
-//! their downloads or in a file manager. They wait with the rest of what the
-//! app is opened with (`open_requests.rs`).
-
 use std::{io::Read, path::Path};
 
 use tool::ToolBundle;
@@ -12,7 +8,7 @@ use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
 use crate::links::MAX_ZIP_BYTES;
 
 pub const EXTENSION: &str = "tool";
-/// What a tool file may unpack to, so a stranger's file can't fill the device.
+/// So a stranger's file can't fill the device.
 const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(thiserror::Error, Debug)]
@@ -37,8 +33,7 @@ pub fn is_tool_file(url: &Url) -> bool {
     }
 }
 
-/// The files among a command line's arguments, which is how Linux and Windows
-/// open a file with the app: a path, relative to `cwd`, or a `file://` URL.
+/// Linux and Windows open a file with the app by passing it as an argument.
 pub fn tool_files_in_args(args: impl IntoIterator<Item = String>, cwd: &Path) -> Vec<Url> {
     args.into_iter()
         .filter_map(|arg| match Url::parse(&arg) {
@@ -51,8 +46,6 @@ pub fn tool_files_in_args(args: impl IntoIterator<Item = String>, cwd: &Path) ->
         .collect()
 }
 
-/// Where the tool file `url_or_path` names is: a URL the system handed over,
-/// or the path of a file dropped on the app.
 fn url_of(url_or_path: &str) -> Option<Url> {
     let url = match Url::parse(url_or_path) {
         Ok(url) => url,
@@ -62,9 +55,7 @@ fn url_of(url_or_path: &str) -> Option<Url> {
     is_tool_file(&url).then_some(url)
 }
 
-/// Reads the tool file at a URL or a path, through the fs plugin, which also reads Android's
-/// `content://` addresses: a `.tool` is a zip of the tool's files, only a
-/// way to carry them outside the app.
+/// Through the fs plugin, which also reads Android's `content://` addresses.
 pub fn read(app: &AppHandle, url_or_path: &str) -> Result<ToolBundle, OpenedFileError> {
     let url = url_of(url_or_path)
         .ok_or_else(|| OpenedFileError::NotAToolFile(url_or_path.to_string()))?;

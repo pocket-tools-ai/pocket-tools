@@ -10,7 +10,6 @@ use tool_editor::{Draft, SimulatedBackend, blank_tool_files};
 use tool_node::NodeEvent;
 use tool_store::{Database, StoreEvent, ToolStore};
 
-/// The person editing.
 fn me() -> Author {
     Author::fictional("me")
 }
@@ -22,8 +21,6 @@ fn anna() -> Author {
 const THEIR_SPACE: &str = "00000000000000000000000000000000000000000000000000000000000000a2";
 const NOWHERE: &str = "00000000000000000000000000000000000000000000000000000000000000a3";
 
-/// A call the draft on show makes, as its page does: a method's name and its
-/// arguments.
 fn call(backend: &mut SimulatedBackend, method: &str, args: &[Value]) -> Result<Value, String> {
     let answered = backend.answer(ApiCall::parse(method, args)?);
     answered
@@ -57,8 +54,6 @@ fn list(validate: &str) -> TestTool {
 const SOME_TEXT: &str = "export function validate(op) { return op.payload.text.length > 0; }";
 const LONG_TEXT: &str = "export function validate(op) { return op.payload.text.length > 4; }";
 
-/// A tool this device made and has not published, the draft of its first
-/// version, and the simulated backend it runs on.
 fn made_just_now(files: ToolBundle) -> (SimulatedBackend, Draft) {
     let made = Arc::new(files.made_by_fictional_author("me").compile().unwrap());
     let empty = Database::open_in_memory().unwrap();
@@ -70,7 +65,6 @@ fn new_tool(validate: &str) -> (SimulatedBackend, Draft) {
     made_just_now(files(validate))
 }
 
-/// The draft becomes these files, as after a change in the editor.
 fn change_draft(backend: &mut SimulatedBackend, draft: &Draft, files: ToolBundle) {
     let next = draft
         .clone()
@@ -86,8 +80,6 @@ fn items_topic(backend: &mut SimulatedBackend) -> String {
     items.as_str().unwrap().to_string()
 }
 
-/// Every operation of the topic, read as a tool reads it: each log's length,
-/// then all of each log. Oldest first by their authors' clocks.
 fn ops(backend: &mut SimulatedBackend, topic: &str) -> Vec<Value> {
     let logs = call(backend, "allLogsForTopic", &[json!(topic)]).unwrap();
     let mut ops = Vec::new();
@@ -122,8 +114,6 @@ fn add(backend: &mut SimulatedBackend, topic: &str, text: &str) -> Result<Value,
     call(backend, "createOperation", &args)
 }
 
-/// A shopping list someone made, as a device that has it holds it: with
-/// "llet", which Anna wrote under the rules of its first version.
 fn real_list() -> (Arc<Tool>, ToolStore, TopicId) {
     let nonce = GenesisNonce::from([0; 16]);
     let running = files(SOME_TEXT)
@@ -185,7 +175,7 @@ fn a_tool_reads_each_log_by_position_and_by_time() {
     let items = items_topic(&mut backend);
     for text in ["pomes", "pa", "oli"] {
         add(&mut backend, &items, text).unwrap();
-        // Each at a time of its own, as a person writes them.
+        // For each to have a timestamp of its own.
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
@@ -229,7 +219,6 @@ fn it_starts_with_a_copy_of_what_the_tool_has_and_nothing_written_leaves_it() {
     let (running, real, real_items) = real_list();
     let (mut backend, _) = on_a_copy_of(&running, &real);
 
-    // The tool finds its topic under the id it really has.
     let items = items_topic(&mut backend);
     assert_eq!(items, real_items.to_string());
     add(&mut backend, &items, "pomes").unwrap();
@@ -247,13 +236,10 @@ fn new_rules_clear_what_was_written_here_but_never_the_copy() {
     let items = items_topic(&mut backend);
     add(&mut backend, &items, "pomes").unwrap();
 
-    // A change of the look alone clears nothing.
     let restyled = TestTool::from(&files(SOME_TEXT)).icon("<svg></svg>");
     change_draft(&mut backend, &draft, restyled.bundle());
     assert_eq!(texts(&mut backend, &items), ["llet", "pomes"]);
 
-    // The draft now wants longer names, as the version after the running
-    // one. "llet" is shorter, and stays: it is valid by the rules of its day.
     change_draft(&mut backend, &draft, files(LONG_TEXT));
 
     assert_eq!(texts(&mut backend, &items), ["llet"]);
@@ -261,7 +247,6 @@ fn new_rules_clear_what_was_written_here_but_never_the_copy() {
     add(&mut backend, &items, "formatge").unwrap();
     assert_eq!(texts(&mut backend, &items), ["llet", "formatge"]);
 
-    // And back to the rules the tool runs, which its author did publish.
     change_draft(&mut backend, &draft, files(SOME_TEXT));
     assert_eq!(texts(&mut backend, &items), ["llet"]);
     add(&mut backend, &items, "pa").unwrap();
@@ -275,14 +260,10 @@ fn a_new_tool_is_the_one_its_first_version_would_begin() {
     change_draft(&mut backend, &draft, files(SOME_TEXT));
     let items = items_topic(&mut backend);
     add(&mut backend, &items, "pa").unwrap();
-    // The same rules: the same tool, with what was written in it.
     change_draft(&mut backend, &draft, files(SOME_TEXT));
     assert_eq!(items_topic(&mut backend), items);
     assert_eq!(texts(&mut backend, &items), ["pa"]);
 
-    // Nothing was published under the rules it had, so with others it
-    // begins with those, as its first version will: the same author's,
-    // with no past, and named after them.
     let stricter = draft
         .clone()
         .with_files(&files(LONG_TEXT))
@@ -408,8 +389,6 @@ fn a_private_topic_has_members_and_only_they_write() {
     assert_eq!(with_joan.len(), 2);
     assert_eq!(with_joan[1], json!({ "member": joan, "access": "write" }));
 
-    // The topic and who is in it outlast a change of the rules; what was
-    // written in it does not.
     change_draft(&mut backend, &draft, files(LONG_TEXT));
     assert_eq!(members(&mut backend).len(), 2);
     assert!(ops(&mut backend, space.as_str().unwrap()).is_empty());
@@ -418,8 +397,6 @@ fn a_private_topic_has_members_and_only_they_write() {
     call(&mut backend, "removeMember", &[space.clone(), joan]).unwrap();
     assert_eq!(members(&mut backend).len(), 1);
 
-    // One started elsewhere stays empty and closed: nobody is here to let
-    // this device in.
     let theirs = call(
         &mut backend,
         "joinSpace",
@@ -427,7 +404,6 @@ fn a_private_topic_has_members_and_only_they_write() {
     )
     .unwrap();
     assert!(write(&mut backend, &theirs).is_err());
-    // Group changes are never a tool's to write.
     let forged = call(
         &mut backend,
         "createOperation",
@@ -442,7 +418,6 @@ fn the_blank_files_make_a_tool_once_someone_makes_one_of_them() {
     assert!(!blank.files().contains_key("genesis.json"));
     let tool = blank.made_by_fictional_author("me").compile().unwrap();
 
-    // The page asks what it is called.
     let index = std::str::from_utf8(tool.ui_file("index.html").unwrap()).unwrap();
     assert!(!index.contains("compra"));
     assert!(tool.icon().as_str().contains(">L</text>"));

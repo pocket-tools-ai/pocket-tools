@@ -12,9 +12,6 @@ use tool_store::{Database, ReceivedOp, StoreError, ToolStore, WriteRejection};
 
 const SCHEMA: &str = r#"{ "type": "object" }"#;
 
-/// Items, and what refers to them: a `step` names the one before it in
-/// `after`, back to an item, as the moves of a game do; `thank` reads its
-/// author's last two items.
 fn chain_tool() -> Arc<Tool> {
     let tool = TestTool::new()
         .public_topic("items")
@@ -67,14 +64,12 @@ fn chain() -> Chain {
     Chain { store, topic }
 }
 
-// A store stops naming the blobs of an operation once it refuses it, which
-// is what tells a refused operation from one that still waits: neither is
-// in a log.
+// Each operation names a blob of its own: a store stops naming it once it
+// refuses the operation, which tells refused from waiting.
 fn blob_of(op: &str) -> BlobHash {
     BlobHash::of(op.as_bytes())
 }
 
-/// What `by` wrote at `seq`, called `{by}-{seq}`.
 fn written(chain: &Chain, by: &str, seq: u64, op_type: &str, payload: Value) -> ReceivedOp {
     let name = format!("{by}-{seq}");
     ReceivedOp {
@@ -106,7 +101,6 @@ impl Chain {
         self.store.receive(&self.topic, &received).unwrap();
     }
 
-    /// The valid operations, by name, in the order of their hashes.
     fn valid(&self) -> Vec<OpHash> {
         let mut hashes: Vec<OpHash> = whole_logs(&self.store, &self.topic)
             .into_iter()
@@ -127,7 +121,6 @@ impl Chain {
     }
 }
 
-/// The operations called by these names, in the order of their hashes.
 fn ops(names: &[&str]) -> Vec<OpHash> {
     let mut hashes: Vec<OpHash> = names.iter().map(|name| op_hash(name)).collect();
     hashes.sort();
@@ -244,8 +237,8 @@ fn an_op_naming_one_that_ends_up_refused_is_refused() {
     assert!(chain.is_refused("joan-0"));
 }
 
-// A device that does not follow the other topic never learns where the
-// operation is, so none may answer for it: every device holds it alike.
+// A device that does not follow the other topic can't know where the
+// operation is, so every device has it wait.
 #[test]
 fn an_op_naming_one_of_another_topic_waits_for_ever() {
     let chain = chain();
@@ -264,7 +257,6 @@ fn an_op_naming_one_of_another_topic_waits_for_ever() {
         .unwrap();
     assert!(chain.is_waiting("joan-0"));
 
-    // Nor is the versions topic's own.
     chain.receive(steps(&chain, "anna", 0, "version-1"));
     assert!(chain.is_waiting("anna-0"));
     assert!(chain.valid().is_empty());
@@ -333,8 +325,6 @@ fn a_draft_names_only_operations_this_device_has_valid_in_its_topic() {
     );
 }
 
-/// What `by` signed at `seq` beside `{by}-{seq}`, forking their log there:
-/// called `{by}-{seq}-fork`.
 fn forks(chain: &Chain, by: &str, seq: u64, text: &str) -> ReceivedOp {
     let mut fork = adds(chain, by, seq, text);
     let name = format!("{by}-{seq}-fork");
@@ -367,8 +357,7 @@ fn a_log_forked_before_it_is_judged_is_refused_from_the_fork_on_whatever_comes_f
     }
 }
 
-// A valid operation is never taken back: the rules of others may have read
-// it. Only what was not judged yet goes with the fork.
+// A valid operation is never taken back: others' rules may have read it.
 #[test]
 fn a_fork_found_after_the_first_was_valid_refuses_the_rest() {
     let chain = chain();

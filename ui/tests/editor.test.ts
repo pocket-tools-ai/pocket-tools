@@ -1,8 +1,3 @@
-// The tool editor's conversation and its coding agent's loop, against a
-// simulated agent gateway that speaks the Messages API's stream, and
-// an app the test stands in for: what is said as a request runs, ends, is
-// stopped, or is refused for want of a plan; that a change is done only
-// once it passes the check; and what the model is sent.
 import type { UIMessage } from '@tanstack/ai';
 import assert from 'node:assert/strict';
 import { type ServerResponse, createServer } from 'node:http';
@@ -25,14 +20,11 @@ import { m } from '../src/lib/paraglide/messages.js';
 import { queryClient } from '../src/lib/queries/client.ts';
 import { editorQueries } from '../src/lib/queries/editor.ts';
 
-/** What the simulated model does with one call: what it says or asks for,
- * after it thought, if `thinks` says what; `stalls` if it never ends. */
+/** `stalls` if it never ends. */
 type Answer =
 	| ({ thinks?: string; stalls?: true } & (
 			| { says: string }
 			| { asks: string; input: object }
-			/** Searches the web, as the provider does within the call, then
-			 * says. */
 			| { searches: string; says: string }
 	  ))
 	| { refuses: number }
@@ -42,15 +34,13 @@ type Answer =
 interface Call {
 	body: any;
 	hungUp: boolean;
-	/** The blocks the model answered with, whole, as the provider keeps
-	 * them for the next call to send back. */
+	/** As the provider keeps them for the next call to send back. */
 	returned: object[];
 }
 
 const gateway = {
 	answers: [] as Answer[],
 	calls: [] as Call[],
-	/** Called with each call, before it is answered. */
 	until: Promise.resolve(),
 };
 
@@ -58,15 +48,12 @@ function event(res: ServerResponse, type: string, data: object) {
 	res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
 }
 
-/** One block of an answer: how it starts, what follows it, and what it is
- * once whole. */
 interface Streamed {
 	start: object;
 	deltas: object[];
 	whole: object;
 }
 
-/** The blocks `answer` streams, in order. */
 function blocksOf(
 	answer: Exclude<Answer, 'holds' | { refuses: number }>,
 	call: number,
@@ -193,10 +180,7 @@ after(() => {
 	server.close();
 });
 
-/** Who is signed in, as the app's store keeps it. */
 let session: string | null;
-// The app's own plugins, as far as the interface calls them here: the store
-// that keeps the session.
 Object.assign(globalThis, {
 	window: {
 		__TAURI_INTERNALS__: {
@@ -210,12 +194,9 @@ Object.assign(globalThis, {
 	},
 });
 
-/** What the app was asked to do on the attempt, in order. */
 let done: string[];
-/** What the app's check says of each change the model says it finished. */
 let failing: (string | null)[];
 let kept: Value | null;
-/** Holds the app's edits until the test lets them go. */
 let editing: Promise<void>;
 
 beforeEach(() => {
@@ -282,7 +263,6 @@ const said = (conversation: Conversation) =>
 		isWorking ?? false,
 	]);
 
-/** Once everything that was answered has been taken in. */
 const settled = () => new Promise(resolve => setTimeout(resolve, 20));
 
 async function until(what: string, holds: () => boolean) {
@@ -293,7 +273,6 @@ async function until(what: string, holds: () => boolean) {
 	assert.fail(`never: ${what}`);
 }
 
-/** The messages a call to the model was sent, as role and text. */
 const sent = (call: Call) =>
 	call.body.messages.map((message: any) => [
 		message.role,
@@ -382,7 +361,6 @@ test('what the model asks for is done on the attempt, and shows while it is', as
 	]);
 	edited();
 	assert.equal(await asking, 'El títol ara diu Llista.');
-	// What the tool did is the next thing the model reads.
 	const results = gateway.calls[1].body.messages.at(-1).content;
 	assert.equal(results[0].type, 'tool_result');
 	assert.equal(results[0].content, 'done');
@@ -433,7 +411,6 @@ test('a question is offered the same tools as a change, the web among them', asy
 		],
 	);
 	assert.deepEqual(gateway.calls[1].body.tools, gateway.calls[0].body.tools);
-	// The provider runs those: the gateway says in which version.
 	assert.deepEqual(
 		gateway.calls[0].body.tools
 			.filter(({ name }: any) => name.startsWith('web_'))
@@ -456,11 +433,9 @@ test('what the model found on the web stays in the conversation, and the app run
 		await conversation.ask('change', 'fes-ho una llista'),
 		'Ara és una llista.',
 	);
-	// The search was the model's whole turn: nothing of the app's was asked.
 	assert.deepEqual(done, ['begin change', 'check', 'commit']);
 	await conversation.ask('change', 'amb títol');
 
-	// The next change reads the search and what it found as they were.
 	const answered = gateway.calls[1].body.messages.find(
 		(message: any) =>
 			message.role === 'assistant' &&
@@ -501,7 +476,6 @@ test('searching and reading the web say what they are at', () => {
 	);
 });
 
-// Its answer shows as an answer, once it is one, and never before.
 test('what the model writes is not shown while the request runs', async () => {
 	const { conversation } = anEditor();
 	gateway.answers = [{ says: 'El títol ara diu Llista.', stalls: true }];
@@ -529,7 +503,6 @@ test('a stopped change hangs up on the model, says so, and whoever asked is told
 	assert.ok(done.includes('abort'));
 	assert.ok(!done.includes('commit'));
 	await until('the gateway is hung up on', () => gateway.calls[0].hungUp);
-	// The next request knows nothing of it.
 	gateway.answers = [{ says: 'Diu Hola.' }];
 	await conversation.ask('question', 'què diu?');
 	assert.deepEqual(sent(gateway.calls[1]), [
@@ -570,7 +543,6 @@ test('what was typed without a plan is back in the text box while the plan is of
 	);
 
 	assert.deepEqual(said(conversation), []);
-	// Nothing is asked again.
 	assert.equal(gateway.calls.length, 1);
 	assert.ok(done.includes('abort'));
 });
@@ -600,7 +572,6 @@ test('every request gets what came before whole, questions too', async () => {
 	await conversation.ask('question', 'i ara què diu?');
 	await conversation.ask('change', 'deixa-ho així');
 
-	// The person sees each answer, whatever the model was sent.
 	assert.deepEqual(said(conversation), [
 		['agent', 'El títol ara diu Llista.', false],
 		['agent', 'Diu Llista.', false],
@@ -665,9 +636,8 @@ test('a request that was stopped or failed is not sent again, and every answered
 	);
 });
 
-/** What a call says, without where it asks the provider to cache: that is
- * no part of the conversation. A message said in words alone is the same
- * as one made of a text block. */
+/** Without where it asks the provider to cache, which is no part of what it
+ * says. */
 function asSaid(value: any): any {
 	if (Array.isArray(value)) return value.map(asSaid);
 	if (value === null || typeof value !== 'object') return value;
@@ -680,8 +650,7 @@ function asSaid(value: any): any {
 }
 
 // The model's thinking, and the prompt cache, hold only for a conversation
-// sent again as it was: each call is the one before, with what the model
-// answered to it, as it answered, and what is new after.
+// sent again as it was.
 test('each call to the model is the one before it, with its answer and what is new', async () => {
 	const { conversation } = anEditor();
 	gateway.answers = [

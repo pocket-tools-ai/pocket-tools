@@ -1,6 +1,5 @@
-//! What this device knows of the blobs the tool stored on it, which their
-//! bytes do not say: an operation names hashes and nothing else, so none of
-//! this travels.
+//! What only this device knows of the blobs it stored: an operation names just
+//! their hashes, so none of this travels.
 
 use rusqlite::{OptionalExtension, params};
 use tool::{BlobHash, TopicId};
@@ -10,8 +9,6 @@ use crate::{
     database::{SharedDatabase, hex_column_if_written},
 };
 
-/// What one blob may weigh: what a device keeps for a tool, hands the relay
-/// and fetches from anyone.
 pub const MAX_BLOB_BYTES: u64 = 50 * 1024 * 1024;
 
 pub(crate) const SCHEMA: &str = "
@@ -25,14 +22,11 @@ CREATE TABLE IF NOT EXISTS stored_blobs (
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StoredBlob {
-    /// What kind of bytes it holds, as the tool said.
     pub mime: String,
-    /// The private topic it was encrypted for: only an operation there can
-    /// name it, and reading it decrypts it with that topic's secrets.
+    /// The private topic it is encrypted for.
     pub private_topic: Option<TopicId>,
 }
 
-/// Cheap to clone: every clone is the same data.
 #[derive(Clone)]
 pub struct StoredBlobs {
     database: SharedDatabase,
@@ -55,7 +49,7 @@ impl StoredBlobs {
         Ok(())
     }
 
-    /// Nothing for a blob that arrived from someone else.
+    /// None for a blob that arrived from someone else.
     pub fn get(&self, blob: &BlobHash) -> Result<Option<StoredBlob>, StoreError> {
         let found = self
             .database

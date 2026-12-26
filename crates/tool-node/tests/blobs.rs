@@ -13,7 +13,6 @@ use tool_node::{
     testing::{MemRelay, open_blobs_with_fast_gc, ops_in, until},
 };
 
-/// Not a real picture: its bytes are what matter.
 fn picture() -> Vec<u8> {
     (0..200_000u32).flat_map(|n| n.to_le_bytes()).collect()
 }
@@ -31,7 +30,6 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
         .store_blob(picture(), "image/png", Some(items.id()))
         .await
         .unwrap();
-    // In a topic in the open, the bytes are kept as they are.
     assert_eq!(picture_hash, BlobHash::of(&picture()));
     let named = items
         .publish(
@@ -41,9 +39,6 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
         )
         .await
         .unwrap();
-    // Marta is gone before Joan comes: only the relay has the picture. She
-    // did not leave before both the operation and the picture it names were
-    // there.
     marta.close_once_delivered(Duration::from_secs(60)).await;
     // The tool's version, `main` moving to it, and the item.
     assert_eq!(relay.count_operations_of(&marta.author()), 3);
@@ -82,7 +77,6 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
     joan.close().await;
 }
 
-/// A relay that keeps no blobs: whatever is handed to it is lost.
 struct NoBlobs;
 
 #[async_trait::async_trait]
@@ -141,8 +135,6 @@ async fn a_picture_the_relay_lacks_comes_from_whoever_wrote_in_the_topic() {
     joan.close().await;
 }
 
-/// What a relay says of a blob's size is only its word: a device fetches
-/// from whoever wrote in the topic all the same.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_picture_squatted_on_at_the_relay_comes_from_whoever_wrote_in_the_topic() {
     let relay = MemRelay::default();
@@ -200,7 +192,6 @@ async fn an_operation_can_only_name_blobs_on_the_device() {
     node.close().await;
 }
 
-/// An endpoint of nobody's network, dialing the node directly.
 async fn outsider() -> iroh::Endpoint {
     iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
         .bind()
@@ -227,8 +218,6 @@ async fn size_from(node: &ToolNode, alpn: &[u8], hash: BlobHash) -> Result<u64, 
         .map_err(|error| error.to_string())
 }
 
-/// Asks the node for the bundle as a list with everything it names, in one
-/// request.
 async fn whole_bundle_from(node: &ToolNode, alpn: &[u8], bundle: BlobHash) -> Result<(), String> {
     let folder = tempfile::tempdir().unwrap();
     let theirs = tool_node::Blobs::open(folder.path()).await.unwrap();
@@ -270,9 +259,6 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
         Ok(picture().len() as u64)
     );
     assert!(size_from(&node, &in_the_network, unnamed).await.is_err());
-    // The newest version's bundle is needed too: its list, and the files
-    // the list names. Asked as a list, though, a blob would bring along
-    // whatever it names, so nothing is served that way.
     let bundle = BlobHash::from(*node.tool().bundle().hash().as_bytes());
     let icon = BlobHash::of(node.tool().icon().as_str().as_bytes());
     assert!(size_from(&node, &in_the_network, bundle).await.is_ok());
@@ -282,14 +268,12 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
             .await
             .is_err()
     );
-    // Anyone outside it does not even speak the tool's protocol.
     let elsewhere = alpn_in(&[7; 32]);
     assert!(size_from(&node, &elsewhere, named).await.is_err());
     assert!(size_from(&node, iroh_blobs::ALPN, named).await.is_err());
     node.close().await;
 }
 
-/// The list, written anew with another look.
 fn restyled_list(previous: &tool::Tool) -> tool::Tool {
     TestTool::from(previous.bundle())
         .ui("style.css", "h1 { color: teal }")
@@ -353,8 +337,6 @@ async fn a_new_version_brings_only_the_files_that_changed() {
         fetched.push(hash);
     }
     fetched.sort();
-    // The bundle's list and the one file that changed: its names, and every
-    // other file, Joan had already.
     let mut changed = vec![
         tool::BlobHash::from(*next_bundle.as_bytes()),
         tool::BlobHash::of(b"h1 { color: teal }"),
@@ -386,7 +368,6 @@ async fn a_change_request_brings_the_version_it_was_made_from() {
     until_writable(&joan).await;
     let parent = joan.versions().list_versions().unwrap()[0].hash();
 
-    // Marta moves on, and in time lets the first version's files go.
     let next = restyled_list(&first);
     let (next_bundle, kept) = blobs.put_bundle(next.bundle()).await.unwrap();
     marta
@@ -405,7 +386,6 @@ async fn a_change_request_brings_the_version_it_was_made_from() {
     })
     .await;
 
-    // Joan, still on it, asks for a change.
     let mut files = first.bundle().files().clone();
     files.insert("ui/joan.css".to_string(), b"h1 { color: red }".to_vec());
     let edited = tool::ToolBundle::new(files).unwrap();
@@ -426,7 +406,6 @@ async fn a_change_request_brings_the_version_it_was_made_from() {
     let requests = marta.versions().list_change_requests().unwrap();
     assert_eq!(requests[0].merge_base.bundle, first_bundle);
 
-    // Once answered, only what was asked for stays.
     let declining = marta.versions().decline_change_request(requests[0].hash);
     declining.await.unwrap();
     until("Marta lets it go again", async || {
@@ -447,8 +426,8 @@ async fn a_version_that_lists_a_file_twice_is_refused() {
     let (bundle, _kept) = blobs.put_bundle(next.bundle()).await.unwrap();
     let listed = blobs.bundle_files(bundle).await.unwrap();
 
-    // Two styles under one name: reading every file gives the last, which
-    // is what is checked, and asking for one file gives the first.
+    // Reading every file gives the last style listed, which is what is checked,
+    // and asking for one file gives the first.
     let other = blobs.put(b"h1 { color: red }".to_vec()).await.unwrap();
     let mut twice = Collection::default();
     twice.push("ui/style.css".to_string(), other.hash());
@@ -476,8 +455,6 @@ async fn a_version_that_lists_a_file_twice_is_refused() {
     marta.close().await;
 }
 
-/// The blob, as whoever in the tool's network who asks the node for it gets
-/// it.
 async fn as_served(node: &ToolNode, blob: BlobHash) -> Vec<u8> {
     let folder = tempfile::tempdir().unwrap();
     let theirs = tool_node::Blobs::open(folder.path()).await.unwrap();
@@ -522,8 +499,6 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
         .await
         .unwrap();
 
-    // Stored for the private topic, the picture is encrypted to it: its
-    // hash is that of what travels, and what the operation names.
     let encrypted = marta
         .store_blob(picture(), "image/png", Some(secrets.id()))
         .await
@@ -544,14 +519,12 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
     assert_eq!(shown.bytes, picture());
     assert_eq!(shown.mime.as_deref(), Some("image/png"));
 
-    // A member reads it.
     let joans = until("the picture reaches Joan", async || {
         joan.read_blob(&encrypted).await.ok().flatten()
     })
     .await;
     assert_eq!(joans.bytes, picture());
 
-    // Anyone else in the network, and the relay, only ever get ciphertext.
     let served = as_served(&marta, encrypted).await;
     assert_ne!(served, picture());
     let whole = picture();
@@ -586,8 +559,6 @@ async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
             .await
     };
 
-    // Stored for no topic, or for one in the open, the picture is not
-    // encrypted: naming it here would hand it to everyone.
     let plain = node.store_blob(picture(), "image/png", None).await.unwrap();
     let refused = in_secrets(plain).await.unwrap_err().to_string();
     assert!(refused.contains("was not stored for this private topic"));
@@ -596,7 +567,6 @@ async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
     assert_eq!(for_items.await.unwrap(), plain);
     assert!(in_secrets(plain).await.is_err());
 
-    // Encrypted for another private topic, nobody here could read it.
     let for_others = node.store_blob(picture(), "image/png", Some(others.id()));
     let for_others = for_others.await.unwrap();
     assert!(in_secrets(for_others).await.is_err());
@@ -609,7 +579,6 @@ async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
     node.close().await;
 }
 
-/// The blobs the node keeps for its tool, whatever else keeps them.
 async fn kept_for_the_tool(node: &ToolNode) -> HashSet<BlobHash> {
     let tags = node.blobs().blobs_of_every_tool().store().tags();
     let prefix = format!("tool/{}/needed/", node.tool().id());
@@ -654,8 +623,6 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
         .unwrap();
     let next_list = BlobHash::from(*next_bundle.as_bytes());
     let style = BlobHash::of(b"h1 { color: teal }");
-    // Only the newest version's bundle is needed: the earlier one's list is
-    // no longer kept or served, and the files both have still are.
     until("only the new version's bundle is kept", async || {
         let kept = kept_for_the_tool(&node).await;
         (kept.contains(&next_list) && !kept.contains(&first_list)).then_some(kept)
@@ -666,8 +633,6 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
     assert!(size_from(&node, &alpn, next_list).await.is_ok());
     assert!(size_from(&node, &alpn, style).await.is_ok());
     assert!(size_from(&node, &alpn, first_list).await.is_err());
-    // The app keeps the bundle the tool runs, which is not the node's to
-    // let go of.
     let running = node
         .blobs()
         .blobs_of_every_tool()
@@ -712,9 +677,8 @@ async fn what_the_relay_holds_under_another_hash_is_refused() {
     );
 }
 
-/// A relay that counts the blobs it is sent, and leaves the first one sent
-/// without an answer and unkept, if asked to: as Supabase's gateway does
-/// over a connection another upload of the same blob left in a bad state.
+/// `first_never_answered` is what Supabase's gateway does over a connection
+/// another upload of the same blob left in a bad state.
 #[derive(Clone, Default)]
 struct Watched {
     relay: MemRelay,
@@ -798,7 +762,6 @@ async fn a_tool_reads_none_of_the_devices_other_blobs() {
     let dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
     let marta = open_list(dir.path(), &martas, &martas).await;
-    // As another tool on the device would have kept it.
     let _kept = marta
         .blobs()
         .blobs_of_every_tool()

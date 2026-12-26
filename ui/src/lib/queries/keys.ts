@@ -1,5 +1,4 @@
-// Under a tool's key is everything about it, so that what changes it as a
-// whole makes all of it be read again.
+// Nested, so that what changes a tool as a whole has all of it read again.
 import type { Changed } from '../bindings';
 
 const toolChangeRequests = (toolId: string) =>
@@ -7,13 +6,11 @@ const toolChangeRequests = (toolId: string) =>
 
 export const keys = {
 	installedTools: ['installedTools'] as const,
-	/** Both of the next two. */
 	identity: ['identity'] as const,
 	identityName: ['identity', 'name'] as const,
 	identityAvatarUrl: ['identity', 'avatarUrl'] as const,
 	identityPermissions: ['identityPermissions'] as const,
 	tool: (toolId: string) => ['tool', toolId] as const,
-	/** Both of the next two. */
 	toolChangeRequests,
 	changeRequestsToAnswer: (toolId: string) =>
 		[...toolChangeRequests(toolId), 'toAnswer'] as const,

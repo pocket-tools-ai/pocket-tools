@@ -1,8 +1,6 @@
 use tool::ToolError;
 use tool_store::MAX_BLOB_BYTES;
 
-/// Why a new version, a change request or the answer to one can't be, as
-/// things are.
 #[derive(thiserror::Error, Debug)]
 pub enum VersionRefusal {
     #[error("nothing changed")]

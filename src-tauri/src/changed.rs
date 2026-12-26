@@ -1,7 +1,5 @@
-//! What the interface reads again when something it shows changes: each
-//! command that changes anything answers with what it changed, and the
-//! interface hears of every change as a `Changed` event, also of those no
-//! command made, as what arrives from other devices.
+//! The interface also hears `Changed` events for what no command changed, such as what arrives
+//! from other devices.
 
 use serde::Serialize;
 use tauri::AppHandle;
@@ -16,7 +14,7 @@ use tools_runtime::ToolsChange;
     rename_all_fields = "camelCase"
 )]
 pub enum Changed {
-    /// Which tools there are, or what one is called or looks like.
+    /// Also when one's name or icon changes.
     InstalledTools,
     Tool {
         tool_id: ToolId,

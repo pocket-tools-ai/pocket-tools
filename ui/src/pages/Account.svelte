@@ -1,7 +1,4 @@
 <script lang="ts">
-	// Who the person is, as their identity tool says, and what their plan at
-	// the agent gateway has left: the gateway says, and refuses whoever is not
-	// signed in. It keeps no email or name, and is told none.
 	import { createQuery } from '@tanstack/svelte-query';
 	import {
 		Block,

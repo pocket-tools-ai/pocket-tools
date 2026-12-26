@@ -1,18 +1,12 @@
-//! The one report an agent reads: what stops a tool from being installed,
-//! and what made-up operations show about its rules.
-
 use tool::testing::TestTool;
 use tool_fuzzer::report::{Report, check};
 
 const REFUSES_NOTHING: &str = "rules/topics/items/ops/check-item/validate.js";
 
-/// A shared list where `check-item` refers to an `add-item`. `check_item` is
-/// the rule that says so.
 fn report_on(check_item: &str) -> Report {
     report_with(check_item, None)
 }
 
-/// The same, with its `scenarios.json` if it has one.
 fn report_with(check_item: &str, scenarios: Option<&str>) -> Report {
     let mut tool = TestTool::new()
         .public_topic("items")
@@ -64,8 +58,6 @@ fn rules_that_do_not_compile_are_a_problem() {
 
 #[test]
 fn what_made_up_operations_show_is_in_the_report() {
-    // It compiles and no scenario says otherwise, but once it finds the
-    // item it names, it never ends.
     let report =
         report_on("export function validate(op, ctx) { ctx.get(op.payload.item); for (;;) {} }");
 

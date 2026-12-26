@@ -1,5 +1,4 @@
-//! Executing a call to a function of this tool, on its data: see
-//! `docs/bridged-calls.md`.
+//! See `docs/bridged-calls.md`.
 
 use std::time::Instant;
 
@@ -12,8 +11,7 @@ use tool::{
 
 use crate::{ToolNode, ToolNodeError};
 
-/// The person's other tools, for the code of a function to call: a node is
-/// one tool's, and knows of no other.
+/// A node knows of no other tool, so whoever executes the call gives them.
 pub trait OtherTools: Sync {
     fn call(&self, call: CallToOtherTools) -> BoxFuture<'_, Result<Value, OtherToolsError>>;
 }
@@ -21,9 +19,8 @@ pub trait OtherTools: Sync {
 const STACK_BYTES: usize = 8 * 1024 * 1024;
 
 impl ToolNode {
-    /// Runs the code of `function` on this tool's data and gives its
-    /// output, once what it writes is published, all of it or nothing. The
-    /// code has until `deadline` to return: publishing is never cut short.
+    /// Publishes all the code writes, or nothing. `deadline` is for the code:
+    /// publishing is never cut short.
     pub async fn execute_call(
         &self,
         function: &ToolFunction,
@@ -44,9 +41,8 @@ impl ToolNode {
         Ok(output)
     }
 
-    /// The code runs to its end, waiting for what it reads. On a thread of
-    /// its own: each tool it calls runs its own code inside this one's,
-    /// which an ordinary thread has no stack for.
+    /// On a thread of its own: each tool it calls runs its code inside this
+    /// one's, which an ordinary thread has no stack for.
     fn run_code(
         &self,
         function: &ToolFunction,
@@ -75,8 +71,6 @@ impl ToolNode {
         })
     }
 
-    /// Whether it would be published: the rules accept it, and in a private
-    /// topic this device may write.
     fn check_can_create(&self, operation: &OperationToCreate) -> Result<(), ToolNodeError> {
         let OperationToCreate {
             topic_id,

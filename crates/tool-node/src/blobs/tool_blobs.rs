@@ -1,7 +1,3 @@
-//! The blobs of one tool, as the node hands them out: what the tool stores
-//! and shows, and the sync that keeps what its operations name (`sync.rs`),
-//! for as long as the node runs.
-
 use std::{
     sync::{Arc, Mutex},
     time::Duration,
@@ -23,16 +19,13 @@ use crate::{
     open_topic::{Task, spawn},
 };
 
-/// A blob as a tool shows it.
 pub struct ShownBlob {
     pub bytes: Vec<u8>,
-    /// What the tool said it was when it stored it, if it was on this
-    /// device.
+    /// None if the blob came from someone else.
     pub mime: Option<String>,
 }
 
-/// A blob as this device keeps it: one of a private topic is encrypted to
-/// the topic's space.
+/// Its bytes are encrypted if it is of a private topic.
 pub(crate) struct BlobAsStored {
     pub bytes: Vec<u8>,
     pub mime: Option<String>,
@@ -41,18 +34,15 @@ pub(crate) struct BlobAsStored {
 
 pub struct ToolBlobs {
     sync: BlobSync,
-    /// What the tool stored, kept until the node closes: an operation that
-    /// names one keeps it from then on.
+    /// Keeps what the tool stored until the node closes: an operation that names
+    /// one keeps it from then on.
     stored: Mutex<Vec<TempTag>>,
     serving_and_syncing: [Task; 2],
 }
 
 impl ToolBlobs {
-    /// Serves the tool's blobs on the node's endpoint and keeps them in
-    /// step with what the tool needs, until stopped. Whoever is not in the
-    /// tool's network does not even speak its blobs protocol, as p2panda
-    /// names it after the network, and nothing is taken from anyone who
-    /// pushes.
+    /// p2panda names the blobs protocol after the tool's network, so nobody
+    /// outside it can even speak it.
     pub(crate) async fn start(
         blobs: Blobs,
         store: &ToolStore,
@@ -86,8 +76,8 @@ impl ToolBlobs {
         })
     }
 
-    /// Stops before the node lets go of it, which may be later: what the
-    /// tool stored and no operation names is let go of too.
+    /// The node may be dropped later, so what is kept only until it closes is let
+    /// go of here.
     pub(crate) fn stop(&self) {
         for task in &self.serving_and_syncing {
             task.abort();
@@ -101,8 +91,6 @@ impl ToolBlobs {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Keeps bytes the tool stored until the node closes, and for good once
-    /// an operation names them; gives the hash it names them by.
     pub(crate) async fn store(
         &self,
         bytes: Vec<u8>,
@@ -122,9 +110,7 @@ impl ToolBlobs {
         Ok(hash)
     }
 
-    /// A blob the tool stored, or one an operation names, once it is on
-    /// this device. The device's other blobs, other tools' among them, are
-    /// none of the tool's.
+    /// None for the device's other blobs, other tools' among them.
     pub(crate) async fn read_stored_or_named(
         &self,
         hash: &BlobHash,
@@ -133,8 +119,7 @@ impl ToolBlobs {
         let stored = store.stored_blobs.get(hash)?;
         let of_topic = match &stored {
             Some(stored) => stored.private_topic,
-            // It arrived from someone else: the operation that names it
-            // says where it belongs.
+            // It arrived from someone else.
             None => match store.topic_naming_blob(hash)? {
                 Some(topic) => Some(topic),
                 None => return Ok(None),
@@ -150,20 +135,14 @@ impl ToolBlobs {
         }))
     }
 
-    /// Each blob that arrives on this device from someone else.
     pub fn arrived(&self) -> broadcast::Receiver<BlobHash> {
         self.sync.arrived()
     }
 
-    /// The blob store every tool on the device shares, where this tool's
-    /// blobs and bundles are.
     pub fn blobs_of_every_tool(&self) -> &Blobs {
         &self.sync.blobs
     }
 
-    /// The bundle, once all of it is on this device: what a version or a
-    /// request names is fetched as the operation arrives, from whoever wrote
-    /// it or from the relay. Nothing if it takes longer than `timeout`.
     pub(crate) async fn bundle_once_arrived(
         &self,
         bundle: BundleHash,
@@ -184,15 +163,11 @@ impl ToolBlobs {
         tokio::time::timeout(timeout, arrived).await.ok()
     }
 
-    /// Hands every blob of the bundle to the relay, whether the tool's
-    /// versions name it or not: a link may name any bundle this device
-    /// runs. Refused without a relay.
+    /// Also a bundle no version names: a link may name any this device runs.
     pub async fn upload_bundle(&self, bundle: BundleHash) -> Result<(), ToolNodeError> {
         self.sync.upload_bundle(bundle).await
     }
 
-    /// Whether the relay holds every blob the tool needs that this device
-    /// has.
     pub(crate) async fn has_nothing_left_to_send(&self) -> bool {
         self.sync.has_nothing_left_to_send().await
     }

@@ -1,4 +1,3 @@
-// The phone's microphone and speaker, for a voice model.
 import { expectMicrophoneRequest } from '../microphone';
 import { downsample, toPcm16 } from './pcm';
 
@@ -6,7 +5,6 @@ import { downsample, toPcm16 } from './pcm';
 export const MICROPHONE_RATE = 16000;
 const CHUNK_SAMPLES = 1024;
 
-// Runs on the audio thread: gathers what the microphone hears into chunks.
 const CHUNKS_WORKLET = `
 class MicrophoneChunks extends AudioWorkletProcessor {
 	constructor() {
@@ -32,13 +30,12 @@ registerProcessor('microphone-chunks', MicrophoneChunks);
 
 export interface Microphone {
 	stop(): void;
-	/** How loud what it hears is now, from 0 to 1. */
+	/** From 0 to 1. */
 	level(): number;
 }
 
-/** How loud the sound out of `node` is at each call, from 0 to 1: speech
- * reaches the top, a quiet room stays near the bottom. What is measured
- * goes on to `onwards`. */
+/** From 0 to 1, scaled so that speech reaches the top. What is measured goes on
+ * to `onwards`. */
 function loudnessOf(node: AudioNode, onwards: AudioNode): () => number {
 	const analyser = node.context.createAnalyser();
 	analyser.fftSize = 512;
@@ -52,9 +49,7 @@ function loudnessOf(node: AudioNode, onwards: AudioNode): () => number {
 	};
 }
 
-/** Asks for the microphone and calls `onChunk` with what it hears, as
- * 16-bit samples at `MICROPHONE_RATE`, until stopped. Rejects if the person
- * or the system says no. */
+/** `onChunk` gets 16-bit samples at `MICROPHONE_RATE`. */
 export async function openMicrophone(
 	onChunk: (pcm16: Uint8Array) => void,
 ): Promise<Microphone> {
@@ -108,10 +103,8 @@ export async function openMicrophone(
 	}
 }
 
-/** Plays what a voice model says, piece after piece without gaps. */
 export class Speaker {
 	private context = new AudioContext();
-	// Every piece goes out through it, so how loud they are can be heard.
 	private out = this.context.createGain();
 	private loudness = loudnessOf(this.out, this.context.destination);
 	private playing = new Set<AudioBufferSourceNode>();
@@ -122,7 +115,6 @@ export class Speaker {
 		this.onSpeaking = onSpeaking;
 	}
 
-	/** How loud what it plays is now, from 0 to 1. */
 	level(): number {
 		return this.playing.size > 0 ? this.loudness() : 0;
 	}
@@ -145,7 +137,6 @@ export class Speaker {
 		};
 	}
 
-	/** Stops talking at once: the person talked over it. */
 	hush() {
 		const wasPlaying = this.playing.size > 0;
 		for (const source of this.playing) {

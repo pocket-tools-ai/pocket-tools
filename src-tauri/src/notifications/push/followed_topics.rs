@@ -1,6 +1,5 @@
-//! Keeps the relay pushing this device what is written in every topic it
-//! follows, in every installed tool, open or not: the relay wakes a device
-//! only for the topics it said.
+//! The relay wakes a device only for the topics it named, so it names those of every installed
+//! tool, open or not.
 
 use std::{collections::HashMap, time::Duration};
 
@@ -17,9 +16,7 @@ const LONGEST_RETRY: Duration = Duration::from_secs(5 * 60);
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
-/// Never ends while the tools are there. Again whenever a tool is
-/// installed, removed or changes, and whenever one closes, which may have
-/// followed new topics while it ran.
+/// Told again also when a tool closes, since it may have followed new topics while it ran.
 pub async fn keep_followed_topics_pushed(tools: ToolsRuntime, supabase: Supabase) {
     let mut changes = Box::pin(tools.changes());
     let mut nodes_closed = tools.nodes_closed();
@@ -54,9 +51,7 @@ async fn sleep_if(retrying: Option<Duration>) {
     }
 }
 
-/// Tells the relay the topics followed in every tool, unless it was told
-/// them as they are: the first time replaces whatever it kept from before,
-/// in tools no longer here too.
+/// The first time replaces whatever the relay kept from before, in tools no longer here too.
 async fn send_followed_topics(
     tools: &ToolsRuntime,
     supabase: &Supabase,

@@ -1,6 +1,5 @@
-//! While one tool is edited, others of the person's may change with it: for
-//! it to call a function of another, that one may need the function first.
-//! See `docs/bridged-calls.md`.
+//! Another tool may change with the one being edited, for this one to call a new
+//! function of it. See `docs/bridged-calls.md`.
 
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -11,15 +10,12 @@ use crate::{
     merge::{Merged, merge},
 };
 
-/// One of the person's tools that is not the one being edited, as it is on
-/// this device.
 #[derive(Clone)]
 pub struct OtherTool {
     pub tool: Arc<Tool>,
     pub is_author: bool,
 }
 
-/// Another tool that changes with the one being edited.
 #[derive(Clone)]
 pub struct ChangedTool {
     before: OtherTool,
@@ -29,7 +25,7 @@ pub struct ChangedTool {
 pub type ChangedTools = BTreeMap<ToolId, ChangedTool>;
 
 impl ChangedTool {
-    /// Nothing if these are the files it had before.
+    /// None if these are the files it had before.
     pub(crate) fn new(before: OtherTool, files: &ToolBundle) -> Option<Self> {
         let files = own_files(files);
         let is_changed = files != own_files(before.tool.bundle());
@@ -44,7 +40,6 @@ impl ChangedTool {
         &self.files
     }
 
-    /// The same change on the version that is on this device now.
     pub fn merge_into(&self, now: &Tool) -> Merged {
         merge(self.before.tool.bundle(), now.bundle(), &self.files)
     }
@@ -54,9 +49,8 @@ impl ChangedTool {
     }
 }
 
-/// The changes that can still be made to the tools as they are now. One to a
-/// tool that is gone, or that itself changed in the same place, is left out:
-/// it has to be made again.
+/// Leaves out a change to a tool that is gone, or that itself changed in the same
+/// place: it has to be made again.
 pub(crate) fn rebase_changes_onto_current_tools(
     changed_tools: &ChangedTools,
     other_tools: &[OtherTool],
@@ -72,8 +66,7 @@ pub(crate) fn rebase_changes_onto_current_tools(
     still_to_make.collect()
 }
 
-/// `other_tools` with the changes made to them. One that they keep from
-/// working is as it was.
+/// A tool that its changes keep from working is as it was.
 pub(crate) fn with_changes(
     other_tools: &[OtherTool],
     changed_tools: &ChangedTools,

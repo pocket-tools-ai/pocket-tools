@@ -1,8 +1,5 @@
 const MAX_NAME_CHARS: usize = 80;
 
-/// What a tool is called, from what someone typed: in one line, with
-/// nothing that doesn't show, and cut short past what anything would show.
-/// Nothing if nothing is left.
 pub fn tool_name(typed: &str) -> Option<String> {
     let shown: String = typed.chars().filter(|c| !is_unseen(*c)).collect();
     let name: String = shown.trim().chars().take(MAX_NAME_CHARS).collect();
@@ -11,8 +8,7 @@ pub fn tool_name(typed: &str) -> Option<String> {
     says_something.then_some(name)
 }
 
-/// What shows as nothing or turns the text around it: with these, one name
-/// could be made to look like another.
+/// With these, one name could be made to look like another.
 fn is_unseen(c: char) -> bool {
     c.is_control()
         || matches!(c,
@@ -20,7 +16,7 @@ fn is_unseen(c: char) -> bool {
             | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
 }
 
-/// Emoji and some scripts are written with these, between other characters.
+/// Allowed inside a name: emoji and some scripts need them.
 fn is_joiner(c: char) -> bool {
     matches!(c, '\u{200c}' | '\u{200d}')
 }

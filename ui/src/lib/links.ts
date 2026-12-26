@@ -22,9 +22,6 @@ export function installFromFile(file: string) {
 	return offerToInstall(() => commands.checkToolFile(file));
 }
 
-/** Shows the tool once it is checked, and installs it if the person agrees;
- * one installed before just opens. Either opens where in the tool its link
- * points. */
 async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 	const checked = await withPreloader(m.link_opening(), m.link_failed(), check);
 	if (!checked) return;
@@ -55,8 +52,7 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 					},
 				},
 			],
-			// Cancel, back, or anything else that closes it: what was
-			// fetched for it goes, unless it is being installed.
+			// However it closes, what was fetched goes unless it is being installed.
 			on: {
 				closed: () => {
 					URL.revokeObjectURL(iconUrl);
@@ -84,8 +80,7 @@ async function handleOpenRequest(opened: OpenRequest) {
 	}
 }
 
-// One after another, so two takes don't interleave and leave the person
-// on whichever came last by chance.
+// One after another, or the page shown last would be a matter of chance.
 let following = Promise.resolve();
 
 function handlePendingOpenRequests() {
@@ -99,10 +94,6 @@ function handlePendingOpenRequests() {
 	});
 }
 
-/** Follows what the system opens the app with: a tool's file or link, to
- * install or open, and a tool's notification that was tapped; and a tool to
- * fix, from its own window. What it started with, and whatever comes while
- * it runs. */
 export async function handleOpenRequests() {
 	await events.openRequestArrived.listen(handlePendingOpenRequests);
 	handlePendingOpenRequests();

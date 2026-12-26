@@ -1,7 +1,5 @@
-// The plan that pays for the tool editor's models: a subscription in the
-// phone's store, for whoever is signed in. The store sells it; the agent
-// gateway is handed the purchase, and from then on takes what the models
-// cost from the plan's credits.
+// The phone's store sells the plan. The agent gateway is handed the purchase,
+// and takes what the models cost from its credits.
 import {
 	type Purchase,
 	PurchaseState,
@@ -13,12 +11,10 @@ import {
 
 import { handOverPlan } from './gateway';
 
-/** The plan's product, under the same id in both stores. */
+/** The same id in both stores. */
 const PLAN = 'plan_monthly';
 
-/** A plan as its store sold it, for the agent gateway to pass on. */
-// An alias, not an interface: the app takes it as plain JSON, which only an
-// alias's shape can be checked against.
+// An alias, not an interface: only an alias can be checked against plain JSON.
 export type BoughtPlan = {
 	platform: 'ios' | 'android';
 	/** The App Store's signed transaction, or Google Play's purchase token. */
@@ -35,9 +31,8 @@ function planIn(bought: Purchase): BoughtPlan | undefined {
 		: { platform: 'android', token: bought.purchaseToken, product };
 }
 
-/** Looks for the plan in the phone's store, and hands it over for whoever
- * is signed in: a purchase that never reached the agent gateway does so
- * the next time. Resolves with whether the gateway took one. */
+/** Also for a purchase that never reached the gateway before. Resolves with
+ * whether the gateway took it. */
 export async function handOverPlanFromStore(): Promise<boolean> {
 	let plan: BoughtPlan | undefined;
 	try {
@@ -53,8 +48,7 @@ export async function handOverPlanFromStore(): Promise<boolean> {
 	);
 }
 
-/** What the plan costs here, as the store says it. Nothing where there is
- * no store to buy it in. */
+/** Undefined where there is no store to buy it in. */
 export async function planPrice(): Promise<string | undefined> {
 	try {
 		const { products } = await getProducts([PLAN], 'subs');
@@ -68,8 +62,6 @@ export async function planPrice(): Promise<string | undefined> {
 	}
 }
 
-/** Buys the plan, in the store's own sheet, for whoever is signed in.
- * Rejects if it was not bought. */
 export async function buyPlan(): Promise<void> {
 	const bought = await purchase(PLAN, 'subs');
 	const plan = planIn(bought);

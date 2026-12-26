@@ -1,8 +1,3 @@
-//! Whether the draft is a tool the person can be shown: every check a tool
-//! must pass, on the version the draft would become, with what rendering it
-//! found folded in. The page's errors are problems; what its layout looks
-//! like, and what is on the screen, are for the model to know.
-
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -23,10 +18,8 @@ use crate::{
     simulated_backend::{SimulatedBackend, SimulatedBackendError},
 };
 
-/// The made-up operations are the same on every check, so a problem does not
-/// come and go between two of them.
+/// Fixed, so a problem does not come and go between two checks.
 const CHECK_SEED: u32 = 1;
-/// A page may say a lot: past these the model is shown no more.
 const MAX_PAGE_ERRORS: usize = 20;
 const MAX_LAYOUT_NOTES: usize = 20;
 const MAX_OUTLINE_LINES: usize = 80;
@@ -47,9 +40,6 @@ impl CheckReport {
     }
 }
 
-/// Checks `next`, the version the tool would have after `before`, and the
-/// others that change with it, with what the interface found when it
-/// rendered the tool as it is now, mid-change.
 pub(crate) async fn check(
     before: Arc<Tool>,
     next: ToolBundle,
@@ -88,9 +78,8 @@ fn report_on(before: &Arc<Tool>, next: ToolBundle) -> Report {
     report
 }
 
-/// Calls each function once, with an example of what it takes, on what the
-/// tool's scenarios write. One that is new, or that worked `before`, must
-/// work. Any other may be right to refuse a made-up input: that is a note.
+/// A function that is new, or that worked `before`, must work. Any other may be
+/// right to refuse a made-up input: that is a note.
 fn run_functions(before: &Arc<Tool>, tool: &Arc<Tool>, report: &mut Report) {
     for (name, function) in tool.functions() {
         let Some(input) = example_of(&function.definition.input) else {

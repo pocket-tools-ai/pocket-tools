@@ -12,11 +12,8 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const TARGET = process.env.CARGO_TARGET_DIR ?? path.join(ROOT, 'target');
 const BINARY = path.join(TARGET, 'debug', 'tool-viewer');
 
-/** The tool viewer, which shows a tool's link to whoever opens it without
- * the app: on this computer, against the same relay as the devices. */
 export class Viewer {
 	private process: ChildProcess;
-	/** Where it answers. */
 	readonly url: string;
 
 	private constructor(process: ChildProcess, url: string) {
@@ -46,8 +43,6 @@ export class Viewer {
 		return new Viewer(viewer, url);
 	}
 
-	/** The shared link, as this viewer answers it: what the phone's browser
-	 * opens where the app is not installed. */
 	urlFor(link: string): string {
 		const shared = new URL(link);
 		return `${this.url}${shared.pathname}${shared.hash}`;
@@ -58,8 +53,6 @@ export class Viewer {
 	}
 }
 
-/** A browser on a phone without the app: Chrome, as small as a phone.
- * CHROME_BIN and CHROMEDRIVER name the ones to use, if given. */
 export async function phoneBrowser(): Promise<WebdriverIO.Browser> {
 	const binary = process.env.CHROME_BIN;
 	const driver = process.env.CHROMEDRIVER;
@@ -77,8 +70,6 @@ export async function phoneBrowser(): Promise<WebdriverIO.Browser> {
 	});
 }
 
-/** Does `use` inside the tool's frame of the viewer's page, and goes back
- * to the page. */
 export async function inViewedTool<T>(
 	browser: WebdriverIO.Browser,
 	use: () => Promise<T>,

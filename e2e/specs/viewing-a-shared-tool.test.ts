@@ -16,7 +16,6 @@ import { addItem, topicId } from '../setup/tool-api.ts';
 import { toolFile } from '../setup/tool-files.ts';
 import { Viewer, inViewedTool, phoneBrowser } from '../setup/viewer.ts';
 
-/** What the tool shows in its list, in its order. */
 async function listed(browser: WebdriverIO.Browser): Promise<string[]> {
 	return browser.execute(() =>
 		[...document.querySelectorAll('#items .item')].map(
@@ -65,8 +64,7 @@ describe('a shared tool, opened from its link without the app', () => {
 			await marta.browser.$('#item-title=pomes').waitForDisplayed();
 		});
 		await leaveTool(marta);
-		// The tool's window kept where it was in storage the launcher's window
-		// shares, which WebKit hands over between them a moment later.
+		// WebKit hands storage over between windows a moment later.
 		await marta.browser.waitUntil(
 			async () => new URL((link = await webLink(marta))).hash !== '',
 			{ timeoutMsg: 'the shared link never said where in the tool it was' },
@@ -144,7 +142,6 @@ describe('a shared tool, opened from its link without the app', () => {
 	step(
 		'the link opens the app where it is installed, at the same place',
 		async () => {
-			// As a phone with the app hands it the link: at the item it points to.
 			const joan = await devices.launchToInstall(
 				'joan',
 				`einesdebutxaca://install?tool=${new URL(link).pathname.split('/')[1]}&route=${encodeURIComponent('/item/pomes/')}`,

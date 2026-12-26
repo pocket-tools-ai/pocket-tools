@@ -1,8 +1,6 @@
-//! A blob for a private topic is encrypted to the topic's space as it is
-//! stored, as Dash Chat does with media: its hash is the ciphertext's, so
-//! only members can read it, and the relay and everyone else in the network
-//! only ever hold ciphertext. What decrypts it travels at its front: the id
-//! of the space's secret it was encrypted with, and the nonce.
+//! A blob's hash is its ciphertext's, so the relay and everyone else in the
+//! network only ever hold ciphertext. The id of the secret that decrypts it and
+//! the nonce travel at its front.
 
 use std::time::Duration;
 
@@ -13,8 +11,7 @@ use crate::ToolNodeError;
 const BLOB_AUX_INFO: &[u8] = b"einesdebutxaca/blob/v1";
 const SECRET_ID_LEN: usize = 32;
 const NONCE_LEN: usize = 24;
-/// How long a space that was only just made or joined may take to have a
-/// secret to encrypt with.
+/// A space only just made or joined may not have a secret to encrypt with yet.
 const SECRET_WAIT: Duration = Duration::from_secs(10);
 const AUTHENTICATION_TAG_LEN: usize = 16;
 

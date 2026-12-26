@@ -1,9 +1,5 @@
-//! A device signs in to the project with its p2panda key, through Supabase
-//! Auth's Sign in with Solana: a Solana wallet's key is ed25519 and signs the
-//! raw bytes of the message, as a p2panda key does, so the key written in
-//! base58 is the wallet's address. Auth checks the signature and gives a
-//! session whose identity is the key: what the push tables' row-level
-//! security reads.
+//! Supabase Auth knows no p2panda keys, but has Sign in with Solana, whose wallets' keys are
+//! ed25519 too and sign the raw message: the device's key in base58 is the wallet's address.
 
 use std::time::{Duration, Instant};
 
@@ -18,22 +14,18 @@ use tokio::sync::Mutex;
 
 use crate::{SupabaseError, refuse_error_response};
 
-/// A session Auth gave, until a little before it runs out.
 #[derive(Debug)]
 struct Session {
     access_token: String,
     renew_after: Instant,
 }
 
-/// The device's session, signed in for at most once at a time: every tool's
-/// node syncs at once when the app starts, and Auth lets an address sign in
-/// only so often.
+/// Locked while signing in: every tool's node syncs at once when the app starts, and Auth lets
+/// an address sign in only so often.
 #[derive(Debug, Default)]
 pub(crate) struct CachedSession(Mutex<Option<Session>>);
 
 impl CachedSession {
-    /// The access token of the device's session, signing in again once the
-    /// last one is about to run out.
     pub(crate) async fn access_token(
         &self,
         http: &reqwest::Client,
@@ -54,9 +46,8 @@ impl CachedSession {
         Ok(token)
     }
 
-    /// Forgets the session `token` is of, which Auth turned down before it
-    /// ran out here: a clock off, or the session revoked. One signed in for
-    /// since stays.
+    /// For a session Auth turned down before it ran out here: a clock off, or revoked. One
+    /// signed in for since stays.
     pub(crate) async fn forget_session_with_token(&self, token: &str) {
         let mut held = self.0.lock().await;
         if held
@@ -74,16 +65,13 @@ struct Granted {
     expires_in: u64,
 }
 
-/// Renewed this long before Auth would turn it down.
 const RENEW_EARLY: Duration = Duration::from_secs(60);
 
-/// How long a sign-in may take: every store waits on it meanwhile.
+/// Every store waits on it.
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// The Sign in with Solana message for `project`, the address being the
-/// device's key. Auth takes the message for the URL it is signed for only if
-/// that URL is allowed to redirect to (`additional_redirect_urls`) and is
-/// https, or names localhost: a project on 127.0.0.1 is named as localhost.
+/// Auth takes the message only if its URL is among `additional_redirect_urls` and is https or
+/// names localhost: a project on 127.0.0.1 is named as localhost.
 fn message(project: &str, address: &str, issued_at: DateTime<Utc>) -> String {
     let mut uri = Url::parse(project).expect("the project's URL is a URL");
     if uri.host_str() == Some("127.0.0.1") {
@@ -113,10 +101,8 @@ fn message(project: &str, address: &str, issued_at: DateTime<Utc>) -> String {
     )
 }
 
-/// Signs in to the project at `project` with `credentials`. Auth takes a
-/// message only within minutes of its own time: when it turns one down as
-/// out of time, the device signs again at the time the project's answer
-/// gives, so a clock that is off doesn't keep it from storing.
+/// Auth takes a message only within minutes of its own time: when it refuses one as out of time,
+/// the device signs again at the time of the answer, so a clock that is off can still store.
 async fn sign_in(
     http: &reqwest::Client,
     project: &str,
@@ -164,7 +150,6 @@ fn answered_at(answer: &reqwest::Response) -> Option<DateTime<Utc>> {
     Some(DateTime::parse_from_rfc2822(date).ok()?.with_timezone(&Utc))
 }
 
-/// Whether Auth turned the message down for the time it was issued at.
 fn out_of_time(refused: &str) -> bool {
     refused.contains("issued too long ago")
         || refused.contains("issued too far in the future")
@@ -218,7 +203,6 @@ mod clock_tests {
 
     use super::*;
 
-    /// An Auth whose clock says `now`, taking only messages issued then.
     async fn auth_at(now: DateTime<Utc>) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let project = format!("http://{}", listener.local_addr().unwrap());

@@ -18,7 +18,6 @@ export const identityQueries = {
 			queryFn: () => commands.identityName(),
 		}),
 
-	/** A square JPEG, in the address itself. */
 	avatarUrl: () =>
 		queryOptions({
 			queryKey: keys.identityAvatarUrl,
@@ -37,8 +36,7 @@ export const identityQueries = {
 		}),
 };
 
-/** `chosenAvatarUrl` is null for no picture, and missing to leave it as it
- * was. */
+/** `chosenAvatarUrl`: null for no picture, missing to leave it as it was. */
 export async function saveIdentity({
 	name,
 	chosenAvatarUrl,
@@ -58,8 +56,7 @@ export async function saveIdentity({
 	await commands.saveIdentity(name, avatar);
 	await queryClient.invalidateQueries({
 		queryKey: keys.identity,
-		// Also while nothing on screen shows it, as before the launcher does for
-		// the first time.
+		// Also while nothing shows it, as before the launcher's first time.
 		refetchType: 'all',
 	});
 }
@@ -72,8 +69,7 @@ export async function saveIdentityPermission(
 	await queryClient.invalidateQueries({ queryKey: keys.identityPermissions });
 }
 
-/** Resolves once the person has said who they are, or it can't be known: it
- * is asked again the next time the app opens. */
+/** Also resolves if it can't be known: it is asked again the next time. */
 export function untilIdentityIsFilledIn(): Promise<void> {
 	const { queryKey } = identityQueries.name();
 	const isIdentityFilledIn = () => {

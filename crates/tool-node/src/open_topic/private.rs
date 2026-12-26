@@ -23,7 +23,6 @@ pub(crate) struct SyncingPrivateTopic {
 }
 
 impl SyncingPrivateTopic {
-    /// p2panda gives the new topic its id.
     pub(crate) async fn create(
         p2panda: &p2panda::Node,
         logs: SqliteStore,
@@ -46,8 +45,7 @@ impl SyncingPrivateTopic {
         Ok((topic_id, syncing, operations))
     }
 
-    /// Of a topic someone shared: this device waits for someone in it to add
-    /// it.
+    /// This device waits for someone in the topic to add it.
     pub(crate) async fn open(
         p2panda: &p2panda::Node,
         topic_id: TopicId,
@@ -83,7 +81,6 @@ impl SyncingPrivateTopic {
         self.importer.clone()
     }
 
-    /// Encrypted to the topic's members.
     pub(crate) async fn publish(&self, message: Envelope) -> Result<Published<'_>, ToolNodeError> {
         let publishing_lock = self.publishing.lock().await;
         let published = self
@@ -94,8 +91,8 @@ impl SyncingPrivateTopic {
             .map_err(ToolNodeError::publish)?;
         let hash = published.hash();
         published.await.map_err(ToolNodeError::publish)?;
-        // A space says only the hash of what it published: the header is
-        // read from where p2panda keeps it.
+        // A space says only the hash of what it published, so the header is read
+        // back.
         let operation: Option<Operation> = self
             .logs
             .get_operation(&hash)

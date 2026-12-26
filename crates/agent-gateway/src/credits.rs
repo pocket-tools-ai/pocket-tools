@@ -1,11 +1,3 @@
-//! What a call takes from whoever makes it. A plan gives its buyer
-//! credits, and RevenueCat keeps them: the gateway asks what an account has
-//! left, passes on the purchases phones hand it, and takes what each call
-//! cost. Nothing about anybody is kept here but what calls under way have
-//! reserved, what a charge that failed left owed, and for a minute what
-//! RevenueCat last said an account has left, so that a talk's charges and a
-//! change's calls do not each ask it again.
-
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
@@ -21,27 +13,20 @@ use crate::{
     signin::{Sessions, SignIn},
 };
 
-/// How long what RevenueCat said an account has left is believed.
 const BALANCE_CACHE_DURATION: Duration = Duration::from_secs(60);
-/// Past this many cached accounts, the ones no longer believed go.
 const MAX_CACHED_BALANCES: usize = 10_000;
-/// RevenueCat not answering once is no reason for a call to go unpaid.
 const CHARGE_ATTEMPTS: u32 = 3;
 /// Doubled after each attempt.
 const FIRST_CHARGE_RETRY_DELAY: Duration = Duration::from_millis(250);
 
-/// Who pays for the models: whoever signs in and holds a plan, with its
-/// credits in this RevenueCat project.
 #[derive(Clone)]
 pub struct PaymentConfig {
     pub signin: SignIn,
     pub revenuecat: RevenueCat,
 }
 
-/// A plan as its store sold it to a phone, which RevenueCat checks there.
 #[derive(Deserialize)]
 pub(crate) struct Purchase {
-    /// `ios` or `android`.
     platform: String,
     /// The App Store's signed transaction, or Google Play's purchase token.
     token: String,
@@ -51,22 +36,15 @@ pub(crate) struct Purchase {
 pub(crate) struct AccountCredits {
     pub sessions: Sessions,
     revenuecat: RevenueCat,
-    /// What each account had left, and when RevenueCat said so.
     cached_balances: Mutex<HashMap<String, (u64, Instant)>>,
-    // A call is paid for once it is made, so each call under way holds back
-    // the most it may cost, and calls side by side are let in only while
-    // what is left covers them all. Like what is owed, this lives in the
-    // gateway's memory: it is one process, and a restart ends the calls
-    // under way with it.
+    // A call is paid for once it is made, so each one under way holds back the most it may
+    // cost. In memory: the gateway is one process, and a restart ends those calls too.
     reserved: Mutex<HashMap<String, u64>>,
-    // Charges RevenueCat did not take, owed until it does. In memory: the
-    // gateway is one process, and a restart forgets only what went unpaid
-    // while RevenueCat was down.
+    // Charges RevenueCat did not take. In memory: a restart forgets them.
     owed: Mutex<HashMap<String, u64>>,
 }
 
-/// `renews` is in milliseconds since the epoch, and missing without a plan
-/// that renews.
+/// `renews` is in milliseconds since the epoch, `None` without a plan that renews.
 #[derive(Serialize, Debug)]
 pub(crate) struct Credits {
     left: u64,
@@ -76,12 +54,10 @@ pub(crate) struct Credits {
 pub(crate) enum Charged {
     CreditsLeft,
     UsedUp,
-    /// RevenueCat could not be reached, or refused the gateway: it is owed.
+    /// It is owed.
     NotTaken,
 }
 
-/// Who pays for one call, for as long as it lasts; what it reserved is
-/// released when it ends, however it ends.
 pub(crate) struct Payer {
     plans: Arc<AccountCredits>,
     account: String,
@@ -93,9 +69,8 @@ impl Payer {
         self.reserved
     }
 
-    // Used up only once nothing at all is left: what other calls under way
-    // reserved is the most they may cost, not what they took, and a talk
-    // cut off for it would end on credits still there.
+    // Used up only once nothing at all is left: what other calls under way reserved is the
+    // most they may cost, not what they took.
     pub async fn charge(&self, credits: u64) -> Charged {
         self.plans.charge(&self.account, credits).await
     }
@@ -133,10 +108,8 @@ impl AccountCredits {
         account.ok_or(Refusal::SignedOut)
     }
 
-    /// Who pays for a call that comes with this session, if their plan has
-    /// credits left. `reserving` is told how many of those their calls
-    /// under way have not reserved, and says how many this call reserves,
-    /// and what else it decided with them, or refuses it.
+    /// `reserving` is told how many credits no call under way has reserved, and says how many
+    /// this one does.
     pub async fn authorize_call_and_reserve_credits<T>(
         self: &Arc<Self>,
         session: Option<&str>,
@@ -148,8 +121,7 @@ impl AccountCredits {
             tracing::warn!("RevenueCat did not say what an account has left: {why}");
             Refusal::PlanNotLookedUp
         })?;
-        // Looked at and added to at once: otherwise calls side by side would
-        // each miss what the others are about to reserve.
+        // Locked until added to: calls side by side would miss what the others reserve.
         let mut reserved = lock(&self.reserved);
         if left == 0 {
             return Err(Refusal::Unpaid);
@@ -167,8 +139,6 @@ impl AccountCredits {
         Ok((payer, decided))
     }
 
-    /// What the plan of whoever this session is for has left, as RevenueCat
-    /// says it now, less what is owed, and when it renews.
     pub async fn credits(&self, session: Option<&str>) -> Result<Credits, Refusal> {
         let account = self.account(session)?;
         let looked_up = async {
@@ -194,14 +164,12 @@ impl AccountCredits {
             return Ok(());
         };
         match self.charge(account, owed).await {
-            // Owed again, until RevenueCat takes it.
+            // `charge` has made it owed again.
             Charged::NotTaken => Err(Refusal::EarlierCallUnpaid),
             Charged::CreditsLeft | Charged::UsedUp => Ok(()),
         }
     }
 
-    /// Passes on to RevenueCat the plan a phone bought, for the account its
-    /// session is for.
     pub async fn register_purchase(
         &self,
         session: Option<&str>,
@@ -223,7 +191,6 @@ impl AccountCredits {
                 return Err(Refusal::PurchaseNotTaken);
             }
         }
-        // What the account had before the plan is no longer what it has.
         lock(&self.cached_balances).remove(&account);
         Ok(())
     }
@@ -234,9 +201,8 @@ impl AccountCredits {
         }
         let mut wait = FIRST_CHARGE_RETRY_DELAY;
         let mut attempt = 1;
-        // An attempt whose answer was lost on the way back may have taken
-        // the credits already, and the next takes them again: charging
-        // twice now and then costs less than never charging.
+        // An attempt whose answer was lost may have taken the credits already, and the next takes
+        // them again: that costs less than never charging.
         let left = loop {
             match self.take_credits_or_all_left(account, credits).await {
                 Ok(left) => break left,
@@ -249,9 +215,7 @@ impl AccountCredits {
                 Err(why) => {
                     tracing::warn!("RevenueCat took nothing for a call, now owed: {why}");
                     *lock(&self.owed).entry(account.to_string()).or_default() += credits;
-                    // Nothing more is served on what was remembered of the
-                    // account: the next call asks RevenueCat, and pays what
-                    // is owed first.
+                    // So that the next call asks RevenueCat again.
                     lock(&self.cached_balances).remove(account);
                     return Charged::NotTaken;
                 }
@@ -265,7 +229,7 @@ impl AccountCredits {
         }
     }
 
-    /// Takes `credits`, or all that is left if fewer are. Says what is left.
+    /// Returns what is left.
     async fn take_credits_or_all_left(&self, account: &str, credits: u64) -> Result<u64, Error> {
         if let Some(left) = self
             .revenuecat

@@ -5,7 +5,6 @@
 
 	let { text }: { text: string } = $props();
 
-	// A star that turns as Claude's does while it works, there and back.
 	const FRAMES = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢'];
 
 	let frame = $state(0);
@@ -35,8 +34,6 @@
 </div>
 
 <style>
-	/* A line on the dock's ground, not a bubble: what the editor is doing
-	   now, as it changes. */
 	.working {
 		display: flex;
 		align-items: baseline;
@@ -53,7 +50,6 @@
 		color: var(--f7-theme-color);
 	}
 
-	/* A light that passes over the words while they wait. */
 	.doing {
 		min-width: 0;
 		overflow: hidden;

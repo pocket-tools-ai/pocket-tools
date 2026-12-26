@@ -9,7 +9,6 @@ body,
 	overflow-wrap: anywhere;
 }
 
-/* Framework7 sizes dialogs for a one-line alert. */
 .copyable-dialog {
 	--f7-dialog-width: min(400px, calc(100vw - 32px));
 }
@@ -18,7 +17,6 @@ body,
 	--f7-dialog-width: min(340px, calc(100vw - 32px));
 }
 
-/* However many tools there are, the buttons stay on the screen. */
 .bridged-call-dialog .dialog-inner {
 	max-height: calc(100vh - 200px);
 	overflow-y: auto;
@@ -29,8 +27,8 @@ body,
 	margin: 12px calc(-1 * var(--f7-list-item-padding-horizontal));
 }
 
-/* The code draws its own white ground, so it stays dark on light in the dark
- * theme too: some scanners cannot read a code inverted. */
+/* Its ground stays white in the dark theme: some scanners can't read an
+ * inverted code. */
 .copyable-qr {
 	width: min(220px, 100%);
 	margin: 16px auto 0;
@@ -66,7 +64,6 @@ body,
 	-webkit-user-select: text;
 }
 
-/* On a phone, the same in a sheet from the bottom, as tall as it holds. */
 .copyable-sheet {
 	--f7-sheet-height: auto;
 	height: auto;
@@ -108,20 +105,17 @@ body,
 	border-radius: 18px;
 }
 
-/* Framework7's popovers are 260px wide, most of a phone-sized window. */
 .tool-menu {
 	--f7-popover-width: 180px;
 }
 
-/* In the dark, Framework7 gives Material's surface variant the page's own
- * colour, so what stands on it, such as a message received or the text box,
- * would not show. */
+/* In the dark, Framework7 gives this the page's own colour, and received
+ * messages and the text box would not show. */
 .md.dark {
 	--f7-md-surface-variant: var(--f7-md-surface-5);
 }
 
-/* A toast as wide as what it says, not the screen. Centred by its margins:
- * Framework7 animates its transform. */
+/* Centred by its margins: Framework7 animates its transform. */
 .toast.toast-top,
 .toast.toast-bottom,
 .toast.toast-center {
@@ -138,21 +132,17 @@ body,
 	margin-bottom: calc(16px + var(--f7-safe-area-bottom));
 }
 
-/* Solid: the iOS look's glass leaves its words over whatever is behind it,
- * where some webviews barely blur it. */
+/* Solid: some webviews barely blur the iOS look's glass. */
 .toast {
 	background-color: rgb(from var(--f7-toast-bg-color) r g b / 100%);
 }
 
-/* Material's top app bar is the page's own ground until the page scrolls
- * under it: Framework7's transparent navbar, which would also hide the
- * title until then. */
+/* Framework7 hides a transparent navbar's title until the page scrolls. */
 .md .navbar-transparent .title {
 	opacity: 1 !important;
 }
 
-/* Framework7 leaves above the first group of a page what goes between two,
- * far from its title. */
+/* Framework7 leaves here the space it leaves between two groups. */
 .page-content > :is(.list, .block, .block-title):first-child {
 	margin-block-start: 16px;
 }

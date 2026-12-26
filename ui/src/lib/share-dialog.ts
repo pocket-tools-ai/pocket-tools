@@ -10,14 +10,9 @@ interface LinkToShare {
 	title: string;
 	explanation: string;
 	link: string;
-	/** Of the system, which only a phone has. */
 	openShareSheet: () => void;
 }
 
-/** Explains how to pass a link on, and offers to copy it and to scan it from
- * another device: in a dialog on a desktop, in a sheet from the bottom on a
- * phone, as each would have it. Copying closes it, and so does a tap
- * outside. */
 export function showShareDialog(shared: LinkToShare) {
 	if (f7.device.desktop) inDialog(shared);
 	else inSheet(shared);
@@ -33,7 +28,6 @@ function qrCodeAndLink(link: string): string {
 	</div>`;
 }
 
-/** Copies the link when its button is tapped, and closes what it is in. */
 function copyWhenTapped(
 	el: HTMLElement | undefined,
 	link: string,

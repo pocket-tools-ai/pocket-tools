@@ -1,7 +1,3 @@
-//! The tool viewer as someone without the app meets it: a link Marta shared
-//! opens her tool, live, with what she writes arriving as she writes it, and
-//! nothing written from here.
-
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use futures_util::{SinkExt, StreamExt};
@@ -15,7 +11,6 @@ use tool_node::{
 };
 use tool_viewer::{Config, Limits, NEEDS_THE_APP, OpenTools, router};
 
-/// Marta's shopping list, on her device.
 struct Martas {
     node: ToolNode,
     bundle: BundleHash,
@@ -49,9 +44,7 @@ fn list_of(credentials: &Credentials) -> Arc<Tool> {
     Arc::new(tool)
 }
 
-/// Marta makes the list, writes in it, and shares it: the relay holds its
-/// bundle. Unless `publish`, she never publishes it as a version, and so
-/// can't write in it either.
+/// Without `publish` she can't write in it either.
 async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
@@ -124,12 +117,9 @@ fn limits() -> Limits {
     }
 }
 
-/// The page around the tool, as a browser has it: what it sends the
-/// viewer, and what it hears back.
 struct Page {
     socket: WebSocketStream<MaybeTlsStream<TcpStream>>,
     last_id: u64,
-    /// What the tool heard that was not an answer.
     heard: Vec<Value>,
 }
 
@@ -164,7 +154,6 @@ impl Page {
         }
     }
 
-    /// What the viewer answers the call, as the page hears it.
     async fn call(&mut self, method: &str, args: Value) -> Value {
         self.last_id += 1;
         let id = self.last_id;
@@ -188,7 +177,6 @@ impl Page {
         answer["value"].clone()
     }
 
-    /// Every item's text in the topic, as the tool reads them.
     async fn texts(&mut self, topic: &TopicId) -> Vec<String> {
         let logs = self.value("allLogsForTopic", json!([topic])).await;
         let mut texts = Vec::new();
@@ -217,8 +205,6 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     let bundle = marta.bundle;
     let name = bundle.link_name();
 
-    // The link, deep inside the tool, is a page: the route after the `#`
-    // never reaches the viewer.
     let page = get(&format!("{}/{name}#/item/abc/", viewer.url)).await;
     assert_eq!(page.status(), 200);
     assert!(
@@ -228,13 +214,10 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
             .contains("default-src 'self'")
     );
     assert!(page.text().await.unwrap().contains("/__viewer/host.js"));
-    // The app's dialog comes with it.
     for file in ["framework7.min.js", "framework7.min.css"] {
         let served = get(&format!("{}/__viewer/{file}", viewer.url)).await;
         assert_eq!(served.status(), 200, "{file}");
     }
-    // Only a bundle is a path, not a route.
-    // Nor is a hash in hex, as links once named it.
     for nowhere in [
         "hola".to_string(),
         format!("{name}/item/abc/"),
@@ -248,14 +231,12 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
         assert_eq!(page.status(), 200, "/{typed}");
     }
 
-    // The page opens the tool.
     let (mut page, ready) = Page::open(&viewer, bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
     assert_eq!(ready["name"], "Compra");
     let network = marta.node.tool().id().to_string();
     assert_eq!(ready["tool"], network);
 
-    // Its files, kept to their own folder.
     let folder = format!("{}/__tool/{network}/", viewer.url);
     let index = get(&format!("{folder}index.html")).await;
     assert_eq!(index.status(), 200);
@@ -280,7 +261,6 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     assert!(api.contains("export const readOnly"));
     assert!(api.contains("export function offerApp"));
 
-    // What Marta wrote.
     let items = page.value("topic", json!(["items", ""])).await;
     assert_eq!(items, json!(marta.items));
     let mut shown = Vec::new();
@@ -293,7 +273,6 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     }
     assert_eq!(shown, ["pomes"]);
 
-    // What she writes now arrives as she writes it.
     let topic = marta.node.get_open_topic(&marta.items).unwrap();
     topic
         .publish("add-item", json!({ "text": "peres" }), vec![])
@@ -311,7 +290,6 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     assert_eq!(grown["grown"]["topicId"], json!(marta.items));
     assert_eq!(page.texts(&marta.items).await, ["peres", "pomes"]);
 
-    // Nothing is written from here: the page offers the app instead.
     let written = page
         .call(
             "createOperation",
@@ -338,7 +316,6 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     assert!(page.call("fly", json!([])).await.get("error").is_some());
     assert_eq!(page.texts(&marta.items).await, ["peres", "pomes"]);
 
-    // Once nobody looks, the tool's node closes, and its files are gone
     // from the web.
     drop(page);
     until("the tool closes", async || {
@@ -348,10 +325,8 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     .await;
     assert_eq!(get(&format!("{folder}index.html")).await.status(), 404);
 
-    // The next visit finds it again.
     let (mut page, ready) = Page::open(&viewer, bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
-    // Syncing only what its pages read now.
     assert_eq!(page.value("listTopics", json!([])).await, json!([]));
     let items = page.value("topic", json!(["items", ""])).await;
     assert_eq!(items, json!(marta.items));
@@ -378,7 +353,6 @@ async fn a_bundle_its_author_never_published_is_not_shown() {
         "{failed}"
     );
     assert_eq!(viewer.viewers.open_count(), 0);
-    // Nothing of it is kept.
     let networks = viewer._dir.path().join("networks");
     assert_eq!(std::fs::read_dir(networks).unwrap().count(), 0);
 
@@ -400,7 +374,6 @@ async fn what_nobody_looked_at_for_long_is_let_go() {
     let (page, ready) = Page::open(&viewer, marta.bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
 
-    // Not while someone looks.
     viewer.viewers.delete_tools_not_viewed_lately().await;
     assert_eq!(viewer.viewers.open_count(), 1);
 
@@ -414,7 +387,6 @@ async fn what_nobody_looked_at_for_long_is_let_go() {
     let networks = viewer._dir.path().join("networks");
     assert_eq!(std::fs::read_dir(networks).unwrap().count(), 0);
 
-    // And all of it comes back for whoever looks next.
     let (_, ready) = Page::open(&viewer, marta.bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
     marta.node.close().await;
@@ -441,7 +413,6 @@ async fn a_page_has_the_viewer_sync_so_many_topics() {
             .contains("more than 2 topics")
     );
 
-    // Another page counts its own.
     let (mut other, _) = Page::open(&viewer, marta.bundle).await;
     other.value("topic", json!(["items", "c"])).await;
     marta.node.close().await;

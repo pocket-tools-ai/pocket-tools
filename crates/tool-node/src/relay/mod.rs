@@ -1,6 +1,4 @@
-//! Keeping a node's operations in step with the relay the app hands it
-//! (`tool-relay` says what a relay is). Its blobs reach the relay apart, from
-//! the node's blobs.
+//! Only operations: blobs reach the relay from `blobs/sync.rs`.
 
 pub(crate) mod sync;
 
@@ -32,7 +30,6 @@ use sync::{RelayState, TopicHeights, holds_all_of, our_heights_of};
 const SHORTEST_WAIT: Duration = Duration::from_secs(2);
 const LONGEST_WAIT: Duration = Duration::from_secs(30);
 
-/// The topics a node has open, which its sync with the relay goes over.
 pub(crate) struct SyncedTopics {
     pub versions: StreamPublisher<VersionOp>,
     pub versions_id: TopicId,
@@ -50,8 +47,6 @@ impl SyncedTopics {
         self.open_ids().iter().map(p2panda_topic).collect()
     }
 
-    /// p2panda takes what came from the relay into the topic it is of, and
-    /// this resolves once it has dealt with all of it.
     async fn import(&self, topic: Topic, operations: Vec<Operation>) -> Result<(), ToolNodeError> {
         let topic_id = TopicId::from(*topic.as_bytes());
         if topic_id == self.versions_id {
@@ -60,8 +55,7 @@ impl SyncedTopics {
         if let Some(open) = self.topics.open_topics.get(&topic_id) {
             return import(&open.importer(), operations).await;
         }
-        // Closed while the relay was being asked: it comes the next time
-        // the topic is open.
+        // Closed while the relay was asked: it comes the next time it opens.
         Ok(())
     }
 }
@@ -77,9 +71,7 @@ async fn import<M: Serialize>(
     processed.await.map_err(ToolNodeError::relay)
 }
 
-/// What sets off an exchange with the relay before the next round is due:
-/// the store ingesting an operation, this device's or anyone's, a private
-/// topic's members changing, which writes to its space, and a topic opening.
+/// A private topic's members changing counts, as it writes to its space.
 struct SyncTriggers {
     store: broadcast::Receiver<StoreEvent>,
     node: broadcast::Receiver<NodeEvent>,
@@ -87,19 +79,16 @@ struct SyncTriggers {
 }
 
 impl SyncTriggers {
-    /// Whatever happened until now counts as seen.
     fn clear(&mut self) {
         self.store = self.store.resubscribe();
         self.node = self.node.resubscribe();
         self.topics.mark_unchanged();
     }
 
-    /// Never once the node is gone.
     async fn next(&mut self) {
         loop {
             tokio::select! {
                 event = self.store.recv() => match event {
-                    // Some went unheard: one of them may wake it.
                     Ok(StoreEvent::OperationIngested) | Err(RecvError::Lagged(_)) => return,
                     Ok(_) => {}
                     Err(RecvError::Closed) => std::future::pending::<()>().await,
@@ -120,7 +109,6 @@ impl SyncTriggers {
 
 struct Syncing {
     relay: Arc<dyn OperationRelay>,
-    /// The tool's, which the relay is told as it stores.
     tool_id: ToolId,
     /// p2panda's own store of the tool's logs, as signed.
     logs: SqliteStore,
@@ -130,8 +118,7 @@ struct Syncing {
 }
 
 impl Syncing {
-    /// One exchange over every topic open now. Says whether anything came
-    /// or went.
+    /// Says whether anything came or went.
     async fn exchange(&mut self) -> Result<bool, ToolNodeError> {
         let relay = self.relay.as_ref();
         let open = self.synced.open_now();
@@ -154,9 +141,8 @@ impl Syncing {
             for (topic, operations) in came {
                 self.synced.import(topic, operations).await?;
             }
-            // What came counts by what p2panda kept: what it refused, or a
-            // fork of what this device has, is asked for again only in the
-            // next exchange.
+            // Counted by what p2panda kept: what it refused would otherwise be
+            // asked for again without end.
             let now = our_heights_of(&self.logs, wanted.keys().copied()).await?;
             let grew = now.iter().any(|(topic, now)| ours.get(topic) != Some(now));
             ours.extend(now);
@@ -178,8 +164,6 @@ impl Syncing {
         Ok(ours != before || anything_went)
     }
 
-    /// Asks the relay again soon while operations come or go, and less and
-    /// less often while none do, unless something wakes it.
     async fn run(mut self, mut wakes: SyncTriggers) {
         let mut wait = SHORTEST_WAIT;
         loop {
@@ -203,8 +187,6 @@ impl Syncing {
     }
 }
 
-/// The node's one sync with the relay, over every topic it has open, for as
-/// long as this is held.
 pub(crate) struct NodeRelay {
     logs: SqliteStore,
     synced: Arc<SyncedTopics>,
@@ -244,8 +226,6 @@ impl NodeRelay {
         }
     }
 
-    /// Whether the relay holds every operation `author` published in the
-    /// topics open now.
     pub(crate) async fn holds_all_of(&self, author: VerifyingKey) -> Result<bool, ToolNodeError> {
         let held = self.held.borrow().clone();
         let open = self.synced.open_now();

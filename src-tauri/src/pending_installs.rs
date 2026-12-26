@@ -2,8 +2,6 @@ use std::{collections::HashMap, sync::Mutex};
 
 use tools_runtime::CheckedTool;
 
-/// Tools from links and files, checked, waiting for the person to agree to
-/// install them, or not.
 #[derive(Default)]
 pub struct PendingInstalls(Mutex<HashMap<String, CheckedTool>>);
 

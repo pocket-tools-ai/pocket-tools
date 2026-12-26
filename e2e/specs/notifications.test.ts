@@ -15,7 +15,6 @@ describe("a tool's notifications, on the desktop of whoever didn't write", () =>
 	let joan: App;
 	let list: string;
 
-	/** What the desktop of the person's device was asked to show. */
 	async function bodies(person: string): Promise<string[]> {
 		return (await devices.desktop(person)).shown.map(shown => shown.body);
 	}
@@ -37,10 +36,10 @@ describe("a tool's notifications, on the desktop of whoever didn't write", () =>
 		);
 		joan = await devices.launchToInstall('joan', await sharedLink(marta));
 		list = await topicId(marta, 'items');
-		// The fixture's page follows no topic of its own: as the tool would.
+		// As the tool would: the fixture's page follows no topic.
 		await topicId(joan, 'items');
-		// Someone with the tool in front of them is told nothing; its node
-		// runs only while it is open, so Joan leaves it open behind.
+		// Someone with the tool in front is told nothing, and its node runs only
+		// while it is open.
 		await joan.focusLauncher();
 	});
 
@@ -62,8 +61,8 @@ describe("a tool's notifications, on the desktop of whoever didn't write", () =>
 	});
 
 	step('each operation shows once, however it arrives', async () => {
-		// Peers and the relay both bring "llet": once "ous", added after,
-		// shows, "llet" has come every way it was going to.
+		// Peers and the relay both bring "llet": once "ous", added after, shows, it
+		// has come every way it was going to.
 		await addItem(marta, list, 'ous');
 		await untilShown(joan, 'joan', 'ous');
 		await untilItemTexts(marta, list, ['llet', 'ous']);
@@ -74,8 +73,8 @@ describe("a tool's notifications, on the desktop of whoever didn't write", () =>
 		'with the tool in front, only what opens elsewhere in it shows',
 		async () => {
 			await joan.focusTool('Compra avisadora');
-			// Bread opens the tool's start, where Joan is; cheese a page of its
-			// own. Once cheese shows, bread has come too.
+			// Bread opens where Joan is, cheese elsewhere. Once cheese shows, bread has
+			// come too.
 			await addItem(marta, list, 'pa');
 			await addItem(marta, list, 'formatge');
 			await untilShown(joan, 'joan', 'formatge');

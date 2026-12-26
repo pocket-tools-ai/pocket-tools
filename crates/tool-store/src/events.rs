@@ -2,18 +2,13 @@ use tool::{OpHash, api::GrownLog};
 
 use crate::{ChangeRequest, Version};
 
-/// Past these, whoever listens too slowly misses some: it then reads again
-/// what it follows, which is all in the store.
+/// Whoever listens too slowly misses the oldest, and reads the store again.
 pub(crate) const STORE_EVENTS_BUFFER: usize = 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StoreEvent {
-    /// Valid yet or not: what becomes valid has an event of its own. For
-    /// whoever acts on an operation before that, as what fetches the blobs
-    /// it names does.
+    /// Valid yet or not.
     OperationIngested,
-    /// A log of one of the tool's own topics got new valid operations, and
-    /// has this length now. A log that got several at once is told once.
     LogGrew(GrownLog),
     VersionPublished(Version),
     ChangeRequested(ChangeRequest),

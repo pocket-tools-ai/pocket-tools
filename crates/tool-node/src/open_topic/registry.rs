@@ -11,8 +11,7 @@ use crate::ToolNodeError;
 
 type OpeningTopic = Arc<OnceCell<Arc<OpenTopic>>>;
 
-/// Each topic opens once, however many ask for it at the same time, and
-/// opening one keeps nobody from the others.
+/// Each topic opens once, however many ask for it at the same time.
 #[derive(Default)]
 pub(crate) struct OpenTopics {
     by_id: Mutex<HashMap<TopicId, OpeningTopic>>,
@@ -30,8 +29,7 @@ impl OpenTopics {
         self.by_id().get(topic_id)?.get().cloned()
     }
 
-    /// A topic that failed to open is opened again the next time it is asked
-    /// for.
+    /// A topic that failed to open is opened again the next time.
     pub(crate) async fn get_or_open(
         &self,
         topic_id: TopicId,

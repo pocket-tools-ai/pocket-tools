@@ -1,6 +1,3 @@
-//! A tool's files changed as text, the way the coding model changes them:
-//! one whole file, or one place in one, at a path among the tool's own.
-
 use std::collections::BTreeMap;
 
 use tool::{ToolBundle, is_written_only_by_the_app};
@@ -64,15 +61,13 @@ pub(crate) fn read(files: &ToolBundle, path: &OwnPath) -> Result<String, TextErr
     String::from_utf8(contents.clone()).map_err(|_| TextError::NotText(path.0.clone()))
 }
 
-/// The file is written whether it is new or replaces one.
 pub(crate) fn written(files: &ToolBundle, path: &OwnPath, contents: &str) -> ToolBundle {
     changed(files, |files| {
         files.insert(path.0.clone(), contents.as_bytes().to_vec());
     })
 }
 
-/// Replaces the one place where `old` appears, so an edit can never land
-/// somewhere its author did not look at.
+/// `old` must appear once, so an edit never lands where its author did not look.
 pub(crate) fn edited(
     files: &ToolBundle,
     path: &OwnPath,

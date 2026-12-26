@@ -8,9 +8,8 @@ use crate::{
     sandbox::Script,
 };
 
-// Group changes come from p2panda's own group rules, so a tool can react to
-// them (notify) but cannot define what they look like or when they are
-// valid, nor write an operation of its own by one of these names.
+// p2panda says what these look like and when they are valid: a tool can only
+// notify of them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum GroupOp {
     CreateGroup,
@@ -52,8 +51,7 @@ impl fmt::Display for GroupOp {
     }
 }
 
-// What a folder under `topics/` may be called: lowercase letters, digits
-// and dashes, the same in every file system and in an address.
+// Only characters that are the same in every file system and in an address.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Name(String);
 
@@ -75,8 +73,6 @@ impl Name {
     }
 }
 
-// Looked up by the text an operation or a call names, which orders as the
-// name does.
 impl Borrow<str> for Name {
     fn borrow(&self) -> &str {
         &self.0
@@ -89,8 +85,7 @@ impl fmt::Display for Name {
     }
 }
 
-/// The topic every tool has for its own versions, which no tool can declare:
-/// its name is not one a topic type can have.
+/// No tool can declare it: a `Name` has no `$`.
 pub const VERSIONS_TOPIC_TYPE: &str = "$versions";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -98,8 +93,7 @@ pub struct TopicType {
     pub private: bool,
     pub op_types: BTreeMap<Name, OpType>,
     pub group_notify: BTreeMap<GroupOp, Script>,
-    // Short-lived messages reach only whoever has the tool open and are
-    // never stored: a schema is all their rules.
+    // Never stored, so a schema is all their rules.
     pub ephemeral_schemas: BTreeMap<Name, Schema>,
 }
 
@@ -108,16 +102,13 @@ pub struct OpType {
     pub schema: Schema,
     pub validate: Script,
     pub notify: Option<Script>,
-    /// Where its rules are among the tool's files, to say where a problem is.
     pub folder: String,
 }
 
-/// What a tool's files mean, read once: the rules of its topics
-/// and the files its interface is made of.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tool {
     pub topic_types: BTreeMap<Name, TopicType>,
-    // What was written under earlier rules is still judged by them.
+    // What was written under these rules is still judged by them.
     pub(crate) history: BTreeMap<RulesHash, BTreeMap<Name, TopicType>>,
     pub(crate) rules_hash: RulesHash,
     pub(crate) genesis: Genesis,
@@ -130,8 +121,7 @@ pub struct Tool {
 
 pub enum OpTypeLookup<'a> {
     DefinedByTool(&'a OpType),
-    // p2panda's group rules already decided these are valid; the tool may
-    // still have declared a notify function for them.
+    // With the tool's notify for it, if it has one.
     GroupManagement(GroupOp, Option<&'a Script>),
 }
 
@@ -161,10 +151,7 @@ fn topic_id(network: &ToolId, topic_type: &str, key: &str) -> TopicId {
 }
 
 impl Tool {
-    /// The same tool, topic type and key give the same topic on every device,
-    /// so people find each other's data without being told where it is. `key`
-    /// is empty for the one topic of that type the whole tool shares. Only
-    /// today's rules name topics: one of a type they dropped can't be opened.
+    /// `key` is empty for the one topic of that type the whole tool shares.
     pub fn topic_id(&self, topic_type: &str, key: &str) -> Result<TopicId, UnknownOpType> {
         if self.is_private(topic_type).is_none() {
             return Err(UnknownOpType::TopicType(topic_type.to_string()));
@@ -172,13 +159,10 @@ impl Tool {
         Ok(topic_id(&self.id(), topic_type, key))
     }
 
-    /// The topic where the tool's author publishes its versions.
     pub fn versions_topic_id(&self) -> TopicId {
         topic_id(&self.id(), VERSIONS_TOPIC_TYPE, "")
     }
 
-    /// Whether topics of this type are private by today's rules; `None` if
-    /// they have no such type.
     pub fn is_private(&self, topic_type: &str) -> Option<bool> {
         self.topic_types
             .get(topic_type)
@@ -189,16 +173,11 @@ impl Tool {
         &self.genesis
     }
 
-    /// Today's rules: what the operations this version writes say they were
-    /// written under.
     pub fn rules_hash(&self) -> RulesHash {
         self.rules_hash
     }
 
-    /// The rules with this hash: today's, or earlier ones the bundle
-    /// carries. Every tool carries the rules of no files, which have no
-    /// topic type, whether it ever had them or not: there is nothing of
-    /// them to keep under `history/`.
+    /// Every tool has the rules of no files, which `history/` can't hold.
     pub fn rules(&self, rules: &RulesHash) -> Option<&BTreeMap<Name, TopicType>> {
         static NO_TOPIC_TYPES: BTreeMap<Name, TopicType> = BTreeMap::new();
         if *rules == self.rules_hash {
@@ -210,7 +189,6 @@ impl Tool {
         self.history.get(rules)
     }
 
-    /// The operation type as the rules with this hash define it.
     pub fn op_type(
         &self,
         rules: &RulesHash,
@@ -240,8 +218,6 @@ impl Tool {
             })
     }
 
-    /// The schema of a kind of short-lived message, as the rules with this
-    /// hash define it.
     pub fn ephemeral_schema(
         &self,
         rules: &RulesHash,
@@ -274,8 +250,6 @@ impl Tool {
         &self.icon
     }
 
-    /// What the person's other tools can call, by the name of its
-    /// folder in `functions/`.
     pub fn functions(&self) -> &BTreeMap<Name, ToolFunction> {
         &self.functions
     }
@@ -286,13 +260,10 @@ impl Tool {
             .find(|function| function.definition.hash == *definition)
     }
 
-    /// What it calls on the person's other tools, by the name its code calls
-    /// it by.
     pub fn external_functions(&self) -> &BTreeMap<Name, FunctionDefinition> {
         &self.external_functions
     }
 
-    /// The external function that `call` calls; otherwise why it can't.
     pub fn external_function_called(
         &self,
         call: &CallToOtherTools,
@@ -308,20 +279,14 @@ impl Tool {
         Ok(definition)
     }
 
-    /// One of the files its page is made of, by its path there, such as
-    /// `index.html`: all its frame can load.
     pub fn ui_file(&self, path: &str) -> Option<&[u8]> {
         self.bundle.ui_file(path).map(Vec::as_slice)
     }
 
-    /// The network the tool's data lives in: named after its genesis, the
-    /// same for every version.
     pub fn id(&self) -> ToolId {
         self.genesis.tool_id()
     }
 
-    /// Its files as written, to keep them, share them or write the next
-    /// version from them. What they mean is asked of the tool.
     pub fn bundle(&self) -> &ToolBundle {
         &self.bundle
     }

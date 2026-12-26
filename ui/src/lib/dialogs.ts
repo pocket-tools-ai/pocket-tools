@@ -5,8 +5,6 @@ import { messageOf } from './errors';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 
-/** Tells the person why something failed, and lets them report it if it is
- * for us to fix. */
 export async function alertFailure(failedTitle: string, error: unknown) {
 	const reportable = await canReport(error).catch(() => false);
 	f7.dialog
@@ -29,8 +27,6 @@ export async function alertFailure(failedTitle: string, error: unknown) {
 		.open();
 }
 
-/** Runs `work`. If it fails, the person is told why under `failedTitle`,
- * and it gives `undefined`. */
 export async function alertOnFailure<T>(
 	failedTitle: string,
 	work: () => Promise<T>,
@@ -43,8 +39,6 @@ export async function alertOnFailure<T>(
 	}
 }
 
-/** As `alertOnFailure`, for work that gives nothing: says whether it was
- * done. */
 export async function doneOrAlert(
 	failedTitle: string,
 	work: () => Promise<unknown>,
@@ -61,9 +55,8 @@ interface OpenDialog {
 	close(): unknown;
 }
 
-/** Calls `leave` once: when the dialog closes, which Android's back button
- * does with no answer, or when `signal` aborts, which also takes away a
- * dialog that still waits for another to close. */
+/** Leaves once. A dialog also closes with no answer, by Android's back button,
+ * and `close()` takes away one still waiting for another to close. */
 export function closedWith(
 	dialog: OpenDialog,
 	signal: AbortSignal,
@@ -84,8 +77,6 @@ export function closedWith(
 	signal.addEventListener('abort', close);
 }
 
-/** As `alertOnFailure`, saying `text` over everything while `work` runs: for
- * what takes long enough to be waited for. */
 export async function withPreloader<T>(
 	text: string,
 	failedTitle: string,

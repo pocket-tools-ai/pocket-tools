@@ -1,9 +1,3 @@
-//! The agent gateway holds the keys of the models the tool editor uses, so that
-//! phones hold none. It relays the coding model's calls and the talk with
-//! the voice model, for whoever signed in and holds a plan with credits
-//! left, and takes what each cost. Which models those are is the gateway's
-//! to say.
-
 mod account;
 mod coding;
 mod credits;
@@ -36,7 +30,6 @@ use tower_http::{catch_panic::CatchPanicLayer, trace::TraceLayer};
 /// A whole conversation with the files read in it comes in one body.
 const MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
 
-/// How often one client may call a route.
 #[derive(Clone, Copy, Debug)]
 pub struct RateLimit {
     pub burst: u32,
@@ -46,31 +39,24 @@ pub struct RateLimit {
 #[derive(Clone, Debug)]
 pub struct ModelApi {
     pub api_url: String,
-    /// Without a key the model's route answers that it is not set up.
     pub api_key: Option<String>,
 }
 
-/// ElevenLabs' Realtime API.
 #[derive(Clone, Debug)]
 pub struct VoiceApi {
     pub api: ModelApi,
-    /// The id or the name of the voice it talks with. Without one,
-    /// ElevenLabs' own choice.
+    /// An id or a name; `None` is ElevenLabs' own choice.
     pub voice_name: Option<String>,
-    /// How often a talk is charged what it cost since the last time.
     pub charged_every: Duration,
 }
 
 #[derive(Clone)]
 pub struct Config {
-    /// The Messages API of whoever serves the coding model.
     pub coding: ModelApi,
     pub voice: VoiceApi,
-    /// Who signs in, and where their plans' credits are. Without it nobody
-    /// is charged and anybody may call: for development only.
+    /// `None` charges nobody and lets anybody call: for development only.
     pub payment: Option<PaymentConfig>,
     pub coding_calls: RateLimit,
-    /// Talks, sign-ins and purchases: a handful a minute.
     pub other_calls: RateLimit,
 }
 
@@ -108,14 +94,11 @@ impl Config {
 struct AppState {
     config: Arc<Config>,
     http: reqwest::Client,
-    /// None on a gateway that charges nobody.
     plans: Option<Arc<credits::AccountCredits>>,
 }
 
 impl AppState {
-    /// Who pays for a call that comes with this session, as
-    /// [`credits::AccountCredits::authorize_call_and_reserve_credits`] decides; nobody on a gateway that charges
-    /// nobody, where `reserving` is not asked.
+    /// `None` on a gateway that charges nobody.
     async fn authorize_call_and_reserve_credits<T>(
         &self,
         session: Option<&str>,
@@ -132,7 +115,6 @@ impl AppState {
     }
 }
 
-/// The session a call comes with: `Authorization: Bearer …`.
 pub(crate) fn session(headers: &HeaderMap) -> Option<&str> {
     let authorization = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
     authorization.strip_prefix("Bearer ")
@@ -145,7 +127,6 @@ pub fn router(config: Config) -> Router {
         .clone()
         .map(|payment| Arc::new(credits::AccountCredits::new(payment, http.clone())));
     let coding = Router::new()
-        // Where the Messages API's clients call it, `?beta=true` or not.
         .route("/v1/messages", post(coding::messages))
         .layer(limited(config.coding_calls));
     let others = Router::new()

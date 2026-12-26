@@ -9,8 +9,6 @@ use tool::{
 
 use crate::{Envelope, ToolNodeError, p2panda_ids::author};
 
-/// How long this device may take to be in the topic again after the node
-/// opens.
 const JOIN_WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
@@ -22,7 +20,6 @@ enum Joining {
     GaveUp,
 }
 
-/// Whether this device is in a private topic, and who else is.
 #[derive(Default)]
 pub(crate) struct Membership {
     joining: watch::Sender<Joining>,
@@ -37,8 +34,6 @@ impl Membership {
         }
     }
 
-    /// Also a topic this device was in before takes a moment each time the
-    /// node opens.
     pub(crate) async fn wait_until_joined(&self) -> Result<Arc<Space<Envelope>>, ToolNodeError> {
         let mut joining = self.joining.subscribe();
         let no_longer_waiting = joining.wait_for(|joining| !matches!(joining, Joining::Waiting));
@@ -59,7 +54,6 @@ impl Membership {
         matches!(*self.joining.borrow(), Joining::GaveUp)
     }
 
-    /// Empty until this device is in the topic.
     pub(crate) fn members(&self) -> watch::Receiver<Vec<Member>> {
         self.members.subscribe()
     }

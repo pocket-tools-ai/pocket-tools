@@ -1,6 +1,5 @@
-//! The device's blobs: the bytes operations name, by the BLAKE3 hash of
-//! those bytes, in one iroh-blobs store every tool shares. A tool's bundle is
-//! a collection there: one blob per file, and the list of names and hashes.
+//! One iroh-blobs store every tool on the device shares. A tool's bundle is a
+//! collection there: one blob per file, and the list of names and hashes.
 
 mod fetching;
 mod from_peers;
@@ -39,7 +38,6 @@ use crate::ToolNodeError;
 
 const GC_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
-/// Any hash that names blobs, as iroh-blobs knows it.
 pub trait NamesBlob {
     fn blob_bytes(&self) -> [u8; 32];
 }
@@ -70,9 +68,7 @@ pub(crate) fn blob_hash(hash: Hash) -> BlobHash {
     BlobHash::from(*hash.as_bytes())
 }
 
-/// A named tag is what keeps a blob: one per tool for each blob it needs,
-/// and one for the bundle each tool runs. What nothing keeps, the garbage
-/// collector frees.
+/// A blob is kept only while a tag names it: the garbage collector frees the rest.
 fn tool_prefix(tool_id: ToolId) -> String {
     format!("tool/{tool_id}/")
 }
@@ -85,7 +81,6 @@ fn running_tag(tool_id: ToolId) -> String {
     format!("{}running", tool_prefix(tool_id))
 }
 
-/// Cheap to clone: every clone is the same store.
 #[derive(Clone)]
 pub struct Blobs {
     store: FsStore,
@@ -113,13 +108,13 @@ impl Blobs {
         &self.store
     }
 
-    /// Writes to disk what the store holds so far: until then the app being
-    /// killed loses it, whatever already names it.
+    /// Until then the app being killed loses what was stored, even if something
+    /// already names it.
     pub async fn flush_to_disk(&self) -> io::Result<()> {
         self.store.sync_db().await.map_err(io::Error::other)
     }
 
-    /// Keeps the bytes for as long as the tag it gives is held.
+    /// Kept only while the tag is held.
     pub async fn put(&self, bytes: Vec<u8>) -> io::Result<TempTag> {
         self.store
             .add_bytes(bytes)
@@ -128,7 +123,6 @@ impl Blobs {
             .map_err(io::Error::other)
     }
 
-    /// Whether the whole blob is on this device.
     pub async fn has(&self, hash: impl NamesBlob) -> bool {
         matches!(
             self.store.status(iroh_hash(hash)).await,
@@ -136,7 +130,6 @@ impl Blobs {
         )
     }
 
-    /// The whole blob, if it is on this device.
     pub async fn read(&self, hash: &BlobHash) -> Option<Vec<u8>> {
         if !self.has(*hash).await {
             return None;
@@ -144,7 +137,6 @@ impl Blobs {
         Some(self.store.get_bytes(iroh_hash(*hash)).await.ok()?.to_vec())
     }
 
-    /// Refused unless every one of the blobs is on this device.
     pub(crate) async fn has_all(&self, blobs: &[BlobHash]) -> Result<(), ToolNodeError> {
         for blob in blobs {
             if !self.has(*blob).await {
@@ -162,9 +154,7 @@ impl Blobs {
             .map_err(io::Error::other)
     }
 
-    /// Keeps exactly the blobs the tool needs, here or still to come, and
-    /// lets go of what it kept before and needs no more. The bundle it runs
-    /// is kept apart, and stays.
+    /// `needed` may not have arrived yet. The bundle the tool runs is kept apart.
     pub(crate) async fn keep_only_needed_blobs(
         &self,
         tool_id: ToolId,
@@ -185,7 +175,6 @@ impl Blobs {
         Ok(())
     }
 
-    /// Keeps the bundle the tool runs, whatever names it.
     pub async fn keep_running_bundle(&self, tool_id: ToolId, bundle: BundleHash) -> io::Result<()> {
         self.tag(
             running_tag(tool_id),
@@ -194,8 +183,6 @@ impl Blobs {
         .await
     }
 
-    /// Lets go of everything the tool kept: the blobs it needs and the
-    /// bundle it runs. The garbage collector frees what nothing else keeps.
     pub async fn forget_tool(&self, tool_id: ToolId) -> io::Result<()> {
         self.store
             .tags()
@@ -205,10 +192,8 @@ impl Blobs {
         Ok(())
     }
 
-    /// Lets go of the blobs the tool needs, keeping the bundle it runs: for
-    /// a device that only looks at a tool, which fetches them from the
-    /// relay again the next time its node opens. The garbage collector
-    /// frees what nothing else keeps.
+    /// For a device that only looks at a tool: its node fetches them from the
+    /// relay again the next time it opens.
     pub async fn release_needed_blobs(&self, tool_id: ToolId) -> io::Result<()> {
         self.store
             .tags()
@@ -218,8 +203,6 @@ impl Blobs {
         Ok(())
     }
 
-    /// Stores the bundle's files as a collection, each file a blob; gives
-    /// its hash and the tag that keeps it until something names it.
     pub async fn put_bundle(&self, bundle: &ToolBundle) -> io::Result<(BundleHash, TempTag)> {
         let mut collection = Collection::default();
         let mut kept = Vec::new();
@@ -237,8 +220,7 @@ impl Blobs {
         Ok((hash, root))
     }
 
-    /// The names and hashes the bundle's collection lists, once its list is
-    /// on this device.
+    /// None until the bundle's list is on this device.
     pub async fn bundle_files(&self, bundle: BundleHash) -> Option<Collection> {
         let root = iroh_hash(bundle);
         if !self.has(bundle).await {
@@ -247,7 +229,7 @@ impl Blobs {
         Collection::load(root, self.store()).await.ok()
     }
 
-    /// The bundle, once all of it is on this device.
+    /// None until all of it is on this device.
     pub async fn read_bundle(&self, bundle: BundleHash) -> io::Result<Option<ToolBundle>> {
         let Some(collection) = self.bundle_files(bundle).await else {
             return Ok(None);
@@ -263,18 +245,14 @@ impl Blobs {
         ToolBundle::new(files).map(Some).map_err(io::Error::other)
     }
 
-    /// One of the files the tool's page is made of, by its path there,
-    /// without reading the rest of the bundle.
     pub async fn ui_file(&self, bundle: BundleHash, path: &str) -> Option<Vec<u8>> {
         self.bundle_file(bundle, &ui_path(path)).await
     }
 
-    /// The bundle's manifest, without reading the rest.
     pub async fn manifest(&self, bundle: BundleHash) -> Option<Manifest> {
         serde_json::from_slice(&self.bundle_file(bundle, MANIFEST_PATH).await?).ok()
     }
 
-    /// The icon the bundle's manifest names, without reading the rest.
     pub async fn icon(&self, bundle: BundleHash) -> Option<Vec<u8>> {
         let manifest = self.manifest(bundle).await?;
         self.bundle_file(bundle, &manifest.icon).await
@@ -286,8 +264,7 @@ impl Blobs {
         self.read(&blob_hash(*hash)).await
     }
 
-    /// Every blob of the bundle this device has: its list, the names in it
-    /// and each file. What it lacks of the list itself, it can't know yet.
+    /// Only the list's own hash until the list is on this device.
     pub(crate) async fn bundle_blobs(&self, bundle: BundleHash) -> Vec<Hash> {
         let root = iroh_hash(bundle);
         let mut blobs = vec![root];

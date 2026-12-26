@@ -9,21 +9,19 @@ use tool_node::{
 };
 use tool_store::{EphemeralRefusal, StoreError};
 
-/// The list on its author's device.
 async fn open(dir: &Path) -> (ToolNode, Credentials) {
     let author = Credentials::generate();
     (open_list(dir, &author, &author).await, author)
 }
 
-/// The list on someone else's device, once the author's version reached it.
 async fn open_of(dir: &Path, author: &Credentials) -> ToolNode {
     let node = open_list(dir, &Credentials::generate(), author).await;
     until_writable(&node).await;
     node
 }
 
-/// Sends until `to` hears it: peers take a moment to find each other, and a
-/// short-lived message reaches only those already connected.
+/// Sends until `to` hears it: peers take a moment to find each other, and only
+/// those already connected get it.
 async fn until_heard(
     send: impl AsyncFn(Value) -> Result<(), ToolNodeError>,
     to: &ToolNode,

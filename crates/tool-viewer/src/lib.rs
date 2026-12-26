@@ -1,19 +1,5 @@
-//! The tool viewer: what a shared tool's link opens on a phone or computer
-//! without the app. The link is the same one the app opens when it is
-//! installed; without it, the browser gets here, and sees the tool itself,
-//! live, as someone with the app sees it, and can only look.
-//!
-//! It runs the tool the way the app does: a node of the tool's network,
-//! `tool-node`, which syncs the tool's topics in the open from the relay and
-//! judges every operation by the tool's rules, and the tool's own files in a
-//! sandboxed frame. Only the bridge between the two is new: the frame's
-//! calls reach the node over a WebSocket, and every call that would write
-//! is refused, for the page around the frame to offer the app instead.
-//!
-//! Nothing here is the only copy of anything: the tool's bundle, its
-//! operations and its blobs all come from the relay, and the viewer's own
-//! key writes nothing. Its data folder can be deleted at any time; the next
-//! visit to each tool syncs it again.
+//! What a shared tool's link opens without the app: the tool itself, live and
+//! read-only, run by a node as in the app.
 
 mod page;
 mod read_only;
@@ -38,48 +24,31 @@ use tower_http::{catch_panic::CatchPanicLayer, trace::TraceLayer};
 
 pub use read_only::{NEEDS_THE_APP, ReadOnlyAnswer, decide_for_viewer};
 
-/// The bundle a link names, by its hash in base64url.
 fn bundle_in(named: &str) -> Option<tool::BundleHash> {
     tool::BundleHash::from_link_name(named)
 }
 pub use viewers::{OpenTools, ViewError, credentials_in};
 
-/// How the viewer runs.
 pub struct Config {
-    /// Everything the viewer keeps, all of it fetched again if lost: the
-    /// tools' bundles, their operations and their blobs, and its own key.
+    /// Can be deleted at any time: all of it is fetched again.
     pub data_dir: PathBuf,
-    /// Where the viewer answers, as browsers reach it, with no trailing
-    /// slash: `https://eina.einesdebutxaca.cat`. A tool's files may load
-    /// only from its own folder here.
+    /// As browsers reach it, with no trailing slash.
     pub public_url: String,
-    /// The website that says what Eines de Butxaca is and where to get it.
     pub app_site: String,
     pub relays: Relays,
-    /// The iroh relay the app's devices home on, to reach them directly.
     pub iroh_relay: Option<RelayUrl>,
-    /// Where the files that let the app open these links live
-    /// (`assetlinks.json`, `apple-app-site-association`).
     pub well_known_dir: Option<PathBuf>,
     pub limits: Limits,
 }
 
-/// How much the viewer takes on for people nobody knows.
 #[derive(Clone, Debug)]
 pub struct Limits {
-    /// How long a tool's node keeps running once nobody is looking at it.
+    /// How long a tool's node runs once nobody looks at it.
     pub idle: Duration,
-    /// How long a tool's operations stay once nobody has looked at it: the
-    /// next visit after that syncs it from nothing.
+    /// How long a tool's operations stay once nobody looks at it.
     pub retention: Duration,
-    /// How long to wait for the author's versions to show that the link
-    /// names one of them.
     pub versions_timeout: Duration,
-    /// How many tools' nodes may run at once.
     pub open_tools: usize,
-    /// How many topics one page of a tool may have the viewer sync. A
-    /// tool's node lets go of them all as it closes, so what it syncs is
-    /// what its pages read now.
     pub topics_per_page: usize,
 }
 
@@ -101,8 +70,6 @@ struct AppState {
     config: Arc<Config>,
 }
 
-/// The viewer's routes, with its upkeep running: idle tools close, and
-/// what nobody looked at for long is let go.
 pub async fn router(config: Config) -> anyhow::Result<(Router, OpenTools)> {
     let config = Arc::new(config);
     let viewers = OpenTools::open(&config).await?;
@@ -111,8 +78,7 @@ pub async fn router(config: Config) -> anyhow::Result<(Router, OpenTools)> {
         viewers: viewers.clone(),
         config,
     };
-    // Each socket may open a tool's node, the costly part: each address
-    // opens so many.
+    // Each socket may open a tool's node, the costly part.
     let sockets = Router::new()
         .route("/__socket/{bundle}", get(socket::upgrade))
         .layer(sockets_limited());
@@ -123,9 +89,7 @@ pub async fn router(config: Config) -> anyhow::Result<(Router, OpenTools)> {
         .route("/.well-known/{file}", get(well_known))
         .route("/__viewer/{file}", get(page::asset))
         .route("/__tool/{tool_id}/{*path}", get(tool_file))
-        // Where inside the tool goes after a `#`, which browsers keep to
-        // themselves: the path names the tool alone, maybe typed with a
-        // slash after it.
+        // Where inside the tool goes after a `#`, which browsers don't send.
         .route("/{bundle}", get(page::host))
         .route("/{bundle}/", get(page::host))
         .layer(CatchPanicLayer::new())
@@ -161,9 +125,8 @@ async fn home(State(state): State<AppState>) -> Redirect {
     Redirect::temporary(&state.config.app_site)
 }
 
-/// The files that let the app open these links when it is installed. They
-/// name the app's signing key, which only its builds know, so they are
-/// handed to the viewer rather than kept with it.
+/// They name the app's signing key, which only its builds know, so they are handed
+/// to the viewer, not built into it.
 async fn well_known(State(state): State<AppState>, Path(file): Path<String>) -> Response {
     const SERVED: [&str; 2] = ["assetlinks.json", "apple-app-site-association"];
     let Some(dir) = &state.config.well_known_dir else {
@@ -178,8 +141,6 @@ async fn well_known(State(state): State<AppState>, Path(file): Path<String>) -> 
     }
 }
 
-/// A file of a tool someone is looking at, as the app serves it: with the
-/// policy that keeps the tool to its own folder.
 async fn tool_file(
     State(state): State<AppState>,
     Path((tool_id, path)): Path<(String, String)>,

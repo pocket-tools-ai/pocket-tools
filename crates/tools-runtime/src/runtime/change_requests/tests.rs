@@ -1,9 +1,3 @@
-//! Between devices that only meet through a relay: anyone who has a tool
-//! edits it, with the whole edited bundle a coding agent would hand back.
-//! The author's edit is a version; anyone else's goes to the author, and
-//! runs nowhere until the author accepts it, on the newest version, or
-//! declines it.
-
 use tool::{ToolId, testing::TestTool};
 use tool_node::OpHash;
 use tool_store::RequestState;
@@ -16,8 +10,6 @@ use crate::{
     },
 };
 
-/// Edits the tool as someone who is not its author: the edit goes to the
-/// author. Gives the change request's hash.
 async fn ask_for(device: &Device, tool_id: ToolId, files: TestTool) -> OpHash {
     let asking = device.tools.create_change_request(tool_id, files.bundle());
     asking.await.unwrap();
@@ -36,15 +28,12 @@ async fn my_newest_request(device: &Device, tool_id: ToolId) -> ChangeRequestInf
     asked.unwrap().expect("it asked for a change")
 }
 
-/// Opens the tool for a moment, for its network to bring what is new.
 async fn open_until_versions_arrive(device: &Device, tool_id: ToolId) {
     device.tools.open(tool_id).await.unwrap();
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     device.tools.close(tool_id).await;
 }
 
-/// Catches up until `check` holds of the change requests that wait for the
-/// author.
 async fn until_to_answer(
     author: &Device,
     tool_id: ToolId,
@@ -66,7 +55,6 @@ async fn until_nothing_to_answer(author: &Device, tool_id: ToolId) {
     .await;
 }
 
-/// Catches up until the change the device asked for is `state`.
 async fn until_my_request_is(device: &Device, tool_id: ToolId, state: RequestState) {
     until("whoever asked hears of the answer", async || {
         open_until_versions_arrive(device, tool_id).await;
@@ -75,8 +63,6 @@ async fn until_my_request_is(device: &Device, tool_id: ToolId, state: RequestSta
     .await;
 }
 
-/// The change request brought onto the newest version, as the editor would
-/// show it to the author.
 async fn draft(author: &Device, tool_id: ToolId, change_request: OpHash) -> tool_editor::Merged {
     let ChangeRequestBundles {
         merge_base,
@@ -90,8 +76,6 @@ async fn draft(author: &Device, tool_id: ToolId, change_request: OpHash) -> tool
     tool_editor::merge(&merge_base, newest.bundle(), &requested)
 }
 
-/// Waits until the change request reaches the author, and accepts it as the
-/// draft brings it onto the newest version.
 async fn accept(author: &Device, tool_id: ToolId, change_request: OpHash) {
     until_to_answer(author, tool_id, |to_answer| {
         to_answer
@@ -128,8 +112,6 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     let mut martas_changes = Box::pin(marta.tools.changes());
 
     let change_request = ask_for(&joan, joans, restyled()).await;
-    // Nothing changes for Joan until Marta accepts it, not even the look:
-    // only what Joan asked for.
     assert_eq!(
         joan.tools.snapshot().changed_since(&joans_before),
         vec![ToolsChange::ToolChangeRequests { tool_id: joans }]
@@ -148,7 +130,6 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
         (change_request, RequestState::Waiting)
     );
 
-    // It reaches Marta, who is shown which files it changes.
     let to_answer = until_to_answer(&marta, compra, |to_answer| {
         to_answer
             .first()
@@ -170,7 +151,6 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
         Some(&["ui/index.html".to_string()][..])
     );
 
-    // Only the author accepts it; then it is the tool's newest version.
     let not_the_author = pere
         .tools
         .accept_change_request(peres, change_request, restyled().bundle())
@@ -178,13 +158,11 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     assert!(matches!(not_the_author, Err(ToolsRuntimeError::Refused(_))));
     accept(&marta, compra, change_request).await;
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
-    // Nothing was published since: it is the very version Joan made.
+    // One parent: it is the very version Joan made.
     assert_eq!(newest_version_parent_count(&marta, compra).await, 1);
     until_nothing_to_answer(&marta, compra).await;
     let accepted = record(&marta, compra).bundle_hash;
 
-    // Joan gets it when opening the tool, as everyone does, with the data,
-    // and sees it accepted.
     assert_eq!(reopen_on_newer_version(&joan, joans).await, accepted);
     assert_eq!(page_of(&joan, joans).await, "<h1>Llista</h1>");
     until_my_request_is(&joan, joans, RequestState::Accepted).await;
@@ -215,7 +193,6 @@ async fn someone_elses_change_of_the_rules_waits_for_the_author() {
     assert!(to_answer[0].changes_rules && !to_answer[0].is_behind_main);
     accept(&marta, compra, change_request).await;
 
-    // Now it is the tool's, for Joan too, and what was written stays.
     let accepted = record(&marta, compra).bundle_hash;
     assert_eq!(reopen_on_newer_version(&joan, joans).await, accepted);
     let joans_key = joan.author();
@@ -234,7 +211,6 @@ async fn a_request_made_before_the_rules_changed_keeps_the_new_rules() {
     let joans = joan.install_shared(marta.share(compra).await).await;
     let change_request = ask_for(&joan, joans, restyled()).await;
 
-    // Marta changes the rules meanwhile.
     marta
         .tools
         .publish_new_version(compra, with_quantities().bundle())
@@ -247,14 +223,13 @@ async fn a_request_made_before_the_rules_changed_keeps_the_new_rules() {
         .unwrap()
         .rules_hash();
 
-    // Joan's look comes over, and Marta's rules stay.
     let to_answer = until_to_answer(&marta, compra, |to_answer| !to_answer.is_empty()).await;
     assert!(to_answer[0].is_behind_main && !to_answer[0].changes_rules);
     accept(&marta, compra, change_request).await;
     let accepted = marta.tools.compiled_tool(compra).await.unwrap();
     assert_eq!(accepted.rules_hash(), new_rules);
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
-    // It was made from Marta's and from Joan's.
+    // Two parents: Marta's version and Joan's.
     assert_eq!(newest_version_parent_count(&marta, compra).await, 2);
     marta.close().await;
     joan.close().await;
@@ -269,7 +244,6 @@ async fn a_request_on_top_of_another_is_accepted_after_it() {
     let joans = joan.install_shared(marta.share(compra).await).await;
     let one = ask_for(&joan, joans, restyled()).await;
 
-    // Joan goes on from what was asked for, before Marta answers.
     let node = joan.tools.open(joans).await.unwrap();
     let asked = node.versions().list_change_requests().unwrap().remove(0);
     let later = restyled()
@@ -290,7 +264,6 @@ async fn a_request_on_top_of_another_is_accepted_after_it() {
     let newest = marta.tools.compiled_tool(compra).await.unwrap();
     assert_eq!(newest.ui_file("index.html").unwrap(), b"<h1>Llista</h1>");
     assert_eq!(newest.ui_file("later.css").unwrap(), b"h1 { color: red }");
-    // Nothing was published in between: they are the versions Joan made.
     assert_eq!(newest_version_parent_count(&marta, compra).await, 1);
     marta.close().await;
     joan.close().await;
@@ -305,7 +278,6 @@ async fn a_file_both_changed_is_left_for_the_coding_agent() {
     let joans = joan.install_shared(marta.share(compra).await).await;
     let change_request = ask_for(&joan, joans, restyled()).await;
 
-    // Marta changes the same file meanwhile.
     let another_look = shopping_list().ui("index.html", "<h1>Mercat</h1>");
     marta
         .tools
@@ -314,7 +286,6 @@ async fn a_file_both_changed_is_left_for_the_coding_agent() {
         .unwrap();
     until_to_answer(&marta, compra, |to_answer| !to_answer.is_empty()).await;
     let draft = draft(&marta, compra, change_request).await;
-    // Until it is resolved, the file is Marta's.
     assert_eq!(
         draft.files.ui_file("index.html").unwrap(),
         b"<h1>Mercat</h1>"
@@ -337,7 +308,6 @@ async fn a_declined_request_is_closed_for_everyone() {
     let change_request = ask_for(&joan, joans, restyled()).await;
     until_to_answer(&marta, compra, |to_answer| !to_answer.is_empty()).await;
 
-    // Only the author declines.
     let not_the_author = joan
         .tools
         .decline_change_request(joans, change_request)

@@ -1,13 +1,9 @@
-//! Every check on a tool's files, as one report: what the tool editor's
-//! coding agent reads when it checks its work.
-
 use serde::{Serialize, ser::SerializeStruct};
 use tool::ToolBundle;
 
 use crate::Finding;
 
-/// What the checks say about a tool's files. `problems` stop it from being
-/// handed on from the editor; `notes` are worth fixing but stop nothing.
+/// `problems` keep a tool from leaving the editor; `notes` stop nothing.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Report {
     pub problems: Vec<Finding>,
@@ -37,15 +33,10 @@ impl Serialize for Report {
     }
 }
 
-/// What a draft must pass: it compiles, as the app checks before installing
-/// a tool, its scenarios hold, and on top of it what made-up operations
-/// show, told to an agent. The same `seed` makes up the same operations.
 pub fn check(bundle: ToolBundle, seed: u32) -> Report {
     let (problems, fuzzed) = match bundle.compile() {
         Err(tool::ToolError(problems)) => (problems, None),
-        // Scenarios that fail do not stop the made-up operations: all a
-        // compiled tool has wrong is told at once, so that one check is
-        // enough to fix it.
+        // Both, even if scenarios fail: one check tells all there is to fix.
         Ok(tool) => (tool.check_scenarios(), Some(crate::run(&tool, seed))),
     };
     let mut report = Report {

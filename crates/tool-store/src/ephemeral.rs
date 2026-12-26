@@ -1,13 +1,9 @@
-//! Short-lived messages as far as a store goes: it keeps none, and says
-//! which ones the tool's rules let through.
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tool::{RulesHash, SchemaMismatch, TopicId};
 
 use crate::{StoreError, ToolStore};
 
-/// What a short-lived message may weigh, as JSON.
 pub const MAX_EPHEMERAL_BYTES: usize = 4 * 1024;
 
 #[derive(thiserror::Error, Debug)]
@@ -25,20 +21,15 @@ pub enum EphemeralRefusal {
     Store(#[from] StoreError),
 }
 
-/// A short-lived message as it travels.
 #[derive(Serialize, Deserialize)]
 pub struct EphemeralBody {
     #[serde(rename = "type")]
     pub message_type: String,
     pub payload: Value,
-    /// The hash of the rules it was sent under, like an operation's.
     pub rules: RulesHash,
 }
 
 impl ToolStore {
-    /// The message as it travels from this device, written under the rules
-    /// of the bundle it runs: refused unless it fits the schema of its type
-    /// and weighs no more than a short-lived message may.
     pub fn outgoing_ephemeral(
         &self,
         topic_id: &TopicId,
@@ -65,7 +56,6 @@ impl ToolStore {
         Ok(body)
     }
 
-    /// A short-lived message against the rules with this hash.
     pub fn validate_ephemeral(
         &self,
         rules: &RulesHash,

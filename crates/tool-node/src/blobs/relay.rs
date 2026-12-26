@@ -1,21 +1,12 @@
-//! Blobs to and from the relay, each in its verified streaming encoding,
-//! which this device makes as it hands one over and checks as it takes one
-//! in.
-
 use iroh_blobs::{Hash as IrohHash, protocol::ChunkRanges};
 use tool_relay::{BlobRelay, RelayBlob};
 use tool_store::MAX_BLOB_BYTES;
 
 use super::{Blobs, blob_hash};
 
-/// Hands the blob to the relay, unless the relay says it keeps it: the
-/// relay only keeps a blob under its own hash, so whatever it keeps under
-/// that name is this blob.
-///
-/// An upload that takes too long, or fails, is not the end of it: Supabase's
-/// gateway can hang an upload over a connection that another one of the
-/// same blob left in a bad state, and the other one may have stored it
-/// meanwhile. So the relay is asked again, and only then sent it once more.
+/// An upload that hangs or fails may still have stored the blob: Supabase's
+/// gateway can hang one over a connection that another upload of the same blob
+/// left in a bad state. So the relay is asked again before sending it once more.
 pub(crate) async fn upload_blob(
     blobs: &Blobs,
     relay: &dyn BlobRelay,
@@ -45,17 +36,13 @@ pub(crate) async fn upload_blob(
         .map_err(|_| anyhow::anyhow!("the relay took over {timeout:?} to take {blob}"))?
 }
 
-/// Long enough for a slow phone connection to send `bytes`, at 64 KiB a
-/// second, and for the relay to answer.
+/// For a slow phone connection, at 64 KiB a second.
 fn upload_patience(bytes: usize) -> std::time::Duration {
     std::time::Duration::from_secs(10 + bytes as u64 / (64 * 1024))
 }
 
-/// Takes the blob from the relay into `blobs` in one request, which stops
-/// at the blob's size if it is larger than any may be, so nobody can fill
-/// this device, and checking every chunk against the hash. A size the relay
-/// states is nothing but its word, which anyone could have put there: the
-/// blob is still asked of others.
+/// A size the relay states is only its word, which anyone could have put there:
+/// the blob is still asked of others.
 pub(crate) async fn download_blob(
     blobs: &Blobs,
     relay: &dyn BlobRelay,
@@ -86,7 +73,6 @@ mod tests {
 
     use super::*;
 
-    /// A relay that counts what a download asks of it.
     #[derive(Default)]
     struct Counted {
         relay: MemRelay,
@@ -130,9 +116,6 @@ mod tests {
         assert_eq!(counted.blobs_asked_for.load(Ordering::SeqCst), 1);
     }
 
-    /// The size at the front of an encoding is all a device takes of a blob
-    /// the relay says is larger than any may be; it is only the relay's
-    /// word, so the blob is not given up on.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_blob_the_relay_says_is_over_the_cap_is_asked_of_others() {
         let counted = Counted::default();
@@ -150,8 +133,6 @@ mod tests {
         assert_eq!(counted.blobs_asked_for.load(Ordering::SeqCst), 1);
     }
 
-    /// A relay cannot pass off more than the size it says: the encoding of
-    /// a blob that size is only so long.
     #[tokio::test(flavor = "multi_thread")]
     async fn an_encoding_longer_than_its_size_is_refused() {
         let relay = MemRelay::default();

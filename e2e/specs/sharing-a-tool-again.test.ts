@@ -9,8 +9,7 @@ import { SYNC_TIMEOUT } from '../setup/relay.ts';
 import { sharedListFile } from '../setup/tool-files.ts';
 import { Viewer, inViewedTool, phoneBrowser } from '../setup/viewer.ts';
 
-/** The link, or a failure once sharing takes longer than anyone would wait
- * in front of "Sharing the tool…". The relay itself gives up after 60 s. */
+/** The relay gives up only after 60 s, longer than anyone would wait. */
 async function sharedInTime(app: App): Promise<string> {
 	let timer: NodeJS.Timeout | undefined;
 	const tooLong = new Promise<never>((_, reject) => {
@@ -26,8 +25,6 @@ async function sharedInTime(app: App): Promise<string> {
 	}
 }
 
-// As in `just dev`: a shared list, its link open in the
-// viewer, and the app opened again, so the tool's node opens to share it.
 describe('a tool shared again after the app was reopened', () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
@@ -56,8 +53,6 @@ describe('a tool shared again after the app was reopened', () => {
 		await browser
 			.$('[data-testid="tool-frame"]')
 			.waitForDisplayed({ timeout: SYNC_TIMEOUT });
-		// Only looking, it says so along the bottom, as the app's bars look,
-		// and tapping that offers the app.
 		await inViewedTool(browser, async () => {
 			const bar = browser.$('#read-only.toolbar-bottom');
 			await bar.waitForDisplayed({ timeout: SYNC_TIMEOUT });

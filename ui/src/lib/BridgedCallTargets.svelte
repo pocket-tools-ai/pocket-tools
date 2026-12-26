@@ -9,9 +9,6 @@
 	import { queryClient } from './queries/client';
 	import { toolQueries } from './queries/tools';
 
-	// The tools that can answer a call, for the person to choose which may:
-	// what the dialog that asks them holds.
-
 	let {
 		permissions,
 		choosesOne,

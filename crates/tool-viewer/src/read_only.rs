@@ -1,25 +1,15 @@
-//! What someone without the app may ask of a tool: everything that reads,
-//! nothing that writes. The tool asks as it does in the app; what it may
-//! not do is answered with `NeedsApp`, for the page around it to offer the
-//! app, and only then is the call refused.
-
 use serde_json::{Value, json};
 use tool::api::{HostCall, NodeCall};
 
-/// What the tool hears when a call it made needed the app.
 pub const NEEDS_THE_APP: &str = "This needs the Eines de Butxaca app";
 
 #[derive(Debug, PartialEq)]
 pub enum ReadOnlyAnswer {
-    /// The node answers it, as it would in the app.
     Ask(NodeCall),
-    /// Answered as it is for nobody in particular.
     Answer(Value),
-    /// It would write: only the app can.
     NeedsApp,
 }
 
-/// How the viewer takes a call.
 pub fn decide_for_viewer(call: NodeCall) -> ReadOnlyAnswer {
     let host = match call {
         NodeCall::Store(_) => return ReadOnlyAnswer::Ask(call),

@@ -1,5 +1,3 @@
-// How editing ends: the draft is handed in, as the editor's mode has it, or
-// dropped. Either leaves the editor.
 import { f7 } from 'framework7-svelte';
 
 import { type ChangedToolInfo, type EditorMode, commands } from '../bindings';
@@ -11,12 +9,10 @@ import { mutate } from '../queries/client';
 import { showEditor } from '../show-editor';
 import type { Draft } from './draft';
 
-/** What becomes of a draft once the person is done with it. */
 interface HandingIn {
 	label: () => string;
-	/** Asks the person once more. */
 	confirm: () => string;
-	/** Hands it in, and gives what to say once it is, if anything. */
+	/** Gives what to say once it is done, if anything. */
 	handIn: (editorId: string, name: string) => Promise<string | undefined>;
 	failed: () => string;
 }
@@ -60,7 +56,7 @@ const HANDING_IN: Record<EditorMode, HandingIn> = {
 	},
 };
 
-/** When the draft is as it was, and only other tools changed with it. */
+/** The draft is as it was: only other tools changed with it. */
 const HANDING_IN_OTHER_TOOLS: Omit<HandingIn, 'label'> = {
 	confirm: m.editor_save_other_tools_confirm,
 	async handIn(editorId) {
@@ -73,7 +69,6 @@ const HANDING_IN_OTHER_TOOLS: Omit<HandingIn, 'label'> = {
 	failed: m.editor_finish_failed,
 };
 
-/** What the person is told of the other tools that change with this one. */
 function changedToolsTexts(changedTools: ChangedToolInfo[]): string[] {
 	const names = (tools: ChangedToolInfo[]) =>
 		escapeHtml(
@@ -90,8 +85,7 @@ function changedToolsTexts(changedTools: ChangedToolInfo[]): string[] {
 }
 
 export class EditorExit {
-	/** The draft is being handed in or declined: leaving does not drop it,
-	 * what hands it in does. */
+	/** Then leaving must not drop the draft. */
 	isHandingInOrDeclining = false;
 	private draft: Draft;
 	private leaveEditor: () => void;
@@ -109,9 +103,7 @@ export class EditorExit {
 		return HANDING_IN[this.draft.mode].label();
 	}
 
-	/** Saving, sending a suggestion and accepting a request are asked once
-	 * more: none of them can be taken back from here. With nothing changed
-	 * there is nothing to hand in: it only leaves. */
+	/** Asked once more, as none of it can be taken back from here. */
 	async confirmAndHandIn() {
 		const { mode } = this.draft;
 		const { changed, name, changedTools } = await this.draft.readDraft();
@@ -124,7 +116,6 @@ export class EditorExit {
 		);
 	}
 
-	/** Leaves without handing anything in. */
 	async quit() {
 		const { changed, name, changedTools } = await this.draft.readDraft();
 		if (!changed && changedTools.length === 0) return this.leaveEditor();
@@ -133,8 +124,8 @@ export class EditorExit {
 		);
 	}
 
-	// The editor is left first and the work done after: whatever moves the
-	// app while it runs could otherwise take the way back from under it.
+	// Left first: whatever moves the app while the work runs could take the way
+	// back from under it.
 	private leaveBeforeHandingInOrDeclining() {
 		this.isHandingInOrDeclining = true;
 		this.leaveEditor();
@@ -147,8 +138,7 @@ export class EditorExit {
 		// A second tap, before the editor is gone.
 		if (this.isHandingInOrDeclining) return;
 		this.leaveBeforeHandingInOrDeclining();
-		// Publishing can take a while after the editor is gone: it shows,
-		// until what became of it does.
+		// Publishing can take a while after the editor is gone.
 		const working = f7.toast
 			.create({
 				text: m.editor_handing_in({ name: escapeHtml(name) }),
@@ -165,14 +155,11 @@ export class EditorExit {
 		if (handedIn.said) toast(handedIn.said);
 	}
 
-	// The editor was left before the work failed: it opens again on the
-	// draft, which nothing dropped, to try again from.
 	private reopenEditor() {
 		const { editorId, mode } = this.draft;
 		showEditor({ editorId, mode });
 	}
 
-	/** Turns down the request being tried, and leaves. */
 	async decline() {
 		const { editorId } = this.draft;
 		if (this.isHandingInOrDeclining) return;

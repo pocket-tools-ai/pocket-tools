@@ -1,7 +1,3 @@
-//! One request's work on a copy of the draft's files, as the coding agent
-//! asks for it: what it may read and do to them, each answered in words it
-//! reads. The files become the draft's only if the request finishes.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use tool::{MANIFEST_PATH, Problem, ToolBundle, ToolId, is_written_only_by_the_app};
@@ -19,8 +15,7 @@ use crate::{
 };
 
 pub const INSTRUCTIONS: &str = include_str!("instructions.md");
-/// What the draft's own files may weigh together. The app's limits on a
-/// version are looser; this keeps a model from filling the phone.
+/// Stricter than the app's limits on a version, so a model can't fill the phone.
 pub const MAX_DRAFT_BYTES: usize = 8 * 1024 * 1024;
 const START_IT: &str = include_str!("requests/start_it.md").trim_ascii_end();
 const NAME_IT: &str = include_str!("requests/name_it.md").trim_ascii_end();
@@ -28,25 +23,20 @@ const DESCRIBE: &str = include_str!("requests/describe.md").trim_ascii_end();
 const RESOLVE: &str = include_str!("requests/resolve.md").trim_ascii_end();
 const CHECK_FAILS: &str = include_str!("requests/check_fails.md").trim_ascii_end();
 
-/// What the coding agent is asked to do with the tool.
 pub enum Request<'a> {
     Change(&'a str),
     Question(&'a str),
-    /// Tell the author what a change request made on `base` does, from what
-    /// it changes: never from what whoever asked says it does.
+    /// From what it changes, never from what whoever asked says it does.
     Describe {
         base: &'a ToolBundle,
         requested: &'a ToolBundle,
     },
-    /// Bring a change request's side of each conflicting file into the
-    /// draft, keeping what changed in the tool since.
     Resolve(&'a [Conflict]),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
     Change,
-    /// Only reading.
     Question,
 }
 
@@ -75,17 +65,12 @@ pub enum AttemptError {
 pub struct Attempt {
     mode: Mode,
     draft: Draft,
-    /// The rest of the person's tools, as they are on this device.
     other_tools: Vec<OtherTool>,
-    /// What the draft was called when the request began.
     name_at_start: String,
-    /// Nothing changed since the check last passed, or since the request
-    /// began.
+    /// Nothing changed since it last passed the check, or since the request began.
     checked: bool,
 }
 
-/// A file as the model is shown it: text, cut short past what is worth
-/// reading.
 fn shown(contents: Option<&Vec<u8>>) -> String {
     const MAX_SHOWN_BYTES: usize = 20_000;
     let Some(bytes) = contents else {
@@ -102,7 +87,6 @@ fn shown(contents: Option<&Vec<u8>>) -> String {
     }
 }
 
-/// Every file the model may see, one per line.
 fn list_of_files(files: &ToolBundle) -> String {
     let lines: Vec<String> = files
         .files()
@@ -113,7 +97,6 @@ fn list_of_files(files: &ToolBundle) -> String {
     lines.join("\n")
 }
 
-/// A line for each tool, then one for each function it has or calls.
 fn list_of_tools(tools: &[OtherTool]) -> String {
     let mut lines = Vec::new();
     for OtherTool { tool, is_author } in tools {
@@ -146,7 +129,6 @@ impl Request<'_> {
         }
     }
 
-    /// What the model is first told, before the files there are.
     fn asked(&self, draft: &Draft) -> String {
         match self {
             Request::Change(request) => {
@@ -218,9 +200,6 @@ fn renamed_copy(blank: &ToolBundle, copied: &ToolBundle) -> Result<ToolBundle, A
 }
 
 impl Attempt {
-    /// Begins `request` on a copy of the draft's files, and gives what the
-    /// model is first told of it: the request, the files there are, and for
-    /// a change to a tool that is still blank, how to start it.
     pub fn begin(draft: &Draft, other_tools: Vec<OtherTool>, request: Request) -> (Self, String) {
         let changed_tools = rebase_changes_onto_current_tools(&draft.changed_tools, &other_tools);
         let attempt = Attempt {
@@ -251,8 +230,6 @@ impl Attempt {
         (attempt, format!("{asked}{to_make_again}{begins}"))
     }
 
-    /// What the draft changed in other tools and is not here any more, for the
-    /// model to know.
     fn changes_to_make_again(&self, draft: &Draft) -> String {
         let gone = draft.changed_tools.iter();
         let gone = gone.filter(|(tool_id, _)| !self.draft.changed_tools.contains_key(tool_id));
@@ -265,7 +242,6 @@ impl Attempt {
         .collect()
     }
 
-    /// The person's other tools, with the functions each has and calls.
     pub fn list_tools(&self) -> String {
         if self.other_tools.is_empty() {
             return "The person has no other tools.".to_string();
@@ -279,7 +255,7 @@ impl Attempt {
         found.ok_or(AttemptError::NoSuchTool(tool_id))
     }
 
-    /// The files of the tool being edited, or of `other_tool`.
+    /// `None` is the tool being edited.
     fn files_of(&self, other_tool: Option<ToolId>) -> Result<&ToolBundle, AttemptError> {
         let Some(tool_id) = other_tool else {
             return Ok(&self.draft.files);
@@ -305,9 +281,8 @@ impl Attempt {
         )?)
     }
 
-    /// Adds files made elsewhere to the tool, all of them or none: none if the
-    /// tool has another in the place of one. A blank tool has nothing worth
-    /// keeping but its name and icon, so it takes them over the rest.
+    /// All of them or none. A blank tool takes them over everything it has but its
+    /// name and icon.
     pub fn add_copied_files(
         &mut self,
         copied: BTreeMap<String, Vec<u8>>,
@@ -343,7 +318,6 @@ impl Attempt {
         Ok(())
     }
 
-    /// The file is written whether it is new or replaces one.
     pub fn write_file(
         &mut self,
         other_tool: Option<ToolId>,
@@ -355,8 +329,6 @@ impl Attempt {
         })
     }
 
-    /// Replaces the one place where `old` appears, so an edit can never land
-    /// somewhere its author did not look at.
     pub fn edit_file(
         &mut self,
         other_tool: Option<ToolId>,
@@ -416,8 +388,6 @@ impl Attempt {
         &self.draft.files
     }
 
-    /// The version that the tool being edited, or `other_tool`, would have
-    /// next, for its code to be tried.
     pub fn next_version(&self, other_tool: Option<ToolId>) -> Result<ToolBundle, AttemptError> {
         let Some(tool_id) = other_tool else {
             return Ok(self.draft.next_version());
@@ -432,9 +402,6 @@ impl Attempt {
         !self.checked
     }
 
-    /// Runs every check a tool must pass, with `page`, what the interface
-    /// found when it rendered the files as they are now, and answers what
-    /// came of it.
     pub async fn check(&mut self, page: RenderOutcome) -> Result<String, AttemptError> {
         self.check_may_change_files()?;
         let next = self.draft.next_version();
@@ -451,8 +418,7 @@ impl Attempt {
         Ok(checked.to_json_for_model())
     }
 
-    /// What to tell the model when what it changed does not pass the check;
-    /// nothing if it passes, or nothing changed.
+    /// None if it passes, or if nothing changed.
     pub async fn failing_check(
         &mut self,
         page: RenderOutcome,
@@ -464,10 +430,8 @@ impl Attempt {
         Ok((!self.checked).then(|| format!("{CHECK_FAILS}\n{told}")))
     }
 
-    /// The request finished: its files become the draft's, called
-    /// `name_given_meanwhile` if the person gave the draft another name while it
-    /// ran, whatever the request calls it. Says whether the draft is other
-    /// than before.
+    /// `name_given_meanwhile` is what the person renamed the draft to while the
+    /// request ran. Says whether the draft's files changed.
     pub fn commit(
         &self,
         draft: &mut Draft,

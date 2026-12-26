@@ -1,5 +1,4 @@
-//! Checks zipped tools as the tool editor does before a change is shown, all
-//! but how their pages look: `cargo run -p tool-fuzzer --example check -- a.tool`.
+//! `cargo run -p tool-fuzzer --example check -- a.tool`
 
 use std::process::ExitCode;
 
@@ -21,7 +20,6 @@ fn main() -> ExitCode {
                 continue;
             }
         };
-        // Whoever installs a tool makes it theirs: until then it has no author.
         let report = report::check(bundle.made_by_fictional_author("anna"), SEED);
         all_valid &= report.valid();
         let told = serde_json::to_string_pretty(&report).expect("a report is plain data");

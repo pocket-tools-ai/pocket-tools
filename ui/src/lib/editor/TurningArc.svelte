@@ -1,6 +1,4 @@
-<!-- A thin arc that turns on the edge of the button it is in, while a change
-     runs: the orb's ring would be a second circle in it. An element of its
-     own, as the look styles a link's ::after. -->
+<!-- An element of its own: the look styles a link's ::after. -->
 <span class="arc" aria-hidden="true"></span>
 
 <style>

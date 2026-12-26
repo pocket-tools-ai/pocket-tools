@@ -1,7 +1,3 @@
-//! One open tool editor: the draft of a tool's files, the coding agent's
-//! attempt at the request that runs, and a simulated backend the draft runs
-//! on, which nothing leaves.
-
 use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
@@ -23,7 +19,6 @@ pub(super) struct TriedRequest {
     pub(super) bundles: ChangeRequestBundles,
 }
 
-/// What an editor edits, which decides what being done makes of the draft.
 pub(super) enum EditTarget {
     New,
     Own,
@@ -45,17 +40,13 @@ impl EditTarget {
     }
 }
 
-/// The copy of the simulated backend a render of an attempt runs on, and the
-/// files it was made for.
+/// With the files the backend was made for.
 type Rendered = Option<(BundleHash, SimulatedBackend)>;
 
-/// The attempt at the request that runs, and what drops it: a tool still
-/// at work on it then stops.
 struct RunningAttempt {
     attempt: tokio::sync::Mutex<Attempt>,
     dropped: CancellationToken,
-    /// What the draft was called meanwhile, which outlasts what the attempt
-    /// calls it.
+    /// Outlasts what the attempt calls the draft.
     renamed: Mutex<Option<String>>,
     rendered: tokio::sync::Mutex<Rendered>,
 }
@@ -64,8 +55,7 @@ pub struct Editor {
     target: EditTarget,
     draft: Mutex<Arc<Draft>>,
     running_attempt: Mutex<Option<Arc<RunningAttempt>>>,
-    /// Kept with the draft for as long as it is, for the interface to show
-    /// again: the interface's to say what it holds.
+    /// The interface's to say what it holds.
     conversation: Mutex<Option<Value>>,
     backend: tokio::sync::Mutex<SimulatedBackend>,
 }
@@ -89,7 +79,7 @@ impl Editor {
         locked(&self.draft).tool_id()
     }
 
-    /// None while it is being made: it is not one of this device's yet.
+    /// `None` for a tool being created: it is not one of this device's yet.
     pub fn installed_tool_id(&self) -> Option<ToolId> {
         (!matches!(self.target, EditTarget::New)).then(|| self.tool_id())
     }
@@ -125,8 +115,7 @@ impl Editor {
         Some(tool_node::ShownBlob { bytes, mime })
     }
 
-    /// Calls the draft `name`, at once, also while a request runs: what the
-    /// request calls it does not undo it. Gives the name as it was kept.
+    /// Also while a request runs, which then does not undo it.
     pub async fn rename(&self, name: &str) -> Result<String, EditorsError> {
         let name = tool_name(name)?;
         {
@@ -136,15 +125,14 @@ impl Editor {
                 *locked(&running_attempt.renamed) = Some(name.clone());
             }
         }
-        // With conflicts still to resolve it may not compile: what is on show
-        // then goes on as it was.
+        // With conflicts still to resolve it may not compile: what is on show then stays as it
+        // was.
         match self.run_draft().await {
             Ok(()) | Err(EditorsError::Tools(ToolsRuntimeError::Tool(_))) => Ok(name),
             Err(error) => Err(error),
         }
     }
 
-    /// Has the draft on show run on what the draft is now.
     async fn run_draft(&self) -> Result<(), EditorsError> {
         // The backend is held from before the draft is read, so whoever is
         // last leaves it on the newest.
@@ -158,8 +146,6 @@ impl Editor {
         Ok(self.backend.lock().await.answer(call)?)
     }
 
-    /// Begins what is asked of the coding agent, on a copy of the draft's
-    /// files, in place of anything asked before that did not finish.
     pub async fn begin_attempt(
         &self,
         tools: &ToolsRuntime,
@@ -214,7 +200,6 @@ impl Editor {
             .ok_or(EditorsError::NoAttempt)
     }
 
-    /// Does `work` on the attempt that runs, unless it is dropped first.
     pub async fn work_on_attempt<T>(
         &self,
         work: impl AsyncFnOnce(&mut Attempt) -> Result<T, AttemptError>,
@@ -230,8 +215,7 @@ impl Editor {
         }
     }
 
-    /// Waits for something from outside for the attempt that runs, unless it is
-    /// dropped first. The attempt is free meanwhile.
+    /// The attempt is free meanwhile.
     pub async fn wait_for_attempt<T>(
         &self,
         coming: impl Future<Output = T>,
@@ -243,8 +227,6 @@ impl Editor {
         }
     }
 
-    /// The request finished: the attempt's files become the draft's, and
-    /// the draft on show runs on them.
     pub async fn commit(&self) -> Result<CommitOutcome, EditorsError> {
         // The draft is held from before the attempt ends, so a rename
         // meanwhile is either the attempt's to keep or comes after it.
@@ -259,7 +241,7 @@ impl Editor {
             attempt.commit(draft, renamed.as_deref())?
         };
         if changed {
-            // It passed the check as the tool's next version, so it compiles.
+            // It passed the check, so it compiles.
             self.run_draft().await?;
         }
         Ok(CommitOutcome { changed })
@@ -281,9 +263,8 @@ impl Editor {
         attempt.files().ui_file(path).cloned()
     }
 
-    /// The simulated backend that a render of the attempt's files runs on,
-    /// made again whenever they change. The coding model sees what is on the
-    /// screen, so it has only what the tool's scenarios write.
+    /// The coding model sees what is rendered, so it has only what the tool's scenarios write,
+    /// never the person's data.
     async fn rendered<'a>(
         &self,
         running_attempt: &'a RunningAttempt,
@@ -310,9 +291,7 @@ impl Editor {
         Ok(backend.answer(call)?)
     }
 
-    /// Runs the code of `functions/<function_name>/` as the attempt has it, in
-    /// the tool being edited or in `other_tool`, and gives its output. The
-    /// coding model reads it, so it runs on what the tool's scenarios write.
+    /// The coding model reads the output, so it runs on what the tool's scenarios write.
     pub async fn try_function(
         &self,
         other_tool: Option<ToolId>,
@@ -375,8 +354,7 @@ impl Editor {
         Ok(())
     }
 
-    /// Accepts the change request the editor tries, as the draft has it,
-    /// changed by the author or not.
+    /// As the draft has it, changed by the author or not.
     pub async fn accept_change_request(&self, tools: &ToolsRuntime) -> Result<(), EditorsError> {
         let EditTarget::ChangeRequest { tried, .. } = &self.target else {
             return Err(not_trying_a_request());
@@ -399,8 +377,6 @@ impl Editor {
         Ok(())
     }
 
-    /// Saves only the other tools that change with a draft that is itself as
-    /// it was. Gives those it saved.
     pub async fn save_other_tools(
         &self,
         tools: &ToolsRuntime,
@@ -413,8 +389,6 @@ impl Editor {
         self.save_changed_tools(tools).await
     }
 
-    /// The draft, once the other tools that change with it are saved. Refused
-    /// if it is as it was, also when changes undid each other.
     async fn changed_draft_to_hand_in(
         &self,
         tools: &ToolsRuntime,
@@ -426,10 +400,8 @@ impl Editor {
         Ok(locked(&self.draft).clone())
     }
 
-    /// Saves the other tools that change with the draft: one of the person's
-    /// gets a new version, someone else's a change request. Each is then out
-    /// of the draft, so that trying again after a failure does not save it
-    /// twice. Gives those it saved.
+    /// Each tool saved leaves the draft, so that trying again after a failure does not save it
+    /// twice.
     async fn save_changed_tools(
         &self,
         tools: &ToolsRuntime,

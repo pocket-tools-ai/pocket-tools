@@ -6,9 +6,6 @@ mod store;
 
 pub use store::*;
 
-/// Opens the shopping list `author` made on the device with these
-/// credentials. The author's own device publishes the list's first version,
-/// as it does when a tool is created.
 pub async fn open_list(
     dir: &std::path::Path,
     credentials: &tool_node::Credentials,
@@ -17,7 +14,6 @@ pub async fn open_list(
     open_list_through(dir, credentials, author, None).await
 }
 
-/// As `open_list`, kept in step with `relays`.
 pub async fn open_list_through(
     dir: &std::path::Path,
     credentials: &tool_node::Credentials,
@@ -40,7 +36,6 @@ pub async fn open_list_through(
     node
 }
 
-/// Who signs with these credentials.
 pub fn key_of(credentials: &tool_node::Credentials) -> tool::Author {
     tool_node::author(&credentials.verifying_key())
 }
@@ -49,8 +44,7 @@ static OPEN: std::sync::LazyLock<
     std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, tool_node::Blobs>>,
 > = std::sync::LazyLock::new(Default::default);
 
-/// The device's blobs, in `dir`: opened once, as the app does, since a store
-/// is only open in one place at a time.
+/// Opened once per device: a store is only open in one place at a time.
 pub async fn blobs_in(dir: &std::path::Path) -> tool_node::Blobs {
     if let Some(open) = OPEN.lock().unwrap().get(dir) {
         return open.clone();
@@ -65,7 +59,6 @@ pub fn set_device_blobs(dir: &std::path::Path, blobs: &tool_node::Blobs) {
     open.insert(dir.to_path_buf(), blobs.clone());
 }
 
-/// Waits until the author's version has reached the device, so it can write.
 pub async fn until_writable(node: &tool_node::ToolNode) {
     tokio::time::timeout(std::time::Duration::from_secs(30), async {
         while !node.versions().can_write().unwrap() {

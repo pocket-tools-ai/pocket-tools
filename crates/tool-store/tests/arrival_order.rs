@@ -1,8 +1,3 @@
-//! Every device gets the same operations in its own order, so whatever
-//! order they arrive in must end in the same verdicts: chains of steps,
-//! steps on refused operations, operations under rules that arrive later,
-//! and many operations waiting for one.
-
 mod fixtures;
 
 use fixtures::{
@@ -33,8 +28,6 @@ fn list(add_item: &str) -> TestTool {
         .op("items", "thank", SCHEMA, THANK)
 }
 
-/// A tool that began taking any text, and its next version, which takes
-/// only short ones.
 fn versions() -> (Tool, Tool) {
     let first = list(ANY_TEXT)
         .bundle()
@@ -54,8 +47,6 @@ enum Arrival {
     Op(ReceivedOp),
 }
 
-/// What `by` wrote at `seq` under `rules`, called `{by}-{seq}`, naming a
-/// blob of that name, which a store stops naming once it refuses it.
 fn written(by: &str, seq: u64, rules: RulesHash, op_type: &str, payload: Value) -> Arrival {
     let name = format!("{by}-{seq}");
     Arrival::Op(ReceivedOp {
@@ -124,7 +115,6 @@ fn arrivals(first: &Tool, stricter: &Tool) -> Vec<Arrival> {
     arrivals
 }
 
-// What is valid, and what is not refused: valid or still waiting.
 #[derive(Debug, PartialEq)]
 struct Verdicts {
     valid: Vec<OpHash>,
@@ -188,7 +178,6 @@ fn the_order_operations_arrive_in_changes_no_verdict() {
     ];
     expected.sort();
     assert_eq!(in_order.valid, sorted(&expected));
-    // Nothing waits once all is in: everything else was refused.
     let mut valid_blobs: Vec<BlobHash> = expected
         .iter()
         .map(|name| BlobHash::of(name.as_bytes()))

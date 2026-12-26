@@ -6,17 +6,13 @@ use tool_store::{ReceivedOp, StoreError, ToolStore};
 
 use crate::p2panda_ids::{author, op_hash};
 
-/// The body of every operation of the tool's own topics. Author, sequence
-/// number, timestamp and hash come from the signed header around it.
+/// Who wrote it, when and where in their log come from the signed header.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Envelope {
     #[serde(rename = "type")]
     pub op_type: String,
     pub payload: Value,
-    /// The blobs it names, signed with the rest.
     pub blobs: Vec<tool::BlobHash>,
-    /// The hash of the rules files its author wrote it under, which validate
-    /// it.
     pub rules: RulesHash,
 }
 
@@ -44,10 +40,6 @@ pub(crate) fn ingest_envelope(
     store.receive(topic_id, &received)
 }
 
-/// What `author` is about to publish in one of the tool's own topics, if
-/// the tool's rules accept it: written under the rules of the bundle this
-/// device runs, and refused until the author's version with those rules has
-/// arrived.
 pub(crate) fn validated_envelope_to_publish(
     store: &ToolStore,
     author: &Author,
@@ -57,7 +49,7 @@ pub(crate) fn validated_envelope_to_publish(
     blobs: Vec<BlobHash>,
 ) -> Result<Envelope, StoreError> {
     let WrittenOp {
-        // The header says who it is by, as the key that signs it.
+        // The header says who it is by.
         author: _,
         op_type,
         payload,

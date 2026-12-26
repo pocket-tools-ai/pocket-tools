@@ -1,14 +1,10 @@
-//! What a tool is called, and the icon that is the first letter of it until
-//! the tool gets another.
-
 use std::collections::BTreeMap;
 
 use tool::{MANIFEST_PATH, Manifest, Problem, ToolBundle};
 
 use crate::blank::letter_icon;
 
-/// The files of the tool called `from`, called `to`. If its icon is the first
-/// letter of `from`, it becomes the first letter of `to`.
+/// If its icon is the first letter of `from`, it becomes the first letter of `to`.
 pub fn renamed(files: &ToolBundle, from: &str, to: &str) -> Result<ToolBundle, Problem> {
     let manifest = files.manifest()?;
     let mut files = files.files().clone();
@@ -27,7 +23,6 @@ pub fn renamed(files: &ToolBundle, from: &str, to: &str) -> Result<ToolBundle, P
     Ok(ToolBundle::new(files).expect("every path came from a bundle"))
 }
 
-/// The manifest and the icon it names, apart from everything else the tool is.
 pub(crate) struct SplitFiles {
     pub(crate) manifest_and_icon: BTreeMap<String, Vec<u8>>,
     pub(crate) other_files: BTreeMap<String, Vec<u8>>,

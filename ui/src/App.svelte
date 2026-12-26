@@ -25,7 +25,6 @@
 	const identityName = queryClient.getQueryData(
 		identityQueries.name().queryKey,
 	);
-	// Who the person is comes before their tools, which will ask.
 	const asksIdentityFirst = !toolOfThisWindow && identityName === '';
 	const firstPage = asksIdentityFirst
 		? '/identity/'
@@ -39,7 +38,6 @@
 		darkMode: 'auto',
 		colors: { primary: THEME_COLOR },
 		routes,
-		// The bar fills in as the page scrolls, without moving the page.
 		navbar: { snapPageScrollToTransparentNavbar: false },
 		touch: { tapHold: true },
 		dialog: { buttonOk: m.ok(), buttonCancel: m.cancel() },
@@ -54,8 +52,7 @@
 			}),
 		);
 
-	// Framework7 must have set up its views before anything opened can
-	// navigate. Followed once, in the launcher's window.
+	// In an effect: nothing can navigate before Framework7 has set up its views.
 	$effect(() => {
 		if (toolOfThisWindow) return;
 		untilIdentityIsFilledIn()
@@ -77,9 +74,8 @@
 
 	$effect(listenToBackButton);
 
-	// Change requests and their answers come in while a tool's network
-	// runs: the app catches up when it starts and comes back to the
-	// foreground.
+	// Change requests and their answers come in only while a tool's network
+	// runs, so the app looks for them as it starts and comes back to the front.
 	$effect(() => {
 		if (toolOfThisWindow) return;
 		const catchUp = () =>
@@ -95,8 +91,6 @@
 	});
 </script>
 
-<!-- Around Framework7's app: what it routes to, pages and modals alike, is
-     inside it. -->
 <QueryClientProvider client={queryClient}>
 	<App {...params}>
 		<View main url={firstPage} mdSwipeBack />

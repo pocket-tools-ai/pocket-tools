@@ -1,7 +1,4 @@
-//! While one tool is edited, another can only be added to: functions it did
-//! not have, and what goes with them in its scenarios and its `AGENTS.md`.
-//! What it had, others may count on. For the rest, it has an editor of its
-//! own.
+//! Another tool can only be added to: what it had, others may count on.
 
 use serde_json::{Map, Value};
 use tool::ToolBundle;
@@ -22,8 +19,6 @@ pub enum NotAnAddition {
     RemovesExistingContent(String),
 }
 
-/// Whether the file at `path`, which was changed from `before` to `after`,
-/// only adds to the tool.
 pub(crate) fn check_only_adds(
     before: &ToolBundle,
     after: &ToolBundle,
@@ -55,8 +50,7 @@ fn check_is_a_new_function(before: &ToolBundle, path: &str) -> Result<(), NotAnA
     Ok(())
 }
 
-/// The steps of each topic type begin with those it had. Later ones can't
-/// change what those before them come to.
+/// New steps go last: they can't change what those before them come to.
 fn keeps_every_step(had: Option<&Vec<u8>>, has: &[u8]) -> bool {
     let steps_by_topic = |json: &[u8]| serde_json::from_slice::<Map<String, Value>>(json).ok();
     // What is no scenarios has nothing to keep.
@@ -128,7 +122,6 @@ mod tests {
         assert_eq!(change(path, had, "# Compra\n"), takes_away(path));
         let deleted = check_only_adds(&tool(&[(path, had)]), &tool(&[]), path);
         assert_eq!(deleted, takes_away(path));
-        // One that had none can get it.
         let written = check_only_adds(&tool(&[]), &tool(&[(path, more)]), path);
         assert_eq!(written, Ok(()));
     }

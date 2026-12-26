@@ -1,14 +1,9 @@
-// What the interface shows of the app's data is read through one cache,
-// and read again only when the app says it changed: a command's answer
-// says what it changed, and the app tells of every other change as it
-// happens.
 import { QueryClient, type QueryFilters } from '@tanstack/query-core';
 
 import { type Changed, type WithWhatChanged, events } from '../bindings';
 import { keyOf } from './keys';
 
-// The app is no server: it is always there, and nothing changes behind its
-// back.
+// The app is always there, and says when anything changes.
 export const queryClient = new QueryClient({
 	defaultOptions: {
 		queries: {
@@ -43,8 +38,7 @@ async function untilRunningReadsEnd(whatChanged: QueryFilters) {
 	await Promise.allSettled(reading.map(query => query.promise));
 }
 
-/** Resolves with what the command gives once what it changed that is on
- * screen has been read again. */
+/** Resolves once what it changed that is on screen has been read again. */
 export async function mutate<T>(
 	command: Promise<WithWhatChanged<T>>,
 ): Promise<T> {

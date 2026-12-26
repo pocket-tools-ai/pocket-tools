@@ -1,7 +1,3 @@
-//! The node's side of a tool's versions: the topic where its author
-//! publishes them, editing the tool, asking for changes and answering them,
-//! and moving along the versions.
-
 mod change_request_bundles;
 mod editing;
 mod known;
@@ -27,8 +23,6 @@ use crate::{
     p2panda_ids::{author, op_hash},
 };
 
-/// The topic where the tool's author publishes its versions, and anyone
-/// asks them for changes, with what this device has of it.
 pub struct VersionsTopic {
     topic: SyncingPublicTopic<VersionOp>,
     _ingesting: Task,
@@ -58,27 +52,18 @@ impl VersionsTopic {
         })
     }
 
-    /// Every version the author published that this device has, oldest
-    /// first.
     pub fn list_versions(&self) -> Result<Vec<Version>, StoreError> {
         self.store.versions.published()
     }
 
-    /// Every change request, each as the author answered it, oldest first.
     pub fn list_change_requests(&self) -> Result<Vec<ChangeRequest>, StoreError> {
         self.store.versions.change_requests()
     }
 
-    /// Whether this device can write in the tool's own topics: the author
-    /// has published a version with the rules of the bundle it runs, which
-    /// is what it writes under. Not until the author's versions arrive, and
-    /// never if the author didn't publish these rules.
     pub fn can_write(&self) -> Result<bool, StoreError> {
         self.store.versions.can_write()
     }
 
-    /// What ingests operations of the versions topic that came some other
-    /// way than p2panda's own sync.
     pub(crate) fn importer(&self) -> StreamPublisher<VersionOp> {
         self.topic.importer()
     }
@@ -88,7 +73,7 @@ impl VersionsTopic {
     }
 }
 
-/// Compiling loads each of the tool's scripts: off the async threads.
+/// Off the async threads: compiling loads each of the tool's scripts.
 async fn compile(bundle: ToolBundle) -> Result<Result<Tool, ToolError>, ToolNodeError> {
     tokio::task::spawn_blocking(move || bundle.compile())
         .await
@@ -97,7 +82,6 @@ async fn compile(bundle: ToolBundle) -> Result<Result<Tool, ToolError>, ToolNode
 
 fn ingest_version(
     store: &ToolStore,
-    // Every one of them is of the tool's one versions topic.
     _: &TopicId,
     version_op: &VersionOp,
     signed_with: &Header,

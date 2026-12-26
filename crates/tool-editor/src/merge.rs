@@ -1,12 +1,7 @@
-//! A change request brought onto the newest version of its tool: whatever
-//! the request changed since the version it was made on goes into the
-//! newest one, file by file, and nothing that changed since is undone.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use tool::{ToolBundle, is_written_only_by_the_app};
 
-/// A file the request and the newest version both changed, each its own way.
 /// `None` where that side has no such file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Conflict {
@@ -16,18 +11,14 @@ pub struct Conflict {
     pub request: Option<Vec<u8>>,
 }
 
-/// The request on the newest version: the files that merged, and those that
-/// conflict, which are as the newest version has them until resolved.
+/// The files that conflict are as the newest version has them until resolved.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Merged {
     pub files: ToolBundle,
     pub conflicts: Vec<Conflict>,
 }
 
-/// Brings `request`, made on `base`, onto `newest`. A file only the request
-/// changed, added or deleted is taken from it; one it left as it was stays
-/// as `newest` has it. One both changed differently is a conflict. The
-/// genesis and the earlier rules are left out: they are the app's.
+/// Leaves out the genesis and the earlier rules: they are the app's.
 pub fn merge(base: &ToolBundle, newest: &ToolBundle, request: &ToolBundle) -> Merged {
     let (base, newest, request) = (base.files(), newest.files(), request.files());
     let paths: BTreeSet<&String> = base
@@ -86,13 +77,11 @@ mod tests {
             ("index.html", "Hola"),
             ("old.js", "x"),
         ]);
-        // Since then the tool was renamed.
         let newest = bundle(&[
             ("manifest.json", "Compra i sopar"),
             ("index.html", "Hola"),
             ("old.js", "x"),
         ]);
-        // The request changed the page, added a file and dropped another.
         let request = bundle(&[
             ("manifest.json", "Compra"),
             ("index.html", "Bon dia"),
@@ -123,8 +112,6 @@ mod tests {
     fn a_file_both_changed_differently_conflicts_and_stays_as_it_is_now() {
         let base = bundle(&[("index.html", "Hola"), ("app.js", "a")]);
         let newest = bundle(&[("index.html", "Hola!"), ("app.js", "b")]);
-        // The same change on both sides is no conflict; a deletion against a
-        // change is one.
         let request = bundle(&[("index.html", "Hola!")]);
         let merged = merge(&base, &newest, &request);
         assert_eq!(merged.files, newest);

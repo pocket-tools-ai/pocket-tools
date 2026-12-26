@@ -1,6 +1,5 @@
-//! The tool editor's microphone and speaker on Linux, where the app plays and
-//! hears the voice model itself so that it can cancel its echo. Only the
-//! app's own window may use them, never a tool's.
+//! On Linux only, where the app cancels the echo itself (`voice_sound.rs`). Only the app's own
+//! window may use them, never a tool's.
 
 use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request};
 use tauri::{State, Webview};
@@ -16,16 +15,13 @@ fn only_the_app(webview: &Webview) -> Result<(), CommandError> {
     }
 }
 
-/// Whether the echo canceller runs. The end-to-end builds may turn it off
-/// with `VOICE_ECHO_CANCELLER=off`, to measure what the echo does without it.
+/// The end-to-end builds may turn it off, to measure what the echo does without it.
 fn cancels_echo() -> bool {
     !(cfg!(feature = "e2e-tests")
         && std::env::var("VOICE_ECHO_CANCELLER").is_ok_and(|value| value == "off"))
 }
 
-/// Starts hearing the microphone: `heard` gets 40 ms of it at a time, as
-/// 16-bit little-endian samples at 16 kHz, without what the speaker played.
-/// Resolves with the id to close it by.
+/// `heard` gets 40 ms at a time, as 16-bit little-endian samples at 16 kHz.
 #[tauri::command]
 pub fn open_microphone(
     webview: Webview,
@@ -43,8 +39,6 @@ pub fn close_microphone(sound: State<'_, VoiceSound>, id: u32) {
     sound.close_microphone(id);
 }
 
-/// Opens the speaker: `news` hears when it talks and how loud. Resolves
-/// with the id to close it by.
 #[tauri::command]
 pub fn open_speaker(
     webview: Webview,
@@ -57,8 +51,8 @@ pub fn open_speaker(
     })?)
 }
 
-/// Plays the body, 32-bit float samples in the machine's byte order, at the
-/// rate in the `voice-rate` header, after what is playing.
+/// The body is 32-bit float samples in the machine's byte order, at the rate in the
+/// `voice-rate` header.
 #[tauri::command]
 pub fn play_voice(sound: State<'_, VoiceSound>, request: Request<'_>) -> Result<(), CommandError> {
     let InvokeBody::Raw(bytes) = request.body() else {
@@ -76,7 +70,6 @@ pub fn play_voice(sound: State<'_, VoiceSound>, request: Request<'_>) -> Result<
     Ok(sound.play(&samples, rate)?)
 }
 
-/// Stops playing at once.
 #[tauri::command]
 pub fn stop_playing_voice(sound: State<'_, VoiceSound>) {
     sound.stop_playing();

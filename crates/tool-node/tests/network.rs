@@ -11,17 +11,14 @@ use tool_node::{
 };
 use tool_store::{StoreError, WriteRejection};
 
-/// The list on its author's device.
 async fn open(dir: &Path, credentials: &Credentials) -> ToolNode {
     open_list(dir, credentials, credentials).await
 }
 
-/// The list on its author's device, kept in step with the relay.
 async fn open_through(dir: &Path, credentials: &Credentials, relay: &MemRelay) -> ToolNode {
     open_list_through(dir, credentials, credentials, Some(relay.relays())).await
 }
 
-/// What `author` published in the topic, as the node has it now.
 fn ops_by(node: &ToolNode, topic: TopicId, author: Author) -> Vec<Op> {
     ops_in(node, topic)
         .into_iter()
@@ -29,7 +26,6 @@ fn ops_by(node: &ToolNode, topic: TopicId, author: Author) -> Vec<Op> {
         .collect()
 }
 
-/// What `author` published in the topic, once the node has some of it.
 async fn until_ops_by(node: &ToolNode, topic: TopicId, author: Author) -> Vec<Op> {
     until_ops_by_at_least(node, topic, author, 1).await
 }
@@ -96,7 +92,6 @@ async fn rules_reach_what_the_payload_refers_to() {
         .await
         .unwrap();
 
-    // What this device does not have, it can't judge: nothing is signed.
     let elsewhere = tool::OpHash::of(b"not on this device");
     let unknown = items
         .publish("remove-item", json!({ "item": elsewhere }), Vec::new())
@@ -211,7 +206,6 @@ async fn two_devices_catch_up_through_the_relay() {
     let seen = until_ops_by(&marta, items.id(), joan.author()).await;
     assert_eq!(seen[0].written.payload, json!({ "text": "pa" }));
 
-    // Joan's rules read Marta's item on his device, and hers on hers.
     let removes_pomes =
         json!({ "item": until_ops_by(&joan, joans_items.id(), marta.author()).await[0].hash });
     joans_items
@@ -237,7 +231,6 @@ async fn what_was_published_reaches_the_relay_before_the_tool_closes() {
         .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await
         .unwrap();
-    // Left at once.
     marta.close_once_delivered(Duration::from_secs(10)).await;
     assert!(
         relay.count_operations_of(&marta.author()) >= 2,
@@ -257,8 +250,6 @@ async fn what_was_published_reaches_the_relay_before_the_tool_closes() {
     joan.close().await;
 }
 
-/// A relay that hands one topic's operations over as another's: they were
-/// written in the first, so the second never takes them in.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_operation_replayed_into_another_topic_is_refused() {
     let relay = MemRelay::default();
@@ -282,8 +273,6 @@ async fn an_operation_replayed_into_another_topic_is_refused() {
     assert!(!replayed.is_empty());
     relay.insert_unchecked(p2panda_topic(weekend), replayed);
 
-    // Joan never opens the topic it was written in: it reaches him only as
-    // the other's.
     let joan = open_list_through(
         joans_dir.path(),
         &Credentials::generate(),
@@ -296,7 +285,6 @@ async fn an_operation_replayed_into_another_topic_is_refused() {
         .subscribe_to_public_topic("items", "weekend")
         .await
         .unwrap();
-    // Long enough for anything that could arrive to arrive.
     tokio::time::sleep(Duration::from_secs(3)).await;
     assert!(ops_by(&joan, joans_weekend.id(), marta.author()).is_empty());
     joan.close().await;
@@ -359,7 +347,6 @@ async fn a_private_topic_reaches_only_its_members() {
     until_writable(&pere).await;
 
     let secrets = marta.create_private_topic("secrets").await.unwrap();
-    // Marta shares the ref however the tool chooses to.
     let joans_secrets = joan
         .join_private_topic("secrets", secrets.id())
         .await
@@ -406,7 +393,6 @@ async fn a_private_topic_reaches_only_its_members() {
         .await
         .unwrap();
 
-    // Long enough for anything that could arrive to arrive.
     tokio::time::sleep(Duration::from_secs(3)).await;
     assert_eq!(
         texts_by(&joan, joans_secrets.id(), marta.author()).await,
@@ -477,7 +463,6 @@ async fn a_pushed_operation_is_brought_and_notified_with_its_topic_closed() {
     let marta = open_through(martas_dir.path(), &martas, &relay).await;
     let joan = open_list_through(joans_dir.path(), &joans, &martas, Some(relay.relays())).await;
     until_writable(&joan).await;
-    // Joan follows the list, then closes the tool.
     let followed = joan
         .subscribe_to_public_topic("items", "")
         .await
@@ -499,7 +484,6 @@ async fn a_pushed_operation_is_brought_and_notified_with_its_topic_closed() {
         .await
         .unwrap();
 
-    // As a push for it wakes Joan's device: the tool opens with no topic.
     let joan = open_list_through(joans_dir.path(), &joans, &martas, Some(relay.relays())).await;
     let notification = tokio::time::timeout(
         Duration::from_secs(30),
@@ -510,7 +494,6 @@ async fn a_pushed_operation_is_brought_and_notified_with_its_topic_closed() {
     .unwrap()
     .expect("the notification tells of a removal");
     assert_eq!(notification.body, "Fora: pomes");
-    // Nobody is told of their own.
     let own = marta.notification_once_valid(&items.id(), &removed).await;
     assert!(own.unwrap().is_none());
 
@@ -518,7 +501,6 @@ async fn a_pushed_operation_is_brought_and_notified_with_its_topic_closed() {
     joan.close().await;
 }
 
-/// Needs the internet: `cargo test -p tool-node --test network -- --ignored`.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs n0's relay on the internet"]
 async fn a_node_homes_on_the_iroh_relay_it_is_given() {

@@ -2,8 +2,7 @@ import type { BridgedCallPermissions } from './bindings';
 import { m } from './paraglide/messages.js';
 import type { InstalledTools } from './queries/tools';
 
-/** The identity tool's function is titled by the app, in the person's
- * language: the tool's files have it in one. */
+/** The identity tool's files have its title in one language only. */
 export function bridgedCallTitle(
 	{ title, targets }: Pick<BridgedCallPermissions, 'title' | 'targets'>,
 	installed: InstalledTools = [],

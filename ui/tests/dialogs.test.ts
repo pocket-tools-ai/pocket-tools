@@ -1,4 +1,3 @@
-// A question is left once, however it goes: closed, dismissed, or both.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -22,7 +21,6 @@ test('a dialog that closes with no answer is left', () => {
 	closedWith(dialog, toolClosed.signal, () => (left += 1));
 	finishClosing();
 	assert.equal(left, 1);
-	// Nothing is left of it to close.
 	toolClosed.abort();
 	assert.equal(dialog.timesClosed, 0);
 	assert.equal(left, 1);

@@ -52,7 +52,6 @@ fn missing_op() -> OpHash {
     OpHash::of(b"missing")
 }
 
-/// One valid operation, `the_one_op`, and one refused: any other is missing.
 struct OneOpPast;
 
 fn add_word(word: &str) -> WrittenOp {

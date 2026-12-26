@@ -1,7 +1,3 @@
-//! A tool's genesis (who made it, a nonce and the rules it began with), and the
-//! earlier rules its bundle carries: what was written under them is still
-//! judged by them.
-
 use serde_json::json;
 use tool::{
     Author, EmptyTopic, Genesis, GenesisNonce, HISTORY_DIR, ProblemKind, RulesHash, Tool,
@@ -31,7 +27,6 @@ fn nonce() -> GenesisNonce {
     GenesisNonce::from([0xcd; 16])
 }
 
-/// The bundle a tool begins as.
 fn authored(files: TestTool) -> Tool {
     made_by(author(), nonce(), files)
 }
@@ -64,7 +59,6 @@ fn a_tool_is_named_after_its_genesis() {
     };
     assert_eq!(first.genesis(), &genesis);
     assert_eq!(first.id(), genesis.tool_id());
-    // However its file is spelled.
     let mut respelled = first.bundle().files().clone();
     respelled.insert(
         "genesis.json".to_string(),
@@ -81,8 +75,6 @@ fn a_tool_is_named_after_its_genesis() {
         ToolId::of(&first.bundle().files()["genesis.json"])
     );
 
-    // Every later version carries the genesis as it was written, so it is in
-    // the tool's network whatever else its files say.
     let stricter = list(SHORT_TEXT)
         .bundle()
         .as_version_after(&first)
@@ -97,15 +89,12 @@ fn a_tool_is_named_after_its_genesis() {
     assert_eq!(first.versions_topic_id(), stricter.versions_topic_id());
     assert_ne!(first.rules_hash(), stricter.rules_hash());
 
-    // Another author, another nonce or other rules to begin with make
-    // another tool, in a network of its own.
     let someone_elses = made_by(Author::from([0xef; 32]), nonce(), list(ANY_TEXT));
     let other_nonce = made_by(author(), GenesisNonce::from([0; 16]), list(ANY_TEXT));
     let other_rules = made_by(author(), nonce(), list(SHORT_TEXT));
     for other in [&someone_elses, &other_nonce, &other_rules] {
         assert_ne!(other.id(), first.id());
     }
-    // The same genesis with another look is the same tool.
     let restyled = list(ANY_TEXT).ui("index.html", "<h1>Llista</h1>");
     assert_eq!(made_by(author(), nonce(), restyled).id(), first.id());
 }
@@ -139,7 +128,6 @@ fn a_genesis_is_whole_and_holds_for_the_bundle() {
         Ok(_) => panic!("{genesis} should not make a tool"),
     };
     for genesis in [
-        // Too short, not lowercase, a part missing, a part too many.
         format!(r#"{{ "author": "abab", "nonce": "{nonce}", "rules": "{rules}" }}"#),
         format!(
             r#"{{ "author": "{}", "nonce": "{nonce}", "rules": "{rules}" }}"#,
@@ -163,8 +151,6 @@ fn a_genesis_is_whole_and_holds_for_the_bundle() {
             ProblemKind::InvalidJson(_)
         ));
     }
-    // The rules it says the tool began with are still in the bundle:
-    // today's, or among the earlier ones it carries.
     let sound = format!(r#"{{ "author": "{author}", "nonce": "{nonce}", "rules": "{rules}" }}"#);
     assert_eq!(
         refused(sound, list(SHORT_TEXT)),
@@ -191,7 +177,6 @@ fn a_clone_is_a_tool_of_its_own() {
         .unwrap();
     let genesis = clone.genesis();
     assert_eq!(genesis.author, cloner);
-    // It begins with the rules it was cloned with, and none of the past.
     assert_eq!(genesis.rules, stricter.rules_hash());
     assert!(
         !clone
@@ -208,7 +193,6 @@ fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
     let first = authored(list(ANY_TEXT));
     let first_rules = first.rules_hash();
 
-    // A new look: same rules, nothing to keep.
     let restyled = list(ANY_TEXT).ui("index.html", "<h1>Llista</h1>");
     let second = restyled
         .bundle()
@@ -225,7 +209,6 @@ fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
             .any(|path| path.starts_with(HISTORY_DIR))
     );
 
-    // New rules: the ones before are kept, under their hash.
     let third = list(SHORT_TEXT)
         .bundle()
         .as_version_after(&second)
@@ -238,7 +221,6 @@ fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
         "history/{first_rules}/topics/items/ops/add-item/validate.js"
     )));
 
-    // Each operation is judged by the rules it was written under.
     let long = "massa llarg";
     assert!(
         third
@@ -257,8 +239,6 @@ fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
             .is_ok_and(|verdict| verdict.is_err())
     );
 
-    // Back to the first rules, as they were: each set of rules has one
-    // place in the tool's past, so they can't be today's again.
     let came_back = list(ANY_TEXT).bundle().as_version_after(&third).compile();
     assert!(
         matches!(&came_back, Err(ToolError(problems)) if problems[0].kind == ProblemKind::RulesCameBack),
@@ -269,7 +249,6 @@ fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
 #[test]
 fn the_past_is_not_an_edits_to_write() {
     let first = authored(list(ANY_TEXT));
-    // An edit that brings its own past, and someone else's name on it.
     let edited = list(SHORT_TEXT)
         .file(
             &format!("history/{}/topics/items/topic.json", "11".repeat(32)),
@@ -304,7 +283,6 @@ fn earlier_rules_must_hash_to_their_folders_name() {
         matches!(&refused, Err(ToolError(problems)) if problems[0].kind == ProblemKind::HistoryMismatch),
         "{refused:?}"
     );
-    // Nothing else lives under history/.
     let mut files = next.files().clone();
     files.insert("history/notes.txt".to_string(), b"hola".to_vec());
     let refused = ToolBundle::new(files).unwrap().compile();
@@ -323,9 +301,6 @@ fn a_topic_type_stays_public_or_private() {
         matches!(&refused, Err(ToolError(problems)) if problems[0].kind == ProblemKind::PrivacyChanged("public")),
         "{refused:?}"
     );
-    // A type the new rules drop names no topics any more, as if it never
-    // was; what was written in them is still judged by the rules it was
-    // written under.
     let next = TestTool::new()
         .public_topic("things")
         .bundle()
@@ -348,7 +323,6 @@ fn a_tool_that_began_with_no_topics_can_get_one() {
     let page = authored(TestTool::new().ui("index.html", "<h1>Hola</h1>"));
     assert!(page.topic_types.is_empty());
 
-    // Its look can still change.
     let restyled = TestTool::new().ui("index.html", "<h1>Llista</h1>");
     let restyled = restyled.bundle().as_version_after(&page).compile().unwrap();
     assert_eq!(restyled.genesis(), page.genesis());
@@ -370,8 +344,6 @@ fn a_tool_that_began_with_no_topics_can_get_one() {
             .is_some_and(|began_with| began_with.is_empty())
     );
 
-    // Nothing is written under no topics, so it may go back to none, and
-    // on to other topics after that.
     let none_again = ToolBundle::new(restyled.bundle().files().clone())
         .unwrap()
         .as_version_after(&with_a_topic)
@@ -386,7 +358,6 @@ fn a_tool_that_began_with_no_topics_can_get_one() {
     for earlier in [page.rules_hash(), with_a_topic.rules_hash()] {
         assert!(other_topics.rules(&earlier).is_some());
     }
-    // The topics it had still can't come back.
     let Err(ToolError(problems)) = list(ANY_TEXT)
         .bundle()
         .as_version_after(&other_topics)

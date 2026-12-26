@@ -9,20 +9,16 @@ use crate::{
 use tool_node::ToolNodeError;
 use tools_runtime::{FetchSharedBundleError, ToolsRuntimeError};
 
-/// What a command fails with: what kind of failure, for the interface to
-/// act on, and its message, which it shows.
 #[derive(Debug, Serialize, specta::Type)]
 #[serde(tag = "kind", content = "message", rename_all = "camelCase")]
 pub enum CommandError {
-    /// What was asked can't be done, as it is now.
+    /// What was asked can't be done, as things are now.
     Refused(String),
-    /// Something did not work, and should have.
+    /// It should have worked.
     Failed(String),
-    /// The relay could not be reached or did not have what was asked of it,
-    /// as when there is no connection.
+    /// The relay or GitHub, as when there is no connection.
     NotReached(String),
-    /// The message is the name of another tool that would change with the
-    /// draft, and that itself changed since: the person can ask for it again.
+    /// The message is the name of the other tool.
     ToolChangedSince(String),
 }
 

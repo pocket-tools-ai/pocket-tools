@@ -1,23 +1,17 @@
-//! What puts a tool on screen, wherever it is shown: the tool API every tool
-//! finds in its own folder, and how that folder's files are served, each
-//! with the policy that keeps the tool to its folder. The app serves a
-//! tool's folder at `tool://`; the web viewer serves it over https. Neither
-//! is assumed here: whoever serves says where the folder is.
+//! Shared by the app and the web viewer, so it assumes neither: whoever serves
+//! a tool's folder says where it is.
 
 use http::{Response, StatusCode, header};
 use tool::BlobHash;
 
-/// Every tool finds the tool API at this path inside its own folder.
 pub const TOOL_API_PATH: &str = "__api.js";
-/// The tool API, the same wherever the tool runs.
 pub const TOOL_API: &str = include_str!("../../../toolkit/api.js");
-/// A tool shows a blob through its own folder, since it can load nothing else.
+/// In the tool's own folder, since it can load nothing else.
 pub const TOOL_BLOBS_PREFIX: &str = "__blobs/";
 pub const TOOL_PAGE_PATH: &str = "index.html";
 pub const ERROR_REPORTER_PATH: &str = "__error-reporter.js";
 const ERROR_REPORTER: &str = include_str!("../../../toolkit/error-reporter.js");
 
-/// What a tool's page asks for, by its path inside the tool's folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FolderRequest<'a> {
     ToolApi,
@@ -27,8 +21,6 @@ pub enum FolderRequest<'a> {
 }
 
 impl<'a> FolderRequest<'a> {
-    /// What the path inside the folder asks for; nothing for a blob that is
-    /// no hash.
     pub fn parse(file_path: &'a str) -> Option<Self> {
         if file_path == TOOL_API_PATH {
             return Some(FolderRequest::ToolApi);
@@ -43,25 +35,20 @@ impl<'a> FolderRequest<'a> {
     }
 }
 
-/// What the folder has for a request: its bytes, and what they are,
-/// if that was said when they were stored.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FolderFile {
     pub bytes: Vec<u8>,
     pub mime: Option<String>,
 }
 
-/// A tool may load the files of its own folder, at `folder_url` (ending in
-/// `/`), and nothing else: no network, no other tool. `extra_scripts` are
-/// more script sources, such as a test driver's.
+/// `folder_url` ends in `/`. `extra_scripts` are more sources, with a space
+/// before each.
 pub fn content_security_policy(folder_url: &str, extra_scripts: &str) -> String {
     format!(
         "default-src {folder_url} data: blob: 'unsafe-inline' 'wasm-unsafe-eval'{extra_scripts}; form-action 'none'"
     )
 }
 
-/// What was said of the contents, or else what the path says of a file,
-/// or else what the bytes look like.
 pub fn content_type(request: &FolderRequest, found: &FolderFile) -> String {
     if let Some(said) = found.mime.as_ref().filter(|said| !said.is_empty()) {
         return said.clone();
@@ -92,10 +79,6 @@ pub fn status(code: StatusCode) -> Response<Vec<u8>> {
         .expect("a status and an empty body make a response")
 }
 
-/// The response to what was asked of the folder at `folder_url`, from
-/// `found`, what holds the folder's files found for it: nothing is needed
-/// for the tool API, which is the same in every folder. Not found, and a
-/// tool may try again, when nothing was.
 pub fn serve(
     folder_url: &str,
     extra_scripts: &str,
@@ -115,9 +98,8 @@ pub fn serve(
         (_, None) => return status(StatusCode::NOT_FOUND),
     };
     let content_type = content_type(request, &found);
-    // Only the page the frame loads: another of the tool's files may be
-    // fetched as data, and must come as it is. A tool is that one page, so
-    // none links to another that would go without it.
+    // Only the page the frame loads: the tool may fetch its other files as
+    // data.
     let body = if *request == FolderRequest::File(TOOL_PAGE_PATH) {
         with_error_reporter(&found.bytes)
     } else {
@@ -126,8 +108,7 @@ pub fn serve(
     Response::builder()
         .header(header::CONTENT_TYPE, content_type)
         // The sandboxed frame has no origin, so even its own files are
-        // cross-origin to it, and its module scripts are fetched as such.
-        // Its policy is what keeps it to its own folder.
+        // cross-origin to it. Its policy keeps it to its folder.
         .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
         .header(
             header::CONTENT_SECURITY_POLICY,
@@ -148,11 +129,8 @@ pub fn with_error_reporter(page: &[u8]) -> Vec<u8> {
 }
 
 /// A browser keeps a page out of quirks mode only if its doctype comes first,
-/// after any byte order mark, whitespace and comments: so the doctype is
-/// looked for only there, and the tag goes after it, where a browser takes a
-/// script into the page's head. Without one, the tag goes after any byte
-/// order mark. The page must be UTF-8 or ASCII-compatible, as a tool's files
-/// always are; its bytes are otherwise kept as they are.
+/// after any byte order mark, whitespace and comments, so it is looked for only
+/// there. The page must be ASCII-compatible.
 pub fn with_tag_after_doctype(page: &[u8], tag: &str) -> Vec<u8> {
     const BOM: &[u8] = b"\xEF\xBB\xBF";
     let lowercase = page.to_ascii_lowercase();
@@ -216,7 +194,6 @@ mod tests {
         let reporter = served(ERROR_REPORTER_PATH, None, None);
         assert_eq!(reporter.body().as_slice(), ERROR_REPORTER.as_bytes());
         assert_eq!(reporter.headers()[header::CONTENT_TYPE], "text/javascript");
-        // Its other files come as they are, also those it fetches as data.
         let script = served("app.js", Some(b"go()"), None);
         assert_eq!(script.body().as_slice(), b"go()");
         let fragment = served("help.html", Some(b"<p>Ajuda</p>"), None);
@@ -238,7 +215,6 @@ mod tests {
             first(in_a_comment),
             "<!doctype html><x><!-- <head> --><html><head></head></html>"
         );
-        // Nor before a doctype that a comment comes before.
         assert_eq!(
             first("<!-- made by Marta --><!DOCTYPE html><html></html>"),
             "<!-- made by Marta --><!DOCTYPE html><x><html></html>"

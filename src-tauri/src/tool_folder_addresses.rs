@@ -1,10 +1,5 @@
-//! Where this app serves a tool's files: `tool://<folder>.localhost/<file
-//! path>`, a folder for each tool's page, one for its icon, and one for each tool editor's draft and
-//! render. How a folder's files are served is `tool_frame`'s, the same
-//! wherever a tool is shown.
-//!
-//! Each folder is an origin of its own, which is what keeps a tool from the
-//! app and from the other tools: see `docs/microphone.md`.
+//! Each folder is an origin of its own, which is what keeps a tool from the app and from the
+//! other tools: see `docs/microphone.md`.
 
 use std::fmt;
 
@@ -17,19 +12,12 @@ use tool_node::ShownBlob;
 
 pub const SCHEME: &str = "tool";
 
-/// After the id of a tool: the icon its manifest names, which is not its
-/// page's to load.
 const ICON_SUFFIX: &str = ".icon";
-/// After the id of a tool editor, where a tool's id would be: the files of
-/// its draft.
 const DRAFT_SUFFIX: &str = ".draft";
-/// After the id of a tool editor: the files its check renders, which may be
-/// mid-change and other than the draft on show.
 const RENDER_SUFFIX: &str = ".render";
-/// Runs first in the page a check renders, to tell the app what it found.
 const RENDER_PROBE: &str = include_str!("../../toolkit/render-probe.js");
 
-/// What a tool's id is split at: a label of a host holds 63 characters.
+/// A label of a host holds 63 characters, so a tool's id takes two.
 const LABEL_DIGITS: usize = 32;
 
 // Inside a frame the driver runs its scripts with the frame's own eval.
@@ -95,7 +83,6 @@ impl Folder<'_> {
     }
 }
 
-/// The name of the folder and the path in it that an address is of.
 pub fn folder_and_path(uri: &Uri) -> Option<(&str, &str)> {
     let path = uri.path().trim_start_matches('/');
     if cfg!(feature = "e2e-tests") {
@@ -124,10 +111,6 @@ fn editor_id_in(name: &str) -> Option<&str> {
     (!name.is_empty() && name.chars().all(plain)).then_some(name)
 }
 
-/// The response to what was asked of `folder`, from `found`, what holds
-/// the folder's files found for it: nothing for the tool API, which is the
-/// same in every folder. Not found, and a tool may try again, when nothing
-/// was.
 pub fn serve(
     folder: &Folder,
     request: &FolderRequest,
