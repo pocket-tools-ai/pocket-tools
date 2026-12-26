@@ -1,7 +1,7 @@
 mod bridged_calls;
 mod change_requests;
 mod changes;
-mod editing;
+mod data_copy;
 mod identity;
 mod microphone;
 mod networks;
@@ -23,11 +23,11 @@ pub use bridged_calls::{
     DecisionNeeded, UndecidedCall,
 };
 pub use changes::{ToolsChange, ToolsSnapshot};
-pub use editing::DataCopy;
+pub use data_copy::DataCopy;
 pub use identity::{AvatarChange, IdentityPermission};
 pub use networks::{ToolEvent, ToolEventKind};
 pub use shared_bundles::FetchSharedBundleError;
-pub use versions::{PublishedCheck, PublishedTool};
+pub use versions::{CheckedTool, PublishedCheck};
 
 use crate::{
     data_folder::DataFolder,
@@ -301,15 +301,6 @@ impl ToolsRuntime {
     pub fn is_author(&self, tool: &Tool) -> Result<bool, ToolsRuntimeError> {
         let me = self.me()?;
         Ok(tool.genesis().author == me)
-    }
-
-    async fn save_record(&self, record: ToolRecord) -> Result<(), ToolsRuntimeError> {
-        // The record must never name a bundle the device could lose.
-        self.blobs.flush_to_disk().await?;
-        self.personal_space
-            .publish(PersonalOp::ToolInstalled(record))
-            .await?;
-        Ok(())
     }
 
     /// A blob of the tool, as it shows it: through its node, which reads

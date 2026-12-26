@@ -10,7 +10,7 @@ use futures::StreamExt;
 use tool::{BundleHash, OpHash, ToolBundle, ToolId};
 use tool_node::{ChangeRequestBundles, ChangeRequestInfo, KnownVersions, ToolNode};
 
-use super::{ToolsRuntime, ToolsRuntimeError};
+use super::{ToolsRuntime, ToolsRuntimeError, versions::VERSIONS_TIMEOUT};
 
 /// How long a catch-up keeps each tool's network open, for the relay to
 /// hand over what it holds.
@@ -104,9 +104,27 @@ impl ToolsRuntime {
         Ok(bundles.await??)
     }
 
-    /// Accepts a waiting change request, as the tool's author, with `files`,
-    /// the request as the author tried and maybe changed it, and moves to the
-    /// version they make. Gives its bundle hash.
+    /// This device stays on the version it runs.
+    pub async fn create_change_request(
+        &self,
+        tool_id: ToolId,
+        files: ToolBundle,
+    ) -> Result<OpHash, ToolsRuntimeError> {
+        // Not while the tool is removed or moves to another version.
+        let _changing = self.changing.lock().await;
+        let running = self.compiled_tool(tool_id).await?;
+        self.change_versions(running, async |node| {
+            // On a tool only just installed it may still be on its way. If it
+            // doesn't come, the request is refused for that.
+            let running = node.tool().bundle().hash();
+            node.wait_until_author_published_bundle(running, VERSIONS_TIMEOUT)
+                .await;
+            node.versions().create_change_request(files).await
+        })
+        .await
+    }
+
+    /// `files` are the request as the author tried and maybe changed it.
     pub async fn accept_change_request(
         &self,
         tool_id: ToolId,
@@ -114,20 +132,15 @@ impl ToolsRuntime {
         files: ToolBundle,
     ) -> Result<BundleHash, ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
-        let record = self.tool_record(tool_id)?;
         let running = self.compiled_tool(tool_id).await?;
         let accepted = self
-            .with_node(running, async |node| {
+            .change_versions(running, async |node| {
                 let versions = node.versions();
-                let accepted = versions
-                    .accept_change_request(change_request, files)
-                    .await?;
-                self.refresh_known_versions(node).await?;
-                Ok::<_, ToolsRuntimeError>(accepted)
+                versions.accept_change_request(change_request, files).await
             })
-            .await??;
+            .await?;
         let bundle_hash = accepted.bundle().hash();
-        self.move_to(record, accepted, bundle_hash).await?;
+        self.run_version(accepted).await?;
         Ok(bundle_hash)
     }
 
@@ -138,12 +151,13 @@ impl ToolsRuntime {
         change_request: OpHash,
     ) -> Result<(), ToolsRuntimeError> {
         let tool = self.compiled_tool(tool_id).await?;
-        self.with_node(tool, async |node| {
-            let versions = node.versions();
-            versions.decline_change_request(change_request).await?;
-            self.refresh_known_versions(node).await?;
-            Ok::<_, ToolsRuntimeError>(())
+        self.change_versions(tool, async |node| {
+            node.versions().decline_change_request(change_request).await
         })
-        .await?
+        .await?;
+        Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;
