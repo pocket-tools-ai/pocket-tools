@@ -128,7 +128,7 @@ async function screensIn(theme: 'md' | 'ios') {
 			requested: 'Fes el fons verd',
 		});
 		await app.$('editor-talk').click();
-		await app.$('editor-changing').waitForDisplayed();
+		await app.$('editor-working').waitForDisplayed();
 		await shotInBothModes('12-tool-editor-changing');
 		await app.$('editor-stop').click();
 	} finally {

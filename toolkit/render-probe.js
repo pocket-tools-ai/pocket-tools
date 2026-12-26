@@ -98,7 +98,7 @@
 	});
 	const consoleError = console.error.bind(console);
 	console.error = (...args) => {
-		noteError('console-error', args.map(told).join(' '));
+		noteError('console-error', args.map(asText).join(' '));
 		consoleError(...args);
 	};
 

@@ -63,3 +63,9 @@ test('a tool that keeps its data in the browser fails its check', () => {
 	for (const storage of ['localStorage', 'sessionStorage', 'indexedDB'])
 		assert.throws(() => page.run(storage), /goes in operations/);
 });
+
+test('what a page logs as an error is noted, and still logged', () => {
+	const page = probedPage('tool://some-editor.render.localhost/index.html');
+	page.run(`console.error('could not save', { id: 1 })`);
+	assert.equal(page.errors()[0].message, 'could not save {"id":1}');
+});
