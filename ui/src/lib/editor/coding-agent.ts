@@ -7,12 +7,7 @@ import { createAnthropicChat } from '@tanstack/ai-anthropic';
 import { webFetchTool, webSearchTool } from '@tanstack/ai-anthropic/tools';
 
 import { renderAttempt } from '../ToolRenderer.svelte';
-import {
-	type AgentRequest,
-	type Template,
-	type Value,
-	commands,
-} from '../bindings';
+import { type AgentRequest, type Value, commands } from '../bindings';
 import { messageOf } from '../errors';
 import { fetchGateway, gatewaySession } from '../gateway';
 import { m } from '../paraglide/messages.js';
@@ -51,7 +46,11 @@ export const readsOnly = (asked: AgentRequest['kind']) =>
 export const openingOf = (message: UIMessage): Opening | undefined =>
 	message.role === 'user' ? message.metadata?.opening : undefined;
 
-const TEMPLATES = ['app', 'game', 'page'] satisfies Template[];
+const repositoryProperty = {
+	type: 'string',
+	description:
+		'A public repository on GitHub, as owner/name, such as facebook/react',
+};
 
 const pathProperty = (description: string) => ({
 	type: 'string',
@@ -137,22 +136,95 @@ export function attemptTools(editorId: string) {
 			);
 		}),
 		...webTools(),
+		toolDefinition({
+			name: 'list_repository_files',
+			description:
+				'Lists the files of a public repository on GitHub, or of a folder of it, with their size in bytes. Where there are many, only what is directly there, with how many files each folder has.',
+			inputSchema: {
+				type: 'object',
+				properties: {
+					repository: repositoryProperty,
+					folder: {
+						type: 'string',
+						description:
+							'A folder of the repository. Leave it out for all of it.',
+					},
+				},
+				required: ['repository'],
+			},
+		}).server(input => {
+			const { repository, folder } = inputAs<{
+				repository: string;
+				folder?: string;
+			}>(input);
+			return withErrorMessage(
+				commands.listRepositoryFiles(repository, folder || null),
+			);
+		}),
+		toolDefinition({
+			name: 'read_repository_file',
+			description:
+				'Reads one text file of a public repository on GitHub, without copying it into the tool.',
+			inputSchema: {
+				type: 'object',
+				properties: {
+					repository: repositoryProperty,
+					path: pathProperty('Path from the top of the repository'),
+				},
+				required: ['repository', 'path'],
+			},
+		}).server(input => {
+			const { repository, path } = inputAs<{
+				repository: string;
+				path: string;
+			}>(input);
+			return withErrorMessage(commands.readRepositoryFile(repository, path));
+		}),
 	];
 	const tools = [
 		...reading,
 		toolDefinition({
-			name: 'start_from_template',
+			name: 'copy_from_repository',
 			description:
-				"Only for a tool that is still blank: makes it a copy of a template, a small whole tool of that kind to change into what was asked, and answers its files. It keeps the tool's name and icon. `app`: lists, trackers and everyday tools, made of Framework7 so they look native on the phone; what most tools start as. `game`: something playful drawn on a canvas, with a lobby and turns. `page`: plain HTML and CSS with no libraries, for a simple page that shares little or no data. Each has an AGENTS.md that says how it is built: read it before changing anything.",
+				"Copies files of a public repository on GitHub into the tool as they are, large ones and images too, and answers the tool's files. It copies all that is in `folder`, or only `paths` of it, each to the path it has inside `folder`. If the tool has another file in the place of one, nothing is copied. A tool that is still blank is replaced instead, and keeps its name and icon.",
 			inputSchema: {
 				type: 'object',
-				properties: { template: { type: 'string', enum: TEMPLATES } },
-				required: ['template'],
+				properties: {
+					repository: repositoryProperty,
+					folder: {
+						type: 'string',
+						description:
+							'The folder of the repository to copy from. Leave it out for the top of it.',
+					},
+					paths: {
+						type: 'array',
+						items: { type: 'string' },
+						description:
+							'Files, or folders with all that is in them, by their path inside `folder`',
+					},
+					to: {
+						type: 'string',
+						description:
+							'The folder of the tool to put them in, such as ui/lib/three. Leave it out for the top of the tool.',
+					},
+				},
+				required: ['repository'],
 			},
 		}).server(input => {
-			const { template } = inputAs<{ template: Template }>(input);
+			const { repository, folder, paths, to } = inputAs<{
+				repository: string;
+				folder?: string;
+				paths?: string[];
+				to?: string;
+			}>(input);
 			return withErrorMessage(
-				commands.attemptStartFromTemplate(editorId, template),
+				commands.attemptCopyFromRepository(
+					editorId,
+					repository,
+					folder || null,
+					paths ?? null,
+					to || null,
+				),
 			);
 		}),
 		toolDefinition({
@@ -351,8 +423,15 @@ export function stepOf(name: string, input: Record<string, unknown>): string {
 			return m.editor_step_listing();
 		case 'read_file':
 			return m.editor_step_reading({ path });
-		case 'start_from_template':
-			return m.editor_step_starting();
+		case 'list_repository_files':
+		case 'read_repository_file':
+			return m.editor_step_reading_repository({
+				repository: String(input.repository ?? ''),
+			});
+		case 'copy_from_repository':
+			return m.editor_step_copying_repository({
+				repository: String(input.repository ?? ''),
+			});
 		case 'write_file':
 			return m.editor_step_writing({ path });
 		case 'edit_file':

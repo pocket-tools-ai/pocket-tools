@@ -5,7 +5,7 @@
 use serde_json::Value;
 use tauri::State;
 use tool::{NetworkId, OpHash};
-use tool_editor::{PageShown, Template};
+use tool_editor::PageShown;
 
 use super::{CommandError, changing_tools};
 use crate::{
@@ -14,6 +14,7 @@ use crate::{
         AgentRequest, AttemptStart, ChangedToolInfo, CommitOutcome, Editors, OpenedEditor,
         ShownDraft,
     },
+    github_repositories::{GithubRepositories, in_folder},
 };
 use tools_runtime::ToolsRuntime;
 
@@ -136,18 +137,49 @@ pub async fn attempt_read_file(
     Ok(reading.await?)
 }
 
-/// Makes a blank tool a copy of a template. Resolves with its files.
+/// What there is in a public repository on GitHub, or in a folder of it.
 #[tauri::command]
 #[specta::specta]
-pub async fn attempt_start_from_template(
-    editors: State<'_, Editors>,
-    editor_id: String,
-    template: Template,
+pub async fn list_repository_files(
+    github: State<'_, GithubRepositories>,
+    repository: String,
+    folder: Option<String>,
 ) -> Result<String, CommandError> {
-    let starting = editors.attempt(&editor_id, async |attempt| {
-        attempt.start_from_template(template)
-    });
-    Ok(starting.await?)
+    Ok(github.list(&repository, folder.as_deref()).await?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn read_repository_file(
+    github: State<'_, GithubRepositories>,
+    repository: String,
+    path: String,
+) -> Result<String, CommandError> {
+    Ok(github.read(&repository, &path).await?)
+}
+
+/// Copies what is in a folder of a repository, or only `paths` of it, into
+/// the folder `to` of the tool. Resolves with the tool's files.
+#[tauri::command]
+#[specta::specta]
+pub async fn attempt_copy_from_repository(
+    editors: State<'_, Editors>,
+    github: State<'_, GithubRepositories>,
+    editor_id: String,
+    repository: String,
+    folder: Option<String>,
+    paths: Option<Vec<String>>,
+    to: Option<String>,
+) -> Result<String, CommandError> {
+    let folder = folder.unwrap_or_default();
+    let files = github.files(&repository, &folder, paths.as_deref()).await?;
+    let to = to.unwrap_or_default();
+    let copied = files
+        .into_iter()
+        .map(|(path, contents)| (in_folder(&to, &path), contents))
+        .collect();
+    let copying = editors.attempt(&editor_id, async |attempt| attempt.add_copied_files(copied));
+    Ok(copying.await?)
 }
 
 #[tauri::command]

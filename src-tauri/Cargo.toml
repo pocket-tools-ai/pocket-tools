@@ -19,7 +19,7 @@ tool-frame = { workspace = true }
 tool-node = { workspace = true }
 tool-store = { workspace = true }
 supabase-relay = { workspace = true }
-reqwest = { version = "0.12", features = ["json"] }
+reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 serde = { workspace = true }
 sqlx = { version = "0.9.1", features = ["runtime-tokio", "sqlite"] }
@@ -79,6 +79,7 @@ e2e-tests = ["webdriver"]
 
 [dev-dependencies]
 tool = { workspace = true, features = ["testing"] }
+tool-fuzzer = { workspace = true }
 specta-typescript = { workspace = true }
 tauri-specta = { workspace = true, features = ["typescript"] }
 tools-runtime = { workspace = true, features = ["testing"] }

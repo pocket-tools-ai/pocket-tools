@@ -11,7 +11,7 @@ use tool::{
     api::{ApiCall, CallToOtherTools},
     testing::{TestTool, definition},
 };
-use tool_editor::{Attempt, AttemptError, PageShown, RenderReport, Template};
+use tool_editor::{Attempt, AttemptError, PageShown, RenderReport};
 
 use super::{
     AgentRequest, ChangedToolInfo, CommitOutcome, DraftBackend, EditorMode, Editors, EditorsError,
@@ -520,13 +520,13 @@ async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it()
         (opened.name.as_str(), opened.changed, opened.blank),
         ("Eina nova", false, true)
     );
-    // A new tool's first change starts it from a template.
+    // A new tool's first change starts it from an example.
     let request = "una llista".to_string();
     let begun = editors
         .begin(&marta.tools, &editor, AgentRequest::Change { request })
         .await
         .unwrap();
-    assert!(begun.opening.contains("start_from_template"));
+    assert!(begun.opening.contains("copy_from_repository"));
     editors.drop_attempt(&editor);
 
     // Named, nothing is made of it yet.
@@ -540,7 +540,7 @@ async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it()
 
     editors
         .change(&marta.tools, &editor, async |attempt| {
-            attempt.start_from_template(Template::Page).map(|_| ())
+            attempt.write_file(None, "ui/index.html", "<h1>Compra</h1>")
         })
         .await;
     let made = editors.draft(&editor).unwrap();

@@ -49,7 +49,7 @@ pub struct FolderFile {
 /// more script sources, such as a test driver's.
 pub fn content_security_policy(folder_url: &str, extra_scripts: &str) -> String {
     format!(
-        "default-src {folder_url} data: blob: 'unsafe-inline'{extra_scripts}; form-action 'none'"
+        "default-src {folder_url} data: blob: 'unsafe-inline' 'wasm-unsafe-eval'{extra_scripts}; form-action 'none'"
     )
 }
 
@@ -152,6 +152,13 @@ mod tests {
             "{policy}"
         );
         assert!(policy.ends_with("form-action 'none'"), "{policy}");
+    }
+
+    #[test]
+    fn a_tool_may_run_webassembly_but_not_eval() {
+        let policy = content_security_policy(FOLDER, "");
+        assert!(policy.contains(" 'wasm-unsafe-eval'"), "{policy}");
+        assert!(!policy.contains(" 'unsafe-eval'"), "{policy}");
     }
 
     #[test]

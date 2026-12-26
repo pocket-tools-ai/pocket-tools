@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use tool::{MANIFEST_PATH, Manifest, Problem, ToolBundle};
 
-use crate::templates::letter_icon;
+use crate::blank::letter_icon;
 
 /// The files of the tool called `from`, called `to`. If its icon is the first
 /// letter of `from`, it becomes the first letter of `to`.

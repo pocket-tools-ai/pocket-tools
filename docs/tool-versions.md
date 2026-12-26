@@ -50,6 +50,7 @@ manifest.json                            its name and its icon
 icon.svg                                 the icon the manifest names, always an SVG
 genesis.json                             the tool's genesis, never changes
 AGENTS.md                                how it is built, for whoever changes it
+README.md                                what it can do
 scenarios.json                           what its rules are meant to accept and refuse
 ui/...                                   the page: all its frame can load
 rules/topics/<type>/...                  what judges operations, the same for everyone

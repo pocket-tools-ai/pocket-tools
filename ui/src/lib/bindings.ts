@@ -102,8 +102,14 @@ export const commands = {
 	/**  Every file of the tool, with its size. */
 	attemptListFiles: (editorId: string, otherTool: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_list_files", { editorId, otherTool }, options),
 	attemptReadFile: (editorId: string, otherTool: string | null, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_read_file", { editorId, otherTool, path }, options),
-	/**  Makes a blank tool a copy of a template. Resolves with its files. */
-	attemptStartFromTemplate: (editorId: string, template: Template, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_start_from_template", { editorId, template }, options),
+	/**  What there is in a public repository on GitHub, or in a folder of it. */
+	listRepositoryFiles: (repository: string, folder: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("list_repository_files", { repository, folder }, options),
+	readRepositoryFile: (repository: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("read_repository_file", { repository, path }, options),
+	/**
+	 *  Copies what is in a folder of a repository, or only `paths` of it, into
+	 *  the folder `to` of the tool. Resolves with the tool's files.
+	 */
+	attemptCopyFromRepository: (editorId: string, repository: string, folder: string | null, paths: string[] | null, to: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_copy_from_repository", { editorId, repository, folder, paths, to }, options),
 	attemptWriteFile: (editorId: string, otherTool: string | null, path: string, contents: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_write_file", { editorId, otherTool, path, contents }, options),
 	/**  Replaces the one place `old` is in the file with `replacement`. */
 	attemptEditFile: (editorId: string, otherTool: string | null, path: string, old: string, replacement: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_edit_file", { editorId, otherTool, path, old, replacement }, options),
@@ -544,12 +550,6 @@ export type Target = {
 	/**  None until the person decides. */
 	permission: Permission | null,
 };
-
-/**
- *  What a tool can be started as. The coding agent's `start_from_template`
- *  says what each suits.
- */
-export type Template = "app" | "game" | "page";
 
 /**  What a call through the tool API comes to. */
 export type ToolCallAnswer = ({ value: Value }) & { decisionNeeded?: never } | 

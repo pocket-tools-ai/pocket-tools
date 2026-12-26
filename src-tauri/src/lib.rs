@@ -6,6 +6,7 @@ mod commands;
 mod editors;
 mod error_reports;
 mod filesystem;
+mod github_repositories;
 mod identity_tool;
 mod links;
 mod logging;
@@ -126,6 +127,7 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(tool_windows::ToolWindows::default());
     app.manage(state.tools.clone());
     app.manage(editors::Editors::default());
+    app.manage(github_repositories::GithubRepositories::default());
     app.manage(state.notified.clone());
     // Only now that what they read is managed: a push may have queued tool
     // events before the app started.

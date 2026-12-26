@@ -15,7 +15,12 @@ const SHOPPING_LIST = path.join(
 	'fixtures',
 	'shopping-list',
 );
-const TEMPLATES = path.join(import.meta.dirname, '..', '..', 'templates');
+const SHARED_LIST = path.join(
+	import.meta.dirname,
+	'..',
+	'fixtures',
+	'shared-list',
+);
 
 function write(tool: string, file: string, content: string) {
 	mkdirSync(path.dirname(path.join(tool, file)), { recursive: true });
@@ -243,10 +248,7 @@ export function toolFile(name: FixtureTool, dir: string): string {
 	return zipped(tool, path.join(dir, `${name}.tool`));
 }
 
-/** A template as it is, zipped into `<dir>/template-<name>.tool`. */
-export function templateFile(name: string, dir: string): string {
-	return zipped(
-		path.join(TEMPLATES, name),
-		path.join(dir, `template-${name}.tool`),
-	);
+/** The shared list fixture as it is, zipped into `<dir>/shared-list.tool`. */
+export function sharedListFile(dir: string): string {
+	return zipped(SHARED_LIST, path.join(dir, 'shared-list.tool'));
 }

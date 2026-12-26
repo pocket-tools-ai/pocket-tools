@@ -6,10 +6,10 @@ use std::sync::Arc;
 use tool::{NetworkId, Problem, Tool, ToolBundle, is_kept_by_the_app};
 
 use crate::{
+    blank,
     changed_tools::{ChangedTool, ChangedTools},
     merge::merge,
     naming::renamed,
-    templates,
 };
 
 pub(crate) fn own_files(files: &ToolBundle) -> ToolBundle {
@@ -154,7 +154,7 @@ impl Draft {
     /// A tool made from nothing that nothing was made of yet, whatever it
     /// was named since.
     pub fn is_blank(&self) -> bool {
-        matches!(self.base, DraftBase::Unpublished(_)) && templates::is_blank(&self.files)
+        matches!(self.base, DraftBase::Unpublished(_)) && blank::is_blank(&self.files)
     }
 
     pub(crate) fn has_placeholder_name(&self) -> bool {

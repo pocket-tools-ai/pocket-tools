@@ -123,7 +123,7 @@ What to keep to, or the screen stops following the data:
   into those topics, so it cannot sort or filter its rows by them: what a
   list is ordered by must be in the list's own topic.
 
-Patterns this template shows, to reuse:
+Patterns this tool shows, to reuse:
 
 - **Only the author may change something**: the rule looks the item up and
   compares authors (`rules/topics/items/ops/edit-item/validate.js`). Put such
