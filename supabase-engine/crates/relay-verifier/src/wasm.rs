@@ -2,7 +2,7 @@
 
 use p2panda_core::Topic;
 
-use crate::{BlobRefusal, LogPosition, Refusal, Verified, verify_blob, verify_operation};
+use crate::{BlobRefusal, LogPosition, Refusal, Verified};
 
 // author, log id, sequence number (little-endian), hash, whether there is
 // a backlink, backlink.
@@ -60,7 +60,7 @@ pub unsafe extern "C" fn verify(
     let header = unsafe { std::slice::from_raw_parts(header, header_length) };
     let body = (has_body != 0).then(|| unsafe { std::slice::from_raw_parts(body, body_length) });
     let out = unsafe { std::slice::from_raw_parts_mut(out, VERIFIED_LENGTH) };
-    match verify_operation(&topic, header, body) {
+    match crate::verify_operation(&topic, header, body) {
         Ok(verified) => {
             write_verified(out, &verified);
             0
@@ -95,7 +95,7 @@ pub unsafe extern "C" fn verify_blob(
     let hash = unsafe { std::slice::from_raw_parts(hash, 32) };
     let hash = <[u8; 32]>::try_from(hash).expect("32 bytes");
     let encoded = unsafe { std::slice::from_raw_parts(encoded, encoded_length) };
-    match verify_blob(&hash, encoded) {
+    match crate::verify_blob(&hash, encoded) {
         Ok(()) => 0,
         Err(BlobRefusal::NoSize) => 1,
         Err(BlobRefusal::NotItsHash) => 2,
