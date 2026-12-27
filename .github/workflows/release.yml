@@ -287,6 +287,6 @@ jobs:
           stream=$(nix build .#tool-viewer-image --no-link --print-out-paths)
           "$stream" > "$RUNNER_TEMP/image.tar"
           for tag in "$version" "$(git rev-parse --short HEAD)"; do
-            nix run nixpkgs#skopeo -- copy --dest-creds "${{ github.actor }}:$GITHUB_TOKEN" \
+            nix run nixpkgs#skopeo -- --insecure-policy copy --dest-creds "${{ github.actor }}:$GITHUB_TOKEN" \
               "docker-archive:$RUNNER_TEMP/image.tar" "docker://ghcr.io/pocket-tools-ai/tool-viewer:$tag"
           done

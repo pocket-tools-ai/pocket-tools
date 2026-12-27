@@ -59,7 +59,8 @@ deploy SERVER: _env
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     "$stream" > "$tmp/image.tar"
-    skopeo copy --dest-creds "$(gh api user -q .login):$(gh auth token)" \
+    # It only copies our own image: there is no signature policy to keep.
+    skopeo --insecure-policy copy --dest-creds "$(gh api user -q .login):$(gh auth token)" \
         "docker-archive:$tmp/image.tar" "docker://$image"
 
     for setting in $SETTINGS; do
