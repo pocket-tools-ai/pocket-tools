@@ -114,7 +114,9 @@
 			}}
 		>
 			<span class="icon">
-				{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
+				<span class="face ripple">
+					{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
+				</span>
 				{#if tool.customization === 'diverged'}
 					<span class="diverged" data-testid="tool-tile-diverged"
 						><MdiIcon path={mdiUpdate} size={14} /></span
@@ -248,10 +250,21 @@
 		height: 64px;
 	}
 
-	.tile img {
+	/* A tap shades the icon, as launchers do: Framework7's ripple takes the
+	   nearest `.ripple`, and the badge stays outside what clips it. */
+	.tile .face {
+		position: relative;
+		display: block;
 		width: 64px;
 		height: 64px;
 		border-radius: 16px;
+		overflow: hidden;
+	}
+
+	.tile img {
+		display: block;
+		width: 64px;
+		height: 64px;
 	}
 
 	.tile .diverged {
