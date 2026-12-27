@@ -218,5 +218,8 @@
 	"editor_merge_authors_confirm": "La versió de qui l'ha feta ja té tots els teus canvis. Vols fer-la servir?",
 	"editor_merge_not_merged": "Els teus canvis encara no s'han ajuntat amb els nous de l'eina. Demana-ho primer.",
 	"tool_edit_back_to_authors": "Ara és la versió de qui l'ha feta",
-	"editor_replaces_other_device": "Aquests canvis substitueixen els que hi vas fer en un altre dispositiu."
+	"editor_replaces_other_device": "Aquests canvis substitueixen els que hi vas fer en un altre dispositiu.",
+	"change_request_tag_waiting": "Pendent de revisió",
+	"change_request_tag_accepted": "Acceptada",
+	"change_request_tag_declined": "Rebutjada"
 }

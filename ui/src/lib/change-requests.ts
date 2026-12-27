@@ -81,3 +81,13 @@ export function withdrawChangeRequest(
 		),
 	);
 }
+
+/** A word or two for the tag beside one the person sent. */
+export function myRequestStateTag(request: ChangeRequestInfo) {
+	const state = request.state as ShownRequestState;
+	return {
+		waiting: m.change_request_tag_waiting,
+		accepted: m.change_request_tag_accepted,
+		declined: m.change_request_tag_declined,
+	}[state]();
+}

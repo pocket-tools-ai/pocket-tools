@@ -144,9 +144,10 @@
 		padding-top: 12px;
 	}
 
-	/* Margins, not centring: taller than its room, it still scrolls. */
+	/* At the bottom, as a chat is, by a margin rather than justify-content:
+	   taller than its room, it still scrolls. */
 	.conversation :global(.messages) {
-		margin-block: auto;
+		margin-top: auto;
 	}
 
 	/* On the dock's tint they would fade into it. */
