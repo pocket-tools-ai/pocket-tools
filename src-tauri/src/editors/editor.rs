@@ -11,8 +11,8 @@ use tool_editor::{
     SimulatedBackend,
 };
 use tools_runtime::{
-    ChangeRequestBundles, CustomizationToMerge, KeptBundle, ToolsRuntime, ToolsRuntimeError,
-    run_blocking,
+    ChangeRequestBundles, CustomizationToMerge, KeptBundle, RequestWording, ToolsRuntime,
+    ToolsRuntimeError, run_blocking,
 };
 
 use super::{
@@ -433,12 +433,13 @@ impl Editor {
     }
 
     /// A change request to the author, made on their version, that goes with
-    /// `summary`. Unless the rules change, it is the person's customization at once
-    /// too. With other rules nothing runs: a customization being merged then gives
-    /// way to the author's version.
+    /// `title` and `summary`. Unless the rules change, it is the person's
+    /// customization at once too. With other rules nothing runs: a customization
+    /// being merged then gives way to the author's version.
     pub async fn create_change_request(
         &self,
         tools: &ToolsRuntime,
+        title: &str,
         summary: &str,
     ) -> Result<(), EditorsError> {
         let (Some(authors_version), Some(edited_from)) =
@@ -455,17 +456,20 @@ impl Editor {
         }
         // Merged onto what runs now, before the customization changes that.
         let proposed = draft.merge_onto_current_version(&*tools.compiled_tool(tool_id).await?);
-        let summary = summary.to_string();
+        let wording = RequestWording {
+            title: title.to_string(),
+            summary: summary.to_string(),
+        };
         let changes_rules = draft.changes_rules();
         match &self.target {
             EditTarget::MergingCustomization { .. } if changes_rules => {
                 let proposing =
-                    tools.propose_and_remove_customization(tool_id, proposed, summary, edited_from);
+                    tools.propose_and_remove_customization(tool_id, proposed, wording, edited_from);
                 proposing.await?;
             }
             _ if changes_rules => {
                 tools
-                    .create_change_request(tool_id, proposed, summary, edited_from)
+                    .create_change_request(tool_id, proposed, wording, edited_from)
                     .await?;
             }
             _ => {
@@ -477,7 +481,7 @@ impl Editor {
                     made_on,
                     edited_from,
                     proposed,
-                    summary,
+                    wording,
                 );
                 proposing.await?;
             }

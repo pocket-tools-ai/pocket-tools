@@ -9,9 +9,9 @@ use tool::{
     testing::TestTool,
 };
 use tool_store::{
-    Branch, Database, MAX_SUMMARY_CHARS, OwnPreviousOp, ReceivedOp, ReceivedVersionOp,
-    RequestState, StoreError, StoreEvent, ToolStore, Version, VersionOp, VersionRejection,
-    WriteRejection,
+    Branch, Database, MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, OwnPreviousOp, ReceivedOp,
+    ReceivedVersionOp, RequestState, StoreError, StoreEvent, ToolStore, Version, VersionOp,
+    VersionRejection, WriteRejection,
 };
 
 const AUTHOR: &str = "the author";
@@ -127,6 +127,7 @@ fn change_request_op(hash: &str, by: &str, seq: u64, version: &Version) -> Recei
             seq,
             VersionOp::ChangeRequest {
                 version,
+                title: format!("Title of {hash}"),
                 summary: format!("Summary of {hash}"),
             },
         )
@@ -1151,7 +1152,7 @@ fn how_long_many_saves_take() {
 }
 
 #[test]
-fn a_request_carries_what_whoever_asks_says_it_does() {
+fn a_request_carries_what_whoever_asks_names_it_and_says_it_does() {
     let store = store(first());
     let one = release(&store, 0, &first());
     let annas = edited_version("anna's", &[&one]);
@@ -1162,7 +1163,7 @@ fn a_request_carries_what_whoever_asks_says_it_does() {
             change_request_op("r1", ANNA, 1, &annas),
         ],
     );
-    let too_long = ReceivedVersionOp {
+    let asking = |title: String, summary: String| ReceivedVersionOp {
         timestamp: 102,
         ..in_versions(
             "r2",
@@ -1170,17 +1171,27 @@ fn a_request_carries_what_whoever_asks_says_it_does() {
             2,
             VersionOp::ChangeRequest {
                 version: annas.hash(),
-                summary: "a".repeat(MAX_SUMMARY_CHARS + 1),
+                title,
+                summary,
             },
         )
     };
+    let too_long_summary = asking(String::new(), "a".repeat(MAX_SUMMARY_CHARS + 1));
+    let too_long_title = asking("a".repeat(MAX_TITLE_CHARS + 1), String::new());
+    let longest = asking("a".repeat(MAX_TITLE_CHARS), "a".repeat(MAX_SUMMARY_CHARS));
 
     let requests = store.versions.change_requests().unwrap();
+    assert_eq!(requests[0].title, "Title of r1");
     assert_eq!(requests[0].summary, "Summary of r1");
     assert_eq!(
-        rejection_of(&store, ANNA, &too_long),
+        rejection_of(&store, ANNA, &too_long_summary),
         Some(VersionRejection::SummaryTooLong)
     );
+    assert_eq!(
+        rejection_of(&store, ANNA, &too_long_title),
+        Some(VersionRejection::TitleTooLong)
+    );
+    assert_eq!(rejection_of(&store, ANNA, &longest), None);
 }
 
 fn withdraw_op(hash: &str, by: &str, seq: u64, change_request: &str) -> ReceivedVersionOp {

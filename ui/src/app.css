@@ -4,6 +4,12 @@ body,
 	height: 100%;
 }
 
+/* Framework7's touch ripple goes into every button and is placed as if the
+   button held it: one left static would shade a corner of the page. */
+:where(button) {
+	position: relative;
+}
+
 /* Shared links are one long word. */
 .dialog-text {
 	overflow-wrap: anywhere;

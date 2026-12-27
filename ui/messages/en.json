@@ -122,6 +122,9 @@
 	"change_request_withdraw_confirm": "Withdraw this proposal? The author will no longer see it.",
 	"change_request_withdrawn": "Proposal withdrawn",
 	"change_request_withdraw_failed": "The proposal could not be withdrawn",
+	"change_request_review": "Review",
+	"change_request_withdraw": "Withdraw the proposal",
+	"change_request_no_summary": "There is no summary of this change.",
 	"editor_suggest": "Suggest change",
 	"editor_send_failed": "It could not be sent",
 	"editor_accept": "Accept",
@@ -215,5 +218,8 @@
 	"editor_merge_authors_confirm": "The author's version already has all your changes. Use it?",
 	"editor_merge_not_merged": "Your changes are not merged with the tool's new ones yet. Ask for it first.",
 	"tool_edit_back_to_authors": "It's the author's version now",
-	"editor_replaces_other_device": "These take the place of the changes you made on another device."
+	"editor_replaces_other_device": "These take the place of the changes you made on another device.",
+	"change_request_tag_waiting": "Waiting for review",
+	"change_request_tag_accepted": "Accepted",
+	"change_request_tag_declined": "Declined"
 }

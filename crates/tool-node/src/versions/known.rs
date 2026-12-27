@@ -29,7 +29,10 @@ pub struct KnownVersions {
 pub struct ChangeRequestInfo {
     pub hash: OpHash,
     pub timestamp: u64,
-    /// What whoever asks says it does.
+    /// A few words that name it, from whoever asks: empty when they could not
+    /// tell.
+    pub title: String,
+    /// What whoever asks says it does: empty when they could not tell.
     pub summary: String,
     pub state: RequestState,
     pub changes_rules: bool,
@@ -101,6 +104,7 @@ impl KnownVersions {
         ChangeRequestInfo {
             hash: request.hash,
             timestamp: request.timestamp,
+            title: request.title.clone(),
             summary: request.summary.clone(),
             state: request.state,
             changes_rules: merge_base.rules != requested.rules,

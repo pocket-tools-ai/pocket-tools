@@ -8,12 +8,19 @@ use tool_store::RequestState;
 
 use super::CustomizationState;
 use crate::{
-    ToolsChange, ToolsRuntimeError,
+    RequestWording, ToolsChange, ToolsRuntimeError,
     testing::{
         Device, MemRelay, add_item, page_of, record, reopen_on_newer_version, restyled,
         shopping_list, try_add_item, until, until_items, with_quantities,
     },
 };
+
+fn wording(summary: &str) -> RequestWording {
+    RequestWording {
+        title: "Llista".to_string(),
+        summary: summary.to_string(),
+    }
+}
 
 async fn style_of(device: &Device, tool_id: ToolId) -> String {
     let tool = device.tools.compiled_tool(tool_id).await.unwrap();
@@ -62,7 +69,7 @@ async fn propose(device: &Device, tool_id: ToolId, files: TestTool) -> tool::OpH
     let proposing = device.tools.create_change_request(
         tool_id,
         files.bundle(),
-        "Llista.".to_string(),
+        wording("Llista."),
         edited_from,
     );
     proposing.await.unwrap()
@@ -362,7 +369,7 @@ async fn customize_and_propose(device: &Device, tool_id: ToolId, files: TestTool
         made_on,
         edited_from,
         files.bundle(),
-        "Llista.".to_string(),
+        wording("Llista."),
     );
     proposing.await.unwrap()
 }
@@ -423,7 +430,10 @@ async fn a_proposal_from_a_customization_replaces_only_those_it_proposed_before(
 async fn a_customization_is_proposed_with_it_or_not_at_all() {
     let (marta, joan, compra) = joans_customization().await;
     let made_on = authors_version(&joan, compra);
-    let long = "a".repeat(tool_store::MAX_SUMMARY_CHARS + 10);
+    let long = RequestWording {
+        title: "à".repeat(tool_store::MAX_TITLE_CHARS + 10),
+        summary: "à".repeat(tool_store::MAX_SUMMARY_CHARS + 10),
+    };
     let refused = joan.tools.customize_and_propose(
         compra,
         with_quantities().bundle(),
@@ -448,10 +458,8 @@ async fn a_customization_is_proposed_with_it_or_not_at_all() {
     );
     proposing.await.unwrap();
     let mine = joan.tools.my_change_requests(compra).await.unwrap();
-    assert_eq!(
-        mine[0].summary.chars().count(),
-        tool_store::MAX_SUMMARY_CHARS
-    );
+    assert_eq!(mine[0].title, "à".repeat(tool_store::MAX_TITLE_CHARS));
+    assert_eq!(mine[0].summary, "à".repeat(tool_store::MAX_SUMMARY_CHARS));
     assert_eq!(style_of(&joan, compra).await, "h1 { color: green }");
     marta.close().await;
     joan.close().await;
@@ -628,7 +636,7 @@ async fn a_proposal_that_cannot_be_sent_leaves_the_customization_as_it_was() {
             made_on,
             edited_from,
             broken.clone().bundle(),
-            "Verd.".to_string(),
+            wording("Verd."),
         );
         assert!(proposing.await.is_err());
         assert_eq!(state(&joan, compra).await, before);

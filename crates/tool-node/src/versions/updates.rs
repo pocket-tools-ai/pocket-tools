@@ -106,12 +106,28 @@ impl ToolNode {
         bundle: BundleHash,
         timeout: Duration,
     ) -> bool {
+        self.wait_until_versions(timeout, |versions| {
+            versions.iter().any(|version| version.bundle == bundle)
+        })
+        .await
+    }
+
+    pub async fn wait_until_author_published_any_version(&self, timeout: Duration) -> bool {
+        self.wait_until_versions(timeout, |versions| !versions.is_empty())
+            .await
+    }
+
+    async fn wait_until_versions(
+        &self,
+        timeout: Duration,
+        are_enough: impl Fn(&[Version]) -> bool,
+    ) -> bool {
         // Listening before the first read, so nothing in between is missed.
         let mut events = self.events();
         let arrived = async {
             loop {
                 let versions = self.versions().list_versions();
-                if versions.is_ok_and(|versions| versions.iter().any(|v| v.bundle == bundle)) {
+                if versions.is_ok_and(|versions| are_enough(&versions)) {
                     return true;
                 }
                 loop {

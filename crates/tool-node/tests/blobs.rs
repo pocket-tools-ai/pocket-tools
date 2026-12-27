@@ -427,7 +427,13 @@ async fn a_change_request_brings_the_version_it_was_made_from() {
         .await
         .unwrap();
     joan.versions()
-        .create_change_request_with_bundle(asked, first.rules_hash(), parent, String::new())
+        .create_change_request_with_bundle(
+            asked,
+            first.rules_hash(),
+            parent,
+            String::new(),
+            String::new(),
+        )
         .await
         .unwrap();
     until("Marta has both to compare", async || {

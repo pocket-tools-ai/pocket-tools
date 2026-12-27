@@ -15,6 +15,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { mutate, queryClient } from '../queries/client';
 import { editorQueries } from '../queries/editor';
 import { shownPath } from '../tool-files';
+import type { ChangeRequestDescription } from '../voice/agent';
 import type { Line } from '../voice/voice';
 import type { GatewayAccess } from './access.svelte';
 import {
@@ -41,10 +42,15 @@ import {
 	withRequestEnded,
 	withoutRequest,
 } from './conversation-lines';
+import {
+	NO_WORDING,
+	type RequestWording,
+	requestWordingOf,
+} from './request-wording';
 
 export type Request = 'change' | 'question';
 
-export type Summarized = { summary?: string } | 'stopped';
+export type Summarized = RequestWording | 'stopped';
 
 /** The person was already told. `granted` resolves once they answered the offer
  * of what was missing. */
@@ -355,26 +361,34 @@ export class Conversation {
 		mutate(commands.attemptAbort(this.editorId)).catch(() => {});
 	}
 
-	async introduceChangeRequest() {
-		await this.whileRunning('introduction', async () => {
+	/** None if the model couldn't say what the change does: what it couldn't
+	 * bring over is only shown then. */
+	async describeChangeRequest(): Promise<ChangeRequestDescription | undefined> {
+		return this.whileRunning('introduction', async () => {
 			const described = await this.askRetryingOnceGranted({
 				kind: 'description',
 				language: languageName(),
 			});
+			const whatItDoes =
+				typeof described === 'object' && described.answered !== NOTHING_SAID
+					? described.answered
+					: undefined;
+			let leftOut: string | undefined;
 			const draft = await queryClient.query(editorQueries.draft(this.editorId));
-			if (draft.conflicts.length === 0) return;
-			const resolved =
-				described === 'refused'
-					? 'refused'
-					: await this.askRetryingOnceGranted({ kind: 'resolution' });
-			if (resolved === 'failed') this.removeLastRequest();
-			if (typeof resolved !== 'object' || !resolved.changed) {
-				const files = draft.conflicts.map(shownPath).join(', ');
-				this.addLineOnlyForPerson(
-					'agent',
-					m.editor_request_left_out({ files }),
-				);
+			if (draft.conflicts.length > 0) {
+				const resolved =
+					described === 'refused'
+						? 'refused'
+						: await this.askRetryingOnceGranted({ kind: 'resolution' });
+				if (resolved === 'failed') this.removeLastRequest();
+				if (typeof resolved !== 'object' || !resolved.changed) {
+					const files = draft.conflicts.map(shownPath).join(', ');
+					leftOut = m.editor_request_left_out({ files });
+					this.addLineOnlyForPerson('agent', leftOut);
+				}
 			}
+			if (!whatItDoes) return;
+			return leftOut ? { whatItDoes, leftOut } : { whatItDoes };
 		});
 	}
 
@@ -395,10 +409,10 @@ export class Conversation {
 		});
 	}
 
-	/** What the person changed, for the author it goes to as a change request.
-	 * Without one when it couldn't be written, or the model said nothing: the
-	 * request goes without. `stopped` if the person stopped it: then nothing is
-	 * handed in. */
+	/** What the person changed, named and told for the author it goes to as a
+	 * change request. Empty when it couldn't be written, or the model said
+	 * nothing: the request goes without. `stopped` if the person stopped it:
+	 * then nothing is handed in. */
 	async summarizeForAuthor(): Promise<Summarized> {
 		return this.whileRunning('summary', async () => {
 			const outcome = await this.askRetryingOnceGranted({
@@ -407,8 +421,8 @@ export class Conversation {
 			});
 			if (outcome === 'failed' && this.stopping) return 'stopped';
 			if (typeof outcome !== 'object' || outcome.answered === NOTHING_SAID)
-				return {};
-			return { summary: outcome.answered };
+				return NO_WORDING;
+			return requestWordingOf(outcome.answered);
 		});
 	}
 

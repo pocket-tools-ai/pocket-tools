@@ -33,15 +33,18 @@ export function whenSent(request: ChangeRequestInfo) {
 	});
 }
 
-/** In a line: what whoever asked says it does, or else the files it touches. */
-export function whatItDoes(request: ChangeRequestInfo) {
-	const facts = [];
-	if (request.changesRules) facts.push(m.change_request_changes_rules());
-	if (request.isBehindMain) facts.push(m.change_request_behind_main());
-	if (request.summary) facts.push(request.summary);
-	else if (request.changedFiles)
-		facts.push(request.changedFiles.map(shownPath).join(', '));
-	return facts.join(' · ');
+/** Without a title, whoever asked could not say what it does: the files say
+ * something, once they have arrived. */
+export function titleOrChangedFiles(request: ChangeRequestInfo) {
+	if (request.title) return request.title;
+	return request.changedFiles?.map(shownPath).join(', ') ?? '';
+}
+
+export function requestFlags(request: ChangeRequestInfo) {
+	const flags = [];
+	if (request.changesRules) flags.push(m.change_request_changes_rules());
+	if (request.isBehindMain) flags.push(m.change_request_behind_main());
+	return flags;
 }
 
 type ShownRequestState = Exclude<RequestState, 'withdrawn'>;
@@ -56,20 +59,35 @@ export function myRequestStateLabel(request: ChangeRequestInfo) {
 	}[state]();
 }
 
-/** Asked first: the author no longer sees it, and it can't be sent again. */
+/** Asked first: the author no longer sees it, and it can't be sent again.
+ * Gives whether it was withdrawn. */
 export function withdrawChangeRequest(
 	tool: { id: string; name: string },
 	request: ChangeRequestInfo,
-) {
-	f7.dialog.confirm(
-		m.change_request_withdraw_confirm(),
-		escapeHtml(tool.name),
-		async () => {
-			const withdrawn = await doneOrAlert(
-				m.change_request_withdraw_failed(),
-				() => mutate(commands.withdrawChangeRequest(tool.id, request.hash)),
-			);
-			if (withdrawn) toast(m.change_request_withdrawn());
-		},
+): Promise<boolean> {
+	return new Promise(resolve =>
+		f7.dialog.confirm(
+			m.change_request_withdraw_confirm(),
+			escapeHtml(tool.name),
+			async () => {
+				const withdrawn = await doneOrAlert(
+					m.change_request_withdraw_failed(),
+					() => mutate(commands.withdrawChangeRequest(tool.id, request.hash)),
+				);
+				if (withdrawn) toast(m.change_request_withdrawn());
+				resolve(Boolean(withdrawn));
+			},
+			() => resolve(false),
+		),
 	);
+}
+
+/** A word or two for the tag beside one the person sent. */
+export function myRequestStateTag(request: ChangeRequestInfo) {
+	const state = request.state as ShownRequestState;
+	return {
+		waiting: m.change_request_tag_waiting,
+		accepted: m.change_request_tag_accepted,
+		declined: m.change_request_tag_declined,
+	}[state]();
 }

@@ -1,16 +1,22 @@
 <script lang="ts">
 	import { mdiInboxArrowDownOutline } from '@mdi/js';
-	import { BlockFooter, BlockTitle, List, ListItem } from 'framework7-svelte';
+	import {
+		BlockFooter,
+		BlockTitle,
+		Chip,
+		List,
+		ListItem,
+	} from 'framework7-svelte';
 
+	import ChangeRequestSheet from '../../lib/ChangeRequestSheet.svelte';
 	import MdiIcon from '../../lib/MdiIcon.svelte';
 	import {
-		myRequestStateLabel,
-		tryOutChangeRequest,
-		whatItDoes,
+		myRequestStateTag,
+		titleOrChangedFiles,
 		whenSent,
-		withdrawChangeRequest,
 	} from '../../lib/change-requests';
 	import { m } from '../../lib/paraglide/messages.js';
+	import type { Tool } from '../../lib/queries/tools';
 	import {
 		myRequests,
 		requestsToAnswer,
@@ -18,6 +24,7 @@
 
 	const received = requestsToAnswer();
 	const sent = myRequests();
+	let shown = $state<{ tool: Tool; hash: string; isMine: boolean }>();
 	const isEmpty = $derived(
 		!received.isPending &&
 			!sent.isPending &&
@@ -43,10 +50,10 @@
 					link="#"
 					title={tool.name}
 					after={whenSent(request)}
-					text={whatItDoes(request)}
+					text={titleOrChangedFiles(request)}
 					data-testid="requests-request"
 					data-behind-main={request.isBehindMain}
-					onClick={() => tryOutChangeRequest(tool.id, request)}
+					onClick={() => (shown = { tool, hash: request.hash, isMine: false })}
 				>
 					{#snippet media()}
 						{#if tool.iconUrl}<img
@@ -63,16 +70,13 @@
 		<BlockTitle>{m.change_requests_sent()}</BlockTitle>
 		<List mediaList insetIos strongIos dividersIos>
 			{#each sent.all as { tool, request } (request.hash)}
-				{@const isWaiting = request.state === 'waiting'}
 				<ListItem
-					link={isWaiting ? '#' : undefined}
+					link="#"
 					title={tool.name}
-					subtitle={myRequestStateLabel(request)}
-					after={whenSent(request)}
-					text={whatItDoes(request)}
+					text={titleOrChangedFiles(request)}
 					data-testid="requests-sent"
 					data-state={request.state}
-					onClick={() => isWaiting && withdrawChangeRequest(tool, request)}
+					onClick={() => (shown = { tool, hash: request.hash, isMine: true })}
 				>
 					{#snippet media()}
 						{#if tool.iconUrl}<img
@@ -81,10 +85,23 @@
 								alt=""
 							/>{/if}
 					{/snippet}
+					{#snippet after()}
+						<Chip
+							outline
+							text={myRequestStateTag(request)}
+							class="state-tag"
+							data-testid="requests-sent-tag"
+						/>
+					{/snippet}
 				</ListItem>
 			{/each}
 		</List>
 	{/if}
+{/if}
+{#if shown}
+	{#key shown.hash}
+		<ChangeRequestSheet {...shown} onclose={() => (shown = undefined)} />
+	{/key}
 {/if}
 
 <style>
@@ -114,6 +131,12 @@
 
 	.empty :global(.block-footer) {
 		max-width: 32ch;
+	}
+
+	/* Beside a list item, smaller than a chip on its own. */
+	:global(.chip.state-tag) {
+		--f7-chip-height: 24px;
+		--f7-chip-font-size: 12px;
 	}
 
 	.icon {

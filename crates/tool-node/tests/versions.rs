@@ -8,7 +8,7 @@ use tool_node::{
     Credentials, ToolNode, ToolNodeError, VersionRefusal,
     testing::{MemRelay, until},
 };
-use tool_store::RequestState;
+use tool_store::{MAX_TITLE_CHARS, RequestState};
 
 const PATIENCE: Duration = Duration::from_secs(30);
 
@@ -38,7 +38,7 @@ async fn the_author_publishes_new_versions() {
     let edited = with_file(&marta, "ui/style.css", "h1 { color: teal }");
     let asked = marta
         .versions()
-        .create_change_request(edited.clone(), String::new())
+        .create_change_request(edited.clone(), String::new(), String::new())
         .await;
     assert!(matches!(
         refusal(asked),
@@ -75,8 +75,16 @@ async fn anyone_else_creates_change_requests_and_the_author_answers_them() {
             refusal(published),
             VersionRefusal::OnlyTheAuthorPublishes
         ));
+        let too_long = "a".repeat(MAX_TITLE_CHARS + 1);
+        let asking = joan
+            .versions()
+            .create_change_request(edited.clone(), too_long, String::new());
+        assert!(matches!(
+            refusal(asking.await),
+            VersionRefusal::TitleTooLong
+        ));
         joan.versions()
-            .create_change_request(edited, "Verd.".to_string())
+            .create_change_request(edited, "Llista verda".to_string(), "Verd.".to_string())
             .await
             .unwrap();
     }
@@ -91,6 +99,7 @@ async fn anyone_else_creates_change_requests_and_the_author_answers_them() {
     .await;
     let changed = waiting[0].changed_files.as_deref().unwrap();
     assert_eq!(changed, ["ui/style.css"]);
+    assert_eq!(waiting[0].title, "Llista verda");
     assert_eq!(waiting[0].summary, "Verd.");
 
     // Newest first.
@@ -127,7 +136,9 @@ async fn anyone_else_creates_change_requests_and_the_author_answers_them() {
     ));
 
     let green = with_file(&joan, "ui/style.css", "h1 { color: green }");
-    let asked = joan.versions().create_change_request(green, String::new());
+    let asked = joan
+        .versions()
+        .create_change_request(green, String::new(), String::new());
     let green = asked.await.unwrap();
     until("Marta hears of the third", async || {
         let requests = marta.versions().list_change_requests().unwrap();

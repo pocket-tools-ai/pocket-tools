@@ -97,8 +97,10 @@
 		if (request) talk.end();
 		(async () => {
 			await access.handOverPlanFromStore();
-			if (!left && mode === 'tryingRequest')
-				await conversation.introduceChangeRequest();
+			const descriptionToReadAloud =
+				!left && mode === 'tryingRequest'
+					? await conversation.describeChangeRequest()
+					: undefined;
 			// Shown again after saving it failed, it may be merged already.
 			if (
 				!left &&
@@ -107,7 +109,7 @@
 				(await conversation.mergeCustomization()) === 'refused'
 			)
 				return openAuthorsVersionInstead();
-			if (!request) talk.beginFirst();
+			if (!request) talk.beginFirst(descriptionToReadAloud);
 			else if (!left && (await conversation.askFirstRequest(request.text)))
 				request.onAnswered?.();
 		})();
