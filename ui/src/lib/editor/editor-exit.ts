@@ -167,9 +167,20 @@ export class EditorExit {
 		// Whoever gets a change request is told what it does in the words of
 		// whoever asks: written before the editor goes, which stops its model.
 		const isProposed = mode === 'customizing';
-		f7.dialog.confirm(handingIn.confirm(), escapeHtml(name), () =>
-			this.summarizeAndHandIn(handingIn, name, isProposed),
-		);
+		const handIn = () => this.summarizeAndHandIn(handingIn, name, isProposed);
+		if (!isProposed)
+			return f7.dialog.confirm(handingIn.confirm(), escapeHtml(name), handIn);
+		f7.dialog
+			.create({
+				title: escapeHtml(name),
+				text: handingIn.confirm(),
+				buttons: [
+					{ text: m.cancel() },
+					{ text: m.editor_send_proposal(), strong: true, onClick: handIn },
+				],
+				destroyOnClose: true,
+			})
+			.open();
 	}
 
 	/** Changes to someone else's tool run for the person at once either way. */

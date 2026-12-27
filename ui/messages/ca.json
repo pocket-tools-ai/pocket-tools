@@ -54,7 +54,7 @@
 	"discard_changes_confirm": "Vols descartar els canvis?",
 	"editor_save_confirm": "Vols desar aquests canvis? Tothom qui té l'eina els rebrà.",
 	"editor_create_confirm": "Vols desar aquesta eina nova?",
-	"editor_suggest_confirm": "Aquests canvis toquen les regles, que són les mateixes per a tothom, i encara no et canvien res: van als autors, i els tindràs quan els acceptin.",
+	"editor_suggest_confirm": "Aquest canvi afecta les dades que comparteix tothom, així que l'ha d'acceptar qui ha fet l'eina. Fins aleshores, l'eina no canvia per a tu.",
 	"editor_accept_confirm": "Vols acceptar aquest canvi? Tothom qui té l'eina el rebrà.",
 	"editor_changing": "Canviant l'eina…",
 	"editor_thinking": "Pensant…",
@@ -224,5 +224,6 @@
 	"profile_permissions_title": "Qui veu el teu perfil",
 	"profile_permissions_none": "Encara cap eina no ha demanat veure el teu nom i la teva foto.",
 	"copy_link": "Copia l'enllaç",
-	"share_link": "Comparteix l'enllaç"
+	"share_link": "Comparteix l'enllaç",
+	"editor_send_proposal": "Envia la proposta"
 }

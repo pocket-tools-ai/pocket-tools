@@ -54,7 +54,7 @@
 	"discard_changes_confirm": "Discard your changes?",
 	"editor_save_confirm": "Save these changes? Everyone who has the tool will get them.",
 	"editor_create_confirm": "Save this new tool?",
-	"editor_suggest_confirm": "These changes touch the rules, which are the same for everyone, so nothing of them changes for you yet: they go to the authors, and you will get them once they accept them.",
+	"editor_suggest_confirm": "This change affects the data everyone shares, so whoever made the tool has to accept it. Until then, the tool doesn't change for you.",
 	"editor_accept_confirm": "Accept this change? Everyone who has the tool will get it.",
 	"editor_changing": "Changing the tool…",
 	"editor_thinking": "Thinking…",
@@ -224,5 +224,6 @@
 	"profile_permissions_title": "Who sees your profile",
 	"profile_permissions_none": "No tool has asked to see your name and picture yet.",
 	"copy_link": "Copy link",
-	"share_link": "Share link"
+	"share_link": "Share link",
+	"editor_send_proposal": "Send proposal"
 }
