@@ -172,7 +172,9 @@ The coding agent changes only the tool being edited. It reads the other tools'
 files, and has this one call a function another already has by copying its
 definition into `external-functions/` word for word: `check` notes
 `no-tool-has-it` for one no tool has. A function no tool has yet is made by
-editing the tool that would have it, on its own.
+editing the tool that would have it, on its own. Every tool the agent builds
+or changes offers what it keeps through its own `functions/`: for each kind of
+thing, ones to list them, get one, and add, change and remove one.
 
 ## Limits
 

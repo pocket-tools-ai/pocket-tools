@@ -339,6 +339,11 @@ Its tools:
   its definition copied word for word into `external-functions/`. The tools
   that write take no other tool. When no tool has the function this one
   needs, the model says so: that tool has to be edited on its own first.
+- **Every tool it builds or changes offers what it keeps** to the other
+  tools: for each kind of thing it holds, functions named after the general
+  kind to list them (filtered by what people would ask by), get one, and add,
+  change and remove one, reusing another tool's definition for that kind when
+  there is one.
 - **It offers, unasked, to have one tool call another**, and never does it
   without a yes: when it makes a tool, or has one keep something new, it looks
   at the others once and ends with one offer if one clearly fits.
