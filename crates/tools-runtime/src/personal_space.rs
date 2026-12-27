@@ -123,6 +123,11 @@ pub(crate) enum PersonalOp {
     CustomizationRemoved {
         tool_id: ToolId,
     },
+    /// One of this person's, answered, that they no longer want listed.
+    ChangeRequestDismissed {
+        tool_id: ToolId,
+        change_request: OpHash,
+    },
 }
 
 #[derive(Clone, Debug, Default)]
@@ -133,6 +138,7 @@ pub(crate) struct PersonalSpaceContents {
     pub decided_permissions: HashMap<(ToolId, FunctionHash), DecidedPermissions>,
     pub microphone_permissions: HashMap<ToolId, Permission>,
     pub customizations: HashMap<ToolId, Customization>,
+    pub dismissed_change_requests: HashMap<ToolId, HashSet<OpHash>>,
     // What this device publishes is applied as it is published, and then
     // arrives like anyone's.
     applied: HashSet<Hash>,
@@ -168,6 +174,7 @@ impl PersonalSpaceContents {
                 self.decided_permissions
                     .retain(|(caller, _), _| *caller != tool_id);
                 self.microphone_permissions.remove(&tool_id);
+                self.dismissed_change_requests.remove(&tool_id);
                 self.customizations.remove(&tool_id);
             }
             PersonalOp::GrantBridgedCallPermission(call) => {
@@ -195,6 +202,15 @@ impl PersonalSpaceContents {
             }
             PersonalOp::CustomizationRemoved { tool_id } => {
                 self.customizations.remove(&tool_id);
+            }
+            PersonalOp::ChangeRequestDismissed {
+                tool_id,
+                change_request,
+            } => {
+                self.dismissed_change_requests
+                    .entry(tool_id)
+                    .or_default()
+                    .insert(change_request);
             }
         }
         true

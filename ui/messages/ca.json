@@ -129,6 +129,7 @@
 	"editor_send_failed": "No s'ha pogut enviar",
 	"editor_accept": "Accepta",
 	"editor_decline": "Rebutja",
+	"editor_decline_confirm": "Vols rebutjar aquest canvi?",
 	"editor_decline_failed": "No s'ha pogut rebutjar",
 	"editor_accept_failed": "No s'ha pogut acceptar",
 	"editor_request_left_out": "No s'han pogut portar aquests fitxers del canvi: {files}. Demana'ls, o rebutja'l.",
@@ -219,7 +220,8 @@
 	"editor_merge_not_merged": "Els teus canvis encara no s'han ajuntat amb els nous de l'eina. Demana-ho primer.",
 	"tool_edit_back_to_authors": "Ara és la versió de qui l'ha feta",
 	"editor_replaces_other_device": "Aquests canvis substitueixen els que hi vas fer en un altre dispositiu.",
-	"change_request_tag_waiting": "Pendent de revisió",
+	"change_request_tag_waiting": "Pendent",
 	"change_request_tag_accepted": "Acceptada",
-	"change_request_tag_declined": "Rebutjada"
+	"change_request_tag_declined": "Rebutjada",
+	"change_request_dismiss": "Treu de la llista"
 }
