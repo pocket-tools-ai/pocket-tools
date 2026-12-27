@@ -36,7 +36,10 @@ async fn the_author_publishes_new_versions() {
     assert!(matches!(refusal(unchanged), VersionRefusal::NothingChanged));
 
     let edited = with_file(&marta, "ui/style.css", "h1 { color: teal }");
-    let asked = marta.versions().create_change_request(edited.clone()).await;
+    let asked = marta
+        .versions()
+        .create_change_request(edited.clone(), String::new())
+        .await;
     assert!(matches!(
         refusal(asked),
         VersionRefusal::TheAuthorAsksNobody
@@ -72,7 +75,10 @@ async fn anyone_else_creates_change_requests_and_the_author_answers_them() {
             refusal(published),
             VersionRefusal::OnlyTheAuthorPublishes
         ));
-        joan.versions().create_change_request(edited).await.unwrap();
+        joan.versions()
+            .create_change_request(edited, "Verd.".to_string())
+            .await
+            .unwrap();
     }
     let waiting = until("both requests reach Marta", async || {
         let known = marta.versions().known_versions().await.unwrap();
@@ -85,6 +91,7 @@ async fn anyone_else_creates_change_requests_and_the_author_answers_them() {
     .await;
     let changed = waiting[0].changed_files.as_deref().unwrap();
     assert_eq!(changed, ["ui/style.css"]);
+    assert_eq!(waiting[0].summary, "Verd.");
 
     // Newest first.
     let (blue, red) = (waiting[0].hash, waiting[1].hash);
@@ -111,6 +118,35 @@ async fn anyone_else_creates_change_requests_and_the_author_answers_them() {
         let requests = joan.versions().list_change_requests().unwrap();
         let states: Vec<RequestState> = requests.iter().map(|request| request.state).collect();
         (states == [RequestState::Accepted, RequestState::Declined]).then_some(())
+    })
+    .await;
+    let declined = joan.versions().withdraw_change_request(blue).await;
+    assert!(matches!(
+        refusal(declined),
+        VersionRefusal::NotWaitingForAnAnswer
+    ));
+
+    let green = with_file(&joan, "ui/style.css", "h1 { color: green }");
+    let asked = joan.versions().create_change_request(green, String::new());
+    let green = asked.await.unwrap();
+    until("Marta hears of the third", async || {
+        let requests = marta.versions().list_change_requests().unwrap();
+        (requests.len() == 3).then_some(())
+    })
+    .await;
+    let not_whoever_asked = marta.versions().withdraw_change_request(green).await;
+    assert!(matches!(
+        refusal(not_whoever_asked),
+        VersionRefusal::NotWhoAsked
+    ));
+    joan.versions()
+        .withdraw_change_request(green)
+        .await
+        .unwrap();
+    until("Marta hears it was withdrawn", async || {
+        let requests = marta.versions().list_change_requests().unwrap();
+        let third = requests.iter().find(|request| request.hash == green)?;
+        (third.state == RequestState::Withdrawn).then_some(())
     })
     .await;
     marta.close().await;

@@ -14,7 +14,7 @@ export const MAX_TURNS = 40;
 /** The answer of a model that finished without a word. */
 export const NOTHING_SAID = 'Done.';
 
-export type Work = 'change' | 'question' | 'introduction';
+export type Work = 'change' | 'question' | 'introduction' | 'summary';
 
 export type RequestEnd =
 	{ answered: string } | { stopped: true } | { failed: string };
@@ -30,7 +30,7 @@ export interface RequestInfo {
 }
 
 export const readsOnly = (asked: AgentRequest['kind']) =>
-	asked === 'question' || asked === 'description';
+	asked === 'question' || asked === 'description' || asked === 'summary';
 
 export const requestInfoOf = (message: UIMessage): RequestInfo | undefined =>
 	message.role === 'user' ? message.metadata?.opening : undefined;
@@ -46,14 +46,24 @@ const pathProperty = (description: string) => ({
 	description,
 });
 
-const toolProperty = {
+const toolToReadProperty = {
 	type: 'string',
 	description:
-		"The id of another of the person's tools, as list_tools gives it. Leave it out for the tool you are changing.",
+		"The id of another of the person's tools, as list_tools gives it, to read it: you can change only the tool you are changing. Leave it out for that one.",
 };
 
 // The app refuses what does not fit the tool's schema.
 const inputAs = <Input>(input: unknown) => input as Input;
+
+// A model that names another tool to write means that one, which it can never
+// change.
+function writingInputAs<Input>(input: unknown): Input {
+	if (typeof input === 'object' && input !== null && 'tool' in input)
+		throw new Error(
+			'Only the tool being edited can be changed: another tool is only read.',
+		);
+	return input as Input;
+}
 
 /** The model reads the message. */
 async function withErrorMessage<T>(command: Promise<T>): Promise<T> {
@@ -84,13 +94,13 @@ export function attemptTools(editorId: string) {
 		toolDefinition({
 			name: 'list_tools',
 			description:
-				"Lists the person's other tools: the id, name and author of each, the functions it already has and the external ones it calls. For a request that needs something another tool has, and once when you make a new tool or have one keep a new kind of thing.",
+				"Lists the person's other tools: the id and name of each, the functions it already has and the external ones it calls. Call it when you make a tool or give one a new kind of thing, to copy the definitions other tools have for that kind, and for a request that needs something another tool has.",
 			inputSchema: { type: 'object', properties: {} },
 		}).server(() => withErrorMessage(commands.attemptListTools(editorId))),
 		toolDefinition({
 			name: 'list_files',
 			description: 'Lists every file of the tool with its size in bytes.',
-			inputSchema: { type: 'object', properties: { tool: toolProperty } },
+			inputSchema: { type: 'object', properties: { tool: toolToReadProperty } },
 		}).server(input =>
 			withErrorMessage(
 				commands.attemptListFiles(
@@ -108,7 +118,7 @@ export function attemptTools(editorId: string) {
 					path: pathProperty(
 						`Path inside the tool, such as ${uiPath('index.html')}`,
 					),
-					tool: toolProperty,
+					tool: toolToReadProperty,
 				},
 				required: ['path'],
 			},
@@ -222,21 +232,20 @@ export function attemptTools(editorId: string) {
 				'Writes a whole text file, whether it is new or replaces one. For a small change to a large file use edit_file.',
 			inputSchema: {
 				type: 'object',
+				additionalProperties: false,
 				properties: {
 					path: pathProperty('Path inside the tool'),
 					contents: { type: 'string', description: 'The whole file' },
-					tool: toolProperty,
 				},
 				required: ['path', 'contents'],
 			},
 		}).server(async input => {
-			const { path, contents, tool } = inputAs<{
+			const { path, contents } = writingInputAs<{
 				path: string;
 				contents: string;
-				tool?: string;
 			}>(input);
 			await withErrorMessage(
-				commands.attemptWriteFile(editorId, tool || null, path, contents),
+				commands.attemptWriteFile(editorId, path, contents),
 			);
 			return 'done';
 		}),
@@ -246,6 +255,7 @@ export function attemptTools(editorId: string) {
 				'Replaces the one place where `old` appears in a file with `new`. `old` must appear exactly once: include enough around the change to make it so.',
 			inputSchema: {
 				type: 'object',
+				additionalProperties: false,
 				properties: {
 					path: pathProperty('Path inside the tool'),
 					old: {
@@ -253,25 +263,17 @@ export function attemptTools(editorId: string) {
 						description: 'Text that is in the file now, exactly once',
 					},
 					new: { type: 'string', description: 'What takes its place' },
-					tool: toolProperty,
 				},
 				required: ['path', 'old', 'new'],
 			},
 		}).server(async input => {
-			const edit = inputAs<{
+			const edit = writingInputAs<{
 				path: string;
 				old: string;
 				new: string;
-				tool?: string;
 			}>(input);
 			await withErrorMessage(
-				commands.attemptEditFile(
-					editorId,
-					edit.tool || null,
-					edit.path,
-					edit.old,
-					edit.new,
-				),
+				commands.attemptEditFile(editorId, edit.path, edit.old, edit.new),
 			);
 			return 'done';
 		}),
@@ -280,17 +282,15 @@ export function attemptTools(editorId: string) {
 			description: 'Removes a file from the tool.',
 			inputSchema: {
 				type: 'object',
+				additionalProperties: false,
 				properties: {
 					path: pathProperty('Path inside the tool'),
-					tool: toolProperty,
 				},
 				required: ['path'],
 			},
 		}).server(async input => {
-			const { path, tool } = inputAs<{ path: string; tool?: string }>(input);
-			await withErrorMessage(
-				commands.attemptDeleteFile(editorId, tool || null, path),
-			);
+			const { path } = writingInputAs<{ path: string }>(input);
+			await withErrorMessage(commands.attemptDeleteFile(editorId, path));
 			return 'done';
 		}),
 		toolDefinition({
@@ -299,6 +299,7 @@ export function attemptTools(editorId: string) {
 				"Runs the code of a functions/<name>/ with an input, on what the tool's scenarios.json writes and never on the person's data, and answers its output, or why it failed. What it writes is checked and thrown away. The external functions it calls give the example of their output schema.",
 			inputSchema: {
 				type: 'object',
+				additionalProperties: false,
 				properties: {
 					name: {
 						type: 'string',
@@ -308,21 +309,13 @@ export function attemptTools(editorId: string) {
 						type: 'object',
 						description: 'What fits its inputSchema',
 					},
-					tool: toolProperty,
 				},
 				required: ['name', 'input'],
 			},
-		}).server(input => {
-			const trying = inputAs<{ name: string; input: Value; tool?: string }>(
-				input,
-			);
+		}).server(async input => {
+			const trying = writingInputAs<{ name: string; input: Value }>(input);
 			return withErrorMessage(
-				commands.attemptTryFunction(
-					editorId,
-					trying.tool || null,
-					trying.name,
-					trying.input,
-				),
+				commands.attemptTryFunction(editorId, trying.name, trying.input),
 			);
 		}),
 		toolDefinition({

@@ -129,22 +129,37 @@ impl ToolsRuntime {
     /// Does nothing unless that version has reached this device and is sound.
     pub async fn move_to_newest_version(&self, tool_id: ToolId) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
+        let record = self.tool_record(tool_id)?;
         let running = self.compiled_tool(tool_id).await?;
-        let running_bundle = running.bundle().hash();
         let update = self.with_node(running, async |node| {
-            node.versions().check_newest_version(running_bundle).await
+            let checked = node.versions().check_newest_version(record.bundle_hash);
+            let checked = checked.await?;
+            // Which of its proposals the author accepted says what the
+            // customization is brought onto the newest from.
+            self.refresh_known_versions(node).await?;
+            Ok::<_, ToolsRuntimeError>(checked)
         });
-        let newer = match update.await?? {
+        let authors_version = match update.await?? {
             NewestVersionCheck::Ready { tool, .. } => tool,
             NewestVersionCheck::Refused(reason) => {
                 log::warn!("The newest version of {tool_id} is refused: {reason}");
                 return Ok(());
             }
-            NewestVersionCheck::UpToDate | NewestVersionCheck::BundleNotArrivedYet => return Ok(()),
+            NewestVersionCheck::UpToDate | NewestVersionCheck::BundleNotArrivedYet => {
+                return self
+                    .bring_customization_along_with_changing_locked(tool_id)
+                    .await;
+            }
         };
-        self.set_installed_version(newer.clone()).await?;
+        self.set_installed_version(authors_version).await?;
+        self.reopen_if_open(tool_id).await
+    }
+
+    /// On what it runs now, if the person has it open.
+    pub(super) async fn reopen_if_open(&self, tool_id: ToolId) -> Result<(), ToolsRuntimeError> {
         if self.node_of_open_tool(tool_id).await.is_ok() {
-            self.open_node_for(&newer, Holder::Person).await?;
+            let running = self.compiled_tool(tool_id).await?;
+            self.open_node_for(&running, Holder::Person).await?;
         }
         Ok(())
     }
@@ -234,7 +249,9 @@ impl ToolsRuntime {
                         iroh_relay: self.iroh_relay.clone(),
                         dir,
                     });
-                    let node = Arc::new(opening.await?);
+                    // Boxed: it is a large future, polled deep in whatever needs the
+                    // network.
+                    let node = Arc::new(Box::pin(opening).await?);
                     it.open = Some(OpenNetwork {
                         listening: self.listen_to(&node),
                         node,
@@ -402,6 +419,7 @@ impl ToolsRuntime {
                                 StoreEvent::VersionPublished(_)
                                     | StoreEvent::ChangeRequested(_)
                                     | StoreEvent::ChangeRequestDeclined { .. }
+                                    | StoreEvent::ChangeRequestWithdrawn { .. }
                             )
                         );
                         (vec![event], of_the_versions_topic)

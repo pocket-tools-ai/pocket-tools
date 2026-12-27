@@ -1,6 +1,6 @@
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tool::{ToolBundle, ToolId};
+use tool::{OpHash, ToolBundle, ToolId};
 
 use super::{CommandError, run_and_report_changed_tools};
 
@@ -8,7 +8,9 @@ use crate::{
     changed::WithWhatChanged, cloning::clone_tool as clone_as, links, opened_tool_files,
     pending_installs::PendingInstalls,
 };
-use tools_runtime::{ChangeRequestInfo, PublishedCheck, ToolInfo, ToolsRuntime};
+use tools_runtime::{
+    ChangeRequestInfo, CustomizationState, PublishedCheck, ToolInfo, ToolsRuntime,
+};
 
 #[tauri::command]
 #[specta::specta]
@@ -31,11 +33,26 @@ pub async fn change_requests_to_answer(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn my_newest_change_request(
+/// Newest first.
+pub async fn my_change_requests(
     tools: State<'_, ToolsRuntime>,
     tool_id: ToolId,
-) -> Result<Option<ChangeRequestInfo>, CommandError> {
-    Ok(tools.my_newest_change_request(tool_id).await?)
+) -> Result<Vec<ChangeRequestInfo>, CommandError> {
+    Ok(tools.my_change_requests(tool_id).await?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn withdraw_change_request(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+    change_request: OpHash,
+) -> Result<WithWhatChanged<()>, CommandError> {
+    run_and_report_changed_tools(
+        &tools,
+        tools.withdraw_change_request(tool_id, change_request),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -179,7 +196,7 @@ pub async fn share_tool(
     tool_id: ToolId,
     route: Option<String>,
 ) -> Result<String, CommandError> {
-    let hash = tools.upload_running_bundle(tool_id).await?;
+    let hash = tools.upload_authors_version(tool_id).await?;
     Ok(links::share_link(&hash, route.as_deref()))
 }
 
@@ -192,6 +209,16 @@ pub async fn save_tool_file(
 ) -> Result<(), CommandError> {
     std::fs::write(path, tools.pack_as_tool_file(tool_id).await?)?;
     Ok(())
+}
+
+/// Back to the author's version, without the person's changes.
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_customization(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+) -> Result<WithWhatChanged<()>, CommandError> {
+    run_and_report_changed_tools(&tools, tools.remove_customization(tool_id)).await
 }
 
 #[tauri::command]
@@ -211,4 +238,15 @@ pub async fn catch_up_on_change_requests(
 ) -> Result<(), CommandError> {
     tools.fetch_change_requests_of_all_tools().await;
     Ok(())
+}
+
+/// Another of the person's devices may have moved the tool on: what is told after
+/// is whether it still diverges once brought along here.
+#[tauri::command]
+#[specta::specta]
+pub async fn bring_customization_along(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+) -> Result<WithWhatChanged<Option<CustomizationState>>, CommandError> {
+    run_and_report_changed_tools(&tools, tools.bring_customization_along(tool_id)).await
 }

@@ -29,6 +29,10 @@ pub fn is_written_only_by_the_app(path: &str) -> bool {
     path == GENESIS_PATH || path.starts_with(HISTORY_DIR)
 }
 
+pub fn is_a_rule(path: &str) -> bool {
+    path.starts_with(RULES_DIR)
+}
+
 pub(crate) const TOPIC_CONFIG_FILE: &str = "topic.json";
 pub(crate) const SCHEMA_FILE: &str = "schema.json";
 pub(crate) const VALIDATE_FILE: &str = "validate.js";

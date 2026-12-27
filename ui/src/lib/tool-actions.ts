@@ -73,6 +73,20 @@ export function cloneTool(tool: Tool) {
 	);
 }
 
+/** Asks first: the person's changes are gone then. */
+export function removeCustomization(tool: Tool) {
+	f7.dialog.confirm(
+		m.tool_customization_remove_confirm(),
+		escapeHtml(tool.name),
+		async () => {
+			await alertOnFailure(m.tool_customization_remove_failed(), async () => {
+				await mutate(commands.removeCustomization(tool.id));
+				toast(m.tool_customization_removed());
+			});
+		},
+	);
+}
+
 export function deleteTool(tool: Tool, deleted?: () => void) {
 	f7.dialog.confirm(
 		m.tool_delete_confirm({ name: escapeHtml(tool.name) }),
@@ -91,7 +105,7 @@ export async function showToolManagement(tool: Tool) {
 	await Promise.all([
 		queryClient.query(toolQueries.tool(tool.id)),
 		queryClient.query(toolQueries.changeRequestsToAnswer(tool.id)),
-		queryClient.query(toolQueries.myNewestChangeRequest(tool.id)),
+		queryClient.query(toolQueries.myChangeRequests(tool.id)),
 	]).catch(error => console.error(`Could not read about ${tool.id}`, error));
 	f7.views.main.router.navigate(`/tool/${tool.id}/manage/`);
 }

@@ -1,6 +1,10 @@
 import { queryOptions } from '@tanstack/svelte-query';
 
-import { type InstalledTool, commands } from '../bindings';
+import {
+	type CustomizationState,
+	type InstalledTool,
+	commands,
+} from '../bindings';
 import { m } from '../paraglide/messages.js';
 import { toolIconUrl } from '../tool-files';
 import { keys } from './keys';
@@ -26,8 +30,9 @@ function toolWithNameAndIcon({
 }
 
 export type InstalledTools = (Tool & {
-	bundle: string;
+	runningBundle: string;
 	isIdentityTool: boolean;
+	customization: CustomizationState | null;
 })[];
 
 export const toolQueries = {
@@ -38,8 +43,9 @@ export const toolQueries = {
 			queryFn: async () =>
 				(await commands.installedTools()).map(tool => ({
 					...toolWithNameAndIcon(tool),
-					bundle: tool.bundle,
+					runningBundle: tool.runningBundle,
 					isIdentityTool: tool.isIdentityTool,
+					customization: tool.customization,
 				})),
 		}),
 	tool: (toolId: string) =>
@@ -51,6 +57,7 @@ export const toolQueries = {
 					...toolWithNameAndIcon(tool),
 					isAuthor: tool.isAuthor,
 					microphonePermission: tool.microphonePermission,
+					customization: tool.customization,
 				};
 			},
 		}),
@@ -59,10 +66,11 @@ export const toolQueries = {
 			queryKey: keys.changeRequestsToAnswer(toolId),
 			queryFn: () => commands.changeRequestsToAnswer(toolId),
 		}),
-	myNewestChangeRequest: (toolId: string) =>
+	/** Newest first. */
+	myChangeRequests: (toolId: string) =>
 		queryOptions({
-			queryKey: keys.myNewestChangeRequest(toolId),
-			queryFn: () => commands.myNewestChangeRequest(toolId),
+			queryKey: keys.myChangeRequests(toolId),
+			queryFn: () => commands.myChangeRequests(toolId),
 		}),
 	bridgedCallPermissions: (toolId: string) =>
 		queryOptions({

@@ -19,6 +19,8 @@ tokio = { version = "1", features = ["sync", "time", "macros", "rt-multi-thread"
 tokio-stream = "0.1"
 tokio-util = "0.7"
 tool = { workspace = true }
+# A customization is brought onto a newer version with the merge change requests use.
+tool-editor = { workspace = true }
 tool-node = { workspace = true }
 tool-store = { workspace = true }
 uuid = { version = "1", features = ["v4"] }
@@ -28,8 +30,6 @@ uuid = { version = "1", features = ["v4"] }
 testing = ["dep:tempfile", "tool/testing", "tool-node/testing"]
 
 [dev-dependencies]
-# What an author accepts is a change request merged as the editor does it.
-tool-editor = { workspace = true }
 tools-runtime = { path = ".", features = ["testing"] }
 
 [lints]

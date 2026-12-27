@@ -5,8 +5,8 @@ use tool::{Author, BundleHash, Genesis, OpHash, RulesHash, Tool, VersionHash};
 
 use super::{
     Branch, BranchHistory, CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE,
-    ReceivedVersionOp, RequestState, SET_BRANCH_HEAD_OP_TYPE, VERSION_OP_TYPE, Version,
-    VersionGraph, VersionOp, VersionRejection,
+    MAX_SUMMARY_CHARS, ReceivedVersionOp, RequestState, SET_BRANCH_HEAD_OP_TYPE, VERSION_OP_TYPE,
+    Version, VersionGraph, VersionOp, VersionRejection, WITHDRAW_OP_TYPE,
 };
 use crate::{
     Status, StoreError, StoreEvent, WriteRejection,
@@ -31,15 +31,17 @@ CREATE TABLE IF NOT EXISTS version_ops (
     bundle TEXT,
     rules TEXT,
     parents TEXT,
-    -- The change request a decline turns down.
-    declines TEXT
+    -- The change request a decline turns down, or a withdrawal takes back.
+    change_request TEXT,
+    -- Of a change request, what whoever asks says it does.
+    summary TEXT
 );
 -- Not unique: an author who signs two operations at one place in their log
 -- forks it, and both are kept to be refused.
 CREATE INDEX IF NOT EXISTS version_ops_in_log ON version_ops (author, seq);
 CREATE INDEX IF NOT EXISTS version_ops_by_kind ON version_ops (author, kind, seq);
 CREATE INDEX IF NOT EXISTS version_ops_by_version ON version_ops (version, kind);
-CREATE INDEX IF NOT EXISTS version_ops_by_what_they_decline ON version_ops (declines);
+CREATE INDEX IF NOT EXISTS version_ops_by_change_request ON version_ops (change_request);
 -- The versions each operation names, for whoever waits for one.
 CREATE TABLE IF NOT EXISTS version_dependencies (
     version TEXT NOT NULL,
@@ -59,8 +61,7 @@ struct Stored {
     status: Status,
 }
 
-const COLUMNS: &str =
-    "hash, author, seq, timestamp, status, kind, version, bundle, rules, parents, declines";
+const COLUMNS: &str = "hash, author, seq, timestamp, status, kind, version, bundle, rules, parents, change_request, summary";
 
 #[derive(thiserror::Error, Debug)]
 #[error("a row of the versions topic is not as this database writes them")]
@@ -86,8 +87,12 @@ fn stored_op_from_row(row: &Row<'_>) -> rusqlite::Result<Stored> {
         },
         CHANGE_REQUEST_OP_TYPE => VersionOp::ChangeRequest {
             version: hex_column(row, 6)?,
+            summary: row.get::<_, Option<String>>(11)?.unwrap_or_default(),
         },
         DECLINE_OP_TYPE => VersionOp::Decline {
+            change_request: hex_column(row, 10)?,
+        },
+        WITHDRAW_OP_TYPE => VersionOp::Withdraw {
             change_request: hex_column(row, 10)?,
         },
         _ => return Err(corrupt_column_error(5, NotAVersionOp)),
@@ -241,15 +246,34 @@ fn declined_change_requests(
     connection: &Connection,
     genesis: &Genesis,
 ) -> rusqlite::Result<HashSet<OpHash>> {
-    let declines = select_ops(
+    change_requests_named_by(
         connection,
         "author = ?1 AND status = ?2 AND kind = ?3",
         params![genesis.author.to_string(), Status::Valid, DECLINE_OP_TYPE],
-    )?;
-    Ok(declines
+    )
+}
+
+/// Each by whoever asked for it: validation lets nobody else.
+fn withdrawn_change_requests(connection: &Connection) -> rusqlite::Result<HashSet<OpHash>> {
+    change_requests_named_by(
+        connection,
+        "status = ?1 AND kind = ?2",
+        params![Status::Valid, WITHDRAW_OP_TYPE],
+    )
+}
+
+fn change_requests_named_by(
+    connection: &Connection,
+    which_ops: &str,
+    params: &[&dyn rusqlite::ToSql],
+) -> rusqlite::Result<HashSet<OpHash>> {
+    let ops = select_ops(connection, which_ops, params)?;
+    Ok(ops
         .into_iter()
         .filter_map(|stored| match stored.received.op {
-            VersionOp::Decline { change_request } => Some(change_request),
+            VersionOp::Decline { change_request } | VersionOp::Withdraw { change_request } => {
+                Some(change_request)
+            }
             _ => None,
         })
         .collect())
@@ -272,16 +296,19 @@ fn change_requests_oldest_first(
     let graph = load_version_graph(connection)?;
     let main = BranchHistory::new(&graph, &heads_of_main_oldest_first(connection, genesis)?);
     let declined = declined_change_requests(connection, genesis)?;
+    let withdrawn = withdrawn_change_requests(connection)?;
     Ok(requests
         .into_iter()
         .filter_map(|Stored { received, .. }| {
-            let VersionOp::ChangeRequest { version } = received.op else {
+            let VersionOp::ChangeRequest { version, summary } = received.op else {
                 return None;
             };
             let state = if main.contains(&version) {
                 RequestState::Accepted
             } else if declined.contains(&received.hash) {
                 RequestState::Declined
+            } else if withdrawn.contains(&received.hash) {
+                RequestState::Withdrawn
             } else {
                 RequestState::Waiting
             };
@@ -289,6 +316,7 @@ fn change_requests_oldest_first(
                 hash: received.hash,
                 author: received.author,
                 timestamp: received.timestamp,
+                summary,
                 version: graph.get(&version)?.clone(),
                 merge_base: main.merge_base(version)?.clone(),
                 state,
@@ -322,12 +350,18 @@ fn validate(
             version,
         } => validate_new_head_of_main(connection, genesis, version),
         VersionOp::ChangeRequest { .. } if is_the_author => Ok(Err(VersionRejection::AuthorAsks)),
-        VersionOp::ChangeRequest { version } => {
+        VersionOp::ChangeRequest { summary, .. } if summary.chars().count() > MAX_SUMMARY_CHARS => {
+            Ok(Err(VersionRejection::SummaryTooLong))
+        }
+        VersionOp::ChangeRequest { version, .. } => {
             validate_change_request(connection, genesis, version)
         }
         VersionOp::Decline { .. } if !is_the_author => Ok(Err(VersionRejection::NotTheAuthor)),
         VersionOp::Decline { change_request } => {
             validate_decline(connection, genesis, change_request)
+        }
+        VersionOp::Withdraw { change_request } => {
+            validate_withdrawal(connection, genesis, author, change_request)
         }
     }
 }
@@ -418,13 +452,36 @@ fn validate_decline(
     let declined = change_requests_oldest_first(connection, genesis, |request| {
         request.hash == *change_request
     })?;
-    let is_waiting = declined
-        .iter()
-        .any(|request| request.state == RequestState::Waiting);
+    // Also one withdrawn: what the author may answer depends only on the
+    // author's own log, so devices agree whichever arrives first.
+    let is_waiting = declined.iter().any(|request| {
+        matches!(
+            request.state,
+            RequestState::Waiting | RequestState::Withdrawn
+        )
+    });
     Ok(if is_waiting {
         Ok(())
     } else {
         Err(VersionRejection::AnswersNothing)
+    })
+}
+
+/// Not whether it still waits: whoever asked may withdraw it as the author
+/// accepts it, and the devices must agree whichever comes first. Accepted wins.
+fn validate_withdrawal(
+    connection: &Connection,
+    genesis: &Genesis,
+    by: &Author,
+    change_request: &OpHash,
+) -> rusqlite::Result<Result<(), VersionRejection>> {
+    let requests = change_requests_oldest_first(connection, genesis, |request| {
+        request.hash == *change_request
+    })?;
+    Ok(match requests.first() {
+        Some(request) if request.author == *by => Ok(()),
+        Some(_) => Err(VersionRejection::NotWhoAsked),
+        None => Err(VersionRejection::AnswersNothing),
     })
 }
 
@@ -492,7 +549,7 @@ impl TopicValidator for VersionsTopicValidator<'_> {
         let mut query = connection.prepare_cached(
             "SELECT hash, position FROM version_ops WHERE author = ?1 AND seq = ?2 + 1
              UNION
-             SELECT hash, position FROM version_ops WHERE declines = ?3
+             SELECT hash, position FROM version_ops WHERE change_request = ?3
              UNION
              SELECT hash, position FROM version_ops
              WHERE hash IN (SELECT op FROM version_dependencies WHERE version = ?4)
@@ -530,12 +587,14 @@ pub(crate) fn receive(
     received: &ReceivedVersionOp,
 ) -> Result<Vec<ReceivedVersionOp>, StoreError> {
     let op = &received.op;
-    let (version, declines) = match op {
+    let (version, change_request) = match op {
         VersionOp::Version(version) => (Some(version.hash()), None),
-        VersionOp::SetBranchHead { version, .. } | VersionOp::ChangeRequest { version } => {
+        VersionOp::SetBranchHead { version, .. } | VersionOp::ChangeRequest { version, .. } => {
             (Some(*version), None)
         }
-        VersionOp::Decline { change_request } => (None, Some(change_request)),
+        VersionOp::Decline { change_request } | VersionOp::Withdraw { change_request } => {
+            (None, Some(change_request))
+        }
     };
     let version_record = match op {
         VersionOp::Version(version) => Some(version),
@@ -544,8 +603,8 @@ pub(crate) fn receive(
     let inserted = connection.execute(
         "INSERT OR IGNORE INTO version_ops
          (hash, author, seq, timestamp, status, kind, version, bundle, rules, parents,
-          declines)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+          change_request, summary)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         params![
             received.hash.to_string(),
             received.author.to_string(),
@@ -557,7 +616,11 @@ pub(crate) fn receive(
             version_record.map(|version| version.bundle.to_string()),
             version_record.map(|version| version.rules.to_string()),
             version_record.map(|version| serde_json::json!(version.parents).to_string()),
-            declines.map(|hash| hash.to_string()),
+            change_request.map(|hash| hash.to_string()),
+            match op {
+                VersionOp::ChangeRequest { summary, .. } => Some(summary.as_str()),
+                _ => None,
+            },
         ],
     )?;
     if inserted == 0 {
@@ -602,6 +665,11 @@ pub(crate) fn events_of_valid_version_ops(
             }
             VersionOp::Decline { change_request } => {
                 events.push(StoreEvent::ChangeRequestDeclined {
+                    request: change_request,
+                });
+            }
+            VersionOp::Withdraw { change_request } => {
+                events.push(StoreEvent::ChangeRequestWithdrawn {
                     request: change_request,
                 });
             }

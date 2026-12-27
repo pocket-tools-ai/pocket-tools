@@ -47,8 +47,13 @@ what matters, so it takes the screen.
   and throws the change away. The mic stays, and the talk goes on.
 - **Save** asks first, saying who gets it ("Tothom qui té l'eina els
   rebrà"), and the editor closes with a toast: "Desat", "Enviat a l'autor"
-  or "Acceptat". **Quit** asks first only if something changed. A tool's
-  name is given by voice ("call it Compra").
+  or "Acceptat". For someone else's tool it asks who the changes are for:
+  **"Només per a mi"** keeps them as the person's customization at once
+  ("Desat només per a tu"), and **"Proposa el canvi"** does that too and
+  sends them to the author. A change to the rules can only be proposed (see
+  [Customizations](tool-versions.md#customizations)). **Quit** asks first
+  only if something changed. A tool's name is given by voice ("call it
+  Compra").
 - **Opening the editor** starts a live talk, the same for a new tool as
   for one that exists: the voice asks "Quina eina fem avui?" for a new
   one, and what to change for one that exists. It opens showing the talk
@@ -99,12 +104,18 @@ without `genesis.json` and `history/`, which are the app's to write.
   runs out of steps leaves the draft untouched.
 - The tool shown in the editor is the draft.
 - **Save** hands the draft to the app as one edit (see
-  [Editing](tool-versions.md)): the author's becomes the tool's newest
-  version; anyone else's goes to the author as a change request. It changes nothing
-  on their device until the author accepts it. So for anyone but the
-  author Save is **Suggest change** ("Proposa el canvi"): its confirm says
-  the author gets it, and its toast "Enviat a l'autor". The editor knows
-  which one it is from the tool: whether this device is its author.
+  [Editing](tool-versions.md#editing)): the author's becomes the tool's
+  newest version. Anyone else's is their customization, and with "Proposa el
+  canvi" also a change request to the author, made on the author's version
+  with the summary their coding agent writes of it. One that changes the
+  rules is only the request: it changes nothing on their device until the
+  author accepts it.
+- **The summary**: if the person stops it, by tapping or by voice, nothing
+  is handed in and the editor stays. If it fails, or the model says nothing,
+  the request goes without one. The editor knows which one it is from the tool: whether
+  this device is its author.
+- **The draft of a customized tool** is the customization, so what is
+  proposed from it has the earlier changes in it too.
 - **Quit**, or leaving the editor, drops the draft.
 
 ### What the draft runs on
@@ -259,6 +270,43 @@ declining goes back to that page:
 - **The bar has Decline and Accept instead of Save.** Accept publishes the
   draft as it is then, changed by the author or not.
 
+## Merging a customization
+
+Opening a tool whose customization diverged (see
+[Customizations](tool-versions.md#customizations)) opens this editor first,
+instead of the tool:
+
+- **The draft is the author's version with all of the customization that
+  came over by itself**, on a copy of this device's data as for any draft.
+- **The coding agent merges the rest at once**, as the conversation's first
+  change: it is given each file both changed, as it was, as the author has it
+  and as the person had it, and the rules the author changed, and asked to
+  keep the rules as the author has them. What it makes is checked like any
+  change, also where nothing conflicted.
+- **It is merged** once a change of the agent passes the check: the merge
+  asked for as the editor opens, or, if that failed or was stopped, whatever
+  the person asks for next. Until then the draft has the author's side of
+  each conflict, and Save says to ask for it first. Shown again after a Save
+  that failed, the editor doesn't ask for the merge again once it is merged.
+- **Save keeps the result as the customization**, now made on the author's
+  version, and opens the tool, where a link or a notification asked.
+  If the customization has proposals still waiting, Save sends
+  the merged result as a new proposal, which withdraws them once it is sent,
+  and says so. Any other request of the person's, such as one sent from the
+  author's version, doesn't count, and stays (see
+  [Change requests](tool-versions.md#change-requests)).
+- **Merged into just the author's version**, Save removes the customization,
+  and withdraws the proposals of it still waiting: the author's version has
+  all of them.
+- **Merged into other rules**, Save only proposes it, which withdraws the
+  customization's proposals still waiting, and removes the customization: the
+  author's version runs while the author decides.
+- **Leaving without saving** goes back to Home, also when it was opened from
+  the tool's manage page: the tool doesn't open, its badge stays, and the
+  author's version runs.
+- If the agent can't run (signed out, or out of credits), the editor says so
+  and the tool opens on the author's version.
+
 ## The coding agent
 
 It runs on the phone. Its loop is TanStack AI's, in the interface
@@ -277,22 +325,26 @@ Its tools:
 | Tool | Does | For questions too |
 | --- | --- | --- |
 | `list_tools` | the person's other tools, and the functions each has and calls | yes |
-| `list_files` | every file of the draft with its size | yes |
-| `read_file` | one file's text | yes |
+| `list_files` | every file of the draft, or of another tool, with its size | yes |
+| `read_file` | one file's text, of the draft or of another tool | yes |
 | `write_file` | writes a whole file, new or not | |
 | `edit_file` | replaces the one place some text appears in a file | |
 | `delete_file` | removes a file | |
 | `try_function` | runs the code of a `functions/<name>/` on what the tool's scenarios write | |
 | `check` | everything a draft must pass: it compiles, its scenarios hold, made-up operations against its rules, and its page rendered on a phone-sized screen | |
 
-- **The file tools reach the person's other tools too**, for one to call
-  another's functions ([bridged-calls.md](bridged-calls.md)): they read all of each, and
-  only add functions, with what goes with them in its `scenarios.json` and its
-  `AGENTS.md`. The app refuses any change that takes something away of what it
-  had (`only_adds`): others may count on it. What changed is part of the
-  attempt and then of the draft, and `check` covers it. **Save** hands in the
-  other tools first: a new version of the person's own, a change request for
-  someone else's, which the dialog says.
+- **It changes only the tool being edited.** `list_tools`, `list_files` and
+  `read_file` read the person's other tools too, for this one to call a
+  function another already has ([bridged-calls.md](bridged-calls.md)), with
+  its definition copied word for word into `external-functions/`. The tools
+  that write take no other tool. When no tool has the function this one
+  needs, the model says so: that tool has to be edited on its own first.
+- **Every tool it builds or changes offers what it keeps** to the other
+  tools: for each kind of thing it holds, functions named after the general
+  kind to list them (filtered by what people would ask by), get one, and add,
+  change and remove one, reusing another tool's definition for that kind when
+  there is one. A merge of a customization adds those that fit too; resolving
+  a change request's conflicts adds nothing of its own.
 - **It offers, unasked, to have one tool call another**, and never does it
   without a yes: when it makes a tool, or has one keep something new, it looks
   at the others once and ends with one offer if one clearly fits.

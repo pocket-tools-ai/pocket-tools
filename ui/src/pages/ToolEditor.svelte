@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Page } from 'framework7-svelte';
+	import { Page, f7 } from 'framework7-svelte';
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 
@@ -18,14 +18,18 @@
 	import type { FirstRequest } from '../lib/show-editor';
 	import { ToolApi } from '../lib/tool-api';
 	import { toolFileUrl } from '../lib/tool-files';
+	import { m } from '../lib/paraglide/messages.js';
+	import { showToolAsItRuns } from '../lib/show-tool';
 
 	let {
 		opened,
 		firstRequest,
+		routeAfterMerge,
 		f7router,
 	}: {
 		opened: OpenedEditor;
 		firstRequest?: FirstRequest;
+		routeAfterMerge?: string;
 		f7router: { back(): void };
 	} = $props();
 
@@ -37,7 +41,12 @@
 	const access = new GatewayAccess();
 	const conversation = new Conversation(editorId, access);
 	const talk = new LiveTalk(draft, conversation);
-	const editorExit = new EditorExit(draft, () => f7router.back());
+	const editorExit = new EditorExit(
+		draft,
+		() => f7router.back(),
+		() => conversation.summarizeForAuthor(),
+		untrack(() => routeAfterMerge),
+	);
 
 	const isTextBoxShown = $derived(talk.talkState === 'off');
 
@@ -67,8 +76,21 @@
 		document.querySelector<HTMLElement>('#editor-typed')?.focus();
 	});
 
-	// A change request is described before the first talk. An editor opened with a
-	// request of its own stays at the text box, where that can be stopped.
+	// It is what runs while the customization stays diverged.
+	function openAuthorsVersionInstead() {
+		f7.dialog.alert(m.editor_merge_not_run(), () => {
+			f7router.back();
+			if (draft.toolId)
+				showToolAsItRuns(
+					draft.toolId,
+					untrack(() => routeAfterMerge),
+				);
+		});
+	}
+
+	// A change request is described, and a diverged customization merged, before
+	// the first talk. An editor opened with a request of its own stays at the
+	// text box, where that can be stopped.
 	onMount(() => {
 		let left = false;
 		const request = untrack(() => firstRequest);
@@ -77,6 +99,14 @@
 			await access.handOverPlanFromStore();
 			if (!left && mode === 'tryingRequest')
 				await conversation.introduceChangeRequest();
+			// Shown again after saving it failed, it may be merged already.
+			if (
+				!left &&
+				mode === 'mergingCustomization' &&
+				!(await draft.readDraft()).customizationIsMerged &&
+				(await conversation.mergeCustomization()) === 'refused'
+			)
+				return openAuthorsVersionInstead();
 			if (!request) talk.beginFirst();
 			else if (!left && (await conversation.askFirstRequest(request.text)))
 				request.onAnswered?.();

@@ -14,6 +14,7 @@ import { createChat } from '@tanstack/ai-svelte';
 import { type AgentRequest, type Value, commands } from '../bindings';
 import { messageOf } from '../errors';
 import { type GatewayRefusalReason, refusalReasonOf } from '../gateway';
+import { languageName } from '../locale';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { mutate, queryClient } from '../queries/client';
@@ -39,6 +40,8 @@ import {
 } from './coding-agent';
 
 export type Request = 'change' | 'question';
+
+export type Summarized = { summary?: string } | 'stopped';
 
 export interface ConversationLine extends Line {
 	id: string;
@@ -465,8 +468,10 @@ export class Conversation {
 	async introduceChangeRequest() {
 		await this.whileRunning('introduction', async () => {
 			if (
-				(await this.askRetryingOnceGranted({ kind: 'description' })) ===
-				'refused'
+				(await this.askRetryingOnceGranted({
+					kind: 'description',
+					language: languageName(),
+				})) === 'refused'
 			)
 				return;
 			const draft = await queryClient.query(editorQueries.draft(this.editorId));
@@ -483,6 +488,40 @@ export class Conversation {
 					m.editor_request_left_out({ files }),
 				);
 			}
+		});
+	}
+
+	/** `refused` if the gateway refused it and what was missing stays so. */
+	async mergeCustomization(): Promise<'merged' | 'failed' | 'refused'> {
+		return this.whileRunning('introduction', async () => {
+			const merged = await this.askRetryingOnceGranted({
+				kind: 'customizationMerge',
+				language: languageName(),
+			});
+			if (merged === 'refused') return 'refused';
+			if (merged === 'failed') {
+				this.removeLastRequest();
+				this.addLineOnlyForPerson('agent', m.editor_merge_failed());
+				return 'failed';
+			}
+			return 'merged';
+		});
+	}
+
+	/** What the person changed, for the author it goes to as a change request.
+	 * Without one when it couldn't be written, or the model said nothing: the
+	 * request goes without. `stopped` if the person stopped it: then nothing is
+	 * handed in. */
+	async summarizeForAuthor(): Promise<Summarized> {
+		return this.whileRunning('summary', async () => {
+			const outcome = await this.askRetryingOnceGranted({
+				kind: 'summary',
+				language: languageName(),
+			});
+			if (outcome === 'failed' && this.stopping) return 'stopped';
+			if (typeof outcome !== 'object' || outcome.answered === NOTHING_SAID)
+				return {};
+			return { summary: outcome.answered };
 		});
 	}
 

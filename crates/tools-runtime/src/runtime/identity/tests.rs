@@ -112,7 +112,7 @@ async fn it_is_hers_and_stays_as_she_leaves_it() {
         .publish_new_version(tool_id, ToolBundle::new(files).unwrap())
         .await
         .unwrap();
-    let hers = device.tools.installed_tools().await[0].bundle;
+    let hers = device.tools.installed_tools().await[0].running_bundle;
     device
         .tools
         .create_identity_tool_once(shipped_identity_bundle())
@@ -121,7 +121,7 @@ async fn it_is_hers_and_stays_as_she_leaves_it() {
 
     let installed = device.tools.installed_tools().await;
     assert_eq!(installed.len(), 1);
-    assert_eq!(installed[0].bundle, hers);
+    assert_eq!(installed[0].running_bundle, hers);
     assert_saved(&device, "Marta", Some(JPEG)).await;
     device.close().await;
 }

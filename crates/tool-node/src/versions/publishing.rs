@@ -23,9 +23,11 @@ impl VersionsTopic {
         bundle: BundleHash,
         rules: RulesHash,
         parent: VersionHash,
+        summary: String,
     ) -> Result<OpHash, ToolNodeError> {
         let version = self.create_version(bundle, rules, Some(parent)).await?;
-        self.publish(VersionOp::ChangeRequest { version }).await
+        self.publish(VersionOp::ChangeRequest { version, summary })
+            .await
     }
 
     /// `bundle` is what was requested, or that as the author changed it.
@@ -56,6 +58,13 @@ impl VersionsTopic {
         change_request: OpHash,
     ) -> Result<OpHash, ToolNodeError> {
         self.publish(VersionOp::Decline { change_request }).await
+    }
+
+    pub(super) async fn publish_withdrawal(
+        &self,
+        change_request: OpHash,
+    ) -> Result<OpHash, ToolNodeError> {
+        self.publish(VersionOp::Withdraw { change_request }).await
     }
 
     /// So that the author's log is enough to follow `main`.

@@ -4,6 +4,7 @@
 		mdiCogOutline,
 		mdiPencilOutline,
 		mdiShareVariantOutline,
+		mdiUpdate,
 		mdiViewGridPlusOutline,
 	} from '@mdi/js';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
@@ -19,7 +20,6 @@
 	import { createQuery } from '@tanstack/svelte-query';
 
 	import MdiIcon from '../../lib/MdiIcon.svelte';
-	import ChangeRequestsBadge from '../../lib/ChangeRequestsBadge.svelte';
 	import { installFromFile } from '../../lib/links';
 	import { m } from '../../lib/paraglide/messages.js';
 	import {
@@ -115,7 +115,11 @@
 		>
 			<span class="icon">
 				{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
-				<ChangeRequestsBadge toolId={tool.id} />
+				{#if tool.customization === 'diverged'}
+					<span class="diverged" data-testid="tool-tile-diverged"
+						><MdiIcon path={mdiUpdate} size={14} /></span
+					>
+				{/if}
 			</span>
 			<span class="name">{tool.name}</span>
 		</button>
@@ -248,6 +252,21 @@
 		width: 64px;
 		height: 64px;
 		border-radius: 16px;
+	}
+
+	.tile .diverged {
+		position: absolute;
+		top: -6px;
+		right: -6px;
+		display: grid;
+		place-items: center;
+		width: 22px;
+		height: 22px;
+		border-radius: 50%;
+		background: var(--f7-theme-color);
+		color: var(--f7-md-on-primary, #fff);
+		/* Apart from the icon under it, whatever its colours. */
+		box-shadow: 0 0 0 2px var(--f7-page-bg-color);
 	}
 
 	.tile .name {

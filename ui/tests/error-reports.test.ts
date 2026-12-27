@@ -5,7 +5,6 @@ import { isWorthReporting, reportedError } from '../src/lib/error-reports.ts';
 
 test('only what should have worked is offered to report', () => {
 	assert.ok(!isWorthReporting({ kind: 'refused', message: 'not a tool' }));
-	assert.ok(!isWorthReporting({ kind: 'toolChangedSince', message: 'Menús' }));
 	assert.ok(!isWorthReporting({ kind: 'notReached', message: 'offline' }));
 	assert.ok(isWorthReporting({ kind: 'failed', message: 'disk full' }));
 	assert.ok(isWorthReporting(new TypeError('undefined is not a function')));

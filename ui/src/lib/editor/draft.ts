@@ -12,12 +12,15 @@ import { editorQueries } from '../queries/editor';
 export class Draft {
 	readonly editorId: string;
 	readonly mode: EditorMode;
+	/** Null for a tool being created. */
+	readonly toolId: string | null;
 	private shown: CreateQueryResult<ShownDraft>;
 
 	/** Within a component, as `createQuery` needs. */
 	constructor(opened: OpenedEditor) {
 		this.editorId = opened.editorId;
 		this.mode = opened.mode;
+		this.toolId = opened.toolId;
 		this.shown = createQuery(() => editorQueries.draft(this.editorId));
 	}
 

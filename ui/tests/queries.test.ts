@@ -63,7 +63,7 @@ test('what changes during its first read is read again once that ends', async ()
 		resolve => (finishFirstRead = resolve),
 	);
 	const onScreen = new QueryObserver(queryClient, {
-		queryKey: keys.myNewestChangeRequest('a'),
+		queryKey: keys.myChangeRequests('a'),
 		queryFn: async () => {
 			const read = state;
 			await firstReadFinishes;

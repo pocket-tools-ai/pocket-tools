@@ -1,11 +1,14 @@
 <script lang="ts">
 	import {
+		mdiAccountEditOutline,
 		mdiSourceFork,
 		mdiContentSaveOutline,
 		mdiDeleteOutline,
 		mdiPencilOutline,
 		mdiSendClockOutline,
 		mdiShareVariantOutline,
+		mdiUndoVariant,
+		mdiUpdate,
 	} from '@mdi/js';
 	import { createQuery } from '@tanstack/svelte-query';
 	import {
@@ -23,15 +26,18 @@
 	import PermissionSwitch from '../lib/PermissionSwitch.svelte';
 	import { saveMicrophonePermission } from '../lib/microphone';
 	import { bridgedCallTitle, namesOfGranted } from '../lib/bridged-call-title';
+	import { myRequestStateLabel } from '../lib/change-requests';
 	import { m } from '../lib/paraglide/messages.js';
 	import {
 		cloneTool,
 		deleteTool,
 		editTool,
 		exportTool,
+		removeCustomization,
 		shareTool,
 	} from '../lib/tool-actions';
 	import { toolQueries } from '../lib/queries/tools';
+	import { showCustomizationMerge } from '../lib/show-tool';
 
 	let {
 		f7route,
@@ -43,15 +49,13 @@
 
 	const toolId = $derived(f7route.params.toolId);
 	const toolQuery = createQuery(() => toolQueries.tool(toolId));
-	const myNewestRequest = createQuery(() =>
-		toolQueries.myNewestChangeRequest(toolId),
-	);
+	const myRequests = createQuery(() => toolQueries.myChangeRequests(toolId));
 	const installed = createQuery(() => toolQueries.installed());
 	const callPermissions = createQuery(() =>
 		toolQueries.bridgedCallPermissions(toolId),
 	);
 	const tool = $derived(toolQuery.data);
-	const myRequest = $derived(myNewestRequest.data);
+	const myRequest = $derived(myRequests.data?.[0]);
 
 	// Only a desktop has where to put the file.
 	const actions = $derived(
@@ -121,16 +125,52 @@
 		{#if myRequest}
 			<List insetIos strongIos dividersIos>
 				<ListItem
-					title={{
-						waiting: m.tool_my_request_waiting(),
-						accepted: m.tool_my_request_accepted(),
-						declined: m.tool_my_request_declined(),
-					}[myRequest.state]}
+					title={myRequestStateLabel(myRequest)}
 					data-testid="tool-manage-my-request"
 					data-state={myRequest.state}
 				>
 					{#snippet media()}
 						<MdiIcon path={mdiSendClockOutline} size={22} />
+					{/snippet}
+				</ListItem>
+			</List>
+		{/if}
+
+		{#if tool.customization}
+			<List insetIos strongIos dividersIos>
+				{#if tool.customization === 'applied'}
+					<ListItem
+						title={m.tool_customized()}
+						data-testid="tool-manage-customization"
+						data-state={tool.customization}
+					>
+						{#snippet media()}
+							<MdiIcon path={mdiAccountEditOutline} size={22} />
+						{/snippet}
+					</ListItem>
+				{:else}
+					<ListItem
+						link="#"
+						title={m.tool_customization_diverged()}
+						data-testid="tool-manage-customization"
+						data-state={tool.customization}
+						onClick={() =>
+							showCustomizationMerge(toolId, { replacing: 'managePage' })}
+					>
+						{#snippet media()}
+							<MdiIcon path={mdiUpdate} size={22} />
+						{/snippet}
+					</ListItem>
+				{/if}
+				<ListItem
+					link="#"
+					noChevron
+					title={m.tool_customization_remove()}
+					data-testid="tool-manage-remove-customization"
+					onClick={() => removeCustomization(tool)}
+				>
+					{#snippet media()}
+						<MdiIcon path={mdiUndoVariant} size={22} />
 					{/snippet}
 				</ListItem>
 			</List>

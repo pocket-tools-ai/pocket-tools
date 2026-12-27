@@ -5,7 +5,7 @@ mod editor;
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{Arc, Mutex, MutexGuard, atomic::AtomicBool},
 };
 
 use serde::{Deserialize, Serialize};
@@ -13,10 +13,7 @@ use tool::{
     BundleHash, OpHash, Problem, Tool, ToolBundle, ToolId,
     api::{Access, Member},
 };
-use tool_editor::{
-    AttemptError, ChangedTool, Draft, OtherTool, SimulatedBackend, SimulatedBackendError,
-    blank_tool_files,
-};
+use tool_editor::{AttemptError, Draft, SimulatedBackend, SimulatedBackendError, blank_tool_files};
 use tool_store::Database;
 
 pub use editor::Editor;
@@ -33,9 +30,6 @@ pub enum EditorsError {
     Stopped,
     #[error("{0}")]
     Refused(String),
-    /// The other tool's name.
-    #[error("{0} has changed since: ask for it again")]
-    ToolChangedSince(String),
     #[error(transparent)]
     Attempt(#[from] AttemptError),
     #[error(transparent)]
@@ -52,8 +46,12 @@ pub enum EditorMode {
     Creating,
     /// The person's own tool.
     Editing,
-    /// Someone else's tool: its author gets a change request.
-    Suggesting,
+    /// Someone else's tool, whose author can get the customization as a change
+    /// request too.
+    Customizing,
+    /// The person's customization of someone else's tool, which diverged, being
+    /// merged onto the author's newer version.
+    MergingCustomization,
     /// A change request to the person's own tool.
     TryingRequest,
 }
@@ -63,6 +61,8 @@ pub enum EditorMode {
 pub struct OpenedEditor {
     pub editor_id: String,
     pub mode: EditorMode,
+    /// None for a tool being created: it is not one of this device's yet.
+    pub tool_id: Option<ToolId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -75,27 +75,19 @@ pub struct ShownDraft {
     pub blank: bool,
     /// Changes whenever the draft must be shown anew.
     pub files_hash: BundleHash,
-    /// Files that both the change request and the newest version changed, not resolved yet.
+    /// Files that both the change request, or the customization, and the newest
+    /// version changed, not resolved yet.
     pub conflicts: Vec<String>,
-    pub changed_other_tools: Vec<ChangedToolInfo>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ChangedToolInfo {
-    pub name: String,
-    /// Someone else's gets a change request.
-    pub is_author: bool,
-}
-
-impl ChangedToolInfo {
-    fn of(changed: &ChangedTool) -> Self {
-        let OtherTool { tool, is_author } = changed.before();
-        ChangedToolInfo {
-            name: tool.name().to_string(),
-            is_author: *is_author,
-        }
-    }
+    /// Those are everyone's, so on someone else's tool it can only be proposed.
+    pub changes_rules: bool,
+    /// So the merge is not asked for again when the editor shows again, after
+    /// saving it failed.
+    pub customization_is_merged: bool,
+    /// Saving the merge then proposes it too, in their place.
+    pub merged_customization_has_waiting_proposals: bool,
+    /// Another of the person's devices made the customization, whose files never
+    /// came here: what this one saves takes its place.
+    pub replaces_customization_from_another_device: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, specta::Type)]
@@ -107,11 +99,24 @@ pub enum AgentRequest {
     Question {
         question: String,
     },
-    /// What the change request the editor tries does.
-    Description,
+    /// What the change request the editor tries does, told in `language`, the name of
+    /// the person's (such as "Catalan"): nothing they wrote says which it is.
+    Description {
+        language: String,
+    },
+    /// What the person changed in someone else's tool, for its author, who will get it as a
+    /// change request, told in `language` as `Description` is.
+    Summary {
+        language: String,
+    },
     /// Brings the change request's side of the conflicts into the draft. Only once: if this does
     /// not finish, they stay as the newest version has them.
     Resolution,
+    /// Merges the customization onto the author's newer version, told in `language` as
+    /// `Description` is.
+    CustomizationMerge {
+        language: String,
+    },
 }
 
 #[derive(Clone, Debug, Serialize, specta::Type)]
@@ -152,9 +157,13 @@ impl Editors {
 
     fn add(&self, editor: Editor) -> OpenedEditor {
         let editor_id = uuid::Uuid::new_v4().to_string();
-        let mode = editor.mode();
+        let (mode, tool_id) = (editor.mode(), editor.installed_tool_id());
         locked(&self.open_editors).insert(editor_id.clone(), Arc::new(editor));
-        OpenedEditor { editor_id, mode }
+        OpenedEditor {
+            editor_id,
+            mode,
+            tool_id,
+        }
     }
 
     /// If `hand_in` fails the editor stays open, to try again or discard.
@@ -199,6 +208,11 @@ impl Editors {
         tool_id: ToolId,
         change_request: Option<TriedRequest>,
     ) -> Result<OpenedEditor, EditorsError> {
+        // Brought along first: the draft begins from what runs once it is.
+        let merging = match change_request {
+            Some(_) => None,
+            None => tools.customization_to_merge(tool_id).await?,
+        };
         let running = tools.compiled_tool(tool_id).await?;
         let me = tools.me()?;
         let data = tools.copy_tool_data(tool_id).await?;
@@ -233,8 +247,38 @@ impl Editors {
                     conflicts: Mutex::new(merged.conflicts),
                 }
             }
-            None if tools.is_author(&running)? => EditTarget::Own,
-            None => EditTarget::SomeoneElses,
+            None if tools.is_author(&running)? => EditTarget::Authored,
+            None => match merging {
+                Some(merging) => {
+                    let authors_version = merging.authors_version.clone();
+                    draft = Draft::of(authors_version).with_files(&merging.merged.files);
+                    // Until it is merged it may not compile: meanwhile it runs on
+                    // the author's version.
+                    if let Ok(next) = compiled(draft.next_version()).await {
+                        backend.switch_to_version(next)?;
+                    }
+                    EditTarget::MergingCustomization {
+                        _authors_version_kept: tools
+                            .keep_bundle_while_held(&merging.authors_version)
+                            .await?,
+                        merging: Box::new(merging),
+                        is_merged: AtomicBool::new(false),
+                    }
+                }
+                None => {
+                    let authors_version = tools.compiled_authors_version(tool_id).await?;
+                    EditTarget::SomeoneElses {
+                        _authors_version_kept: tools
+                            .keep_bundle_while_held(&authors_version)
+                            .await?,
+                        authors_version,
+                        edited_from: running.bundle().hash(),
+                        replaces_customization_from_another_device: tools
+                            .has_customization_from_another_device(tool_id)
+                            .await,
+                    }
+                }
+            },
         };
         Ok(self.add(Editor::new(target, draft, backend)))
     }

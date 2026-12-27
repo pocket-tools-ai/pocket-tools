@@ -77,8 +77,8 @@ fn needed_prefix(tool_id: ToolId) -> String {
     format!("{}needed/", tool_prefix(tool_id))
 }
 
-fn running_tag(tool_id: ToolId) -> String {
-    format!("{}running", tool_prefix(tool_id))
+fn running_prefix(tool_id: ToolId) -> String {
+    format!("{}running/", tool_prefix(tool_id))
 }
 
 #[derive(Clone)]
@@ -175,12 +175,28 @@ impl Blobs {
         Ok(())
     }
 
-    pub async fn keep_running_bundle(&self, tool_id: ToolId, bundle: BundleHash) -> io::Result<()> {
-        self.tag(
-            running_tag(tool_id),
-            HashAndFormat::hash_seq(iroh_hash(bundle)),
-        )
-        .await
+    /// In place of those it kept before: a tool can run from more than one, as
+    /// its author's version and a person's changes to it.
+    pub async fn keep_running_bundles(
+        &self,
+        tool_id: ToolId,
+        bundles: &[BundleHash],
+    ) -> io::Result<()> {
+        let running: HashSet<Hash> = bundles.iter().map(|bundle| iroh_hash(*bundle)).collect();
+        let prefix = running_prefix(tool_id);
+        for bundle in &running {
+            let name = format!("{prefix}{bundle}");
+            self.tag(name, HashAndFormat::hash_seq(*bundle)).await?;
+        }
+        let tags = self.store.tags();
+        let kept = tags.list_prefix(&prefix).await.map_err(io::Error::other)?;
+        let kept: Vec<_> = kept.try_collect().await.map_err(io::Error::other)?;
+        for kept in kept {
+            if !running.contains(&kept.hash) {
+                tags.delete(kept.name).await.map_err(io::Error::other)?;
+            }
+        }
+        Ok(())
     }
 
     pub async fn forget_tool(&self, tool_id: ToolId) -> io::Result<()> {

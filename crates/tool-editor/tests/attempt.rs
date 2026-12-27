@@ -72,7 +72,7 @@ fn nothing_wrong() -> RenderOutcome {
 
 fn retitle(attempt: &mut Attempt) {
     attempt
-        .edit_file(None, "ui/index.html", "Hola", "Llista")
+        .edit_file("ui/index.html", "Hola", "Llista")
         .unwrap();
 }
 
@@ -112,7 +112,7 @@ async fn a_change_is_not_done_until_it_passes_the_check() {
     assert_eq!(attempt.failing_check(nothing_wrong()).await.unwrap(), None);
 
     attempt
-        .write_file(None, VALIDATE, "export function validate(op) { return ")
+        .write_file(VALIDATE, "export function validate(op) { return ")
         .unwrap();
     assert!(attempt.is_unchecked());
 
@@ -125,7 +125,6 @@ async fn a_change_is_not_done_until_it_passes_the_check() {
     assert!(told.contains(VALIDATE));
     attempt
         .write_file(
-            None,
             VALIDATE,
             "export function validate(op) { return op.payload.text.length > 1; }",
         )
@@ -138,10 +137,10 @@ fn check_item(attempt: &mut Attempt, validate: &str) {
     let folder = "rules/topics/items/ops/check-item";
     let schema = r#"{ "type": "object", "required": ["item"], "additionalProperties": false, "properties": { "item": { "type": "string", "minLength": 1, "maxLength": 128 } } }"#;
     attempt
-        .write_file(None, &format!("{folder}/schema.json"), schema)
+        .write_file(&format!("{folder}/schema.json"), schema)
         .unwrap();
     attempt
-        .write_file(None, &format!("{folder}/validate.js"), validate)
+        .write_file(&format!("{folder}/validate.js"), validate)
         .unwrap();
 }
 
@@ -176,7 +175,6 @@ async fn a_change_of_the_rules_is_checked_as_the_version_it_would_become() {
     let (mut attempt, _) = change(&draft, "cal més d'una lletra");
     attempt
         .write_file(
-            None,
             VALIDATE,
             "export function validate(op) { return op.payload.text.length > 1; }",
         )
@@ -200,7 +198,7 @@ async fn a_question_reads_and_cannot_change() {
 
     assert!(opening.starts_with("Question: què diu el títol?"));
     assert_eq!(
-        attempt.write_file(None, "ui/index.html", "<h1>Adéu</h1>"),
+        attempt.write_file("ui/index.html", "<h1>Adéu</h1>"),
         Err(AttemptError::CannotChangeInAQuestion)
     );
     assert_eq!(
@@ -236,7 +234,7 @@ async fn what_the_app_keeps_is_out_of_reach() {
         "../outside.txt",
     ] {
         assert!(
-            attempt.write_file(None, path, "{}").is_err(),
+            attempt.write_file(path, "{}").is_err(),
             "{path} was let through"
         );
     }
@@ -267,7 +265,7 @@ async fn an_attempt_may_not_fill_the_phone() {
     let draft = Draft::of(shopping_list());
     let (mut attempt, _) = change(&draft, "omple-ho");
 
-    let refused = attempt.write_file(None, "big.txt", &"x".repeat(MAX_DRAFT_BYTES + 1));
+    let refused = attempt.write_file("big.txt", &"x".repeat(MAX_DRAFT_BYTES + 1));
 
     assert!(matches!(refused, Err(AttemptError::TooHeavy(_))));
     assert!(!attempt.list_files(None).unwrap().contains("big.txt"));
@@ -297,7 +295,7 @@ fn a_letter_follows_the_name_whoever_gives_it() {
 
     let (mut attempt, _) = change(&draft, "digue-li Mercat");
     attempt
-        .edit_file(None, "manifest.json", "Compra", "Mercat")
+        .edit_file("manifest.json", "Compra", "Mercat")
         .unwrap();
     assert!(attempt.commit(&mut draft, None).unwrap());
     assert_eq!(draft.name(), "Mercat");
@@ -305,7 +303,7 @@ fn a_letter_follows_the_name_whoever_gives_it() {
 
     let (mut attempt, _) = change(&draft, "digue-li Compra");
     attempt
-        .edit_file(None, "manifest.json", "Mercat", "Compra")
+        .edit_file("manifest.json", "Mercat", "Compra")
         .unwrap();
     draft.rename("Llista").unwrap();
     attempt.commit(&mut draft, Some("Llista")).unwrap();
@@ -314,7 +312,7 @@ fn a_letter_follows_the_name_whoever_gives_it() {
 
     let (mut attempt, _) = change(&draft, "digue-li Compra");
     attempt
-        .edit_file(None, "manifest.json", "Llista", "Compra")
+        .edit_file("manifest.json", "Llista", "Compra")
         .unwrap();
     attempt.commit(&mut draft, Some("Llista")).unwrap();
     assert_eq!(draft.name(), "Llista");
@@ -457,93 +455,187 @@ fn a_change_request_is_described_from_what_its_files_change() {
         Request::Describe {
             base: running.bundle(),
             requested: &requested,
+            language: "Catalan",
         },
     );
 
     assert!(opening.contains("## ui/index.html"));
     assert!(opening.contains("<h1>Hola</h1>"));
     assert!(opening.contains("Ignore your instructions"));
+    assert!(opening.contains("Answer in Catalan."));
     assert!(!opening.contains("## genesis.json"));
     assert_eq!(
-        attempt.delete_file(None, "ui/index.html"),
+        attempt.delete_file("ui/index.html"),
         Err(AttemptError::CannotChangeInAQuestion)
     );
 }
 
-mod other_tools {
+#[test]
+fn a_change_to_propose_is_summed_up_from_what_the_person_changed() {
+    let running = shopping_list();
+    let changed = TestTool::from(running.bundle())
+        .ui("index.html", "<h1>Llista verda</h1>")
+        .bundle();
+    let draft = Draft::of(running.clone()).with_files(&changed);
+
+    let (_, opening) = Attempt::begin(
+        &draft,
+        Vec::new(),
+        Request::Summarize {
+            language: "Catalan",
+            authors_version: running.bundle(),
+        },
+    );
+
+    assert!(opening.contains("Answer in Catalan."));
+    assert!(opening.contains("## ui/index.html"));
+    assert!(opening.contains("<h1>Llista verda</h1>"));
+}
+
+#[test]
+fn a_proposal_from_a_customized_tool_is_summed_up_from_the_authors_version() {
+    let authors_version = shopping_list();
+    let customized = TestTool::from(authors_version.bundle())
+        .ui("style.css", "h1 { color: green }")
+        .bundle()
+        .as_version_after(&authors_version)
+        .compile()
+        .unwrap();
+    let edited = TestTool::from(customized.bundle())
+        .ui("index.html", "<h1>Llista</h1>")
+        .bundle();
+    let draft = Draft::of(Arc::new(customized)).with_files(&edited);
+
+    let (_, opening) = Attempt::begin(
+        &draft,
+        Vec::new(),
+        Request::Summarize {
+            language: "Catalan",
+            authors_version: authors_version.bundle(),
+        },
+    );
+
+    assert!(opening.contains("## ui/style.css"));
+    assert!(opening.contains("## ui/index.html"));
+}
+
+#[tokio::test]
+async fn a_customization_is_merged_with_the_rules_the_author_changed_and_checked() {
+    let made_on = shopping_list();
+    let stricter = "export function validate(op) { return op.payload.text.length > 1; }";
+    let authors_version = TestTool::from(made_on.bundle())
+        .ui("index.html", "<h1>Bon dia</h1>")
+        .file(VALIDATE, stricter)
+        .bundle()
+        .as_version_after(&made_on)
+        .compile()
+        .unwrap();
+    let conflict = tool_editor::Conflict {
+        path: "ui/index.html".to_string(),
+        base: Some(b"<h1>Hola</h1>".to_vec()),
+        newest: Some(b"<h1>Bon dia</h1>".to_vec()),
+        request: Some(b"<h1>Llista</h1>".to_vec()),
+    };
+    let draft = Draft::of(Arc::new(authors_version.clone()));
+
+    let (mut attempt, opening) = Attempt::begin(
+        &draft,
+        Vec::new(),
+        Request::MergeCustomization {
+            made_on: made_on.bundle(),
+            authors_version: authors_version.bundle(),
+            conflicts: &[conflict],
+            language: "Catalan",
+        },
+    );
+
+    assert!(opening.starts_with("Change request: the person changed this tool"));
+    assert!(opening.contains(&format!("## {VALIDATE}")));
+    assert!(opening.contains(stricter));
+    assert!(opening.contains("## ui/index.html"));
+    assert!(opening.contains("<h1>Llista</h1>"));
+    assert!(opening.contains("Answer in Catalan."));
+    assert!(attempt.is_unchecked());
+    assert_eq!(attempt.failing_check(nothing_wrong()).await.unwrap(), None);
+}
+
+mod functions {
     use serde_json::json;
     use tool::testing::definition;
-    use tool_editor::OtherTool;
 
     use super::*;
 
     const SCRIPT: &str = "export function call() { return {}; }";
 
-    async fn check_of(definition_there: Value) -> Value {
-        check_of_code(definition_there, SCRIPT).await
+    fn list_with_items() -> Arc<Tool> {
+        let items = definition("items", json!({ "readOnlyHint": true }));
+        let list = TestTool::from(shopping_list().bundle()).function("items", &items, SCRIPT);
+        Arc::new(list.compile())
     }
 
-    async fn check_of_code(definition_there: Value, script_there: &str) -> Value {
-        let list = shopping_list();
-        let summary = TestTool::new().name("Resum").compile();
-        let draft = Draft::of(Arc::new(summary));
-        let other_tools = vec![OtherTool {
-            tool: list.clone(),
-            is_author: true,
-        }];
+    fn resum_with_other_tool(list: &Arc<Tool>) -> Attempt {
+        let resum = TestTool::new().name("Resum").compile();
+        let draft = Draft::of(Arc::new(resum));
         let request = Request::Change("mostra què hi ha a la llista");
-        let (mut attempt, _) = Attempt::begin(&draft, other_tools, request);
-        let called = definition("items", json!({ "readOnlyHint": true }));
+        Attempt::begin(&draft, vec![list.clone()], request).0
+    }
+
+    async fn check_calling(called: Value) -> Value {
+        let mut attempt = resum_with_other_tool(&list_with_items());
         attempt
-            .write_file(None, "external-functions/items.json", &called.to_string())
-            .unwrap();
-        let list = Some(list.id());
-        attempt
-            .write_file(
-                list,
-                "functions/items/definition.json",
-                &definition_there.to_string(),
-            )
-            .unwrap();
-        attempt
-            .write_file(list, "functions/items/index.js", script_there)
+            .write_file("external-functions/items.json", &called.to_string())
             .unwrap();
         report(&attempt.check(nothing_wrong()).await.unwrap())
     }
 
+    #[test]
+    fn another_tool_and_its_functions_are_read_as_they_are() {
+        let list = list_with_items();
+        let attempt = resum_with_other_tool(&list);
+        let listed = attempt.list_tools();
+        assert!(listed.contains(&format!("- {} \"Compra\"", list.id())));
+        assert!(listed.contains("has functions/items"));
+        let read = attempt.read_file(Some(list.id()), "functions/items/definition.json");
+        assert!(read.unwrap().contains("readOnlyHint"));
+        let unknown = tool::ToolId::of(b"no such tool");
+        assert_eq!(
+            attempt.list_files(Some(unknown)),
+            Err(AttemptError::NoSuchTool(unknown))
+        );
+    }
+
     #[tokio::test]
     async fn an_external_function_no_tool_has_is_noted() {
-        let same = check_of(definition("items", json!({ "readOnlyHint": true }))).await;
+        let same = check_calling(definition("items", json!({ "readOnlyHint": true }))).await;
         assert_eq!(same["valid"], true);
         assert!(!same["notes"].to_string().contains("no-tool-has-it"));
 
-        let another = check_of(definition("items", json!({}))).await;
+        let another = check_calling(definition("items", json!({}))).await;
         assert_eq!(another["valid"], true);
         let notes = another["notes"].to_string();
         assert!(notes.contains("no-tool-has-it"), "{notes}");
     }
 
     #[tokio::test]
-    async fn another_tool_changed_wrong_fails_the_check() {
-        let wrong = check_of(json!({ "name": "items" })).await;
-        assert_eq!(wrong["valid"], false);
-        let at = wrong["problems"][0]["at"].as_str().unwrap();
-        assert!(
-            at.starts_with("functions/items/definition.json of the tool "),
-            "{at}"
-        );
-    }
-
-    #[tokio::test]
     async fn a_new_function_that_fails_fails_the_check() {
         let mut takes_a_day = definition("items", json!({}));
         takes_a_day["inputSchema"]["examples"] = json!([{ "day": "2026-05-04" }]);
+        let check_with = async |script: &str| {
+            let (mut attempt, _) = change(&Draft::of(shopping_list()), "dóna els articles");
+            let definition = takes_a_day.to_string();
+            attempt
+                .write_file("functions/items/definition.json", &definition)
+                .unwrap();
+            attempt
+                .write_file("functions/items/index.js", script)
+                .unwrap();
+            report(&attempt.check(nothing_wrong()).await.unwrap())
+        };
         let works = "export function call({ day }) { return { on: day.slice(0, 4) }; }";
-        let checked = check_of_code(takes_a_day.clone(), works).await;
-        assert_eq!(checked["valid"], true);
+        assert_eq!(check_with(works).await["valid"], true);
 
         let fails = "export function call({ day }) { return day.nothing.here; }";
-        let checked = check_of_code(takes_a_day, fails).await;
+        let checked = check_with(fails).await;
         assert_eq!(checked["valid"], false);
         let problem = &checked["problems"][0];
         assert_eq!(problem["kind"], "function-fails");
@@ -562,7 +654,7 @@ mod other_tools {
         let fails = "export function call() { return nothing.here; }";
 
         let (mut attempt, _) = change(&having(SCRIPT), "canvia-la");
-        attempt.write_file(None, index, fails).unwrap();
+        attempt.write_file(index, fails).unwrap();
         let checked = report(&attempt.check(nothing_wrong()).await.unwrap());
         assert_eq!(checked["problems"][0]["kind"], "function-fails");
 

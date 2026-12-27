@@ -12,6 +12,7 @@ import {
 import { GatewayAccess } from '../src/lib/editor/access.svelte.ts';
 import {
 	MAX_TURNS,
+	attemptTools,
 	describeToolCall,
 	messagesForModel,
 } from '../src/lib/editor/coding-agent.ts';
@@ -225,7 +226,7 @@ beforeEach(() => {
 		done.push(`read ${path}`);
 		return '<h1>Hola</h1>';
 	};
-	commands.attemptEditFile = async (_, _tool, path) => {
+	commands.attemptEditFile = async (_, path) => {
 		done.push(`edit ${path}`);
 		await editing;
 		return null;
@@ -382,6 +383,42 @@ test('what the model asks for is done on the attempt, and shows while it is', as
 			'check',
 		],
 	);
+});
+
+test('a write that names another tool is refused, and changes nothing', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [
+		{
+			asks: 'edit_file',
+			input: { path: 'index.html', old: 'Hola', new: 'Llista', tool: 't2' },
+		},
+		{ says: 'No puc canviar aquella eina.' },
+	];
+
+	await conversation.ask('change', 'que la Compra digui Llista');
+
+	assert.ok(!done.includes('edit index.html'));
+	const result = gateway.calls[1].body.messages.at(-1).content[0];
+	assert.equal(result.type, 'tool_result');
+	assert.equal(result.is_error, true);
+	const writing = gateway.calls[0].body.tools.filter(({ name }: any) =>
+		['write_file', 'edit_file', 'delete_file', 'try_function'].includes(name),
+	);
+	assert.equal(writing.length, 4);
+	for (const tool of writing)
+		assert.equal(tool.input_schema.additionalProperties, false);
+});
+
+test('the writing tools refuse another tool even past their schema', async () => {
+	const named = { path: 'index.html', name: 'f', input: {}, tool: 't2' };
+	for (const tool of attemptTools('e1').filter(({ name }) =>
+		['write_file', 'edit_file', 'delete_file', 'try_function'].includes(name),
+	))
+		await assert.rejects(
+			(tool.execute as (input: object) => Promise<unknown>)(named),
+			/Only the tool being edited can be changed/,
+		);
+	assert.deepEqual(done, []);
 });
 
 // The app refuses on a question's attempt whatever would change the tool.
@@ -760,4 +797,29 @@ test('a step of the introduction refused until someone signs in runs again once 
 		['agent', 'No he pogut.', false],
 		['agent', m.editor_request_left_out({ files: 'index.html' }), false],
 	]);
+});
+
+test('a summary the person stops hands nothing in', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = ['holds'];
+
+	const summarizing = conversation.summarizeForAuthor();
+	await until('the model is called', () => gateway.calls.length === 1);
+	conversation.stop();
+
+	assert.equal(await summarizing, 'stopped');
+});
+
+test('a summary that fails, or says nothing, is sent as none', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [{ refuses: 500 }];
+	assert.deepEqual(await conversation.summarizeForAuthor(), {});
+
+	gateway.answers = [{ says: '' }];
+	assert.deepEqual(await conversation.summarizeForAuthor(), {});
+
+	gateway.answers = [{ says: 'Diu Llista.' }];
+	assert.deepEqual(await conversation.summarizeForAuthor(), {
+		summary: 'Diu Llista.',
+	});
 });
