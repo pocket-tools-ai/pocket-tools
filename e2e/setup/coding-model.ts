@@ -2,10 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { after, before } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { againstProduction } from './relay.ts';
+
 // The apps reach the real agent gateway, in the tests' own local Supabase,
 // which reaches the scripted model (supabase-engine/tests/scripted-model) in
 // place of Claude. An app's coding calls name the script in
 // CODING_MODEL_SCRIPT, and this test answers those.
+
+export const needsScriptedModel = {
+	skip:
+		againstProduction && 'production has the real model, not the scripted one',
+};
 
 /** The edit is made first, and then `said`. */
 export type Answer = string | { edit: FileEdit; said: string };
@@ -74,6 +81,7 @@ export function startScript(
 export function simulateCodingModel(
 	answer: (asked: string) => Answer | undefined,
 ) {
+	if (againstProduction) return;
 	let script: Script | undefined;
 	before(() => {
 		script = startScript(answer);

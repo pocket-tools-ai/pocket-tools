@@ -3,12 +3,12 @@ import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
-import { localRelay } from '../setup/relay.ts';
+import { relayFromEnvironment } from '../setup/relay.ts';
 
 /** The tests' gateway charges nobody: everybody shares one week of credits,
  * which nothing the tests ask the scripted model spends. */
 async function creditsAtTheGateway(): Promise<number> {
-	const { url } = localRelay();
+	const { url } = relayFromEnvironment();
 	const answer = await fetch(`${url}/functions/v1/agent-gateway/credits`);
 	assert.ok(answer.ok, `the gateway answered ${answer.status}`);
 	return (await answer.json()).left;

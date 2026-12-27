@@ -6,22 +6,21 @@ import { remote } from 'webdriverio';
 
 import { UI_TIMEOUT } from './app.ts';
 import { freePort, untilListening } from './ports.ts';
-import type { Relay } from './relay.ts';
+import { type Relay, againstProduction } from './relay.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const TARGET = process.env.CARGO_TARGET_DIR ?? path.join(ROOT, 'target');
 const BINARY = path.join(TARGET, 'debug', 'tool-viewer');
 
 export class Viewer {
-	private process: ChildProcess;
-	readonly url: string;
+	private local?: { process: ChildProcess; url: string };
 
-	private constructor(process: ChildProcess, url: string) {
-		this.process = process;
-		this.url = url;
+	private constructor(local?: { process: ChildProcess; url: string }) {
+		this.local = local;
 	}
 
 	static async start(dir: string, relay: Relay): Promise<Viewer> {
+		if (againstProduction) return new Viewer();
 		await mkdir(dir, { recursive: true });
 		const port = await freePort();
 		const url = `http://127.0.0.1:${port}`;
@@ -40,16 +39,17 @@ export class Viewer {
 		viewer.stdout?.pipe(log);
 		viewer.stderr?.pipe(log);
 		await untilListening(port);
-		return new Viewer(viewer, url);
+		return new Viewer({ process: viewer, url });
 	}
 
 	urlFor(link: string): string {
+		if (!this.local) return link;
 		const shared = new URL(link);
-		return `${this.url}${shared.pathname}${shared.hash}`;
+		return `${this.local.url}${shared.pathname}${shared.hash}`;
 	}
 
 	stop() {
-		this.process.kill();
+		this.local?.process.kill();
 	}
 }
 

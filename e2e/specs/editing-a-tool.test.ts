@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
-import { simulateCodingModel } from '../setup/coding-model.ts';
+import {
+	needsScriptedModel,
+	simulateCodingModel,
+} from '../setup/coding-model.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import { endTalk, simulateVoice, typedBox } from '../setup/editor.ts';
 
 describe('the tool editor, talked and typed to', () => {
-	const { launch, step } = temporaryDevices();
+	const { launch, step } = temporaryDevices(needsScriptedModel);
 	let app: App;
 
 	// Matched whole: the editor's instructions say "verdict".

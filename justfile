@@ -50,7 +50,7 @@ check:
     cargo nextest run --workspace
     pnpm -r --if-present check
 
-# run the end-to-end tests against an e2e build, under a virtual display, with a local Supabase of their own whose agent gateway reaches a scripted model (docs/agent-gateway.md#in-the-end-to-end-tests)
+# run the end-to-end tests against an e2e build, under a virtual display, with a local Supabase of their own whose agent gateway reaches a scripted model (docs/agent-gateway.md#in-the-end-to-end-tests); `ENV=production just e2e` runs against the deployed servers instead those that can (docs/deploying.md#testing-what-is-deployed)
 e2e *ARGS:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -64,7 +64,12 @@ e2e *ARGS:
     # the dev shell has most of already; Chrome is the browser of a phone
     # without the app.
     supabase_env=$(mktemp)
-    just supabase _e2e-env > "$supabase_env" 9>&- &
+    if [ "${ENV:-}" = production ]; then
+        : "${SUPABASE_URL:?is not in .env.production}" "${SUPABASE_KEY:?is not in .env.production}"
+        true &
+    else
+        just supabase _e2e-env > "$supabase_env" 9>&- &
+    fi
     supabase=$!
     tools=(xvfb-run zip postgresql chromium chromedriver dbus xdotool)
     tools=("${tools[@]/#/nixpkgs#}")
@@ -72,14 +77,16 @@ e2e *ARGS:
     getting_tools=$!
     trap 'kill "$supabase" "$getting_tools" 2>/dev/null || true; rm -f "$supabase_env"' EXIT
     E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
-    # What a link opens in a browser without the app.
-    cargo build -p tool-viewer
     wait "$supabase"
     source "$supabase_env"
-    # The relay's client against the functions in supabase-engine/supabase/migrations, which
-    # nothing else runs: its tests need a Supabase, so `just check` skips them.
-    cargo nextest run -p supabase-relay --run-ignored ignored-only
-    just supabase test-agent-gateway
+    if [ "${ENV:-}" != production ]; then
+        # What a link opens in a browser without the app.
+        cargo build -p tool-viewer
+        # The relay's client against the functions in supabase-engine/supabase/migrations, which
+        # nothing else runs: its tests need a Supabase, so `just check` skips them.
+        cargo nextest run -p supabase-relay --run-ignored ignored-only
+        just supabase test-agent-gateway
+    fi
     wait "$getting_tools"
     root=$PWD
     cd e2e

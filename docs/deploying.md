@@ -160,6 +160,22 @@ app's signing key's fingerprint) are in [its README](../crates/tool-viewer/READM
 Point `tool.pockettools.ai` and `eina.einesdebutxaca.cat` at it, behind
 one proxy that sets `X-Forwarded-For`.
 
+## Testing what is deployed
+
+`ENV=production just e2e` drives the desktop app against the project in
+`.env.production`, and opens shared links in the deployed viewer. It needs
+everything deployed, the agent gateway too, and Web3's sign-in rate limit
+raised: every test device signs in from one address. It skips:
+
+- the specs that edit tools, whose answers are the scripted model's;
+- whether the relay holds private text in the clear, which reads its database;
+- the tests of `supabase-relay` and of the agent gateway, which are for a
+  local Supabase.
+
+The usage page's spec passes only while the gateway is free for everybody.
+What a run writes stays in the relay. Pushes and links that open the app
+are Android's, so they are tried by hand on a phone.
+
 ## Releasing the app
 
 Pushing a version tag, `v<the version in src-tauri/tauri.conf.json>`, runs
