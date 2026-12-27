@@ -15,14 +15,20 @@ struct Martas {
     node: ToolNode,
     bundle: BundleHash,
     items: TopicId,
+    credentials: Credentials,
     _dir: tempfile::TempDir,
 }
 
 fn list_of(credentials: &Credentials) -> Arc<Tool> {
+    list_showing(credentials, "<h1>Compra</h1>")
+}
+
+/// The same tool to whoever has only its bundle: anyone can copy a genesis.
+fn list_showing(credentials: &Credentials, page: &str) -> Arc<Tool> {
     let author = tool_node::author(&credentials.verifying_key());
     let tool = TestTool::new()
         .name("Compra")
-        .ui("index.html", "<h1>Compra</h1>")
+        .ui("index.html", page)
         .public_topic("items")
         .op(
             "items",
@@ -70,6 +76,7 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
         items: items.id(),
         node,
         bundle,
+        credentials,
         _dir: dir,
     }
 }
@@ -359,6 +366,42 @@ async fn a_bundle_its_author_never_published_is_not_shown() {
     let nowhere: BundleHash = "ab".repeat(32).parse().unwrap();
     let (_, failed) = Page::open(&viewer, nowhere).await;
     assert_eq!(failed["kind"], "failed", "{failed}");
+    marta.node.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn versions_its_author_never_published_hold_up_nobody() {
+    let relay = MemRelay::default();
+    let marta = marta_shares(&relay, true).await;
+    let limits = Limits {
+        versions_timeout: Duration::from_secs(8),
+        ..limits()
+    };
+    let viewer = viewer(&relay, limits).await;
+    let mut asking = Vec::new();
+    for copy in 0..3 {
+        let forged = list_showing(&marta.credentials, &format!("<h1>{copy}</h1>"));
+        let blobs = marta.node.blobs();
+        let all_blobs = blobs.blobs_of_every_tool();
+        let _kept = all_blobs.put_bundle(forged.bundle()).await.unwrap();
+        blobs.upload_bundle(forged.bundle().hash()).await.unwrap();
+        let url = format!(
+            "{}/__socket/{}",
+            viewer.url.replace("http", "ws"),
+            forged.bundle().hash().link_name()
+        );
+        asking.push(connect_async(url).await.unwrap());
+    }
+    tokio::time::sleep(Duration::from_secs(1)).await;
+
+    let asked = std::time::Instant::now();
+    let (_, ready) = Page::open(&viewer, marta.bundle).await;
+    assert_eq!(ready["kind"], "ready", "{ready}");
+    let waited = asked.elapsed();
+    assert!(waited < Duration::from_secs(5), "waited {waited:?}");
+    let tool = ready["tool"].as_str().unwrap();
+    let shown = get(&format!("{}/__tool/{tool}/index.html", viewer.url)).await;
+    assert!(shown.text().await.unwrap().contains("<h1>Compra</h1>"));
     marta.node.close().await;
 }
 
