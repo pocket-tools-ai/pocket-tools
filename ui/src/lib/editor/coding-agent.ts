@@ -14,7 +14,7 @@ export const MAX_TURNS = 40;
 /** The answer of a model that finished without a word. */
 export const NOTHING_SAID = 'Done.';
 
-export type Work = 'change' | 'question' | 'introduction';
+export type Work = 'change' | 'question' | 'introduction' | 'summary';
 
 export type RequestEnd =
 	{ answered: string } | { stopped: true } | { failed: string };
@@ -30,7 +30,7 @@ export interface RequestInfo {
 }
 
 export const readsOnly = (asked: AgentRequest['kind']) =>
-	asked === 'question' || asked === 'description';
+	asked === 'question' || asked === 'description' || asked === 'summary';
 
 export const requestInfoOf = (message: UIMessage): RequestInfo | undefined =>
 	message.role === 'user' ? message.metadata?.opening : undefined;

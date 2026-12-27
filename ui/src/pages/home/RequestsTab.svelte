@@ -5,16 +5,33 @@
 	import MdiIcon from '../../lib/MdiIcon.svelte';
 	import {
 		tryOutChangeRequest,
-		whatItChanges,
+		whatItDoes,
 		whenSent,
+		withdrawChangeRequest,
 	} from '../../lib/change-requests';
 	import { m } from '../../lib/paraglide/messages.js';
-	import { requestsToAnswer } from '../../lib/requests-to-answer.svelte';
+	import {
+		myRequests,
+		requestsToAnswer,
+	} from '../../lib/requests-of-all-tools.svelte';
 
-	const requests = requestsToAnswer();
+	const incoming = requestsToAnswer();
+	const outgoing = myRequests();
+	const isEmpty = $derived(
+		!incoming.isPending &&
+			!outgoing.isPending &&
+			incoming.all.length === 0 &&
+			outgoing.all.length === 0,
+	);
+	const stateOf = {
+		waiting: m.tool_my_request_waiting,
+		accepted: m.tool_my_request_accepted,
+		declined: m.tool_my_request_declined,
+		withdrawn: m.change_request_withdrawn,
+	};
 </script>
 
-{#if !requests.isPending && requests.all.length === 0}
+{#if isEmpty}
 	<div class="empty" data-testid="requests-empty">
 		<div class="empty-icon">
 			<MdiIcon path={mdiInboxArrowDownOutline} size={64} />
@@ -23,23 +40,56 @@
 		<BlockFooter>{m.change_requests_empty_hint()}</BlockFooter>
 	</div>
 {:else}
-	<List mediaList insetIos strongIos dividersIos>
-		{#each requests.all as { tool, request } (request.hash)}
-			<ListItem
-				link="#"
-				title={tool.name}
-				after={whenSent(request)}
-				text={whatItChanges(request)}
-				data-testid="requests-request"
-				data-behind-main={request.isBehindMain}
-				onClick={() => tryOutChangeRequest(tool.id, request)}
-			>
-				{#snippet media()}
-					{#if tool.iconUrl}<img class="icon" src={tool.iconUrl} alt="" />{/if}
-				{/snippet}
-			</ListItem>
-		{/each}
-	</List>
+	{#if incoming.all.length > 0}
+		<BlockTitle>{m.change_requests_incoming()}</BlockTitle>
+		<List mediaList insetIos strongIos dividersIos>
+			{#each incoming.all as { tool, request } (request.hash)}
+				<ListItem
+					link="#"
+					title={tool.name}
+					after={whenSent(request)}
+					text={whatItDoes(request)}
+					data-testid="requests-request"
+					data-behind-main={request.isBehindMain}
+					onClick={() => tryOutChangeRequest(tool.id, request)}
+				>
+					{#snippet media()}
+						{#if tool.iconUrl}<img
+								class="icon"
+								src={tool.iconUrl}
+								alt=""
+							/>{/if}
+					{/snippet}
+				</ListItem>
+			{/each}
+		</List>
+	{/if}
+	{#if outgoing.all.length > 0}
+		<BlockTitle>{m.change_requests_outgoing()}</BlockTitle>
+		<List mediaList insetIos strongIos dividersIos>
+			{#each outgoing.all as { tool, request } (request.hash)}
+				{@const isWaiting = request.state === 'waiting'}
+				<ListItem
+					link={isWaiting ? '#' : undefined}
+					title={tool.name}
+					subtitle={stateOf[request.state]()}
+					after={whenSent(request)}
+					text={whatItDoes(request)}
+					data-testid="requests-mine"
+					data-state={request.state}
+					onClick={() => isWaiting && withdrawChangeRequest(tool, request)}
+				>
+					{#snippet media()}
+						{#if tool.iconUrl}<img
+								class="icon"
+								src={tool.iconUrl}
+								alt=""
+							/>{/if}
+					{/snippet}
+				</ListItem>
+			{/each}
+		</List>
+	{/if}
 {/if}
 
 <style>

@@ -489,6 +489,18 @@ export class Conversation {
 		});
 	}
 
+	/** What the person changed, for the author it goes to as a change request.
+	 * Undefined when it couldn't be written: the request goes without. */
+	async summarizeForAuthor(): Promise<string | undefined> {
+		return this.whileRunning('summary', async () => {
+			const outcome = await this.askRetryingOnceGranted({
+				kind: 'summary',
+				language: languageName(),
+			});
+			return typeof outcome === 'object' ? outcome.answered : undefined;
+		});
+	}
+
 	private removeLastRequest() {
 		const last = this.chat.messages
 			.filter(message => requestInfoOf(message))

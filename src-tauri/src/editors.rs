@@ -112,6 +112,11 @@ pub enum AgentRequest {
     Description {
         language: String,
     },
+    /// What the person changed, for the author of each tool that will get it as a change
+    /// request, told in `language` as `Description` is.
+    Summary {
+        language: String,
+    },
     /// Brings the change request's side of the conflicts into the draft. Only once: if this does
     /// not finish, they stay as the newest version has them.
     Resolution,

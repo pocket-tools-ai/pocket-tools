@@ -173,6 +173,10 @@ impl Editor {
                     language,
                 }
             }
+            (AgentRequest::Summary { language }, target) => Request::Summarize {
+                language,
+                is_someone_elses: matches!(target, EditTarget::SomeoneElses),
+            },
             (AgentRequest::Resolution, EditTarget::ChangeRequest { conflicts, .. }) => {
                 resolved = std::mem::take(&mut *locked(conflicts));
                 Request::Resolve(&resolved)

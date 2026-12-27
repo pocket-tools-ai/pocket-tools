@@ -37,7 +37,11 @@
 	const access = new GatewayAccess();
 	const conversation = new Conversation(editorId, access);
 	const talk = new LiveTalk(draft, conversation);
-	const editorExit = new EditorExit(draft, () => f7router.back());
+	const editorExit = new EditorExit(
+		draft,
+		() => f7router.back(),
+		() => conversation.summarizeForAuthor(),
+	);
 
 	const isTextBoxShown = $derived(talk.talkState === 'off');
 

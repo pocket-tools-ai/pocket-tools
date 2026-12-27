@@ -472,6 +472,29 @@ fn a_change_request_is_described_from_what_its_files_change() {
     );
 }
 
+#[test]
+fn a_change_to_propose_is_summed_up_from_what_the_person_changed() {
+    let running = shopping_list();
+    let changed = TestTool::from(running.bundle())
+        .ui("index.html", "<h1>Llista verda</h1>")
+        .bundle();
+    let draft = Draft::of(running.clone()).with_files(&changed);
+
+    let (_, opening) = Attempt::begin(
+        &draft,
+        Vec::new(),
+        Request::Summarize {
+            language: "Catalan",
+            is_someone_elses: true,
+        },
+    );
+
+    assert!(opening.contains("Answer in Catalan."));
+    assert!(opening.contains(&format!("## {}", draft.name())));
+    assert!(opening.contains("### ui/index.html"));
+    assert!(opening.contains("<h1>Llista verda</h1>"));
+}
+
 mod other_tools {
     use serde_json::json;
     use tool::testing::definition;

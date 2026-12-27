@@ -20,6 +20,7 @@ pub const MAX_DRAFT_BYTES: usize = 8 * 1024 * 1024;
 const START_IT: &str = include_str!("requests/start_it.md").trim_ascii_end();
 const NAME_IT: &str = include_str!("requests/name_it.md").trim_ascii_end();
 const DESCRIBE: &str = include_str!("requests/describe.md").trim_ascii_end();
+const SUMMARIZE: &str = include_str!("requests/summarize.md").trim_ascii_end();
 const RESOLVE: &str = include_str!("requests/resolve.md").trim_ascii_end();
 const CHECK_FAILS: &str = include_str!("requests/check_fails.md").trim_ascii_end();
 
@@ -31,6 +32,12 @@ pub enum Request<'a> {
         base: &'a ToolBundle,
         requested: &'a ToolBundle,
         language: &'a str,
+    },
+    /// What the person changed, for the author of each tool that gets it as a change
+    /// request: this one if `is_someone_elses`, and each other tool not theirs.
+    Summarize {
+        language: &'a str,
+        is_someone_elses: bool,
     },
     Resolve(&'a [Conflict]),
 }
@@ -126,7 +133,9 @@ impl Request<'_> {
     fn mode(&self) -> Mode {
         match self {
             Request::Change(_) | Request::Resolve(_) => Mode::Change,
-            Request::Question(_) | Request::Describe { .. } => Mode::Question,
+            Request::Question(_) | Request::Describe { .. } | Request::Summarize { .. } => {
+                Mode::Question
+            }
         }
     }
 
@@ -145,20 +154,24 @@ impl Request<'_> {
                 requested,
                 language,
             } => {
-                let mut asked = format!("{DESCRIBE} Answer in {language}.");
-                let (was, asks) = (base.files(), requested.files());
-                let paths: BTreeSet<&String> = was.keys().chain(asks.keys()).collect();
-                for path in paths
-                    .into_iter()
-                    .filter(|path| !is_written_only_by_the_app(path))
-                {
-                    if was.get(path) != asks.get(path) {
-                        asked.push_str(&format!(
-                            "\n\n## {path}\n\nAs it was:\n{}\n\nAs they would have it:\n{}",
-                            shown(was.get(path)),
-                            shown(asks.get(path)),
-                        ));
-                    }
+                let changes = changed_files_shown(base, requested, "##");
+                format!("{DESCRIBE} Answer in {language}.{changes}")
+            }
+            Request::Summarize {
+                language,
+                is_someone_elses,
+            } => {
+                let mut asked = format!("{SUMMARIZE} Answer in {language}.");
+                let mut tool_changed = |name: &str, was: &ToolBundle, asks: &ToolBundle| {
+                    let changes = changed_files_shown(was, asks, "###");
+                    asked.push_str(&format!("\n\n## {name}{changes}"));
+                };
+                if *is_someone_elses {
+                    tool_changed(&draft.name(), draft.base.tool().bundle(), &draft.files);
+                }
+                for changed in draft.changed_tools().filter(|it| !it.before().is_author) {
+                    let before = &changed.before().tool;
+                    tool_changed(before.name(), before.bundle(), changed.files());
                 }
                 asked
             }
@@ -461,4 +474,24 @@ impl Attempt {
         };
         Ok(draft.replace_files_and_changed_tools(files, changed_tools))
     }
+}
+
+/// Each file that differs, under a `heading` of its path.
+fn changed_files_shown(was: &ToolBundle, asks: &ToolBundle, heading: &str) -> String {
+    let (was, asks) = (was.files(), asks.files());
+    let paths: BTreeSet<&String> = was.keys().chain(asks.keys()).collect();
+    let mut shown_files = String::new();
+    for path in paths
+        .into_iter()
+        .filter(|path| !is_written_only_by_the_app(path))
+    {
+        if was.get(path) != asks.get(path) {
+            shown_files.push_str(&format!(
+                "\n\n{heading} {path}\n\nAs it was:\n{}\n\nAs they would have it:\n{}",
+                shown(was.get(path)),
+                shown(asks.get(path)),
+            ));
+        }
+    }
+    shown_files
 }

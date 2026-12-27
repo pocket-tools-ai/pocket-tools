@@ -43,15 +43,13 @@
 
 	const toolId = $derived(f7route.params.toolId);
 	const toolQuery = createQuery(() => toolQueries.tool(toolId));
-	const myNewestRequest = createQuery(() =>
-		toolQueries.myNewestChangeRequest(toolId),
-	);
+	const myRequests = createQuery(() => toolQueries.myChangeRequests(toolId));
 	const installed = createQuery(() => toolQueries.installed());
 	const callPermissions = createQuery(() =>
 		toolQueries.bridgedCallPermissions(toolId),
 	);
 	const tool = $derived(toolQuery.data);
-	const myRequest = $derived(myNewestRequest.data);
+	const myRequest = $derived(myRequests.data?.[0]);
 
 	// Only a desktop has where to put the file.
 	const actions = $derived(
@@ -125,6 +123,7 @@
 						waiting: m.tool_my_request_waiting(),
 						accepted: m.tool_my_request_accepted(),
 						declined: m.tool_my_request_declined(),
+						withdrawn: m.change_request_withdrawn(),
 					}[myRequest.state]}
 					data-testid="tool-manage-my-request"
 					data-state={myRequest.state}

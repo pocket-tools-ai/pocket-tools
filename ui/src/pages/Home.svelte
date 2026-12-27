@@ -22,7 +22,7 @@
 	import { alertOnFailure } from '../lib/dialogs';
 	import { m } from '../lib/paraglide/messages.js';
 	import { showEditor } from '../lib/show-editor';
-	import { requestsToAnswer } from '../lib/requests-to-answer.svelte';
+	import { requestsToAnswer } from '../lib/requests-of-all-tools.svelte';
 	import RequestsTab from './home/RequestsTab.svelte';
 	import SettingsTab from './home/SettingsTab.svelte';
 	import ToolsTab from './home/ToolsTab.svelte';

@@ -118,6 +118,11 @@ export type AgentRequest = { kind: "change"; request: string } | { kind: "questi
  */
 { kind: "description"; language: string } | 
 /**
+ *  What the person changed, for the author of each tool that will get it as a change
+ *  request, told in `language` as `Description` is.
+ */
+{ kind: "summary"; language: string } | 
+/**
  *  Brings the change request's side of the conflicts into the draft. Only once: if this does
  *  not finish, they stay as the newest version has them.
  */

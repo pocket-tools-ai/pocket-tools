@@ -77,9 +77,9 @@ impl KnownVersions {
     pub async fn my_change_requests(&self, blobs: &Blobs) -> Vec<ChangeRequestInfo> {
         let mut mine = Vec::new();
         let newest_first = self.change_requests.iter().rev();
-        for request in newest_first.filter(|request| {
-            request.author == self.me && request.state != RequestState::Withdrawn
-        }) {
+        for request in newest_first
+            .filter(|request| request.author == self.me && request.state != RequestState::Withdrawn)
+        {
             mine.push(self.info(request, blobs).await);
         }
         mine

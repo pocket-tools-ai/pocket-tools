@@ -59,10 +59,11 @@ export const toolQueries = {
 			queryKey: keys.changeRequestsToAnswer(toolId),
 			queryFn: () => commands.changeRequestsToAnswer(toolId),
 		}),
-	myNewestChangeRequest: (toolId: string) =>
+	/** Newest first. */
+	myChangeRequests: (toolId: string) =>
 		queryOptions({
-			queryKey: keys.myNewestChangeRequest(toolId),
-			queryFn: () => commands.myNewestChangeRequest(toolId),
+			queryKey: keys.myChangeRequests(toolId),
+			queryFn: () => commands.myChangeRequests(toolId),
 		}),
 	bridgedCallPermissions: (toolId: string) =>
 		queryOptions({

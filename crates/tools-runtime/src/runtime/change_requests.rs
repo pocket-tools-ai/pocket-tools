@@ -138,7 +138,9 @@ impl ToolsRuntime {
     ) -> Result<(), ToolsRuntimeError> {
         let tool = self.compiled_tool(tool_id).await?;
         self.change_versions(tool, async |node| {
-            node.versions().withdraw_change_request(change_request).await
+            node.versions()
+                .withdraw_change_request(change_request)
+                .await
         })
         .await?;
         Ok(())

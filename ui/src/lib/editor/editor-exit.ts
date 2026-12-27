@@ -13,7 +13,11 @@ interface HandingIn {
 	label: () => string;
 	confirm: () => string;
 	/** Gives what to say once it is done, if anything. */
-	handIn: (editorId: string, name: string) => Promise<string | undefined>;
+	handIn: (
+		editorId: string,
+		name: string,
+		summary: string,
+	) => Promise<string | undefined>;
 	failed: () => string;
 }
 
@@ -21,8 +25,8 @@ const HANDING_IN: Record<EditorMode, HandingIn> = {
 	creating: {
 		label: m.editor_save,
 		confirm: m.editor_create_confirm,
-		async handIn(editorId, name) {
-			await mutate(commands.createTool(editorId));
+		async handIn(editorId, name, summary) {
+			await mutate(commands.createTool(editorId, summary));
 			return m.editor_created({ name: escapeHtml(name) });
 		},
 		failed: m.editor_finish_failed,
@@ -30,8 +34,8 @@ const HANDING_IN: Record<EditorMode, HandingIn> = {
 	editing: {
 		label: m.editor_save,
 		confirm: m.editor_save_confirm,
-		async handIn(editorId) {
-			await mutate(commands.publishNewVersion(editorId));
+		async handIn(editorId, _, summary) {
+			await mutate(commands.publishNewVersion(editorId, summary));
 			return m.tool_edit_published();
 		},
 		failed: m.editor_finish_failed,
@@ -39,8 +43,8 @@ const HANDING_IN: Record<EditorMode, HandingIn> = {
 	suggesting: {
 		label: m.editor_suggest,
 		confirm: m.editor_suggest_confirm,
-		async handIn(editorId) {
-			await mutate(commands.createChangeRequest(editorId));
+		async handIn(editorId, _, summary) {
+			await mutate(commands.createChangeRequest(editorId, summary));
 			return m.tool_edit_requested();
 		},
 		failed: m.editor_send_failed,
@@ -48,8 +52,8 @@ const HANDING_IN: Record<EditorMode, HandingIn> = {
 	tryingRequest: {
 		label: m.editor_accept,
 		confirm: m.editor_accept_confirm,
-		async handIn(editorId) {
-			await mutate(commands.acceptChangeRequest(editorId));
+		async handIn(editorId, _, summary) {
+			await mutate(commands.acceptChangeRequest(editorId, summary));
 			return m.tool_change_request_accepted();
 		},
 		failed: m.editor_accept_failed,
@@ -59,8 +63,8 @@ const HANDING_IN: Record<EditorMode, HandingIn> = {
 /** The draft is as it was: only other tools changed with it. */
 const HANDING_IN_OTHER_TOOLS: Omit<HandingIn, 'label'> = {
 	confirm: m.editor_save_other_tools_confirm,
-	async handIn(editorId) {
-		const saved = await mutate(commands.saveOtherTools(editorId));
+	async handIn(editorId, _, summary) {
+		const saved = await mutate(commands.saveOtherTools(editorId, summary));
 		if (saved.length === 0) return undefined;
 		return saved.some(({ isAuthor }) => isAuthor)
 			? m.tool_edit_published()
@@ -91,10 +95,18 @@ export class EditorExit {
 	isHandingInOrDeclining = false;
 	private draft: Draft;
 	private leaveEditor: () => void;
+	private summarizeForAuthor: () => Promise<string | undefined>;
+	/** The summary is being written, and a second tap would ask twice. */
+	private isSummarizing = false;
 
-	constructor(draft: Draft, leaveEditor: () => void) {
+	constructor(
+		draft: Draft,
+		leaveEditor: () => void,
+		summarizeForAuthor: () => Promise<string | undefined>,
+	) {
 		this.draft = draft;
 		this.leaveEditor = leaveEditor;
+		this.summarizeForAuthor = summarizeForAuthor;
 	}
 
 	get mode() {
@@ -117,9 +129,18 @@ export class EditorExit {
 			handingIn.confirm(),
 			...changedOtherToolsTexts(changedOtherTools),
 		];
-		f7.dialog.confirm(asked.join('<br><br>'), escapeHtml(name), () =>
-			this.handIn(handingIn, name),
-		);
+		// Whoever gets a change request is told what it does in the words of
+		// whoever asks: written before the editor goes, which stops its model.
+		const isAsked =
+			(isHandedIn && mode === 'suggesting') ||
+			changedOtherTools.some(({ isAuthor }) => !isAuthor);
+		f7.dialog.confirm(asked.join('<br><br>'), escapeHtml(name), async () => {
+			if (this.isSummarizing) return;
+			this.isSummarizing = true;
+			const summary = isAsked ? await this.summarizeForAuthor() : undefined;
+			this.isSummarizing = false;
+			this.handIn(handingIn, name, summary ?? '');
+		});
 	}
 
 	async quit() {
@@ -140,6 +161,7 @@ export class EditorExit {
 	private async handIn(
 		{ handIn, failed }: Pick<HandingIn, 'handIn' | 'failed'>,
 		name: string,
+		summary: string,
 	) {
 		// A second tap, before the editor is gone.
 		if (this.isHandingInOrDeclining) return;
@@ -152,8 +174,8 @@ export class EditorExit {
 			})
 			.open();
 		const handedIn = await alertOnFailure(failed(), async () => {
-			const said = await handIn(this.draft.editorId, name).finally(() =>
-				working.close(),
+			const said = await handIn(this.draft.editorId, name, summary).finally(
+				() => working.close(),
 			);
 			return { said };
 		});

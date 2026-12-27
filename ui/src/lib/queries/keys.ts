@@ -13,8 +13,8 @@ export const keys = {
 	toolChangeRequests,
 	changeRequestsToAnswer: (toolId: string) =>
 		[...toolChangeRequests(toolId), 'toAnswer'] as const,
-	myNewestChangeRequest: (toolId: string) =>
-		[...toolChangeRequests(toolId), 'myNewest'] as const,
+	myChangeRequests: (toolId: string) =>
+		[...toolChangeRequests(toolId), 'mine'] as const,
 	bridgedCallPermissions: (toolId: string) =>
 		['tool', toolId, 'bridged-call-permissions'] as const,
 	draft: (editorId: string) => ['draft', editorId] as const,
