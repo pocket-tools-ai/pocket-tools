@@ -16,10 +16,10 @@ const LONGEST_RETRY: Duration = Duration::from_secs(5 * 60);
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
-/// Told again also when a tool closes, since it may have followed new topics while it ran.
+/// Not left for when a tool closes: a phone may end the app before that.
 pub async fn keep_followed_topics_pushed(tools: ToolsRuntime, supabase: Supabase) {
     let mut changes = Box::pin(tools.changes());
-    let mut nodes_closed = tools.nodes_closed();
+    let mut followed_topics = tools.followed_topics_may_have_changed();
     let mut told = None;
     let mut retry = SHORTEST_RETRY;
     loop {
@@ -37,7 +37,7 @@ pub async fn keep_followed_topics_pushed(tools: ToolsRuntime, supabase: Supabase
         };
         tokio::select! {
             changed = changes.next() => if changed.is_none() { return },
-            closed = nodes_closed.changed() => if closed.is_err() { return },
+            changed = followed_topics.changed() => if changed.is_err() { return },
             () = sleep_if(retrying) => {}
         }
         tokio::time::sleep(SETTLE).await;

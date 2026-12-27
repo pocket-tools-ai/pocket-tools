@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeSet,
     path::{Path, PathBuf},
     sync::Arc,
     time::Duration,
@@ -9,7 +10,7 @@ use iroh::EndpointAddr;
 use p2panda::{Credentials, RelayUrl, network::MdnsDiscoveryMode, node::AckPolicy};
 use p2panda_store::SqliteStore;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, watch};
 use tool::{Author, Notification, Op, OpHash, Tool, TopicId, api::GrownLog};
 use tool_store::{Database, StoreError, StoreEvent, ToolStore, Topic};
 
@@ -281,6 +282,11 @@ impl ToolNode {
     pub async fn unsubscribe_from_topic(&self, topic_id: &TopicId) -> Result<(), ToolNodeError> {
         self.topics.close(topic_id).await;
         Ok(self.store.topics.unsubscribe(topic_id)?)
+    }
+
+    /// Each is saved as followed before it opens.
+    pub fn open_topics(&self) -> watch::Receiver<BTreeSet<TopicId>> {
+        self.topics.open_topics.open_ids()
     }
 
     pub fn events(&self) -> NodeEvents {

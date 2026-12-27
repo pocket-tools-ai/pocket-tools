@@ -91,7 +91,7 @@ pub struct ToolsRuntime {
     known_versions: Arc<tokio::sync::watch::Sender<HashMap<ToolId, KnownVersions>>>,
     catching_up: Arc<AtomicBool>,
     /// The topics a tool follows may have changed while its node ran.
-    nodes_closed: Arc<tokio::sync::watch::Sender<()>>,
+    followed_topics_may_have_changed: Arc<tokio::sync::watch::Sender<()>>,
     following_personal_space: Arc<std::sync::OnceLock<tokio::task::JoinHandle<()>>>,
 }
 
@@ -145,7 +145,7 @@ impl ToolsRuntime {
             changing: Arc::default(),
             known_versions: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
             catching_up: Arc::default(),
-            nodes_closed: Arc::new(tokio::sync::watch::Sender::new(())),
+            followed_topics_may_have_changed: Arc::new(tokio::sync::watch::Sender::new(())),
             following_personal_space: Arc::default(),
         };
         let following = runtime.follow_personal_space();
@@ -243,8 +243,8 @@ impl ToolsRuntime {
         Ok(followed)
     }
 
-    pub fn nodes_closed(&self) -> tokio::sync::watch::Receiver<()> {
-        self.nodes_closed.subscribe()
+    pub fn followed_topics_may_have_changed(&self) -> tokio::sync::watch::Receiver<()> {
+        self.followed_topics_may_have_changed.subscribe()
     }
 
     pub async fn tool_info(&self, tool_id: ToolId) -> Result<ToolInfo, ToolsRuntimeError> {

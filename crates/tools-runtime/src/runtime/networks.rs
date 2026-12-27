@@ -72,11 +72,11 @@ impl OpenNetwork {
         *self.work_count.borrow() == 0
     }
 
-    async fn close(self, nodes_closed: &watch::Sender<()>) {
+    async fn close(self, followed_topics_may_have_changed: &watch::Sender<()>) {
         self.node.close().await;
         // Only now: until it closes, it may still hear of change requests.
         self.listening.abort();
-        nodes_closed.send_replace(());
+        followed_topics_may_have_changed.send_replace(());
     }
 }
 
@@ -254,7 +254,9 @@ impl ToolsRuntime {
                                 continue;
                             }
                             // What it had left to deliver goes the next time.
-                            still_open.close(&self.nodes_closed).await;
+                            still_open
+                                .close(&self.followed_topics_may_have_changed)
+                                .await;
                         }
                     }
                     let dir = self.data_folder.network_dir(tool_id)?;
@@ -354,7 +356,7 @@ impl ToolsRuntime {
             return;
         };
         let has_relay = self.relays.is_some();
-        let nodes_closed = self.nodes_closed.clone();
+        let followed_topics_may_have_changed = self.followed_topics_may_have_changed.clone();
         let stop_delivering = CancellationToken::new();
         let delivery_stopped = stop_delivering.clone();
         let closing = tokio::spawn(async move {
@@ -364,7 +366,7 @@ impl ToolsRuntime {
                     () = delivery_stopped.cancelled() => return Some(open),
                 }
             }
-            open.close(&nodes_closed).await;
+            open.close(&followed_topics_may_have_changed).await;
             None
         });
         network.closing_in_background = Some(ClosingInBackground {
@@ -378,6 +380,7 @@ impl ToolsRuntime {
         // Listening before the first read, so nothing in between is missed.
         let mut events = node.events();
         let mut arrivals = node.blobs().arrived();
+        let mut open_topics = node.open_topics();
         let (tools, node) = (self.clone(), node.clone());
         tokio::spawn(async move {
             // What the node has already is read first; what its logs have
@@ -424,6 +427,11 @@ impl ToolsRuntime {
                             return;
                         }
                         (new_events, versions_topic_changed) = (Vec::new(), true);
+                        continue;
+                    }
+                    Ok(()) = open_topics.changed() => {
+                        tools.followed_topics_may_have_changed.send_replace(());
+                        (new_events, versions_topic_changed) = (Vec::new(), false);
                         continue;
                     }
                 };
@@ -516,6 +524,28 @@ mod tests {
         tokio::time::timeout(Duration::from_secs(10), synced)
             .await
             .expect("it goes on syncing");
+        device.close().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_topic_followed_in_an_open_tool_is_told_before_it_closes() {
+        let relay = MemRelay::default();
+        let device = Device::new(&relay).await;
+        let compra = device.create(shopping_list()).await;
+        let node = device.tools.open(compra).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let mut told = device.tools.followed_topics_may_have_changed();
+
+        let topic = node
+            .subscribe_to_public_topic("items", "sopar")
+            .await
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(5), told.changed())
+            .await
+            .expect("it is told while the tool is open")
+            .unwrap();
+        let followed = device.tools.followed_topics().unwrap();
+        assert!(followed[&compra].contains(&topic.id()));
         device.close().await;
     }
 
