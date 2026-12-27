@@ -370,6 +370,14 @@ impl ToolNode {
         self.close().await;
     }
 
+    /// Since the node opened. Those that just came may still be on their way into
+    /// `versions`.
+    pub async fn wait_until_versions_synced_with_relay(&self) {
+        if let Some(relay) = &self.relay {
+            relay.wait_until_versions_synced().await;
+        }
+    }
+
     pub async fn wait_until_relay_has_everything(&self, limit: Duration) {
         if let Some(relay) = &self.relay {
             let me = self.credentials.verifying_key();

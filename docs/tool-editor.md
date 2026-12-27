@@ -317,7 +317,8 @@ It runs on the phone. Its loop is TanStack AI's, in the interface
 (`ui/src/lib/editor/conversation.svelte.ts`): it streams the conversation to
 the coding model through the agent gateway, has the app do the tools the
 model asks for, and sends back what they answered, until the model answers
-in words. What the tools do is the app's, in `crates/tool-editor`: each
+in words. What the person sees of it is `conversation-lines.ts`. What the tools
+do is the app's, in `crates/tool-editor`: each
 request works on an attempt, a copy of the draft (`attempt_*` commands),
 which becomes the draft only when the request finishes. The model's replies
 stream into the conversation, and while it works its line says which tool
@@ -433,7 +434,7 @@ Tests stand in for the gateway.
 
 ## The agent gateway
 
-`crates/agent-gateway`, a small server that holds the keys. Phones hold none.
+A Supabase Edge Function that holds the keys. Phones hold none.
 [Its own page](agent-gateway.md) says who it serves and how they pay.
 
 - **The coding model's calls go through the gateway**; the loop, the files,
@@ -518,8 +519,6 @@ talk over it. The other webviews cancel the echo, and they can.
   is on screen in words only. A screenshot would go back with the render's
   report, from the interface, and to the model as an image in the check's
   answer.
-- **Deploying the agent gateway.** It runs next to the local servers in
-  development; it has no droplet recipe yet.
 - **How good the voice is in Catalan.** Nobody measured it. Catalan is on
   Eleven Realtime's list of languages, and that is all that is known. The
   agent's voice is ElevenLabs' default until `scripts/voice-agent.mts` names

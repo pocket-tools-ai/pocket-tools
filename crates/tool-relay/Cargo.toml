@@ -11,10 +11,11 @@ p2panda = { workspace = true }
 p2panda-core = { workspace = true }
 serde = { workspace = true }
 tool = { workspace = true }
+tokio = { version = "1", features = ["time"], optional = true }
 
 [features]
 # MemRelay, for tests of devices that only meet through a relay.
-testing = []
+testing = ["dep:tokio"]
 
 [lints]
 workspace = true

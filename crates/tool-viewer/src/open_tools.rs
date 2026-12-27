@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-use tool::{BundleHash, Tool, ToolError, ToolId};
+use tool::{BlobHash, BundleHash, Tool, ToolError, ToolId};
 use tool_frame::{FolderFile, FolderRequest};
 use tool_node::{Blobs, Credentials, NewestVersionCheck, ToolNode, ToolNodeConfig, ToolNodeError};
 
@@ -17,9 +17,13 @@ use crate::{Config, Limits};
 
 /// Touched each time the tool's node opens or closes.
 const LAST_VIEWED: &str = "last-viewed";
-/// Once some of its author's versions arrived, how long the one a link names
+/// Once the relay has sent its author's versions, how long the one a link names
 /// has to be among them.
 const REST_OF_VERSIONS_TIMEOUT: Duration = Duration::from_secs(2);
+/// A relay that does not answer would otherwise have a made-up link keep a tool
+/// from everybody, though its versions are here.
+const RELAYS_LIST_TIMEOUT: Duration = Duration::from_secs(10);
+const MOST_VERSIONS_TRIED: usize = 5;
 const LOOK_FOR_IDLE_EVERY: Duration = Duration::from_secs(30);
 const LOOK_FOR_FORGOTTEN_EVERY: Duration = Duration::from_secs(60 * 60);
 
@@ -212,14 +216,11 @@ impl OpenTools {
         let tool_id = tool.id();
         let synced_before = self.network_dir(tool_id).exists();
         let node = self.open_node(Arc::new(tool), bundle).await?;
-        let timeout = self.0.limits.versions_timeout;
-        let any_published = node.wait_until_author_published_any_version(timeout).await;
-        let published = any_published
-            && node
-                .wait_until_author_published_bundle(bundle, REST_OF_VERSIONS_TIMEOUT)
-                .await;
-        if !published {
-            let newest = self.newest_published(&node, bundle).await;
+        if !self.is_published(&node, bundle).await {
+            let finding = self.newest_working_version(&node);
+            let newest = tokio::time::timeout(self.0.limits.versions_timeout, finding)
+                .await
+                .unwrap_or_else(|_| Err(ViewError::Fetch("it took too long".to_string())));
             node.close().await;
             // Anyone can hand the relay a bundle: one nobody published is
             // kept no longer than it took to find out. What was synced of the
@@ -257,21 +258,64 @@ impl OpenTools {
         Ok(self.opened(node, bundle))
     }
 
-    async fn newest_published(
+    async fn is_published(&self, node: &ToolNode, bundle: BundleHash) -> bool {
+        let timeout = self.0.limits.versions_timeout;
+        // The versions synced on an earlier visit are here from the start, and
+        // say nothing of the ones published since.
+        let rest_of_versions_came = async {
+            let relays_list = node.wait_until_versions_synced_with_relay();
+            let _ = tokio::time::timeout(RELAYS_LIST_TIMEOUT, relays_list).await;
+            if node.wait_until_author_published_any_version(timeout).await {
+                tokio::time::sleep(REST_OF_VERSIONS_TIMEOUT).await;
+            }
+        };
+        tokio::select! {
+            // It may have come just as the wait for it ended.
+            biased;
+            published = node.wait_until_author_published_bundle(bundle, timeout) => published,
+            () = rest_of_versions_came => false,
+        }
+    }
+
+    async fn newest_working_version(
         &self,
         node: &ToolNode,
-        asked: BundleHash,
     ) -> Result<Option<(Arc<Tool>, BundleHash)>, ViewError> {
         let versions = node.versions().list_versions();
-        let Some(newest) = versions.map_err(ToolNodeError::from)?.pop() else {
-            return Ok(None);
-        };
-        self.fetch(newest.bundle).await?;
-        let checked = node.versions().check_newest_version(asked).await?;
-        Ok(match checked {
-            NewestVersionCheck::Ready { tool, bundle } => Some((tool, bundle)),
-            _ => None,
-        })
+        let versions = versions.map_err(ToolNodeError::from)?;
+        let mut earlier_versions = versions.as_slice();
+        for _ in 0..MOST_VERSIONS_TRIED {
+            let Some((version, before)) = earlier_versions.split_last() else {
+                break;
+            };
+            earlier_versions = before;
+            match self.fetch(version.bundle).await {
+                Ok(_) => {}
+                // The relay may only be failing: the tool would stay open on an
+                // older version for everybody.
+                Err(error @ ViewError::Fetch(_)) if !self.is_missing(version.bundle).await => {
+                    return Err(error);
+                }
+                Err(
+                    error @ (ViewError::Fetch(_) | ViewError::NotShared | ViewError::NotATool(_)),
+                ) => {
+                    tracing::warn!(bundle = %version.bundle, %error, "a version is passed over");
+                    continue;
+                }
+                Err(error) => return Err(error),
+            }
+            let checked = node.versions().check_version(version, before).await?;
+            if let NewestVersionCheck::Ready { tool, bundle } = checked {
+                return Ok(Some((tool, bundle)));
+            }
+            tracing::warn!(bundle = %version.bundle, ?checked, "a version is refused");
+        }
+        Ok(None)
+    }
+
+    async fn is_missing(&self, bundle: BundleHash) -> bool {
+        let blob = BlobHash::from(bundle);
+        matches!(self.0.relays.blobs.has(&blob).await, Ok(false))
     }
 
     fn opened(&self, node: ToolNode, bundle: BundleHash) -> OpenTool {

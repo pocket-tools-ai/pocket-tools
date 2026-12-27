@@ -1,9 +1,4 @@
-import {
-	type UIMessage,
-	chat,
-	combineStrategies,
-	untilFinishReason,
-} from '@tanstack/ai';
+import { chat } from '@tanstack/ai';
 import {
 	type ChatClientPersistence,
 	type ChatPersistedState,
@@ -32,13 +27,21 @@ import {
 	attemptTools,
 	checkFailureMessage,
 	codingModel,
-	describeToolCall,
 	failureReason,
+	finalAnswerText,
+	logToolDurations,
 	messagesForModel,
-	readsOnly,
 	requestInfoOf,
-	textOf,
+	wasCutOff,
 } from './coding-agent';
+import {
+	type Asking,
+	conversationLinesFrom,
+	shownOnlyMessage,
+	withLineText,
+	withRequestEnded,
+	withoutRequest,
+} from './conversation-lines';
 import {
 	NO_WORDING,
 	type RequestWording,
@@ -48,11 +51,6 @@ import {
 export type Request = 'change' | 'question';
 
 export type Summarized = RequestWording | 'stopped';
-
-export interface ConversationLine extends Line {
-	id: string;
-	isWorking?: boolean;
-}
 
 /** The person was already told. `granted` resolves once they answered the offer
  * of what was missing. */
@@ -67,74 +65,18 @@ export class RequestRefused extends Error {
 
 const STOPPED = 'The person stopped it. Nothing changed.';
 const TOO_MANY_STEPS = 'the change took too many steps and was dropped';
-/** The model never sees these lines. */
-const SHOWN_ONLY_ACTIVITY = 'editor.said';
+const MAX_CONTINUATIONS_AFTER_CUT_OFFS = 3;
+const CUT_OFF_PROMPT =
+	'Your last answer was cut off before its end, and no tool it called ran. Go on from there in shorter answers: write a large file as a first part, and add the rest with edit_file.';
 
-interface ShownOnlyLine {
-	from: Line['from'];
-	text: string;
-}
+type ModelMessageToSend = Parameters<
+	ReturnType<typeof createChat>['sendMessage']
+>[0];
 
 type Outcome =
 	| { answered: string; changed: boolean }
 	| { ended: Exclude<RequestEnd, { answered: string }> }
 	| { refused: Promise<boolean> };
-
-interface Asking {
-	id: string;
-	asked: AgentRequest['kind'];
-	typed?: string;
-}
-
-const shownOnlyMessage = (
-	id: string,
-	from: Line['from'],
-	text: string,
-): UIMessage => ({
-	id,
-	role: 'activity',
-	parts: [
-		{
-			type: 'activity',
-			activityType: SHOWN_ONLY_ACTIVITY,
-			content: { from, text },
-		},
-	],
-});
-
-const shownOnlyLineOf = (message: UIMessage): ShownOnlyLine | undefined => {
-	const part = message.parts[0];
-	return message.role === 'activity' &&
-		part?.type === 'activity' &&
-		part.activityType === SHOWN_ONLY_ACTIVITY
-		? (part.content as ShownOnlyLine)
-		: undefined;
-};
-
-/** Never what the model says: its answer would show before it is one. */
-function progressOf(asked: AgentRequest['kind'], after: UIMessage[]) {
-	const part = after
-		.filter(message => message.role === 'assistant')
-		.flatMap(message => message.parts)
-		.filter(part => part.type === 'tool-call')
-		.at(-1);
-	if (part?.type === 'tool-call') {
-		let input = part.input as Record<string, unknown> | undefined;
-		try {
-			input ??= JSON.parse(part.arguments);
-		} catch {
-			// Its arguments are still coming.
-		}
-		return describeToolCall(part.name, input ?? {});
-	}
-	return readsOnly(asked) ? '' : m.editor_changing();
-}
-
-function endedText(ended: RequestEnd): string {
-	if ('answered' in ended) return ended.answered;
-	if ('stopped' in ended) return m.editor_stopped();
-	return m.editor_failed({ why: ended.failed });
-}
 
 /** One write at a time, always of the latest. */
 function draftPersistence(editorId: string): ChatClientPersistence {
@@ -177,6 +119,7 @@ export class Conversation {
 	private instructions = '';
 	private turnsLeft = 0;
 	private turnsTaken = 0;
+	private answerBegan = false;
 	private stopping = false;
 
 	/** Within a component, for the chat to end with it. */
@@ -192,109 +135,30 @@ export class Conversation {
 		});
 	}
 
-	private currentLines(): ConversationLine[] {
-		const messages = this.chat.messages;
-		const lines: ConversationLine[] = [];
-		const last = messages.filter(message => requestInfoOf(message)).at(-1);
-		// An answer is shown as its request, which waited for it.
-		const requestOfAnswer = new Map(
-			messages.flatMap(message => {
-				const answerLine = requestInfoOf(message)?.answerLine;
-				return answerLine ? [[answerLine, message.id] as const] : [];
-			}),
-		);
-		messages.forEach((message, at) => {
-			const said = shownOnlyLineOf(message);
-			const id = requestOfAnswer.get(message.id) ?? message.id;
-			if (said) return lines.push({ id, ...said });
-			const opening = requestInfoOf(message);
-			if (!opening) return;
-			if (opening.typed)
-				lines.push({
-					id: `${message.id}-typed`,
-					from: 'person',
-					text: opening.typed,
-				});
-			if (opening.answerLine) return;
-			if (opening.ended)
-				return lines.push({
-					id: message.id,
-					from: 'agent',
-					text: endedText(opening.ended),
-				});
-			// One left while it ran never ended.
-			if (message !== last || !this.running)
-				return lines.push({
-					id: message.id,
-					from: 'agent',
-					text: m.editor_stopped(),
-				});
-			const after = messages.slice(at + 1);
-			const text = progressOf(opening.asked, after);
-			lines.push({ id: message.id, from: 'agent', text, isWorking: true });
+	private currentLines() {
+		const { isBusy, asking } = this;
+		return conversationLinesFrom(this.chat.messages, {
+			isRunning: isBusy,
+			asking,
 		});
-		const asking = this.asking;
-		if (asking) {
-			if (asking.typed)
-				lines.push({
-					id: `${asking.id}-typed`,
-					from: 'person',
-					text: asking.typed,
-				});
-			const text = progressOf(asking.asked, []);
-			lines.push({ id: asking.id, from: 'agent', text, isWorking: true });
-		}
-		return lines;
 	}
 
 	addLineOnlyForPerson(from: Line['from'], text: string): string {
-		const id = `said-${crypto.randomUUID()}`;
-		this.chat.setMessages([
-			...this.chat.messages,
-			shownOnlyMessage(id, from, text),
-		]);
-		return id;
+		const line = shownOnlyMessage(from, text);
+		this.chat.setMessages([...this.chat.messages, line]);
+		return line.id;
 	}
 
 	replaceLineText(id: string, text: string) {
-		this.chat.setMessages(
-			this.chat.messages.map(message => {
-				const said = shownOnlyLineOf(message);
-				if (message.id !== id || !said) return message;
-				const content = { ...said, text };
-				return {
-					...message,
-					parts: [
-						{ type: 'activity', activityType: SHOWN_ONLY_ACTIVITY, content },
-					],
-				};
-			}),
-		);
+		this.chat.setMessages(withLineText(this.chat.messages, id, text));
 	}
 
-	/** Its answer goes last, where it came, after what was said meanwhile. */
 	private markRequestEnded(id: string, ended: RequestEnd) {
-		const answerLine = `said-${crypto.randomUUID()}`;
-		const answer = shownOnlyMessage(answerLine, 'agent', endedText(ended));
-		const marked = this.chat.messages.map(message => {
-			const opening = requestInfoOf(message);
-			if (message.id !== id || !opening) return message;
-			return {
-				...message,
-				metadata: {
-					...message.metadata,
-					opening: { ...opening, ended, answerLine },
-				},
-			};
-		});
-		this.chat.setMessages([...marked, answer]);
+		this.chat.setMessages(withRequestEnded(this.chat.messages, id, ended));
 	}
 
-	/** With everything after it. */
 	private removeRequest(id: string) {
-		const messages = this.chat.messages;
-		const at = messages.findIndex(message => message.id === id);
-		if (at >= 0) this.chat.setMessages(messages.slice(0, at));
+		this.chat.setMessages(withoutRequest(this.chat.messages, id));
 	}
 
 	/** Resolves with whether what was missing is there, once the person
@@ -336,13 +200,23 @@ export class Conversation {
 			// A check renders the attempt's files as they are when it runs:
 			// a write asked for in the same turn must land first.
 			toolExecution: 'sequential',
-			agentLoopStrategy: combineStrategies([
-				({ iterationCount }) => {
-					this.turnsTaken = iterationCount;
-					return iterationCount < turnsLeft;
+			agentLoopStrategy: ({ iterationCount }) => {
+				this.turnsTaken = iterationCount;
+				return iterationCount < turnsLeft;
+			},
+			middleware: [
+				logToolDurations,
+				{
+					name: 'answer-began',
+					onBeforeModelCall: () => {
+						this.answerBegan = false;
+					},
+					onChunk: (_, { type }) => {
+						if (type !== 'RUN_STARTED' && type !== 'RUN_ERROR')
+							this.answerBegan = true;
+					},
 				},
-				untilFinishReason(['length']),
-			]),
+			],
 			abortController,
 			threadId: input.threadId,
 			runId: input.runId,
@@ -355,8 +229,7 @@ export class Conversation {
 		const after = messages.slice(
 			messages.findIndex(message => message.id === id) + 1,
 		);
-		const answer = after.filter(message => message.role === 'assistant').at(-1);
-		return (answer && textOf(answer)) || NOTHING_SAID;
+		return finalAnswerText(after, CUT_OFF_PROMPT) || NOTHING_SAID;
 	}
 
 	private async run(request: AgentRequest, typed?: string) {
@@ -389,29 +262,46 @@ export class Conversation {
 		);
 	}
 
+	/** Resolves once the model stopped, with what broke it if anything did. */
+	private async sendToModel(message: ModelMessageToSend) {
+		this.turnsTaken = 0;
+		this.answerBegan = false;
+		const answered = this.chat.sendMessage(message);
+		this.asking = undefined;
+		await answered;
+		this.turnsLeft -= this.turnsTaken;
+		return this.chat.error;
+	}
+
 	private async runToItsEnd(
 		id: string,
 		request: AgentRequest,
 		typed?: string,
 	): Promise<Outcome> {
-		const { editorId, chat } = this;
+		const { editorId } = this;
 		const stopped: Outcome = { ended: { stopped: true } };
 		const begun = await mutate(commands.attemptBegin(editorId, request));
 		if (this.stopping) return stopped;
 		this.instructions = begun.instructions;
 		const opening: RequestInfo = { asked: request.kind, typed };
-		let sending = chat.sendMessage({
+		let message: ModelMessageToSend = {
 			id,
 			content: begun.opening,
 			metadata: { opening },
-		});
-		this.asking = undefined;
+		};
+		let continuationsLeft = MAX_CONTINUATIONS_AFTER_CUT_OFFS;
 		for (;;) {
-			this.turnsTaken = 0;
-			await sending;
-			this.turnsLeft -= this.turnsTaken;
+			const error = await this.sendToModel(message);
 			if (this.stopping) return stopped;
-			const error = chat.error;
+			if (
+				error &&
+				continuationsLeft > 0 &&
+				wasCutOff(error, this.answerBegan)
+			) {
+				continuationsLeft--;
+				message = CUT_OFF_PROMPT;
+				continue;
+			}
 			if (error) {
 				const refused = refusalReasonOf(error);
 				return refused
@@ -419,10 +309,10 @@ export class Conversation {
 					: { ended: { failed: failureReason(error) } };
 			}
 			if (this.turnsLeft <= 0) return { ended: { failed: TOO_MANY_STEPS } };
-			const failing = await checkFailureMessage(editorId);
+			const failingCheck = await checkFailureMessage(editorId);
 			if (this.stopping) return stopped;
-			if (!failing) break;
-			sending = chat.sendMessage(failing);
+			if (!failingCheck) break;
+			message = failingCheck;
 		}
 		const { changed } = await mutate(commands.attemptCommit(editorId));
 		return { answered: this.answerTo(id), changed };
@@ -479,30 +369,26 @@ export class Conversation {
 				kind: 'description',
 				language: languageName(),
 			});
-			if (described === 'refused') return;
 			const whatItDoes =
 				typeof described === 'object' && described.answered !== NOTHING_SAID
 					? described.answered
 					: undefined;
 			let leftOut: string | undefined;
-			const description = (): ChangeRequestDescription | undefined => {
-				if (!whatItDoes) return;
-				return leftOut ? { whatItDoes, leftOut } : { whatItDoes };
-			};
 			const draft = await queryClient.query(editorQueries.draft(this.editorId));
 			if (draft.conflicts.length > 0) {
-				const resolved = await this.askRetryingOnceGranted({
-					kind: 'resolution',
-				});
-				if (resolved === 'refused') return description();
+				const resolved =
+					described === 'refused'
+						? 'refused'
+						: await this.askRetryingOnceGranted({ kind: 'resolution' });
 				if (resolved === 'failed') this.removeLastRequest();
-				if (resolved === 'failed' || !resolved.changed) {
+				if (typeof resolved !== 'object' || !resolved.changed) {
 					const files = draft.conflicts.map(shownPath).join(', ');
 					leftOut = m.editor_request_left_out({ files });
 					this.addLineOnlyForPerson('agent', leftOut);
 				}
 			}
-			return description();
+			if (!whatItDoes) return;
+			return leftOut ? { whatItDoes, leftOut } : { whatItDoes };
 		});
 	}
 

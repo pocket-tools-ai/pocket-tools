@@ -12,7 +12,7 @@ mod droplet 'scripts/droplet.just'
 # run and build the app on an android phone
 mod android 'scripts/android.just'
 
-# deploy the whole backend: Supabase as `just supabase deploy` does, then each server on its own Droplet, created if missing (e.g. ENV=production just create-all-servers)
+# deploy the whole backend: Supabase as `just supabase deploy` does, then each server on its own Droplet, created if missing; not the agent gateway, which `just supabase deploy-agent-gateway` does (e.g. ENV=production just create-all-servers)
 create-all-servers: supabase::deploy
     #!/usr/bin/env bash
     set -euo pipefail
@@ -79,6 +79,7 @@ e2e *ARGS:
     # The relay's client against the functions in supabase-engine/supabase/migrations, which
     # nothing else runs: its tests need a Supabase, so `just check` skips them.
     cargo nextest run -p supabase-relay --run-ignored ignored-only
+    just supabase test-agent-gateway
     wait "$getting_tools"
     root=$PWD
     cd e2e
