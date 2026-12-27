@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS version_ops (
 CREATE INDEX IF NOT EXISTS version_ops_in_log ON version_ops (author, seq);
 CREATE INDEX IF NOT EXISTS version_ops_by_kind ON version_ops (author, kind, seq);
 CREATE INDEX IF NOT EXISTS version_ops_by_version ON version_ops (version, kind);
-CREATE INDEX IF NOT EXISTS version_ops_by_what_they_answer ON version_ops (change_request);
+CREATE INDEX IF NOT EXISTS version_ops_by_change_request ON version_ops (change_request);
 -- The versions each operation names, for whoever waits for one.
 CREATE TABLE IF NOT EXISTS version_dependencies (
     version TEXT NOT NULL,
@@ -246,31 +246,34 @@ fn declined_change_requests(
     connection: &Connection,
     genesis: &Genesis,
 ) -> rusqlite::Result<HashSet<OpHash>> {
-    let declines = select_ops(
+    change_requests_named_by(
         connection,
         "author = ?1 AND status = ?2 AND kind = ?3",
         params![genesis.author.to_string(), Status::Valid, DECLINE_OP_TYPE],
-    )?;
-    Ok(declines
-        .into_iter()
-        .filter_map(|stored| match stored.received.op {
-            VersionOp::Decline { change_request } => Some(change_request),
-            _ => None,
-        })
-        .collect())
+    )
 }
 
 /// Each by whoever asked for it: validation lets nobody else.
 fn withdrawn_change_requests(connection: &Connection) -> rusqlite::Result<HashSet<OpHash>> {
-    let withdrawals = select_ops(
+    change_requests_named_by(
         connection,
         "status = ?1 AND kind = ?2",
         params![Status::Valid, WITHDRAW_OP_TYPE],
-    )?;
-    Ok(withdrawals
+    )
+}
+
+fn change_requests_named_by(
+    connection: &Connection,
+    which_ops: &str,
+    params: &[&dyn rusqlite::ToSql],
+) -> rusqlite::Result<HashSet<OpHash>> {
+    let ops = select_ops(connection, which_ops, params)?;
+    Ok(ops
         .into_iter()
         .filter_map(|stored| match stored.received.op {
-            VersionOp::Withdraw { change_request } => Some(change_request),
+            VersionOp::Decline { change_request } | VersionOp::Withdraw { change_request } => {
+                Some(change_request)
+            }
             _ => None,
         })
         .collect())
@@ -579,7 +582,7 @@ pub(crate) fn receive(
     received: &ReceivedVersionOp,
 ) -> Result<Vec<ReceivedVersionOp>, StoreError> {
     let op = &received.op;
-    let (version, answers) = match op {
+    let (version, change_request) = match op {
         VersionOp::Version(version) => (Some(version.hash()), None),
         VersionOp::SetBranchHead { version, .. } | VersionOp::ChangeRequest { version, .. } => {
             (Some(*version), None)
@@ -608,7 +611,7 @@ pub(crate) fn receive(
             version_record.map(|version| version.bundle.to_string()),
             version_record.map(|version| version.rules.to_string()),
             version_record.map(|version| serde_json::json!(version.parents).to_string()),
-            answers.map(|hash| hash.to_string()),
+            change_request.map(|hash| hash.to_string()),
             match op {
                 VersionOp::ChangeRequest { summary, .. } => Some(summary.as_str()),
                 _ => None,

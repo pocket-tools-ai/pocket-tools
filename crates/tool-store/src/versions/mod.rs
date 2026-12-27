@@ -68,7 +68,8 @@ pub enum VersionOp {
     Decline {
         change_request: OpHash,
     },
-    /// Only by whoever asked, while it waits.
+    /// Only by whoever asked, also once the request is answered: devices must
+    /// agree whichever arrives first, so one already accepted stays accepted.
     Withdraw {
         change_request: OpHash,
     },
@@ -130,7 +131,7 @@ pub enum VersionRejection {
     AnswersNothing,
     #[error("only whoever asked for a change withdraws it")]
     NotWhoAsked,
-    #[error("a change request's summary is longer than MAX_SUMMARY_CHARS")]
+    #[error("a change request's summary is longer than {MAX_SUMMARY_CHARS} characters")]
     SummaryTooLong,
     #[error("a tool's first version has the rules its genesis names, and these are others")]
     NotTheGenesisRules,

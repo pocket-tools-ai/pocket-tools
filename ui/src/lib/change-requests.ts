@@ -40,7 +40,7 @@ export function whatItDoes(request: ChangeRequestInfo) {
 	return facts.join(' · ');
 }
 
-export function stateOfMine(request: ChangeRequestInfo) {
+export function myRequestState(request: ChangeRequestInfo) {
 	return {
 		waiting: m.tool_my_request_waiting,
 		accepted: m.tool_my_request_accepted,

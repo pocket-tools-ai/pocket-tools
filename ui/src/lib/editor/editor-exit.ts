@@ -214,7 +214,7 @@ export class EditorExit {
 			? PROPOSING
 			: isProposed
 				? CUSTOMIZING_AND_PROPOSING
-				: HANDING_IN.mergingCustomization;
+				: CUSTOMIZING;
 		f7.dialog.confirm(m.editor_merge_confirm(), escapeHtml(name), () =>
 			this.summarizeAndHandIn(handingIn, name, isProposed, () => {
 				if (toolId) showToolAsItRuns(toolId);

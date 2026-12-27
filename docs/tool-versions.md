@@ -358,8 +358,9 @@ They live in `$versions`, next to the versions:
   the author's own coding agent still tells them what it does, from its files
   (see [Looking at one](#looking-at-one)).
 - `decline`, from the author, names a change request, which must be open.
-- `withdraw`, from whoever asked, names their own request while it waits. If
-  `main` has its version, it is accepted, whichever arrived first.
+- `withdraw`, from whoever asked, names their own request. It is valid also
+  once the request is answered, so that devices agree whichever arrives
+  first: if `main` has its version, it is accepted.
 - **A request is accepted once `main` has its version.** Nothing else says
   so. Otherwise it is open until a decline or a withdrawal closes it.
 - So accepting one also accepts any other it comes from.

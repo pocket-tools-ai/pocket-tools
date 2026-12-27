@@ -66,10 +66,12 @@ impl ToolsRuntime {
     }
 
     pub(super) async fn running_bundle(&self, record: &ToolRecord) -> BundleHash {
-        match self.customization_state(record).await {
-            Some(CustomizationState::Applied) => self
-                .customization(record.tool_id)
-                .map_or(record.bundle_hash, |customization| customization.bundle),
+        match self.customization(record.tool_id) {
+            Some(customization)
+                if self.customization_state(record).await == Some(CustomizationState::Applied) =>
+            {
+                customization.bundle
+            }
             _ => record.bundle_hash,
         }
     }

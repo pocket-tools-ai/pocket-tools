@@ -1039,7 +1039,7 @@ async fn customization_of(device: &Device, tool_id: ToolId) -> Option<Customizat
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn someone_elses_draft_only_for_me_runs_at_once_and_goes_to_nobody() {
+async fn someone_elses_draft_customized_runs_at_once_and_goes_to_nobody() {
     let (marta, joan, compra) = joan_has_martas_list().await;
     let editors = Editors::default();
     let opened = editors.open(&joan.tools, compra).await.unwrap();
