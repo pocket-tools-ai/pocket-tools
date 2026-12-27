@@ -43,6 +43,20 @@ pub async fn my_change_requests(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn dismiss_change_request(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+    change_request: OpHash,
+) -> Result<WithWhatChanged<()>, CommandError> {
+    run_and_report_changed_tools(
+        &tools,
+        tools.dismiss_change_request(tool_id, change_request),
+    )
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn withdraw_change_request(
     tools: State<'_, ToolsRuntime>,
     tool_id: ToolId,

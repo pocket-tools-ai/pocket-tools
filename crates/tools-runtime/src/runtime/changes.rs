@@ -1,6 +1,6 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use tool::{FunctionHash, ToolId};
+use tool::{FunctionHash, OpHash, ToolId};
 use tool_node::KnownVersions;
 
 use super::ToolsRuntime;
@@ -26,6 +26,7 @@ pub struct ToolsSnapshot {
     decided_permissions: HashMap<(ToolId, FunctionHash), DecidedPermissions>,
     microphone_permissions: HashMap<ToolId, Permission>,
     customizations: HashMap<ToolId, Customization>,
+    dismissed_change_requests: HashMap<ToolId, HashSet<OpHash>>,
     known_versions: HashMap<ToolId, KnownVersions>,
 }
 
@@ -72,6 +73,15 @@ impl ToolsSnapshot {
                 tell(ToolsChange::Tool { tool_id: *tool_id });
             }
         }
+        let (now, then) = (
+            &self.dismissed_change_requests,
+            &before.dismissed_change_requests,
+        );
+        for tool_id in now.keys().chain(then.keys()) {
+            if now.get(tool_id) != then.get(tool_id) {
+                tell(ToolsChange::ToolChangeRequests { tool_id: *tool_id });
+            }
+        }
         for &tool_id in self
             .known_versions
             .keys()
@@ -100,6 +110,7 @@ impl ToolsRuntime {
             decided_permissions: personal.decided_permissions.clone(),
             microphone_permissions: personal.microphone_permissions.clone(),
             customizations: personal.customizations.clone(),
+            dismissed_change_requests: personal.dismissed_change_requests.clone(),
             known_versions: self.known_versions.borrow().clone(),
         }
     }

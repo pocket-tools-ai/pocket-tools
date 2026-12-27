@@ -22,6 +22,7 @@ export const commands = {
 	/**  Newest first. */
 	myChangeRequests: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ChangeRequestInfo[]>("my_change_requests", { toolId }, options),
 	withdrawChangeRequest: (toolId: string, changeRequest: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("withdraw_change_request", { toolId, changeRequest }, options),
+	dismissChangeRequest: (toolId: string, changeRequest: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("dismiss_change_request", { toolId, changeRequest }, options),
 	deleteTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("delete_tool", { toolId }, options),
 	/**  False on a phone, which shows the tool in the one window it has. */
 	showToolWindow: (toolId: string, route: string | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("show_tool_window", { toolId, route }, options),

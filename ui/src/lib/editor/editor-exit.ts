@@ -285,7 +285,15 @@ export class EditorExit {
 		});
 	}
 
+	/** Asked once more: it can't be taken back. */
 	async decline() {
+		const { name } = await this.draft.readDraft();
+		f7.dialog.confirm(m.editor_decline_confirm(), escapeHtml(name), () =>
+			this.declineConfirmed(),
+		);
+	}
+
+	private async declineConfirmed() {
 		const { editorId } = this.draft;
 		if (this.isHandingInOrDeclining) return;
 		this.leaveBeforeHandingInOrDeclining();
