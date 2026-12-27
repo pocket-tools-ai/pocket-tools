@@ -11,8 +11,9 @@ own API, so either can move elsewhere without the other.
 
 With `FREE_FOR_EVERYBODY` nobody signs in or pays: whoever calls is one account,
 and its week of credits is all that everybody can spend together. When it is
-used up the editor offers to sign in or subscribe, which does nothing yet, until
-the next week. At most five talks may be unpaid at once, of everybody's.
+used up the editor says so, and when there is more. At most five talks may be
+unpaid at once, of everybody's. One nobody joined counts for 15 minutes, so
+whoever wants to can keep the voice from everybody; typing goes on.
 
 **Anyone who finds its address can use it**, the app or not: the weekly amount
 is the only limit, so set it to what may be lost. Talks already under way can
@@ -109,10 +110,12 @@ are not kept at all, so nobody is signed out.
 - **They are asked again** when a plan is handed over, when it has run out (at
   most once a minute), and once a day while it runs. There are no store
   notifications to receive: a refund shows within a day.
-- **While a store can't be reached** a plan that has not run out goes on.
+- **While a store can't be reached** a plan that has not run out goes on, and
+  the store is asked again after ten minutes.
 - **A plan is the account's that handed it over first.**
 - **Subscribing again before the end** gives Google Play another token, which
   names the one it replaces: the weeks go on as they were, and the old one ends.
+  Under another sign-in the plan moves there, with what the week has spent.
 - **An account has a store asked at most 60 times an hour** for what it hands
   over. The app does it each time the editor opens.
 - **Testers' plans stop paying** as soon as `ACCEPT_TEST_PURCHASES` is off.
@@ -144,8 +147,8 @@ are not kept at all, so nobody is signed out.
   times.
 - **A talk is paid the next time its account does anything**: ElevenLabs is
   asked what the talks before cost. At most five may be unpaid at once.
-  One that ended, or that ElevenLabs only answers errors for, is given up on an
-  hour after it began. ElevenLabs is asked for a talk only once a plan pays.
+  One that ended without a cost is given up on an hour after it began, and one
+  ElevenLabs only answers errors for after a week. ElevenLabs is asked for a talk only once a plan pays.
 - **Nothing limits calls by IP address.** Without a session a request goes no
   further than the check of its signature.
 
@@ -159,10 +162,10 @@ are not kept at all, so nobody is signed out.
 - **The session** is kept by the app's own page, and handed to the app
   when the editor opens.
 - **A call the gateway refuses** fails with `signed-out` or `unpaid`. The
-  editor then asks to sign in, or hands the store's plan over again: if the
-  gateway takes it only now, what was refused can be asked again; if it
-  had it already, the editor says the week's credits are spent, and when
-  there will be more; if there is none, it offers the plan.
+  editor then asks to sign in. For `unpaid` it asks `GET /credits` first: if
+  more are coming, it says when. If not, it hands the store's plan over again:
+  if the gateway takes it only now, what was refused can be asked again; if
+  there is none, it offers the plan.
 - **The plan's sheet** says what is left and when the credits renew, from
   `GET /credits`, and signs out: the session is forgotten, and the sheet
   asks to sign in again.

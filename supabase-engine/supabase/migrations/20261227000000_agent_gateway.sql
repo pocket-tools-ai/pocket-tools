@@ -54,8 +54,9 @@ revoke all on public.plan_purchases, public.model_charges from anon, authenticat
 grant select, insert, update, delete on public.plan_purchases, public.model_charges to service_role;
 
 -- False if the purchase is another account's: a copied one takes no plan away.
--- One that replaces another goes on with its weeks: subscribing again before the
--- end would otherwise give a week's credits anew.
+-- One that replaces another goes on with its weeks, and with what was spent this
+-- week if that was another account's: subscribing again before the end would
+-- otherwise give a week's credits anew.
 create function public.save_plan_purchase(
     store text,
     purchase_id text,
@@ -72,13 +73,12 @@ set search_path = ''
 as $$
 declare
     replaced public.plan_purchases;
+    week_began_at timestamptz;
 begin
     select * into replaced from public.plan_purchases held
     where held.store = save_plan_purchase.store
-      and held.purchase_id = save_plan_purchase.replaced_id;
-    if replaced.account <> save_plan_purchase.account then
-        return false;
-    end if;
+      and held.purchase_id = save_plan_purchase.replaced_id
+    for update;
     delete from public.model_charges charge
     where charge.account = save_plan_purchase.account
       and charge.made_at < now() - interval '60 days';
@@ -102,6 +102,16 @@ begin
         where held.account = excluded.account;
     if not found then
         return false;
+    end if;
+    if replaced.account <> save_plan_purchase.account and not replaced.is_replaced then
+        week_began_at := replaced.started_at
+            + floor(extract(epoch from now() - replaced.started_at) / 604800) * interval '168 hours';
+        insert into public.model_charges (account, credits, settled)
+        values (
+            save_plan_purchase.account,
+            public.credits_spent_since(replaced.account, week_began_at),
+            true
+        );
     end if;
     update public.plan_purchases held
     set expires_at = least(held.expires_at, now()), renews = false, is_replaced = true
@@ -134,6 +144,20 @@ as $$
       and not plan.is_replaced
     order by plan.expires_at desc
     limit 5;
+$$;
+
+create function public.set_plan_checked_at(
+    store text,
+    purchase_id text,
+    checked_at timestamptz
+) returns void
+language sql
+set search_path = ''
+as $$
+    update public.plan_purchases plan
+    set checked_at = set_plan_checked_at.checked_at
+    where plan.store = set_plan_checked_at.store
+      and plan.purchase_id = set_plan_checked_at.purchase_id;
 $$;
 
 -- No row without a plan that is running.
@@ -350,7 +374,7 @@ begin
         select oid::regprocedure from pg_proc
         where pronamespace = 'public'::regnamespace
           and proname in (
-              'save_plan_purchase', 'recent_plan_purchases', 'plan_week', 'credits_spent_since', 'plan_credits',
+              'save_plan_purchase', 'recent_plan_purchases', 'set_plan_checked_at', 'plan_week', 'credits_spent_since', 'plan_credits',
               'charge_coding_call', 'count_store_lookup', 'reserve_talk', 'set_talk_id', 'talks_due_for_cost_check', 'set_final_cost'
           )
     loop

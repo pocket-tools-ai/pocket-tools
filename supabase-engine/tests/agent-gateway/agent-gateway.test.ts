@@ -85,7 +85,7 @@ test("signing in takes a token Google or Apple signed for this app", async () =>
   );
 });
 
-test("signInKeysServer that can't be reached are not the person's fault", async () => {
+test("published keys that can't be reached are not the person's fault", async () => {
   const [google] = settings.signInProviders;
   const keysUrl = "http://127.0.0.1:1";
   const person = new Person({ signInProviders: [{ ...google, keysUrl }] });
@@ -231,15 +231,19 @@ test("what was written before the model pauses does not wait for it to go on", a
 });
 
 test("a phone that stops before the model answers pays for what it had read", async () => {
-  const person = await Person.withPlan();
+  const person = await Person.withPlan({}, { weeklyCredits: 10_000 });
   claude.answers = [{ after: new Promise((later) => setTimeout(later, 500)) }];
   const stopping = new AbortController();
-  const asked = person.ask({}, stopping.signal);
+  const tools = [
+    { type: "web_search_20250305", name: "web_search" },
+    { type: "web_fetch_20250910", name: "web_fetch" },
+  ];
+  const asked = person.ask({ tools }, stopping.signal);
   await pause();
   stopping.abort();
   await (await asked).body?.cancel();
   const left = await person.creditsLeft();
-  assert(left > 990 && left < 1000, `${left} left`);
+  assert(left > 9_990 && left < 10_000, `${left} left`);
 });
 
 test("a model that can't be reached costs nothing", async () => {
@@ -303,6 +307,28 @@ test("an answer cut off ends without its last event, and is charged for what cam
   assert(!text.includes("message_stop"));
   const left = await person.creditsLeft();
   assert(left >= 879 && left <= 881, `${left} left`);
+});
+
+test("a file cut off while it is written is charged for what was written", async () => {
+  const person = await Person.withPlan();
+  const pieces = Array.from({ length: 1000 }, () => 'ab"\n');
+  claude.answers = [{ events: claudeEvents({ writes: pieces }).slice(0, -3) }];
+  await (await person.ask()).text();
+  // 20 credits read, and 4000 characters written: 1000 tokens.
+  const left = await person.creditsLeft();
+  assert(left >= 879 && left <= 881, `${left} left`);
+});
+
+test("what is cached for an hour is charged what it costs", async () => {
+  const person = await Person.withPlan();
+  const usage = {
+    input_tokens: 0,
+    cache_creation_input_tokens: 10_000,
+    cache_creation: { ephemeral_1h_input_tokens: 10_000 },
+  };
+  claude.answers = [{ events: claudeEvents({ usage, outputTokens: 0 }) }];
+  await (await person.ask()).text();
+  assertEquals(await person.creditsLeft(), 600);
 });
 
 test("an answer that never says what it used costs the most it could", async () => {
@@ -376,17 +402,29 @@ test("subscribing again before the end goes on with the same week, and the plan 
       expires: fromNow(5 * WEEK_MS),
     }),
   );
-  const thief = await Person.signedIn();
-  assertEquals(await refusalOf(thief.submitPurchase("android", again)), [
-    409,
-    "purchase_of_another_account",
-  ]);
-
   assertEquals((await person.submitPurchase("android", again)).status, 204);
   assertEquals(await person.creditsLeft(), 970);
   googlePlay.purchases.delete(again);
   await editSavedPurchases(person, { checked_at: fromNow(-25 * 3600 * 1000) });
   assertEquals(await person.creditsLeft(), 0);
+});
+
+test("subscribing again under another sign-in moves the plan there, with what the week has spent", async () => {
+  const before = await Person.withPlan();
+  await (await before.ask()).text();
+  const again = crypto.randomUUID();
+  const purchase = googlePlayPurchase({ replaces: before.playToken });
+  googlePlay.purchases.set(again, purchase);
+  const after = await Person.signedIn();
+  for (let handedOver = 0; handedOver < 2; handedOver++) {
+    assertEquals((await after.submitPurchase("android", again)).status, 204);
+    assertEquals(await after.creditsLeft(), 970);
+  }
+  assertEquals(await before.creditsLeft(), 0);
+  assertEquals(await refusalOf(before.submitPurchase("android", again)), [
+    409,
+    "purchase_of_another_account",
+  ]);
 });
 
 test("an account has the stores asked only so often", async () => {
@@ -475,7 +513,10 @@ test("a store that is down stops only plans that ran out", async () => {
   googlePlay.isDown = true;
   const longAgo = fromNow(-25 * 3600 * 1000);
   await editSavedPurchases(person, { checked_at: longAgo });
+  googlePlay.asked = 0;
   assertEquals(await person.creditsLeft(), 1000);
+  assertEquals(await person.creditsLeft(), 1000);
+  assertEquals(googlePlay.asked, 1);
   await editSavedPurchases(person, {
     checked_at: longAgo,
     expires_at: fromNow(-1),
@@ -651,6 +692,8 @@ test("talks that never say what they cost are given up on, and let others begin"
   await editSavedCharges(person, { settled: false });
   elevenLabs.isDown = true;
   await editSavedCharges(person, { made_at: fromNow(-61 * 60 * 1000) });
+  assertEquals(await refusalOf(talk()), [429, "talks_not_paid_yet"]);
+  await editSavedCharges(person, { made_at: fromNow(-WEEK_MS - 60_000) });
   assertEquals(await refusalOf(talk()), [502, "voice_model_unreachable"]);
   elevenLabs.isDown = false;
   assertEquals((await talk()).status, 200);

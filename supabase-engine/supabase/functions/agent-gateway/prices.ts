@@ -7,6 +7,7 @@ export const creditsForDollars = (dollars: number) =>
 export type CodingUsage = {
   input_tokens: number;
   cache_creation_input_tokens: number;
+  one_hour_cache_creation_input_tokens: number;
   cache_read_input_tokens: number;
   output_tokens: number;
   web_searches: number;
@@ -15,6 +16,7 @@ export type CodingUsage = {
 export const NO_USAGE: CodingUsage = {
   input_tokens: 0,
   cache_creation_input_tokens: 0,
+  one_hour_cache_creation_input_tokens: 0,
   cache_read_input_tokens: 0,
   output_tokens: 0,
   web_searches: 0,
@@ -26,6 +28,8 @@ const DOLLARS_PER_MILLION: CodingUsage = {
   input_tokens: 2,
   // For the five minutes a cache is kept.
   cache_creation_input_tokens: 2.5,
+  // On top of that: they are counted among the others too.
+  one_hour_cache_creation_input_tokens: 1.5,
   cache_read_input_tokens: 0.1,
   output_tokens: 10,
   web_searches: 10_000,

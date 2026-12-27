@@ -219,13 +219,20 @@ const serverSentEvent = (type: string, data: object) =>
 
 /** What Claude streams, in the order it streams it. */
 export function claudeEvents(
-  { usage = {}, words = ["Fet."], stopReason = "end_turn", outputTokens = 100 }:
-    {
-      usage?: object;
-      words?: string[];
-      stopReason?: string;
-      outputTokens?: number;
-    } = {},
+  {
+    usage = {},
+    words = ["Fet."],
+    writes,
+    stopReason = "end_turn",
+    outputTokens = 100,
+  }: {
+    usage?: object;
+    words?: string[];
+    /** The pieces of a file it writes, in place of its words. */
+    writes?: string[];
+    stopReason?: string;
+    outputTokens?: number;
+  } = {},
 ): string[] {
   return [
     serverSentEvent("message_start", {
@@ -235,10 +242,12 @@ export function claudeEvents(
       index: 0,
       content_block: { type: "text", text: "" },
     }),
-    ...words.map((text) =>
+    ...(writes ?? words).map((piece) =>
       serverSentEvent("content_block_delta", {
         index: 0,
-        delta: { type: "text_delta", text },
+        delta: writes
+          ? { type: "input_json_delta", partial_json: piece }
+          : { type: "text_delta", text: piece },
       })
     ),
     serverSentEvent("content_block_stop", { index: 0 }),

@@ -18,6 +18,7 @@ import {
 } from '../src/lib/editor/coding-agent.ts';
 import { Conversation } from '../src/lib/editor/conversation.svelte.ts';
 import { m } from '../src/lib/paraglide/messages.js';
+import { getLocale } from '../src/lib/paraglide/runtime.js';
 import { queryClient } from '../src/lib/queries/client.ts';
 import { editorQueries } from '../src/lib/queries/editor.ts';
 
@@ -49,6 +50,7 @@ interface Call {
 const gateway = {
 	answers: [] as Answer[],
 	calls: [] as Call[],
+	credits: { left: 0, renews: null as number | null },
 	until: Promise.resolve(),
 };
 
@@ -177,6 +179,7 @@ function streamed(
 }
 
 const server = createServer(async (req, res) => {
+	if (req.url === '/credits') return res.end(JSON.stringify(gateway.credits));
 	let raw = '';
 	for await (const chunk of req) raw += chunk;
 	const call: Call = { body: JSON.parse(raw), hungUp: false, returned: [] };
@@ -223,6 +226,7 @@ let editing: Promise<void>;
 beforeEach(() => {
 	gateway.answers = [];
 	gateway.calls = [];
+	gateway.credits = { left: 0, renews: null };
 	gateway.until = Promise.resolve();
 	done = [];
 	failing = [];
@@ -743,6 +747,20 @@ test('what was typed without a plan is back in the text box while the plan is of
 	assert.deepEqual(said(conversation), []);
 	assert.equal(gateway.calls.length, 1);
 	assert.ok(done.includes('abort'));
+});
+
+test('whoever has more credits coming is told when, and offered no plan', async () => {
+	const { conversation, access } = anEditor();
+	const renews = Date.UTC(2027, 0, 4, 12);
+	gateway.credits = { left: 0, renews };
+
+	assert.equal(await conversation.handleGatewayRefusal('unpaid'), false);
+
+	assert.equal(access.offering, undefined);
+	const day = new Date(renews).toLocaleDateString(getLocale());
+	assert.deepEqual(said(conversation), [
+		['agent', m.plan_used_up_until({ renews: day }), false],
+	]);
 });
 
 test('whoever was refused hears whether what was missing is there, once the offer is answered', async () => {

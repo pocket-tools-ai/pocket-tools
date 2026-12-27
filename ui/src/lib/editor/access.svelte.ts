@@ -28,18 +28,24 @@ export class GatewayAccess {
 		return this.offer('sign-in');
 	}
 
+	private async creditsRenewalDate(): Promise<Date | undefined> {
+		const credits = await queryClient
+			.query(creditsQuery())
+			.catch(() => undefined);
+		return credits?.renews ? new Date(credits.renews) : undefined;
+	}
+
 	// The store's plan may never have reached the gateway.
 	private async offerPlanUnlessPaid(): Promise<Refusal> {
+		// They have one already, or the gateway is free for everybody.
+		const renews = await this.creditsRenewalDate();
+		if (renews) return { usedUp: { renews } };
 		const handedOverBefore = this.planHandedOver;
 		await this.handOverPlanFromStore();
 		if (!this.planHandedOver) return this.offer('plan');
 		// It reached the gateway only now: nothing is missing any more.
 		if (!handedOverBefore) return { granted: Promise.resolve(true) };
-		const credits = await queryClient
-			.query(creditsQuery())
-			.catch(() => undefined);
-		const renews = credits?.renews ? new Date(credits.renews) : undefined;
-		return { usedUp: { renews } };
+		return { usedUp: { renews: await this.creditsRenewalDate() } };
 	}
 
 	private offer(missing: MissingAccess): Refusal {

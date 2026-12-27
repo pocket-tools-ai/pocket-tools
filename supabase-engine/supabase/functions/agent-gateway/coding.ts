@@ -152,21 +152,28 @@ function modelRequestFrom(asked: Json): Json {
   return call;
 }
 
-/** Guessed from its size, and priced as written to the cache, the dearest way
- * to read. */
+const estimatedTokensOf = (call: Json) =>
+  new TextEncoder().encode(JSON.stringify(call)).length /
+  ESTIMATED_BYTES_PER_TOKEN;
+
+/** Priced as written to the cache, the dearest way to read. */
+const creditsToRead = (tokens: number, searches = 0) =>
+  creditsForUsage({
+    ...NO_USAGE,
+    cache_creation_input_tokens: tokens,
+    web_searches: searches,
+  });
+
+/** With all the searches and pages it may ask for. */
 function maxInputCredits(call: Json): number {
   const offers = (name: string) =>
     Array.isArray(call.tools) &&
     call.tools.some((tool) => tool.name === name && !tool.input_schema);
   const searches = offers("web_search") ? MAX_WEB_SEARCHES : 0;
   const pages = offers("web_fetch") ? MAX_PAGES_READ : 0;
-  const bytes = new TextEncoder().encode(JSON.stringify(call)).length;
-  return creditsForUsage({
-    ...NO_USAGE,
-    cache_creation_input_tokens: bytes / ESTIMATED_BYTES_PER_TOKEN +
-      searches * ESTIMATED_TOKENS_PER_SEARCH + pages * MAX_TOKENS_PER_PAGE,
-    web_searches: searches,
-  });
+  const tokens = estimatedTokensOf(call) +
+    searches * ESTIMATED_TOKENS_PER_SEARCH + pages * MAX_TOKENS_PER_PAGE;
+  return creditsToRead(tokens, searches);
 }
 
 async function setFinalCostWithRetries(charge: string, credits: number) {
@@ -326,9 +333,8 @@ export async function relayCodingCall(
   if (!isObject(asked)) throw new Refusal("not_json");
   const call = modelRequestFrom(asked);
   const askedTokens = Number(asked.max_tokens) || MAX_OUTPUT_TOKENS;
-  const inputCredits = maxInputCredits(call);
   const charged = await database.chargeMostACallMayCost(settings, account, {
-    readingCredits: inputCredits,
+    readingCredits: maxInputCredits(call),
     creditsPerToken: CREDITS_PER_OUTPUT_TOKEN,
     mostTokens: Math.min(Math.floor(askedTokens), MAX_OUTPUT_TOKENS),
     fewestTokens: Math.min(MIN_OUTPUT_TOKENS, Math.floor(askedTokens)),
@@ -366,7 +372,10 @@ export async function relayCodingCall(
       await setFinalCostWithRetries(charged.charge, 0);
     } else if (phone.aborted) {
       // It may have read it all by then, and bill for it.
-      await setFinalCostWithRetries(charged.charge, Math.ceil(inputCredits));
+      await setFinalCostWithRetries(
+        charged.charge,
+        creditsToRead(estimatedTokensOf(call)),
+      );
     }
     // Otherwise it may have read, written and billed without the answer coming
     // back, so it stays charged the most it could cost.

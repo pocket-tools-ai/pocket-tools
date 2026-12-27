@@ -68,6 +68,13 @@ export const database = {
   recentPurchases: (account: string) =>
     call<SavedPurchase[]>("recent_plan_purchases", { account }),
 
+  setPlanCheckedAt: (store: Store, purchaseId: string, checkedAt: Date) =>
+    call<null>("set_plan_checked_at", {
+      store,
+      purchase_id: purchaseId,
+      checked_at: checkedAt,
+    }),
+
   creditsThisWeek: (settings: Settings, account: string) =>
     call<Credits>("plan_credits", { account, ...weeklyCreditsOf(settings) }),
 

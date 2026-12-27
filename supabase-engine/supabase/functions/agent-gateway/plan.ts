@@ -14,6 +14,8 @@ import type { Settings } from "./settings.ts";
 
 // The stores tell us nothing by themselves: a refund shows within this long.
 const RUNNING_PLAN_CHECKED_EVERY_MS = 24 * 60 * 60 * 1000;
+// Whoever paid would otherwise wait for the store at every call.
+const RUNNING_PLAN_CHECKED_AFTER_FAILURE_MS = 10 * 60 * 1000;
 const EXPIRED_PLAN_CHECKED_EVERY_MS = 60 * 1000;
 const FREE_PLAN_RUNS_FOR_MS = 30 * 24 * 60 * 60 * 1000;
 // The app hands its plan over each time the editor opens.
@@ -134,7 +136,17 @@ async function refreshPurchase(
   } catch (error) {
     console.warn("a plan could not be checked again:", String(error));
     // One already paid for is not lost to its store being down.
-    if (isRunning(saved)) return true;
+    if (isRunning(saved)) {
+      await database.setPlanCheckedAt(
+        store,
+        id,
+        new Date(
+          Date.now() - RUNNING_PLAN_CHECKED_EVERY_MS +
+            RUNNING_PLAN_CHECKED_AFTER_FAILURE_MS,
+        ),
+      );
+      return true;
+    }
     throw new Refusal("plan_not_looked_up");
   }
 }

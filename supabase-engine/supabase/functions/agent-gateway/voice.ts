@@ -10,6 +10,7 @@ import type { Settings } from "./settings.ts";
 const SIGNED_URL_LIFETIME_MS = 15 * 60 * 1000;
 const ENDED_TALK_GIVEN_UP_ON_AFTER_MS = 60 * 60 * 1000;
 const GOING_TALK_GIVEN_UP_ON_AFTER_MS = 24 * 60 * 60 * 1000;
+const UNREADABLE_TALK_GIVEN_UP_ON_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_UNPAID_TALKS = 5;
 const TIMEOUT_MS = 15_000;
 
@@ -34,9 +35,13 @@ async function fetchTalkCostInDollars(
     // Nobody ever talked on its URL.
     return age > SIGNED_URL_LIFETIME_MS ? 0 : undefined;
   }
-  const { status, metadata } = answer.ok
-    ? await answer.json()
-    : { status: `${answer.status} ${await answer.text()}` };
+  if (!answer.ok) {
+    const failure = `${answer.status} ${await answer.text()}`;
+    if (age <= UNREADABLE_TALK_GIVEN_UP_ON_AFTER_MS) throw new Error(failure);
+    console.warn("a talk goes unpaid, never saying its cost:", talkId, failure);
+    return 0;
+  }
+  const { status, metadata } = await answer.json();
   if (["done", "failed"].includes(status) && metadata?.cost_fiat != null) {
     return metadata.cost_fiat;
   }
