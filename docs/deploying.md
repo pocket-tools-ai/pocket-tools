@@ -29,7 +29,9 @@ in.
 
 1. Create the project at Supabase, then link this folder to it:
    `supabase link --project-ref <the project's ref>`.
-2. Run `just supabase deploy`. It runs, in order:
+2. Set the agent gateway's secrets ([which](agent-gateway.md#setting-it-up)),
+   and run `just supabase deploy`. It checks that they are set, and runs, in
+   order:
    - `just supabase build-store-operations`: builds `supabase/crates/relay-verifier` for
      `wasm32-unknown-unknown` and copies it to
      `supabase/functions/_shared/verify.wasm`, which is not committed;
@@ -43,7 +45,8 @@ in.
      `supabase functions deploy store-blob`: upload the functions with
      `verify.wasm`, as `supabase/config.toml` says:
      store-operations only for a device's session token, which the gateway
-     checks, and store-blob for the publishable key alone.
+     checks, and store-blob for the publishable key alone;
+   - `supabase functions deploy agent-gateway`.
 
    The functions reach the database and the bucket with the `SUPABASE_URL`
    and `SUPABASE_SERVICE_ROLE_KEY` Supabase gives every function. Deploy the
@@ -70,9 +73,8 @@ in.
    key is public, like an anon key.
 
 To redeploy only the functions after changing them or the verifier:
-`just supabase build-store-operations && supabase
-functions deploy store-operations && supabase
-functions deploy store-blob`.
+`just supabase build-store-operations && supabase functions deploy
+store-operations && supabase functions deploy store-blob`.
 
 Nothing the relay keeps expires: an install link keeps working.
 
@@ -109,9 +111,9 @@ own, beside that one ([why](agent-gateway.md#in-the-end-to-end-tests)), and
 also runs the tests of `supabase/crates/supabase-relay` against it, the
 only check of the migrations' functions and of the Edge Function.
 
-The agent gateway is an Edge Function of the same project, deployed apart
-with `just supabase deploy-agent-gateway`. For now it is free for everybody,
-up to one amount a week; how to set that up, and what charging takes, is in
+The agent gateway is an Edge Function of the same project, deployed with
+the others. For now it is free for everybody, up to one amount a week; how to
+set that up, and what charging takes, is in
 [its design](agent-gateway.md#setting-it-up).
 
 ## Servers
@@ -164,8 +166,8 @@ one proxy that sets `X-Forwarded-For`.
 
 `ENV=production just e2e` drives the desktop app against the project in
 `.env.production`, and opens shared links in the deployed viewer. It needs
-everything deployed, the agent gateway too, and Web3's sign-in rate limit
-raised: every test device signs in from one address. It skips:
+everything deployed, and Web3's sign-in rate limit raised: every test device
+signs in from one address. It skips:
 
 - the specs that edit tools, whose answers are the scripted model's;
 - whether the relay holds private text in the clear, which reads its database;

@@ -1,14 +1,27 @@
 set working-directory := '..'
 
-# apply supabase/migrations to the Supabase project linked with `supabase link`, then deploy the store-operations and store-blob functions (e.g. ENV=production just supabase deploy)
-deploy: build-store-operations
+# apply supabase/migrations to the Supabase project linked with `supabase link`, then deploy its functions; the agent gateway's secrets have to be set first (docs/agent-gateway.md#setting-it-up)
+deploy: _agent-gateway-secrets-are-set build-store-operations
     supabase db push
     supabase functions deploy store-operations
     supabase functions deploy store-blob
-
-# deploy the agent-gateway function to the linked project: `just supabase deploy` first, for its tables, and its secrets set (docs/agent-gateway.md)
-deploy-agent-gateway:
     supabase functions deploy agent-gateway
+
+_agent-gateway-secrets-are-set:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    secrets=$(supabase secrets list --output json)
+    is_set() { grep -qE "\"name\": *\"$1\"" <<< "$secrets"; }
+    missing=()
+    for secret in PLAN_WEEKLY_CREDITS ANTHROPIC_API_KEY; do
+        is_set "$secret" || missing+=("$secret")
+    done
+    is_set FREE_FOR_EVERYBODY || is_set SESSION_SECRET || missing+=("FREE_FOR_EVERYBODY or SESSION_SECRET")
+    if [ ${#missing[@]} -gt 0 ]; then
+        echo "Nothing was deployed: the agent gateway needs these secrets, set with \`supabase secrets set NAME=…\` (docs/agent-gateway.md#setting-it-up):" >&2
+        printf '  %s\n' "${missing[@]}" >&2
+        exit 1
+    fi
 
 # test the agent-gateway function against the tests' local Supabase, with Google, Apple, the stores and the models simulated
 test-agent-gateway:

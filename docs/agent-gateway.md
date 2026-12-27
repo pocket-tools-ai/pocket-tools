@@ -229,8 +229,8 @@ To charge, all of it, without `FREE_FOR_EVERYBODY`.
 | `APP_STORE_ISSUER_ID`, `APP_STORE_KEY_ID`, `APP_STORE_PRIVATE_KEY` | The In-App Purchase key, the last one as in its `.p8` file. |
 | `ACCEPT_TEST_PURCHASES` | `true` lets purchases that cost testers nothing pay for real calls. Apple's reviewers buy that way. |
 
-8. `just supabase deploy`, for the tables, and `just supabase
-   deploy-agent-gateway`.
+8. `just supabase deploy`, which stops before deploying anything while a
+   secret the gateway needs is missing.
 9. Build the app as usual: it finds the gateway in its Supabase project
    (another project's address has to be let in `src-tauri/capabilities/gateway.json`).
    For phones it needs `GOOGLE_CLIENT_ID`; for computers,
@@ -250,7 +250,7 @@ The apps in `just e2e` reach the real gateway the same way, at
 `$SUPABASE_URL/functions/v1/agent-gateway`, of a local Supabase of the tests'
 own: `just supabase _e2e-env` starts it as the project `einesdebutxaca-e2e`,
 on ports 55xxx where `just dev`'s are on 54xxx, from a copy of
-`supabase` in `~/.cache/einesdebutxaca/e2e-supabase`. Its
+`supabase/` in `~/.cache/einesdebutxaca/e2e-supabase`. Its
 gateway is free for everybody, and its `ANTHROPIC_API_URL` and
 `ELEVENLABS_API_URL` are the scripted model's.
 
