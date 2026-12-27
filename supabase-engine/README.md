@@ -17,7 +17,9 @@ supabase/
     store-blob       # verifies a blob against its hash and stores it
     agent-gateway/   # sign-in, plans, credits, the coding model and voice
 tests/
-  agent-gateway/     # against the local stack: `just supabase test-agent-gateway`
+  agent-gateway/     # against the tests' local stack: `just supabase test-agent-gateway`
+  scripted-model/    # Claude and ElevenLabs for the gateway in `just e2e`
+  claude-events.ts   # what Claude streams, for both
 crates/
   relay-verifier/    # p2panda's checks, built to WebAssembly for the functions
   supabase-relay/    # the Rust client: sign-in, sync, blobs, push registration

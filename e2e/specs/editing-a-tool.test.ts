@@ -2,16 +2,16 @@ import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
+import { simulateCodingModel } from '../setup/coding-model.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import { endTalk, simulateVoice, typedBox } from '../setup/editor.ts';
-import { simulateGateway } from '../setup/gateway.ts';
 
 describe('the tool editor, talked and typed to', () => {
 	const { launch, step } = temporaryDevices();
 	let app: App;
 
 	// Matched whole: the editor's instructions say "verdict".
-	simulateGateway(asked =>
+	simulateCodingModel(asked =>
 		asked.includes('Fes el fons verd')
 			? undefined
 			: 'De moment no he canviat res.',

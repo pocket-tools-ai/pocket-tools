@@ -99,14 +99,15 @@ when the app is built or run, names another. n0 runs its public relays
 for development and limits them: a relay of n0's paid service, or our own
 `iroh-relay`, takes its place by that setting.
 
-Locally, `just dev` and `just e2e` start Supabase's own stack in docker
-(`supabase start`) and point the app at it; it keeps running between runs,
-and `just dev clean` empties it. Each time they build the verifier, apply
-any migration the running database lacks, and restart a stack started
+Locally, `just dev` starts Supabase's own stack in docker
+(`supabase start`) and points the app at it; it keeps running between runs,
+and `just dev clean` empties it. Each time it builds the verifier, applies
+any migration the running database lacks, and restarts a stack started
 without the edge runtime. Its edge runtime serves `supabase-engine/supabase/functions` of
-the checkout that started it. `just e2e` also runs the tests of
-`supabase-engine/crates/supabase-relay` against it, the only check of the migrations'
-functions and of the Edge Function.
+the checkout that started it. `just e2e` does the same with a stack of its
+own, beside that one ([why](agent-gateway.md#in-the-end-to-end-tests)), and
+also runs the tests of `supabase-engine/crates/supabase-relay` against it, the
+only check of the migrations' functions and of the Edge Function.
 
 The agent gateway is an Edge Function of the same project, deployed apart
 with `just supabase deploy-agent-gateway`. For now it is free for everybody,

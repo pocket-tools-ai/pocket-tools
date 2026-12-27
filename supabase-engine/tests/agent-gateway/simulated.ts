@@ -12,6 +12,9 @@ import {
 } from "npm:jose@6.1.3";
 import { agentGateway } from "../../supabase/functions/agent-gateway/gateway.ts";
 import type { Settings } from "../../supabase/functions/agent-gateway/settings.ts";
+import { claudeEvents } from "../claude-events.ts";
+
+export { claudeEvents };
 
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export const fromNow = (ms: number) => new Date(Date.now() + ms);
@@ -213,51 +216,6 @@ const appStoreServer = (environment: string) =>
   });
 const production = appStoreServer("Production");
 const sandbox = appStoreServer("Sandbox");
-
-const serverSentEvent = (type: string, data: object) =>
-  `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
-
-/** What Claude streams, in the order it streams it. */
-export function claudeEvents(
-  {
-    usage = {},
-    words = ["Fet."],
-    writes,
-    stopReason = "end_turn",
-    outputTokens = 100,
-  }: {
-    usage?: object;
-    words?: string[];
-    /** The pieces of a file it writes, in place of its words. */
-    writes?: string[];
-    stopReason?: string;
-    outputTokens?: number;
-  } = {},
-): string[] {
-  return [
-    serverSentEvent("message_start", {
-      message: { usage: { input_tokens: 1000, output_tokens: 1, ...usage } },
-    }),
-    serverSentEvent("content_block_start", {
-      index: 0,
-      content_block: { type: "text", text: "" },
-    }),
-    ...(writes ?? words).map((piece) =>
-      serverSentEvent("content_block_delta", {
-        index: 0,
-        delta: writes
-          ? { type: "input_json_delta", partial_json: piece }
-          : { type: "text_delta", text: piece },
-      })
-    ),
-    serverSentEvent("content_block_stop", { index: 0 }),
-    serverSentEvent("message_delta", {
-      delta: { stop_reason: stopReason },
-      usage: { output_tokens: outputTokens, ...usage },
-    }),
-    serverSentEvent("message_stop", {}),
-  ];
-}
 
 type Answer = {
   events?: string[];

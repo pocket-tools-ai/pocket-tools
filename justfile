@@ -50,7 +50,7 @@ check:
     cargo nextest run --workspace
     pnpm -r --if-present check
 
-# run the end-to-end tests against an e2e build, under a virtual display
+# run the end-to-end tests against an e2e build, under a virtual display, with a local Supabase of their own whose agent gateway reaches a scripted model (docs/agent-gateway.md#in-the-end-to-end-tests)
 e2e *ARGS:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -64,7 +64,7 @@ e2e *ARGS:
     # the dev shell has most of already; Chrome is the browser of a phone
     # without the app.
     supabase_env=$(mktemp)
-    just supabase _local-env > "$supabase_env" 9>&- &
+    just supabase _e2e-env > "$supabase_env" 9>&- &
     supabase=$!
     tools=(xvfb-run zip postgresql chromium chromedriver dbus xdotool)
     tools=("${tools[@]/#/nixpkgs#}")
@@ -98,7 +98,7 @@ screenshots OUT="../target/screenshots":
     exec 9>"$target/e2e-build.lock"
     flock 9
     E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
-    supabase_env=$(just supabase _local-env)
+    supabase_env=$(just supabase _e2e-env)
     eval "$supabase_env"
     cd e2e
     nix shell nixpkgs#xvfb-run nixpkgs#zip nixpkgs#dbus -c xvfb-run -a -s "-screen 0 420x820x24" node screenshots.ts {{ OUT }}

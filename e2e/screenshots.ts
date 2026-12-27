@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { App } from './setup/app.ts';
+import { startScript } from './setup/coding-model.ts';
 import { Desktop } from './setup/desktop.ts';
 import { endTalk, simulateVoice, typedBox } from './setup/editor.ts';
-import { startGateway } from './setup/gateway.ts';
 import {
 	agreeToInstall,
 	fillInIdentity,
@@ -24,10 +24,10 @@ const dir = await mkdtemp(path.join(tmpdir(), 'eines-shots-'));
 const relay = localRelay();
 const desktop = await Desktop.start(dir);
 // A change to green keeps running.
-const gateway = await startGateway(asked =>
+const script = startScript(asked =>
 	asked.includes('verd') ? undefined : 'He fet el títol més gran i en negreta.',
 );
-process.env.AGENT_GATEWAY_URL = gateway.url;
+process.env.CODING_MODEL_SCRIPT = script.name;
 const settle = () => new Promise(resolve => setTimeout(resolve, 800));
 
 /** On a device of its own: the look is kept on the device. */
@@ -141,7 +141,7 @@ try {
 	await screensIn('md');
 	await screensIn('ios');
 } finally {
-	gateway.stop();
+	script.stop();
 	desktop.stop();
 }
 console.log(`Screenshots are in ${root}`);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
+import { simulateCodingModel } from '../setup/coding-model.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
 	ask,
@@ -10,7 +11,6 @@ import {
 	simulateVoice,
 	untilIdle,
 } from '../setup/editor.ts';
-import { simulateGateway } from '../setup/gateway.ts';
 import {
 	dialog,
 	goBack,
@@ -32,7 +32,7 @@ describe("someone else's tool customized, as its author's versions come", () => 
 	let joan: App;
 
 	const page = ui('index.html');
-	simulateGateway(asked => {
+	simulateCodingModel(asked => {
 		// Joan's agent merges his change onto the version Marta made since.
 		if (asked.includes('the person changed this tool for themselves'))
 			return {

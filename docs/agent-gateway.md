@@ -244,6 +244,43 @@ model keys in `.env.local`. `just supabase _local-env` writes those to
 `supabase-engine/supabase/functions/.env`, which git ignores, and restarts the
 functions server when they change.
 
+## In the end-to-end tests
+
+The apps in `just e2e` reach the real gateway the same way, at
+`$SUPABASE_URL/functions/v1/agent-gateway`, of a local Supabase of the tests'
+own: `just supabase _e2e-env` starts it as the project `einesdebutxaca-e2e`,
+on ports 55xxx where `just dev`'s are on 54xxx, from a copy of
+`supabase-engine/supabase` in `~/.cache/einesdebutxaca/e2e-supabase`. Its
+gateway is free for everybody, and its `ANTHROPIC_API_URL` and
+`ELEVENLABS_API_URL` are the scripted model's.
+
+- **Why a stack of its own.** The functions server reads its settings only as
+  its container is made. Test settings in `just dev`'s would make it again,
+  and point its gateway at the scripted model. Another stack costs
+  more memory and a slower first run; the two never meet.
+- **The scripted model** (`supabase-engine/tests/scripted-model`) stands in for
+  Claude's Messages API, streaming as it does, and for the ElevenLabs calls
+  the gateway makes. It runs in a container on the stack's network, by the
+  edge runtime's image: a rootless docker reaches no port on this computer's
+  loopback, so a server the tests ran themselves would be out of reach. The
+  tests reach it at `SCRIPTED_MODEL_URL`, `127.0.0.1:55330`.
+- **Whose call it is.** Specs run side by side, each with its own answers.
+  Each spec makes a script with a name of its own, which its apps inherit as
+  `CODING_MODEL_SCRIPT`; an e2e build adds `Script: <name>` to the editor's
+  instructions, which the gateway passes on as the system prompt. The spec
+  takes the calls made under its script, answers them with what it was
+  written to say (`e2e/setup/coding-model.ts`), and the scripted model
+  streams that as Claude would.
+- **Credits.** The scripted model says it read and wrote nothing, so an
+  answered call costs nothing. One left unanswered, to keep a change running,
+  is charged as any cut off.
+- **Nobody signs in** while the gateway is free, so signing in and out on the
+  usage page goes untested.
+
+The stack and the scripted model keep running between runs, shared by every
+worktree. The last run to start serves its own functions: a run started in
+another worktree meanwhile may change them under one still going.
+
 ## Not known yet
 
 The tests simulate Google, Apple, both stores, Claude and ElevenLabs, by their

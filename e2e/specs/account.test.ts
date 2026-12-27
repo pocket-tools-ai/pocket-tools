@@ -3,17 +3,21 @@ import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
-import { simulateGateway } from '../setup/gateway.ts';
-import { goBack } from '../setup/gestures.ts';
+import { localRelay } from '../setup/relay.ts';
+
+/** The tests' gateway charges nobody: everybody shares one week of credits,
+ * which nothing the tests ask the scripted model spends. */
+async function creditsAtTheGateway(): Promise<number> {
+	const { url } = localRelay();
+	const answer = await fetch(`${url}/functions/v1/agent-gateway/credits`);
+	assert.ok(answer.ok, `the gateway answered ${answer.status}`);
+	return (await answer.json()).left;
+}
 
 describe('the usage page, from the settings', () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
 	let marta: App;
-
-	simulateGateway(() => undefined, {
-		credits: { left: 40, renews: Date.UTC(2027, 0, 15) },
-	});
 
 	const openUsage = async () => {
 		await marta.untilPage('launcher-page');
@@ -22,36 +26,31 @@ describe('the usage page, from the settings', () => {
 		await marta.untilPage('usage-page');
 	};
 
-	step('someone signed out is offered to sign in', async () => {
-		marta = await devices.launch('marta');
-		await openUsage();
-		await marta.$('account-signed-out').waitForDisplayed();
-		assert.ok(await marta.$('plan-sign-in-google').isDisplayed());
-	});
+	/** A call that ends while the page is read spends what it cost. */
+	async function assertShowsTheGatewaysCredits() {
+		const before = await creditsAtTheGateway();
+		await marta.$('account-credits').waitForDisplayed();
+		const shown = await marta.$('account-credits').getText();
+		const now = await creditsAtTheGateway();
+		assert.ok(
+			[before, now].some(left => shown.includes(String(left))),
+			`${shown} is not the ${now} credits the gateway has left`,
+		);
+		assert.ok(await marta.$('account-signed-in').isDisplayed());
+	}
 
 	step(
-		'once signed in, it shows the credits left and the renewal',
+		'with the gateway free, it shows the credits left and the renewal',
 		async () => {
-			await marta.browser.execute(() =>
-				window.appForTests.signInAs('a session'),
-			);
-			await marta.$('account-credits').waitForDisplayed();
-			const credits = await marta.$('account-credits').getText();
-			assert.match(credits, /40/);
-			assert.ok(await marta.$('account-signed-in').isDisplayed());
+			marta = await devices.launch('marta');
+			await openUsage();
+			await assertShowsTheGatewaysCredits();
 		},
 	);
 
-	step('whoever signed in still is once the app starts again', async () => {
+	step('it shows them again once the app starts again', async () => {
 		marta = await devices.launch('marta');
 		await openUsage();
-		await marta.$('account-credits').waitForDisplayed();
-	});
-
-	step('signing out leaves it signed out', async () => {
-		await marta.$('account-sign-out').click();
-		await marta.$('account-signed-out').waitForDisplayed();
-		await goBack(marta);
-		await marta.untilPage('launcher-page');
+		await assertShowsTheGatewaysCredits();
 	});
 });

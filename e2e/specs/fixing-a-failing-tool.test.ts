@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
+import { type Answer, simulateCodingModel } from '../setup/coding-model.ts';
 import { temporaryDevices } from '../setup/devices.ts';
-import { type Answer, simulateGateway } from '../setup/gateway.ts';
 import { inToolFrame, inToolWindow, leaveTool } from '../setup/gestures.ts';
 import { toolFile, ui } from '../setup/tool-files.ts';
 
@@ -16,7 +16,7 @@ describe('a tool that goes wrong while someone uses it', () => {
 	let marta: App;
 	let lastAsked = '';
 
-	simulateGateway((asked): Answer => {
+	simulateCodingModel((asked): Answer => {
 		lastAsked = asked;
 		const isBrokenAnew = asked.includes('variable: anotherMissingFunction');
 		return {
