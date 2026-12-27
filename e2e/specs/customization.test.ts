@@ -113,12 +113,28 @@ describe("someone else's tool customized, as its author's versions come", () => 
 			await finishEditing(marta, 'editor-hand-in');
 			await marta.untilPage('launcher-page');
 			// Opening the tool is what takes the new version. Once it diverged, a
-			// tap opens the editor instead, so this stops at the first that shows it.
+			// tap opens the editor instead, so this stops at the first that shows it,
+			// or at the badge, if it diverged just after the tool was left.
 			await joan.browser.waitUntil(
-				async () => (await toolText(joan)).includes('La compra de casa'),
+				async () =>
+					(await hasBadge(joan)) ||
+					(await toolText(joan)).includes('La compra de casa'),
 				{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the new version never came' },
 			);
+			// A tap that came as it diverged opens the editor to merge: left as it is.
+			const editor = '.page-current[data-testid="tool-editor-page"]';
+			if (await joan.browser.$(editor).isExisting()) {
+				await untilIdle(joan);
+				await joan.$('editor-quit').click();
+				await dialog(joan).waitForDisplayed();
+				await dialog(joan).$$('.dialog-button')[1].click();
+				await joan.untilPage('launcher-page');
+			}
 			await joan.$('tool-tile-diverged').waitForExist();
+			const running = await joan.browser.execute(() =>
+				window.appForTests.toolFile('index.html'),
+			);
+			assert.match(running, /La compra de casa/);
 			assert.equal(await joansCustomization(), 'diverged');
 		},
 	);
