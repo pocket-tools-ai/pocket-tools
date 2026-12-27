@@ -10032,6 +10032,7 @@ dependencies = [
  "p2panda",
  "p2panda-core",
  "serde",
+ "tokio",
  "tool",
 ]
 

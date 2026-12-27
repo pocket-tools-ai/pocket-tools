@@ -4,7 +4,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio::net::TcpStream;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
-use tool::{BundleHash, GenesisNonce, Tool, TopicId, testing::TestTool};
+use tool::{BlobHash, BundleHash, GenesisNonce, RulesHash, Tool, TopicId, testing::TestTool};
 use tool_node::{
     Blobs, Credentials, ToolNode,
     testing::{MemRelay, open_node_of_installed_tool, until},
@@ -402,6 +402,140 @@ async fn versions_its_author_never_published_hold_up_nobody() {
     let tool = ready["tool"].as_str().unwrap();
     let shown = get(&format!("{}/__tool/{tool}/index.html", viewer.url)).await;
     assert!(shown.text().await.unwrap().contains("<h1>Compra</h1>"));
+    marta.node.close().await;
+}
+
+async fn page_shown(viewer: &Viewer, ready: &Value) -> String {
+    assert_eq!(ready["kind"], "ready", "{ready}");
+    let tool = ready["tool"].as_str().unwrap();
+    let shown = get(&format!("{}/__tool/{tool}/index.html", viewer.url)).await;
+    shown.text().await.unwrap()
+}
+
+async fn close_unwatched_tool(viewer: &Viewer) {
+    until("the tool closes", async || {
+        viewer.open_tools.close_idle().await;
+        (viewer.open_tools.open_count() == 0).then_some(())
+    })
+    .await;
+}
+
+async fn share_made_up_version(marta: &Martas) -> BundleHash {
+    let made_up = list_showing(&marta.credentials, "<h1>Inventada</h1>");
+    let blobs = marta.node.blobs();
+    let all_blobs = blobs.blobs_of_every_tool();
+    let (bundle, _kept) = all_blobs.put_bundle(made_up.bundle()).await.unwrap();
+    blobs.upload_bundle(bundle).await.unwrap();
+    bundle
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_newest_version_the_relay_fails_to_send_opens_no_older_one() {
+    let relay = MemRelay::default();
+    let marta = marta_shares(&relay, true).await;
+    let made_up = share_made_up_version(&marta).await;
+    let new = list_showing(&marta.credentials, "<h1>Nova</h1>");
+    let new_bundle = new.bundle().hash();
+    let versions = marta.node.versions();
+    versions
+        .publish_new_version(new.bundle().clone())
+        .await
+        .unwrap();
+    marta.node.blobs().upload_bundle(new_bundle).await.unwrap();
+    let limit = Duration::from_secs(20);
+    marta.node.close_once_delivered(limit).await;
+    let viewer = viewer(&relay, limits()).await;
+
+    relay.fail_to_send_blob(Some(BlobHash::from(new_bundle)));
+    let (_, failed) = Page::open(&viewer, made_up).await;
+    assert_eq!(failed["kind"], "failed", "{failed}");
+    let reason = failed["reason"].as_str().unwrap();
+    assert!(reason.contains("could not be fetched"), "{reason}");
+    assert_eq!(viewer.open_tools.open_count(), 0);
+
+    relay.fail_to_send_blob(None);
+    let (_page, ready) = Page::open(&viewer, made_up).await;
+    assert!(page_shown(&viewer, &ready).await.contains("Nova"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_made_up_version_waits_little_for_a_relay_that_does_not_answer() {
+    let relay = MemRelay::default();
+    let marta = marta_shares(&relay, true).await;
+    let made_up = share_made_up_version(&marta).await;
+    let limit = Duration::from_secs(20);
+    marta.node.close_once_delivered(limit).await;
+    let limits = Limits {
+        versions_timeout: Duration::from_secs(40),
+        ..limits()
+    };
+    let viewer = viewer(&relay, limits).await;
+    let (page, ready) = Page::open(&viewer, marta.bundle).await;
+    assert_eq!(ready["kind"], "ready", "{ready}");
+    drop(page);
+    close_unwatched_tool(&viewer).await;
+    relay.delay_listing_changes(Duration::from_secs(120));
+
+    let asked = std::time::Instant::now();
+    let (_page, ready) = Page::open(&viewer, made_up).await;
+    assert!(page_shown(&viewer, &ready).await.contains("Compra"));
+    let waited = asked.elapsed();
+    assert!(waited < Duration::from_secs(20), "waited {waited:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_version_just_published_is_waited_for_though_older_ones_are_here() {
+    let relay = MemRelay::default();
+    let marta = marta_shares(&relay, true).await;
+    let viewer = viewer(&relay, limits()).await;
+    let (page, ready) = Page::open(&viewer, marta.bundle).await;
+    assert!(page_shown(&viewer, &ready).await.contains("Compra"));
+    drop(page);
+    close_unwatched_tool(&viewer).await;
+
+    let new = list_showing(&marta.credentials, "<h1>Nova</h1>");
+    let new_bundle = new.bundle().hash();
+    let versions = marta.node.versions();
+    versions
+        .publish_new_version(new.bundle().clone())
+        .await
+        .unwrap();
+    marta.node.blobs().upload_bundle(new_bundle).await.unwrap();
+    // Closed, so that only the relay can hand it over.
+    let limit = Duration::from_secs(20);
+    marta.node.close_once_delivered(limit).await;
+    relay.delay_listing_changes(Duration::from_secs(4));
+
+    let (_page, ready) = Page::open(&viewer, new_bundle).await;
+    assert!(page_shown(&viewer, &ready).await.contains("Nova"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_made_up_version_opens_an_older_one_when_the_newest_is_refused() {
+    let relay = MemRelay::default();
+    let marta = marta_shares(&relay, true).await;
+    let blobs = marta.node.blobs();
+    let all_blobs = blobs.blobs_of_every_tool();
+    let broken = list_showing(&marta.credentials, "<h1>Trencada</h1>");
+    let made_up = list_showing(&marta.credentials, "<h1>Inventada</h1>");
+    let mut kept = Vec::new();
+    for tool in [&broken, &made_up] {
+        kept.push(all_blobs.put_bundle(tool.bundle()).await.unwrap());
+        blobs.upload_bundle(tool.bundle().hash()).await.unwrap();
+    }
+    let not_its_rules = RulesHash::from([9; 32]);
+    marta
+        .node
+        .versions()
+        .publish_version_with_bundle(broken.bundle().hash(), not_its_rules)
+        .await
+        .unwrap();
+    let limit = Duration::from_secs(20);
+    marta.node.wait_until_relay_has_everything(limit).await;
+
+    let viewer = viewer(&relay, limits()).await;
+    let (_page, ready) = Page::open(&viewer, made_up.bundle().hash()).await;
+    assert!(page_shown(&viewer, &ready).await.contains("Compra"));
     marta.node.close().await;
 }
 

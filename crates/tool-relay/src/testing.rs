@@ -3,6 +3,7 @@
 use std::{
     collections::BTreeMap,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
 use bytes::Bytes;
@@ -70,6 +71,8 @@ impl Held {
 pub struct MemRelay {
     held: Arc<Mutex<Held>>,
     blobs: Arc<Mutex<BTreeMap<BlobHash, Bytes>>>,
+    delay: Arc<Mutex<Duration>>,
+    failing_blob: Arc<Mutex<Option<BlobHash>>>,
 }
 
 impl MemRelay {
@@ -78,6 +81,14 @@ impl MemRelay {
             operations: Arc::new(self.clone()),
             blobs: Arc::new(self.clone()),
         }
+    }
+
+    pub fn delay_listing_changes(&self, delay: Duration) {
+        *self.delay.lock().unwrap() = delay;
+    }
+
+    pub fn fail_to_send_blob(&self, blob: Option<BlobHash>) {
+        *self.failing_blob.lock().unwrap() = blob;
     }
 
     pub fn count_operations_of(&self, author: &Author) -> usize {
@@ -129,6 +140,8 @@ impl OperationRelay for MemRelay {
         &self,
         since: &BTreeMap<Topic, ChangeNumber>,
     ) -> Result<BTreeMap<Topic, Changes>, anyhow::Error> {
+        let delay = *self.delay.lock().unwrap();
+        tokio::time::sleep(delay).await;
         let held = self.held.lock().unwrap();
         let mut changed = BTreeMap::new();
         for (topic, since) in since {
@@ -211,6 +224,9 @@ impl OperationRelay for MemRelay {
 #[async_trait::async_trait]
 impl BlobRelay for MemRelay {
     async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<RelayBlob, anyhow::Error> {
+        if *self.failing_blob.lock().unwrap() == Some(*blob) {
+            anyhow::bail!("the relay is down");
+        }
         let Some(encoded) = self.blobs.lock().unwrap().get(blob).cloned() else {
             return Ok(RelayBlob::Missing);
         };

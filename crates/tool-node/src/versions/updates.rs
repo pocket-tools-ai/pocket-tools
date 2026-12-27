@@ -36,24 +36,24 @@ pub enum WhyVersionIsRefused {
 fn check_version_is_sound(
     tool: &Tool,
     current: &Tool,
-    newest: &Version,
-    versions: &[Version],
+    version: &Version,
+    earlier_versions: &[Version],
 ) -> Result<(), WhyVersionIsRefused> {
     if tool.genesis() != current.genesis() {
         return Err(WhyVersionIsRefused::AnotherTools);
     }
     // A list that names a file twice would have the checks look at one and
     // the person be shown the other.
-    if tool.bundle().hash() != newest.bundle {
+    if tool.bundle().hash() != version.bundle {
         return Err(WhyVersionIsRefused::NotAsTheAppListsIt);
     }
-    if tool.rules_hash() != newest.rules {
+    if tool.rules_hash() != version.rules {
         return Err(WhyVersionIsRefused::NotTheRulesItNames);
     }
     // Operations written so far keep the rules they are judged by.
-    if versions
+    if earlier_versions
         .iter()
-        .any(|version| tool.rules(&version.rules).is_none())
+        .any(|earlier| tool.rules(&earlier.rules).is_none())
     {
         return Err(WhyVersionIsRefused::DropsEarlierRules);
     }
@@ -66,15 +66,23 @@ impl VersionsTopic {
         running: BundleHash,
     ) -> Result<NewestVersionCheck, ToolNodeError> {
         let versions = self.list_versions()?;
-        let Some(newest) = versions.last() else {
+        let Some((newest, earlier_versions)) = versions.split_last() else {
             return Ok(NewestVersionCheck::UpToDate);
         };
         if newest.bundle == running {
             return Ok(NewestVersionCheck::UpToDate);
         }
+        self.check_version(newest, earlier_versions).await
+    }
+
+    pub async fn check_version(
+        &self,
+        version: &Version,
+        earlier_versions: &[Version],
+    ) -> Result<NewestVersionCheck, ToolNodeError> {
         let bundle = self
             .blobs
-            .read_bundle(newest.bundle)
+            .read_bundle(version.bundle)
             .await
             .map_err(ToolNodeError::blobs)?;
         let Some(bundle) = bundle else {
@@ -90,12 +98,14 @@ impl VersionsTopic {
                 )));
             }
         };
-        if let Err(unsound) = check_version_is_sound(&tool, self.store.tool(), newest, &versions) {
+        if let Err(unsound) =
+            check_version_is_sound(&tool, self.store.tool(), version, earlier_versions)
+        {
             return Ok(NewestVersionCheck::Refused(unsound));
         }
         Ok(NewestVersionCheck::Ready {
             tool: Arc::new(tool),
-            bundle: newest.bundle,
+            bundle: version.bundle,
         })
     }
 }
