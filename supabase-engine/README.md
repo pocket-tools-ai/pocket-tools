@@ -4,7 +4,7 @@ Everything the app runs on Supabase, in one folder that deploys as one
 project: the relay of every tool's operations and blobs, the sign-in with a
 p2panda key, and the push notifications the relay sends as it stores. Next to
 it, and using none of it, the agent gateway: who pays for the tool editor's
-models ([its page](../docs/agent-gateway-on-supabase.md)).
+models ([its page](../docs/agent-gateway.md)).
 
 ```
 supabase/

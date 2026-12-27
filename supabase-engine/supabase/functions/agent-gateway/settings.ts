@@ -26,6 +26,8 @@ export type AppStore = {
 };
 
 export type Settings = {
+  /** Nobody signs in or pays: whoever calls shares one account's credits. */
+  isFree: boolean;
   sessionSecret: string;
   signInProviders: SignInProvider[];
   weeklyCredits: number;
@@ -80,6 +82,7 @@ export function settingsFromEnvironment(): Settings {
     });
   }
 
+  const isFree = setting("FREE_FOR_EVERYBODY") === "true";
   const weekly = needed("PLAN_WEEKLY_CREDITS");
   const serviceAccount = setting("GOOGLE_PLAY_SERVICE_ACCOUNT");
   const appStoreKey = setting("APP_STORE_PRIVATE_KEY");
@@ -87,7 +90,8 @@ export function settingsFromEnvironment(): Settings {
   const elevenLabsKey = setting("ELEVENLABS_API_KEY");
   const agentId = setting("ELEVENLABS_AGENT_ID");
   return {
-    sessionSecret: needed("SESSION_SECRET"),
+    isFree,
+    sessionSecret: isFree ? "" : needed("SESSION_SECRET"),
     signInProviders,
     weeklyCredits: credits("PLAN_WEEKLY_CREDITS", weekly),
     trialWeeklyCredits: credits(

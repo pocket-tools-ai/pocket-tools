@@ -327,6 +327,7 @@ export const settings: Settings = {
   ],
   weeklyCredits: 1000,
   trialWeeklyCredits: 200,
+  isFree: false,
   acceptsTestPurchases: false,
   googlePlay: {
     package: "the.app",
@@ -470,7 +471,7 @@ export const changePurchases = (of: Person, changed: object) =>
 export const changeCharges = (of: Person, changed: object) =>
   change("model_charges", of.account, changed);
 
-export async function loseWhatIsKeptOf(person: Person) {
+export async function loseWhatIsKeptOf(person: { account: string }) {
   await change("plan_purchases", person.account);
   await change("model_charges", person.account);
 }

@@ -12,6 +12,7 @@ import type { Settings } from "./settings.ts";
 // The stores tell us nothing by themselves: a refund shows within this long.
 const RUNNING_PLAN_CHECKED_EVERY_MS = 24 * 60 * 60 * 1000;
 const EXPIRED_PLAN_CHECKED_EVERY_MS = 60 * 1000;
+const FREE_PLAN_RUNS_FOR_MS = 30 * 24 * 60 * 60 * 1000;
 // The app hands its plan over each time the editor opens.
 const MOST_HANDED_OVER_AN_HOUR = 60;
 
@@ -69,6 +70,18 @@ export async function handOverPurchase(
   }
 }
 
+// The credits are counted as a paid plan's are, so what everybody spends
+// together has a weekly limit.
+async function keepFreePlan(account: string) {
+  await database.keepPurchase(account, "google-play", "free", {
+    isTest: false,
+    startedAt: new Date(),
+    expiresAt: new Date(Date.now() + FREE_PLAN_RUNS_FOR_MS),
+    renews: true,
+    onTrial: false,
+  });
+}
+
 const isDueForACheck = (held: HeldPurchase) => {
   const isRunning = Date.parse(held.expires_at) > Date.now();
   const every = isRunning
@@ -87,6 +100,7 @@ const ended = (isTest: boolean): Subscription => ({
 
 /** Asks the store again about a plan that may have renewed, or been refunded. */
 export async function bringPlanUpToDate(settings: Settings, account: string) {
+  if (settings.isFree) return await keepFreePlan(account);
   const held = await database.latestPurchase(account);
   if (!held) return;
   const { store, purchase_id: id, is_test: isTest } = held;

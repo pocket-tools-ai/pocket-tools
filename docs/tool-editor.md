@@ -430,7 +430,7 @@ Tests stand in for the gateway.
 
 ## The agent gateway
 
-`crates/agent-gateway`, a small server that holds the keys. Phones hold none.
+A Supabase Edge Function that holds the keys. Phones hold none.
 [Its own page](agent-gateway.md) says who it serves and how they pay.
 
 - **The coding model's calls go through the gateway**; the loop, the files,
@@ -496,8 +496,6 @@ may hear itself, unless the person uses headphones.
   is on screen in words only. A screenshot would go back with the render's
   report, from the interface, and to the model as an image in the check's
   answer.
-- **Deploying the agent gateway.** It runs next to the local servers in
-  development; it has no droplet recipe yet.
 - **How good the voice is in Catalan.** Nobody measured it. Catalan is on
   Eleven Realtime's list of languages, and that is all that is known. The
   agent's voice is ElevenLabs' default until `scripts/voice-agent.mts` names

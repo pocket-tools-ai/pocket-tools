@@ -12,7 +12,7 @@ mod droplet 'scripts/droplet.just'
 # run and build the app on an android phone
 mod android 'scripts/android.just'
 
-# deploy the whole backend: Supabase as `just supabase deploy` does, then each server on its own Droplet, created if missing (e.g. ENV=production just create-all-servers)
+# deploy the whole backend: Supabase as `just supabase deploy` does, then each server on its own Droplet, created if missing; not the agent gateway, which `just supabase deploy-agent-gateway` does (e.g. ENV=production just create-all-servers)
 create-all-servers: supabase::deploy
     #!/usr/bin/env bash
     set -euo pipefail

@@ -6,7 +6,7 @@ deploy: build-store-operations
     supabase --workdir supabase-engine functions deploy store-operations
     supabase --workdir supabase-engine functions deploy store-blob
 
-# deploy the agent-gateway function to the linked project: `just supabase deploy` first, for its tables, and its secrets set (docs/agent-gateway-on-supabase.md)
+# deploy the agent-gateway function to the linked project: `just supabase deploy` first, for its tables, and its secrets set (docs/agent-gateway.md)
 deploy-agent-gateway:
     supabase --workdir supabase-engine functions deploy agent-gateway
 

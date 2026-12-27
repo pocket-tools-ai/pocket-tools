@@ -9,6 +9,7 @@ import { encodeHex } from "jsr:@std/encoding@1/hex";
 import { Refusal } from "./refusal.ts";
 import type { Settings } from "./settings.ts";
 
+const EVERYBODY = "everybody";
 const SESSION_DURATION = "30 days";
 
 const utf8 = new TextEncoder();
@@ -72,6 +73,7 @@ export async function signedInAccount(
   settings: Settings,
   request: Request,
 ): Promise<string> {
+  if (settings.isFree) return EVERYBODY;
   const session = request.headers.get("authorization")?.match(/^Bearer (.+)$/)
     ?.[1];
   if (!session) throw new Refusal("signed_out");

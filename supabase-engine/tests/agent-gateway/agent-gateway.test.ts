@@ -37,6 +37,23 @@ function test(name: string, run: () => Promise<void>) {
 const settled = (ms = 300) =>
   new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), ms));
 
+test("a free gateway serves whoever calls, up to one amount a week for all", async () => {
+  const everybody = { account: "everybody" };
+  await loseWhatIsKeptOf(everybody);
+  const free = { isFree: true, sessionSecret: "", weeklyCredits: 1_000_000 };
+  const answer = await new Person(free).ask();
+  assertEquals(answer.status, 200);
+  await answer.text();
+  const talk = await new Person(free).request("POST", "/voice/talk", {});
+  assertEquals(talk.status, 200);
+  await talk.body?.cancel();
+  const spent = { ...free, weeklyCredits: 1 };
+  assertEquals(await kindOf(new Person(spent).ask()), [402, "unpaid"]);
+  assertEquals(await kindOf(new Person().ask()), [401, "signed_out"]);
+  // `just dev` counts what it spends in the same account.
+  await loseWhatIsKeptOf(everybody);
+});
+
 test("signing in takes a token Google or Apple signed for this app", async () => {
   const person = new Person();
   const signIn = (provider: string, token: string) =>
