@@ -260,8 +260,6 @@
 
 	:global(.page.tool-editor .toolbar.talking .toolbar-inner) {
 		justify-content: space-between;
-		top: 0;
-		height: 100%;
 		padding-top: 0;
 		padding-bottom: 0;
 		align-items: center;
