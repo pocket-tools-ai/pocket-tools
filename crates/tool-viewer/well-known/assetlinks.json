@@ -4,7 +4,7 @@
 		"target": {
 			"namespace": "android_app",
 			"package_name": "ai.pockettools.pockettools",
-			"sha256_cert_fingerprints": ["SIGNING_KEY_SHA256_FINGERPRINT"]
+			"sha256_cert_fingerprints": ["21:67:C1:5E:24:1C:87:2A:C1:60:EB:BE:FA:C4:63:F6:15:F8:46:06:5B:58:15:41:D5:6E:FF:46:89:F9:F4:EB"]
 		}
 	}
 ]
