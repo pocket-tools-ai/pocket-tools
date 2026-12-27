@@ -148,9 +148,11 @@ impl ToolsRuntime {
             .await?;
         let before = self.customization(tool_id);
         let _before_kept = self.keep_bundles_of(before.as_ref()).await?;
-        self.bring_onto_and_record(authors_version.clone(), customization)
-            .await?;
-        let asked = match self.send_change_request(tool_id, proposed, summary).await {
+        // Boxed: each is a large future, and together they would overflow the
+        // stack of whoever polls this.
+        Box::pin(self.bring_onto_and_record(authors_version.clone(), customization)).await?;
+        let sending = Box::pin(self.send_change_request(tool_id, proposed, summary));
+        let asked = match sending.await {
             Ok(asked) => asked,
             Err(error) => {
                 let restoring = self.record_tool_and_customization(authors_version, before);

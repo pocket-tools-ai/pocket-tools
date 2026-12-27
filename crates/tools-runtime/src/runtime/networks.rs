@@ -249,7 +249,9 @@ impl ToolsRuntime {
                         iroh_relay: self.iroh_relay.clone(),
                         dir,
                     });
-                    let node = Arc::new(opening.await?);
+                    // Boxed: it is a large future, polled deep in whatever needs the
+                    // network.
+                    let node = Arc::new(Box::pin(opening).await?);
                     it.open = Some(OpenNetwork {
                         listening: self.listen_to(&node),
                         node,
