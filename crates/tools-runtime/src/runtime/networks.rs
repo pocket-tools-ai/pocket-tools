@@ -49,8 +49,8 @@ struct Network {
 }
 
 struct ClosingInBackground {
-    closing: JoinHandle<()>,
-    /// Someone waits for its databases: the rest is delivered the next time.
+    /// Gives the network back, still open, if delivering was stopped.
+    closing: JoinHandle<Option<OpenNetwork>>,
     stop_delivering: CancellationToken,
 }
 
@@ -70,6 +70,13 @@ impl OpenNetwork {
 
     fn has_no_work(&self) -> bool {
         *self.work_count.borrow() == 0
+    }
+
+    async fn close(self, nodes_closed: &watch::Sender<()>) {
+        self.node.close().await;
+        // Only now: until it closes, it may still hear of change requests.
+        self.listening.abort();
+        nodes_closed.send_replace(());
     }
 }
 
@@ -238,7 +245,17 @@ impl ToolsRuntime {
                 None => {
                     if let Some(closing_in_background) = it.closing_in_background.take() {
                         closing_in_background.stop_delivering.cancel();
-                        let _ = closing_in_background.closing.await;
+                        if let Ok(Some(mut still_open)) = closing_in_background.closing.await {
+                            // Closing can take seconds, when someone it was
+                            // connected to is gone.
+                            if still_open.runs(tool) {
+                                still_open.closing = false;
+                                it.open = Some(still_open);
+                                continue;
+                            }
+                            // What it had left to deliver goes the next time.
+                            still_open.close(&self.nodes_closed).await;
+                        }
                     }
                     let dir = self.data_folder.network_dir(tool_id)?;
                     let credentials = self.data_folder.credentials()?;
@@ -285,7 +302,7 @@ impl ToolsRuntime {
     }
 
     /// Afterwards nothing uses its databases.
-    pub(super) async fn close_and_wait(&self, tool_id: ToolId) {
+    pub(crate) async fn close_and_wait(&self, tool_id: ToolId) {
         let slot = self.networks.slot(tool_id);
         let mut it = slot.lock().await;
         it.is_open_by_person = false;
@@ -344,13 +361,11 @@ impl ToolsRuntime {
             if has_relay {
                 tokio::select! {
                     () = open.node.wait_until_relay_has_everything(DELIVERY_LIMIT) => {}
-                    () = delivery_stopped.cancelled() => {}
+                    () = delivery_stopped.cancelled() => return Some(open),
                 }
             }
-            open.node.close().await;
-            // Only now: until it closes, it may still hear of change requests.
-            open.listening.abort();
-            nodes_closed.send_replace(());
+            open.close(&nodes_closed).await;
+            None
         });
         network.closing_in_background = Some(ClosingInBackground {
             closing,
@@ -481,6 +496,26 @@ mod tests {
         assert_eq!(versions, 1);
         assert!(device.tools.node_of_open_tool(compra).await.is_err());
         device.tools.close(mercat).await;
+        device.close().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_tool_left_and_opened_again_before_it_synced_keeps_its_node() {
+        let relay = MemRelay::default();
+        let device = Device::new(&relay).await;
+        let compra = device.create(shopping_list()).await;
+        device.tools.close_and_wait(compra).await;
+
+        relay.delay_listing_changes(Duration::from_secs(2));
+        let left = device.tools.open(compra).await.unwrap();
+        device.tools.close(compra).await;
+        assert!(device.tools.node_of_open_tool(compra).await.is_err());
+        let opened_again = device.tools.open(compra).await.unwrap();
+        assert!(Arc::ptr_eq(&left, &opened_again));
+        let synced = opened_again.wait_until_versions_synced_with_relay();
+        tokio::time::timeout(Duration::from_secs(10), synced)
+            .await
+            .expect("it goes on syncing");
         device.close().await;
     }
 
