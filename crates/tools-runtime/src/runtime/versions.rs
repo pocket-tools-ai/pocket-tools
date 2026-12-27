@@ -191,7 +191,8 @@ impl ToolsRuntime {
         authors_version: Arc<Tool>,
     ) -> Result<(), ToolsRuntimeError> {
         let customization = self.customization(authors_version.id());
-        self.settle_onto(authors_version, customization).await
+        self.bring_onto_and_record(authors_version, customization)
+            .await
     }
 }
 

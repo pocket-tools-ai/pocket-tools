@@ -20,6 +20,8 @@ pub enum CommandError {
     NotReached(String),
     /// The message is the name of the other tool.
     ToolChangedSince(String),
+    /// The message is the name of the other tool.
+    CustomizationToMergeFirst(String),
 }
 
 fn log_and_convert(kind: fn(String) -> CommandError, error: impl Display) -> CommandError {
@@ -72,6 +74,9 @@ impl From<EditorsError> for CommandError {
             EditorsError::Tools(error) => error.into(),
             EditorsError::ToolChangedSince(name) => {
                 log_and_convert(CommandError::ToolChangedSince, name)
+            }
+            EditorsError::CustomizationToMergeFirst(name) => {
+                log_and_convert(CommandError::CustomizationToMergeFirst, name)
             }
             error => log_and_convert(CommandError::Refused, error),
         }

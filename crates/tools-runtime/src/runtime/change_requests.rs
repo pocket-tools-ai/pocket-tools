@@ -104,47 +104,82 @@ impl ToolsRuntime {
 
     /// This device stays on the version it runs. The request is made on the
     /// author's version this device has, also when it runs a customization of it.
-    /// Made from a customized tool, it has the customization's earlier proposals
-    /// in it, so it replaces those still waiting.
+    /// As an edit of the customization, `edited_from`, it has the customization's
+    /// earlier proposals in it, so it withdraws those still waiting once it is
+    /// sent.
     pub async fn create_change_request(
         &self,
         tool_id: ToolId,
         files: ToolBundle,
         summary: String,
+        edited_from: BundleHash,
     ) -> Result<OpHash, ToolsRuntimeError> {
         // Not while the tool is removed or moves to another version.
         let _changing = self.changing.lock().await;
-        self.create_change_request_with_changing_locked(tool_id, files, summary)
-            .await
+        let replaced = self.proposals_in_an_edit_of(tool_id, edited_from);
+        let replaced = self.still_waiting(tool_id, &replaced);
+        let asked = self.send_change_request(tool_id, files, summary).await?;
+        self.withdraw_replaced_proposals(tool_id, &replaced).await;
+        Ok(asked)
     }
 
-    /// `customized` made on `made_on` runs at once, and `proposed` goes to the
-    /// author, both or neither: the customization is checked before anything is
-    /// sent, and recorded once the request is.
+    /// `customized` made on `made_on`, as an edit of `edited_from`, runs at once,
+    /// and `proposed` goes to the author, both or neither: the customization is
+    /// recorded first, and the one before it recorded again if the request
+    /// can't be sent. The earlier proposals it has in it are withdrawn after.
     pub async fn customize_and_propose(
         &self,
         tool_id: ToolId,
         customized: ToolBundle,
         made_on: BundleHash,
+        edited_from: BundleHash,
         proposed: ToolBundle,
         summary: String,
     ) -> Result<OpHash, ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
+        let replaced = self.proposals_in_an_edit_of(tool_id, edited_from);
+        let replaced = self.still_waiting(tool_id, &replaced);
         let PreparedCustomization {
             authors_version,
             customization,
             kept: _kept,
         } = self
-            .prepare_customization(tool_id, customized, made_on)
+            .prepare_customization(tool_id, customized, made_on, edited_from)
             .await?;
-        let asked = self
-            .create_change_request_with_changing_locked(tool_id, proposed, summary)
+        let before = self.customization(tool_id);
+        let _before_kept = self.keep_bundles_of(before.as_ref()).await?;
+        self.bring_onto_and_record(authors_version.clone(), customization)
             .await?;
-        let customization = customization.map(|customization| Customization {
-            proposals: vec![asked],
-            ..customization
-        });
-        self.settle_onto(authors_version, customization).await?;
+        let asked = match self.send_change_request(tool_id, proposed, summary).await {
+            Ok(asked) => asked,
+            Err(error) => {
+                let restoring = self.record_tool_and_customization(authors_version, before);
+                if let Err(restoring) = Box::pin(restoring).await {
+                    log::warn!(
+                        "The customization of {tool_id} before could not be recorded again: {restoring}"
+                    );
+                }
+                if let Err(reopening) = self.reopen_if_open(tool_id).await {
+                    log::warn!("{tool_id} could not open again on what it runs now: {reopening}");
+                }
+                return Err(error);
+            }
+        };
+        // Sent, so that a later proposal from it replaces this one.
+        if let Some(recorded) = self.customization(tool_id) {
+            let customization = Customization {
+                proposals: vec![asked],
+                ..recorded
+            };
+            let recording =
+                self.record_tool_and_customization(authors_version, Some(customization));
+            if let Err(error) = Box::pin(recording).await {
+                log::warn!(
+                    "The proposal of {tool_id} could not be recorded with its customization: {error}"
+                );
+            }
+        }
+        self.withdraw_replaced_proposals(tool_id, &replaced).await;
         self.reopen_if_open(tool_id).await?;
         Ok(asked)
     }
@@ -156,31 +191,25 @@ impl ToolsRuntime {
         tool_id: ToolId,
         files: ToolBundle,
         summary: String,
+        edited_from: BundleHash,
     ) -> Result<OpHash, ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
-        let asked = self
-            .create_change_request_with_changing_locked(tool_id, files, summary)
-            .await?;
+        let replaced = self.proposals_in_an_edit_of(tool_id, edited_from);
+        let replaced = self.still_waiting(tool_id, &replaced);
+        let asked = self.send_change_request(tool_id, files, summary).await?;
+        self.withdraw_replaced_proposals(tool_id, &replaced).await;
         self.remove_customization_with_changing_locked(tool_id)
             .await?;
         Ok(asked)
     }
 
-    async fn create_change_request_with_changing_locked(
+    async fn send_change_request(
         &self,
         tool_id: ToolId,
         files: ToolBundle,
         summary: String,
     ) -> Result<OpHash, ToolsRuntimeError> {
         let authors_version = self.tool_record(tool_id)?.bundle_hash;
-        // One made on another of the person's devices never ran here, so what
-        // is proposed now doesn't have it.
-        let replaced = match self.customization(tool_id) {
-            Some(customization) if self.blobs.has(customization.bundle).await => {
-                customization.proposals
-            }
-            _ => Vec::new(),
-        };
         // What the model wrote may be longer than a request can say.
         let summary: String = summary.chars().take(MAX_SUMMARY_CHARS).collect();
         let running = self.compiled_tool(tool_id).await?;
@@ -192,11 +221,25 @@ impl ToolsRuntime {
             let asking = node
                 .versions()
                 .create_change_request_on(authors_version, files, summary);
-            let asked = asking.await?;
-            withdraw_waiting(node, &replaced).await?;
-            Ok(asked)
+            asking.await
         })
         .await
+    }
+
+    /// The request that replaces them is sent already: it stays, whatever
+    /// happens to them.
+    async fn withdraw_replaced_proposals(&self, tool_id: ToolId, replaced: &[OpHash]) {
+        if replaced.is_empty() {
+            return;
+        }
+        let withdrawing = async {
+            let running = self.compiled_tool(tool_id).await?;
+            self.change_versions(running, async |node| withdraw_waiting(node, replaced).await)
+                .await
+        };
+        if let Err(error) = withdrawing.await {
+            log::warn!("The proposals of {tool_id} it replaces could not be withdrawn: {error}");
+        }
     }
 
     /// `files` are the request as the author tried and maybe changed it.

@@ -205,7 +205,9 @@ export type CommandError =
 /**  The relay or GitHub, as when there is no connection. */
 { kind: "notReached"; message: string } | 
 /**  The message is the name of the other tool. */
-{ kind: "toolChangedSince"; message: string };
+{ kind: "toolChangedSince"; message: string } | 
+/**  The message is the name of the other tool. */
+{ kind: "customizationToMergeFirst"; message: string };
 
 export type CommitOutcome = {
 	changed: boolean,
@@ -377,6 +379,8 @@ export type ShownDraft = {
 	 *  saving it failed.
 	 */
 	customizationIsMerged: boolean,
+	/**  Of its own: saving the merge then proposes it too, in their place. */
+	customizationHasWaitingProposals: boolean,
 	/**
 	 *  Another of the person's devices made the customization, whose files never
 	 *  came here: what this one saves takes its place.

@@ -33,6 +33,11 @@ pub struct CustomizationToMerge {
     /// The author's version with all of the customization that touches no file
     /// the author changed too.
     pub merged: Merged,
+    /// What the merge is an edit of, as an edit begun from the customization
+    /// would be.
+    pub customized_bundle: BundleHash,
+    /// Of its own: saving the merge then proposes it too, in their place.
+    pub has_waiting_proposals: bool,
 }
 
 /// The bundle stays on this device for as long as this is held, whatever the
@@ -49,8 +54,8 @@ pub(super) struct PreparedCustomization {
     pub kept: TempTag,
 }
 
-enum OnNewerVersion {
-    AlreadyInIt,
+enum CustomizationOnNewerVersion {
+    AuthorHasItAll,
     Merged(Arc<Tool>),
     /// Or it can't be merged on this device, which lacks its bundles.
     Diverged,
@@ -102,22 +107,27 @@ impl ToolsRuntime {
         }
     }
 
-    /// `files` were made on the author's version `made_on`. If the tool moved to
-    /// a newer one since, they are brought onto it. Changing the rules is
-    /// refused: those are everyone's, and can only be proposed to the author.
+    /// `files` were made on the author's version `made_on`, as an edit of
+    /// `edited_from`. If the tool moved to a newer one since, they are brought
+    /// onto it. Changing the rules is refused: those are everyone's, and can
+    /// only be proposed to the author.
     pub async fn customize(
         &self,
         tool_id: ToolId,
         files: ToolBundle,
         made_on: BundleHash,
+        edited_from: BundleHash,
     ) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         let PreparedCustomization {
             authors_version,
             customization,
             kept: _kept,
-        } = self.prepare_customization(tool_id, files, made_on).await?;
-        self.settle_onto(authors_version, customization).await?;
+        } = self
+            .prepare_customization(tool_id, files, made_on, edited_from)
+            .await?;
+        self.bring_onto_and_record(authors_version, customization)
+            .await?;
         self.reopen_if_open(tool_id).await
     }
 
@@ -127,6 +137,7 @@ impl ToolsRuntime {
         tool_id: ToolId,
         files: ToolBundle,
         made_on: BundleHash,
+        edited_from: BundleHash,
     ) -> Result<PreparedCustomization, ToolsRuntimeError> {
         let record = self.tool_record(tool_id)?;
         let made_on_tool = self.compiled_bundle(made_on).await?;
@@ -144,13 +155,12 @@ impl ToolsRuntime {
             ));
         }
         let (bundle, kept) = self.blobs.put_bundle(customized.bundle()).await?;
-        let proposals = self.customization(tool_id).map(|it| it.proposals);
         // Changed back to the author's version, it is no customization.
         let customization = (bundle != made_on).then_some(Customization {
             bundle,
             made_on,
             rules,
-            proposals: proposals.unwrap_or_default(),
+            proposals: self.proposals_in_an_edit_of(tool_id, edited_from),
         });
         let authors_version = if record.bundle_hash == made_on {
             made_on_tool
@@ -194,7 +204,8 @@ impl ToolsRuntime {
     ) -> Result<(), ToolsRuntimeError> {
         let record = self.tool_record(tool_id)?;
         let authors_version = self.compiled_bundle(record.bundle_hash).await?;
-        self.settle(authors_version, None).await?;
+        self.record_tool_and_customization(authors_version, None)
+            .await?;
         self.reopen_if_open(tool_id).await
     }
 
@@ -242,10 +253,13 @@ impl ToolsRuntime {
         let merge_base = self.read_bundle(merge_base).await?;
         let customized = self.read_bundle(customization.bundle).await?;
         let merged = tool_editor::merge(&merge_base, authors_version.bundle(), &customized);
+        let waiting = self.still_waiting(tool_id, &customization.proposals);
         Ok(Some(CustomizationToMerge {
             authors_version,
             merge_base,
             merged,
+            customized_bundle: customization.bundle,
+            has_waiting_proposals: !waiting.is_empty(),
         }))
     }
 
@@ -272,7 +286,7 @@ impl ToolsRuntime {
 
     /// Has the tool on the author's version `authors_version`, with `customization`
     /// brought onto it where it can be. The caller holds `changing`.
-    pub(super) async fn settle_onto(
+    pub(super) async fn bring_onto_and_record(
         &self,
         authors_version: Arc<Tool>,
         customization: Option<Customization>,
@@ -285,9 +299,9 @@ impl ToolsRuntime {
                 let on_newer =
                     Box::pin(self.on_newer_version(&customization, merge_base, &authors_version));
                 match on_newer.await {
-                    OnNewerVersion::AlreadyInIt => (None, None),
-                    OnNewerVersion::Diverged => (Some(customization), None),
-                    OnNewerVersion::Merged(merged) => {
+                    CustomizationOnNewerVersion::AuthorHasItAll => (None, None),
+                    CustomizationOnNewerVersion::Diverged => (Some(customization), None),
+                    CustomizationOnNewerVersion::Merged(merged) => {
                         let (bundle, kept) = self.blobs.put_bundle(merged.bundle()).await?;
                         let customization = Customization {
                             bundle,
@@ -299,15 +313,56 @@ impl ToolsRuntime {
                     }
                 }
             }
-            unchanged => (unchanged, None),
+            // Each proposal of it accepted so far is in the newest: from now on
+            // it would be an older base than `made_on`.
+            Some(customization) => {
+                let proposals = self.still_waiting(tool_id, &customization.proposals);
+                let customization = Customization {
+                    proposals,
+                    ..customization
+                };
+                (Some(customization), None)
+            }
+            None => (None, None),
         };
         // Boxed: it is a large future, and every change to a tool waits on it.
-        Box::pin(self.settle(authors_version, customization)).await
+        Box::pin(self.record_tool_and_customization(authors_version, customization)).await
+    }
+
+    /// Those of the customization `edited_from` is, which an edit of it has in it.
+    /// An edit begun from the author's version, as on a device that lacks the
+    /// customization's bundle, has none of them.
+    pub(super) fn proposals_in_an_edit_of(
+        &self,
+        tool_id: ToolId,
+        edited_from: BundleHash,
+    ) -> Vec<OpHash> {
+        match self.customization(tool_id) {
+            Some(customization) if customization.bundle == edited_from => customization.proposals,
+            _ => Vec::new(),
+        }
+    }
+
+    /// Kept while held, to record it again.
+    pub(super) async fn keep_bundles_of(
+        &self,
+        customization: Option<&Customization>,
+    ) -> Result<Vec<TempTag>, ToolsRuntimeError> {
+        let mut kept = Vec::new();
+        for bundle in customization.iter().flat_map(|it| [it.bundle, it.made_on]) {
+            // From another of the person's devices, it was never here.
+            if let Some(files) = self.blobs.read_bundle(bundle).await? {
+                kept.push(self.blobs.put_bundle(&files).await?.1);
+            }
+        }
+        Ok(kept)
     }
 
     /// Once the author accepted a proposal of it, maybe changed, only what the
     /// person changed since is theirs. From `made_on`, the author's changes to the
-    /// proposal would look like changes to the same files.
+    /// proposal would look like changes to the same files. Only one `made_on`
+    /// doesn't have yet is still in `proposals`: each is left out as the
+    /// customization is recorded on a version that has it.
     async fn merge_base_of(&self, tool_id: ToolId, customization: &Customization) -> BundleHash {
         let known = self.known_versions.borrow().get(&tool_id).cloned();
         let newest_accepted = known.and_then(|known| {
@@ -322,7 +377,7 @@ impl ToolsRuntime {
     }
 
     /// Those this device doesn't know to be answered.
-    fn still_waiting(&self, tool_id: ToolId, proposals: &[OpHash]) -> Vec<OpHash> {
+    pub(super) fn still_waiting(&self, tool_id: ToolId, proposals: &[OpHash]) -> Vec<OpHash> {
         let all_known = self.known_versions.borrow();
         let known = all_known.get(&tool_id);
         let is_waiting = |hash: &&OpHash| {
@@ -337,37 +392,37 @@ impl ToolsRuntime {
         customization: &Customization,
         merge_base: BundleHash,
         authors_version: &Tool,
-    ) -> OnNewerVersion {
+    ) -> CustomizationOnNewerVersion {
         let read = async |bundle| self.blobs.read_bundle(bundle).await.ok().flatten();
         let (Some(merge_base), Some(customized)) =
             (read(merge_base).await, read(customization.bundle).await)
         else {
-            return OnNewerVersion::Diverged;
+            return CustomizationOnNewerVersion::Diverged;
         };
         let newest = authors_version.bundle();
         let merged = tool_editor::merge(&merge_base, newest, &customized);
         if !merged.conflicts.is_empty() {
-            return OnNewerVersion::Diverged;
+            return CustomizationOnNewerVersion::Diverged;
         }
         let next = merged.files.as_version_after(authors_version);
         if next.hash() == newest.hash() {
-            return OnNewerVersion::AlreadyInIt;
+            return CustomizationOnNewerVersion::AuthorHasItAll;
         }
         // Under other rules it could misread what is written, or write what is
         // refused.
         if customization.rules != authors_version.rules_hash() {
-            return OnNewerVersion::Diverged;
+            return CustomizationOnNewerVersion::Diverged;
         }
         // Changes to different files can still not work together.
         match compiled(next).await {
-            Ok(merged) => OnNewerVersion::Merged(merged),
-            Err(_) => OnNewerVersion::Diverged,
+            Ok(merged) => CustomizationOnNewerVersion::Merged(merged),
+            Err(_) => CustomizationOnNewerVersion::Diverged,
         }
     }
 
     /// Records the tool on `authors_version`, run with `customization` if it
     /// applies. The caller holds `changing`, and what keeps the bundles until now.
-    pub(super) async fn settle(
+    pub(super) async fn record_tool_and_customization(
         &self,
         authors_version: Arc<Tool>,
         customization: Option<Customization>,
@@ -380,18 +435,24 @@ impl ToolsRuntime {
         let record_before = self.find_tool_record(tool_id);
         let customization_before = self.customization(tool_id);
         // What it was made on is needed to bring it onto the next version.
-        let kept = |record: Option<&ToolRecord>, customization: &Option<Customization>| {
-            let customization = customization.iter();
-            let customization = customization.flat_map(|it| [it.bundle, it.made_on]);
-            let authors = record.map(|record| record.bundle_hash);
-            customization.chain(authors).collect::<Vec<_>>()
-        };
-        let next = kept(Some(&record), &customization);
+        let bundles_to_keep =
+            |record: Option<&ToolRecord>, customization: &Option<Customization>| {
+                let customization = customization.iter();
+                let customization = customization.flat_map(|it| [it.bundle, it.made_on]);
+                let authors = record.map(|record| record.bundle_hash);
+                customization.chain(authors).collect::<Vec<_>>()
+            };
+        let next = bundles_to_keep(Some(&record), &customization);
         // The personal space must never name a bundle the device could lose: the
         // new ones are kept before it does, and the old let go after.
-        let mut meanwhile = next.clone();
-        meanwhile.extend(kept(record_before.as_ref(), &customization_before));
-        self.blobs.keep_running_bundles(tool_id, &meanwhile).await?;
+        let mut kept_while_publishing = next.clone();
+        kept_while_publishing.extend(bundles_to_keep(
+            record_before.as_ref(),
+            &customization_before,
+        ));
+        self.blobs
+            .keep_running_bundles(tool_id, &kept_while_publishing)
+            .await?;
         self.blobs.flush_to_disk().await?;
         // The record first: stopped in between, the customization is left behind
         // it, to be brought along, never ahead of it, where it would be brought

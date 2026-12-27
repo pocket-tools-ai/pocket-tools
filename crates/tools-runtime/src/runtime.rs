@@ -165,10 +165,16 @@ impl ToolsRuntime {
             return Ok(tool.clone());
         }
         let record = self.tool_record(tool_id)?;
-        let tool = self
-            .compiled_bundle(self.running_bundle(&record).await)
-            .await?;
-        locked(&self.compiled).insert(tool_id, tool.clone());
+        let running = self.running_bundle(&record).await;
+        let tool = self.compiled_bundle(running).await?;
+        // A change recorded while it compiled would be undone.
+        let runs_now = match self.find_tool_record(tool_id) {
+            Some(record) => self.running_bundle(&record).await,
+            None => return Ok(tool),
+        };
+        if runs_now == running {
+            locked(&self.compiled).insert(tool_id, tool.clone());
+        }
         Ok(tool)
     }
 

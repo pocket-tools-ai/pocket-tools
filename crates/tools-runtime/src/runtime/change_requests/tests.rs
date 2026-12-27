@@ -11,9 +11,13 @@ use crate::{
 };
 
 async fn ask_for(device: &Device, tool_id: ToolId, files: TestTool) -> OpHash {
-    let asking = device
-        .tools
-        .create_change_request(tool_id, files.bundle(), "Verd.".to_string());
+    let edited_from = device.tools.compiled_tool(tool_id).await.unwrap();
+    let asking = device.tools.create_change_request(
+        tool_id,
+        files.bundle(),
+        "Verd.".to_string(),
+        edited_from.bundle().hash(),
+    );
     asking.await.unwrap();
     my_newest_request(device, tool_id).await.hash
 }

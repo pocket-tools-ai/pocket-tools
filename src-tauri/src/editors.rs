@@ -36,6 +36,9 @@ pub enum EditorsError {
     /// The other tool's name.
     #[error("{0} has changed since: ask for it again")]
     ToolChangedSince(String),
+    /// The other tool's name.
+    #[error("{0} has a customization to merge first: open it and merge it")]
+    CustomizationToMergeFirst(String),
     #[error(transparent)]
     Attempt(#[from] AttemptError),
     #[error(transparent)]
@@ -91,6 +94,8 @@ pub struct ShownDraft {
     /// So the merge is not asked for again when the editor shows again, after
     /// saving it failed.
     pub customization_is_merged: bool,
+    /// Of its own: saving the merge then proposes it too, in their place.
+    pub customization_has_waiting_proposals: bool,
     /// Another of the person's devices made the customization, whose files never
     /// came here: what this one saves takes its place.
     pub replaces_customization_from_another_device: bool,
@@ -232,6 +237,11 @@ impl Editors {
         tool_id: ToolId,
         change_request: Option<TriedRequest>,
     ) -> Result<OpenedEditor, EditorsError> {
+        // Brought along first: the draft begins from what runs once it is.
+        let merging = match change_request {
+            Some(_) => None,
+            None => tools.customization_to_merge(tool_id).await?,
+        };
         let running = tools.compiled_tool(tool_id).await?;
         let me = tools.me()?;
         let data = tools.copy_tool_data(tool_id).await?;
@@ -267,7 +277,7 @@ impl Editors {
                 }
             }
             None if tools.is_author(&running)? => EditTarget::Own,
-            None => match tools.customization_to_merge(tool_id).await? {
+            None => match merging {
                 Some(merging) => {
                     let authors_version = merging.authors_version.clone();
                     draft = Draft::of(authors_version).with_files(&merging.merged.files);
@@ -291,6 +301,7 @@ impl Editors {
                             .keep_bundle_while_held(&authors_version)
                             .await?,
                         authors_version,
+                        edited_from: running.bundle().hash(),
                         replaces_customization_from_another_device: tools
                             .has_customization_from_another_device(tool_id)
                             .await,

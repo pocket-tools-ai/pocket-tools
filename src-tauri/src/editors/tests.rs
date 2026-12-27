@@ -1275,6 +1275,9 @@ async fn joans_diverged_customization(proposed: bool) -> (Device, Device, ToolId
     reopen_on_newer_version(&joan, compra).await;
     let opened = editors.open(&joan.tools, compra).await.unwrap();
     assert_eq!(opened.mode, EditorMode::MergingCustomization);
+    let editor = editors.get(&opened.editor_id).unwrap();
+    let shown = editor.shown_draft();
+    assert_eq!(shown.customization_has_waiting_proposals, proposed);
     (marta, joan, compra, editors, opened.editor_id)
 }
 
@@ -1378,6 +1381,53 @@ async fn a_merge_into_just_the_authors_version_takes_back_what_was_proposed() {
     editor.customize(&joan.tools).await.unwrap();
     assert_eq!(customization_of(&joan, compra).await, None);
     assert_eq!(my_requests_to(&joan, compra).await, 0);
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_tool_whose_customization_diverged_is_merged_before_it_changes_again() {
+    let (marta, joan, compra, resum) = joan_has_two_of_martas_tools().await;
+    let editors = Editors::default();
+    let opened = editors.open(&joan.tools, compra).await.unwrap();
+    let editor = editors.get(&opened.editor_id).unwrap();
+    editor.change(&joan.tools, retitle).await;
+    editor
+        .create_change_request(&joan.tools, "Llista.")
+        .await
+        .unwrap();
+    let greeting = shopping_list().ui("index.html", "<h1>Bon dia</h1>");
+    marta
+        .tools
+        .publish_new_version(compra, greeting.bundle())
+        .await
+        .unwrap();
+    reopen_on_newer_version(&joan, compra).await;
+    let diverged = customization_of(&joan, compra).await;
+    assert_eq!(diverged, Some(CustomizationState::Diverged));
+
+    let opened = editors.open(&joan.tools, resum).await.unwrap();
+    let editor = editors.get(&opened.editor_id).unwrap();
+    editor
+        .change(&joan.tools, async |attempt| {
+            call_the_list(attempt, compra).await
+        })
+        .await;
+    let refused = editor.create_change_request(&joan.tools, "Resum.").await;
+    assert!(
+        matches!(&refused, Err(EditorsError::CustomizationToMergeFirst(name)) if name == "Compra"),
+        "{refused:?}"
+    );
+    let refused = editor.customize(&joan.tools).await;
+    assert!(matches!(
+        refused,
+        Err(EditorsError::CustomizationToMergeFirst(_))
+    ));
+    assert_eq!(customization_of(&joan, compra).await, diverged);
+    assert_eq!(customization_of(&joan, resum).await, None);
+    let mine = joan.tools.my_change_requests(compra).await.unwrap();
+    assert_eq!(mine.len(), 1);
+    assert_eq!(mine[0].state, RequestState::Waiting);
     marta.close().await;
     joan.close().await;
 }
