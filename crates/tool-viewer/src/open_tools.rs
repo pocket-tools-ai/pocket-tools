@@ -17,6 +17,9 @@ use crate::{Config, Limits};
 
 /// Touched each time the tool's node opens or closes.
 const LAST_VIEWED: &str = "last-viewed";
+/// Once some of its author's versions arrived, how long the one a link names
+/// has to be among them.
+const REST_OF_VERSIONS_TIMEOUT: Duration = Duration::from_secs(2);
 const LOOK_FOR_IDLE_EVERY: Duration = Duration::from_secs(30);
 const LOOK_FOR_FORGOTTEN_EVERY: Duration = Duration::from_secs(60 * 60);
 
@@ -210,10 +213,13 @@ impl OpenTools {
         let synced_before = self.network_dir(tool_id).exists();
         let node = self.open_node(Arc::new(tool), bundle).await?;
         let timeout = self.0.limits.versions_timeout;
-        if !node
-            .wait_until_author_published_bundle(bundle, timeout)
-            .await
-        {
+        let any_published = node.wait_until_author_published_any_version(timeout).await;
+        let published = any_published
+            && node
+                .wait_until_author_published_bundle(bundle, REST_OF_VERSIONS_TIMEOUT)
+                .await;
+        if !published {
+            let newest = self.newest_published(&node, bundle).await;
             node.close().await;
             // Anyone can hand the relay a bundle: one nobody published is
             // kept no longer than it took to find out. What was synced of the
@@ -221,7 +227,12 @@ impl OpenTools {
             if !synced_before {
                 self.delete_tool_data(tool_id).await;
             }
-            return Err(ViewError::NotPublished);
+            // Whoever asks for the tool next waits for this one, so it opens
+            // on what its author did publish: waiting out each made-up
+            // version would keep the tool from everybody.
+            let (tool, newest) = newest?.ok_or(ViewError::NotPublished)?;
+            let node = self.open_node(tool, newest).await?;
+            return Ok(self.opened(node, newest));
         }
         let checked = match node.versions().check_newest_version(bundle).await {
             Ok(checked) => checked,
@@ -230,23 +241,47 @@ impl OpenTools {
                 return Err(error.into());
             }
         };
-        let node = match checked {
+        let (node, bundle) = match checked {
             NewestVersionCheck::Ready { tool, bundle } => {
                 node.close().await;
-                locked(&self.0.tool_id_by_bundle).insert(bundle, tool_id);
-                self.open_node(tool, bundle).await?
+                (self.open_node(tool, bundle).await?, bundle)
             }
             NewestVersionCheck::Refused(reason) => {
                 tracing::warn!(%tool_id, %reason, "the newest version is refused");
-                node
+                (node, bundle)
             }
-            NewestVersionCheck::UpToDate | NewestVersionCheck::BundleNotArrivedYet => node,
+            NewestVersionCheck::UpToDate | NewestVersionCheck::BundleNotArrivedYet => {
+                (node, bundle)
+            }
         };
+        Ok(self.opened(node, bundle))
+    }
+
+    async fn newest_published(
+        &self,
+        node: &ToolNode,
+        asked: BundleHash,
+    ) -> Result<Option<(Arc<Tool>, BundleHash)>, ViewError> {
+        let versions = node.versions().list_versions();
+        let Some(newest) = versions.map_err(ToolNodeError::from)?.pop() else {
+            return Ok(None);
+        };
+        self.fetch(newest.bundle).await?;
+        let checked = node.versions().check_newest_version(asked).await?;
+        Ok(match checked {
+            NewestVersionCheck::Ready { tool, bundle } => Some((tool, bundle)),
+            _ => None,
+        })
+    }
+
+    fn opened(&self, node: ToolNode, bundle: BundleHash) -> OpenTool {
+        let tool_id = node.tool().id();
+        locked(&self.0.tool_id_by_bundle).insert(bundle, tool_id);
         tracing::info!(%tool_id, "opened");
-        Ok(OpenTool {
+        OpenTool {
             node: Arc::new(node),
             viewer_count: Arc::default(),
-        })
+        }
     }
 
     async fn open_node(&self, tool: Arc<Tool>, bundle: BundleHash) -> Result<ToolNode, ViewError> {

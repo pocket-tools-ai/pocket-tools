@@ -22,6 +22,9 @@ The same way the app does, with the same code:
 1. The first visit to a link fetches the tool's bundle from the relay, checks
    that its author published that version (as installing it does), and opens
    a node of the tool's network (`tool-node`), on the author's newest version.
+   A link to a version the author never published opens the newest one they
+   did: anyone can make such a link, and the tool's other visitors wait while
+   it opens.
 2. The page puts the tool's files in a sandboxed frame, each served with the
    policy that keeps it to its own folder (`tool-frame`, as in the app).
 3. The tool calls its API as in the app; the page passes each call over a
