@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import { talkOpening } from '../src/lib/voice/agent.ts';
 import {
+	EditorMessages,
 	answerToolCall,
 	lineToShow,
 	removeVoiceTags,
@@ -137,4 +138,41 @@ test('a silence the person kept is not shown as their line', () => {
 	const silence = message('user', { type: 'audio', transcript: '...' });
 
 	assert.equal(lineToShow(silence), undefined);
+});
+
+test('what the editor tells the agent waits until it has been quiet for a moment', async t => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const sent: string[] = [];
+	const messages = new EditorMessages(text => sent.push(text));
+
+	messages.tell('ara');
+	assert.deepEqual(sent, ['ara']);
+
+	messages.agentSpeaks(true);
+	messages.tell('plan');
+	messages.tell('i més');
+	messages.agentSpeaks(false);
+	t.mock.timers.tick(100);
+	// Its voice paused and went on.
+	messages.agentSpeaks(true);
+	t.mock.timers.tick(1000);
+	assert.deepEqual(sent, ['ara']);
+
+	messages.agentSpeaks(false);
+	t.mock.timers.tick(1000);
+	assert.deepEqual(sent, ['ara', 'plan\n\ni més']);
+});
+
+test('what was waiting to be told is dropped with the talk', async t => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const sent: string[] = [];
+	const messages = new EditorMessages(text => sent.push(text));
+
+	messages.agentSpeaks(true);
+	messages.tell('plan');
+	messages.forget();
+	messages.agentSpeaks(false);
+	t.mock.timers.tick(1000);
+
+	assert.deepEqual(sent, []);
 });

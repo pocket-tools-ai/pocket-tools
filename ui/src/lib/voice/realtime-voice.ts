@@ -80,6 +80,57 @@ export async function answerToolCall(
 	}
 }
 
+/** What the editor tells the agent waits until the agent is quiet: told while
+ * it speaks, ElevenLabs cuts it off mid-sentence. */
+export class EditorMessages {
+	private send: (text: string) => void;
+	private waiting: string[] = [];
+	private isAgentSpeaking = false;
+	private quietTimer?: ReturnType<typeof setTimeout>;
+
+	constructor(send: (text: string) => void) {
+		this.send = send;
+	}
+
+	tell(text: string) {
+		this.waiting.push(text);
+		if (!this.isAgentSpeaking && !this.quietTimer) this.sendWaiting();
+	}
+
+	agentSpeaks(speaking: boolean) {
+		this.isAgentSpeaking = speaking;
+		clearTimeout(this.quietTimer);
+		this.quietTimer = undefined;
+		// Its voice pauses when the next words are late, and goes on.
+		if (!speaking)
+			this.quietTimer = setTimeout(() => {
+				this.quietTimer = undefined;
+				this.sendWaiting();
+			}, QUIET_BEFORE_TELLING_MS);
+	}
+
+	forget() {
+		clearTimeout(this.quietTimer);
+		this.quietTimer = undefined;
+		this.waiting = [];
+	}
+
+	private sendWaiting() {
+		if (this.waiting.length === 0) return;
+		const text = this.waiting.join('\n\n');
+		this.waiting = [];
+		this.send(text);
+	}
+}
+
+const QUIET_BEFORE_TELLING_MS = 500;
+
+// WebKitGTK, Linux's webview, puts what the speakers play into the microphone
+// whatever `echoCancellation` asks, and the agent answered its own voice. There
+// the microphone is off while the agent speaks: the person can't talk over it.
+// The other webviews cancel the echo, and they can.
+const microphoneHearsSpeakers = navigator.userAgent.includes('X11');
+
 // ElevenLabs measures a level as the mean of the voice's spectrum, which
 // speech keeps low: measured in the app, a person speaking reaches about 0.04
 // and the agent about 0.3. Scaled so that speech reaches the top.
@@ -90,14 +141,27 @@ export async function startRealtimeVoice(
 	options: VoiceOptions,
 ): Promise<Voice> {
 	let isClosedByUs = false;
-	let isListening = true;
+	let isPersonListening = true;
+	let isAgentSpeaking = false;
+	// The talk begins listening.
+	let isMicrophoneOn = true;
+	const switchMicrophone = () => {
+		const on =
+			isPersonListening && !(microphoneHearsSpeakers && isAgentSpeaking);
+		if (on === isMicrophoneOn) return;
+		isMicrophoneOn = on;
+		if (on) client.startListening();
+		else client.stopListening();
+	};
+
 	// The agent's next turn retells how a request ended: the conversation has
 	// the editor's own words for it already, and does not show it twice.
 	let isRetellingNext = false;
-	const tellHowItEnded = (text: string) => {
+	const editorMessages = new EditorMessages(text => {
 		isRetellingNext = true;
 		client.sendText(text);
-	};
+	});
+	const tellHowItEnded = (text: string) => editorMessages.tell(text);
 
 	const tools = VOICE_FUNCTIONS.map(fn =>
 		toolDefinition({
@@ -131,8 +195,17 @@ export async function startRealtimeVoice(
 				options.onSaid(line.text, true);
 			}
 		},
-		onModeChange: mode => options.onSpeaking(mode === 'speaking'),
+		onModeChange: mode => {
+			// The microphone stopped, by the person or while the agent speaks: it
+			// says nothing of the agent.
+			if (mode === 'idle') return;
+			isAgentSpeaking = mode === 'speaking';
+			options.onSpeaking(isAgentSpeaking);
+			editorMessages.agentSpeaks(isAgentSpeaking);
+			switchMicrophone();
+		},
 		onDisconnect: () => {
+			editorMessages.forget();
 			if (!isClosedByUs) options.onClosed(new Error('the talk ended'));
 		},
 	});
@@ -155,13 +228,12 @@ export async function startRealtimeVoice(
 
 	return {
 		setListening(wanted) {
-			isListening = wanted;
-			if (wanted) client.startListening();
-			else client.stopListening();
+			isPersonListening = wanted;
+			switchMicrophone();
 		},
 		levels() {
 			const audio = client.audio;
-			const person = isListening ? (audio?.inputLevel ?? 0) : 0;
+			const person = isMicrophoneOn ? (audio?.inputLevel ?? 0) : 0;
 			const model = audio?.outputLevel ?? 0;
 			return {
 				person: Math.min(1, person * PERSON_LEVEL_SCALE),
@@ -171,6 +243,7 @@ export async function startRealtimeVoice(
 		close() {
 			if (isClosedByUs) return;
 			isClosedByUs = true;
+			editorMessages.forget();
 			void client.disconnect().finally(() => client.destroy());
 		},
 	};
