@@ -109,6 +109,7 @@ export class Conversation {
 	private instructions = '';
 	private turnsLeft = 0;
 	private turnsTaken = 0;
+	private answerBegan = false;
 	private stopping = false;
 
 	/** Within a component, for the chat to end with it. */
@@ -190,7 +191,19 @@ export class Conversation {
 				this.turnsTaken = iterationCount;
 				return iterationCount < turnsLeft;
 			},
-			middleware: [toolDurationsLogged],
+			middleware: [
+				toolDurationsLogged,
+				{
+					name: 'answer-began',
+					onBeforeModelCall: () => {
+						this.answerBegan = false;
+					},
+					onChunk: (_, { type }) => {
+						if (type !== 'RUN_STARTED' && type !== 'RUN_ERROR')
+							this.answerBegan = true;
+					},
+				},
+			],
 			abortController,
 			threadId: input.threadId,
 			runId: input.runId,
@@ -257,11 +270,16 @@ export class Conversation {
 		let continuationsLeft = CONTINUATIONS_AFTER_CUT_OFFS;
 		for (;;) {
 			this.turnsTaken = 0;
+			this.answerBegan = false;
 			await sending;
 			this.turnsLeft -= this.turnsTaken;
 			if (this.stopping) return stopped;
 			const error = chat.error;
-			if (error && wasCutOff(error) && continuationsLeft > 0) {
+			if (
+				error &&
+				wasCutOff(error, this.answerBegan) &&
+				continuationsLeft > 0
+			) {
 				continuationsLeft--;
 				sending = chat.sendMessage(CUT_OFF);
 				continue;
@@ -327,21 +345,18 @@ export class Conversation {
 
 	async introduceChangeRequest() {
 		await this.whileRunning('introduction', async () => {
-			if (
-				(await this.askRetryingOnceGranted({
-					kind: 'description',
-					language: languageName(),
-				})) === 'refused'
-			)
-				return;
+			const described = await this.askRetryingOnceGranted({
+				kind: 'description',
+				language: languageName(),
+			});
 			const draft = await queryClient.query(editorQueries.draft(this.editorId));
 			if (draft.conflicts.length === 0) return;
-			const resolved = await this.askRetryingOnceGranted({
-				kind: 'resolution',
-			});
-			if (resolved === 'refused') return;
+			const resolved =
+				described === 'refused'
+					? 'refused'
+					: await this.askRetryingOnceGranted({ kind: 'resolution' });
 			if (resolved === 'failed') this.removeLastRequest();
-			if (resolved === 'failed' || !resolved.changed) {
+			if (typeof resolved !== 'object' || !resolved.changed) {
 				const files = draft.conflicts.map(shownPath).join(', ');
 				this.addLineOnlyForPerson(
 					'agent',

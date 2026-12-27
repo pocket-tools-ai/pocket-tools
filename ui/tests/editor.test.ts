@@ -27,7 +27,8 @@ type Answer =
 			stalls?: true;
 			/** The block it is cut in, before its last delta. */
 			cutInBlock?: number;
-			cutOff?: 'by length' | 'midway' | 'by a broken connection';
+			cutOff?:
+				'by length' | 'midway' | 'by a broken connection' | 'by a full context';
 	  } & (
 			| { says: string }
 			| { asks: string; input: object }
@@ -158,7 +159,9 @@ function streamed(
 	event(res, 'message_delta', {
 		delta: {
 			stop_reason: answer.cutOff
-				? 'max_tokens'
+				? answer.cutOff === 'by a full context'
+					? 'model_context_window_exceeded'
+					: 'max_tokens'
 				: 'asks' in answer
 					? 'tool_use'
 					: 'end_turn',
@@ -682,6 +685,22 @@ test('a change whose every answer is cut off is dropped', async () => {
 	assert.ok(done.includes('abort'));
 });
 
+test('what would only fail again is not asked again', async () => {
+	const full = anEditor();
+	gateway.answers = [{ says: 'Fa', cutOff: 'by a full context' }];
+	await assert.rejects(full.conversation.ask('change', 'trenca-ho'));
+	assert.equal(gateway.calls.length, 1);
+
+	const offline = anEditor();
+	let tried = 0;
+	commands.gatewayUrl = async () => {
+		tried++;
+		return 'http://127.0.0.1:9';
+	};
+	await assert.rejects(offline.conversation.ask('change', 'trenca-ho'));
+	assert.equal(tried, 1);
+});
+
 test('what was typed without a plan is back in the text box while the plan is offered', async () => {
 	const { conversation, access } = anEditor();
 	gateway.answers = [{ refuses: 402 }];
@@ -864,8 +883,19 @@ test('the conversation is kept with the draft, and comes back with it', async ()
 	]);
 });
 
+const draftConflictsIn = (conflicts: string[]) =>
+	queryClient.setQueryData(editorQueries.draft('e1').queryKey, {
+		name: 'Compra',
+		mode: 'tryingRequest',
+		changed: true,
+		blank: false,
+		filesHash: 'hash',
+		conflicts,
+	});
+
 test('a change request whose introduction is refused, and stays so, is introduced no further', async () => {
 	const { conversation, access } = anEditor();
+	draftConflictsIn([]);
 	gateway.answers = [{ refuses: 401 }];
 
 	const introducing = conversation.introduceChangeRequest();
@@ -882,16 +912,25 @@ test('a change request whose introduction is refused, and stays so, is introduce
 	assert.equal(conversation.running, undefined);
 });
 
+test('a change request the gateway refuses to introduce still says which files it could not bring over', async () => {
+	const { conversation, access } = anEditor();
+	draftConflictsIn(['index.html']);
+	gateway.answers = [{ refuses: 401 }];
+
+	const introducing = conversation.introduceChangeRequest();
+	await until('sign-in is offered', () => access.offering === 'sign-in');
+	await access.closeOffer(false);
+	await introducing;
+
+	assert.equal(gateway.calls.length, 1);
+	assert.deepEqual(said(conversation), [
+		['agent', m.editor_request_left_out({ files: 'index.html' }), false],
+	]);
+});
+
 test('a step of the introduction refused until someone signs in runs again once they have, and what it could not bring over is said', async () => {
 	const { conversation, access } = anEditor();
-	queryClient.setQueryData(editorQueries.draft('e1').queryKey, {
-		name: 'Compra',
-		mode: 'tryingRequest',
-		changed: true,
-		blank: false,
-		filesHash: 'hash',
-		conflicts: ['index.html'],
-	});
+	draftConflictsIn(['index.html']);
 	gateway.answers = [
 		{ refuses: 401 },
 		{ says: 'Canvia el nom.' },

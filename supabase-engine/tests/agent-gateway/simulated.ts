@@ -84,9 +84,11 @@ export const boughtAtGooglePlay = ({
   onTrial = false,
   isTest = false,
   isAcknowledged = true,
+  replaces = undefined as string | undefined,
 } = {}) => ({
   subscriptionState: `SUBSCRIPTION_STATE_${state}`,
   startTime: started.toISOString(),
+  linkedPurchaseToken: replaces,
   acknowledgementState: `ACKNOWLEDGEMENT_STATE_${
     isAcknowledged ? "ACKNOWLEDGED" : "PENDING"
   }`,
@@ -290,6 +292,7 @@ const anthropic = serve(async (request) => {
 export const elevenLabs = {
   talks: new Map<string, object>(),
   latest: "",
+  urlsSigned: 0,
   isDown: false,
 };
 
@@ -297,6 +300,7 @@ const voice = serve((request) => {
   const { pathname } = new URL(request.url);
   if (elevenLabs.isDown) return new Response("down", { status: 500 });
   if (pathname.endsWith("/get-signed-url")) {
+    elevenLabs.urlsSigned++;
     elevenLabs.latest = crypto.randomUUID();
     const signed_url = `wss://labs/talk?conversation_id=${elevenLabs.latest}`;
     return Response.json({ signed_url });
@@ -354,6 +358,7 @@ export function startAgain() {
   googlePlay.asked = 0;
   googlePlay.isDown = false;
   elevenLabs.isDown = false;
+  elevenLabs.urlsSigned = 0;
 }
 
 /** Someone new each time, so tests share a database without meeting. */

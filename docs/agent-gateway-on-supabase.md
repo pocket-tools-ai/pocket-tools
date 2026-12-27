@@ -35,6 +35,11 @@ are not kept at all, so nobody is signed out.
   notifications to receive: a refund shows within a day.
 - **While a store can't be reached** a plan that has not run out goes on.
 - **A plan is the account's that handed it over first.**
+- **Subscribing again before the end** gives Google Play another token, which
+  names the one it replaces: the weeks go on as they were, and the old one ends.
+- **An account has a store asked at most 60 times an hour** for what it hands
+  over. The app does it each time the editor opens.
+- **Testers' plans stop paying** as soon as `ACCEPT_TEST_PURCHASES` is off.
 - **A purchase Google has not seen acknowledged is acknowledged**, or Google
   gives the money back after three days.
 - **Weeks count from the day the plan began.** `renews` in `GET /credits` is
@@ -61,6 +66,8 @@ are not kept at all, so nobody is signed out.
   times.
 - **A talk is paid the next time its account does anything**: ElevenLabs is
   asked what the talks before cost. At most five may be unpaid at once.
+  One that ended, or that ElevenLabs only answers errors for, is given up on an
+  hour after it began. ElevenLabs is asked for a talk only once a plan pays.
 - **Nothing limits calls by IP address.** Without a session a request goes no
   further than the check of its signature.
 
@@ -91,7 +98,10 @@ Google's sign-in, the stores' product and the voice agent are as in
 
 5. `just supabase deploy`, for the tables, and `just supabase
    deploy-agent-gateway`.
-6. Build the app with
+6. Have `plan_renews` and `plan_used_up_until` (`ui/messages`) say there is
+   more on `renews`: from this gateway it is the next week, from the other one
+   the plan's own renewal.
+7. Build the app with
    `AGENT_GATEWAY_URL=https://<ref>.supabase.co/functions/v1/agent-gateway`.
 
 Once that has served real people, `crates/agent-gateway`, its Droplet and its

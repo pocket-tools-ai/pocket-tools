@@ -12,6 +12,8 @@ import type { Settings } from "./settings.ts";
 // The stores tell us nothing by themselves: a refund shows within this long.
 const RUNNING_PLAN_CHECKED_EVERY_MS = 24 * 60 * 60 * 1000;
 const EXPIRED_PLAN_CHECKED_EVERY_MS = 60 * 1000;
+// The app hands its plan over each time the editor opens.
+const MOST_HANDED_OVER_AN_HOUR = 60;
 
 function subscriptionAtItsStore(
   settings: Settings,
@@ -46,6 +48,9 @@ export async function handOverPurchase(
     ({ id, isTest } = purchase);
   } else throw new Refusal("no_plans_from_that_store");
 
+  if (!await database.mayAskStore(account, MOST_HANDED_OVER_AN_HOUR)) {
+    throw new Refusal("too_many_purchases");
+  }
   let subscription: Subscription | undefined;
   try {
     subscription = await subscriptionAtItsStore(settings, store, id, isTest);
@@ -72,29 +77,39 @@ const isDueForACheck = (held: HeldPurchase) => {
   return Date.parse(held.checked_at) + every <= Date.now();
 };
 
+const ended = (isTest: boolean): Subscription => ({
+  isTest,
+  startedAt: new Date(),
+  expiresAt: new Date(),
+  renews: false,
+  onTrial: false,
+});
+
 /** Asks the store again about a plan that may have renewed, or been refunded. */
 export async function bringPlanUpToDate(settings: Settings, account: string) {
   const held = await database.latestPurchase(account);
-  if (!held || !isDueForACheck(held)) return;
+  if (!held) return;
   const { store, purchase_id: id, is_test: isTest } = held;
+  const isRunning = Date.parse(held.expires_at) > Date.now();
+  if (isTest && !settings.acceptsTestPurchases) {
+    if (isRunning) {
+      await database.keepPurchase(account, store, id, ended(isTest));
+    }
+    return;
+  }
+  if (!isDueForACheck(held)) return;
   try {
     const now = await subscriptionAtItsStore(settings, store, id, isTest);
     await database.keepPurchase(
       account,
       store,
       id,
-      now ?? {
-        isTest,
-        startedAt: new Date(),
-        expiresAt: new Date(),
-        renews: false,
-        onTrial: false,
-      },
+      now ?? ended(isTest),
     );
   } catch (why) {
     console.warn("a plan could not be checked again:", String(why));
     // One already paid for is not lost to its store being down.
-    if (Date.parse(held.expires_at) <= Date.now()) {
+    if (!isRunning) {
       throw new Refusal("plan_not_looked_up");
     }
   }

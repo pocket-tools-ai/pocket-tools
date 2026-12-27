@@ -28,18 +28,32 @@ create table public.model_charges (
     credits bigint not null check (credits >= 0),
     settled boolean not null default false,
     made_at timestamptz not null default now(),
+    is_talk boolean not null default false,
+    -- Null until ElevenLabs names it.
     talk_id text unique,
     talk_asked_about_at timestamptz
 );
 
 create index model_charges_of_account on public.model_charges (account, made_at);
 
+-- How often an account had a store asked in its latest hour.
+create table public.store_lookups (
+    account text primary key,
+    hour timestamptz not null,
+    lookups int not null
+);
+
+alter table public.store_lookups enable row level security;
+revoke all on public.store_lookups from anon, authenticated;
+grant select, insert, update, delete on public.store_lookups to service_role;
 alter table public.plan_purchases enable row level security;
 alter table public.model_charges enable row level security;
 revoke all on public.plan_purchases, public.model_charges from anon, authenticated;
 grant select, insert, update, delete on public.plan_purchases, public.model_charges to service_role;
 
 -- False if the purchase is another account's: a copied one takes no plan away.
+-- One that replaces another goes on with its weeks: subscribing again before the
+-- end would otherwise give a week's credits anew.
 create function public.keep_plan_purchase(
     store text,
     purchase_id text,
@@ -48,12 +62,21 @@ create function public.keep_plan_purchase(
     started_at timestamptz,
     expires_at timestamptz,
     renews boolean,
-    on_trial boolean
+    on_trial boolean,
+    replaced_id text
 ) returns boolean
 language plpgsql
 set search_path = ''
 as $$
+declare
+    replaced public.plan_purchases;
 begin
+    select * into replaced from public.plan_purchases held
+    where held.store = keep_plan_purchase.store
+      and held.purchase_id = keep_plan_purchase.replaced_id;
+    if replaced.account <> keep_plan_purchase.account then
+        return false;
+    end if;
     delete from public.model_charges charge
     where charge.account = keep_plan_purchase.account
       and charge.made_at < now() - interval '60 days';
@@ -64,7 +87,7 @@ begin
         keep_plan_purchase.purchase_id,
         keep_plan_purchase.account,
         keep_plan_purchase.is_test,
-        keep_plan_purchase.started_at,
+        coalesce(replaced.started_at, keep_plan_purchase.started_at),
         keep_plan_purchase.expires_at,
         keep_plan_purchase.renews,
         keep_plan_purchase.on_trial
@@ -75,8 +98,27 @@ begin
             on_trial = excluded.on_trial,
             checked_at = now()
         where held.account = excluded.account;
-    return found;
+    if not found then
+        return false;
+    end if;
+    update public.plan_purchases held
+    set expires_at = least(held.expires_at, now()), renews = false
+    where held.store = replaced.store
+      and held.purchase_id = replaced.purchase_id;
+    return true;
 end;
+$$;
+
+create function public.may_ask_store(account text, most_an_hour int) returns boolean
+language sql
+set search_path = ''
+as $$
+    insert into public.store_lookups as made (account, hour, lookups)
+    values (may_ask_store.account, date_trunc('hour', now()), 1)
+    on conflict on constraint store_lookups_pkey do update
+        set hour = excluded.hour,
+            lookups = case when made.hour = excluded.hour then made.lookups + 1 else 1 end
+    returning lookups <= may_ask_store.most_an_hour;
 $$;
 
 create function public.latest_plan_purchase(account text) returns jsonb
@@ -218,43 +260,56 @@ begin
 end;
 $$;
 
--- What refuses the talk, or null: `unpaid`, or `too-many` while that many of
--- the account's talks have not said what they cost.
-create function public.begin_talk(
+-- `{ charge }`, or `{ refused }`: `unpaid`, or `too-many` while that many of the
+-- account's talks have not said what they cost. It comes before ElevenLabs is
+-- asked for the talk: who pays for none makes no call there.
+create function public.reserve_talk(
     account text,
     weekly_credits bigint,
     trial_weekly_credits bigint,
-    talk_id text,
     most_unsettled bigint
-) returns text
+) returns jsonb
 language plpgsql
 set search_path = ''
 as $$
 declare
     week record;
+    charge_id uuid;
 begin
-    perform pg_advisory_xact_lock(hashtextextended('model_charges ' || begin_talk.account, 0));
+    perform pg_advisory_xact_lock(hashtextextended('model_charges ' || reserve_talk.account, 0));
     select * into week from public.plan_week(
-        begin_talk.account,
-        begin_talk.weekly_credits,
-        begin_talk.trial_weekly_credits
+        reserve_talk.account,
+        reserve_talk.weekly_credits,
+        reserve_talk.trial_weekly_credits
     );
     if not found
-        or week.credits <= public.credits_spent_since(begin_talk.account, week.began_at) then
-        return 'unpaid';
+        or week.credits <= public.credits_spent_since(reserve_talk.account, week.began_at) then
+        return jsonb_build_object('refused', 'unpaid');
     end if;
     if (
         select count(*) from public.model_charges charge
-        where charge.account = begin_talk.account
-          and charge.talk_id is not null
+        where charge.account = reserve_talk.account
+          and charge.is_talk
           and not charge.settled
-    ) >= begin_talk.most_unsettled then
-        return 'too-many';
+          -- One never named had its function end first.
+          and (charge.talk_id is not null or charge.made_at > now() - interval '1 minute')
+    ) >= reserve_talk.most_unsettled then
+        return jsonb_build_object('refused', 'too-many');
     end if;
-    insert into public.model_charges (account, credits, talk_id)
-    values (begin_talk.account, 0, begin_talk.talk_id);
-    return null;
+    insert into public.model_charges (account, credits, is_talk)
+    values (reserve_talk.account, 0, true)
+    returning id into charge_id;
+    return jsonb_build_object('charge', charge_id);
 end;
+$$;
+
+create function public.name_talk(id uuid, talk_id text) returns void
+language sql
+set search_path = ''
+as $$
+    update public.model_charges charge
+    set talk_id = name_talk.talk_id
+    where charge.id = name_talk.id;
 $$;
 
 -- The account's talks not settled yet, each at most every `every_seconds`.
@@ -293,7 +348,7 @@ begin
         where pronamespace = 'public'::regnamespace
           and proname in (
               'keep_plan_purchase', 'latest_plan_purchase', 'plan_week', 'credits_spent_since', 'plan_credits',
-              'charge_coding_call', 'begin_talk', 'talks_to_ask_about', 'settle_model_charge'
+              'charge_coding_call', 'may_ask_store', 'reserve_talk', 'name_talk', 'talks_to_ask_about', 'settle_model_charge'
           )
     loop
         execute format('revoke all on function %s from public, anon, authenticated', signature);

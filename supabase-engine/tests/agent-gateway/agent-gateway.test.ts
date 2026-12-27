@@ -286,6 +286,55 @@ test("a plan comes back from its store if the database is lost, with a full week
   assertEquals(await person.left(), 1000);
 });
 
+test("subscribing again before the end goes on with the same week, and the plan it replaces ends", async () => {
+  const person = await Person.withPlan();
+  await (await person.ask()).text();
+  const again = crypto.randomUUID();
+  googlePlay.purchases.set(
+    again,
+    boughtAtGooglePlay({
+      replaces: person.playToken,
+      expires: fromNow(5 * WEEK_MS),
+    }),
+  );
+  const thief = await Person.signedIn();
+  assertEquals(await kindOf(thief.handOver("android", again)), [
+    409,
+    "purchase_of_another_account",
+  ]);
+
+  assertEquals((await person.handOver("android", again)).status, 204);
+  assertEquals(await person.left(), 970);
+  googlePlay.purchases.delete(again);
+  await changePurchases(person, { checked_at: fromNow(-25 * 3600 * 1000) });
+  assertEquals(await person.left(), 0);
+});
+
+test("an account has the stores asked only so often", async () => {
+  const person = await Person.signedIn();
+  for (let handed = 0; handed < 60; handed++) {
+    const answer = await person.handOver("android", "made-up");
+    assertEquals(answer.status, 400);
+    await answer.body?.cancel();
+  }
+  assertEquals(await kindOf(person.handOver("android", "made-up")), [
+    429,
+    "too_many_purchases",
+  ]);
+  assertEquals(googlePlay.asked, 60);
+});
+
+test("a tester's plan stops paying once test purchases are not accepted", async () => {
+  const tester = await Person.withPlan({ isTest: true }, {
+    acceptsTestPurchases: true,
+  });
+  assertEquals(await tester.left(), 1000);
+  const later = new Person();
+  later.session = tester.session;
+  assertEquals(await later.left(), 0);
+  assertEquals(await kindOf(later.ask()), [402, "unpaid"]);
+});
+
 test("a purchase nobody acknowledged is, or Google would give it back", async () => {
   const person = await Person.withPlan({ isAcknowledged: false });
   assertEquals(googlePlay.acknowledged, [person.playToken]);
@@ -455,11 +504,34 @@ test("only so many talks go on at once, and one nobody joined costs nothing", as
   assertEquals((await talk()).status, 200);
 });
 
+test("talks that never say what they cost are given up on, and let others begin", async () => {
+  const person = await Person.withPlan({ started: fromNow(-WEEK_MS / 2) });
+  const talk = () => person.request("POST", "/voice/talk", {});
+  for (let begun = 0; begun < 5; begun++) {
+    await (await talk()).body?.cancel();
+    const failed = { status: "failed", metadata: {} };
+    elevenLabs.talks.set(elevenLabs.latest, failed);
+  }
+  assertEquals(await kindOf(talk()), [429, "talks_not_paid_yet"]);
+  await changeCharges(person, { made_at: fromNow(-61 * 60 * 1000) });
+  const after = await talk();
+  assertEquals(after.status, 200);
+  await after.body?.cancel();
+
+  await changeCharges(person, { settled: false });
+  elevenLabs.isDown = true;
+  await changeCharges(person, { made_at: fromNow(-61 * 60 * 1000) });
+  assertEquals(await kindOf(talk()), [502, "voice_model_unreachable"]);
+  elevenLabs.isDown = false;
+  assertEquals((await talk()).status, 200);
+});
+
 test("talks need a plan with credits, and ElevenLabs", async () => {
   const unpaid = await Person.signedIn();
   const talk = (person: Person) =>
     kindOf(person.request("POST", "/voice/talk", {}));
   assertEquals(await talk(unpaid), [402, "unpaid"]);
+  assertEquals(elevenLabs.urlsSigned, 0);
   const person = await Person.withPlan();
   elevenLabs.isDown = true;
   assertEquals(await talk(person), [502, "voice_model_unreachable"]);
@@ -484,7 +556,9 @@ test("nobody but the gateway reads or writes who paid and what they spent", asyn
     apikey: key,
     "content-type": "application/json",
   };
-  for (const table of ["plan_purchases", "model_charges"]) {
+  for (
+    const table of ["plan_purchases", "model_charges", "store_lookups"]
+  ) {
     const read = await fetch(`${rest}/${table}`, { headers });
     assertEquals(read.status, 401);
     await read.body?.cancel();

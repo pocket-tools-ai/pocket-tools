@@ -12,6 +12,8 @@ const STATES_WITH_ACCESS = [
 ];
 
 type SubscriptionPurchase = {
+  /** The one it takes the place of, when they subscribed again in time. */
+  linkedPurchaseToken?: string;
   subscriptionState: string;
   startTime?: string;
   acknowledgementState?: string;
@@ -103,6 +105,7 @@ export async function subscriptionAtGooglePlay(
   const expires = new Date(plan.expiryTime);
   return {
     isTest: purchase.testPurchase !== undefined,
+    replacedPurchaseId: purchase.linkedPurchaseToken,
     startedAt: new Date(purchase.startTime),
     expiresAt: hasAccess ? expires : new Date(Math.min(+expires, Date.now())),
     renews: hasAccess && plan.autoRenewingPlan?.autoRenewEnabled === true,

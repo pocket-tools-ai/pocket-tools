@@ -363,9 +363,15 @@ export function messagesForModel(messages: readonly UIMessage[]): UIMessage[] {
 	]);
 }
 
-/** The model wrote more than one answer may hold, or the connection broke: the
- * gateway's refusals have a `status`. */
-export const wasCutOff = (error: Error) => !('status' in error);
+const CUT_OFF_CODES = ['max_tokens', 'incomplete-stream'];
+/** What the adapter makes of an error that has none, as a broken connection. */
+const NO_CODE = 'undefined';
+
+/** One that broke before the answer began would only break again. */
+export function wasCutOff(error: Error, answerBegan: boolean): boolean {
+	const code = String((error as { code?: unknown }).code);
+	return CUT_OFF_CODES.includes(code) || (code === NO_CODE && answerBegan);
+}
 
 export function failureReason(error: Error): string {
 	const raw = (error as { rawEvent?: { error?: unknown } }).rawEvent?.error;

@@ -8,7 +8,8 @@ import { Refusal } from "./refusal.ts";
 import type { Settings } from "./settings.ts";
 
 const SIGNED_URL_LIFETIME_MS = 15 * 60 * 1000;
-const GIVEN_UP_ON_AFTER_MS = 24 * 60 * 60 * 1000;
+const ENDED_TALK_GIVEN_UP_ON_AFTER_MS = 60 * 60 * 1000;
+const GOING_TALK_GIVEN_UP_ON_AFTER_MS = 24 * 60 * 60 * 1000;
 const MOST_TALKS_UNSETTLED = 5;
 const TIMEOUT_MS = 15_000;
 
@@ -33,13 +34,17 @@ async function dollarsOfTalk(
     // Nobody ever talked on its URL.
     return age > SIGNED_URL_LIFETIME_MS ? 0 : undefined;
   }
-  if (!answer.ok) throw new Error(`${answer.status} ${await answer.text()}`);
-  const { status, metadata } = await answer.json();
+  const { status, metadata } = answer.ok
+    ? await answer.json()
+    : { status: `${answer.status} ${await answer.text()}` };
   if (["done", "failed"].includes(status) && metadata?.cost_fiat != null) {
     return metadata.cost_fiat;
   }
-  if (age > GIVEN_UP_ON_AFTER_MS) {
-    console.warn("a talk never said what it cost, and goes unpaid:", talkId);
+  const givenUpOnAfter = ["initiated", "in-progress"].includes(status)
+    ? GOING_TALK_GIVEN_UP_ON_AFTER_MS
+    : ENDED_TALK_GIVEN_UP_ON_AFTER_MS;
+  if (age > givenUpOnAfter) {
+    console.warn("a talk goes unpaid, never saying its cost:", talkId, status);
     return 0;
   }
 }
@@ -72,6 +77,17 @@ export async function beginTalk(settings: Settings, account: string) {
   const { apiUrl, apiKey, agentId } = elevenLabs;
   await settleTalksThatEnded(settings, account, { askedAboutEverySeconds: 0 });
 
+  const reserved = await database.reserveTalk(
+    settings,
+    account,
+    MOST_TALKS_UNSETTLED,
+  );
+  if ("refused" in reserved) {
+    throw new Refusal(
+      reserved.refused === "unpaid" ? "unpaid" : "talks_not_paid_yet",
+    );
+  }
+
   let token: string;
   let talkId: string | null;
   try {
@@ -92,17 +108,10 @@ export async function beginTalk(settings: Settings, account: string) {
     if (!talkId) throw new Error("its URL names no talk");
   } catch (why) {
     console.warn("ElevenLabs signed no URL for a talk:", String(why));
+    await database.settle(reserved.charge, 0);
     throw new Refusal("voice_model_unreachable");
   }
-  const refused = await database.beginTalk(
-    settings,
-    account,
-    talkId,
-    MOST_TALKS_UNSETTLED,
-  );
-  if (refused) {
-    throw new Refusal(refused === "unpaid" ? "unpaid" : "talks_not_paid_yet");
-  }
+  await database.nameTalk(reserved.charge, talkId);
   return {
     provider: "elevenlabs",
     token,

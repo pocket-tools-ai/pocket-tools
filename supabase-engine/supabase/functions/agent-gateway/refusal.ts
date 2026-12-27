@@ -12,6 +12,7 @@ const REFUSALS = {
   no_plans_from_that_store: [400, "no plans from that store here"],
   purchase_not_taken: [400, "the store knows of no such plan"],
   purchase_of_another_account: [409, "that plan is another account's"],
+  too_many_purchases: [429, "too many plans handed over: try again later"],
   store_unreachable: [502, "the store could not be reached"],
   not_json: [400, "that is not the JSON object it should be"],
   too_large: [413, "that is too large"],

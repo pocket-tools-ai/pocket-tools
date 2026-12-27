@@ -11,6 +11,7 @@ export type Subscription = {
   expiresAt: Date;
   renews: boolean;
   onTrial: boolean;
+  replacedPurchaseId?: string;
 };
 
 export type HeldPurchase = {
@@ -57,7 +58,11 @@ export const database = {
       expires_at: subscription.expiresAt,
       renews: subscription.renews,
       on_trial: subscription.onTrial,
+      replaced_id: subscription.replacedPurchaseId ?? null,
     }),
+
+  mayAskStore: (account: string, mostAnHour: number) =>
+    call<boolean>("may_ask_store", { account, most_an_hour: mostAnHour }),
 
   latestPurchase: (account: string) =>
     call<HeldPurchase | null>("latest_plan_purchase", { account }),
@@ -86,18 +91,14 @@ export const database = {
       fewest_tokens: most.fewestTokens,
     }),
 
-  beginTalk: (
-    settings: Settings,
-    account: string,
-    talkId: string,
-    mostUnsettled: number,
-  ) =>
-    call<"unpaid" | "too-many" | null>("begin_talk", {
-      account,
-      ...weekOf(settings),
-      talk_id: talkId,
-      most_unsettled: mostUnsettled,
-    }),
+  reserveTalk: (settings: Settings, account: string, mostUnsettled: number) =>
+    call<{ charge: string } | { refused: "unpaid" | "too-many" }>(
+      "reserve_talk",
+      { account, ...weekOf(settings), most_unsettled: mostUnsettled },
+    ),
+
+  nameTalk: (charge: string, talkId: string) =>
+    call<null>("name_talk", { id: charge, talk_id: talkId }),
 
   talksToAskAbout: (account: string, everySeconds: number) =>
     call<{ id: string; talk_id: string; made_at: string }[]>(
