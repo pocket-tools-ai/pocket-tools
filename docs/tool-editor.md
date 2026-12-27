@@ -313,7 +313,8 @@ It runs on the phone. Its loop is TanStack AI's, in the interface
 (`ui/src/lib/editor/conversation.svelte.ts`): it streams the conversation to
 the coding model through the agent gateway, has the app do the tools the
 model asks for, and sends back what they answered, until the model answers
-in words. What the tools do is the app's, in `crates/tool-editor`: each
+in words. What the person sees of it is `conversation-lines.ts`. What the tools
+do is the app's, in `crates/tool-editor`: each
 request works on an attempt, a copy of the draft (`attempt_*` commands),
 which becomes the draft only when the request finishes. The model's replies
 stream into the conversation, and while it works its line says which tool

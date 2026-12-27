@@ -12,7 +12,6 @@ import {
 import { GatewayAccess } from '../src/lib/editor/access.svelte.ts';
 import {
 	MAX_TURNS,
-	attemptTools,
 	describeToolCall,
 	messagesForModel,
 } from '../src/lib/editor/coding-agent.ts';
@@ -426,16 +425,31 @@ test('a write that names another tool is refused, and changes nothing', async ()
 		assert.equal(tool.input_schema.additionalProperties, false);
 });
 
-test('the writing tools refuse another tool even past their schema', async () => {
-	const named = { path: 'index.html', name: 'f', input: {}, tool: 't2' };
-	for (const tool of attemptTools('e1').filter(({ name }) =>
-		['write_file', 'edit_file', 'delete_file', 'try_function'].includes(name),
-	))
-		await assert.rejects(
-			(tool.execute as (input: object) => Promise<unknown>)(named),
+test('every writing tool refuses another tool, does nothing, and tells the model why', async () => {
+	const inputs = {
+		write_file: { path: 'index.html', contents: 'Hola' },
+		edit_file: { path: 'index.html', old: 'Hola', new: 'Llista' },
+		delete_file: { path: 'index.html' },
+		try_function: { name: 'f', input: {} },
+	};
+	for (const [asks, input] of Object.entries(inputs)) {
+		const { conversation } = anEditor();
+		gateway.calls = [];
+		done = [];
+		gateway.answers = [
+			{ asks, input: { ...input, tool: 't2' } },
+			{ says: 'No puc.' },
+		];
+
+		await conversation.ask('change', 'canvia la Compra');
+
+		assert.match(
+			JSON.stringify(gateway.calls[1].body.messages.at(-1)),
 			/Only the tool being edited can be changed/,
+			asks,
 		);
-	assert.deepEqual(done, []);
+		assert.deepEqual(done, ['begin change', 'check', 'commit'], asks);
+	}
 });
 
 // The app refuses on a question's attempt whatever would change the tool.
