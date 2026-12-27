@@ -46,7 +46,7 @@ export function startRequest(
 ): string {
 	const tell = (how: string) => tellAgent(requestEnded(what, how));
 	request.then(tell, error => tell(`not done. ${messageOf(error)}`));
-	return 'It has begun. The editor will tell you how it ended.';
+	return 'It has begun. You told them already: say nothing more now. The editor will tell you how it ended.';
 }
 
 /** What the agent is answered when it calls one of `VOICE_FUNCTIONS`. */
