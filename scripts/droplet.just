@@ -100,10 +100,6 @@ deploy SERVER: _env
     dir="/opt/{{ SERVER }}"
     ssh "root@$ip" "mkdir -p $dir && umask 077 && cat > $dir/server.env" < "$tmp/server.env"
     scp -q "$tmp/compose.yaml" "$tmp/Caddyfile" "root@$ip:$dir/"
-    # The repository is private, and so are its images.
-    if [ -n "${GHCR_PULL_TOKEN:-}" ]; then
-        echo "$GHCR_PULL_TOKEN" | ssh "root@$ip" docker login ghcr.io -u token --password-stdin >/dev/null
-    fi
     ssh "root@$ip" "cd $dir && docker compose pull -q && docker compose up -d && docker image prune -af >/dev/null"
     echo "{{ SERVER }} $tag runs at $DOMAINS"
 

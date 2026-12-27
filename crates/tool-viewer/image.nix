@@ -16,5 +16,7 @@ pkgs.dockerTools.streamLayeredImage {
       "DATA_DIR=/data"
       "WELL_KNOWN_DIR=/well-known"
     ];
+    # Links the package to the repository on GitHub.
+    Labels."org.opencontainers.image.source" = "https://github.com/pocket-tools-ai/pocket-tools";
   };
 }

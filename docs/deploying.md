@@ -129,11 +129,12 @@ Once, before the first deploy:
    if DigitalOcean has none of your keys: every Droplet gets them all.
 2. `gh auth refresh -s write:packages`: images are pushed to
    `ghcr.io/pocket-tools-ai` with your `gh` login.
-3. The repository is private, and so are its images: a classic token with
-   only `read:packages`, as `GHCR_PULL_TOKEN`, lets each Droplet pull them.
+3. The images are public, so the Droplets pull them without signing in. A
+   new package starts private: after a server's first push, make it public
+   in the package's settings at `github.com/orgs/pocket-tools-ai/packages`.
 4. Settings that are secret go in `.env.production.local`, never
-   committed: `GHCR_PULL_TOKEN`, and any a server's `deploy.env` names in
-   its `SETTINGS`. The rest come from `.env.production`.
+   committed: any a server's `deploy.env` names in its `SETTINGS`. The
+   rest come from `.env.production`.
 
 Then `ENV=production just deploy` deploys Supabase (`just supabase deploy`)
 and every server, creating any Droplet that is missing. It prints each
