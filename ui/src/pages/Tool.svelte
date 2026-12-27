@@ -198,8 +198,11 @@
 </Page>
 
 <style>
+	/* The keyboard covers the page, and a tool can't tell how much of it. */
 	.full-screen {
 		height: 100%;
+		box-sizing: border-box;
+		padding-bottom: var(--keyboard-inset-height, 0px);
 	}
 
 	/* Inside the 30px from the edge where Framework7 starts a swipe back. */

@@ -176,7 +176,7 @@
 <style>
 	.editor {
 		position: absolute;
-		inset: 0;
+		inset: 0 0 var(--keyboard-inset-height, 0px);
 		display: flex;
 		flex-direction: column;
 		box-sizing: border-box;
@@ -220,6 +220,11 @@
 	}
 
 	:global(.page.tool-editor) {
+		/* What the safe area leaves room for is behind the keyboard. */
+		--f7-safe-area-bottom: max(
+			0px,
+			env(safe-area-inset-bottom, 0px) - var(--keyboard-inset-height, 0px)
+		);
 		--f7-toolbar-height: 76px;
 		--f7-messagebar-height: 76px;
 		--f7-messagebar-textarea-height: 48px;
@@ -379,7 +384,7 @@
 		position: absolute;
 		left: 0;
 		right: 0;
-		bottom: 0;
+		bottom: var(--keyboard-inset-height, 0px);
 		height: calc(var(--f7-toolbar-height) + var(--f7-safe-area-bottom, 0px));
 		z-index: 1;
 	}
