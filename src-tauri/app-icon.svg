@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#2f6f5e"/><path d="M150 210h212a24 24 0 0 1 24 24v92a80 80 0 0 1-80 80H206a80 80 0 0 1-80-80v-92a24 24 0 0 1 24-24z" fill="#fff"/><path d="M196 210v-36a60 60 0 0 1 120 0v36" fill="none" stroke="#fff" stroke-width="28" stroke-linecap="round"/><path d="M256 276v60M226 306h60" stroke="#2f6f5e" stroke-width="26" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<rect width="1024" height="1024" rx="229" fill="#1F2869"/>
+<g transform="translate(512 495) scale(0.9500) translate(-512 -537.8)">
+<path transform="translate(35.8 0)" d="M305 162 A120 120 0 0 0 294 377 V650 H410 V377 A120 120 0 0 0 399 162 V267 L352 294 L305 267 Z" fill="#FFC53D" stroke="#FFC53D" stroke-width="16" stroke-linejoin="round"></path>
+<g transform="translate(14.5 0)"><path d="M577.2 320.5 L648 160 L718.8 320.5 V650 H577.2 Z" fill="#2F9A48" stroke="#2F9A48" stroke-width="12" stroke-linejoin="round"></path><path d="M577.2 320.5 L648 160 L718.8 320.5 Z" fill="#FFF0D6" stroke="#FFF0D6" stroke-width="12" stroke-linejoin="round"></path><path d="M620.4 222.6 L648 160 L675.6 222.6 Z" fill="#2F9A48" stroke="#2F9A48" stroke-width="12" stroke-linejoin="round"></path></g>
+</g>
+<path d="M202 495 H822 V734 Q822 770 788 784 L544 878 Q512 890 480 878 L236 784 Q202 770 202 734 Z" fill="#1F2869" stroke="#1F2869" stroke-width="42" stroke-linejoin="round"></path>
+<path d="M202 495 H822 V734 Q822 770 788 784 L544 878 Q512 890 480 878 L236 784 Q202 770 202 734 Z" fill="#FF7A3D" stroke="#FF7A3D" stroke-width="20" stroke-linejoin="round"></path>
+<path d="M512 837.2 Q491 837.2 470 829.1 L287 758.6 Q244 742.1 244 696.1 V585 Q244 541 288 541 H512" fill="none" stroke="#1F2869" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="42 48.94" stroke-dashoffset="21"></path>
+<path d="M512 837.2 Q533 837.2 554 829.1 L737 758.6 Q780 742.1 780 696.1 V585 Q780 541 736 541 H512" fill="none" stroke="#1F2869" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="42 48.94" stroke-dashoffset="21"></path>
+</svg>
