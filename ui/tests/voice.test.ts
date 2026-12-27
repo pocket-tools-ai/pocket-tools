@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import { talkOpening } from '../src/lib/voice/agent.ts';
 import {
+	AgentTurns,
 	EditorMessages,
 	answerToolCall,
 	lineToShow,
@@ -138,6 +139,50 @@ test('a silence the person kept is not shown as their line', () => {
 	const silence = message('user', { type: 'audio', transcript: '...' });
 
 	assert.equal(lineToShow(silence), undefined);
+});
+
+function agentLines() {
+	const lines: string[] = [];
+	const turns = new AgentTurns((text, newTurn) => {
+		if (newTurn) lines.push(text);
+		else lines[lines.length - 1] = text;
+	});
+	return { lines, turns };
+}
+
+test('a turn of the agent shows as its voice is heard, and then as it was written', () => {
+	const { lines, turns } = agentLines();
+
+	turns.heard("D'acord,");
+	assert.deepEqual(lines, ["D'acord,"]);
+	turns.heard("D'acord, ho");
+	turns.written("[calm] D'acord, ho canvio.");
+	turns.heard(null);
+	turns.heard('Ja');
+	turns.written('Ja està.');
+
+	assert.deepEqual(lines, ["D'acord, ho canvio.", 'Ja està.']);
+});
+
+test('a turn whose voice came without its words shows once written', () => {
+	const { lines, turns } = agentLines();
+
+	turns.written('Fet.');
+	turns.written('I ara?');
+
+	assert.deepEqual(lines, ['Fet.', 'I ara?']);
+});
+
+test('the turn that retells how a request ended is not shown, while it is heard either', () => {
+	const { lines, turns } = agentLines();
+
+	turns.hidesNextTurn = true;
+	turns.heard('El títol');
+	turns.written('El títol ara és verd.');
+	turns.heard('Què');
+	turns.written('Què més?');
+
+	assert.deepEqual(lines, ['Què més?']);
 });
 
 test('what the editor tells the agent waits until it has been quiet for a moment', async t => {

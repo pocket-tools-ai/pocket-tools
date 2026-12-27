@@ -1,8 +1,66 @@
 diff --git a/dist/esm/realtime/adapter.js b/dist/esm/realtime/adapter.js
-index ee169a91415721362978aa1d8da60e99656f896d..bb1f7bf0f12be90b50d289376a6b2e0f60a1505a 100644
+index ee169a91415721362978aa1d8da60e99656f896d..f3cb516db4dea3b2cb7ebb492fcb3aed1eaeec9a 100644
 --- a/dist/esm/realtime/adapter.js
 +++ b/dist/esm/realtime/adapter.js
-@@ -122,9 +122,12 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
+@@ -37,6 +37,9 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
+ 	const eventHandlers = /* @__PURE__ */ new Map();
+ 	let conversation = null;
+ 	let messageIdCounter = 0;
++	let spokenEventId = -1;
++	let spoken = "";
++	let writtenEventId = -1;
+ 	const emptyFrequencyData = /* @__PURE__ */ new Uint8Array(128);
+ 	const emptyTimeDomainData = (/* @__PURE__ */ new Uint8Array(128)).fill(128);
+ 	function emit(event, payload) {
+@@ -73,7 +76,7 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
+ 			} });
+ 			emit("mode_change", { mode: mode === "speaking" ? "speaking" : "listening" });
+ 		},
+-		onMessage: ({ message, source }) => {
++		onMessage: ({ message, source, event_id }) => {
+ 			logger.provider(`provider=elevenlabs direction=in type=message`, { frame: {
+ 				type: "message",
+ 				source,
+@@ -85,7 +88,14 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
+ 				transcript: message,
+ 				isFinal: true
+ 			});
+-			else emit("message_complete", { message: {
++			else {
++				writtenEventId = event_id ?? writtenEventId;
++				emit("transcript", {
++					role,
++					transcript: "",
++					isFinal: true
++				});
++				emit("message_complete", { message: {
+ 				id: generateMessageId(),
+ 				role,
+ 				timestamp: Date.now(),
+@@ -94,6 +104,22 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
+ 					transcript: message
+ 				}]
+ 			} });
++			}
++		},
++		// What is said, as it is heard: the model's words for a response come
++		// only once it wrote them all, well after its voice began.
++		onAudioAlignmentPlayback: ({ event_id, alignment }) => {
++			if (event_id <= writtenEventId) return;
++			if (event_id !== spokenEventId) {
++				spokenEventId = event_id;
++				spoken = "";
++			}
++			spoken += alignment.chars.join("");
++			if (spoken.trim()) emit("transcript", {
++				role: "assistant",
++				transcript: spoken,
++				isFinal: false
++			});
+ 		},
+ 		onError: (error) => {
+ 			logger.errors("elevenlabs.realtime fatal", {
+@@ -122,9 +148,12 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
  			emit("status_change", { status: "idle" });
  		},
  		async startAudioCapture() {

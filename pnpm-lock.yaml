@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@tanstack/ai-elevenlabs@1.2.1': d22623893daa6713cf52a1fb85957875042fa1eca50eac9d21f2859a753a3a20
+  '@tanstack/ai-elevenlabs@1.2.1': 7eec640c74d5e9d67447bf123582d6e12a9b0752c80ea4aef3c86ed90ab77801
 
 importers:
 
@@ -82,7 +82,7 @@ importers:
         version: 1.6.0(@opentelemetry/api@1.10.0)
       '@tanstack/ai-elevenlabs':
         specifier: 1.2.1
-        version: 1.2.1(patch_hash=d22623893daa6713cf52a1fb85957875042fa1eca50eac9d21f2859a753a3a20)(@tanstack/ai@1.16.0(@opentelemetry/api@1.10.0))(@types/dom-mediacapture-record@1.0.22)
+        version: 1.2.1(patch_hash=7eec640c74d5e9d67447bf123582d6e12a9b0752c80ea4aef3c86ed90ab77801)(@tanstack/ai@1.16.0(@opentelemetry/api@1.10.0))(@types/dom-mediacapture-record@1.0.22)
       '@tanstack/ai-svelte':
         specifier: 1.5.0
         version: 1.5.0(@opentelemetry/api@1.10.0)(@tanstack/ai@1.16.0(@opentelemetry/api@1.10.0))(svelte@5.60.2(@typescript-eslint/types@8.74.0))
@@ -3692,7 +3692,7 @@ snapshots:
       - '@opentelemetry/api'
       - zod
 
-  '@tanstack/ai-elevenlabs@1.2.1(patch_hash=d22623893daa6713cf52a1fb85957875042fa1eca50eac9d21f2859a753a3a20)(@tanstack/ai@1.16.0(@opentelemetry/api@1.10.0))(@types/dom-mediacapture-record@1.0.22)':
+  '@tanstack/ai-elevenlabs@1.2.1(patch_hash=7eec640c74d5e9d67447bf123582d6e12a9b0752c80ea4aef3c86ed90ab77801)(@tanstack/ai@1.16.0(@opentelemetry/api@1.10.0))(@types/dom-mediacapture-record@1.0.22)':
     dependencies:
       '@elevenlabs/client': 1.45.0(@types/dom-mediacapture-record@1.0.22)
       '@elevenlabs/elevenlabs-js': 2.86.0

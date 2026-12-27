@@ -80,6 +80,50 @@ export async function answerToolCall(
 	}
 }
 
+/** Each of the agent's turns as one line: shown as soon as its voice is
+ * heard, growing with it, and then as the model wrote it. ElevenLabs sends
+ * the model's words only once it wrote them all, a second or more after the
+ * voice began. */
+export class AgentTurns {
+	/** The next turn retells what the conversation shows already in the
+	 * editor's own words, such as how a request ended: not twice. */
+	hidesNextTurn = false;
+	private onSaid: (text: string, newTurn: boolean) => void;
+	private isTurnUnderWay = false;
+	private isTurnHidden = false;
+	private isTurnShown = false;
+	private lastHeard = '';
+
+	constructor(onSaid: (text: string, newTurn: boolean) => void) {
+		this.onSaid = onSaid;
+	}
+
+	heard(spokenSoFar: string | null) {
+		if (!spokenSoFar || spokenSoFar === this.lastHeard) return;
+		this.lastHeard = spokenSoFar;
+		this.show(spokenSoFar);
+	}
+
+	written(said: string) {
+		this.show(said);
+		this.isTurnUnderWay = false;
+		this.isTurnShown = false;
+		this.lastHeard = '';
+	}
+
+	private show(text: string) {
+		if (!this.isTurnUnderWay) {
+			this.isTurnUnderWay = true;
+			this.isTurnHidden = this.hidesNextTurn;
+			this.hidesNextTurn = false;
+		}
+		const said = removeVoiceTags(text);
+		if (this.isTurnHidden || !said) return;
+		this.onSaid(said, !this.isTurnShown);
+		this.isTurnShown = true;
+	}
+}
+
 /** What the editor tells the agent waits until the agent is quiet: told while
  * it speaks, ElevenLabs cuts it off mid-sentence. */
 export class EditorMessages {
@@ -154,11 +198,9 @@ export async function startRealtimeVoice(
 		else client.stopListening();
 	};
 
-	// The agent's next turn retells how a request ended: the conversation has
-	// the editor's own words for it already, and does not show it twice.
-	let isRetellingNext = false;
+	const agentTurns = new AgentTurns(options.onSaid);
 	const editorMessages = new EditorMessages(text => {
-		isRetellingNext = true;
+		agentTurns.hidesNextTurn = true;
 		client.sendText(text);
 	});
 	const tellHowItEnded = (text: string) => editorMessages.tell(text);
@@ -187,13 +229,9 @@ export async function startRealtimeVoice(
 			if (!line) return;
 			if (line.from === 'person') {
 				// What it says next answers them.
-				isRetellingNext = false;
+				agentTurns.hidesNextTurn = false;
 				options.onHeard(line.text);
-			} else if (isRetellingNext) {
-				isRetellingNext = false;
-			} else {
-				options.onSaid(line.text, true);
-			}
+			} else agentTurns.written(line.text);
 		},
 		onModeChange: mode => {
 			// The microphone stopped, by the person or while the agent speaks: it
@@ -209,6 +247,9 @@ export async function startRealtimeVoice(
 			if (!isClosedByUs) options.onClosed(new Error('the talk ended'));
 		},
 	});
+	client.onStateChange(state =>
+		agentTurns.heard(state.pendingAssistantTranscript),
+	);
 
 	// The app lets the webview have the microphone only when it expects it.
 	await expectMicrophoneRequest();
