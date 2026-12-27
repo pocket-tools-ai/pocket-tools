@@ -179,10 +179,8 @@
 	"bridged_calls_title": "Permisos",
 	"bridged_calls_nobody": "Cap eina",
 	"bridged_calls_hint": "El que aquesta eina demana a les altres. Toca'n una per canviar qui li respon.",
-	"permissions_hint": "El que cada eina demana a les altres. Toca'n una per canviar qui li respon.",
-	"permissions_summary": "Què es demanen les eines entre elles",
+	"permissions_summary": "Quines eines veuen el teu nom i la teva foto",
 	"usage_summary": "El teu pla i el que et queda",
-	"permissions_none": "Encara cap eina no ha demanat res a les altres.",
 	"editor_step_other_tools": "Mirant les altres eines…",
 	"editor_step_trying": "Provant-ho amb dades d'exemple…",
 	"error_report_send": "Envia un informe",
@@ -224,5 +222,7 @@
 	"change_request_tag_accepted": "Acceptada",
 	"change_request_tag_declined": "Rebutjada",
 	"change_request_dismiss": "Treu",
-	"change_request_dismiss_failed": "No s'ha pogut treure la proposta"
+	"change_request_dismiss_failed": "No s'ha pogut treure la proposta",
+	"profile_permissions_title": "Qui veu el teu perfil",
+	"profile_permissions_none": "Encara cap eina no ha demanat veure el teu nom i la teva foto."
 }

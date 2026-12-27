@@ -116,14 +116,12 @@ describe('who the person is, asked before anything else', () => {
 		await marta.$('settings-permissions').$('.item-link').click();
 		await marta.untilPage('permissions-page');
 		await untilRouterSettled(marta.browser);
-		const caller = marta.browser.$('.page-current .block-title');
-		assert.match(await caller.getText(), /Salutació/);
-		await marta.$('permissions-call').$('.item-link').click();
-		await marta.untilPage('bridged-call-page');
+		const asker = marta.$('permissions-tool');
+		assert.match(await asker.getText(), /Salutació/);
 	});
 
 	step('where she stops it from seeing it, and lets it again', async () => {
-		const maySeeIt = marta.$('bridged-call-target').$('.toggle');
+		const maySeeIt = marta.$('permissions-tool').$('.toggle');
 		await maySeeIt.click();
 		await untilGreeted('Hola');
 		await maySeeIt.click();

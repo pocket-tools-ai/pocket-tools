@@ -179,10 +179,8 @@
 	"bridged_calls_title": "Permissions",
 	"bridged_calls_nobody": "No tool",
 	"bridged_calls_hint": "What this tool asks of the others. Tap one to change who answers.",
-	"permissions_hint": "What each tool asks of the others. Tap one to change who answers it.",
-	"permissions_summary": "What your tools ask of each other",
+	"permissions_summary": "Which tools see your name and picture",
 	"usage_summary": "Your plan and what is left of it",
-	"permissions_none": "No tool has asked anything of the others yet.",
 	"editor_step_other_tools": "Looking at the other tools…",
 	"editor_step_trying": "Trying it on example data…",
 	"error_report_send": "Send a report",
@@ -224,5 +222,7 @@
 	"change_request_tag_accepted": "Accepted",
 	"change_request_tag_declined": "Declined",
 	"change_request_dismiss": "Remove",
-	"change_request_dismiss_failed": "The proposal could not be removed"
+	"change_request_dismiss_failed": "The proposal could not be removed",
+	"profile_permissions_title": "Who sees your profile",
+	"profile_permissions_none": "No tool has asked to see your name and picture yet."
 }
