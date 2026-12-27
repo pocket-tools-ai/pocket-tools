@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use tool::{MANIFEST_PATH, Problem, ToolBundle, ToolId, is_written_only_by_the_app};
+use tool::{MANIFEST_PATH, Problem, ToolBundle, ToolId, is_a_rule, is_written_only_by_the_app};
 
 use crate::{
     blank,
@@ -22,6 +22,7 @@ const NAME_IT: &str = include_str!("requests/name_it.md").trim_ascii_end();
 const DESCRIBE: &str = include_str!("requests/describe.md").trim_ascii_end();
 const SUMMARIZE: &str = include_str!("requests/summarize.md").trim_ascii_end();
 const RESOLVE: &str = include_str!("requests/resolve.md").trim_ascii_end();
+const MERGE_CUSTOMIZATION: &str = include_str!("requests/merge_customization.md").trim_ascii_end();
 const CHECK_FAILS: &str = include_str!("requests/check_fails.md").trim_ascii_end();
 
 pub enum Request<'a> {
@@ -34,12 +35,21 @@ pub enum Request<'a> {
         language: &'a str,
     },
     /// What the person changed, for the author of each tool that gets it as a change
-    /// request: this one if `is_someone_elses`, and each other tool not theirs.
+    /// request: this one if it is made on `proposed_on`, the author's version, and
+    /// each other tool not theirs.
     Summarize {
         language: &'a str,
-        is_someone_elses: bool,
+        proposed_on: Option<&'a ToolBundle>,
     },
     Resolve(&'a [Conflict]),
+    /// The person's customization, made on `made_on`, onto the author's newer
+    /// version: what came over by itself is in the draft already.
+    MergeCustomization {
+        made_on: &'a ToolBundle,
+        authors_version: &'a ToolBundle,
+        conflicts: &'a [Conflict],
+        language: &'a str,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -132,7 +142,9 @@ fn list_of_tools(tools: &[OtherTool]) -> String {
 impl Request<'_> {
     fn mode(&self) -> Mode {
         match self {
-            Request::Change(_) | Request::Resolve(_) => Mode::Change,
+            Request::Change(_) | Request::Resolve(_) | Request::MergeCustomization { .. } => {
+                Mode::Change
+            }
             Request::Question(_) | Request::Describe { .. } | Request::Summarize { .. } => {
                 Mode::Question
             }
@@ -159,15 +171,15 @@ impl Request<'_> {
             }
             Request::Summarize {
                 language,
-                is_someone_elses,
+                proposed_on,
             } => {
                 let mut asked = format!("{SUMMARIZE} Answer in {language}.");
                 let mut tool_changed = |name: &str, was: &ToolBundle, asks: &ToolBundle| {
                     let changes = changed_files_shown(was, asks, "###");
                     asked.push_str(&format!("\n\n## {name}{changes}"));
                 };
-                if *is_someone_elses {
-                    tool_changed(&draft.name(), draft.base.tool().bundle(), &draft.files);
+                if let Some(authors_version) = proposed_on {
+                    tool_changed(&draft.name(), authors_version, &draft.files);
                 }
                 for changed in draft.changed_tools().filter(|it| !it.before().is_author) {
                     let before = &changed.before().tool;
@@ -180,6 +192,25 @@ impl Request<'_> {
                 for conflict in *conflicts {
                     asked.push_str(&format!(
                         "\n\n## {}\n\nAs it was when they made their change:\n{}\n\nAs the tool has it now, which is the draft's:\n{}\n\nAs their change has it:\n{}",
+                        conflict.path,
+                        shown(conflict.base.as_ref()),
+                        shown(conflict.newest.as_ref()),
+                        shown(conflict.request.as_ref()),
+                    ));
+                }
+                asked
+            }
+            Request::MergeCustomization {
+                made_on,
+                authors_version,
+                conflicts,
+                language,
+            } => {
+                let mut asked = format!("{MERGE_CUSTOMIZATION} Answer in {language}.");
+                asked.push_str(&rules_changed_shown(made_on, authors_version));
+                for conflict in *conflicts {
+                    asked.push_str(&format!(
+                        "\n\n## {}\n\nAs it was when they changed it:\n{}\n\nAs the author has it now, which is the draft's:\n{}\n\nAs the person had it:\n{}",
                         conflict.path,
                         shown(conflict.base.as_ref()),
                         shown(conflict.newest.as_ref()),
@@ -231,7 +262,8 @@ impl Attempt {
             },
             other_tools,
             name_at_start: draft.name(),
-            checked: true,
+            // What came over by itself was never checked together.
+            checked: !matches!(request, Request::MergeCustomization { .. }),
         };
         let files = format!(
             "\n\nThe tool's files now:\n{}",
@@ -490,6 +522,22 @@ fn changed_files_shown(was: &ToolBundle, asks: &ToolBundle, heading: &str) -> St
                 "\n\n{heading} {path}\n\nAs it was:\n{}\n\nAs they would have it:\n{}",
                 shown(was.get(path)),
                 shown(asks.get(path)),
+            ));
+        }
+    }
+    shown_files
+}
+
+fn rules_changed_shown(was: &ToolBundle, now: &ToolBundle) -> String {
+    let (was, now) = (was.files(), now.files());
+    let paths: BTreeSet<&String> = was.keys().chain(now.keys()).collect();
+    let mut shown_files = String::new();
+    for path in paths.into_iter().filter(|path| is_a_rule(path)) {
+        if was.get(path) != now.get(path) {
+            shown_files.push_str(&format!(
+                "\n\n## {path}\n\nAs it was when they changed the tool:\n{}\n\nAs the author has it now:\n{}",
+                shown(was.get(path)),
+                shown(now.get(path)),
             ));
         }
     }

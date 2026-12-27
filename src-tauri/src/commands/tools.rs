@@ -209,6 +209,16 @@ pub async fn save_tool_file(
     Ok(())
 }
 
+/// Back to the author's version, without the person's changes.
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_customization(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+) -> Result<WithWhatChanged<()>, CommandError> {
+    run_and_report_changed_tools(&tools, tools.remove_customization(tool_id)).await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn clone_tool(

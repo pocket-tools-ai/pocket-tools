@@ -9,9 +9,13 @@ use tool_editor::{Attempt, AttemptError, RenderOutcome, RenderReport};
 use super::{
     AgentRequest, ChangedToolInfo, CommitOutcome, Editor, EditorMode, Editors, EditorsError,
 };
-use tools_runtime::ToolsRuntime;
-use tools_runtime::testing::{
-    Device, MemRelay, add_item, page_of, read_items, shopping_list, until, until_items,
+use tool_store::RequestState;
+use tools_runtime::{
+    CustomizationState, ToolsRuntime,
+    testing::{
+        Device, MemRelay, add_item, page_of, read_items, reopen_on_newer_version, shopping_list,
+        until, until_items,
+    },
 };
 
 #[derive(Clone, Copy)]
@@ -165,7 +169,7 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
+async fn someone_elses_draft_proposed_runs_for_them_and_goes_to_the_author() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
@@ -193,7 +197,8 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
     assert!(matches!(not_the_author, Err(EditorsError::Refused(_))));
     editor.create_change_request(&joan.tools, "").await.unwrap();
 
-    assert_eq!(page_of(&joan, joans).await, "<h1>Hola</h1>");
+    // It runs for Joan at once, as his customization.
+    assert_eq!(page_of(&joan, joans).await, "<h1>Llista</h1>");
     marta.tools.open(compra).await.unwrap();
     let asked = until("the change request reaches the author", async || {
         let waiting = marta.tools.change_requests_to_answer(compra).await.unwrap();
@@ -1010,4 +1015,151 @@ async fn a_draft_keeps_what_its_tool_got_since() {
     assert_eq!(list.functions().len(), 1);
     assert_eq!(list.ui_file("index.html").unwrap(), b"<h1>Llista</h1>");
     marta.close().await;
+}
+
+/// Marta's shopping list on Joan's device too, with her version arrived there.
+async fn joan_has_martas_list() -> (Device, Device, ToolId) {
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
+    let compra = marta.create(shopping_list()).await;
+    assert_eq!(joan.install_shared(marta.share(compra).await).await, compra);
+    marta.tools.close(compra).await;
+    let node = joan.tools.open(compra).await.unwrap();
+    until("Marta's version reaches Joan", async || {
+        node.versions().can_write().unwrap().then_some(())
+    })
+    .await;
+    joan.tools.close(compra).await;
+    (marta, joan, compra)
+}
+
+async fn customization_of(device: &Device, tool_id: ToolId) -> Option<CustomizationState> {
+    device.tools.tool_info(tool_id).await.unwrap().customization
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn someone_elses_draft_only_for_me_runs_at_once_and_goes_to_nobody() {
+    let (marta, joan, compra) = joan_has_martas_list().await;
+    let editors = Editors::default();
+    let opened = editors.open(&joan.tools, compra).await.unwrap();
+    let editor = editors.get(&opened.editor_id).unwrap();
+    editor.change(&joan.tools, retitle).await;
+    assert!(!editor.shown_draft().changes_rules);
+
+    editor.customize(&joan.tools).await.unwrap();
+    assert_eq!(page_of(&joan, compra).await, "<h1>Llista</h1>");
+    let customized = customization_of(&joan, compra).await;
+    assert_eq!(customized, Some(CustomizationState::Applied));
+    assert!(
+        joan.tools
+            .my_change_requests(compra)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(page_of(&marta, compra).await, "<h1>Hola</h1>");
+
+    // Edited again, it begins from the customization.
+    let opened = editors.open(&joan.tools, compra).await.unwrap();
+    let editor = editors.get(&opened.editor_id).unwrap();
+    assert_eq!(opened.mode, EditorMode::Suggesting);
+    assert_eq!(draft(&editor, "index.html"), "<h1>Llista</h1>");
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_to_the_rules_can_only_be_proposed_and_runs_for_nobody() {
+    let (marta, joan, compra) = joan_has_martas_list().await;
+    let editors = Editors::default();
+    let opened = editors.open(&joan.tools, compra).await.unwrap();
+    let editor = editors.get(&opened.editor_id).unwrap();
+    let validate = "rules/topics/items/ops/add-item/validate.js";
+    let stricter = "export function validate(op) { return op.payload.text.length > 1; }";
+    editor
+        .change(&joan.tools, async |attempt| {
+            attempt.write_file(None, validate, stricter)
+        })
+        .await;
+    assert!(editor.shown_draft().changes_rules);
+
+    let refused = editor.customize(&joan.tools).await;
+    assert!(matches!(refused, Err(EditorsError::Refused(_))));
+    editor
+        .create_change_request(&joan.tools, "Més d'una lletra.")
+        .await
+        .unwrap();
+    assert_eq!(customization_of(&joan, compra).await, None);
+    let running = joan.tools.compiled_tool(compra).await.unwrap();
+    assert_ne!(running.bundle().files()[validate], stricter.as_bytes());
+    let mine = joan.tools.my_change_requests(compra).await.unwrap();
+    assert_eq!(mine.len(), 1);
+    assert!(mine[0].changes_rules);
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_diverged_customization_is_merged_in_the_editor_and_replaces_its_proposal() {
+    let (marta, joan, compra) = joan_has_martas_list().await;
+    let editors = Editors::default();
+    let opened = editors.open(&joan.tools, compra).await.unwrap();
+    let editor = editors.get(&opened.editor_id).unwrap();
+    editor.change(&joan.tools, retitle).await;
+    editor
+        .create_change_request(&joan.tools, "Llista.")
+        .await
+        .unwrap();
+    let first = joan.tools.my_change_requests(compra).await.unwrap()[0].hash;
+    let greeting = shopping_list().ui("index.html", "<h1>Bon dia</h1>");
+    marta
+        .tools
+        .publish_new_version(compra, greeting.bundle())
+        .await
+        .unwrap();
+    reopen_on_newer_version(&joan, compra).await;
+    let diverged = customization_of(&joan, compra).await;
+    assert_eq!(diverged, Some(CustomizationState::Diverged));
+
+    let opened = editors.open(&joan.tools, compra).await.unwrap();
+    let editor = editors.get(&opened.editor_id).unwrap();
+    assert_eq!(opened.mode, EditorMode::MergingCustomization);
+    assert_eq!(draft(&editor, "index.html"), "<h1>Bon dia</h1>");
+    assert_eq!(editor.shown_draft().conflicts, ["ui/index.html"]);
+    let not_merged = editor.customize(&joan.tools).await;
+    assert!(matches!(not_merged, Err(EditorsError::Refused(_))));
+
+    let language = "Catalan".to_string();
+    let merging = editor
+        .begin_attempt(&joan.tools, AgentRequest::CustomizationMerge { language })
+        .await
+        .unwrap();
+    assert!(merging.opening.contains("<h1>Llista</h1>"));
+    editor
+        .work_on_attempt(async |attempt| {
+            attempt.edit_file(None, "ui/index.html", "Bon dia", "Bon dia, llista")
+        })
+        .await
+        .unwrap();
+    let failing =
+        editor.work_on_attempt(async |attempt| attempt.failing_check(nothing_wrong()).await);
+    assert_eq!(failing.await.unwrap(), None);
+    assert!(editor.commit().await.unwrap().changed);
+    assert!(editor.shown_draft().conflicts.is_empty());
+
+    editor
+        .create_change_request(&joan.tools, "Bon dia, llista.")
+        .await
+        .unwrap();
+    let applied = customization_of(&joan, compra).await;
+    assert_eq!(applied, Some(CustomizationState::Applied));
+    assert_eq!(page_of(&joan, compra).await, "<h1>Bon dia, llista</h1>");
+    let mine = joan.tools.my_change_requests(compra).await.unwrap();
+    let mine: Vec<_> = mine.iter().map(|it| (it.hash, it.state)).collect();
+    assert_eq!(mine.len(), 1);
+    assert_ne!(mine[0].0, first);
+    assert_eq!(mine[0].1, RequestState::Waiting);
+    marta.close().await;
+    joan.close().await;
 }

@@ -34,6 +34,8 @@ export const commands = {
 	saveToolFile: (toolId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_tool_file", { toolId, path }, options),
 	catchUpOnChangeRequests: (options?: InvokeOptions) => __TAURI_INVOKE<null>("catch_up_on_change_requests", undefined, options),
 	cloneTool: (toolId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("clone_tool", { toolId, name }, options),
+	/**  Back to the author's version, without the person's changes. */
+	removeCustomization: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("remove_customization", { toolId }, options),
 	takeOpenRequests: (options?: InvokeOptions) => __TAURI_INVOKE<OpenRequest[]>("take_open_requests", undefined, options),
 	fixToolInLauncher: (toolId: string, request: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("fix_tool_in_launcher", { toolId, request }, options),
 	openEditor: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedEditor>("open_editor", { toolId }, options),
@@ -71,6 +73,8 @@ export const commands = {
 	createTool: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("create_tool", { editorId, summary }, options),
 	publishNewVersion: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("publish_new_version", { editorId, summary }, options),
 	createChangeRequest: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("create_change_request", { editorId, summary }, options),
+	/**  Someone else's tool, changed for this person alone: nothing goes to its author. */
+	customizeTool: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("customize_tool", { editorId }, options),
 	acceptChangeRequest: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("accept_change_request", { editorId, summary }, options),
 	saveOtherTools: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<ChangedToolInfo[]>>("save_other_tools", { editorId, summary }, options),
 	discardEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("discard_editing", { editorId }, options),
@@ -126,7 +130,12 @@ export type AgentRequest = { kind: "change"; request: string } | { kind: "questi
  *  Brings the change request's side of the conflicts into the draft. Only once: if this does
  *  not finish, they stay as the newest version has them.
  */
-{ kind: "resolution" };
+{ kind: "resolution" } | 
+/**
+ *  Merges the customization onto the author's newer version, told in `language` as
+ *  `Description` is.
+ */
+{ kind: "customizationMerge"; language: string };
 
 /**  Until the tool that calls is closed. Nothing is kept. */
 export type AllowedForNow = {
@@ -197,6 +206,13 @@ export type CommitOutcome = {
 	changed: boolean,
 };
 
+export type CustomizationState = "applied" | 
+/**
+ *  The author changed the same files since, or the rules: their version runs
+ *  until the person merges the two.
+ */
+"diverged";
+
 export type DecisionNeeded = 
 /**
  *  Answered with `set_bridged_call_permissions`, `AllowedForNow` or
@@ -211,8 +227,16 @@ targetsToCall: string[] } |
 export type EditorMode = "creating" | 
 /**  The person's own tool. */
 "editing" | 
-/**  Someone else's tool: its author gets a change request. */
+/**
+ *  Someone else's tool: a customization of the person's, which its author can
+ *  get as a change request too.
+ */
 "suggesting" | 
+/**
+ *  The person's customization of someone else's tool, which diverged, being
+ *  merged onto the author's newer version.
+ */
+"mergingCustomization" | 
 /**  A change request to the person's own tool. */
 "tryingRequest";
 
@@ -248,8 +272,10 @@ export type InstalledTool = {
 	id: string,
 	/**  None when its files no longer make a tool: still listed, to be deleted. */
 	manifest: Manifest | null,
+	/**  What runs: the author's version or the person's customization of it. */
 	bundle: string,
 	isIdentityTool: boolean,
+	customization: CustomizationState | null,
 };
 
 export type LoggedOp = {
@@ -329,8 +355,16 @@ export type ShownDraft = {
 	blank: boolean,
 	/**  Changes whenever the draft must be shown anew. */
 	filesHash: string,
-	/**  Files that both the change request and the newest version changed, not resolved yet. */
+	/**
+	 *  Files that both the change request, or the customization, and the newest
+	 *  version changed, not resolved yet.
+	 */
 	conflicts: string[],
+	/**
+	 *  It, or someone else's tool it changes, has other rules: those are everyone's,
+	 *  so it can only be proposed.
+	 */
+	changesRules: boolean,
 	changedOtherTools: ChangedToolInfo[],
 };
 
@@ -353,6 +387,7 @@ export type ToolInfo = {
 	isAuthor: boolean,
 	/**  None until the person decides. */
 	microphonePermission: Permission | null,
+	customization: CustomizationState | null,
 };
 
 export type ToolToInstallCheck = { kind: "pending"; pendingId: string; name: string; icon: number[]; route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null };

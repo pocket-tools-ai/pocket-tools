@@ -40,6 +40,10 @@ impl ChangedTool {
         &self.files
     }
 
+    pub fn changes_rules(&self) -> bool {
+        self.files.rules_hash() != self.before.tool.rules_hash()
+    }
+
     pub fn merge_into(&self, now: &Tool) -> Merged {
         merge(self.before.tool.bundle(), now.bundle(), &self.files)
     }

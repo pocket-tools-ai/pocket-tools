@@ -47,8 +47,13 @@ what matters, so it takes the screen.
   and throws the change away. The mic stays, and the talk goes on.
 - **Save** asks first, saying who gets it ("Tothom qui té l'eina els
   rebrà"), and the editor closes with a toast: "Desat", "Enviat a l'autor"
-  or "Acceptat". **Quit** asks first only if something changed. A tool's
-  name is given by voice ("call it Compra").
+  or "Acceptat". For someone else's tool it asks who the changes are for:
+  **"Només per a mi"** keeps them as the person's customization at once
+  ("Desat només per a tu"), and **"Proposa el canvi"** does that too and
+  sends them to the author. A change to the rules can only be proposed (see
+  [Customizations](tool-versions.md#customizations)). **Quit** asks first
+  only if something changed. A tool's name is given by voice ("call it
+  Compra").
 - **Opening the editor** starts a live talk, the same for a new tool as
   for one that exists: the voice asks "Quina eina fem avui?" for a new
   one, and what to change for one that exists. It opens showing the talk
@@ -99,12 +104,15 @@ without `genesis.json` and `history/`, which are the app's to write.
   runs out of steps leaves the draft untouched.
 - The tool shown in the editor is the draft.
 - **Save** hands the draft to the app as one edit (see
-  [Editing](tool-versions.md)): the author's becomes the tool's newest
-  version; anyone else's goes to the author as a change request. It changes nothing
-  on their device until the author accepts it. So for anyone but the
-  author Save is **Suggest change** ("Proposa el canvi"): its confirm says
-  the author gets it, and its toast "Enviat a l'autor". The editor knows
-  which one it is from the tool: whether this device is its author.
+  [Editing](tool-versions.md#editing)): the author's becomes the tool's
+  newest version. Anyone else's is their customization, and with "Proposa el
+  canvi" also a change request to the author, made on the author's version
+  with the summary their coding agent writes of it. One that changes the
+  rules is only the request: it changes nothing on their device until the
+  author accepts it. The editor knows which one it is from the tool: whether
+  this device is its author.
+- **The draft of a customized tool** is the customization, so what is
+  proposed from it has the earlier changes in it too.
 - **Quit**, or leaving the editor, drops the draft.
 
 ### What the draft runs on
@@ -258,6 +266,28 @@ declining goes back to that page:
   want anything different.
 - **The bar has Decline and Accept instead of Save.** Accept publishes the
   draft as it is then, changed by the author or not.
+
+## Merging a customization
+
+Opening a tool whose customization diverged (see
+[Customizations](tool-versions.md#customizations)) opens this editor first,
+instead of the tool:
+
+- **The draft is the author's version with all of the customization that
+  came over by itself**, on a copy of this device's data as for any draft.
+- **The coding agent merges the rest at once**, as the conversation's first
+  change: it is given each file both changed, as it was, as the author has it
+  and as the person had it, and the rules the author changed, and asked to
+  keep the rules as the author has them. What it makes is checked like any
+  change, also where nothing conflicted.
+- **Save keeps the result as the customization**, now made on the author's
+  version, and opens the tool. It is refused until the agent has merged it.
+  If the person had a proposal waiting for that tool, Save sends the merged
+  result as a new one, which replaces it.
+- **Leaving without saving** goes back to Home: the tool doesn't open, its
+  badge stays, and the author's version runs.
+- If the agent can't run (signed out, or out of credits), the editor says so
+  and the tool opens on the author's version.
 
 ## The coding agent
 
