@@ -45,9 +45,12 @@ test("a free gateway serves whoever calls, up to one amount a week for all", asy
   const answer = await new Person(free).ask();
   assertEquals(answer.status, 200);
   await answer.text();
-  const talk = await new Person(free).request("POST", "/voice/talk", {});
-  assertEquals(talk.status, 200);
-  await talk.body?.cancel();
+  // More than one person can have at once.
+  for (let begun = 0; begun < 7; begun++) {
+    const talk = await new Person(free).request("POST", "/voice/talk", {});
+    assertEquals(talk.status, 200);
+    await talk.body?.cancel();
+  }
   assertEquals(await refusalOf(new Person(free).buyAtGooglePlay()), [
     404,
     "charges_nobody",

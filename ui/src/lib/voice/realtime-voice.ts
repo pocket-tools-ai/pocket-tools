@@ -218,6 +218,29 @@ const VOICE_SOUNDS_ABOVE = 0.01;
 const VOICE_HELD_BACK_AFTER_MS = 1500;
 const SOUND_CHECK_INTERVAL_MS = 100;
 
+/** ElevenLabs asks twice as a talk begins, the second time once it is connected,
+ * which can take longer than the app waits for a request it expects. */
+async function expectingEachMicrophoneRequest(work: () => Promise<void>) {
+	const { mediaDevices } = navigator;
+	const request = mediaDevices.getUserMedia.bind(mediaDevices);
+	mediaDevices.getUserMedia = async constraints => {
+		await expectMicrophoneRequest();
+		return request(constraints);
+	};
+	try {
+		await work();
+	} finally {
+		mediaDevices.getUserMedia = request;
+	}
+}
+
+/** Before the gateway is asked for a talk: one that begins without a microphone
+ * would hold a place among those that can go on at once. */
+async function askForMicrophone() {
+	const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+	for (const track of stream.getTracks()) track.stop();
+}
+
 export async function startRealtimeVoice(
 	options: VoiceOptions,
 ): Promise<Voice> {
@@ -314,10 +337,11 @@ export async function startRealtimeVoice(
 		agentTurns.spokenSoFar(state.pendingAssistantTranscript),
 	);
 
-	// The app lets the webview have the microphone only when it expects it.
-	await expectMicrophoneRequest();
 	try {
-		await client.connect();
+		await expectingEachMicrophoneRequest(async () => {
+			await askForMicrophone();
+			await client.connect();
+		});
 	} catch (error) {
 		client.destroy();
 		throw error;

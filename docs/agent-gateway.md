@@ -11,7 +11,7 @@ own API, so either can move elsewhere without the other.
 
 With `FREE_FOR_EVERYBODY` nobody signs in or pays: whoever calls is one account,
 and its week of credits is all that everybody can spend together. When it is
-used up the editor says so, and when there is more. At most five talks may be
+used up the editor says so, and when there is more. At most fifty talks may be
 unpaid at once, of everybody's. One nobody joined counts for 15 minutes, so
 whoever wants to can keep the voice from everybody; typing goes on.
 

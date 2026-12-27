@@ -12,6 +12,8 @@ const ENDED_TALK_GIVEN_UP_ON_AFTER_MS = 60 * 60 * 1000;
 const GOING_TALK_GIVEN_UP_ON_AFTER_MS = 24 * 60 * 60 * 1000;
 const UNREADABLE_TALK_GIVEN_UP_ON_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_UNPAID_TALKS = 5;
+// While it is free everybody shares one account.
+const MAX_UNPAID_TALKS_OF_EVERYBODY = 50;
 const TIMEOUT_MS = 15_000;
 
 type ElevenLabs = NonNullable<Settings["elevenLabs"]>;
@@ -87,12 +89,14 @@ export async function startTalk(settings: Settings, account: string) {
   const { elevenLabs } = settings;
   if (!elevenLabs) throw new Refusal("voice_not_set_up");
   const { apiUrl, apiKey, agentId } = elevenLabs;
-  await chargeFinishedTalks(settings, account, { secondsBetweenChecks: 0 });
+  await chargeFinishedTalks(settings, account, {
+    secondsBetweenChecks: settings.isFree ? 5 : 0,
+  });
 
   const reserved = await database.reserveTalk(
     settings,
     account,
-    MAX_UNPAID_TALKS,
+    settings.isFree ? MAX_UNPAID_TALKS_OF_EVERYBODY : MAX_UNPAID_TALKS,
   );
   if ("refused" in reserved) {
     throw new Refusal(
