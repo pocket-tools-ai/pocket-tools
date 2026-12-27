@@ -1,4 +1,4 @@
-import { mdiContentCopy, mdiShareVariant } from '@mdi/js';
+import { mdiCheck, mdiContentCopy, mdiShareVariant } from '@mdi/js';
 import { f7 } from 'framework7-svelte';
 import { renderSVG } from 'uqr';
 
@@ -55,19 +55,18 @@ function actOnTaps(
 	{ link, openShareSheet }: LinkToShare,
 	close: () => void,
 ) {
-	el?.querySelector('[data-action="copy"]')?.addEventListener(
-		'click',
-		async () => {
-			try {
-				await navigator.clipboard.writeText(link);
-			} catch {
-				// Stays open, so the text can be selected and copied by hand.
-				return;
-			}
-			close();
-			toast(m.copied());
-		},
-	);
+	const copy = el?.querySelector<HTMLElement>('[data-action="copy"]');
+	copy?.addEventListener('click', async () => {
+		try {
+			await navigator.clipboard.writeText(link);
+		} catch {
+			// The text can still be selected and copied by hand.
+			return;
+		}
+		// It stays open: it may be shown as a QR code next, or copied again.
+		showCopied(copy);
+		toast(m.copied());
+	});
 	el?.querySelector('[data-action="share"]')?.addEventListener('click', () => {
 		close();
 		openShareSheet();
@@ -110,4 +109,15 @@ function inSheet(shared: LinkToShare) {
 	actOnTaps(sheet.el, shared, () => sheet.close());
 	sheet.on('closed', () => sheet.destroy());
 	sheet.open();
+}
+
+const SHOWN_COPIED_MS = 1500;
+
+/** Its icon turns into a tick for a moment. */
+function showCopied(copy: HTMLElement) {
+	const shownIcon = copy.querySelector('svg path');
+	if (!shownIcon) return;
+	const copyIcon = shownIcon.getAttribute('d') ?? '';
+	shownIcon.setAttribute('d', mdiCheck);
+	setTimeout(() => shownIcon.setAttribute('d', copyIcon), SHOWN_COPIED_MS);
 }

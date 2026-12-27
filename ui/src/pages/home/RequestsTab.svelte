@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { mdiClose, mdiInboxArrowDownOutline } from '@mdi/js';
+	import { mdiInboxArrowDownOutline } from '@mdi/js';
 	import {
 		BlockFooter,
 		BlockTitle,
@@ -8,7 +8,6 @@
 		ListItem,
 		SwipeoutActions,
 		SwipeoutButton,
-		f7,
 	} from 'framework7-svelte';
 
 	import ChangeRequestSheet from '../../lib/ChangeRequestSheet.svelte';
@@ -72,18 +71,22 @@
 		changeRequestToShow.done();
 	});
 
-	/** As a full swipe does, with the row going the same way. */
-	function removeRow(event: MouseEvent) {
-		event.stopPropagation();
-		const row = (event.currentTarget as HTMLElement).closest('li.swipeout');
-		if (row) f7.swipeout.delete(row as HTMLElement);
-	}
-
 	function dismiss(tool: Tool, request: MyChangeRequest) {
 		dismissChangeRequest(tool, request).catch(error =>
 			alertFailure(m.change_request_dismiss_failed(), error),
 		);
 	}
+	const waiting = $derived(
+		sent.all.filter(({ request }) => !isAnswered(request)),
+	);
+	const answered = $derived(
+		sent.all.filter(({ request }) => isAnswered(request)),
+	);
+
+	function clearAnswers() {
+		for (const { tool, request } of answered) dismiss(tool, request);
+	}
+
 	const isEmpty = $derived(
 		!received.isPending &&
 			!sent.isPending &&
@@ -125,73 +128,91 @@
 			{/each}
 		</List>
 	{/if}
-	{#if sent.all.length > 0}
+	{#if waiting.length > 0}
 		<BlockTitle>{m.change_requests_sent()}</BlockTitle>
 		<List mediaList insetIos strongIos dividersIos>
-			{#each sent.all as { tool, request } (request.hash)}
-				{@const showSheet = () =>
-					(shown = { tool, hash: request.hash, isMine: true })}
-				{#snippet media()}
-					{#if tool.iconUrl}<img class="icon" src={tool.iconUrl} alt="" />{/if}
-				{/snippet}
-				{#snippet title()}{tool.name}{/snippet}
-				{#snippet after()}
-					<Chip
-						text={myRequestStateTag(request)}
-						class="request-state {request.state}"
-						data-testid="requests-sent-state"
-					/>
-				{/snippet}
-				{#snippet text()}
-					<span class="title-and-date">
-						<span class="request-title">{titleOrChangedFiles(request)}</span>
-						<span class="date">{whenSent(request)}</span>
-					</span>
-				{/snippet}
-				{#if isAnswered(request)}
-					<!-- Put away as a notification is: swiped aside, or closed. -->
-					<ListItem
-						swipeout
-						class="answered"
-						data-testid="requests-sent"
-						data-state={request.state}
-						onClick={showSheet}
-						onSwipeoutDeleted={() => dismiss(tool, request)}
-						{media}
-						{title}
-						{after}
-						{text}
-					>
-						{#snippet contentEnd()}
-							<button
-								type="button"
-								class="dismiss"
-								aria-label={m.change_request_dismiss()}
-								title={m.change_request_dismiss()}
-								onclick={removeRow}
-								data-testid="requests-sent-dismiss"
-							>
-								<MdiIcon path={mdiClose} size={20} />
-							</button>
-						{/snippet}
-						<SwipeoutActions right>
-							<SwipeoutButton delete overswipe color="red">
-								{m.change_request_dismiss()}
-							</SwipeoutButton>
-						</SwipeoutActions>
-					</ListItem>
-				{:else}
-					<ListItem
-						link="#"
-						data-testid="requests-sent"
-						data-state={request.state}
-						onClick={showSheet}
-						{media}
-						{title}
-						{after}
-						{text}
-					/>
-				{/if}
+			{#each waiting as { tool, request } (request.hash)}
+				<ListItem
+					link="#"
+					data-testid="requests-sent"
+					data-state={request.state}
+					onClick={() => (shown = { tool, hash: request.hash, isMine: true })}
+				>
+					{#snippet media()}
+						{#if tool.iconUrl}<img
+								class="icon"
+								src={tool.iconUrl}
+								alt=""
+							/>{/if}
+					{/snippet}
+					{#snippet title()}{tool.name}{/snippet}
+					{#snippet after()}
+						<Chip
+							text={myRequestStateTag(request)}
+							class="request-state {request.state}"
+							data-testid="requests-sent-state"
+						/>
+					{/snippet}
+					{#snippet text()}
+						<span class="title-and-date">
+							<span class="request-title">{titleOrChangedFiles(request)}</span>
+							<span class="date">{whenSent(request)}</span>
+						</span>
+					{/snippet}
+				</ListItem>
+			{/each}
+		</List>
+	{/if}
+	{#if answered.length > 0}
+		<div class="section-header">
+			<BlockTitle>{m.change_requests_answered()}</BlockTitle>
+			<button
+				type="button"
+				class="clear"
+				onclick={clearAnswers}
+				data-testid="requests-answered-clear"
+			>
+				{m.change_requests_clear()}
+			</button>
+		</div>
+		<List mediaList insetIos strongIos dividersIos>
+			{#each answered as { tool, request } (request.hash)}
+				<!-- Put away as a notification is: swiped aside. -->
+				<ListItem
+					swipeout
+					link="#"
+					data-testid="requests-answered"
+					data-state={request.state}
+					onClick={() => (shown = { tool, hash: request.hash, isMine: true })}
+					onSwipeoutDeleted={() => dismiss(tool, request)}
+				>
+					{#snippet media()}
+						{#if tool.iconUrl}<img
+								class="icon"
+								src={tool.iconUrl}
+								alt=""
+							/>{/if}
+					{/snippet}
+					{#snippet title()}{tool.name}{/snippet}
+					{#snippet after()}
+						<Chip
+							text={myRequestStateTag(request)}
+							class="request-state {request.state}"
+							data-testid="requests-sent-state"
+						/>
+					{/snippet}
+					{#snippet text()}
+						<span class="title-and-date">
+							<span class="request-title">{titleOrChangedFiles(request)}</span>
+							<span class="date">{whenSent(request)}</span>
+						</span>
+					{/snippet}
+					<SwipeoutActions right>
+						<SwipeoutButton delete overswipe color="red">
+							{m.change_request_dismiss()}
+						</SwipeoutButton>
+					</SwipeoutActions>
+				</ListItem>
 			{/each}
 		</List>
 	{/if}
@@ -273,34 +294,23 @@
 		opacity: 0.7;
 	}
 
-	/* Where a link's chevron would be. */
-	.dismiss {
-		display: grid;
-		place-items: center;
-		flex: none;
-		align-self: center;
-		width: 40px;
-		height: 40px;
-		margin-inline: 4px;
-		padding: 0;
+	/* The section's title, and what clears it, on one line. */
+	.section-header {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+	}
+
+	.clear {
+		margin-inline-end: var(--f7-block-padding-horizontal);
+		padding: 4px 8px;
 		border: none;
-		border-radius: 50%;
+		border-radius: 8px;
 		background: none;
-		color: var(--f7-list-chevron-icon-color, var(--f7-text-color));
+		color: var(--f7-theme-color);
+		font: inherit;
+		font-size: 14px;
 		cursor: pointer;
-	}
-
-	.dismiss:active {
-		background: rgb(from var(--f7-text-color) r g b / 10%);
-	}
-
-	:global(li.answered .item-content) {
-		cursor: pointer;
-	}
-
-	/* The button takes the space a link's inner padding keeps for its chevron. */
-	:global(li.answered .item-inner) {
-		padding-inline-end: 0;
 	}
 
 	.icon {

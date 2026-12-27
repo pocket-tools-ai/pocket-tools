@@ -224,5 +224,7 @@
 	"profile_permissions_none": "No tool has asked to see your name and picture yet.",
 	"copy_link": "Copy link",
 	"share_link": "Share link",
-	"editor_send_proposal": "Send proposal"
+	"editor_send_proposal": "Send proposal",
+	"change_requests_answered": "Answers",
+	"change_requests_clear": "Clear"
 }

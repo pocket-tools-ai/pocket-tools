@@ -224,5 +224,7 @@
 	"profile_permissions_none": "Encara cap eina no ha demanat veure el teu nom i la teva foto.",
 	"copy_link": "Copia l'enllaç",
 	"share_link": "Comparteix l'enllaç",
-	"editor_send_proposal": "Envia la proposta"
+	"editor_send_proposal": "Envia la proposta",
+	"change_requests_answered": "Respostes",
+	"change_requests_clear": "Neteja"
 }
