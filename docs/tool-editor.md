@@ -291,13 +291,17 @@ instead of the tool:
   that failed, the editor doesn't ask for the merge again once it is merged.
 - **Save keeps the result as the customization**, now made on the author's
   version, and opens the tool, where a link or a notification asked.
-  If the person had a proposal waiting for that tool, Save sends the merged
-  result as a new one, which replaces it, and says so.
+  If the customization has proposals of its own still waiting, Save sends
+  the merged result as a new proposal, which withdraws them once it is sent,
+  and says so. Any other request of the person's, such as one sent from the
+  author's version, doesn't count, and stays (see
+  [Change requests](tool-versions.md#change-requests)).
 - **Merged into just the author's version**, Save removes the customization,
   and withdraws the proposals of it still waiting: the author's version has
   all of them.
-- **Merged into other rules**, Save only proposes it, and removes the
-  customization: the author's version runs while the author decides.
+- **Merged into other rules**, Save only proposes it, which withdraws the
+  customization's proposals still waiting, and removes the customization: the
+  author's version runs while the author decides.
 - **Leaving without saving** goes back to Home, also when it was opened from
   the tool's manage page: the tool doesn't open, its badge stays, and the
   author's version runs.

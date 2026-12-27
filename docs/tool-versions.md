@@ -273,21 +273,29 @@ Long-press a tool in the launcher → **Edit** opens it in the tool editor.
     runs at once. Nothing goes to the author.
   - **Proposa el canvi**: it is their customization at once too, and goes to
     the author as a change request. Once the author accepts it, it is a
-    version like any other, and everyone has it. The customization and the
-    request are made together: if one can't be, neither is.
+    version like any other, and everyone has it. The customization is
+    recorded first, then the request sent; if it can't be sent, the
+    customization before is recorded again, or none if there was none. The
+    earlier proposals it replaces are withdrawn after: if that fails, they
+    stay waiting, and the save still counts.
 - **An edit that changes the rules can only be proposed.** The rules are
   everyone's: nothing of it runs until the author accepts it, on anybody's
   device, theirs included.
 - Other tools of someone else's that the edit changes too (a function it
   calls) are customized as well, with either choice, and with "Proposa el
-  canvi" proposed to their authors too: a tool runs a customization only
-  when every other tool it changed has what it calls. If the rules change of
-  any of them, the edited tool or another, none is customized, and all are
-  only proposed.
+  canvi" proposed to their authors too, so as it is saved every other tool
+  it changed has what it calls. If one of those customizations diverges
+  later, the author's version of that tool runs, and the calls to what it
+  added may fail until the person merges it. If the rules change of any of
+  them, the edited tool or another, none is customized, and all are only
+  proposed. If another of them has a diverged customization, the save is
+  refused, naming that tool: saved on the author's version, its
+  customization would be lost, so the person opens it and merges it first.
 - **Edited on a device that lacks the customization's files**, made on
   another of the person's devices, the editor begins from the author's
   version, and saving replaces that customization. The editor says so as it
-  asks who the edit is for.
+  asks who the edit is for. What that customization proposed stays with the
+  author: an edit that never had it replaces none of it.
 - The app puts the tool's genesis and `history/` into every edit, whatever the
   edited files said.
 
@@ -321,11 +329,19 @@ customizationRemoved { toolId }
 
 `madeOn` is the author's version it was made on, and `rules` that version's.
 `proposals` are the change requests proposed from it with "Proposa el canvi".
-They stay with it as it is brought onto newer versions, and go with it.
+Each time it is recorded on a newer `madeOn` (customized, merged in the
+editor or brought along by itself), only those still waiting stay: one
+accepted is in `madeOn` by then. A customization saved from an edit that
+didn't begin from it, as on a device without its bundle, begins with none. A
+proposal that changes the rules, made from a customized tool, has the
+customization in it, so it withdraws its proposals still waiting too; it
+runs for nobody, so it isn't added to them.
 The device keeps both bundles, and the author's version, for as long as the
 personal space names them. Another of the person's devices gets the
 operation but not the bundle, which nobody shares: there the author's version
-runs, as if there were no customization.
+runs, as if there were no customization. Customized on two devices at once,
+the operation that arrives last counts, and until both have it the two may
+run different ones: nothing syncs them further.
 
 **When the author publishes a version**, the customization is brought onto
 it as the tool moves to it, with the same merge as
@@ -345,7 +361,8 @@ is, there is no customization any more.
 Another of the person's devices may have moved the tool to a newer version
 first, leaving the customization behind its record. This one brings it
 along the same way, by itself: when the personal space says so, during the
-catch-up that opens each tool's network, and before a tool opens. Only what
+catch-up that opens each tool's network, and before a tool opens, in the
+editor too. Only what
 can't be merged by itself is diverged. The record is always written before
 the customization, so a customization is never ahead of its record.
 
@@ -398,9 +415,11 @@ A request's version is made on the author's version the device has, also when
 it runs a customization of it: its files are the customized tool with the
 edit, so a new proposal has the earlier ones in it. **A proposal made from a
 customization withdraws the earlier proposals of that customization still
-waiting**: those it records (`proposals`), and no other, so a request
-sent from the author's version, or before going back to the original,
-stays. A summary longer than a request can say is cut to fit.
+waiting**, once it is sent: those it records (`proposals`), and no other. It
+is made from it when the edit began from the customization as it is now, or
+merges it in the editor. So a request sent from the author's version, from
+an edit of another of the tool's customizations, or before going back to the
+original, stays. A summary longer than a request can say is cut to fit.
 If the author's version hasn't arrived from the author
 yet, the edit is refused straight away, and the person tries again in a moment.
 
@@ -420,13 +439,18 @@ into one live list per tool, which the launcher subscribes to:
 - **For the author, the open requests.** The **Propostes de canvis** tab has
   a badge with how many there are, and so does the **Manage** entry of a
   tool's menu, which opens the tool's **manage page**. Under **Suggested changes** it lists
-  one item per open request, newest first, each with what the app can tell from it for
-  sure: when it was sent, which files it changes, and whether it changes
-  the rules or was made on an older version. The list
+  one item per open request, newest first, each with when it was sent, its
+  summary or, without one, which files it changes, and whether it changes
+  the rules or was made on an older version. The tab lists them under
+  **Rebudes**, for every tool at once. The list
   is live: a request that arrives shows up, and one that is answered goes.
-- **For anyone else, their own newest request** and whether it is waiting,
-  accepted or declined, on the tool's manage page. An accepted one
-  reaches them as any version does, the next time they open the tool.
+- **For anyone else, their own requests.** The tool's manage page shows the
+  newest and whether it is waiting, accepted or declined. The **Propostes de
+  canvis** tab lists all of them that aren't withdrawn under **Enviades**,
+  for every tool, newest first, each with its state, when it was sent and
+  its summary or files. Tapping one still waiting withdraws it, after asking.
+  An accepted one reaches them as any version does, the next time they open
+  the tool.
 
 #### Looking at one
 
