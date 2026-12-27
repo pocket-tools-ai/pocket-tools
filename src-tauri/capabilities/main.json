@@ -12,7 +12,6 @@
 		"core:window:allow-set-title",
 		"dialog:allow-save",
 		"google-auth:default",
-		"iap:default",
 		"virtual-keyboard:default"
 	]
 }

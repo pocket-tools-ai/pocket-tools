@@ -47,7 +47,6 @@ tool = { workspace = true }
 tool-editor = { workspace = true }
 tools-runtime = { workspace = true }
 uuid = { version = "1", features = ["v4"] }
-tauri-plugin-iap = "0.9"
 tauri-plugin-google-auth = "0.5"
 tauri-plugin-sharekit = "=0.4.0-rc.8"
 
@@ -62,6 +61,11 @@ webkit2gtk = { version = "2.0", optional = true }
 # Phones have no system OpenSSL to link: it is built from source for them.
 [target."cfg(any(target_os = \"android\", target_os = \"ios\"))".dependencies]
 openssl-sys = { version = "0.9", features = ["vendored"] }
+
+# Only a phone's store sells the plan, and 0.9 doesn't compile for Windows
+# beside Tauri's own version of the `windows` crate.
+[target."cfg(any(target_os = \"android\", target_os = \"ios\"))".dependencies.tauri-plugin-iap]
+version = "0.9"
 
 # What `#[receive_push_notification]` expands to calls through JNI.
 [target."cfg(target_os = \"android\")".dependencies]

@@ -234,6 +234,8 @@ pub fn run() {
     }
     let bindings = bindings::typed_commands_and_events();
     let invoke_handler = bindings::invoke_handler(&bindings);
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_iap::init());
     builder
         .manage(opened_queue)
         .plugin(tauri_plugin_fs::init())
@@ -243,7 +245,6 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_google_auth::init())
-        .plugin(tauri_plugin_iap::init())
         .plugin(tauri_plugin_sharekit::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_virtual_keyboard::init())

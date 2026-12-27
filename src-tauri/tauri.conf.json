@@ -21,6 +21,7 @@
 				"main-capability",
 				"share-capability",
 				"gateway-capability",
+				"purchases-capability",
 				"notifications-capability",
 				"error-reports-capability"
 			]

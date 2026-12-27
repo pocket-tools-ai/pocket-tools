@@ -1,0 +1,16 @@
+{
+	"$schema": "../gen/schemas/mobile-schema.json",
+	"identifier": "purchases-capability",
+	"description": "What the launcher and each tool's own window may ask of the phone's store, which sells the plan",
+	"platforms": [
+		"android",
+		"iOS"
+	],
+	"windows": [
+		"main",
+		"tool-*"
+	],
+	"permissions": [
+		"iap:default"
+	]
+}
