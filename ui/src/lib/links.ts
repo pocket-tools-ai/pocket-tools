@@ -23,6 +23,8 @@ export function installFromFile(file: string) {
 	return offerToInstall(() => commands.checkToolFile(file));
 }
 
+/** Settles once the person answered, and what they agreed to is installed: the
+ * same link opened again then shows the tool. */
 async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 	const checked = await withPreloader(m.link_opening(), m.link_failed(), check);
 	if (!checked) return;
@@ -34,34 +36,36 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 	const iconUrl = URL.createObjectURL(
 		new Blob([new Uint8Array(icon)], { type: 'image/svg+xml' }),
 	);
-	let installing = false;
-	f7.dialog
-		.create({
-			title: m.install_title(),
-			cssClass: 'install-dialog',
-			content: `<div class="install-dialog-tool"><img src="${iconUrl}" alt="" /><strong>${escapeHtml(name)}</strong></div>`,
-			buttons: [
-				{ text: m.cancel() },
-				{
-					text: m.install_accept(),
-					strong: true,
-					onClick: () => {
-						installing = true;
-						mutate(commands.install(pendingId))
-							.then(toolId => showTool(toolId, route ?? undefined))
-							.catch(failed);
+	let installing: Promise<void> | undefined;
+	return new Promise<void>(answered => {
+		f7.dialog
+			.create({
+				title: m.install_title(),
+				cssClass: 'install-dialog',
+				content: `<div class="install-dialog-tool"><img src="${iconUrl}" alt="" /><strong>${escapeHtml(name)}</strong></div>`,
+				buttons: [
+					{ text: m.cancel() },
+					{
+						text: m.install_accept(),
+						strong: true,
+						onClick: () => {
+							installing = mutate(commands.install(pendingId))
+								.then(toolId => showTool(toolId, route ?? undefined))
+								.catch(failed);
+						},
+					},
+				],
+				// However it closes, what was fetched goes unless it is being installed.
+				on: {
+					closed: () => {
+						URL.revokeObjectURL(iconUrl);
+						if (!installing) commands.cancelInstall(pendingId);
+						answered(installing);
 					},
 				},
-			],
-			// However it closes, what was fetched goes unless it is being installed.
-			on: {
-				closed: () => {
-					URL.revokeObjectURL(iconUrl);
-					if (!installing) commands.cancelInstall(pendingId);
-				},
-			},
-		})
-		.open();
+			})
+			.open();
+	});
 }
 
 function failed(error: unknown) {
