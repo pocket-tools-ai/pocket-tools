@@ -113,19 +113,19 @@ test('a new tool is asked for, an open one greeted, and a later talk waits', () 
 		toolName: 'Eina nova',
 		isBlank: true,
 		before: [],
-		speaksFirst: true,
+		start: 'greet',
 	});
 	const openTool = talkOpening({
 		toolName: 'Compra',
 		isBlank: false,
 		before: [{ from: 'person', text: 'Afegeix categories' }],
-		speaksFirst: true,
+		start: 'greet',
 	});
 	const laterTalk = talkOpening({
 		toolName: 'Compra',
 		isBlank: false,
 		before: [],
-		speaksFirst: false,
+		start: 'wait',
 	});
 
 	assert.match(newTool, /new and still empty/);
@@ -133,6 +133,21 @@ test('a new tool is asked for, an open one greeted, and a later talk waits', () 
 	assert.match(openTool, /Person: Afegeix categories/);
 	assert.match(openTool, /Greet them/);
 	assert.match(laterTalk, /Say nothing until they speak/);
+});
+
+test('a change request opened is read to them, and then the voice waits', () => {
+	const described = 'Hi posa una paperera a cada planta.';
+	const opening = talkOpening({
+		toolName: 'Plantes',
+		isBlank: false,
+		before: [{ from: 'agent', text: described }],
+		start: { readAloud: described },
+	});
+
+	assert.match(opening, /«Hi posa una paperera a cada planta\.»/);
+	assert.match(opening, /Tell them now/);
+	assert.match(opening, /say nothing more until they speak/);
+	assert.doesNotMatch(opening, /Greet|Never speak of it/);
 });
 
 test('a silence the person kept is not shown as their line', () => {

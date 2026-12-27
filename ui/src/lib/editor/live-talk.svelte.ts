@@ -2,7 +2,7 @@ import type { OrbState } from '../VoiceOrb.svelte';
 import { toast } from '../dialogs';
 import { type GatewayRefusalReason, refusalReasonOf } from '../gateway';
 import { m } from '../paraglide/messages.js';
-import { talkOpening } from '../voice/agent';
+import { type TalkStart, talkOpening } from '../voice/agent';
 import { type Line, type Voice, startVoice } from '../voice/voice';
 import type { Conversation } from './conversation.svelte';
 import type { Draft } from './draft';
@@ -28,6 +28,7 @@ export class LiveTalk {
 	/** The ids of the lines still being said. */
 	private growingLineIds: Partial<Record<Line['from'], string>> = {};
 	private requestUnderWay?: Promise<string>;
+	private changeRequestDescribed?: string;
 	private draft: Draft;
 	private conversation: Conversation;
 
@@ -69,8 +70,19 @@ export class LiveTalk {
 			: 'connecting';
 	}
 
-	beginFirst() {
+	/** `changeRequestDescribed`, what the editor said of the change request it
+	 * opened on, is read to them. */
+	beginFirst(changeRequestDescribed?: string) {
+		this.changeRequestDescribed = changeRequestDescribed;
 		if (!this.left && this.firstTalkPending) this.begin();
+	}
+
+	private talkStart(): TalkStart {
+		if (this.talkedBefore) return 'wait';
+		if (this.changeRequestDescribed)
+			return { readAloud: this.changeRequestDescribed };
+		// Not over what is already shown, such as what they typed.
+		return this.conversation.lines.length === 0 ? 'greet' : 'wait';
 	}
 
 	/** `asked` by the person, who is then told if it can't be had. */
@@ -83,15 +95,15 @@ export class LiveTalk {
 		const { draft, conversation } = this;
 		try {
 			const { name, blank } = await draft.readDraft();
+			const start = this.talkStart();
 			const started = await startVoice({
 				opening: talkOpening({
 					toolName: name,
 					isBlank: blank,
 					before: conversation.lines.map(({ from, text }) => ({ from, text })),
-					// It greets once, not each time a talk begins, and not over what is
-					// already shown, such as what a change request being tried does.
-					speaksFirst: !this.talkedBefore && conversation.lines.length === 0,
+					start,
 				}),
+				openingIsRetold: typeof start === 'object',
 				requestUnderWay: this.requestUnderWay,
 				calls: {
 					requestChange: request =>

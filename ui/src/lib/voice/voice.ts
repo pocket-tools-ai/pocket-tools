@@ -14,6 +14,8 @@ export interface VoiceCalls {
 export interface VoiceOptions {
 	/** What the editor tells the agent as the talk begins: `talkOpening`. */
 	opening: string;
+	/** The answer to it retells what the conversation shows already. */
+	openingIsRetold?: boolean;
 	/** One an earlier talk began: this one tells the person how it ends. */
 	requestUnderWay?: Promise<string>;
 	calls: VoiceCalls;

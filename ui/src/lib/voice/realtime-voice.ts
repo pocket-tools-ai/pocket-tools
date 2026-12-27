@@ -259,6 +259,7 @@ export async function startRealtimeVoice(
 		client.destroy();
 		throw error;
 	}
+	agentTurns.hidesNextTurn = options.openingIsRetold ?? false;
 	client.sendText(options.opening);
 	if (options.requestUnderWay)
 		startRequest(

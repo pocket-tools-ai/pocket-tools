@@ -757,8 +757,8 @@ test('a change request whose introduction is refused, and stays so, is introduce
 	await until('sign-in is offered', () => access.offering === 'sign-in');
 	assert.equal(conversation.running, 'introduction');
 	await access.closeOffer(false);
-	await introducing;
 
+	assert.equal(await introducing, undefined);
 	assert.deepEqual(
 		done.filter(step => step.startsWith('begin')),
 		['begin description'],
@@ -767,7 +767,7 @@ test('a change request whose introduction is refused, and stays so, is introduce
 	assert.equal(conversation.running, undefined);
 });
 
-test('a step of the introduction refused until someone signs in runs again once they have, and what it could not bring over is said', async () => {
+test('a step of the introduction refused until someone signs in runs again once they have, and what it could not bring over is said, also to the voice', async () => {
 	const { conversation, access } = anEditor();
 	queryClient.setQueryData(editorQueries.draft('e1').queryKey, {
 		name: 'Compra',
@@ -790,12 +790,13 @@ test('a step of the introduction refused until someone signs in runs again once 
 	const introducing = conversation.introduceChangeRequest();
 	await until('sign-in is offered', () => access.offering === 'sign-in');
 	await access.closeOffer(true);
-	await introducing;
+	const leftOut = m.editor_request_left_out({ files: 'index.html' });
 
+	assert.equal(await introducing, `Canvia el nom.\n\n${leftOut}`);
 	assert.deepEqual(said(conversation), [
 		['agent', 'Canvia el nom.', false],
 		['agent', 'No he pogut.', false],
-		['agent', m.editor_request_left_out({ files: 'index.html' }), false],
+		['agent', leftOut, false],
 	]);
 });
 

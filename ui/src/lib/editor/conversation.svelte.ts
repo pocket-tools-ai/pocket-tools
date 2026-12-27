@@ -465,29 +465,34 @@ export class Conversation {
 		mutate(commands.attemptAbort(this.editorId)).catch(() => {});
 	}
 
-	async introduceChangeRequest() {
-		await this.whileRunning('introduction', async () => {
-			if (
-				(await this.askRetryingOnceGranted({
-					kind: 'description',
-					language: languageName(),
-				})) === 'refused'
-			)
-				return;
-			const draft = await queryClient.query(editorQueries.draft(this.editorId));
-			if (draft.conflicts.length === 0) return;
-			const resolved = await this.askRetryingOnceGranted({
-				kind: 'resolution',
+	/** Resolves with what the editor said of the request, if anything. */
+	async introduceChangeRequest(): Promise<string | undefined> {
+		return this.whileRunning('introduction', async () => {
+			const described = await this.askRetryingOnceGranted({
+				kind: 'description',
+				language: languageName(),
 			});
-			if (resolved === 'refused') return;
-			if (resolved === 'failed') this.removeLastRequest();
-			if (resolved === 'failed' || !resolved.changed) {
-				const files = draft.conflicts.map(shownPath).join(', ');
-				this.addLineOnlyForPerson(
-					'agent',
-					m.editor_request_left_out({ files }),
-				);
+			if (described === 'refused') return;
+			const said =
+				typeof described === 'object' && described.answered !== NOTHING_SAID
+					? [described.answered]
+					: [];
+			const allSaid = () => said.join('\n\n') || undefined;
+			const draft = await queryClient.query(editorQueries.draft(this.editorId));
+			if (draft.conflicts.length > 0) {
+				const resolved = await this.askRetryingOnceGranted({
+					kind: 'resolution',
+				});
+				if (resolved === 'refused') return allSaid();
+				if (resolved === 'failed') this.removeLastRequest();
+				if (resolved === 'failed' || !resolved.changed) {
+					const files = draft.conflicts.map(shownPath).join(', ');
+					const leftOut = m.editor_request_left_out({ files });
+					this.addLineOnlyForPerson('agent', leftOut);
+					said.push(leftOut);
+				}
 			}
+			return allSaid();
 		});
 	}
 
