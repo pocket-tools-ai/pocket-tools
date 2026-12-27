@@ -6,7 +6,7 @@ use std::{sync::atomic::Ordering, time::Duration};
 use futures::StreamExt;
 use tool::{BundleHash, OpHash, ToolBundle, ToolId};
 use tool_node::{ChangeRequestBundles, ChangeRequestInfo, KnownVersions, ToolNode};
-use tool_store::MAX_SUMMARY_CHARS;
+use tool_store::{MAX_SUMMARY_CHARS, MAX_TITLE_CHARS};
 
 use super::{
     ToolsRuntime, ToolsRuntimeError,
@@ -19,6 +19,14 @@ use crate::personal_space::Customization;
 const TIME_OPEN_PER_TOOL: Duration = Duration::from_secs(10);
 const CATCHING_UP_AT_ONCE: usize = 3;
 const BUNDLE_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// What whoever asks names a change request and says it does: both empty when
+/// they could not tell.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RequestWording {
+    pub title: String,
+    pub summary: String,
+}
 
 impl ToolsRuntime {
     pub(super) async fn refresh_known_versions(
@@ -111,14 +119,14 @@ impl ToolsRuntime {
         &self,
         tool_id: ToolId,
         files: ToolBundle,
-        summary: String,
+        wording: RequestWording,
         edited_from: BundleHash,
     ) -> Result<OpHash, ToolsRuntimeError> {
         // Not while the tool is removed or moves to another version.
         let _changing = self.changing.lock().await;
         let replaced = self.proposals_in_an_edit_of(tool_id, edited_from);
         let replaced = self.still_waiting(tool_id, &replaced);
-        let asked = self.send_change_request(tool_id, files, summary).await?;
+        let asked = self.send_change_request(tool_id, files, wording).await?;
         self.withdraw_replaced_proposals(tool_id, &replaced).await;
         Ok(asked)
     }
@@ -135,7 +143,7 @@ impl ToolsRuntime {
         made_on: BundleHash,
         edited_from: BundleHash,
         proposed: ToolBundle,
-        summary: String,
+        wording: RequestWording,
     ) -> Result<OpHash, ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         let replaced = self.proposals_in_an_edit_of(tool_id, edited_from);
@@ -157,7 +165,7 @@ impl ToolsRuntime {
         // stays.
         let is_still_recorded =
             || self.customization(tool_id).map(|it| it.bundle) == recorded_bundle;
-        let sending = Box::pin(self.send_change_request(tool_id, proposed, summary));
+        let sending = Box::pin(self.send_change_request(tool_id, proposed, wording));
         let asked = match sending.await {
             Ok(asked) => asked,
             Err(error) => {
@@ -209,13 +217,13 @@ impl ToolsRuntime {
         &self,
         tool_id: ToolId,
         files: ToolBundle,
-        summary: String,
+        wording: RequestWording,
         edited_from: BundleHash,
     ) -> Result<OpHash, ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         let replaced = self.proposals_in_an_edit_of(tool_id, edited_from);
         let replaced = self.still_waiting(tool_id, &replaced);
-        let asked = self.send_change_request(tool_id, files, summary).await?;
+        let asked = self.send_change_request(tool_id, files, wording).await?;
         self.withdraw_replaced_proposals(tool_id, &replaced).await;
         self.remove_customization_with_changing_locked(tool_id)
             .await?;
@@ -226,20 +234,21 @@ impl ToolsRuntime {
         &self,
         tool_id: ToolId,
         files: ToolBundle,
-        summary: String,
+        wording: RequestWording,
     ) -> Result<OpHash, ToolsRuntimeError> {
         let authors_version = self.tool_record(tool_id)?.bundle_hash;
         // What the model wrote may be longer than a request can say.
-        let summary: String = summary.chars().take(MAX_SUMMARY_CHARS).collect();
+        let title: String = wording.title.chars().take(MAX_TITLE_CHARS).collect();
+        let summary: String = wording.summary.chars().take(MAX_SUMMARY_CHARS).collect();
         let running = self.compiled_tool(tool_id).await?;
         let sending = self.with_node(running, async |node| {
             // On a tool only just installed it may still be on its way. If it
             // doesn't come, the request is refused for that.
             node.wait_until_author_published_bundle(authors_version, VERSIONS_TIMEOUT)
                 .await;
-            let asking = node
-                .versions()
-                .create_change_request_on(authors_version, files, summary);
+            let asking =
+                node.versions()
+                    .create_change_request_on(authors_version, files, title, summary);
             let asked = asking.await?;
             // Sent already: whoever asked must not think it wasn't.
             if let Err(error) = self.refresh_known_versions(node).await {

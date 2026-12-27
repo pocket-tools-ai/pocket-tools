@@ -38,10 +38,15 @@ import {
 	requestInfoOf,
 	textOf,
 } from './coding-agent';
+import {
+	NO_WORDING,
+	type RequestWording,
+	requestWordingOf,
+} from './request-wording';
 
 export type Request = 'change' | 'question';
 
-export type Summarized = { summary?: string } | 'stopped';
+export type Summarized = RequestWording | 'stopped';
 
 export interface ConversationLine extends Line {
 	id: string;
@@ -513,10 +518,10 @@ export class Conversation {
 		});
 	}
 
-	/** What the person changed, for the author it goes to as a change request.
-	 * Without one when it couldn't be written, or the model said nothing: the
-	 * request goes without. `stopped` if the person stopped it: then nothing is
-	 * handed in. */
+	/** What the person changed, named and told for the author it goes to as a
+	 * change request. Empty when it couldn't be written, or the model said
+	 * nothing: the request goes without. `stopped` if the person stopped it:
+	 * then nothing is handed in. */
 	async summarizeForAuthor(): Promise<Summarized> {
 		return this.whileRunning('summary', async () => {
 			const outcome = await this.askRetryingOnceGranted({
@@ -525,8 +530,8 @@ export class Conversation {
 			});
 			if (outcome === 'failed' && this.stopping) return 'stopped';
 			if (typeof outcome !== 'object' || outcome.answered === NOTHING_SAID)
-				return {};
-			return { summary: outcome.answered };
+				return NO_WORDING;
+			return requestWordingOf(outcome.answered);
 		});
 	}
 

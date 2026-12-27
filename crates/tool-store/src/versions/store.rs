@@ -5,8 +5,8 @@ use tool::{Author, BundleHash, Genesis, OpHash, RulesHash, Tool, VersionHash};
 
 use super::{
     Branch, BranchHistory, CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE,
-    MAX_SUMMARY_CHARS, ReceivedVersionOp, RequestState, SET_BRANCH_HEAD_OP_TYPE, VERSION_OP_TYPE,
-    Version, VersionGraph, VersionOp, VersionRejection, WITHDRAW_OP_TYPE,
+    MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, ReceivedVersionOp, RequestState, SET_BRANCH_HEAD_OP_TYPE,
+    VERSION_OP_TYPE, Version, VersionGraph, VersionOp, VersionRejection, WITHDRAW_OP_TYPE,
 };
 use crate::{
     Status, StoreError, StoreEvent, WriteRejection,
@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS version_ops (
     parents TEXT,
     -- The change request a decline turns down, or a withdrawal takes back.
     change_request TEXT,
-    -- Of a change request, what whoever asks says it does.
+    -- Of a change request, what whoever asks names it and says it does.
+    title TEXT,
     summary TEXT
 );
 -- Not unique: an author who signs two operations at one place in their log
@@ -61,7 +62,7 @@ struct Stored {
     status: Status,
 }
 
-const COLUMNS: &str = "hash, author, seq, timestamp, status, kind, version, bundle, rules, parents, change_request, summary";
+const COLUMNS: &str = "hash, author, seq, timestamp, status, kind, version, bundle, rules, parents, change_request, title, summary";
 
 #[derive(thiserror::Error, Debug)]
 #[error("a row of the versions topic is not as this database writes them")]
@@ -87,7 +88,8 @@ fn stored_op_from_row(row: &Row<'_>) -> rusqlite::Result<Stored> {
         },
         CHANGE_REQUEST_OP_TYPE => VersionOp::ChangeRequest {
             version: hex_column(row, 6)?,
-            summary: row.get::<_, Option<String>>(11)?.unwrap_or_default(),
+            title: row.get::<_, Option<String>>(11)?.unwrap_or_default(),
+            summary: row.get::<_, Option<String>>(12)?.unwrap_or_default(),
         },
         DECLINE_OP_TYPE => VersionOp::Decline {
             change_request: hex_column(row, 10)?,
@@ -300,7 +302,12 @@ fn change_requests_oldest_first(
     Ok(requests
         .into_iter()
         .filter_map(|Stored { received, .. }| {
-            let VersionOp::ChangeRequest { version, summary } = received.op else {
+            let VersionOp::ChangeRequest {
+                version,
+                title,
+                summary,
+            } = received.op
+            else {
                 return None;
             };
             let state = if main.contains(&version) {
@@ -316,6 +323,7 @@ fn change_requests_oldest_first(
                 hash: received.hash,
                 author: received.author,
                 timestamp: received.timestamp,
+                title,
                 summary,
                 version: graph.get(&version)?.clone(),
                 merge_base: main.merge_base(version)?.clone(),
@@ -350,6 +358,9 @@ fn validate(
             version,
         } => validate_new_head_of_main(connection, genesis, version),
         VersionOp::ChangeRequest { .. } if is_the_author => Ok(Err(VersionRejection::AuthorAsks)),
+        VersionOp::ChangeRequest { title, .. } if title.chars().count() > MAX_TITLE_CHARS => {
+            Ok(Err(VersionRejection::TitleTooLong))
+        }
         VersionOp::ChangeRequest { summary, .. } if summary.chars().count() > MAX_SUMMARY_CHARS => {
             Ok(Err(VersionRejection::SummaryTooLong))
         }
@@ -603,8 +614,8 @@ pub(crate) fn receive(
     let inserted = connection.execute(
         "INSERT OR IGNORE INTO version_ops
          (hash, author, seq, timestamp, status, kind, version, bundle, rules, parents,
-          change_request, summary)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+          change_request, title, summary)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
         params![
             received.hash.to_string(),
             received.author.to_string(),
@@ -617,6 +628,10 @@ pub(crate) fn receive(
             version_record.map(|version| version.rules.to_string()),
             version_record.map(|version| serde_json::json!(version.parents).to_string()),
             change_request.map(|hash| hash.to_string()),
+            match op {
+                VersionOp::ChangeRequest { title, .. } => Some(title.as_str()),
+                _ => None,
+            },
             match op {
                 VersionOp::ChangeRequest { summary, .. } => Some(summary.as_str()),
                 _ => None,

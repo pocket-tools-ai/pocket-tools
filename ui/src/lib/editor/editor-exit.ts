@@ -10,13 +10,14 @@ import { showToolAsItRuns } from '../show-tool';
 import type { Summarized } from './conversation.svelte';
 import type { Draft } from './draft';
 import { type MergeSaveOutcome, whatSavingTheMergeDoes } from './merge-hand-in';
+import { NO_WORDING, type RequestWording } from './request-wording';
 
 interface HandInWork {
 	/** Gives what to say once it is done, if anything. */
 	handIn: (
 		editorId: string,
 		name: string,
-		summary: string,
+		wording: RequestWording,
 	) => Promise<string | undefined>;
 	failed: () => string;
 }
@@ -29,8 +30,8 @@ interface HandInButton extends HandInWork {
 const PROPOSING: HandInButton = {
 	label: m.editor_suggest,
 	confirm: m.editor_suggest_confirm,
-	async handIn(editorId, _, summary) {
-		await mutate(commands.createChangeRequest(editorId, summary));
+	async handIn(editorId, _, { title, summary }) {
+		await mutate(commands.createChangeRequest(editorId, title, summary));
 		return m.tool_edit_requested();
 	},
 	failed: m.editor_send_failed,
@@ -46,8 +47,8 @@ const CUSTOMIZING: HandInWork = {
 
 /** The person's customization too, as long as the rules stay the same. */
 const CUSTOMIZING_AND_PROPOSING: HandInWork = {
-	async handIn(editorId, _, summary) {
-		await mutate(commands.createChangeRequest(editorId, summary));
+	async handIn(editorId, _, { title, summary }) {
+		await mutate(commands.createChangeRequest(editorId, title, summary));
 		return m.tool_edit_customized_and_requested();
 	},
 	failed: m.editor_send_failed,
@@ -236,11 +237,11 @@ export class EditorExit {
 		this.isSummarizing = true;
 		const summarized: Summarized = isProposed
 			? await this.summarizeForAuthor()
-			: {};
+			: NO_WORDING;
 		this.isSummarizing = false;
 		// Stopped, the person wants to stay.
 		if (summarized === 'stopped') return;
-		this.handIn(handingIn, name, summarized.summary ?? '', then);
+		this.handIn(handingIn, name, summarized, then);
 	}
 
 	// Left first: whatever moves the app while the work runs could take the way
@@ -253,7 +254,7 @@ export class EditorExit {
 	private async handIn(
 		{ handIn, failed }: HandInWork,
 		name: string,
-		summary: string,
+		wording: RequestWording,
 		then?: () => void,
 	) {
 		// A second tap, before the editor is gone.
@@ -267,7 +268,7 @@ export class EditorExit {
 			})
 			.open();
 		const handedIn = await alertOnFailure(failed(), async () => {
-			const said = await handIn(this.draft.editorId, name, summary).finally(
+			const said = await handIn(this.draft.editorId, name, wording).finally(
 				() => working.close(),
 			);
 			return { said };

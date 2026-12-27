@@ -26,7 +26,12 @@
 	import PermissionSwitch from '../lib/PermissionSwitch.svelte';
 	import { saveMicrophonePermission } from '../lib/microphone';
 	import { bridgedCallTitle, namesOfGranted } from '../lib/bridged-call-title';
-	import { myRequestStateLabel } from '../lib/change-requests';
+	import ChangeRequestSheet from '../lib/ChangeRequestSheet.svelte';
+	import type { ChangeRequestInfo } from '../lib/bindings';
+	import {
+		myRequestStateLabel,
+		titleOrChangedFiles,
+	} from '../lib/change-requests';
 	import { m } from '../lib/paraglide/messages.js';
 	import {
 		cloneTool,
@@ -56,6 +61,7 @@
 	);
 	const tool = $derived(toolQuery.data);
 	const myRequest = $derived(myRequests.data?.[0]);
+	let shownRequest = $state<ChangeRequestInfo>();
 
 	// Only a desktop has where to put the file.
 	const actions = $derived(
@@ -125,7 +131,10 @@
 		{#if myRequest}
 			<List insetIos strongIos dividersIos>
 				<ListItem
+					link="#"
 					title={myRequestStateLabel(myRequest)}
+					footer={titleOrChangedFiles(myRequest)}
+					onClick={() => (shownRequest = myRequest)}
 					data-testid="tool-manage-my-request"
 					data-state={myRequest.state}
 				>
@@ -228,6 +237,15 @@
 				{/snippet}
 			</ListItem>
 		</List>
+
+		{#if shownRequest}
+			<ChangeRequestSheet
+				{tool}
+				request={shownRequest}
+				isSent
+				onclose={() => (shownRequest = undefined)}
+			/>
+		{/if}
 	{/if}
 </Page>
 

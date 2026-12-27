@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use iroh_blobs::api::TempTag;
 use tool::{BundleHash, OpHash, Tool, ToolBundle};
-use tool_store::{ChangeRequest, MAX_BLOB_BYTES, MAX_SUMMARY_CHARS, RequestState};
+use tool_store::{ChangeRequest, MAX_BLOB_BYTES, MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, RequestState};
 
 use super::{VersionRefusal, VersionsTopic, compile};
 use crate::ToolNodeError;
@@ -31,15 +31,18 @@ impl VersionsTopic {
         Ok(next)
     }
 
-    /// `summary` is what whoever asks says it does. The author's own coding agent
-    /// still tells them from its files, since those words are a stranger's.
+    /// `title` and `summary` are what whoever asks names it and says it does. The
+    /// author's own coding agent still tells them from its files, since those
+    /// words are a stranger's.
     pub async fn create_change_request(
         &self,
         files: ToolBundle,
+        title: String,
         summary: String,
     ) -> Result<OpHash, ToolNodeError> {
         let running = self.store.tool().bundle().hash();
-        self.create_change_request_on(running, files, summary).await
+        self.create_change_request_on(running, files, title, summary)
+            .await
     }
 
     /// `authors_version` need not be the bundle the node runs: someone may run a
@@ -48,10 +51,14 @@ impl VersionsTopic {
         &self,
         authors_version: BundleHash,
         files: ToolBundle,
+        title: String,
         summary: String,
     ) -> Result<OpHash, ToolNodeError> {
         if self.is_author() {
             return Err(VersionRefusal::TheAuthorAsksNobody.into());
+        }
+        if title.chars().count() > MAX_TITLE_CHARS {
+            return Err(VersionRefusal::TitleTooLong.into());
         }
         if summary.chars().count() > MAX_SUMMARY_CHARS {
             return Err(VersionRefusal::SummaryTooLong.into());
@@ -68,8 +75,14 @@ impl VersionsTopic {
         };
         let next = self.version_after(&made_on, files).await?;
         let (bundle, _kept) = self.store_bundle(&next).await?;
-        self.create_change_request_with_bundle(bundle, next.rules_hash(), parent.hash(), summary)
-            .await
+        self.create_change_request_with_bundle(
+            bundle,
+            next.rules_hash(),
+            parent.hash(),
+            title,
+            summary,
+        )
+        .await
     }
 
     /// `files` is the request as the author tried it, and maybe changed it.

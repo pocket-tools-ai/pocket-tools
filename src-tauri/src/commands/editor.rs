@@ -357,10 +357,11 @@ pub async fn create_change_request(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
+    title: String,
     summary: String,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     let done = editors.close_once_handed_in(&editor_id, async |editor| {
-        editor.create_change_request(&tools, &summary).await
+        editor.create_change_request(&tools, &title, &summary).await
     });
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }

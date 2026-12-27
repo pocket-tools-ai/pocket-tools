@@ -394,8 +394,9 @@ They live in `$versions`, next to the versions:
   that nobody has published yet. Its bundle travels to the author, and so
   does the one of the version it was made from: the author may have let it
   go, and whoever asks has it.
-  It carries a `summary`, what it does in the words of whoever asks, which
-  their coding agent writes from what changed as they hand it in. Those words
+  It carries a `title`, a few words that name it, and a `summary`, what it
+  does, in the words of whoever asks, which their coding agent writes from
+  what changed as they hand it in. Both are empty when it couldn't. Those words
   are a stranger's, and could say one thing while the files do another, so
   the author's own coding agent still tells them what it does, from its files
   (see [Looking at one](#looking-at-one)).
@@ -420,7 +421,9 @@ waiting**, once it is sent: those it records (`proposals`), and no other. It
 is made from it when the edit began from the customization as it is now, or
 merges it in the editor. So a request sent from the author's version, from
 an edit of another of the tool's customizations, or before going back to the
-original, stays. A summary longer than a request can say is cut to fit.
+original, stays. A title or a summary longer than a request can say (80 and
+2000 characters) is cut to fit, and a `change-request` that carries a longer
+one is refused.
 If the author's version hasn't arrived from the author
 yet, the edit is refused straight away, and the person tries again in a moment.
 
@@ -440,22 +443,28 @@ into one live list per tool, which the launcher subscribes to:
 - **For the author, the open requests.** The **Propostes de canvis** tab has
   a badge with how many there are, and so does the **Manage** entry of a
   tool's menu, which opens the tool's **manage page**. Under **Suggested changes** it lists
-  one item per open request, newest first, each with when it was sent, its
-  summary or, without one, which files it changes, and whether it changes
-  the rules or was made on an older version. The tab lists them under
-  **Rebudes**, for every tool at once. The list
-  is live: a request that arrives shows up, and one that is answered goes.
+  one item per open request, newest first, each with the tool's name and
+  icon, when it was sent, and its title or, without one, which files it
+  changes. The tab lists them under **Rebudes**, for every tool at once. The
+  list is live: a request that arrives shows up, and one that is answered
+  goes. Tapping one opens a sheet with the tool, when it was sent, the title
+  and the whole summary (or that there is none), and whether it changes the
+  rules or was made on an older version. Its **Revisa** opens it in the
+  editor (see [Looking at one](#looking-at-one)).
 - **For anyone else, their own requests.** The tool's manage page shows the
-  newest and whether it is waiting, accepted or declined. The **Propostes de
-  canvis** tab lists all of them that aren't withdrawn under **Enviades**,
-  for every tool, newest first, each with its state, when it was sent and
-  its summary or files. Tapping one still waiting withdraws it, after asking.
+  newest, whether it is waiting, accepted or declined, and its title or
+  files. The **Propostes de canvis** tab lists all of them that aren't
+  withdrawn under **Enviades**, for every tool, newest first, each with its
+  state, when it was sent and its title or files. Tapping one, there or on
+  the manage page, opens the same sheet as the author's, with its state.
+  While it waits, its **Retira la proposta** withdraws it, after asking; an
+  answered one has nothing to do.
   An accepted one reaches them as any version does, the next time they open
   the tool.
 
 #### Looking at one
 
-Tapping a request on the manage page opens that request in the tool
+**Revisa** on a request's sheet opens that request in the tool
 editor, once its bundle has arrived
 (see [A change request](tool-editor.md#a-change-request)). It opens there
 the way any edit does, with the request on the newest version as the draft

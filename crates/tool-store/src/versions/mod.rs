@@ -20,6 +20,8 @@ pub use store::{NeededBundle, VersionsStore};
 pub const VERSION_OP_TYPE: &str = "version";
 pub const SET_BRANCH_HEAD_OP_TYPE: &str = "set-branch-head";
 pub const CHANGE_REQUEST_OP_TYPE: &str = "change-request";
+/// A few words, to name the request in a list.
+pub const MAX_TITLE_CHARS: usize = 80;
 /// A few sentences: what the person asked for, not a document.
 pub const MAX_SUMMARY_CHARS: usize = 2000;
 pub const DECLINE_OP_TYPE: &str = "decline";
@@ -30,6 +32,7 @@ pub struct ChangeRequest {
     pub hash: OpHash,
     pub author: Author,
     pub timestamp: u64,
+    pub title: String,
     pub summary: String,
     pub version: Version,
     pub merge_base: Version,
@@ -60,9 +63,11 @@ pub enum VersionOp {
         branch: Branch,
         version: VersionHash,
     },
-    /// `summary` is the words of whoever asks, so it is shown as theirs.
+    /// `title` and `summary` are the words of whoever asks, so they are shown
+    /// as theirs.
     ChangeRequest {
         version: VersionHash,
+        title: String,
         summary: String,
     },
     Decline {
@@ -131,6 +136,8 @@ pub enum VersionRejection {
     AnswersNothing,
     #[error("only whoever asked for a change withdraws it")]
     NotWhoAsked,
+    #[error("a change request's title is longer than {MAX_TITLE_CHARS} characters")]
+    TitleTooLong,
     #[error("a change request's summary is longer than {MAX_SUMMARY_CHARS} characters")]
     SummaryTooLong,
     #[error("a tool's first version has the rules its genesis names, and these are others")]

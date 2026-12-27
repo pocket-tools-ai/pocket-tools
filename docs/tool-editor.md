@@ -107,12 +107,16 @@ without `genesis.json` and `history/`, which are the app's to write.
   [Editing](tool-versions.md#editing)): the author's becomes the tool's
   newest version. Anyone else's is their customization, and with "Proposa el
   canvi" also a change request to the author, made on the author's version
-  with the summary their coding agent writes of it. One that changes the
-  rules is only the request: it changes nothing on their device until the
-  author accepts it.
-- **The summary**: if the person stops it, by tapping or by voice, nothing
-  is handed in and the editor stays. If it fails, or the model says nothing,
-  the request goes without one. The editor knows which one it is from the tool: whether
+  with the title and summary their coding agent writes of it. One that
+  changes the rules is only the request: it changes nothing on their device
+  until the author accepts it.
+- **The summary**: one answer of the coding agent, in the person's language,
+  with the title on its first line, then a blank line, then the summary. A
+  title dressed up as markdown or with a label is bared; with no title, or a
+  first line too long to be one, the whole answer is the summary and its
+  first few words the title. If the person stops it, by tapping or by voice,
+  nothing is handed in and the editor stays. If it fails, or the model says
+  nothing, the request goes without either. The editor knows which one it is from the tool: whether
   this device is its author.
 - **The draft of a customized tool** is the customization, so what is
   proposed from it has the earlier changes in it too.

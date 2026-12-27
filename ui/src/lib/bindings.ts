@@ -80,7 +80,7 @@ export const commands = {
 	keepConversation: (editorId: string, conversation: Value | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("keep_conversation", { editorId, conversation }, options),
 	createTool: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("create_tool", { editorId }, options),
 	publishNewVersion: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("publish_new_version", { editorId }, options),
-	createChangeRequest: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("create_change_request", { editorId, summary }, options),
+	createChangeRequest: (editorId: string, title: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("create_change_request", { editorId, title, summary }, options),
 	/**  Someone else's tool, changed for this person alone: nothing goes to its author. */
 	customizeTool: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("customize_tool", { editorId }, options),
 	acceptChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("accept_change_request", { editorId }, options),
@@ -179,7 +179,11 @@ export type CallTargets = "one" | "all";
 export type ChangeRequestInfo = {
 	hash: string,
 	timestamp: number,
-	/**  What whoever asks says it does. */
+	/**
+	 *  What whoever asks names it and says it does: empty when they could not
+	 *  tell.
+	 */
+	title: string,
 	summary: string,
 	state: RequestState,
 	changesRules: boolean,

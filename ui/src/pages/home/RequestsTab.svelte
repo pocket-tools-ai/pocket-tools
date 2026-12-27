@@ -2,15 +2,16 @@
 	import { mdiInboxArrowDownOutline } from '@mdi/js';
 	import { BlockFooter, BlockTitle, List, ListItem } from 'framework7-svelte';
 
+	import ChangeRequestSheet from '../../lib/ChangeRequestSheet.svelte';
 	import MdiIcon from '../../lib/MdiIcon.svelte';
+	import type { ChangeRequestInfo } from '../../lib/bindings';
 	import {
 		myRequestStateLabel,
-		tryOutChangeRequest,
-		whatItDoes,
+		titleOrChangedFiles,
 		whenSent,
-		withdrawChangeRequest,
 	} from '../../lib/change-requests';
 	import { m } from '../../lib/paraglide/messages.js';
+	import type { Tool } from '../../lib/queries/tools';
 	import {
 		myRequests,
 		requestsToAnswer,
@@ -18,6 +19,11 @@
 
 	const received = requestsToAnswer();
 	const sent = myRequests();
+	let shown = $state<{
+		tool: Tool;
+		request: ChangeRequestInfo;
+		isSent: boolean;
+	}>();
 	const isEmpty = $derived(
 		!received.isPending &&
 			!sent.isPending &&
@@ -43,10 +49,10 @@
 					link="#"
 					title={tool.name}
 					after={whenSent(request)}
-					text={whatItDoes(request)}
+					text={titleOrChangedFiles(request)}
 					data-testid="requests-request"
 					data-behind-main={request.isBehindMain}
-					onClick={() => tryOutChangeRequest(tool.id, request)}
+					onClick={() => (shown = { tool, request, isSent: false })}
 				>
 					{#snippet media()}
 						{#if tool.iconUrl}<img
@@ -63,16 +69,15 @@
 		<BlockTitle>{m.change_requests_sent()}</BlockTitle>
 		<List mediaList insetIos strongIos dividersIos>
 			{#each sent.all as { tool, request } (request.hash)}
-				{@const isWaiting = request.state === 'waiting'}
 				<ListItem
-					link={isWaiting ? '#' : undefined}
+					link="#"
 					title={tool.name}
 					subtitle={myRequestStateLabel(request)}
 					after={whenSent(request)}
-					text={whatItDoes(request)}
+					text={titleOrChangedFiles(request)}
 					data-testid="requests-sent"
 					data-state={request.state}
-					onClick={() => isWaiting && withdrawChangeRequest(tool, request)}
+					onClick={() => (shown = { tool, request, isSent: true })}
 				>
 					{#snippet media()}
 						{#if tool.iconUrl}<img
@@ -85,6 +90,11 @@
 			{/each}
 		</List>
 	{/if}
+{/if}
+{#if shown}
+	{#key shown.request.hash}
+		<ChangeRequestSheet {...shown} onclose={() => (shown = undefined)} />
+	{/key}
 {/if}
 
 <style>

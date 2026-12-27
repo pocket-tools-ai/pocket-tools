@@ -1,5 +1,5 @@
 use tool::ToolError;
-use tool_store::{MAX_BLOB_BYTES, MAX_SUMMARY_CHARS};
+use tool_store::{MAX_BLOB_BYTES, MAX_SUMMARY_CHARS, MAX_TITLE_CHARS};
 
 #[derive(thiserror::Error, Debug)]
 pub enum VersionRefusal {
@@ -27,6 +27,8 @@ pub enum VersionRefusal {
     ChangeNotArrived,
     #[error("this change is not what it says: its rules are not the ones it names")]
     NotTheRulesItNames,
+    #[error("the change is named in more than {MAX_TITLE_CHARS} characters")]
+    TitleTooLong,
     #[error("what the change does is told in more than {MAX_SUMMARY_CHARS} characters")]
     SummaryTooLong,
 }
