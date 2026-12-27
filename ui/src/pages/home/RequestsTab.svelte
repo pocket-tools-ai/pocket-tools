@@ -4,7 +4,7 @@
 
 	import MdiIcon from '../../lib/MdiIcon.svelte';
 	import {
-		myRequestState,
+		myRequestStateLabel,
 		tryOutChangeRequest,
 		whatItDoes,
 		whenSent,
@@ -67,7 +67,7 @@
 				<ListItem
 					link={isWaiting ? '#' : undefined}
 					title={tool.name}
-					subtitle={myRequestState(request)}
+					subtitle={myRequestStateLabel(request)}
 					after={whenSent(request)}
 					text={whatItDoes(request)}
 					data-testid="requests-sent"

@@ -35,14 +35,14 @@
 	$effect(() => close);
 	let isUnloaded = $state(false);
 	// Another page may be on top of this one, or about to be.
-	let isLeft = false;
+	let hasLeftPage = false;
 	function unloadTool() {
 		errorsSinceLoaded = [];
 		isUnloaded = true;
 	}
-	function comeIn() {
+	function showAgain() {
 		isUnloaded = false;
-		isLeft = false;
+		hasLeftPage = false;
 	}
 
 	// Opening the network moves the tool to its author's newest version. The tool
@@ -58,7 +58,9 @@
 		opening.then(
 			() => {
 				hasNetworkFailed = false;
-				if (before?.customization !== 'diverged') mergeIfDiverged();
+				// Only when this open made it diverge: one that did before, or may
+				// have, opens from its badge.
+				if (before && before.customization !== 'diverged') mergeIfDiverged();
 			},
 			error => {
 				hasNetworkFailed = true;
@@ -82,14 +84,14 @@
 	// A tool's own window leaves the editor to the app's. By the time it is
 	// known the person may have left, and the editor would take the place of
 	// whatever shows now.
-	$effect(() => () => (isLeft = true));
+	$effect(() => () => (hasLeftPage = true));
 	async function mergeIfDiverged() {
 		if (toolOfThisWindow) return;
 		const about = await commands.tool(toolId).catch(error => {
 			console.warn(`Could not read ${toolId}`, error);
 			return undefined;
 		});
-		if (isLeft || about?.customization !== 'diverged') return;
+		if (hasLeftPage || about?.customization !== 'diverged') return;
 		showCustomizationMerge(toolId, {
 			route: currentRoute,
 			replacing: 'toolPage',
@@ -159,9 +161,9 @@
 	data-testid="tool-page"
 	noNavbar
 	noToolbar
-	onPageBeforeIn={comeIn}
-	onPageAfterIn={comeIn}
-	onPageBeforeOut={() => (isLeft = true)}
+	onPageBeforeIn={showAgain}
+	onPageAfterIn={showAgain}
+	onPageBeforeOut={() => (hasLeftPage = true)}
 >
 	<div class="full-screen" bind:this={shown}>
 		{#key reloads}

@@ -47,7 +47,7 @@ export function whatItDoes(request: ChangeRequestInfo) {
 type ShownRequestState = Exclude<RequestState, 'withdrawn'>;
 
 /** Of one from `myChangeRequests`, which leaves out those withdrawn. */
-export function myRequestState(request: ChangeRequestInfo) {
+export function myRequestStateLabel(request: ChangeRequestInfo) {
 	const state = request.state as ShownRequestState;
 	return {
 		waiting: m.tool_my_request_waiting,

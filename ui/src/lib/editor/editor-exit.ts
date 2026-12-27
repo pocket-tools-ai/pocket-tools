@@ -10,13 +10,12 @@ import { alertOnFailure, doneOrAlert, toast } from '../dialogs';
 import { escapeHtml } from '../html';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { mutate, queryClient } from '../queries/client';
-import { toolQueries } from '../queries/tools';
+import { mutate } from '../queries/client';
 import { showEditor } from '../show-editor';
 import { showToolAsItRuns } from '../show-tool';
 import type { Summarized } from './conversation.svelte';
 import type { Draft } from './draft';
-import { type MergeSaved, whatSavingTheMergeDoes } from './merge-hand-in';
+import { type MergeSaveOutcome, whatSavingTheMergeDoes } from './merge-hand-in';
 
 interface HandingIn {
 	label: () => string;
@@ -30,7 +29,7 @@ interface HandingIn {
 	failed: () => string;
 }
 
-type HandingInAs = Omit<HandingIn, 'label' | 'confirm'>;
+type UnlabeledHandIn = Omit<HandingIn, 'label' | 'confirm'>;
 
 const PROPOSING: HandingIn = {
 	label: m.editor_suggest,
@@ -42,7 +41,7 @@ const PROPOSING: HandingIn = {
 	failed: m.editor_send_failed,
 };
 
-const CUSTOMIZING: HandingInAs = {
+const CUSTOMIZING: UnlabeledHandIn = {
 	async handIn(editorId) {
 		await mutate(commands.customizeTool(editorId));
 		return m.tool_edit_customized();
@@ -51,7 +50,7 @@ const CUSTOMIZING: HandingInAs = {
 };
 
 /** The person's customization too, as long as the rules stay the same. */
-const CUSTOMIZING_AND_PROPOSING: HandingInAs = {
+const CUSTOMIZING_AND_PROPOSING: UnlabeledHandIn = {
 	async handIn(editorId, _, summary) {
 		await mutate(commands.createChangeRequest(editorId, summary));
 		return m.tool_edit_customized_and_requested();
@@ -96,8 +95,8 @@ const HANDING_IN: Record<EditorMode, HandingIn> = {
 };
 
 const SAVING_THE_MERGE: Record<
-	MergeSaved,
-	{ handingIn: HandingInAs; confirm: () => string; isProposed: boolean }
+	MergeSaveOutcome,
+	{ handingIn: UnlabeledHandIn; confirm: () => string; isProposed: boolean }
 > = {
 	authorsVersion: {
 		handingIn: {
@@ -252,21 +251,14 @@ export class EditorExit {
 			.open();
 	}
 
-	/** A proposal still waiting is replaced by the merged result. Then the tool
-	 * opens. */
-	private async confirmMerge(shown: ShownDraft) {
+	/** The customization's proposals still waiting are replaced by the merged
+	 * result. Then the tool opens. */
+	private confirmMerge(shown: ShownDraft) {
 		const { toolId } = this.draft;
 		const { name } = shown;
 		if (!shown.customizationIsMerged)
 			return f7.dialog.alert(m.editor_merge_not_merged(), escapeHtml(name));
-		const mine = toolId
-			? await queryClient
-					.query(toolQueries.myChangeRequests(toolId))
-					.catch(() => [])
-			: [];
-		const hasWaitingProposal = mine.some(({ state }) => state === 'waiting');
-		const saving =
-			SAVING_THE_MERGE[whatSavingTheMergeDoes(shown, hasWaitingProposal)];
+		const saving = SAVING_THE_MERGE[whatSavingTheMergeDoes(shown)];
 		const route = this.routeAfterMerge;
 		f7.dialog.confirm(saving.confirm(), escapeHtml(name), () =>
 			this.summarizeAndHandIn(saving.handingIn, name, saving.isProposed, () => {
@@ -284,7 +276,7 @@ export class EditorExit {
 	}
 
 	private async summarizeAndHandIn(
-		handingIn: HandingInAs,
+		handingIn: UnlabeledHandIn,
 		name: string,
 		isProposed: boolean,
 		then?: () => void,
@@ -308,7 +300,7 @@ export class EditorExit {
 	}
 
 	private async handIn(
-		{ handIn, failed }: HandingInAs,
+		{ handIn, failed }: UnlabeledHandIn,
 		name: string,
 		summary: string,
 		then?: () => void,

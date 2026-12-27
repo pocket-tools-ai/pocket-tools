@@ -14,6 +14,8 @@ export function isCommandError(error: unknown): error is CommandError {
 export function messageOf(error: unknown): string {
 	if (isCommandError(error) && error.kind === 'toolChangedSince')
 		return m.editor_tool_changed_since({ name: error.message });
+	if (isCommandError(error) && error.kind === 'customizationToMergeFirst')
+		return m.editor_customization_to_merge_first({ name: error.message });
 	if (isCommandError(error) || error instanceof Error) return error.message;
 	return String(error);
 }

@@ -26,7 +26,7 @@
 	import PermissionSwitch from '../lib/PermissionSwitch.svelte';
 	import { saveMicrophonePermission } from '../lib/microphone';
 	import { bridgedCallTitle, namesOfGranted } from '../lib/bridged-call-title';
-	import { myRequestState } from '../lib/change-requests';
+	import { myRequestStateLabel } from '../lib/change-requests';
 	import { m } from '../lib/paraglide/messages.js';
 	import {
 		cloneTool,
@@ -125,7 +125,7 @@
 		{#if myRequest}
 			<List insetIos strongIos dividersIos>
 				<ListItem
-					title={myRequestState(myRequest)}
+					title={myRequestStateLabel(myRequest)}
 					data-testid="tool-manage-my-request"
 					data-state={myRequest.state}
 				>

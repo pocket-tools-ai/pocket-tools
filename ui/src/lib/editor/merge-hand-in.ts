@@ -5,16 +5,23 @@ import type { ShownDraft } from '../bindings';
  *   there is no customization any more.
  * - `proposedInstead`: under other rules it can only be proposed, and the
  *   author's version runs meanwhile.
- * - `customizedAndProposed`: it replaces a proposal still waiting.
+ * - `customizedAndProposed`: it replaces the customization's proposals still
+ *   waiting.
  * - `customized`: only the person has it. */
-export type MergeSaved =
+export type MergeSaveOutcome =
 	'authorsVersion' | 'proposedInstead' | 'customizedAndProposed' | 'customized';
 
-export function whatSavingTheMergeDoes(
-	{ changed, changesRules }: Pick<ShownDraft, 'changed' | 'changesRules'>,
-	hasWaitingProposal: boolean,
-): MergeSaved {
+export function whatSavingTheMergeDoes({
+	changed,
+	changesRules,
+	customizationHasWaitingProposals,
+}: Pick<
+	ShownDraft,
+	'changed' | 'changesRules' | 'customizationHasWaitingProposals'
+>): MergeSaveOutcome {
 	if (!changed) return 'authorsVersion';
 	if (changesRules) return 'proposedInstead';
-	return hasWaitingProposal ? 'customizedAndProposed' : 'customized';
+	return customizationHasWaitingProposals
+		? 'customizedAndProposed'
+		: 'customized';
 }

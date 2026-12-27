@@ -12,7 +12,15 @@ import { openShareSheet } from './share-sheet';
 import { showEditor } from './show-editor';
 import { lastRoute } from './tool-routes';
 
+/** A customization another of the person's devices left behind is brought
+ * along first, so the draft begins from it. */
 export async function editTool(tool: Tool) {
+	await mutate(commands.bringCustomizationAlong(tool.id)).catch(error => {
+		console.warn(
+			`Could not bring the customization of ${tool.id} along`,
+			error,
+		);
+	});
 	const opened = await alertOnFailure(m.editor_open_failed(), () =>
 		commands.openEditor(tool.id),
 	);
