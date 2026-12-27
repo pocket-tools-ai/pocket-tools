@@ -91,3 +91,11 @@ export function myRequestStateTag(request: ChangeRequestInfo) {
 		declined: m.change_request_tag_declined,
 	}[state]();
 }
+
+/** One already answered, out of the person's list on all their devices. */
+export async function dismissChangeRequest(
+	tool: { id: string },
+	request: ChangeRequestInfo,
+) {
+	await mutate(commands.dismissChangeRequest(tool.id, request.hash));
+}

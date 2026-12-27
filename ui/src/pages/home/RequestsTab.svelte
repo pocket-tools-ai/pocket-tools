@@ -77,8 +77,6 @@
 			{#each sent.all as { tool, request } (request.hash)}
 				<ListItem
 					link="#"
-					title={tool.name}
-					text={titleOrChangedFiles(request)}
 					data-testid="requests-sent"
 					data-state={request.state}
 					onClick={() => (shown = { tool, request, isSent: true })}
@@ -90,13 +88,19 @@
 								alt=""
 							/>{/if}
 					{/snippet}
+					{#snippet title()}{tool.name}{/snippet}
 					{#snippet after()}
 						<Chip
-							outline
 							text={myRequestStateTag(request)}
-							class="state-tag"
-							data-testid="requests-sent-tag"
+							class="request-state {request.state}"
+							data-testid="requests-sent-state"
 						/>
+					{/snippet}
+					{#snippet text()}
+						<span class="title-and-date">
+							<span class="request-title">{titleOrChangedFiles(request)}</span>
+							<span class="date">{whenSent(request)}</span>
+						</span>
 					{/snippet}
 				</ListItem>
 			{/each}
@@ -138,10 +142,46 @@
 		max-width: 32ch;
 	}
 
-	/* Beside a list item, smaller than a chip on its own. */
-	:global(.chip.state-tag) {
-		--f7-chip-height: 24px;
-		--f7-chip-font-size: 12px;
+	/* The date under the state, as the received list has it on the right. */
+	.title-and-date {
+		display: flex;
+		gap: 12px;
+	}
+
+	.request-title {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.date {
+		flex: none;
+	}
+
+	/* Small beside a name, tinted in the colour of what it says. */
+	:global(.chip.request-state) {
+		--f7-chip-height: 20px;
+		--f7-chip-font-size: 11px;
+		--f7-chip-padding-horizontal: 8px;
+		--f7-chip-font-weight: 500;
+	}
+
+	:global(.chip.request-state.waiting) {
+		--f7-chip-bg-color: rgb(from var(--f7-theme-color) r g b / 18%);
+		--f7-chip-text-color: var(--f7-theme-color);
+	}
+
+	:global(.chip.request-state.accepted) {
+		--f7-chip-bg-color: rgb(from var(--f7-color-green) r g b / 18%);
+		--f7-chip-text-color: var(--f7-color-green);
+	}
+
+	:global(.chip.request-state.declined) {
+		--f7-chip-bg-color: rgb(from var(--f7-text-color) r g b / 10%);
+		--f7-chip-text-color: var(--f7-text-color);
+		opacity: 0.7;
 	}
 
 	.icon {

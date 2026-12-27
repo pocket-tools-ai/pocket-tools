@@ -1,19 +1,19 @@
 //! A tool's network hears of requests and answers only while it runs: while the
 //! tool is open, or during a catch-up. What it said is kept in between.
 
-use std::{sync::atomic::Ordering, time::Duration};
+use std::{collections::HashSet, sync::atomic::Ordering, time::Duration};
 
 use futures::StreamExt;
 use tool::{BundleHash, OpHash, ToolBundle, ToolId};
 use tool_node::{ChangeRequestBundles, ChangeRequestInfo, KnownVersions, ToolNode};
-use tool_store::{MAX_SUMMARY_CHARS, MAX_TITLE_CHARS};
+use tool_store::{MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, RequestState};
 
 use super::{
     ToolsRuntime, ToolsRuntimeError,
     customizations::{PreparedCustomization, withdraw_waiting},
     versions::VERSIONS_TIMEOUT,
 };
-use crate::personal_space::Customization;
+use crate::personal_space::{Customization, PersonalOp};
 
 /// For the relay to hand over what it holds.
 const TIME_OPEN_PER_TOOL: Duration = Duration::from_secs(10);
@@ -57,9 +57,50 @@ impl ToolsRuntime {
         tool_id: ToolId,
     ) -> Result<Vec<ChangeRequestInfo>, ToolsRuntimeError> {
         Ok(match self.known_versions_of(tool_id)? {
-            Some(known) => known.my_change_requests(&self.blobs).await,
+            Some(known) => {
+                let dismissed = self.dismissed_change_requests(tool_id);
+                let mine = known.my_change_requests(&self.blobs).await;
+                mine.into_iter()
+                    .filter(|request| !dismissed.contains(&request.hash))
+                    .collect()
+            }
             None => Vec::new(),
         })
+    }
+
+    fn dismissed_change_requests(&self, tool_id: ToolId) -> HashSet<OpHash> {
+        let personal = self.personal_space.contents();
+        let dismissed = personal
+            .borrow()
+            .dismissed_change_requests
+            .get(&tool_id)
+            .cloned();
+        dismissed.unwrap_or_default()
+    }
+
+    /// Only one of this device's already answered: one waiting is withdrawn.
+    pub async fn dismiss_change_request(
+        &self,
+        tool_id: ToolId,
+        change_request: OpHash,
+    ) -> Result<(), ToolsRuntimeError> {
+        let mine = self.my_change_requests(tool_id).await?;
+        let Some(request) = mine.iter().find(|request| request.hash == change_request) else {
+            return Err(ToolsRuntimeError::Refused(
+                "that is not a change this device asked for".to_string(),
+            ));
+        };
+        if request.state == RequestState::Waiting {
+            return Err(ToolsRuntimeError::Refused(
+                "a change still waiting is withdrawn, not put away".to_string(),
+            ));
+        }
+        let dismissed = PersonalOp::ChangeRequestDismissed {
+            tool_id,
+            change_request,
+        };
+        self.personal_space.publish(dismissed).await?;
+        Ok(())
     }
 
     fn known_versions_of(

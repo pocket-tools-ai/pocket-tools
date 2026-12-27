@@ -368,3 +368,40 @@ async fn the_authors_edit_of_an_open_tool_applies_at_once() {
     until_items(&marta, compra, &both).await;
     marta.close().await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answered_request_can_be_put_away_from_the_list_and_a_waiting_one_cannot() {
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
+    let compra = marta.create(shopping_list()).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
+    let change_request = ask_for(&joan, joans, restyled()).await;
+
+    let waiting = joan
+        .tools
+        .dismiss_change_request(joans, change_request)
+        .await;
+    assert!(matches!(waiting, Err(ToolsRuntimeError::Refused(_))));
+    until_to_answer(&marta, compra, |to_answer| !to_answer.is_empty()).await;
+    marta
+        .tools
+        .decline_change_request(compra, change_request)
+        .await
+        .unwrap();
+    until_my_request_is(&joan, joans, RequestState::Declined).await;
+
+    joan.tools
+        .dismiss_change_request(joans, change_request)
+        .await
+        .unwrap();
+    assert!(
+        joan.tools
+            .my_change_requests(joans)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    marta.close().await;
+    joan.close().await;
+}

@@ -4,8 +4,9 @@
 
 	import type { ChangeRequestInfo } from './bindings';
 	import {
+		dismissChangeRequest,
 		factsOf,
-		myRequestStateLabel,
+		myRequestStateTag,
 		tryOutChangeRequest,
 		whenSent,
 		withdrawChangeRequest,
@@ -51,7 +52,13 @@
 					if (await withdrawChangeRequest(tool, request)) opened = false;
 				},
 			};
-		return undefined;
+		return {
+			label: m.change_request_dismiss(),
+			act: async () => {
+				await dismissChangeRequest(tool, request);
+				opened = false;
+			},
+		};
 	});
 </script>
 
@@ -68,16 +75,18 @@
 	<Block>
 		<div class="tool">
 			{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
-			<div>
+			<div class="name-and-date">
 				<h2>{tool.name}</h2>
 				<p>{whenSent(request)}</p>
 			</div>
+			{#if isSent}
+				<Chip
+					text={myRequestStateTag(request)}
+					class="request-state {request.state}"
+					data-state={request.state}
+				/>
+			{/if}
 		</div>
-		{#if isSent}
-			<p class="state" data-state={request.state}>
-				{myRequestStateLabel(request)}
-			</p>
-		{/if}
 		{#if request.title}<h3>{request.title}</h3>{/if}
 		<p class="summary" data-testid="change-request-sheet-summary">
 			{request.summary || m.change_request_no_summary()}
@@ -121,7 +130,7 @@
 
 	.tool {
 		display: flex;
-		align-items: center;
+		align-items: flex-start;
 		gap: 12px;
 	}
 
@@ -136,15 +145,14 @@
 		font-size: 20px;
 	}
 
-	.tool p,
-	.state {
+	.tool p {
 		margin: 2px 0 0;
 		color: var(--f7-block-footer-text-color);
 	}
 
-	.state {
-		margin-block-start: 16px;
-		font-weight: 600;
+	.name-and-date {
+		flex: 1;
+		min-width: 0;
 	}
 
 	h3 {
