@@ -94,7 +94,8 @@ impl ToolsRuntime {
     /// This device stays on the version it runs. The request is made on the
     /// author's version this device has, also when it runs a customization of it.
     /// Made from a customized tool, it has the earlier requests in it too, so
-    /// it replaces those still waiting.
+    /// it replaces those still waiting. Not one that changed the rules: a
+    /// customization never has those.
     pub async fn create_change_request(
         &self,
         tool_id: ToolId,
@@ -118,7 +119,10 @@ impl ToolsRuntime {
                 .await?;
             if replaces_earlier {
                 let earlier = versions.list_change_requests()?.into_iter().filter(|it| {
-                    it.author == me && it.state == RequestState::Waiting && it.hash != asked
+                    it.author == me
+                        && it.state == RequestState::Waiting
+                        && it.hash != asked
+                        && it.version.rules == it.merge_base.rules
                 });
                 for earlier in earlier {
                     versions.withdraw_change_request(earlier.hash).await?;

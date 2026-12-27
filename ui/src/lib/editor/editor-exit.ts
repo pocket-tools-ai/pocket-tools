@@ -210,9 +210,12 @@ export class EditorExit {
 			: [];
 		const isProposed =
 			changesRules || mine.some(({ state }) => state === 'waiting');
-		const handingIn = isProposed
-			? CUSTOMIZING_AND_PROPOSING
-			: HANDING_IN.mergingCustomization;
+		// With other rules it can only be proposed: nothing of it is the person's.
+		const handingIn = changesRules
+			? PROPOSING
+			: isProposed
+				? CUSTOMIZING_AND_PROPOSING
+				: HANDING_IN.mergingCustomization;
 		f7.dialog.confirm(m.editor_merge_confirm(), escapeHtml(name), () =>
 			this.summarizeAndHandIn(handingIn, name, isProposed, () => {
 				if (toolId) showToolAsItRuns(toolId);
