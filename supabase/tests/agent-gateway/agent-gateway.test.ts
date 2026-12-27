@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
-import { settingsFromEnvironment } from "../../supabase/functions/agent-gateway/settings.ts";
+import { settingsFromEnvironment } from "../../functions/agent-gateway/settings.ts";
 import {
   appStore,
   appStoreTransaction,

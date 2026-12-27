@@ -5,7 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { againstProduction } from './relay.ts';
 
 // The apps reach the real agent gateway, in the tests' own local Supabase,
-// which reaches the scripted model (supabase-engine/tests/scripted-model) in
+// which reaches the scripted model (supabase/tests/scripted-model) in
 // place of Claude. An app's coding calls name the script in
 // CODING_MODEL_SCRIPT, and this test answers those.
 

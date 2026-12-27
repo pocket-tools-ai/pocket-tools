@@ -587,7 +587,7 @@ fn instructions_for_the_model() -> String {
 }
 
 /// The end-to-end tests run side by side against one scripted model, which
-/// tells by this whose test a call is (supabase-engine/tests/scripted-model).
+/// tells by this whose test a call is (supabase/tests/scripted-model).
 #[cfg(feature = "e2e-tests")]
 fn instructions_for_the_model() -> String {
     match std::env::var("CODING_MODEL_SCRIPT") {

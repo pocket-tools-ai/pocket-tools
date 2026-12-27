@@ -4,7 +4,7 @@ set dotenv-filename := x'.env.${ENV:-}'
 mod dev 'scripts/dev.just'
 
 # the relay: the local Supabase and deploying it
-mod supabase 'supabase-engine/supabase.just'
+mod supabase 'supabase/supabase.just'
 
 # create and deploy a server's Droplet (DigitalOcean)
 mod droplet 'scripts/droplet.just'
@@ -82,7 +82,7 @@ e2e *ARGS:
     if [ "${ENV:-}" != production ]; then
         # What a link opens in a browser without the app.
         cargo build -p tool-viewer
-        # The relay's client against the functions in supabase-engine/supabase/migrations, which
+        # The relay's client against the functions in supabase/migrations, which
         # nothing else runs: its tests need a Supabase, so `just check` skips them.
         cargo nextest run -p supabase-relay --run-ignored ignored-only
         just supabase test-agent-gateway

@@ -10,8 +10,8 @@ import {
   generateKeyPair,
   SignJWT,
 } from "npm:jose@6.1.3";
-import { agentGateway } from "../../supabase/functions/agent-gateway/gateway.ts";
-import type { Settings } from "../../supabase/functions/agent-gateway/settings.ts";
+import { agentGateway } from "../../functions/agent-gateway/gateway.ts";
+import type { Settings } from "../../functions/agent-gateway/settings.ts";
 import { claudeEvents } from "../claude-events.ts";
 
 export { claudeEvents };

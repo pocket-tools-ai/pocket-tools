@@ -1,14 +1,14 @@
 set working-directory := '..'
 
-# apply supabase-engine/supabase/migrations to the Supabase project linked with `supabase link`, then deploy the store-operations and store-blob functions (e.g. ENV=production just supabase deploy)
+# apply supabase/migrations to the Supabase project linked with `supabase link`, then deploy the store-operations and store-blob functions (e.g. ENV=production just supabase deploy)
 deploy: build-store-operations
-    supabase --workdir supabase-engine db push
-    supabase --workdir supabase-engine functions deploy store-operations
-    supabase --workdir supabase-engine functions deploy store-blob
+    supabase db push
+    supabase functions deploy store-operations
+    supabase functions deploy store-blob
 
 # deploy the agent-gateway function to the linked project: `just supabase deploy` first, for its tables, and its secrets set (docs/agent-gateway.md)
 deploy-agent-gateway:
-    supabase --workdir supabase-engine functions deploy agent-gateway
+    supabase functions deploy agent-gateway
 
 # test the agent-gateway function against the tests' local Supabase, with Google, Apple, the stores and the models simulated
 test-agent-gateway:
@@ -19,15 +19,15 @@ test-agent-gateway:
     export SUPABASE_SERVICE_ROLE_KEY=$SUPABASE_SECRET_KEY SUPABASE_ANON_KEY=$SUPABASE_KEY
     # The root package.json is the app's, not these functions'.
     export DENO_NO_PACKAGE_JSON=1
-    nix shell --inputs-from . nixpkgs#deno -c deno test --allow-net --allow-env supabase-engine/tests/agent-gateway
+    nix shell --inputs-from . nixpkgs#deno -c deno test --allow-net --allow-env supabase/tests/agent-gateway
 
-# build the relay's checks (supabase-engine/crates/relay-verifier) into the WebAssembly the store-operations and store-blob functions load
+# build the relay's checks (supabase/crates/relay-verifier) into the WebAssembly the store-operations and store-blob functions load
 build-store-operations:
     #!/usr/bin/env bash
     set -euo pipefail
     cargo build -p relay-verifier --target wasm32-unknown-unknown --profile relay-verifier >&2
     target="${CARGO_TARGET_DIR:-$PWD/target}"
-    cp "$target/wasm32-unknown-unknown/relay-verifier/relay_verifier.wasm" supabase-engine/supabase/functions/_shared/verify.wasm
+    cp "$target/wasm32-unknown-unknown/relay-verifier/relay_verifier.wasm" supabase/functions/_shared/verify.wasm
 
 # Starts the local Supabase that `just dev` uses, unless it runs already (it
 # keeps running, shared by every worktree), and prints the exports that reach
@@ -43,10 +43,10 @@ _local-env: build-store-operations
             grep -E '^(ANTHROPIC_API_KEY|ELEVENLABS_API_KEY|ELEVENLABS_AGENT_ID)=' .env.local || true
         fi
     )
-    just supabase _started supabase-engine "$settings"
+    just supabase _started . "$settings"
 
 # Starts the tests' own local Supabase, unless it runs already, and prints the
-# exports that reach it and the scripted model (supabase-engine/tests/scripted-model).
+# exports that reach it and the scripted model (supabase/tests/scripted-model).
 # It is another project, with ports of its own, beside the one `just dev`
 # uses: its functions need other settings, and making the functions server
 # again to take them would make `just dev`'s again.
@@ -66,10 +66,10 @@ _e2e-env: build-store-operations
     # Into the folders the containers mounted, never replacing them. The CLI's
     # own .temp would link the copy to the deployed project.
     rsync -a --delete --exclude /functions/.env --exclude /.temp --exclude /.branches \
-        supabase-engine/supabase/ "$stack/supabase/"
+        --exclude /crates --exclude /tests supabase/ "$stack/supabase/"
     sed -i -E -e "s/^project_id = .*/project_id = \"$project\"/" \
         -e 's/^((shadow_)?port = )54/\155/' -e 's/localhost:54/localhost:55/g' "$stack/supabase/config.toml"
-    rsync -a --delete supabase-engine/tests/ "$stack/tests/"
+    rsync -a --delete supabase/tests/ "$stack/tests/"
     settings=$(
         # Only a stack made again takes a change to it: this makes it so.
         echo "# config.toml $(sha256sum < "$stack/supabase/config.toml" | cut -c1-16)"

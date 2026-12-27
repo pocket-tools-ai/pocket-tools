@@ -1,4 +1,4 @@
-# Supabase engine
+# Supabase
 
 Everything the app runs on Supabase, in one folder that deploys as one
 project: the relay of every tool's operations and blobs, the sign-in with a
@@ -7,15 +7,14 @@ it, and using none of it, the agent gateway: who pays for the tool editor's
 models ([its page](../docs/agent-gateway.md)).
 
 ```
-supabase/
-  config.toml        # Sign in with Solana on, rate limits, the functions
-  migrations/        # the relay's tables, the push tables, their functions;
+config.toml          # Sign in with Solana on, rate limits, the functions
+migrations/          # the relay's tables, the push tables, their functions;
                      # the agent gateway's, in a migration of its own
-  functions/
-    _shared/         # the verifier (built to verify.wasm), service calls, FCM
-    store-operations # verifies, stores, and pushes what it newly stored
-    store-blob       # verifies a blob against its hash and stores it
-    agent-gateway/   # sign-in, plans, credits, the coding model and voice
+functions/
+  _shared/           # the verifier (built to verify.wasm), service calls, FCM
+  store-operations/  # verifies, stores, and pushes what it newly stored
+  store-blob/        # verifies a blob against its hash and stores it
+  agent-gateway/     # sign-in, plans, credits, the coding model and voice
 tests/
   agent-gateway/     # against the tests' local stack: `just supabase test-agent-gateway`
   scripted-model/    # Claude and ElevenLabs for the gateway in `just e2e`
@@ -26,8 +25,7 @@ crates/
 supabase.just        # build verify.wasm, start the local stack
 ```
 
-The CLI runs against this folder: `supabase --workdir supabase-engine …`,
-as the recipes in `supabase.just` and the root `justfile` do.
+The CLI finds this folder from the root of the repository.
 
 ## Signing in
 
