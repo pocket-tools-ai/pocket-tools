@@ -74,7 +74,7 @@ async fn a_customization_runs_at_once_on_the_same_data_and_nobody_else_gets_it()
     let listed = joan.tools.installed_tools().await.remove(0);
     assert_eq!(listed.customization, Some(CustomizationState::Applied));
     let node = joan.tools.open(compra).await.unwrap();
-    assert_eq!(listed.bundle, node.tool().bundle().hash());
+    assert_eq!(listed.running_bundle, node.tool().bundle().hash());
 
     // They still write to each other, under the same rules.
     add_item(&marta, compra, "pomes").await;
@@ -85,7 +85,7 @@ async fn a_customization_runs_at_once_on_the_same_data_and_nobody_else_gets_it()
 
     // What Joan passes on is Marta's version, as a link or as a file.
     let martas = authors_version(&marta, compra);
-    assert_ne!(listed.bundle, martas);
+    assert_ne!(listed.running_bundle, martas);
     assert_eq!(authors_version(&joan, compra), martas);
     assert_eq!(joan.share(compra).await, martas);
     let file = joan.tools.pack_as_tool_file(compra).await.unwrap();
@@ -210,7 +210,7 @@ async fn a_customization_diverges_where_the_author_changed_the_same_files() {
     );
     assert_eq!(page_of(&joan, compra).await, "<h1>Bon dia</h1>");
     let listed = joan.tools.installed_tools().await.remove(0);
-    assert_eq!(listed.bundle, authors_version(&joan, compra));
+    assert_eq!(listed.running_bundle, authors_version(&joan, compra));
 
     let merging = joan.tools.customization_to_merge(compra).await.unwrap();
     let merging = merging.expect("it diverged");

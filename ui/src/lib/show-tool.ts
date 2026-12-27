@@ -13,7 +13,7 @@ export async function showTool(toolId: string, route?: string) {
 		.query(toolQueries.installed())
 		.catch(() => []);
 	const tool = installed.find(({ id }) => id === toolId);
-	if (tool?.customization === 'diverged') return mergeCustomization(toolId);
+	if (tool?.customization === 'diverged') return showCustomizationMerge(toolId);
 	return showToolAsItRuns(toolId, route);
 }
 
@@ -26,7 +26,7 @@ export async function showToolAsItRuns(toolId: string, route?: string) {
 
 /** If the editor can't open, the author's version shows: it is what runs.
  * `replacingCurrentPage` is for a tool page already showing the tool. */
-export async function mergeCustomization(
+export async function showCustomizationMerge(
 	toolId: string,
 	{ replacingCurrentPage = false } = {},
 ) {

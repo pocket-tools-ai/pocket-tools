@@ -26,6 +26,7 @@
 	import PermissionSwitch from '../lib/PermissionSwitch.svelte';
 	import { saveMicrophonePermission } from '../lib/microphone';
 	import { bridgedCallTitle, namesOfGranted } from '../lib/bridged-call-title';
+	import { stateOfMine } from '../lib/change-requests';
 	import { m } from '../lib/paraglide/messages.js';
 	import {
 		cloneTool,
@@ -36,7 +37,7 @@
 		shareTool,
 	} from '../lib/tool-actions';
 	import { toolQueries } from '../lib/queries/tools';
-	import { mergeCustomization } from '../lib/show-tool';
+	import { showCustomizationMerge } from '../lib/show-tool';
 
 	let {
 		f7route,
@@ -124,12 +125,7 @@
 		{#if myRequest}
 			<List insetIos strongIos dividersIos>
 				<ListItem
-					title={{
-						waiting: m.tool_my_request_waiting(),
-						accepted: m.tool_my_request_accepted(),
-						declined: m.tool_my_request_declined(),
-						withdrawn: m.change_request_withdrawn(),
-					}[myRequest.state]}
+					title={stateOfMine(myRequest)}
 					data-testid="tool-manage-my-request"
 					data-state={myRequest.state}
 				>
@@ -158,7 +154,7 @@
 						title={m.tool_customization_diverged()}
 						data-testid="tool-manage-customization"
 						data-state={tool.customization}
-						onClick={() => mergeCustomization(toolId)}
+						onClick={() => showCustomizationMerge(toolId)}
 					>
 						{#snippet media()}
 							<MdiIcon path={mdiUpdate} size={22} />

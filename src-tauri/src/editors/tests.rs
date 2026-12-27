@@ -185,7 +185,7 @@ async fn someone_elses_draft_proposed_runs_for_them_and_goes_to_the_author() {
     let editors = Editors::default();
     let opened = editors.open(&joan.tools, joans).await.unwrap();
     let editor = editors.get(&opened.editor_id).unwrap();
-    assert_eq!(opened.mode, EditorMode::Suggesting);
+    assert_eq!(opened.mode, EditorMode::Customizing);
 
     editor.change(&marta.tools, retitle).await;
     editor
@@ -1063,7 +1063,7 @@ async fn someone_elses_draft_only_for_me_runs_at_once_and_goes_to_nobody() {
     // Edited again, it begins from the customization.
     let opened = editors.open(&joan.tools, compra).await.unwrap();
     let editor = editors.get(&opened.editor_id).unwrap();
-    assert_eq!(opened.mode, EditorMode::Suggesting);
+    assert_eq!(opened.mode, EditorMode::Customizing);
     assert_eq!(draft(&editor, "index.html"), "<h1>Llista</h1>");
     marta.close().await;
     joan.close().await;

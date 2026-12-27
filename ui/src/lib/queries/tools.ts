@@ -30,7 +30,7 @@ function toolWithNameAndIcon({
 }
 
 export type InstalledTools = (Tool & {
-	bundle: string;
+	runningBundle: string;
 	isIdentityTool: boolean;
 	customization: CustomizationState | null;
 })[];
@@ -43,7 +43,7 @@ export const toolQueries = {
 			queryFn: async () =>
 				(await commands.installedTools()).map(tool => ({
 					...toolWithNameAndIcon(tool),
-					bundle: tool.bundle,
+					runningBundle: tool.runningBundle,
 					isIdentityTool: tool.isIdentityTool,
 					customization: tool.customization,
 				})),

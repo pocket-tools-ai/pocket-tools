@@ -99,8 +99,7 @@ pub struct InstalledTool {
     pub id: ToolId,
     /// None when its files no longer make a tool: still listed, to be deleted.
     pub manifest: Option<Manifest>,
-    /// What runs: the author's version or the person's customization of it.
-    pub bundle: tool::BundleHash,
+    pub running_bundle: tool::BundleHash,
     pub is_identity_tool: bool,
     pub customization: Option<CustomizationState>,
 }
@@ -206,11 +205,11 @@ impl ToolsRuntime {
     pub async fn installed_tools(&self) -> Vec<InstalledTool> {
         let mut installed = Vec::new();
         for record in self.tool_records() {
-            let bundle = self.running_bundle(&record).await;
+            let running_bundle = self.running_bundle(&record).await;
             installed.push(InstalledTool {
                 id: record.tool_id,
-                manifest: self.blobs.manifest(bundle).await,
-                bundle,
+                manifest: self.blobs.manifest(running_bundle).await,
+                running_bundle,
                 is_identity_tool: self.identity_tool_id() == Some(record.tool_id),
                 customization: self.customization_state(&record).await,
             });
@@ -339,7 +338,7 @@ mod tests {
         let listed = InstalledTool {
             id: compra,
             manifest: manifest.clone(),
-            bundle: record(&marta, compra).bundle_hash,
+            running_bundle: record(&marta, compra).bundle_hash,
             is_identity_tool: false,
             customization: None,
         };

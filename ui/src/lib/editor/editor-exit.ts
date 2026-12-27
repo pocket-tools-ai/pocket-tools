@@ -33,7 +33,6 @@ const PROPOSING: HandingIn = {
 	failed: m.editor_send_failed,
 };
 
-/** Someone else's tool, kept as the person's customization. */
 const CUSTOMIZING: Omit<HandingIn, 'label' | 'confirm'> = {
 	async handIn(editorId) {
 		await mutate(commands.customizeTool(editorId));
@@ -70,7 +69,7 @@ const HANDING_IN: Record<EditorMode, HandingIn> = {
 		},
 		failed: m.editor_finish_failed,
 	},
-	suggesting: { ...PROPOSING, label: m.editor_save },
+	customizing: { ...PROPOSING, label: m.editor_save },
 	mergingCustomization: {
 		...CUSTOMIZING,
 		label: m.editor_save,
@@ -150,14 +149,14 @@ export class EditorExit {
 		const { mode } = this.draft;
 		const { changed, name, changedOtherTools, changesRules } =
 			await this.draft.readDraft();
-		const merges = mode === 'mergingCustomization';
 		// Merged into just the author's version, it is still to be kept so.
-		const isHandedIn = changed || mode === 'tryingRequest' || merges;
+		if (mode === 'mergingCustomization')
+			return this.confirmMerge(name, changesRules);
+		const isHandedIn = changed || mode === 'tryingRequest';
 		if (!isHandedIn && changedOtherTools.length === 0)
 			return this.leaveEditor();
-		if (isHandedIn && mode === 'suggesting' && !changesRules)
+		if (isHandedIn && mode === 'customizing' && !changesRules)
 			return this.askForWhom(name, changedOtherTools);
-		if (merges) return this.confirmMerge(name, changesRules);
 		const handingIn = isHandedIn ? HANDING_IN[mode] : HANDING_IN_OTHER_TOOLS;
 		const asked = [
 			handingIn.confirm(),
@@ -165,11 +164,11 @@ export class EditorExit {
 		];
 		// Whoever gets a change request is told what it does in the words of
 		// whoever asks: written before the editor goes, which stops its model.
-		const isAsked =
-			(isHandedIn && mode === 'suggesting') ||
+		const isProposed =
+			(isHandedIn && mode === 'customizing') ||
 			changedOtherTools.some(({ isAuthor }) => !isAuthor);
 		f7.dialog.confirm(asked.join('<br><br>'), escapeHtml(name), () =>
-			this.summarizeAndHandIn(handingIn, name, isAsked),
+			this.summarizeAndHandIn(handingIn, name, isProposed),
 		);
 	}
 
@@ -234,12 +233,12 @@ export class EditorExit {
 	private async summarizeAndHandIn(
 		handingIn: Pick<HandingIn, 'handIn' | 'failed'>,
 		name: string,
-		isAsked: boolean,
+		isProposed: boolean,
 		then?: () => void,
 	) {
 		if (this.isSummarizing) return;
 		this.isSummarizing = true;
-		const summary = isAsked ? await this.summarizeForAuthor() : undefined;
+		const summary = isProposed ? await this.summarizeForAuthor() : undefined;
 		this.isSummarizing = false;
 		this.handIn(handingIn, name, summary ?? '', then);
 	}

@@ -42,12 +42,11 @@ impl VersionsTopic {
         self.create_change_request_on(running, files, summary).await
     }
 
-    /// `version` is the author's version the request is made on, which need not be
-    /// the bundle the node runs: someone may run the tool with changes of their own,
-    /// which no version names.
+    /// `authors_version` need not be the bundle the node runs: someone may run a
+    /// customization of the tool, which no version names.
     pub async fn create_change_request_on(
         &self,
-        version: BundleHash,
+        authors_version: BundleHash,
         files: ToolBundle,
         summary: String,
     ) -> Result<OpHash, ToolNodeError> {
@@ -60,11 +59,11 @@ impl VersionsTopic {
         let parent = self
             .list_versions()?
             .into_iter()
-            .rfind(|published| published.bundle == version)
+            .rfind(|published| published.bundle == authors_version)
             .ok_or(VersionRefusal::VersionNotArrived)?;
-        let made_on = match self.blobs.read_bundle(version).await {
+        let made_on = match self.blobs.read_bundle(authors_version).await {
             Ok(Some(bundle)) => compile(bundle).await?.map_err(VersionRefusal::NotATool)?,
-            Ok(None) => return Err(ToolNodeError::BundleNotHere(version)),
+            Ok(None) => return Err(ToolNodeError::BundleNotHere(authors_version)),
             Err(error) => return Err(ToolNodeError::blobs(error)),
         };
         let next = self.version_after(&made_on, files).await?;

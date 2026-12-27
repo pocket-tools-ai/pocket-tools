@@ -34,12 +34,11 @@ pub enum Request<'a> {
         requested: &'a ToolBundle,
         language: &'a str,
     },
-    /// What the person changed, for the author of each tool that gets it as a change
-    /// request: this one if it is made on `proposed_on`, the author's version, and
-    /// each other tool not theirs.
+    /// For the author of each tool that gets the person's changes as a change
+    /// request: this one if it is someone else's, and each other tool not theirs.
     Summarize {
         language: &'a str,
-        proposed_on: Option<&'a ToolBundle>,
+        authors_version: Option<&'a ToolBundle>,
     },
     Resolve(&'a [Conflict]),
     /// The person's customization, made on `made_on`, onto the author's newer
@@ -171,19 +170,19 @@ impl Request<'_> {
             }
             Request::Summarize {
                 language,
-                proposed_on,
+                authors_version,
             } => {
                 let mut asked = format!("{SUMMARIZE} Answer in {language}.");
-                let mut tool_changed = |name: &str, was: &ToolBundle, asks: &ToolBundle| {
+                let mut push_tool_changes = |name: &str, was: &ToolBundle, asks: &ToolBundle| {
                     let changes = changed_files_shown(was, asks, "###");
                     asked.push_str(&format!("\n\n## {name}{changes}"));
                 };
-                if let Some(authors_version) = proposed_on {
-                    tool_changed(&draft.name(), authors_version, &draft.files);
+                if let Some(authors_version) = authors_version {
+                    push_tool_changes(&draft.name(), authors_version, &draft.files);
                 }
                 for changed in draft.changed_tools().filter(|it| !it.before().is_author) {
                     let before = &changed.before().tool;
-                    tool_changed(before.name(), before.bundle(), changed.files());
+                    push_tool_changes(before.name(), before.bundle(), changed.files());
                 }
                 asked
             }
@@ -508,38 +507,43 @@ impl Attempt {
     }
 }
 
-/// Each file that differs, under a `heading` of its path.
-fn changed_files_shown(was: &ToolBundle, asks: &ToolBundle, heading: &str) -> String {
-    let (was, asks) = (was.files(), asks.files());
-    let paths: BTreeSet<&String> = was.keys().chain(asks.keys()).collect();
-    let mut shown_files = String::new();
-    for path in paths
+type DifferingFile<'a> = (&'a String, Option<&'a Vec<u8>>, Option<&'a Vec<u8>>);
+
+fn differing_files<'a>(
+    was: &'a ToolBundle,
+    now: &'a ToolBundle,
+) -> impl Iterator<Item = DifferingFile<'a>> {
+    let (was, now) = (was.files(), now.files());
+    let paths: BTreeSet<&String> = was.keys().chain(now.keys()).collect();
+    paths
         .into_iter()
-        .filter(|path| !is_written_only_by_the_app(path))
-    {
-        if was.get(path) != asks.get(path) {
-            shown_files.push_str(&format!(
+        .map(move |path| (path, was.get(path), now.get(path)))
+        .filter(|(_, was, now)| was != now)
+}
+
+/// Each under a `heading` of its path.
+fn changed_files_shown(was: &ToolBundle, asks: &ToolBundle, heading: &str) -> String {
+    differing_files(was, asks)
+        .filter(|(path, ..)| !is_written_only_by_the_app(path))
+        .map(|(path, was, asks)| {
+            format!(
                 "\n\n{heading} {path}\n\nAs it was:\n{}\n\nAs they would have it:\n{}",
-                shown(was.get(path)),
-                shown(asks.get(path)),
-            ));
-        }
-    }
-    shown_files
+                shown(was),
+                shown(asks),
+            )
+        })
+        .collect()
 }
 
 fn rules_changed_shown(was: &ToolBundle, now: &ToolBundle) -> String {
-    let (was, now) = (was.files(), now.files());
-    let paths: BTreeSet<&String> = was.keys().chain(now.keys()).collect();
-    let mut shown_files = String::new();
-    for path in paths.into_iter().filter(|path| is_a_rule(path)) {
-        if was.get(path) != now.get(path) {
-            shown_files.push_str(&format!(
+    differing_files(was, now)
+        .filter(|(path, ..)| is_a_rule(path))
+        .map(|(path, was, now)| {
+            format!(
                 "\n\n## {path}\n\nAs it was when they changed the tool:\n{}\n\nAs the author has it now:\n{}",
-                shown(was.get(path)),
-                shown(now.get(path)),
-            ));
-        }
-    }
-    shown_files
+                shown(was),
+                shown(now),
+            )
+        })
+        .collect()
 }

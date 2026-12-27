@@ -485,7 +485,7 @@ fn a_change_to_propose_is_summed_up_from_what_the_person_changed() {
         Vec::new(),
         Request::Summarize {
             language: "Catalan",
-            proposed_on: Some(running.bundle()),
+            authors_version: Some(running.bundle()),
         },
     );
 
@@ -514,7 +514,7 @@ fn a_proposal_from_a_customized_tool_is_summed_up_from_the_authors_version() {
         Vec::new(),
         Request::Summarize {
             language: "Catalan",
-            proposed_on: Some(authors_version.bundle()),
+            authors_version: Some(authors_version.bundle()),
         },
     );
 

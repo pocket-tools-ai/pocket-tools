@@ -52,9 +52,9 @@ pub enum EditorMode {
     Creating,
     /// The person's own tool.
     Editing,
-    /// Someone else's tool: a customization of the person's, which its author can
-    /// get as a change request too.
-    Suggesting,
+    /// Someone else's tool, whose author can get the customization as a change
+    /// request too.
+    Customizing,
     /// The person's customization of someone else's tool, which diverged, being
     /// merged onto the author's newer version.
     MergingCustomization,

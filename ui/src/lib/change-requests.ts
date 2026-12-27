@@ -40,6 +40,15 @@ export function whatItDoes(request: ChangeRequestInfo) {
 	return facts.join(' · ');
 }
 
+export function stateOfMine(request: ChangeRequestInfo) {
+	return {
+		waiting: m.tool_my_request_waiting,
+		accepted: m.tool_my_request_accepted,
+		declined: m.tool_my_request_declined,
+		withdrawn: m.change_request_withdrawn,
+	}[request.state]();
+}
+
 /** Asked first: the author no longer sees it, and it can't be sent again. */
 export function withdrawChangeRequest(
 	tool: { id: string; name: string },

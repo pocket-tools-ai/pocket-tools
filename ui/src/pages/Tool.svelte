@@ -14,7 +14,7 @@
 	import { ToolApi } from '../lib/tool-api';
 	import { toolFileUrl } from '../lib/tool-files';
 	import { rememberRoute } from '../lib/tool-routes';
-	import { mergeCustomization } from '../lib/show-tool';
+	import { showCustomizationMerge } from '../lib/show-tool';
 	import { toolOfThisWindow } from '../lib/tool-window';
 
 	let {
@@ -79,12 +79,12 @@
 		if (toolOfThisWindow) return;
 		const { customization } = await commands.tool(toolId);
 		if (customization === 'diverged')
-			mergeCustomization(toolId, { replacingCurrentPage: true });
+			showCustomizationMerge(toolId, { replacingCurrentPage: true });
 	}
 
 	const installed = createQuery(() => toolQueries.installed());
 	const runningBundle = $derived(
-		installed.data?.find(({ id }) => id === toolId)?.bundle,
+		installed.data?.find(({ id }) => id === toolId)?.runningBundle,
 	);
 	let shownBundle: string | undefined;
 	let reloads = $state(0);

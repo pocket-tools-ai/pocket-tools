@@ -4,6 +4,7 @@
 
 	import MdiIcon from '../../lib/MdiIcon.svelte';
 	import {
+		stateOfMine,
 		tryOutChangeRequest,
 		whatItDoes,
 		whenSent,
@@ -15,20 +16,14 @@
 		requestsToAnswer,
 	} from '../../lib/requests-of-all-tools.svelte';
 
-	const incoming = requestsToAnswer();
-	const outgoing = myRequests();
+	const received = requestsToAnswer();
+	const sent = myRequests();
 	const isEmpty = $derived(
-		!incoming.isPending &&
-			!outgoing.isPending &&
-			incoming.all.length === 0 &&
-			outgoing.all.length === 0,
+		!received.isPending &&
+			!sent.isPending &&
+			received.all.length === 0 &&
+			sent.all.length === 0,
 	);
-	const stateOf = {
-		waiting: m.tool_my_request_waiting,
-		accepted: m.tool_my_request_accepted,
-		declined: m.tool_my_request_declined,
-		withdrawn: m.change_request_withdrawn,
-	};
 </script>
 
 {#if isEmpty}
@@ -40,10 +35,10 @@
 		<BlockFooter>{m.change_requests_empty_hint()}</BlockFooter>
 	</div>
 {:else}
-	{#if incoming.all.length > 0}
-		<BlockTitle>{m.change_requests_incoming()}</BlockTitle>
+	{#if received.all.length > 0}
+		<BlockTitle>{m.change_requests_received()}</BlockTitle>
 		<List mediaList insetIos strongIos dividersIos>
-			{#each incoming.all as { tool, request } (request.hash)}
+			{#each received.all as { tool, request } (request.hash)}
 				<ListItem
 					link="#"
 					title={tool.name}
@@ -64,18 +59,18 @@
 			{/each}
 		</List>
 	{/if}
-	{#if outgoing.all.length > 0}
-		<BlockTitle>{m.change_requests_outgoing()}</BlockTitle>
+	{#if sent.all.length > 0}
+		<BlockTitle>{m.change_requests_sent()}</BlockTitle>
 		<List mediaList insetIos strongIos dividersIos>
-			{#each outgoing.all as { tool, request } (request.hash)}
+			{#each sent.all as { tool, request } (request.hash)}
 				{@const isWaiting = request.state === 'waiting'}
 				<ListItem
 					link={isWaiting ? '#' : undefined}
 					title={tool.name}
-					subtitle={stateOf[request.state]()}
+					subtitle={stateOfMine(request)}
 					after={whenSent(request)}
 					text={whatItDoes(request)}
-					data-testid="requests-mine"
+					data-testid="requests-sent"
 					data-state={request.state}
 					onClick={() => isWaiting && withdrawChangeRequest(tool, request)}
 				>

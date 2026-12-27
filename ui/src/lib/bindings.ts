@@ -228,10 +228,10 @@ export type EditorMode = "creating" |
 /**  The person's own tool. */
 "editing" | 
 /**
- *  Someone else's tool: a customization of the person's, which its author can
- *  get as a change request too.
+ *  Someone else's tool, whose author can get the customization as a change
+ *  request too.
  */
-"suggesting" | 
+"customizing" | 
 /**
  *  The person's customization of someone else's tool, which diverged, being
  *  merged onto the author's newer version.
@@ -272,8 +272,7 @@ export type InstalledTool = {
 	id: string,
 	/**  None when its files no longer make a tool: still listed, to be deleted. */
 	manifest: Manifest | null,
-	/**  What runs: the author's version or the person's customization of it. */
-	bundle: string,
+	runningBundle: string,
 	isIdentityTool: boolean,
 	customization: CustomizationState | null,
 };

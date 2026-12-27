@@ -136,7 +136,7 @@ impl ToolsRuntime {
                 .check_newest_version(record.bundle_hash)
                 .await
         });
-        let newer = match update.await?? {
+        let authors_version = match update.await?? {
             NewestVersionCheck::Ready { tool, .. } => tool,
             NewestVersionCheck::Refused(reason) => {
                 log::warn!("The newest version of {tool_id} is refused: {reason}");
@@ -146,16 +146,13 @@ impl ToolsRuntime {
                 // Another of the person's devices may have moved the tool before
                 // this one brought the customization along.
                 let customization = self.customization(tool_id);
-                if customization.is_some_and(|it| it.made_on != record.bundle_hash) {
-                    let authors_version = self.compiled_bundle(record.bundle_hash).await?;
-                    self.settle_onto(authors_version, self.customization(tool_id))
-                        .await?;
-                    self.reopen_if_open(tool_id).await?;
+                if customization.is_none_or(|it| it.made_on == record.bundle_hash) {
+                    return Ok(());
                 }
-                return Ok(());
+                self.compiled_bundle(record.bundle_hash).await?
             }
         };
-        self.set_installed_version(newer).await?;
+        self.set_installed_version(authors_version).await?;
         self.reopen_if_open(tool_id).await
     }
 
