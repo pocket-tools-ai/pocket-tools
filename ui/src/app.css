@@ -49,16 +49,8 @@ body,
 	height: auto;
 }
 
-.copyable {
-	display: flex;
-	align-items: center;
-	gap: 16px;
-	margin-block-start: 12px;
-}
-
 .copyable-text {
-	flex: 1;
-	margin: 0;
+	margin: 12px 0 0;
 	padding: 10px 12px;
 	border-radius: 10px;
 	background: rgb(from var(--f7-theme-color) r g b / 12%);
@@ -93,8 +85,13 @@ body,
 	color: var(--f7-block-footer-text-color);
 }
 
-.copyable-sheet .button {
-	margin-block-start: 16px;
+/* Its rows reach the edges of what holds them, as a list in a sheet does. */
+.share-actions {
+	margin: 12px calc(-1 * var(--f7-block-padding-horizontal)) 0;
+}
+
+.copyable-dialog .share-actions {
+	margin-inline: -16px;
 }
 
 .install-dialog-tool {

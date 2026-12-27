@@ -289,9 +289,12 @@
 		white-space: nowrap;
 	}
 
+	/* Over what shows of the page, clear of its bars: the scrolling area it is
+	   in runs under them. */
 	.drop {
-		position: absolute;
-		inset: 12px;
+		position: fixed;
+		inset: calc(var(--f7-navbar-height) + var(--f7-safe-area-top) + 12px) 12px
+			calc(var(--f7-toolbar-height) + var(--f7-safe-area-bottom) + 12px);
 		z-index: 20;
 		display: grid;
 		place-items: center;
@@ -301,5 +304,13 @@
 		color: var(--f7-theme-color);
 		font-weight: 600;
 		pointer-events: none;
+	}
+
+	/* Beside the side rail Home has there, with no bar at the bottom. */
+	@media (min-width: 960px) {
+		.drop {
+			left: calc(var(--home-rail-width) + 12px);
+			bottom: calc(var(--f7-safe-area-bottom) + 12px);
+		}
 	}
 </style>

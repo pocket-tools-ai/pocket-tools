@@ -1,4 +1,4 @@
-import { mdiContentCopy } from '@mdi/js';
+import { mdiContentCopy, mdiShareVariant } from '@mdi/js';
 import { f7 } from 'framework7-svelte';
 import { renderSVG } from 'uqr';
 
@@ -18,22 +18,33 @@ export function showShareDialog(shared: LinkToShare) {
 	else inSheet(shared);
 }
 
-function qrCodeAndLink(link: string): string {
-	// Four white modules around the code are the quiet zone scanners expect.
-	return `<div class="copyable-qr" data-testid="copyable-qr">${renderSVG(link, { border: 4 })}</div><div class="copyable">
-		<p class="copyable-text" data-testid="copyable-text">${escapeHtml(link)}</p>
-		<a class="link icon-only" role="button" data-testid="copyable-copy" aria-label="${escapeHtml(m.copy())}">
-			<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="${mdiContentCopy}" fill="currentColor" /></svg>
-		</a>
-	</div>`;
+const icon = (path: string) =>
+	`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="${path}" fill="currentColor" /></svg>`;
+
+function row(action: string, path: string, label: string): string {
+	return `<li><a class="item-link item-content" role="button" data-action="${action}" data-testid="share-${action}">
+		<div class="item-media">${icon(path)}</div>
+		<div class="item-inner"><div class="item-title">${escapeHtml(label)}</div></div>
+	</a></li>`;
 }
 
-function copyWhenTapped(
+/** Sharing it otherwise is only where the system has a share sheet: a phone. */
+function qrCodeLinkAndActions(link: string, canShare: boolean): string {
+	// Four white modules around the code are the quiet zone scanners expect.
+	return `<div class="copyable-qr" data-testid="copyable-qr">${renderSVG(link, { border: 4 })}</div>
+	<p class="copyable-text" data-testid="copyable-text">${escapeHtml(link)}</p>
+	<div class="list list-strong list-dividers-ios inset-ios share-actions"><ul>
+		${row('copy', mdiContentCopy, m.copy_link())}
+		${canShare ? row('share', mdiShareVariant, m.share_link()) : ''}
+	</ul></div>`;
+}
+
+function actOnTaps(
 	el: HTMLElement | undefined,
-	link: string,
+	{ link, openShareSheet }: LinkToShare,
 	close: () => void,
 ) {
-	el?.querySelector('[data-testid="copyable-copy"]')?.addEventListener(
+	el?.querySelector('[data-action="copy"]')?.addEventListener(
 		'click',
 		async () => {
 			try {
@@ -46,23 +57,29 @@ function copyWhenTapped(
 			toast(m.copied());
 		},
 	);
+	el?.querySelector('[data-action="share"]')?.addEventListener('click', () => {
+		close();
+		openShareSheet();
+	});
 }
 
-function inDialog({ title, explanation, link }: LinkToShare) {
+function inDialog(shared: LinkToShare) {
+	const { title, explanation, link } = shared;
 	const dialog = f7.dialog.create({
 		title: escapeHtml(title),
 		cssClass: 'copyable-dialog',
 		text: escapeHtml(explanation),
-		content: qrCodeAndLink(link),
+		content: qrCodeLinkAndActions(link, false),
 		buttons: [],
 		closeByBackdropClick: true,
 		destroyOnClose: true,
 	});
-	copyWhenTapped(dialog.el, link, () => dialog.close());
+	actOnTaps(dialog.el, shared, () => dialog.close());
 	dialog.open();
 }
 
-function inSheet({ title, explanation, link, openShareSheet }: LinkToShare) {
+function inSheet(shared: LinkToShare) {
+	const { title, explanation, link } = shared;
 	const sheet = f7.sheet.create({
 		content: `<div class="sheet-modal copyable-sheet" data-testid="copyable-sheet">
 			<div class="sheet-modal-inner">
@@ -70,8 +87,7 @@ function inSheet({ title, explanation, link, openShareSheet }: LinkToShare) {
 				<div class="block">
 					<h2 class="copyable-title">${escapeHtml(title)}</h2>
 					<p class="copyable-explanation">${escapeHtml(explanation)}</p>
-					${qrCodeAndLink(link)}
-					<a class="button button-large button-round button-fill" role="button" data-share-sheet>${escapeHtml(m.tool_share_sheet())}</a>
+					${qrCodeLinkAndActions(link, true)}
 				</div>
 			</div>
 		</div>`,
@@ -80,14 +96,7 @@ function inSheet({ title, explanation, link, openShareSheet }: LinkToShare) {
 		swipeToClose: true,
 		push: false,
 	});
-	const close = () => sheet.close();
-	copyWhenTapped(sheet.el, link, close);
-	sheet.el
-		?.querySelector('[data-share-sheet]')
-		?.addEventListener('click', () => {
-			close();
-			openShareSheet();
-		});
+	actOnTaps(sheet.el, shared, () => sheet.close());
 	sheet.on('closed', () => sheet.destroy());
 	sheet.open();
 }

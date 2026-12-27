@@ -18,7 +18,6 @@
 	"tool_file_kind": "Tool",
 	"tool_saved_file": "Saved: open it with the app on another computer",
 	"tool_save_failed": "The tool could not be saved",
-	"tool_share_sheet": "Share…",
 	"tool_delete": "Delete",
 	"tool_delete_confirm": "Delete {name}? The tool and its data will disappear from this phone. Anyone you shared it with keeps their copy.",
 	"ok": "OK",
@@ -224,5 +223,7 @@
 	"change_request_dismiss": "Remove",
 	"change_request_dismiss_failed": "The proposal could not be removed",
 	"profile_permissions_title": "Who sees your profile",
-	"profile_permissions_none": "No tool has asked to see your name and picture yet."
+	"profile_permissions_none": "No tool has asked to see your name and picture yet.",
+	"copy_link": "Copy link",
+	"share_link": "Share link"
 }

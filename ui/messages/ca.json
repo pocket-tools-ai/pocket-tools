@@ -18,7 +18,6 @@
 	"tool_file_kind": "Eina",
 	"tool_saved_file": "Desat: obre'l amb l'app en un altre ordinador",
 	"tool_save_failed": "No s'ha pogut desar l'eina",
-	"tool_share_sheet": "Comparteix…",
 	"tool_delete": "Esborra",
 	"tool_delete_confirm": "Vols esborrar {name}? L'eina i les seves dades desapareixeran d'aquest telèfon. Les persones amb qui l'has compartida en conserven la còpia.",
 	"ok": "D’acord",
@@ -224,5 +223,7 @@
 	"change_request_dismiss": "Treu",
 	"change_request_dismiss_failed": "No s'ha pogut treure la proposta",
 	"profile_permissions_title": "Qui veu el teu perfil",
-	"profile_permissions_none": "Encara cap eina no ha demanat veure el teu nom i la teva foto."
+	"profile_permissions_none": "Encara cap eina no ha demanat veure el teu nom i la teva foto.",
+	"copy_link": "Copia l'enllaç",
+	"share_link": "Comparteix l'enllaç"
 }
