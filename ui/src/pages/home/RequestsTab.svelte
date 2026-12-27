@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { mdiInboxArrowDownOutline } from '@mdi/js';
+	import { mdiInboxArrowDownOutline, mdiNotificationClearAll } from '@mdi/js';
 	import {
 		BlockFooter,
 		BlockTitle,
+		Button,
 		Chip,
 		List,
 		ListItem,
@@ -166,14 +167,16 @@
 	{#if answered.length > 0}
 		<BlockTitle class="with-action">
 			<span>{m.change_requests_answered()}</span>
-			<button
-				type="button"
+			<Button
+				small
+				round
 				class="clear"
-				onclick={clearAnswers}
+				onClick={clearAnswers}
 				data-testid="requests-answered-clear"
 			>
-				{m.change_requests_clear()}
-			</button>
+				<MdiIcon path={mdiNotificationClearAll} size={16} />
+				<span>{m.change_requests_clear()}</span>
+			</Button>
 		</BlockTitle>
 		<List mediaList insetIos strongIos dividersIos>
 			{#each answered as { tool, request } (request.hash)}
@@ -303,18 +306,13 @@
 	}
 
 	/* As wide as its word: a block title stretches what is in it. */
-	.clear {
+	:global(.with-action .button.clear) {
 		flex: none;
 		width: auto;
-		margin: -4px 0 -4px -8px;
-		padding: 4px 8px;
-		border: none;
-		border-radius: 8px;
-		background: none;
-		color: var(--f7-theme-color);
-		font: inherit;
-		font-size: 14px;
-		cursor: pointer;
+		gap: 6px;
+		padding-inline: 12px 14px;
+		/* Neutral: it is not the page's main action. */
+		color: var(--f7-text-color);
 	}
 
 	.icon {
