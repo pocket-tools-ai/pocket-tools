@@ -1,12 +1,18 @@
 <script lang="ts">
 	import { mdiInboxArrowDownOutline } from '@mdi/js';
-	import { BlockFooter, BlockTitle, List, ListItem } from 'framework7-svelte';
+	import {
+		BlockFooter,
+		BlockTitle,
+		Chip,
+		List,
+		ListItem,
+	} from 'framework7-svelte';
 
 	import ChangeRequestSheet from '../../lib/ChangeRequestSheet.svelte';
 	import MdiIcon from '../../lib/MdiIcon.svelte';
 	import type { ChangeRequestInfo } from '../../lib/bindings';
 	import {
-		myRequestStateLabel,
+		myRequestStateTag,
 		titleOrChangedFiles,
 		whenSent,
 	} from '../../lib/change-requests';
@@ -72,8 +78,6 @@
 				<ListItem
 					link="#"
 					title={tool.name}
-					subtitle={myRequestStateLabel(request)}
-					after={whenSent(request)}
 					text={titleOrChangedFiles(request)}
 					data-testid="requests-sent"
 					data-state={request.state}
@@ -85,6 +89,14 @@
 								src={tool.iconUrl}
 								alt=""
 							/>{/if}
+					{/snippet}
+					{#snippet after()}
+						<Chip
+							outline
+							text={myRequestStateTag(request)}
+							class="state-tag"
+							data-testid="requests-sent-tag"
+						/>
 					{/snippet}
 				</ListItem>
 			{/each}
@@ -124,6 +136,12 @@
 
 	.empty :global(.block-footer) {
 		max-width: 32ch;
+	}
+
+	/* Beside a list item, smaller than a chip on its own. */
+	:global(.chip.state-tag) {
+		--f7-chip-height: 24px;
+		--f7-chip-font-size: 12px;
 	}
 
 	.icon {

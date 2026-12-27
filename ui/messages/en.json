@@ -218,5 +218,8 @@
 	"editor_merge_authors_confirm": "The author's version already has all your changes. Use it?",
 	"editor_merge_not_merged": "Your changes are not merged with the tool's new ones yet. Ask for it first.",
 	"tool_edit_back_to_authors": "It's the author's version now",
-	"editor_replaces_other_device": "These take the place of the changes you made on another device."
+	"editor_replaces_other_device": "These take the place of the changes you made on another device.",
+	"change_request_tag_waiting": "Waiting for review",
+	"change_request_tag_accepted": "Accepted",
+	"change_request_tag_declined": "Declined"
 }
