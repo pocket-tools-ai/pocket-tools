@@ -62,6 +62,9 @@ field_reassign_with_default = "allow"
 for_kv_map = "allow"
 incompatible_msrv = "allow"
 large_enum_variant = "allow"
+# Tauri copies a command's future several times on the stack, and in release a
+# large one overflows Android's: the app closes. Box::pin what it waits for.
+large_futures = "deny"
 let_and_return = "allow"
 let_underscore_future = "allow"
 needless_borrow = "allow"

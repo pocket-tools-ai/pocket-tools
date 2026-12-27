@@ -27,7 +27,7 @@ pub async fn set_bridged_call_permissions(
     denied: Vec<ToolId>,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     let setting = tools.set_bridged_call_permissions(caller, function_hash, granted, denied);
-    run_and_report_changed_tools(&tools, setting).await
+    run_and_report_changed_tools(&tools, Box::pin(setting)).await
 }
 
 #[tauri::command]
@@ -39,5 +39,5 @@ pub async fn set_preferred_bridged_call_target(
     target: ToolId,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     let setting = tools.set_preferred_bridged_call_target(caller, function_hash, target);
-    run_and_report_changed_tools(&tools, setting).await
+    run_and_report_changed_tools(&tools, Box::pin(setting)).await
 }

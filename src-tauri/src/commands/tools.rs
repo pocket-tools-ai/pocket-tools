@@ -50,7 +50,7 @@ pub async fn mark_change_request_answers_seen(
 ) -> Result<WithWhatChanged<()>, CommandError> {
     run_and_report_changed_tools(
         &tools,
-        tools.mark_change_request_answers_seen(tool_id, change_requests),
+        Box::pin(tools.mark_change_request_answers_seen(tool_id, change_requests)),
     )
     .await
 }
@@ -64,7 +64,7 @@ pub async fn dismiss_change_request(
 ) -> Result<WithWhatChanged<()>, CommandError> {
     run_and_report_changed_tools(
         &tools,
-        tools.dismiss_change_request(tool_id, change_request),
+        Box::pin(tools.dismiss_change_request(tool_id, change_request)),
     )
     .await
 }
@@ -78,7 +78,7 @@ pub async fn withdraw_change_request(
 ) -> Result<WithWhatChanged<()>, CommandError> {
     run_and_report_changed_tools(
         &tools,
-        tools.withdraw_change_request(tool_id, change_request),
+        Box::pin(tools.withdraw_change_request(tool_id, change_request)),
     )
     .await
 }
@@ -94,7 +94,7 @@ pub async fn delete_tool(
     crate::tool_windows::close(&app, tool_id);
     #[cfg(mobile)]
     let _ = app;
-    run_and_report_changed_tools(&tools, tools.uninstall(tool_id)).await
+    run_and_report_changed_tools(&tools, Box::pin(tools.uninstall(tool_id))).await
 }
 
 // A phone has no tool windows, but the bindings must read the same everywhere.
@@ -208,7 +208,7 @@ pub async fn install(
     let checked = pending
         .take(&pending_id)
         .ok_or("that install is no longer pending")?;
-    run_and_report_changed_tools(&tools, tools.install(checked)).await
+    run_and_report_changed_tools(&tools, Box::pin(tools.install(checked))).await
 }
 
 #[tauri::command]
@@ -247,7 +247,7 @@ pub async fn remove_customization(
     tools: State<'_, ToolsRuntime>,
     tool_id: ToolId,
 ) -> Result<WithWhatChanged<()>, CommandError> {
-    run_and_report_changed_tools(&tools, tools.remove_customization(tool_id)).await
+    run_and_report_changed_tools(&tools, Box::pin(tools.remove_customization(tool_id))).await
 }
 
 #[tauri::command]
@@ -257,7 +257,7 @@ pub async fn clone_tool(
     tool_id: ToolId,
     name: String,
 ) -> Result<WithWhatChanged<ToolId>, CommandError> {
-    run_and_report_changed_tools(&tools, clone_as(&tools, tool_id, &name)).await
+    run_and_report_changed_tools(&tools, Box::pin(clone_as(&tools, tool_id, &name))).await
 }
 
 #[tauri::command]
@@ -277,5 +277,5 @@ pub async fn bring_customization_along(
     tools: State<'_, ToolsRuntime>,
     tool_id: ToolId,
 ) -> Result<WithWhatChanged<Option<CustomizationState>>, CommandError> {
-    run_and_report_changed_tools(&tools, tools.bring_customization_along(tool_id)).await
+    run_and_report_changed_tools(&tools, Box::pin(tools.bring_customization_along(tool_id))).await
 }

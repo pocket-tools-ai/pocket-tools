@@ -13,12 +13,14 @@ pub mod tools;
 
 pub use error::CommandError;
 
+use std::pin::Pin;
+
 use crate::changed::WithWhatChanged;
 use tools_runtime::ToolsRuntime;
 
 async fn run_and_report_changed_tools<T, E>(
     tools: &ToolsRuntime,
-    work: impl Future<Output = Result<T, E>>,
+    work: Pin<Box<impl Future<Output = Result<T, E>>>>,
 ) -> Result<WithWhatChanged<T>, CommandError>
 where
     CommandError: From<E>,

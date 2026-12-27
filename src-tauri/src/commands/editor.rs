@@ -1,6 +1,8 @@
 //! The `attempt_*` commands are what the coding model's tools do; the interface runs the
 //! agent's loop.
 
+use std::pin::Pin;
+
 use serde_json::Value;
 use tauri::State;
 use tool::{OpHash, ToolId};
@@ -18,7 +20,7 @@ async fn run_and_report_changed_tools_and_draft<T, E>(
     tools: &ToolsRuntime,
     editors: &Editors,
     editor_id: &str,
-    work: impl Future<Output = Result<T, E>>,
+    work: Pin<Box<impl Future<Output = Result<T, E>>>>,
 ) -> Result<WithWhatChanged<T>, CommandError>
 where
     CommandError: From<E>,
@@ -70,7 +72,7 @@ pub async fn rename_draft(
     name: String,
 ) -> Result<WithWhatChanged<String>, CommandError> {
     let renaming = async { editors.get(&editor_id)?.rename(&name).await };
-    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, renaming).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, Box::pin(renaming)).await
 }
 
 /// Takes the place of a request before that did not finish.
@@ -83,7 +85,7 @@ pub async fn attempt_begin(
     asked: AgentRequest,
 ) -> Result<WithWhatChanged<AttemptStart>, CommandError> {
     let beginning = async { editors.get(&editor_id)?.begin_attempt(&tools, asked).await };
-    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, beginning).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, Box::pin(beginning)).await
 }
 
 /// Its tools are only read: `other_tool` in `attempt_list_files` and `attempt_read_file` is
@@ -287,7 +289,7 @@ pub async fn attempt_commit(
     editor_id: String,
 ) -> Result<WithWhatChanged<CommitOutcome>, CommandError> {
     let committing = async { editors.get(&editor_id)?.commit().await };
-    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, committing).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, Box::pin(committing)).await
 }
 
 #[tauri::command]
@@ -303,7 +305,7 @@ pub async fn attempt_abort(
         }
         Ok::<_, CommandError>(())
     };
-    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, dropping).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, Box::pin(dropping)).await
 }
 
 #[tauri::command]
@@ -335,7 +337,7 @@ pub async fn create_tool(
 ) -> Result<WithWhatChanged<ToolId>, CommandError> {
     let done =
         editors.close_once_handed_in(&editor_id, async |editor| editor.create_tool(&tools).await);
-    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, Box::pin(done)).await
 }
 
 #[tauri::command]
@@ -348,7 +350,7 @@ pub async fn publish_new_version(
     let done = editors.close_once_handed_in(&editor_id, async |editor| {
         editor.publish_new_version(&tools).await
     });
-    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, Box::pin(done)).await
 }
 
 #[tauri::command]
@@ -363,7 +365,7 @@ pub async fn create_change_request(
     let done = editors.close_once_handed_in(&editor_id, async |editor| {
         editor.create_change_request(&tools, &title, &summary).await
     });
-    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, Box::pin(done)).await
 }
 
 /// Someone else's tool, changed for this person alone: nothing goes to its author.
@@ -376,7 +378,7 @@ pub async fn customize_tool(
 ) -> Result<WithWhatChanged<()>, CommandError> {
     let done =
         editors.close_once_handed_in(&editor_id, async |editor| editor.customize(&tools).await);
-    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, Box::pin(done)).await
 }
 
 #[tauri::command]
@@ -389,7 +391,7 @@ pub async fn accept_change_request(
     let done = editors.close_once_handed_in(&editor_id, async |editor| {
         editor.accept_change_request(&tools).await
     });
-    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, Box::pin(done)).await
 }
 
 #[tauri::command]
@@ -403,7 +405,7 @@ pub async fn discard_editing(
         editors.discard(&editor_id);
         Ok::<_, CommandError>(())
     };
-    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, discarding).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, Box::pin(discarding)).await
 }
 
 #[tauri::command]
@@ -429,5 +431,5 @@ pub async fn decline_change_request(
     let declining = editors.close_once_handed_in(&editor_id, async |editor| {
         editor.decline_change_request(&tools).await
     });
-    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, declining).await
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, Box::pin(declining)).await
 }

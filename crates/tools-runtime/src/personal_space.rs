@@ -250,11 +250,11 @@ fn network_id() -> [u8; 32] {
 impl PersonalSpace {
     pub async fn open(credentials: Credentials, dir: &Path) -> Result<Self, PersonalSpaceError> {
         let database = dir.join(NETWORK_DATABASE);
-        let p2panda = p2panda::Node::builder()
+        let building = p2panda::Node::builder()
             .network_id(network_id())
             .credentials(credentials.clone())
-            .database_url(&format!("sqlite://{}?mode=rwc", database.display()))
-            .spawn()
+            .database_url(&format!("sqlite://{}?mode=rwc", database.display()));
+        let p2panda = Box::pin(building.spawn())
             .await
             .map_err(|error| PersonalSpaceError::Spawn(error.to_string()))?;
 
@@ -274,8 +274,7 @@ impl PersonalSpace {
                 .map_err(|error| PersonalSpaceError::Unreadable(error.to_string()))?;
             (space, ops)
         } else {
-            let created = p2panda
-                .create_space::<PersonalOp>()
+            let created = Box::pin(p2panda.create_space::<PersonalOp>())
                 .await
                 .map_err(|error| PersonalSpaceError::Unreadable(error.to_string()))?;
             std::fs::write(&space_id_path, created.0.id().to_hex().as_str())

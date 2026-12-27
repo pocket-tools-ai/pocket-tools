@@ -41,12 +41,12 @@ impl ToolTopics {
         if current.is_some_and(|open| open.gave_up_joining()) {
             self.close(&id).await;
         }
-        let opening = async {
+        let opening = Box::pin(async {
             match topic {
                 Topic::Public { .. } => self.open_public(topic).await,
                 Topic::Private { .. } => self.open_private(topic).await,
             }
-        };
+        });
         let open = self.open_topics.get_or_open(id, opening).await?;
         Ok(self.tool_topic_of(open))
     }
@@ -87,8 +87,11 @@ impl ToolTopics {
         if !self.store.topics.is_private(topic_type)? {
             return Err(StoreError::PublicTopicType(topic_type.to_string()).into());
         }
-        let (id, private, operations) =
-            SyncingPrivateTopic::create(&self.p2panda, self.signed_logs.clone()).await?;
+        let (id, private, operations) = Box::pin(SyncingPrivateTopic::create(
+            &self.p2panda,
+            self.signed_logs.clone(),
+        ))
+        .await?;
         let ephemeral = ephemeral_stream(&self.p2panda, &id).await?;
         let topic = self
             .store
@@ -208,7 +211,7 @@ impl ToolTopic {
         }
         let envelope =
             validated_envelope_to_publish(&topics.store, &topics.me, &id, op_type, payload, blobs)?;
-        let publishing = self.open.publish(envelope.clone());
+        let publishing = Box::pin(self.open.publish(envelope.clone()));
         publish_and_ingest(&topics.store, &id, &envelope, ingest_envelope, publishing).await
     }
 
@@ -283,9 +286,8 @@ impl ToolTopic {
             .register_member(member)
             .await
             .map_err(ToolNodeError::space)?;
-        membership
-            .joined_space()?
-            .add(member_id, access_level(access))
+        let space = membership.joined_space()?;
+        Box::pin(space.add(member_id, access_level(access)))
             .await
             .map_err(ToolNodeError::space)?;
         membership.refresh_members().await;
@@ -296,9 +298,8 @@ impl ToolTopic {
     pub async fn remove_member(&self, member: &Author) -> Result<(), ToolNodeError> {
         let membership = self.membership()?;
         let member = verifying_key(member).ok_or(ToolNodeError::NobodysKey(*member))?;
-        membership
-            .joined_space()?
-            .remove(member)
+        let space = membership.joined_space()?;
+        Box::pin(space.remove(member))
             .await
             .map_err(ToolNodeError::space)?;
         membership.refresh_members().await;

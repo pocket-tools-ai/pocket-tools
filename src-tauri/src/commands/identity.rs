@@ -59,5 +59,5 @@ pub async fn set_identity_permission(
         tool_id,
         permission,
     };
-    run_and_report_changed_tools(&tools, tools.set_identity_permission(said)).await
+    run_and_report_changed_tools(&tools, Box::pin(tools.set_identity_permission(said))).await
 }

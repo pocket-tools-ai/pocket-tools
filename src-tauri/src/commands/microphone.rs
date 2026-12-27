@@ -14,7 +14,11 @@ pub async fn set_microphone_permission(
     tool_id: ToolId,
     permission: Permission,
 ) -> Result<WithWhatChanged<()>, CommandError> {
-    run_and_report_changed_tools(&tools, tools.set_microphone_permission(tool_id, permission)).await
+    run_and_report_changed_tools(
+        &tools,
+        Box::pin(tools.set_microphone_permission(tool_id, permission)),
+    )
+    .await
 }
 
 #[tauri::command]
