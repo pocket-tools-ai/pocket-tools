@@ -88,6 +88,12 @@ pub struct ShownDraft {
     /// so it can only be proposed.
     pub changes_rules: bool,
     pub changed_other_tools: Vec<ChangedToolInfo>,
+    /// So the merge is not asked for again when the editor shows again, after
+    /// saving it failed.
+    pub customization_is_merged: bool,
+    /// Another of the person's devices made the customization, whose files never
+    /// came here: what this one saves takes its place.
+    pub replaces_customization_from_another_device: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -271,13 +277,25 @@ impl Editors {
                         backend.switch_to_version(next)?;
                     }
                     EditTarget::MergingCustomization {
+                        _authors_version_kept: tools
+                            .keep_bundle_while_held(&merging.authors_version)
+                            .await?,
                         merging: Box::new(merging),
                         is_merged: AtomicBool::new(false),
                     }
                 }
-                None => EditTarget::SomeoneElses {
-                    authors_version: tools.compiled_authors_version(tool_id).await?,
-                },
+                None => {
+                    let authors_version = tools.compiled_authors_version(tool_id).await?;
+                    EditTarget::SomeoneElses {
+                        _authors_version_kept: tools
+                            .keep_bundle_while_held(&authors_version)
+                            .await?,
+                        authors_version,
+                        replaces_customization_from_another_device: tools
+                            .has_customization_from_another_device(tool_id)
+                            .await,
+                    }
+                }
             },
         };
         Ok(self.add(Editor::new(target, draft, backend)))

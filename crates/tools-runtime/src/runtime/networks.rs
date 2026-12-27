@@ -132,9 +132,12 @@ impl ToolsRuntime {
         let record = self.tool_record(tool_id)?;
         let running = self.compiled_tool(tool_id).await?;
         let update = self.with_node(running, async |node| {
-            node.versions()
-                .check_newest_version(record.bundle_hash)
-                .await
+            let checked = node.versions().check_newest_version(record.bundle_hash);
+            let checked = checked.await?;
+            // Which of its proposals the author accepted says what the
+            // customization is brought onto the newest from.
+            self.refresh_known_versions(node).await?;
+            Ok::<_, ToolsRuntimeError>(checked)
         });
         let authors_version = match update.await?? {
             NewestVersionCheck::Ready { tool, .. } => tool,
@@ -143,13 +146,9 @@ impl ToolsRuntime {
                 return Ok(());
             }
             NewestVersionCheck::UpToDate | NewestVersionCheck::BundleNotArrivedYet => {
-                // Another of the person's devices may have moved the tool before
-                // this one brought the customization along.
-                let customization = self.customization(tool_id);
-                if customization.is_none_or(|it| it.made_on == record.bundle_hash) {
-                    return Ok(());
-                }
-                self.compiled_bundle(record.bundle_hash).await?
+                return self
+                    .bring_customization_along_with_changing_locked(tool_id)
+                    .await;
             }
         };
         self.set_installed_version(authors_version).await?;

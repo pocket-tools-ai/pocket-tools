@@ -18,7 +18,7 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_stream::StreamExt;
-use tool::{BundleHash, FunctionHash, RulesHash, ToolId};
+use tool::{BundleHash, FunctionHash, OpHash, RulesHash, ToolId};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
@@ -56,6 +56,10 @@ pub struct Customization {
     pub made_on: BundleHash,
     /// Always those of `made_on`: the rules are everyone's.
     pub rules: RulesHash,
+    /// The change requests proposed from it, oldest first. A newer proposal has
+    /// what they asked for in it, so it replaces those still waiting; one the
+    /// author accepted is what it is brought onto their version from.
+    pub proposals: Vec<OpHash>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -377,6 +381,7 @@ mod tests {
             bundle: bundle.repeat(64).parse().unwrap(),
             made_on: record().bundle_hash,
             rules: "d".repeat(64).parse().unwrap(),
+            proposals: vec!["f".repeat(64).parse().unwrap()],
         };
         let mut personal = PersonalSpaceContents::default();
         let mut then = |said: &str, op| {

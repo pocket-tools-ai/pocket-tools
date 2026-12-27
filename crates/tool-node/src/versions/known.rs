@@ -61,6 +61,12 @@ impl VersionsTopic {
 }
 
 impl KnownVersions {
+    pub fn change_request(&self, hash: OpHash) -> Option<&ChangeRequest> {
+        self.change_requests
+            .iter()
+            .find(|request| request.hash == hash)
+    }
+
     pub async fn change_requests_to_answer(&self, blobs: &Blobs) -> Vec<ChangeRequestInfo> {
         let mut to_answer = Vec::new();
         if !self.is_author {

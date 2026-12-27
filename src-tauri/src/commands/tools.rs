@@ -8,7 +8,9 @@ use crate::{
     changed::WithWhatChanged, cloning::clone_tool as clone_as, links, opened_tool_files,
     pending_installs::PendingInstalls,
 };
-use tools_runtime::{ChangeRequestInfo, PublishedCheck, ToolInfo, ToolsRuntime};
+use tools_runtime::{
+    ChangeRequestInfo, CustomizationState, PublishedCheck, ToolInfo, ToolsRuntime,
+};
 
 #[tauri::command]
 #[specta::specta]
@@ -236,4 +238,15 @@ pub async fn catch_up_on_change_requests(
 ) -> Result<(), CommandError> {
     tools.fetch_change_requests_of_all_tools().await;
     Ok(())
+}
+
+/// Another of the person's devices may have moved the tool on: what is told after
+/// is whether it still diverges once brought along here.
+#[tauri::command]
+#[specta::specta]
+pub async fn bring_customization_along(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+) -> Result<WithWhatChanged<Option<CustomizationState>>, CommandError> {
+    run_and_report_changed_tools(&tools, tools.bring_customization_along(tool_id)).await
 }

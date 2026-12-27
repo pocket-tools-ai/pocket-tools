@@ -450,6 +450,14 @@ impl Attempt {
         }
     }
 
+    /// For a draft not known to work as it is, such as a customization not merged
+    /// yet. A question changes nothing, so it is never checked.
+    pub fn require_check(&mut self) {
+        if matches!(self.mode, Mode::Change) {
+            self.checked = false;
+        }
+    }
+
     pub fn is_unchecked(&self) -> bool {
         !self.checked
     }

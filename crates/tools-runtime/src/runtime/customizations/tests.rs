@@ -332,24 +332,252 @@ async fn the_rules_and_the_authors_own_tool_cannot_be_customized() {
     joan.close().await;
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_proposal_from_a_customized_tool_replaces_those_still_waiting() {
-    let (marta, joan, compra) = joans_customization().await;
-    let first = propose(&joan, compra, restyled()).await;
-    let green = restyled().ui("style.css", "h1 { color: green }");
-    customize(&joan, compra, green.clone()).await;
-    let second = propose(&joan, compra, green).await;
+async fn customize_and_propose(device: &Device, tool_id: ToolId, files: TestTool) -> tool::OpHash {
+    let made_on = authors_version(device, tool_id);
+    let proposing = device.tools.customize_and_propose(
+        tool_id,
+        files.clone().bundle(),
+        made_on,
+        files.bundle(),
+        "Llista.".to_string(),
+    );
+    proposing.await.unwrap()
+}
 
-    let mine = joan.tools.my_change_requests(compra).await.unwrap();
-    let mine: Vec<_> = mine.iter().map(|it| (it.hash, it.state)).collect();
-    assert_eq!(mine, [(second, RequestState::Waiting)]);
-    let to_answer = until("Marta has only the newest to answer", async || {
+async fn my_requests(device: &Device, tool_id: ToolId) -> Vec<(tool::OpHash, RequestState)> {
+    let mine = device.tools.my_change_requests(tool_id).await.unwrap();
+    let mut mine: Vec<_> = mine.iter().map(|it| (it.hash, it.state)).collect();
+    mine.sort_by_key(|(hash, _)| *hash);
+    mine
+}
+
+fn sorted<T: Ord>(mut all: Vec<T>) -> Vec<T> {
+    all.sort();
+    all
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_proposal_from_a_customization_replaces_only_those_it_proposed_before() {
+    let (marta, joan, compra) = joans_customization().await;
+    let first = customize_and_propose(&joan, compra, restyled()).await;
+    // Of the author's version, and so none of the customization's.
+    let apart = propose(&joan, compra, shopping_list().file("AGENTS.md", "Notes")).await;
+    let green = restyled().ui("style.css", "h1 { color: green }");
+    let second = customize_and_propose(&joan, compra, green).await;
+    let waiting = |all: Vec<tool::OpHash>| {
+        let all = sorted(all).into_iter();
+        all.map(|it| (it, RequestState::Waiting))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        my_requests(&joan, compra).await,
+        waiting(vec![apart, second])
+    );
+    let to_answer = until("Marta has only those to answer", async || {
         open_until_versions_arrive(&marta, compra).await;
         let to_answer = marta.tools.change_requests_to_answer(compra).await.unwrap();
-        (to_answer.len() == 1 && to_answer[0].hash == second).then_some(to_answer)
+        let to_answer = sorted(to_answer.iter().map(|it| it.hash).collect::<Vec<_>>());
+        (to_answer == sorted(vec![apart, second])).then_some(to_answer)
     })
     .await;
-    assert_ne!(to_answer[0].hash, first);
+    assert!(!to_answer.contains(&first));
+
+    // Gone back to the original, the next customization proposes on its own.
+    joan.tools.remove_customization(compra).await.unwrap();
+    let third = customize_and_propose(&joan, compra, restyled()).await;
+    assert_eq!(
+        my_requests(&joan, compra).await,
+        waiting(vec![apart, second, third])
+    );
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_customization_is_proposed_with_it_or_not_at_all() {
+    let (marta, joan, compra) = joans_customization().await;
+    let made_on = authors_version(&joan, compra);
+    let long = "a".repeat(tool_store::MAX_SUMMARY_CHARS + 10);
+    let refused = joan.tools.customize_and_propose(
+        compra,
+        with_quantities().bundle(),
+        made_on,
+        with_quantities().bundle(),
+        long.clone(),
+    );
+    assert!(matches!(refused.await, Err(ToolsRuntimeError::Refused(_))));
+    assert!(my_requests(&joan, compra).await.is_empty());
+    assert_eq!(page_of(&joan, compra).await, "<h1>Llista</h1>");
+
+    // What the model wrote is cut to what a request can say.
+    let green = restyled().ui("style.css", "h1 { color: green }");
+    let proposing = joan.tools.customize_and_propose(
+        compra,
+        green.clone().bundle(),
+        made_on,
+        green.bundle(),
+        long,
+    );
+    proposing.await.unwrap();
+    let mine = joan.tools.my_change_requests(compra).await.unwrap();
+    assert_eq!(
+        mine[0].summary.chars().count(),
+        tool_store::MAX_SUMMARY_CHARS
+    );
+    assert_eq!(style_of(&joan, compra).await, "h1 { color: green }");
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_customization_merged_into_the_authors_version_takes_back_what_it_proposed() {
+    let (marta, joan, compra) = joans_customization().await;
+    customize_and_propose(&joan, compra, restyled()).await;
+    let removing = joan
+        .tools
+        .remove_customization_withdrawing_its_proposals(compra);
+    removing.await.unwrap();
+    assert_eq!(state(&joan, compra).await, None);
+    assert!(my_requests(&joan, compra).await.is_empty());
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_proposal_accepted_with_changes_leaves_of_the_customization_what_came_after() {
+    let (marta, joan, compra) = joans_customization().await;
+    let proposed = customize_and_propose(&joan, compra, restyled()).await;
+    let green = restyled().ui("style.css", "h1 { color: green }");
+    customize(&joan, compra, green).await;
+    until("the request reaches Marta", async || {
+        open_until_versions_arrive(&marta, compra).await;
+        let bundles = marta.tools.change_request_bundles(compra, proposed).await;
+        bundles.ok()
+    })
+    .await;
+    // She changes the very file it changed.
+    let changed = shopping_list().ui("index.html", "<h1>Llista!</h1>");
+    let accepting = marta
+        .tools
+        .accept_change_request(compra, proposed, changed.bundle());
+    accepting.await.unwrap();
+
+    reopen_on_newer_version(&joan, compra).await;
+    assert_eq!(
+        state(&joan, compra).await,
+        Some(CustomizationState::Applied)
+    );
+    assert_eq!(page_of(&joan, compra).await, "<h1>Llista!</h1>");
+    assert_eq!(style_of(&joan, compra).await, "h1 { color: green }");
+    marta.close().await;
+    joan.close().await;
+}
+
+/// Brought to the author's newest version as another of the person's devices
+/// would, which leaves the customization to this one.
+async fn record_moved_by_another_device(device: &Device, tool_id: ToolId) {
+    let before = authors_version(device, tool_id);
+    let newest = until("the newest version arrives", async || {
+        let tool = device.tools.compiled_tool(tool_id).await.unwrap();
+        let checking = device.tools.with_node(tool, async |node| {
+            node.versions().check_newest_version(before).await.unwrap()
+        });
+        match checking.await.unwrap() {
+            tool_node::NewestVersionCheck::Ready { bundle, .. } => Some(bundle),
+            _ => {
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                None
+            }
+        }
+    })
+    .await;
+    let moved = crate::personal_space::ToolRecord {
+        tool_id,
+        bundle_hash: newest,
+    };
+    let installed = crate::personal_space::PersonalOp::ToolInstalled(moved);
+    device
+        .tools
+        .personal_space
+        .publish(installed)
+        .await
+        .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_customization_another_device_left_behind_is_brought_along_here() {
+    let (marta, joan, compra) = joans_customization().await;
+    let green = shopping_list().ui("style.css", "h1 { color: green }");
+    let publishing = marta.tools.publish_new_version(compra, green.bundle());
+    publishing.await.unwrap();
+    record_moved_by_another_device(&joan, compra).await;
+
+    until("it is brought along by itself", async || {
+        let applied = state(&joan, compra).await == Some(CustomizationState::Applied);
+        applied.then_some(())
+    })
+    .await;
+    assert_eq!(page_of(&joan, compra).await, "<h1>Llista</h1>");
+    assert_eq!(style_of(&joan, compra).await, "h1 { color: green }");
+    let brought_along = joan.tools.bring_customization_along(compra).await;
+    assert_eq!(brought_along.unwrap(), Some(CustomizationState::Applied));
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_another_device_does_to_a_customization_runs_here_too() {
+    let (marta, joan, compra) = joans_customization().await;
+    let authors = joan.tools.compiled_authors_version(compra).await.unwrap();
+    assert_eq!(authors.bundle().hash(), authors_version(&joan, compra));
+    let node = joan.tools.open(compra).await.unwrap();
+    assert_eq!(
+        node.tool().ui_file("index.html").unwrap(),
+        b"<h1>Llista</h1>"
+    );
+
+    let removed = crate::personal_space::PersonalOp::CustomizationRemoved { tool_id: compra };
+    joan.tools.personal_space.publish(removed).await.unwrap();
+    until("the author's version runs", async || {
+        let node = joan.tools.node_of_open_tool(compra).await.unwrap();
+        (node.tool().ui_file("index.html").unwrap() == b"<h1>Hola</h1>").then_some(())
+    })
+    .await;
+    assert_eq!(page_of(&joan, compra).await, "<h1>Hola</h1>");
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_customization_whose_files_are_on_another_device_runs_there_only() {
+    let (marta, joan, compra) = joans_customization().await;
+    assert!(
+        !joan
+            .tools
+            .has_customization_from_another_device(compra)
+            .await
+    );
+    let elsewhere = crate::personal_space::Customization {
+        bundle: "e".repeat(64).parse().unwrap(),
+        made_on: authors_version(&joan, compra),
+        rules: joan.tools.compiled_tool(compra).await.unwrap().rules_hash(),
+        proposals: Vec::new(),
+    };
+    let customized = crate::personal_space::PersonalOp::Customized {
+        tool_id: compra,
+        customization: elsewhere,
+    };
+    joan.tools.personal_space.publish(customized).await.unwrap();
+    assert!(
+        joan.tools
+            .has_customization_from_another_device(compra)
+            .await
+    );
+    assert_eq!(state(&joan, compra).await, None);
+    until("the author's version runs", async || {
+        (page_of(&joan, compra).await == "<h1>Hola</h1>").then_some(())
+    })
+    .await;
     marta.close().await;
     joan.close().await;
 }

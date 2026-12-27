@@ -24,7 +24,7 @@ pub use bridged_calls::{
     DecisionNeeded, UndecidedCall,
 };
 pub use changes::{ToolsChange, ToolsSnapshot};
-pub use customizations::{CustomizationState, CustomizationToMerge};
+pub use customizations::{CustomizationState, CustomizationToMerge, KeptBundle};
 pub use data_copy::DataCopy;
 pub use identity::{AvatarChange, IdentityPermission};
 pub use networks::{ToolEvent, ToolEventKind};
@@ -91,6 +91,7 @@ pub struct ToolsRuntime {
     catching_up: Arc<AtomicBool>,
     /// The topics a tool follows may have changed while its node ran.
     nodes_closed: Arc<tokio::sync::watch::Sender<()>>,
+    following_personal_space: Arc<std::sync::OnceLock<tokio::task::JoinHandle<()>>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -144,11 +145,17 @@ impl ToolsRuntime {
             known_versions: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
             catching_up: Arc::default(),
             nodes_closed: Arc::new(tokio::sync::watch::Sender::new(())),
+            following_personal_space: Arc::default(),
         };
+        let following = runtime.follow_personal_space();
+        let _ = runtime.following_personal_space.set(following);
         Ok((runtime, tool_events))
     }
 
     pub async fn shut_down(&self) {
+        if let Some(following) = self.following_personal_space.get() {
+            following.abort();
+        }
         self.close_all().await;
         self.personal_space.close().await;
     }

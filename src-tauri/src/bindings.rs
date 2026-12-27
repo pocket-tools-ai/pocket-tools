@@ -29,6 +29,7 @@ pub fn typed_commands_and_events() -> Builder<Wry> {
             commands::tools::catch_up_on_change_requests,
             commands::tools::clone_tool,
             commands::tools::remove_customization,
+            commands::tools::bring_customization_along,
             open_requests::take_open_requests,
             open_requests::fix_tool_in_launcher,
             commands::editor::open_editor,

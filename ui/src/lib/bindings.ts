@@ -36,6 +36,11 @@ export const commands = {
 	cloneTool: (toolId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("clone_tool", { toolId, name }, options),
 	/**  Back to the author's version, without the person's changes. */
 	removeCustomization: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("remove_customization", { toolId }, options),
+	/**
+	 *  Another of the person's devices may have moved the tool on: what is told after
+	 *  is whether it still diverges once brought along here.
+	 */
+	bringCustomizationAlong: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<CustomizationState | null>>("bring_customization_along", { toolId }, options),
 	takeOpenRequests: (options?: InvokeOptions) => __TAURI_INVOKE<OpenRequest[]>("take_open_requests", undefined, options),
 	fixToolInLauncher: (toolId: string, request: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("fix_tool_in_launcher", { toolId, request }, options),
 	openEditor: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedEditor>("open_editor", { toolId }, options),
@@ -367,6 +372,16 @@ export type ShownDraft = {
 	 */
 	changesRules: boolean,
 	changedOtherTools: ChangedToolInfo[],
+	/**
+	 *  So the merge is not asked for again when the editor shows again, after
+	 *  saving it failed.
+	 */
+	customizationIsMerged: boolean,
+	/**
+	 *  Another of the person's devices made the customization, whose files never
+	 *  came here: what this one saves takes its place.
+	 */
+	replacesCustomizationFromAnotherDevice: boolean,
 };
 
 export type Target = {
