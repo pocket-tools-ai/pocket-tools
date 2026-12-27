@@ -92,23 +92,29 @@ export class AgentTurns {
 	private isTurnUnderWay = false;
 	private isTurnHidden = false;
 	private isTurnShown = false;
-	private lastHeard = '';
+	private lastSpoken = '';
 
 	constructor(onSaid: (text: string, newTurn: boolean) => void) {
 		this.onSaid = onSaid;
 	}
 
-	heard(spokenSoFar: string | null) {
-		if (!spokenSoFar || spokenSoFar === this.lastHeard) return;
-		this.lastHeard = spokenSoFar;
-		this.show(spokenSoFar);
+	/** As a response begins, and as the person speaks over one: also after a
+	 * turn that was never written, or had no words but voice tags. */
+	startTurn() {
+		this.isTurnUnderWay = false;
+		this.isTurnShown = false;
+		this.lastSpoken = '';
+	}
+
+	spokenSoFar(spoken: string | null) {
+		if (!spoken || spoken === this.lastSpoken) return;
+		this.lastSpoken = spoken;
+		this.show(spoken);
 	}
 
 	written(said: string) {
 		this.show(said);
-		this.isTurnUnderWay = false;
-		this.isTurnShown = false;
-		this.lastHeard = '';
+		this.startTurn();
 	}
 
 	private show(text: string) {
@@ -124,12 +130,15 @@ export class AgentTurns {
 	}
 }
 
-/** What the editor tells the agent waits until the agent is quiet: told while
- * it speaks, ElevenLabs cuts it off mid-sentence. */
+/** What the editor tells the agent waits until both the agent and the person
+ * have been quiet for a moment: told while the agent speaks, ElevenLabs cuts
+ * it off mid-sentence; told as the person begins to speak, it answers the
+ * editor over them. */
 export class EditorMessages {
 	private send: (text: string) => void;
 	private waiting: string[] = [];
 	private isAgentSpeaking = false;
+	private isPersonSpeaking = false;
 	private quietTimer?: ReturnType<typeof setTimeout>;
 
 	constructor(send: (text: string) => void) {
@@ -138,25 +147,48 @@ export class EditorMessages {
 
 	tell(text: string) {
 		this.waiting.push(text);
-		if (!this.isAgentSpeaking && !this.quietTimer) this.sendWaiting();
+		if (!this.isAnyoneSpeaking && !this.quietTimer) this.sendWaiting();
 	}
 
 	agentSpeaks(speaking: boolean) {
+		if (speaking === this.isAgentSpeaking) return;
 		this.isAgentSpeaking = speaking;
+		this.waitForQuiet();
+	}
+
+	personSpeaks(speaking: boolean) {
+		if (speaking === this.isPersonSpeaking) return;
+		this.isPersonSpeaking = speaking;
+		this.waitForQuiet();
+	}
+
+	/** For the talk that begins again after this one dropped. */
+	takeWaiting(): string[] {
 		clearTimeout(this.quietTimer);
 		this.quietTimer = undefined;
-		// Its voice pauses when the next words are late, and goes on.
-		if (!speaking)
+		const waiting = this.waiting;
+		this.waiting = [];
+		return waiting;
+	}
+
+	dropWaiting() {
+		this.takeWaiting();
+	}
+
+	private get isAnyoneSpeaking() {
+		return this.isAgentSpeaking || this.isPersonSpeaking;
+	}
+
+	private waitForQuiet() {
+		clearTimeout(this.quietTimer);
+		this.quietTimer = undefined;
+		// A voice pauses between words, and the agent's when its next words are
+		// late, and goes on.
+		if (!this.isAnyoneSpeaking)
 			this.quietTimer = setTimeout(() => {
 				this.quietTimer = undefined;
 				this.sendWaiting();
 			}, QUIET_BEFORE_TELLING_MS);
-	}
-
-	forget() {
-		clearTimeout(this.quietTimer);
-		this.quietTimer = undefined;
-		this.waiting = [];
 	}
 
 	private sendWaiting() {
@@ -180,23 +212,54 @@ const microphoneHearsSpeakers = navigator.userAgent.includes('X11');
 // and the agent about 0.3. Scaled so that speech reaches the top.
 const PERSON_LEVEL_SCALE = 14;
 const MODEL_LEVEL_SCALE = 2.5;
+// Half of what speech reaches: a room's hum is not the person speaking.
+const PERSON_SPEAKS_ABOVE = 0.02;
+const VOICE_SOUNDS_ABOVE = 0.01;
+const VOICE_HELD_BACK_AFTER_MS = 1500;
+const SOUND_CHECK_INTERVAL_MS = 100;
 
 export async function startRealtimeVoice(
 	options: VoiceOptions,
 ): Promise<Voice> {
 	let isClosedByUs = false;
 	let isPersonListening = true;
-	let isAgentSpeaking = false;
+	// As ElevenLabs tells it, never from our own microphone starting or
+	// stopping, which changes the client's mode too.
+	let isVoiceSpeaking = false;
+	let isVoiceHeard = false;
+	let voiceLastSoundedAt = 0;
 	// The talk begins listening.
 	let isMicrophoneOn = true;
-	const switchMicrophone = () => {
-		const on =
-			isPersonListening && !(microphoneHearsSpeakers && isAgentSpeaking);
+	const applyMicrophone = () => {
+		const on = isPersonListening && !(microphoneHearsSpeakers && isVoiceHeard);
 		if (on === isMicrophoneOn) return;
 		isMicrophoneOn = on;
 		if (on) client.startListening();
 		else client.stopListening();
 	};
+	const voiceIsHeard = (heard: boolean) => {
+		if (heard === isVoiceHeard) return;
+		isVoiceHeard = heard;
+		options.onSpeaking(heard);
+		editorMessages.agentSpeaks(heard);
+		applyMicrophone();
+	};
+	const checkSound = () => {
+		const audio = client.audio;
+		const now = Date.now();
+		if ((audio?.outputLevel ?? 0) > VOICE_SOUNDS_ABOVE)
+			voiceLastSoundedAt = now;
+		// A webview may hold the voice's sound back, and ElevenLabs then speaks
+		// for ever: on Linux the microphone would stay off, and what the editor
+		// tells it would wait for good.
+		voiceIsHeard(
+			isVoiceSpeaking && now - voiceLastSoundedAt < VOICE_HELD_BACK_AFTER_MS,
+		);
+		editorMessages.personSpeaks(
+			isMicrophoneOn && (audio?.inputLevel ?? 0) > PERSON_SPEAKS_ABOVE,
+		);
+	};
+	let checkingSound: ReturnType<typeof setInterval> | undefined;
 
 	const agentTurns = new AgentTurns(options.onSaid);
 	const editorMessages = new EditorMessages(text => {
@@ -221,7 +284,14 @@ export async function startRealtimeVoice(
 	);
 
 	const client = new RealtimeClient({
-		adapter: elevenlabsRealtime(),
+		adapter: elevenlabsRealtime({
+			onVoiceSpeaking: speaking => {
+				isVoiceSpeaking = speaking;
+				if (speaking) voiceLastSoundedAt = Date.now();
+				voiceIsHeard(speaking);
+			},
+			onResponseBegins: () => agentTurns.startTurn(),
+		}),
 		getToken: voiceTalkToken,
 		tools,
 		onMessage: message => {
@@ -233,22 +303,15 @@ export async function startRealtimeVoice(
 				options.onHeard(line.text);
 			} else agentTurns.written(line.text);
 		},
-		onModeChange: mode => {
-			// The microphone stopped, by the person or while the agent speaks: it
-			// says nothing of the agent.
-			if (mode === 'idle') return;
-			isAgentSpeaking = mode === 'speaking';
-			options.onSpeaking(isAgentSpeaking);
-			editorMessages.agentSpeaks(isAgentSpeaking);
-			switchMicrophone();
-		},
+		onInterrupted: () => agentTurns.startTurn(),
 		onDisconnect: () => {
-			editorMessages.forget();
-			if (!isClosedByUs) options.onClosed(new Error('the talk ended'));
+			clearInterval(checkingSound);
+			const untold = editorMessages.takeWaiting();
+			if (!isClosedByUs) options.onClosed(new Error('the talk ended'), untold);
 		},
 	});
 	client.onStateChange(state =>
-		agentTurns.heard(state.pendingAssistantTranscript),
+		agentTurns.spokenSoFar(state.pendingAssistantTranscript),
 	);
 
 	// The app lets the webview have the microphone only when it expects it.
@@ -259,8 +322,11 @@ export async function startRealtimeVoice(
 		client.destroy();
 		throw error;
 	}
-	agentTurns.hidesNextTurn = options.openingIsRetold ?? false;
+	checkingSound = setInterval(checkSound, SOUND_CHECK_INTERVAL_MS);
+	agentTurns.hidesNextTurn = options.hidesAnswerToOpening ?? false;
 	client.sendText(options.opening);
+	const untold = options.untoldByEarlierTalk ?? [];
+	if (untold.length > 0) editorMessages.tell(untold.join('\n\n'));
 	if (options.requestUnderWay)
 		startRequest(
 			'what was under way before this talk',
@@ -271,7 +337,7 @@ export async function startRealtimeVoice(
 	return {
 		setListening(wanted) {
 			isPersonListening = wanted;
-			switchMicrophone();
+			applyMicrophone();
 		},
 		levels() {
 			const audio = client.audio;
@@ -285,7 +351,7 @@ export async function startRealtimeVoice(
 		close() {
 			if (isClosedByUs) return;
 			isClosedByUs = true;
-			editorMessages.forget();
+			editorMessages.dropWaiting();
 			void client.disconnect().finally(() => client.destroy());
 		},
 	};

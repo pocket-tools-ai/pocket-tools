@@ -4,7 +4,6 @@
 
 	import ChangeRequestSheet from '../../lib/ChangeRequestSheet.svelte';
 	import MdiIcon from '../../lib/MdiIcon.svelte';
-	import type { ChangeRequestInfo } from '../../lib/bindings';
 	import {
 		myRequestStateLabel,
 		titleOrChangedFiles,
@@ -19,11 +18,7 @@
 
 	const received = requestsToAnswer();
 	const sent = myRequests();
-	let shown = $state<{
-		tool: Tool;
-		request: ChangeRequestInfo;
-		isSent: boolean;
-	}>();
+	let shown = $state<{ tool: Tool; hash: string; isMine: boolean }>();
 	const isEmpty = $derived(
 		!received.isPending &&
 			!sent.isPending &&
@@ -52,7 +47,7 @@
 					text={titleOrChangedFiles(request)}
 					data-testid="requests-request"
 					data-behind-main={request.isBehindMain}
-					onClick={() => (shown = { tool, request, isSent: false })}
+					onClick={() => (shown = { tool, hash: request.hash, isMine: false })}
 				>
 					{#snippet media()}
 						{#if tool.iconUrl}<img
@@ -77,7 +72,7 @@
 					text={titleOrChangedFiles(request)}
 					data-testid="requests-sent"
 					data-state={request.state}
-					onClick={() => (shown = { tool, request, isSent: true })}
+					onClick={() => (shown = { tool, hash: request.hash, isMine: true })}
 				>
 					{#snippet media()}
 						{#if tool.iconUrl}<img
@@ -92,7 +87,7 @@
 	{/if}
 {/if}
 {#if shown}
-	{#key shown.request.hash}
+	{#key shown.hash}
 		<ChangeRequestSheet {...shown} onclose={() => (shown = undefined)} />
 	{/key}
 {/if}

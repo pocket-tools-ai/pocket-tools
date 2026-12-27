@@ -458,7 +458,11 @@ text, and the four calls the voice may make. `realtime-voice.ts` is the one
 implementation, on TanStack AI's realtime client with its ElevenLabs
 adapter: another provider is another adapter and its token from the gateway.
 A patch of ours (`patches/`) makes the adapter mute the microphone, which it
-otherwise only says it does.
+otherwise only says it does. It also forwards what the voice says as each
+chunk of it plays, which ElevenLabs otherwise writes only once the model
+wrote it all, a second or more after the voice began; ElevenLabs' own mode,
+apart from the client's, which our microphone starting and stopping changes
+too; when a response begins; and when the person speaks over one.
 
 `agent.ts` is what the agent is: its prompt, the same for every talk, and its
 four functions. `scripts/voice-agent.mts` (`just dev voice-agent`) writes
@@ -466,15 +470,28 @@ them to ElevenLabs, and the app declares the same functions as client tools.
 What differs per talk the editor tells the agent as it begins, in a message
 plainly its own, "(Not the person but the editor: …)": the tool's name,
 whether it is new, what was said in the editor before, and whether to greet,
-which only the first talk of an editor does. How a change or a question
-ended goes the same way, a plan to be read whole. Told less plainly, the
-model answered the editor as if the person had said it.
+which only the first talk of an editor does. Opened on a change request, the
+first talk instead reads them what the editor said the change does, and
+what it couldn't bring over of it, and then waits; if the editor couldn't
+say what it does, the talk only waits. How a change or a question ended
+goes the same way, a plan to be read whole. Told less plainly, the model
+answered the editor as if the person had said it.
+
+What the editor tells the voice waits until both the voice and the person
+have been quiet for half a second: told while the voice speaks, ElevenLabs
+cuts it off mid-sentence, and told as the person begins to speak, it would
+answer the editor over them. A voice that ElevenLabs says speaks, but whose
+sound has stayed silent for a second and a half, is taken as quiet: a
+webview may hold its sound back, and it would otherwise speak for ever. What
+a talk that broke had still to tell goes to the one begun again.
 
 The voice is told to speak the person's language, Catalan unless they speak
 another, to say a few words before it calls, and never to describe a tool it
 cannot see. Each of its turns, and each of the person's, is a line of the
-conversation; what the editor tells it is not. The tags it directs its voice
-with, such as `[cheerful]`, are left out of what is shown.
+conversation, which grows as the voice is heard; what the editor tells it is
+not. Nor is the turn that answers it, nor the one that reads a change
+request aloud: they retell what the conversation shows already. The tags it
+directs its voice with, such as `[cheerful]`, are left out of what is shown.
 
 The slow calls are answered as they begin, and the agent is told later how
 they ended: so the person can go on talking, or stop it, meanwhile.
@@ -485,8 +502,10 @@ where the mic starts another. While a change is made it stays, to say what
 changed. A talk that broke, after lasting over a minute, is begun again with
 what was said until then, and nobody is greeted again.
 
-On a computer the webview cancels no echo of what it plays: there the voice
-may hear itself, unless the person uses headphones.
+On Linux the webview, WebKitGTK, puts what the speakers play into the
+microphone whatever echo cancellation asks, and the voice answered itself:
+there the microphone is off while the voice speaks, and the person can't
+talk over it. The other webviews cancel the echo, and they can.
 
 ## Left out on purpose
 

@@ -442,22 +442,23 @@ into one live list per tool, which the launcher subscribes to:
 
 - **For the author, the open requests.** The **Propostes de canvis** tab has
   a badge with how many there are, and so does the **Manage** entry of a
-  tool's menu, which opens the tool's **manage page**. Under **Suggested changes** it lists
-  one item per open request, newest first, each with the tool's name and
-  icon, when it was sent, and its title or, without one, which files it
-  changes. The tab lists them under **Rebudes**, for every tool at once. The
-  list is live: a request that arrives shows up, and one that is answered
-  goes. Tapping one opens a sheet with the tool, when it was sent, the title
-  and the whole summary (or that there is none), and whether it changes the
-  rules or was made on an older version. Its **Revisa** opens it in the
-  editor (see [Looking at one](#looking-at-one)).
+  tool's menu, which opens the tool's **manage page**. The tab lists them
+  under **Rebudes**, for every tool at once: one item per open request,
+  newest first, each with the tool's name and icon, when it was sent, and
+  its title or, without one, which files it changes. The list is live: a
+  request that arrives shows up, and one that is answered goes. Tapping one
+  opens a sheet with the tool, when it was sent, the title and the whole
+  summary (or that there is none), and whether it changes the rules or was
+  made on an older version. Its **Revisa** opens it in the editor (see
+  [Looking at one](#looking-at-one)). The sheet follows the request as it
+  changes, and closes once it is answered or withdrawn.
 - **For anyone else, their own requests.** The tool's manage page shows the
   newest, whether it is waiting, accepted or declined, and its title or
   files. The **Propostes de canvis** tab lists all of them that aren't
   withdrawn under **Enviades**, for every tool, newest first, each with its
   state, when it was sent and its title or files. Tapping one, there or on
-  the manage page, opens the same sheet as the author's, with its state.
-  While it waits, its **Retira la proposta** withdraws it, after asking; an
+  the manage page, opens the same sheet as the author's, with its state as
+  it changes. While it waits, its **Retira la proposta** withdraws it, after asking; an
   answered one has nothing to do.
   An accepted one reaches them as any version does, the next time they open
   the tool.

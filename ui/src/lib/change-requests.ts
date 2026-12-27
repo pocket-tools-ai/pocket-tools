@@ -40,11 +40,11 @@ export function titleOrChangedFiles(request: ChangeRequestInfo) {
 	return request.changedFiles?.map(shownPath).join(', ') ?? '';
 }
 
-export function factsOf(request: ChangeRequestInfo) {
-	const facts = [];
-	if (request.changesRules) facts.push(m.change_request_changes_rules());
-	if (request.isBehindMain) facts.push(m.change_request_behind_main());
-	return facts;
+export function requestFlags(request: ChangeRequestInfo) {
+	const flags = [];
+	if (request.changesRules) flags.push(m.change_request_changes_rules());
+	if (request.isBehindMain) flags.push(m.change_request_behind_main());
+	return flags;
 }
 
 type ShownRequestState = Exclude<RequestState, 'withdrawn'>;

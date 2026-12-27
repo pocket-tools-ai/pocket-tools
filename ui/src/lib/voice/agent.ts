@@ -89,10 +89,17 @@ export interface Line {
 	text: string;
 }
 
+/** What the editor said of the change request it opened on. */
+export interface ChangeRequestDescription {
+	whatItDoes: string;
+	leftOut?: string;
+}
+
 /** The first talk of an editor greets them, or reads them what the editor
  * said of the change request they opened; a talk that takes over from one
  * that ended waits for them. */
-export type TalkStart = 'greet' | 'wait' | { readAloud: string };
+export type TalkStart =
+	'greet' | 'wait' | { readAloud: ChangeRequestDescription };
 
 /** What the agent is told as a talk begins. */
 export function talkOpening({
@@ -109,9 +116,14 @@ export function talkOpening({
 	const tool = isBlank
 		? `The tool is "${toolName}", new and still empty.`
 		: `The tool is "${toolName}".`;
-	if (typeof start === 'object')
+	if (typeof start === 'object') {
+		const { whatItDoes, leftOut } = start.readAloud;
+		const alsoLeftOut = leftOut
+			? ` Then tell them too, in one short sentence, what the editor could not bring over of it: «${leftOut}»`
+			: '';
 		// Not with the rest of what was said, which it never speaks of.
-		return `${FROM_THE_EDITOR} the talk begins. ${tool} The person opened a change that someone proposed to them for it, and is trying it now. The editor describes it so: «${start.readAloud}» Tell them now, in your words, all of what it does. Then say nothing more until they speak.)`;
+		return `${FROM_THE_EDITOR} the talk begins. ${tool} The person opened a change that someone proposed to them for it, and is trying it now. The editor describes what it does so: «${whatItDoes}» Tell them now, in your words, all of what it does.${alsoLeftOut} Then say nothing more until they speak.)`;
+	}
 	const said = before
 		.slice(-12)
 		.map(line => `${line.from === 'person' ? 'Person' : 'You'}: ${line.text}`)

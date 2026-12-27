@@ -2,7 +2,11 @@ import type { OrbState } from '../VoiceOrb.svelte';
 import { toast } from '../dialogs';
 import { type GatewayRefusalReason, refusalReasonOf } from '../gateway';
 import { m } from '../paraglide/messages.js';
-import { type TalkStart, talkOpening } from '../voice/agent';
+import {
+	type ChangeRequestDescription,
+	type TalkStart,
+	talkOpening,
+} from '../voice/agent';
 import { type Line, type Voice, startVoice } from '../voice/voice';
 import type { Conversation } from './conversation.svelte';
 import type { Draft } from './draft';
@@ -28,7 +32,8 @@ export class LiveTalk {
 	/** The ids of the lines still being said. */
 	private growingLineIds: Partial<Record<Line['from'], string>> = {};
 	private requestUnderWay?: Promise<string>;
-	private changeRequestDescribed?: string;
+	private descriptionToReadAloud?: ChangeRequestDescription;
+	private untoldByDroppedTalk: string[] = [];
 	private draft: Draft;
 	private conversation: Conversation;
 
@@ -70,17 +75,15 @@ export class LiveTalk {
 			: 'connecting';
 	}
 
-	/** `changeRequestDescribed`, what the editor said of the change request it
-	 * opened on, is read to them. */
-	beginFirst(changeRequestDescribed?: string) {
-		this.changeRequestDescribed = changeRequestDescribed;
+	beginFirst(descriptionToReadAloud?: ChangeRequestDescription) {
+		this.descriptionToReadAloud = descriptionToReadAloud;
 		if (!this.left && this.firstTalkPending) this.begin();
 	}
 
 	private talkStart(): TalkStart {
 		if (this.talkedBefore) return 'wait';
-		if (this.changeRequestDescribed)
-			return { readAloud: this.changeRequestDescribed };
+		if (this.descriptionToReadAloud)
+			return { readAloud: this.descriptionToReadAloud };
 		// Not over what is already shown, such as what they typed.
 		return this.conversation.lines.length === 0 ? 'greet' : 'wait';
 	}
@@ -103,8 +106,9 @@ export class LiveTalk {
 					before: conversation.lines.map(({ from, text }) => ({ from, text })),
 					start,
 				}),
-				openingIsRetold: typeof start === 'object',
+				hidesAnswerToOpening: typeof start === 'object',
 				requestUnderWay: this.requestUnderWay,
+				untoldByEarlierTalk: this.untoldByDroppedTalk,
 				calls: {
 					requestChange: request =>
 						this.follow(conversation.ask('change', request)),
@@ -119,9 +123,10 @@ export class LiveTalk {
 				onSaid: (said, newTurn) => this.turnGrew('agent', said, newTurn),
 				onHeard: heard => this.turnGrew('person', heard, true),
 				onSpeaking: now => (this.speaking = now),
-				onClosed: ended => {
+				onClosed: (ended, untold) => {
 					// The person ended it: it is not renewed.
 					if (this.talkState === 'off') return;
+					this.untoldByDroppedTalk.push(...untold);
 					this.clearEndedTalk();
 					if (this.left) return;
 					this.talkState = 'off';
@@ -137,6 +142,7 @@ export class LiveTalk {
 			// The person ended it, or left, while it was getting ready.
 			if (this.left || this.talkState !== 'connecting') return started.close();
 			this.voice = started;
+			this.untoldByDroppedTalk = [];
 			// Not as a dropped talk begins again: with a microphone that brings
 			// nothing it would go on, and be paid for, for ever.
 			if (asked || !this.talkedBefore) this.lastActiveAt = Date.now();

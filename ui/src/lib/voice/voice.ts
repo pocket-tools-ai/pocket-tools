@@ -14,17 +14,18 @@ export interface VoiceCalls {
 export interface VoiceOptions {
 	/** What the editor tells the agent as the talk begins: `talkOpening`. */
 	opening: string;
-	/** The answer to it retells what the conversation shows already. */
-	openingIsRetold?: boolean;
+	hidesAnswerToOpening?: boolean;
 	/** One an earlier talk began: this one tells the person how it ends. */
 	requestUnderWay?: Promise<string>;
+	/** What the editor had to tell an earlier talk that dropped first. */
+	untoldByEarlierTalk?: string[];
 	calls: VoiceCalls;
 	/** Each of the model's turns, once said. */
 	onSaid(text: string, newTurn: boolean): void;
 	onHeard(text: string): void;
 	onSpeaking(speaking: boolean): void;
 	/** Not called after `close`. */
-	onClosed(ended: Error): void;
+	onClosed(ended: Error, untold: string[]): void;
 }
 
 export interface Voice {

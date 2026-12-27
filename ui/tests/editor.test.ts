@@ -753,7 +753,7 @@ test('a change request whose introduction is refused, and stays so, is introduce
 	const { conversation, access } = anEditor();
 	gateway.answers = [{ refuses: 401 }];
 
-	const introducing = conversation.introduceChangeRequest();
+	const introducing = conversation.describeChangeRequest();
 	await until('sign-in is offered', () => access.offering === 'sign-in');
 	assert.equal(conversation.running, 'introduction');
 	await access.closeOffer(false);
@@ -787,17 +787,41 @@ test('a step of the introduction refused until someone signs in runs again once 
 		return { value: { changed: false }, changed: [] };
 	};
 
-	const introducing = conversation.introduceChangeRequest();
+	const introducing = conversation.describeChangeRequest();
 	await until('sign-in is offered', () => access.offering === 'sign-in');
 	await access.closeOffer(true);
 	const leftOut = m.editor_request_left_out({ files: 'index.html' });
 
-	assert.equal(await introducing, `Canvia el nom.\n\n${leftOut}`);
+	assert.deepEqual(await introducing, {
+		whatItDoes: 'Canvia el nom.',
+		leftOut,
+	});
 	assert.deepEqual(said(conversation), [
 		['agent', 'Canvia el nom.', false],
 		['agent', 'No he pogut.', false],
 		['agent', leftOut, false],
 	]);
+});
+
+test('a change request the model could not describe is not read aloud, even if something could not be brought over', async () => {
+	const { conversation } = anEditor();
+	queryClient.setQueryData(editorQueries.draft('e1').queryKey, {
+		name: 'Compra',
+		mode: 'tryingRequest',
+		changed: true,
+		blank: false,
+		filesHash: 'hash',
+		conflicts: ['index.html'],
+	});
+	gateway.answers = [{ refuses: 500 }, { says: 'No he pogut.' }];
+	commands.attemptCommit = async () => {
+		done.push('commit');
+		return { value: { changed: false }, changed: [] };
+	};
+	const leftOut = m.editor_request_left_out({ files: 'index.html' });
+
+	assert.equal(await conversation.describeChangeRequest(), undefined);
+	assert.deepEqual(said(conversation).at(-1), ['agent', leftOut, false]);
 });
 
 test('a summary the person stops hands nothing in', async () => {

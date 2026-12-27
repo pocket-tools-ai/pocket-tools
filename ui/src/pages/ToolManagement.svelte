@@ -27,7 +27,6 @@
 	import { saveMicrophonePermission } from '../lib/microphone';
 	import { bridgedCallTitle, namesOfGranted } from '../lib/bridged-call-title';
 	import ChangeRequestSheet from '../lib/ChangeRequestSheet.svelte';
-	import type { ChangeRequestInfo } from '../lib/bindings';
 	import {
 		myRequestStateLabel,
 		titleOrChangedFiles,
@@ -61,7 +60,7 @@
 	);
 	const tool = $derived(toolQuery.data);
 	const myRequest = $derived(myRequests.data?.[0]);
-	let shownRequest = $state<ChangeRequestInfo>();
+	let shownRequestHash = $state<string>();
 
 	// Only a desktop has where to put the file.
 	const actions = $derived(
@@ -134,7 +133,7 @@
 					link="#"
 					title={myRequestStateLabel(myRequest)}
 					footer={titleOrChangedFiles(myRequest)}
-					onClick={() => (shownRequest = myRequest)}
+					onClick={() => (shownRequestHash = myRequest.hash)}
 					data-testid="tool-manage-my-request"
 					data-state={myRequest.state}
 				>
@@ -238,12 +237,12 @@
 			</ListItem>
 		</List>
 
-		{#if shownRequest}
+		{#if shownRequestHash}
 			<ChangeRequestSheet
 				{tool}
-				request={shownRequest}
-				isSent
-				onclose={() => (shownRequest = undefined)}
+				hash={shownRequestHash}
+				isMine
+				onclose={() => (shownRequestHash = undefined)}
 			/>
 		{/if}
 	{/if}

@@ -20,6 +20,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { mutate, queryClient } from '../queries/client';
 import { editorQueries } from '../queries/editor';
 import { shownPath } from '../tool-files';
+import type { ChangeRequestDescription } from '../voice/agent';
 import type { Line } from '../voice/voice';
 import type { GatewayAccess } from './access.svelte';
 import {
@@ -470,34 +471,38 @@ export class Conversation {
 		mutate(commands.attemptAbort(this.editorId)).catch(() => {});
 	}
 
-	/** Resolves with what the editor said of the request, if anything. */
-	async introduceChangeRequest(): Promise<string | undefined> {
+	/** None if the model couldn't say what the change does: what it couldn't
+	 * bring over is only shown then. */
+	async describeChangeRequest(): Promise<ChangeRequestDescription | undefined> {
 		return this.whileRunning('introduction', async () => {
 			const described = await this.askRetryingOnceGranted({
 				kind: 'description',
 				language: languageName(),
 			});
 			if (described === 'refused') return;
-			const said =
+			const whatItDoes =
 				typeof described === 'object' && described.answered !== NOTHING_SAID
-					? [described.answered]
-					: [];
-			const allSaid = () => said.join('\n\n') || undefined;
+					? described.answered
+					: undefined;
+			let leftOut: string | undefined;
+			const description = (): ChangeRequestDescription | undefined => {
+				if (!whatItDoes) return;
+				return leftOut ? { whatItDoes, leftOut } : { whatItDoes };
+			};
 			const draft = await queryClient.query(editorQueries.draft(this.editorId));
 			if (draft.conflicts.length > 0) {
 				const resolved = await this.askRetryingOnceGranted({
 					kind: 'resolution',
 				});
-				if (resolved === 'refused') return allSaid();
+				if (resolved === 'refused') return description();
 				if (resolved === 'failed') this.removeLastRequest();
 				if (resolved === 'failed' || !resolved.changed) {
 					const files = draft.conflicts.map(shownPath).join(', ');
-					const leftOut = m.editor_request_left_out({ files });
+					leftOut = m.editor_request_left_out({ files });
 					this.addLineOnlyForPerson('agent', leftOut);
-					said.push(leftOut);
 				}
 			}
-			return allSaid();
+			return description();
 		});
 	}
 

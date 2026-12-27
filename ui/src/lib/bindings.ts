@@ -180,10 +180,11 @@ export type ChangeRequestInfo = {
 	hash: string,
 	timestamp: number,
 	/**
-	 *  What whoever asks names it and says it does: empty when they could not
+	 *  A few words that name it, from whoever asks: empty when they could not
 	 *  tell.
 	 */
 	title: string,
+	/**  What whoever asks says it does: empty when they could not tell. */
 	summary: string,
 	state: RequestState,
 	changesRules: boolean,

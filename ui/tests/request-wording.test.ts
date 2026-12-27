@@ -28,10 +28,47 @@ test('a title dressed up as markdown, labelled or ended with a stop is bare', ()
 		'**Llista en verd**',
 		'Títol: Llista en verd',
 		'**Title:** Llista en verd',
+		'**Títol**: Llista en verd',
+		'**Title**: Llista en verd',
 		'"Llista en verd."',
 	]) {
 		const { title } = requestWordingOf(`${line}\n\nEls títols surten en verd.`);
 		assert.equal(title, 'Llista en verd', line);
+	}
+});
+
+test('a title numbered as a list is bare', () => {
+	for (const line of ['1. Llista en verd', '1. **Llista en verd**']) {
+		const { title } = requestWordingOf(`${line}\n\nEls títols surten en verd.`);
+		assert.equal(title, 'Llista en verd', line);
+	}
+});
+
+test('a title keeps the quotes of a name in it', () => {
+	for (const line of [
+		'Afegeix el botó «Esborra»',
+		'Rename it to "Compra"',
+		'«Esborra» surt en vermell',
+	]) {
+		const { title } = requestWordingOf(`${line}\n\nEls títols surten en verd.`);
+		assert.equal(title, line);
+	}
+});
+
+test('a first line of more than one sentence is not a title', () => {
+	const answer = 'Els títols surten en verd. La resta no canvia.\n\nI res més.';
+	assert.deepEqual(requestWordingOf(answer), {
+		title: 'Els títols surten en verd. La…',
+		summary: answer,
+	});
+});
+
+test('a summary labelled as one is bare', () => {
+	for (const label of ['**Resum:**', 'Summary:', '**Resum**:']) {
+		const { summary } = requestWordingOf(
+			`Llista en verd\n\n${label} Els títols surten en verd.`,
+		);
+		assert.equal(summary, 'Els títols surten en verd.', label);
 	}
 });
 

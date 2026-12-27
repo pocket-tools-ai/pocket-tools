@@ -136,18 +136,41 @@ test('a new tool is asked for, an open one greeted, and a later talk waits', () 
 });
 
 test('a change request opened is read to them, and then the voice waits', () => {
-	const described = 'Hi posa una paperera a cada planta.';
+	const whatItDoes = 'Hi posa una paperera a cada planta.';
 	const opening = talkOpening({
 		toolName: 'Plantes',
 		isBlank: false,
-		before: [{ from: 'agent', text: described }],
-		start: { readAloud: described },
+		before: [
+			{ from: 'person', text: 'Fes-ho verd' },
+			{ from: 'agent', text: whatItDoes },
+		],
+		start: { readAloud: { whatItDoes } },
 	});
 
 	assert.match(opening, /«Hi posa una paperera a cada planta\.»/);
 	assert.match(opening, /Tell them now/);
 	assert.match(opening, /say nothing more until they speak/);
-	assert.doesNotMatch(opening, /Greet|Never speak of it/);
+	assert.doesNotMatch(opening, /Fes-ho verd|Greet|Never speak of it/);
+	assert.doesNotMatch(opening, /could not bring over/);
+});
+
+test('what of a change request could not be brought over is read as that, after what it does', () => {
+	const opening = talkOpening({
+		toolName: 'Plantes',
+		isBlank: false,
+		before: [],
+		start: {
+			readAloud: {
+				whatItDoes: 'Hi posa una paperera.',
+				leftOut: "No s'ha pogut portar index.html.",
+			},
+		},
+	});
+
+	assert.match(
+		opening,
+		/what it does\..*could not bring over of it: «No s'ha pogut portar index\.html\.»/,
+	);
 });
 
 test('a silence the person kept is not shown as their line', () => {
@@ -168,12 +191,12 @@ function agentLines() {
 test('a turn of the agent shows as its voice is heard, and then as it was written', () => {
 	const { lines, turns } = agentLines();
 
-	turns.heard("D'acord,");
+	turns.spokenSoFar("D'acord,");
 	assert.deepEqual(lines, ["D'acord,"]);
-	turns.heard("D'acord, ho");
+	turns.spokenSoFar("D'acord, ho");
 	turns.written("[calm] D'acord, ho canvio.");
-	turns.heard(null);
-	turns.heard('Ja');
+	turns.spokenSoFar(null);
+	turns.spokenSoFar('Ja');
 	turns.written('Ja està.');
 
 	assert.deepEqual(lines, ["D'acord, ho canvio.", 'Ja està.']);
@@ -192,12 +215,29 @@ test('the turn that retells how a request ended is not shown, while it is heard 
 	const { lines, turns } = agentLines();
 
 	turns.hidesNextTurn = true;
-	turns.heard('El títol');
+	turns.spokenSoFar('El títol');
 	turns.written('El títol ara és verd.');
-	turns.heard('Què');
+	turns.spokenSoFar('Què');
 	turns.written('Què més?');
 
 	assert.deepEqual(lines, ['Què més?']);
+});
+
+test('a turn spoken over, or with no words but voice tags, is not grown by the next one', () => {
+	const { lines, turns } = agentLines();
+
+	turns.startTurn();
+	turns.spokenSoFar('Doncs');
+	// The person spoke over it: it is never written.
+	turns.startTurn();
+	turns.startTurn();
+	turns.hidesNextTurn = true;
+	turns.spokenSoFar('[laughs]');
+	turns.startTurn();
+	turns.spokenSoFar('Digues');
+	turns.written('Digues.');
+
+	assert.deepEqual(lines, ['Doncs', 'Digues.']);
 });
 
 test('what the editor tells the agent waits until it has been quiet for a moment', async t => {
@@ -230,7 +270,45 @@ test('what was waiting to be told is dropped with the talk', async t => {
 
 	messages.agentSpeaks(true);
 	messages.tell('plan');
-	messages.forget();
+	messages.agentSpeaks(false);
+	messages.dropWaiting();
+	// Told at once, with no wait left over from the talk.
+	messages.tell('ara');
+	assert.deepEqual(sent, ['ara']);
+	t.mock.timers.tick(1000);
+
+	assert.deepEqual(sent, ['ara']);
+});
+
+test('what the editor tells the agent waits for the person to be quiet too', async t => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const sent: string[] = [];
+	const messages = new EditorMessages(text => sent.push(text));
+
+	messages.agentSpeaks(true);
+	messages.tell('plan');
+	messages.agentSpeaks(false);
+	t.mock.timers.tick(300);
+	messages.personSpeaks(true);
+	t.mock.timers.tick(1000);
+	assert.deepEqual(sent, []);
+
+	messages.personSpeaks(false);
+	t.mock.timers.tick(400);
+	assert.deepEqual(sent, []);
+	t.mock.timers.tick(100);
+	assert.deepEqual(sent, ['plan']);
+});
+
+test('what a dropped talk had still to tell is taken for the next one', async t => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const sent: string[] = [];
+	const messages = new EditorMessages(text => sent.push(text));
+
+	messages.agentSpeaks(true);
+	messages.tell('plan');
+	messages.tell('i més');
+	assert.deepEqual(messages.takeWaiting(), ['plan', 'i més']);
 	messages.agentSpeaks(false);
 	t.mock.timers.tick(1000);
 
