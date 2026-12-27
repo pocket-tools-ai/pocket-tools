@@ -1255,3 +1255,32 @@ fn only_whoever_asked_withdraws_a_request_and_accepted_wins() {
         );
     }
 }
+
+#[test]
+fn a_request_declined_and_withdrawn_is_declined_whichever_arrives_first() {
+    for withdrawal_first in [true, false] {
+        let store = store(first());
+        let one = release(&store, 0, &first());
+        let annas = edited_version("anna's", &[&one]);
+        receive(
+            &store,
+            [
+                version_op(ANNA, 0, &annas),
+                change_request_op("r1", ANNA, 1, &annas),
+            ],
+        );
+        let withdrawal = withdraw_op("w1", ANNA, 2, "r1");
+        let decline = decline_op("d1", AUTHOR, 2, "r1");
+        if withdrawal_first {
+            receive(&store, [withdrawal]);
+            receive(&store, [decline]);
+        } else {
+            receive(&store, [decline]);
+            receive(&store, [withdrawal]);
+        }
+        assert_eq!(
+            requests_in_state(&store, RequestState::Declined),
+            op_hashes(&["r1"])
+        );
+    }
+}

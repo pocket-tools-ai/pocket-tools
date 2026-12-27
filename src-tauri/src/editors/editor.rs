@@ -456,12 +456,13 @@ impl Editor {
         let Some(authors_version) = self.target.authors_version() else {
             return Err(not_of_someone_elses_tool());
         };
+        // Before the other tools that change with it are customized.
+        if locked(&self.draft).changes_rules() {
+            return Err(rules_only_proposed());
+        }
         let draft = self
             .draft_to_hand_in(tools, SomeoneElsesToolsAre::Customized)
             .await?;
-        if draft.changes_rules() {
-            return Err(rules_only_proposed());
-        }
         let made_on = authors_version.bundle().hash();
         let customizing = tools.customize(self.tool_id(), draft.files().clone(), made_on);
         customizing.await?;

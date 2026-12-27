@@ -357,10 +357,13 @@ They live in `$versions`, next to the versions:
   are a stranger's, and could say one thing while the files do another, so
   the author's own coding agent still tells them what it does, from its files
   (see [Looking at one](#looking-at-one)).
-- `decline`, from the author, names a change request, which must be open.
+- `decline`, from the author, names a change request that is open or was
+  withdrawn.
 - `withdraw`, from whoever asked, names their own request. It is valid also
-  once the request is answered, so that devices agree whichever arrives
-  first: if `main` has its version, it is accepted.
+  once the request is answered.
+- Both are so that devices agree whichever arrives first: a request `main`
+  has is accepted, else one declined is declined, else one withdrawn is
+  withdrawn.
 - **A request is accepted once `main` has its version.** Nothing else says
   so. Otherwise it is open until a decline or a withdrawal closes it.
 - So accepting one also accepts any other it comes from.

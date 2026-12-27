@@ -452,9 +452,14 @@ fn validate_decline(
     let declined = change_requests_oldest_first(connection, genesis, |request| {
         request.hash == *change_request
     })?;
-    let is_waiting = declined
-        .iter()
-        .any(|request| request.state == RequestState::Waiting);
+    // Also one withdrawn: what the author may answer depends only on the
+    // author's own log, so devices agree whichever arrives first.
+    let is_waiting = declined.iter().any(|request| {
+        matches!(
+            request.state,
+            RequestState::Waiting | RequestState::Withdrawn
+        )
+    });
     Ok(if is_waiting {
         Ok(())
     } else {
