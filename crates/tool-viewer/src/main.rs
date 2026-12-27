@@ -20,13 +20,15 @@ struct Args {
     #[arg(long, env = "DATA_DIR", default_value = "./data")]
     data_dir: PathBuf,
 
-    /// Where browsers reach the viewer, with no trailing slash
+    /// Where browsers reach the viewer, with no trailing slash: each address,
+    /// with commas between them
     #[arg(
         long,
-        env = "PUBLIC_URL",
-        default_value = "https://tool.pockettools.ai"
+        env = "PUBLIC_URLS",
+        value_delimiter = ',',
+        default_value = "https://tool.pockettools.ai,https://eina.einesdebutxaca.cat"
     )]
-    public_url: String,
+    public_urls: Vec<String>,
 
     /// The website that says what pocket-tools is and where to get it
     #[arg(long, env = "APP_SITE", default_value = "https://pockettools.ai")]
@@ -64,8 +66,8 @@ async fn main() -> anyhow::Result<()> {
         .with(tracing_subscriber::fmt::layer())
         .init();
     let args = Args::parse();
-    if args.public_url.ends_with('/') {
-        bail!("PUBLIC_URL is where the viewer answers, with no trailing slash");
+    if args.public_urls.iter().any(|url| url.ends_with('/')) {
+        bail!("PUBLIC_URLS are where the viewer answers, with no trailing slash");
     }
     if args.well_known_dir.is_none() {
         tracing::warn!("no WELL_KNOWN_DIR: links open here even where the app is installed");
@@ -81,7 +83,7 @@ async fn main() -> anyhow::Result<()> {
         supabase_relay::Supabase::new(&args.supabase_url, &args.supabase_key, credentials);
     let config = Config {
         data_dir: args.data_dir,
-        public_url: args.public_url,
+        public_urls: args.public_urls,
         app_site: args.app_site,
         relays: supabase.relays(),
         iroh_relay: Some(iroh_relay),

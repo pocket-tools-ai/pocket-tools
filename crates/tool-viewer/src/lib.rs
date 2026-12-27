@@ -11,7 +11,7 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 use axum::{
     Router,
     extract::{Path, State},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Redirect, Response},
     routing::get,
 };
@@ -32,13 +32,38 @@ pub use open_tools::{OpenTools, ViewError, credentials_in};
 pub struct Config {
     /// Can be deleted at any time: all of it is fetched again.
     pub data_dir: PathBuf,
-    /// As browsers reach it, with no trailing slash.
-    pub public_url: String,
+    /// As browsers reach it, with no trailing slash. The first is where a
+    /// request to none of them is answered as if it came.
+    pub public_urls: Vec<String>,
     pub app_site: String,
     pub relays: Relays,
     pub iroh_relay: Option<RelayUrl>,
     pub well_known_dir: Option<PathBuf>,
     pub limits: Limits,
+}
+
+impl Config {
+    /// Which of its addresses the browser asked for: the page and the tool's
+    /// files stay under it, so the address bar keeps it.
+    pub fn public_url_asked(&self, headers: &HeaderMap) -> &str {
+        public_url_asked(&self.public_urls, headers)
+    }
+}
+
+fn public_url_asked<'a>(public_urls: &'a [String], headers: &HeaderMap) -> &'a str {
+    let asked = headers
+        .get(header::HOST)
+        .and_then(|host| host.to_str().ok());
+    let host_of = |url: &str| {
+        url.split_once("://")
+            .map_or(url, |(_, host)| host)
+            .to_string()
+    };
+    public_urls
+        .iter()
+        .find(|url| asked == Some(host_of(url).as_str()))
+        .or(public_urls.first())
+        .map_or("", String::as_str)
 }
 
 #[derive(Clone, Debug)]
@@ -143,6 +168,7 @@ async fn well_known(State(state): State<AppState>, Path(file): Path<String>) -> 
 
 async fn tool_file(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Path((tool_id, path)): Path<(String, String)>,
 ) -> Response {
     let Ok(tool_id) = tool_id.parse::<ToolId>() else {
@@ -152,8 +178,41 @@ async fn tool_file(
         return StatusCode::NOT_FOUND.into_response();
     };
     let found = state.open_tools.read_folder_file(tool_id, &request).await;
-    let folder_url = format!("{}/__tool/{tool_id}/", state.config.public_url);
+    let folder_url = format!(
+        "{}/__tool/{tool_id}/",
+        state.config.public_url_asked(&headers)
+    );
     tool_frame::serve(&folder_url, "", &request, found)
         .map(axum::body::Body::from)
         .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn asking(host: &str) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::HOST, host.parse().unwrap());
+        headers
+    }
+
+    #[test]
+    fn each_address_is_answered_under_itself_and_any_other_under_the_first() {
+        let urls = [
+            "https://tool.pockettools.ai".to_string(),
+            "https://eina.einesdebutxaca.cat".to_string(),
+        ];
+        let asked = |host: &str| public_url_asked(&urls, &asking(host));
+        assert_eq!(
+            asked("eina.einesdebutxaca.cat"),
+            "https://eina.einesdebutxaca.cat"
+        );
+        assert_eq!(asked("tool.pockettools.ai"), "https://tool.pockettools.ai");
+        assert_eq!(asked("example.com"), "https://tool.pockettools.ai");
+        assert_eq!(
+            public_url_asked(&urls, &HeaderMap::new()),
+            "https://tool.pockettools.ai"
+        );
+    }
 }

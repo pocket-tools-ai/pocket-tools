@@ -12,8 +12,7 @@ goes after the `#`, which browsers never send to the server:
   live, at that route, to look at only.
 
 The app shares links at `eina.einesdebutxaca.cat` instead when it speaks
-Catalan. That address leads to this one, except for `/.well-known/`, which
-phones read on it too before they open its links in the app.
+Catalan. The viewer answers there too, under that address.
 
 `pockettools.ai` stays the static website (GitHub Pages) that says what
 pocket-tools is, and `einesdebutxaca.cat` leads there; the viewer has its
@@ -76,7 +75,7 @@ SUPABASE_URL=… SUPABASE_KEY=… cargo run -p tool-viewer -- \
 | Setting | Default | |
 | --- | --- | --- |
 | `ADDR` | `0.0.0.0:3000` | Where it listens. |
-| `PUBLIC_URL` | `https://tool.pockettools.ai` | Where browsers reach it; a tool's files may load only from their folder here. |
+| `PUBLIC_URLS` | `https://tool.pockettools.ai,https://eina.einesdebutxaca.cat` | Where browsers reach it, with commas between the addresses; a tool's files may load only from their folder here. |
 | `APP_SITE` | `https://pockettools.ai` | Where "get the app" goes. |
 | `DATA_DIR` | `./data` | What it syncs. Disposable. |
 | `SUPABASE_URL`, `SUPABASE_KEY` | | The relay, as the app's. |

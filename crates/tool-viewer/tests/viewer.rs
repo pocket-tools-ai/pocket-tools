@@ -93,8 +93,8 @@ async fn viewer(relay: &MemRelay, limits: Limits) -> Viewer {
     let url = format!("http://{}", listener.local_addr().unwrap());
     let (app, open_tools) = router(Config {
         data_dir: dir.path().to_path_buf(),
-        public_url: url.clone(),
-        app_site: "https://einesdebutxaca.cat".to_string(),
+        public_urls: vec![url.clone()],
+        app_site: "https://pockettools.ai".to_string(),
         relays: relay.relays(),
         iroh_relay: None,
         well_known_dir: None,

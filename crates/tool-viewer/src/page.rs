@@ -1,6 +1,6 @@
 use axum::{
     extract::{Path, State},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
 };
 
@@ -29,7 +29,11 @@ fn attribute(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-pub(crate) async fn host(State(state): State<AppState>, Path(bundle): Path<String>) -> Response {
+pub(crate) async fn host(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(bundle): Path<String>,
+) -> Response {
     if bundle_in(&bundle).is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -39,7 +43,7 @@ pub(crate) async fn host(State(state): State<AppState>, Path(bundle): Path<Strin
             (header::CONTENT_TYPE, "text/html; charset=utf-8"),
             (
                 header::CONTENT_SECURITY_POLICY,
-                page_policy(&state.config.public_url).as_str(),
+                page_policy(state.config.public_url_asked(&headers)).as_str(),
             ),
             (header::CACHE_CONTROL, "no-store"),
         ],

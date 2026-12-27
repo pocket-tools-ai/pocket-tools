@@ -31,7 +31,7 @@ export class Viewer {
 				...process.env,
 				ADDR: `127.0.0.1:${port}`,
 				DATA_DIR: path.join(dir, 'data'),
-				PUBLIC_URL: url,
+				PUBLIC_URLS: url,
 				SUPABASE_URL: relay.url,
 				SUPABASE_KEY: relay.key,
 			},

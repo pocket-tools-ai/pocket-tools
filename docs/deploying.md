@@ -137,7 +137,7 @@ Once, before the first deploy:
 
 Then `ENV=production just deploy` deploys Supabase (`just supabase deploy`)
 and every server, creating any Droplet that is missing. It prints each
-Droplet's address: point its `DOMAIN` at it, an A record, and Caddy gets
+Droplet's address: point its `DOMAINS` at it, A records, and Caddy gets
 the certificate by itself. Later, `ENV=production just droplet deploy
 <crate>` deploys one server again, tagged with the commit it was built
 from.
@@ -150,9 +150,7 @@ opens the app where it is installed and the tool viewer
 from the relay like any device. It runs on its own subdomain, `tool.`,
 since the main site `pockettools.ai` is static on GitHub Pages, which
 can't hand one path to a server. Shared in Catalan, a link is at
-`eina.einesdebutxaca.cat`, which leads to `tool.pockettools.ai`: the
-Droplet's Caddy does it, as `REDIRECTED_DOMAINS` in the viewer's
-`deploy.env` says.
+`eina.einesdebutxaca.cat`, where the viewer answers too.
 
 Its data is disposable: everything it keeps came from the relay and is
 fetched again on the next visit, so the server needs no backups and can be
@@ -160,8 +158,7 @@ rebuilt at any time. How to run it, its settings, and the two
 `.well-known` files that let the app open these links (which need the
 app's signing key's fingerprint) are in [its README](../crates/tool-viewer/README.md).
 Point `tool.pockettools.ai` and `eina.einesdebutxaca.cat` at it, behind
-one proxy that sets `X-Forwarded-For`. `einesdebutxaca.cat` itself leads
-to `pockettools.ai` at the registrar or the DNS host, outside this repository.
+one proxy that sets `X-Forwarded-For`.
 
 ## Releasing the app
 

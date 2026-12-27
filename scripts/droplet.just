@@ -41,7 +41,7 @@ create SERVER: _env
         sleep 5
     done
     ssh "root@$ip" cloud-init status --wait >/dev/null
-    echo "$name is at $ip: point $DOMAIN ${REDIRECTED_DOMAINS:-} at it (A records) for Caddy to get their certificates"
+    echo "$name is at $ip: point $DOMAINS at it (A records) for Caddy to get their certificates"
 
 # build a server's image, push it to the GitHub registry and run it on its Droplet
 deploy SERVER: _env
@@ -95,13 +95,7 @@ deploy SERVER: _env
     EOF
     # Caddy gets the certificate itself and sets X-Forwarded-For to the
     # visitor alone, dropping whatever a visitor sent.
-    {
-        printf '%s {\n\tencode\n\treverse_proxy 127.0.0.1:%s\n}\n' "$DOMAIN" "$PORT"
-        for redirected in ${REDIRECTED_DOMAINS:-}; do
-            printf '%s {\n\thandle /.well-known/* {\n\t\treverse_proxy 127.0.0.1:%s\n\t}\n\thandle {\n\t\tredir https://%s{uri} permanent\n\t}\n}\n' \
-                "$redirected" "$PORT" "$DOMAIN"
-        done
-    } > "$tmp/Caddyfile"
+    printf '%s {\n\tencode\n\treverse_proxy 127.0.0.1:%s\n}\n' "${DOMAINS// /, }" "$PORT" > "$tmp/Caddyfile"
 
     dir="/opt/{{ SERVER }}"
     ssh "root@$ip" "mkdir -p $dir && umask 077 && cat > $dir/server.env" < "$tmp/server.env"
@@ -111,7 +105,7 @@ deploy SERVER: _env
         echo "$GHCR_PULL_TOKEN" | ssh "root@$ip" docker login ghcr.io -u token --password-stdin >/dev/null
     fi
     ssh "root@$ip" "cd $dir && docker compose pull -q && docker compose up -d && docker image prune -af >/dev/null"
-    echo "{{ SERVER }} $tag runs at https://$DOMAIN"
+    echo "{{ SERVER }} $tag runs at $DOMAINS"
 
 _ip SERVER: _env
     @doctl compute droplet get "{{ SERVER }}-$ENV" --format PublicIPv4 --no-header
