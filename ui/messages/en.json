@@ -1,6 +1,6 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"app_name": "Eines de Butxaca",
+	"app_name": "pocket-tools",
 	"launcher_title": "My tools",
 	"launcher_empty_title": "No tools yet",
 	"launcher_empty_hint": "Tap + to make one by talking, or open a link someone shares with you",

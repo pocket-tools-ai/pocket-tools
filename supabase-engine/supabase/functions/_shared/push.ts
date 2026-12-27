@@ -107,7 +107,7 @@ export function message(fcmToken: string, network: string, stored: Stored) {
       headers: { "apns-push-type": "alert", "apns-priority": "10" },
       payload: {
         aps: {
-          alert: { title: "eines de butxaca", body: "…" },
+          alert: { title: "pocket-tools", body: "…" },
           "mutable-content": 1,
         },
       },

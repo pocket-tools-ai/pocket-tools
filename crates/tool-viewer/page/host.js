@@ -9,6 +9,7 @@ import Framework7 from './framework7.min.js';
 
 const textsByLanguage = {
 	ca: {
+		appName: 'Eines de Butxaca',
 		opening: 'Obrint l’eina…',
 		failed: 'Aquesta eina no es pot mostrar',
 		reconnecting: 'S’ha perdut la connexió. Tornant-hi…',
@@ -19,13 +20,14 @@ const textsByLanguage = {
 		notNow: 'Ara no',
 	},
 	en: {
+		appName: 'pocket-tools',
 		opening: 'Opening the tool…',
 		failed: 'This tool can’t be shown',
 		reconnecting: 'The connection was lost. Reconnecting…',
 		getApp: 'Get the app',
 		dialogTitle: 'Download the app',
 		dialogText:
-			'This tool is shown read-only.<br><br>Download Eines de Butxaca to interact with it.',
+			'This tool is shown read-only.<br><br>Download pocket-tools to interact with it.',
 		notNow: 'Not now',
 	},
 };
@@ -33,6 +35,7 @@ const words = navigator.language?.toLowerCase().startsWith('ca')
 	? textsByLanguage.ca
 	: textsByLanguage.en;
 document.documentElement.lang = words === textsByLanguage.ca ? 'ca' : 'en';
+document.title = words.appName;
 
 const appSite = document.querySelector('meta[name="app-site"]').content;
 const frame = document.querySelector('iframe');

@@ -95,7 +95,7 @@ export class App {
 	}
 
 	async focusLauncher() {
-		await this.focusWindow('Eines de Butxaca');
+		await this.focusWindow(await this.browser.getTitle());
 		await this.untilToolFocused(false);
 	}
 

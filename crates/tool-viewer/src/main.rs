@@ -28,7 +28,7 @@ struct Args {
     )]
     public_url: String,
 
-    /// The website that says what Eines de Butxaca is and where to get it
+    /// The website that says what pocket-tools is and where to get it
     #[arg(long, env = "APP_SITE", default_value = "https://einesdebutxaca.cat")]
     app_site: String,
 

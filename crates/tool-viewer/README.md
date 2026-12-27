@@ -12,7 +12,7 @@ goes after the `#`, which browsers never send to the server:
   live, at that route, to look at only.
 
 `einesdebutxaca.cat` stays the static website (GitHub Pages) that says what
-Eines de Butxaca is; the viewer has its own subdomain, `eina.`, since Pages
+pocket-tools is; the viewer has its own subdomain, `eina.`, since Pages
 can't hand one path to another server.
 
 ## How it shows a tool

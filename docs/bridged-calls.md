@@ -21,7 +21,7 @@ carries the call across.
 
 They are much like Supabase's Edge Functions, but they run on the phone, with
 no network. `functions/` is only for what other tools can call: code of the
-tool's own goes in `ui/`. A *tool* is always a whole Eines de Butxaca tool.
+tool's own goes in `ui/`. A *tool* is always a whole pocket-tools tool.
 What MCP calls a tool is a function here.
 
 ```

@@ -46,4 +46,7 @@ Secrets the function reads, one Firebase project for the app:
 
 - `FCM_SERVICE_ACCOUNT`: the service account key, as JSON.
 
+The local Supabase reads it, on one line, from `supabase/functions/.env` (ignored by
+git) as it starts, so pushes reach a phone from `just dev` too.
+
 Without it, operations are stored as before and nothing is pushed.

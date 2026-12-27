@@ -27,8 +27,8 @@ build-install:
 
 # uninstall the app from the connected phone
 uninstall:
-    nix develop git+file:.#androidDev --command adb uninstall cat.einesdebutxaca.app
+    nix develop git+file:.#androidDev --command adb uninstall ai.pockettools.pockettools
 
 # show the logs of the app running on a connected phone
 logcat:
-    nix develop git+file:.#androidDev --command bash -c 'adb logcat | grep -F "$(adb shell ps | grep cat.einesdebutxaca.app | tr -s " " " " | cut -d" " -f2)"'
+    nix develop git+file:.#androidDev --command bash -c 'adb logcat | grep -F "$(adb shell ps | grep ai.pockettools.pockettools | tr -s " " " " | cut -d" " -f2)"'

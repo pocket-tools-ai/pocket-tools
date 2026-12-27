@@ -6,7 +6,7 @@ mod notified_operations;
 pub mod push;
 mod route_on_screen;
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Url};
 use tauri_plugin_notification::{NotificationExt, PermissionState};
 use tool::{Notification, OpHash, ToolId};
 
@@ -39,10 +39,8 @@ pub async fn show(app: &AppHandle, tool_id: ToolId, hash: &OpHash, notification:
         .builder()
         .title(&notification.title)
         .body(&notification.body)
+        .route(app_route(tool_id, notification.route.as_deref()))
         .auto_cancel();
-    for (key, value) in tap_target_extra(tool_id, &notification) {
-        shown = shown.extra(key, value);
-    }
     if let Some(thread) = &notification.thread {
         shown = shown.group(thread);
     }
@@ -51,13 +49,27 @@ pub async fn show(app: &AppHandle, tool_id: ToolId, hash: &OpHash, notification:
     }
 }
 
-pub fn tap_target_extra(
-    tool_id: ToolId,
-    notification: &Notification,
-) -> Vec<(&'static str, String)> {
-    let mut extra = vec![("toolId", tool_id.to_string())];
-    extra.extend(notification.route.clone().map(|route| ("route", route)));
-    extra
+/// A tool's page in the app, as `ui/src/routes.ts` names it, at a route inside the tool. On Android
+/// the plugin loses a notification's `extra`, or fails on it, so a tap has only this to go by.
+pub fn app_route(tool_id: ToolId, route_in_tool: Option<&str>) -> String {
+    let mut page = Url::parse("app:/").expect("a URL");
+    page.set_path(&format!("/tool/{tool_id}/"));
+    if let Some(route) = route_in_tool {
+        page.query_pairs_mut().append_pair("route", route);
+    }
+    match page.query() {
+        Some(query) => format!("{}?{query}", page.path()),
+        None => page.path().to_string(),
+    }
+}
+
+pub fn parse_app_route(app_route: &str) -> Option<(ToolId, Option<String>)> {
+    let page = Url::parse("app:/").ok()?.join(app_route).ok()?;
+    let tool_id = page.path().strip_prefix("/tool/")?.strip_suffix('/')?;
+    let route_in_tool = page
+        .query_pairs()
+        .find_map(|(key, value)| (key == "route").then(|| value.into_owned()));
+    Some((tool_id.parse().ok()?, route_in_tool))
 }
 
 /// False if it was claimed before.

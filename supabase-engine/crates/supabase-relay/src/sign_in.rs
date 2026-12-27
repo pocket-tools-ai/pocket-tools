@@ -91,7 +91,7 @@ fn message(project: &str, address: &str, issued_at: DateTime<Utc>) -> String {
         "{domain} wants you to sign in with your Solana account:\n\
          {address}\n\
          \n\
-         Sign in to eines de butxaca with this device's key.\n\
+         Sign in to pocket-tools with this device's key.\n\
          \n\
          URI: {uri}\n\
          Version: 1\n\

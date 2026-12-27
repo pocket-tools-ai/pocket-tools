@@ -4,7 +4,6 @@ use std::{path::PathBuf, time::Duration};
 
 // What the plugin's macros expand to names them unqualified.
 use jni::{JNIEnv, objects::JClass};
-use serde_json::Value;
 use tauri_plugin_notification::{NotificationData, ReceivePushNotificationContext};
 use tool::{Notification, OpHash, ToolId, TopicId};
 
@@ -12,11 +11,14 @@ use super::RUNNING_APP;
 use crate::{
     app_state::AppState,
     filesystem::FileSystem,
-    notifications::{claim_notification, is_person_looking_at_route, tap_target_extra},
+    notifications::{app_route, claim_notification, is_person_looking_at_route},
 };
 
 /// Android lets go of a process woken for a push not long after.
 const BRINGING_LIMIT: Duration = Duration::from_secs(25);
+
+/// The plugin reads its icon from `tauri.conf.json` only while the app runs.
+const NOTIFICATION_ICON: &str = "ic_notification";
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
@@ -75,13 +77,15 @@ pub fn receive_push_notification(
     }
 }
 
-/// Android shows this while a push is handled, to keep the process in the foreground.
+/// Android shows this while a push is handled, to keep the process in the foreground. It shows the
+/// app's name, in the phone's language, over it.
 #[tauri_plugin_notification::fetching_push_notification_data]
 pub fn fetching_push_notification_data(
     _context: ReceivePushNotificationContext,
 ) -> NotificationData {
     NotificationData {
-        title: Some("Eines de Butxaca".to_string()),
+        title: Some("…".to_string()),
+        icon: Some(NOTIFICATION_ICON.to_string()),
         ..Default::default()
     }
 }
@@ -125,15 +129,12 @@ async fn notification_to_show_for_push(
 }
 
 fn as_push_notification_data(tool_id: ToolId, notification: Notification) -> NotificationData {
-    let extra = tap_target_extra(tool_id, &notification)
-        .into_iter()
-        .map(|(key, value)| (key.to_string(), Value::String(value)))
-        .collect();
     NotificationData {
+        route: Some(app_route(tool_id, notification.route.as_deref())),
         title: Some(notification.title),
         body: Some(notification.body),
+        icon: Some(NOTIFICATION_ICON.to_string()),
         group: notification.thread,
-        extra,
         auto_cancel: true,
         ..Default::default()
     }

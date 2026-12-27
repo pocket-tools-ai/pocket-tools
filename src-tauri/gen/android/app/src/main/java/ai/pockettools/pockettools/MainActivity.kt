@@ -1,4 +1,4 @@
-package cat.einesdebutxaca.app
+package ai.pockettools.pockettools
 
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge

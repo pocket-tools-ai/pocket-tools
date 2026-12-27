@@ -251,7 +251,7 @@ pub async fn coding_call(
 
 pub const CLIENT_ID: &str = "the-app.apps.googleusercontent.com";
 pub const DESKTOP_CLIENT_ID: &str = "the-app-on-computers.apps.googleusercontent.com";
-pub const BUNDLE_ID: &str = "cat.einesdebutxaca.app";
+pub const BUNDLE_ID: &str = "ai.pockettools.pockettools";
 
 pub struct Signer {
     pub name: &'static str,

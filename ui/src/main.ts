@@ -1,3 +1,4 @@
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import Framework7Svelte from 'framework7-svelte';
 import 'framework7/css/bundle';
 import Framework7 from 'framework7/lite-bundle';
@@ -16,6 +17,13 @@ import { isWebviewTooOld } from './lib/webview-too-old';
 
 Framework7.use(Framework7Svelte);
 useDeviceLocale();
+if (!toolOfThisWindow) {
+	document.title = m.app_name();
+	// A phone's window has no title to set.
+	getCurrentWindow()
+		.setTitle(document.title)
+		.catch(() => {});
+}
 
 if (isWebviewTooOld()) {
 	document.body.textContent = m.webview_too_old();

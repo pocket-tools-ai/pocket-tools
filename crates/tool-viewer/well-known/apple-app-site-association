@@ -2,7 +2,7 @@
 	"applinks": {
 		"details": [
 			{
-				"appIDs": ["TEAM_ID.cat.einesdebutxaca.app"],
+				"appIDs": ["TEAM_ID.ai.pockettools.pockettools"],
 				"components": [{ "/": "/*" }]
 			}
 		]

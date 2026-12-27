@@ -3,7 +3,7 @@
 		"relation": ["delegate_permission/common.handle_all_urls"],
 		"target": {
 			"namespace": "android_app",
-			"package_name": "cat.einesdebutxaca.app",
+			"package_name": "ai.pockettools.pockettools",
 			"sha256_cert_fingerprints": ["SIGNING_KEY_SHA256_FINGERPRINT"]
 		}
 	}

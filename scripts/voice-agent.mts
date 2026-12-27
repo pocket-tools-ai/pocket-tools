@@ -84,7 +84,7 @@ if (agentId) {
 	const made = await call<{ agent_id: string }>(
 		'POST',
 		'/v1/convai/agents/create',
-		{ name: "Eines de Butxaca's tool editor", conversation_config },
+		{ name: "pocket-tools's tool editor", conversation_config },
 	);
 	console.log(
 		`Made the voice agent. Give the agent gateway ELEVENLABS_AGENT_ID=${made.agent_id}`,

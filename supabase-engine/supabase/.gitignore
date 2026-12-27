@@ -9,3 +9,6 @@
 
 # Built by `just build-store-operations`
 functions/_shared/verify.wasm
+
+# The service account key `just dev` pushes with, as FCM_SERVICE_ACCOUNT
+functions/.env

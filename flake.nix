@@ -1,5 +1,5 @@
 {
-  description = "Eines de Butxaca development flake";
+  description = "pocket-tools development flake";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";

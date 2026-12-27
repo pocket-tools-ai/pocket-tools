@@ -61,7 +61,7 @@ in.
    `supabase --workdir supabase-engine secrets set FCM_SERVICE_ACCOUNT="$(cat service-account.json)"`,
    and upload the APNs key to that Firebase project. Without the secret,
    store-operations stores as before and pushes nothing. The Android app
-   needs the same project: add an Android app for `cat.einesdebutxaca.app`
+   needs the same project: add an Android app for `ai.pockettools.pockettools`
    to it, and put its `google-services.json` in `src-tauri/gen/android/`
    (gitignored). The notification plugin reads its keys as the app builds;
    a build without it runs, but never gets a push token.

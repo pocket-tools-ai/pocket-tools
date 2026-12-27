@@ -9,6 +9,7 @@
 	"permissions": [
 		"core:default",
 		"core:app:allow-exit",
+		"core:window:allow-set-title",
 		"dialog:allow-save",
 		"google-auth:default",
 		"iap:default",

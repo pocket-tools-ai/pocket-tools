@@ -9,7 +9,9 @@ use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_specta::Event;
 use tool::ToolId;
 
-use crate::{commands::CommandError, opened_tool_files::is_tool_file};
+use crate::{
+    commands::CommandError, notifications::parse_app_route, opened_tool_files::is_tool_file,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(
@@ -134,7 +136,7 @@ pub fn start_queueing_open_requests(app: &AppHandle) {
             let tapped = NotificationTap {
                 action_id: launching.action_id,
                 notification: TappedNotification {
-                    extra: launching.notification.extra,
+                    route: launching.notification.route,
                 },
             };
             notification_tapped(app, tapped);
@@ -159,8 +161,7 @@ struct NotificationTap {
 
 #[derive(serde::Deserialize)]
 struct TappedNotification {
-    #[serde(default)]
-    extra: std::collections::HashMap<String, serde_json::Value>,
+    route: Option<String>,
 }
 
 impl NotificationTap {
@@ -168,12 +169,8 @@ impl NotificationTap {
         if self.action_id != "tap" {
             return None;
         }
-        let extra = &self.notification.extra;
-        let text = |key: &str| extra.get(key).and_then(|value| value.as_str());
-        Some(OpenRequest::Notification {
-            tool_id: text("toolId")?.parse().ok()?,
-            route: text("route").map(str::to_string),
-        })
+        let (tool_id, route) = parse_app_route(self.notification.route.as_deref()?)?;
+        Some(OpenRequest::Notification { tool_id, route })
     }
 }
 
@@ -218,6 +215,7 @@ pub fn take_open_requests(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::notifications::app_route;
 
     fn link(n: u8) -> Url {
         Url::parse(&format!("https://eina.einesdebutxaca.cat/{n}")).unwrap()
@@ -274,23 +272,27 @@ mod tests {
     #[test]
     fn a_tap_opens_the_tool_where_its_notification_says() {
         let tool_id = ToolId::from([2; 32]);
-        let tap = |action: &str| {
+        let opened_by = |action: &str, route: &str| {
             serde_json::from_value::<NotificationTap>(serde_json::json!({
                 "actionId": action,
-                "notification": { "id": 7, "extra": {
-                    "toolId": tool_id.to_string(), "route": "/item/pa/",
-                } },
+                "notification": { "id": 7, "route": route },
             }))
             .unwrap()
+            .tapped_notification_to_open()
         };
-        assert_eq!(
-            tap("tap").tapped_notification_to_open(),
-            Some(OpenRequest::Notification {
-                tool_id,
-                route: Some("/item/pa/".to_string()),
-            })
-        );
-        assert_eq!(tap("dismiss").tapped_notification_to_open(), None);
+        for route_in_tool in [None, Some("/item/pa & oli?/?ordre=nom#àpat")] {
+            let route = app_route(tool_id, route_in_tool);
+            assert_eq!(
+                opened_by("tap", &route),
+                Some(OpenRequest::Notification {
+                    tool_id,
+                    route: route_in_tool.map(str::to_string),
+                })
+            );
+            assert_eq!(opened_by("dismiss", &route), None);
+        }
+        // As the plugin's tap on several notifications bundled into one says.
+        assert_eq!(opened_by("tap", "/"), None);
     }
 
     #[test]
