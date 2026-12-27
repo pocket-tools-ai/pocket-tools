@@ -23,7 +23,13 @@ import { editorQueries } from '../src/lib/queries/editor.ts';
 
 /** `stalls` if it never ends. */
 type Answer =
-	| ({ thinks?: string; stalls?: true } & (
+	| ({
+			thinks?: string;
+			stalls?: true;
+			/** The block it is cut in, before its last delta. */
+			cutInBlock?: number;
+			cutOff?: 'by length' | 'midway' | 'by a broken connection';
+	  } & (
 			| { says: string }
 			| { asks: string; input: object }
 			| { searches: string; says: string }
@@ -136,17 +142,28 @@ function streamed(
 		},
 	});
 	const blocks = blocksOf(answer, gateway.calls.length);
-	blocks.forEach(({ start, deltas }, index) => {
+	const { cutInBlock = Infinity } = answer;
+	blocks.slice(0, cutInBlock + 1).forEach(({ start, deltas }, index) => {
+		const isCut = index === cutInBlock;
 		event(res, 'content_block_start', { index, content_block: start });
-		for (const delta of deltas)
+		for (const delta of isCut ? deltas.slice(0, -1) : deltas)
 			event(res, 'content_block_delta', { index, delta });
-		event(res, 'content_block_stop', { index });
+		if (!isCut) event(res, 'content_block_stop', { index });
 	});
 	call.returned = blocks.map(({ whole }) => whole);
 	if (answer.stalls) return;
+	if (answer.cutOff === 'midway') return void res.end();
+	if (answer.cutOff === 'by a broken connection')
+		return void setTimeout(() => res.destroy(), 50);
 	const searched = 'searches' in answer;
 	event(res, 'message_delta', {
-		delta: { stop_reason: 'asks' in answer ? 'tool_use' : 'end_turn' },
+		delta: {
+			stop_reason: answer.cutOff
+				? 'max_tokens'
+				: 'asks' in answer
+					? 'tool_use'
+					: 'end_turn',
+		},
 		usage: {
 			output_tokens: 5,
 			...(searched && { server_tool_use: { web_search_requests: 1 } }),
@@ -565,6 +582,90 @@ test('a change that never finishes is dropped after so many turns', async () => 
 	assert.equal(gateway.calls.length, MAX_TURNS);
 	assert.ok(done.includes('abort'));
 	assert.ok(!done.includes('commit'));
+});
+
+test('an answer cut off goes on from the last tool that ran, and what was done stays', async () => {
+	for (const cutOff of [
+		'by length',
+		'midway',
+		'by a broken connection',
+	] as const) {
+		const { conversation } = anEditor();
+		gateway.calls = [];
+		done = [];
+		const input = { path: 'index.html', old: 'Hola', new: 'Adéu' };
+		gateway.answers = [
+			{ asks: 'read_file', input: { path: 'index.html' } },
+			{ asks: 'edit_file', input, cutOff },
+			{ asks: 'edit_file', input },
+			{ says: 'Fet.' },
+		];
+
+		assert.equal(await conversation.ask('change', 'digues adéu'), 'Fet.');
+
+		assert.deepEqual(done, [
+			'begin change',
+			'read index.html',
+			'edit index.html',
+			'check',
+			'commit',
+		]);
+		const goingOn = sent(gateway.calls[2]);
+		assert.match(goingOn.at(-1)[1], /tool_result.*cut off before its end/);
+		assert.ok(!JSON.stringify(gateway.calls[2].body.messages).includes('Adéu'));
+	}
+});
+
+test('what is kept of an answer cut off anywhere is what the provider takes back', async () => {
+	const edit = { path: 'index.html', old: 'Hola', new: 'Adéu' };
+	const cut = [
+		{ thinks: 'Hmm', says: 'Ara', cutInBlock: 0 },
+		{ thinks: 'Hmm', says: 'Ara', cutInBlock: 1 },
+		{ thinks: 'Hmm', says: 'Ara' },
+		{ thinks: 'Hmm', asks: 'edit_file', input: edit, cutInBlock: 1 },
+		{ thinks: 'Hmm', asks: 'edit_file', input: edit },
+		{ searches: 'list view', says: 'Ara', cutInBlock: 0 },
+		{ searches: 'list view', says: 'Ara', cutInBlock: 1 },
+		{ searches: 'list view', says: 'Ara', cutInBlock: 2 },
+	];
+	for (const cutOff of ['midway', 'by length'] as const) {
+		for (const answer of cut) {
+			const { conversation } = anEditor();
+			gateway.calls = [];
+			gateway.answers = [
+				{ asks: 'read_file', input: { path: 'index.html' } },
+				{ ...answer, cutOff },
+				{ says: 'Fet.' },
+			];
+
+			assert.equal(await conversation.ask('change', 'digues adéu'), 'Fet.');
+
+			const blocks: any[] = gateway.calls[2].body.messages.flatMap(
+				({ content }: any) => (typeof content === 'string' ? [] : content),
+			);
+			const which = JSON.stringify({ cutOff, ...answer, blocks });
+			const answered = new Set(blocks.map(block => block.tool_use_id));
+			for (const block of blocks) {
+				if (block.type.endsWith('tool_use'))
+					assert.ok(answered.has(block.id), which);
+				if (block.type === 'thinking') assert.ok(block.signature, which);
+				if (block.type === 'text') assert.ok(block.text, which);
+			}
+		}
+	}
+});
+
+test('a change whose every answer is cut off is dropped', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = Array.from({ length: 9 }, () => ({
+		says: 'Fa',
+		cutOff: 'midway' as const,
+	}));
+
+	await assert.rejects(conversation.ask('change', 'trenca-ho'));
+
+	assert.equal(gateway.calls.length, 4);
+	assert.ok(done.includes('abort'));
 });
 
 test('what was typed without a plan is back in the text box while the plan is offered', async () => {

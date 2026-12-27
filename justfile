@@ -79,6 +79,7 @@ e2e *ARGS:
     # The relay's client against the functions in supabase-engine/supabase/migrations, which
     # nothing else runs: its tests need a Supabase, so `just check` skips them.
     cargo nextest run -p supabase-relay --run-ignored ignored-only
+    just supabase test-agent-gateway
     wait "$getting_tools"
     root=$PWD
     cd e2e

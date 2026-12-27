@@ -1,5 +1,8 @@
 # The agent gateway: who pays for the models
 
+> [The one on Supabase](agent-gateway-on-supabase.md) is to take this one's
+> place, without a server of its own or RevenueCat.
+
 `crates/agent-gateway`, a small server that holds the keys of the models the
 [tool editor](tool-editor.md) uses. Phones hold none. It serves whoever is
 signed in and holds a plan with credits left, takes what each call cost,

@@ -2,16 +2,22 @@
 
 Everything the app runs on Supabase, in one folder that deploys as one
 project: the relay of every tool's operations and blobs, the sign-in with a
-p2panda key, and the push notifications the relay sends as it stores.
+p2panda key, and the push notifications the relay sends as it stores. Next to
+it, and using none of it, the agent gateway: who pays for the tool editor's
+models ([its page](../docs/agent-gateway-on-supabase.md)).
 
 ```
 supabase/
   config.toml        # Sign in with Solana on, rate limits, the functions
-  migrations/        # the relay's tables, the push tables, their functions
+  migrations/        # the relay's tables, the push tables, their functions;
+                     # the agent gateway's, in a migration of its own
   functions/
     _shared/         # the verifier (built to verify.wasm), service calls, FCM
     store-operations # verifies, stores, and pushes what it newly stored
     store-blob       # verifies a blob against its hash and stores it
+    agent-gateway/   # sign-in, plans, credits, the coding model and voice
+tests/
+  agent-gateway/     # against the local stack: `just supabase test-agent-gateway`
 crates/
   relay-verifier/    # p2panda's checks, built to WebAssembly for the functions
   supabase-relay/    # the Rust client: sign-in, sync, blobs, push registration

@@ -1,0 +1,339 @@
+import { concat } from "jsr:@std/bytes@1/concat";
+import { database } from "./database.ts";
+import {
+  CODING_MODEL,
+  CREDITS_PER_OUTPUT_TOKEN,
+  creditsForUsage,
+  NOTHING_USED,
+} from "./prices.ts";
+import { Refusal } from "./refusal.ts";
+import type { Settings } from "./settings.ts";
+import { ESTIMATED_BYTES_PER_TOKEN, StreamedUsage } from "./streamed-usage.ts";
+
+// The Supabase edge runtime's: keeps the function alive until it settles.
+declare const EdgeRuntime:
+  | { waitUntil(promise: Promise<unknown>): void }
+  | undefined;
+
+// The rest of a call is the gateway's to say, or nobody's.
+const FIELDS_FROM_PHONE = ["system", "messages", "tools", "tool_choice"];
+const ANTHROPIC_VERSION = "2023-06-01";
+// Lets a call say what to do with a thinking block whose conversation changed
+// since.
+const THINKING_BINDING_BETA = "thinking-binding-controls-2026-08-01";
+// About 200 seconds of writing: Supabase ends a function after 400 at most,
+// whatever it is doing, and one may already be some way in.
+export const MOST_TOKENS = 16_000;
+const FEWEST_TOKENS = 1_000;
+// The default thinks long before every tool call, and a request makes dozens.
+const EFFORT = "medium";
+// Supabase answers for a function that has not after 150 seconds.
+const FIRST_ANSWER_TIMEOUT_MS = 140_000;
+// The provider pings while it thinks: this much silence means it broke off.
+const SILENT_STREAM_TIMEOUT_MS = 120_000;
+const BATCH_MS = 1_000;
+const SETTLING_ATTEMPTS = 3;
+
+// Each search costs on top of the tokens, and its results are read as input.
+const MOST_WEB_SEARCHES = 3;
+const MOST_PAGES_READ = 3;
+const MOST_TOKENS_PER_PAGE = 10_000;
+const ESTIMATED_TOKENS_PER_SEARCH = 8_000;
+
+type Json = Record<string, unknown>;
+
+const isObject = (value: unknown): value is Json =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Of the tools the provider runs itself, which it bills for, only web search
+ * and fetch are let through. In their basic versions: the newer ones bring code
+ * execution, which the model reached for unasked and which cannot see the tool
+ * being edited. */
+function allowedTool(tool: unknown): Json {
+  if (!isObject(tool)) throw new Refusal("tools_the_provider_runs");
+  const { type, name, cache_control } = tool;
+  if ((type === undefined || type === "custom") && tool.input_schema) {
+    return tool;
+  }
+  const cached = cache_control ? { cache_control } : {};
+  if (name === "web_search" && String(type).startsWith("web_search_")) {
+    return {
+      type: "web_search_20250305",
+      name,
+      max_uses: MOST_WEB_SEARCHES,
+      ...cached,
+    };
+  }
+  if (name === "web_fetch" && String(type).startsWith("web_fetch_")) {
+    return {
+      type: "web_fetch_20250910",
+      name,
+      max_uses: MOST_PAGES_READ,
+      max_content_tokens: MOST_TOKENS_PER_PAGE,
+      ...cached,
+    };
+  }
+  throw new Refusal("tools_the_provider_runs");
+}
+
+function callFrom(asked: Json): Json {
+  const call: Json = {
+    model: CODING_MODEL,
+    stream: true,
+    // A thinking block whose conversation the phone has since shortened is
+    // dropped, instead of the whole call being refused.
+    thinking: {
+      type: "adaptive",
+      block_binding: { prefix_mismatch_behavior: "drop_block" },
+    },
+    output_config: { effort: EFFORT },
+    cache_control: { type: "ephemeral" },
+  };
+  for (const field of FIELDS_FROM_PHONE) {
+    if (asked[field] !== undefined) call[field] = asked[field];
+  }
+  if (call.tools !== undefined) {
+    if (!Array.isArray(call.tools)) {
+      throw new Refusal("tools_the_provider_runs");
+    }
+    call.tools = call.tools.map(allowedTool);
+  }
+  return call;
+}
+
+/** Guessed from its size, and priced as written to the cache, the dearest way
+ * to read. */
+function mostCreditsForReading(call: Json): number {
+  const offers = (name: string) =>
+    Array.isArray(call.tools) &&
+    call.tools.some((tool) => tool.name === name && !tool.input_schema);
+  const searches = offers("web_search") ? MOST_WEB_SEARCHES : 0;
+  const pages = offers("web_fetch") ? MOST_PAGES_READ : 0;
+  const bytes = new TextEncoder().encode(JSON.stringify(call)).length;
+  return creditsForUsage({
+    ...NOTHING_USED,
+    cache_creation_input_tokens: bytes / ESTIMATED_BYTES_PER_TOKEN +
+      searches * ESTIMATED_TOKENS_PER_SEARCH + pages * MOST_TOKENS_PER_PAGE,
+    web_searches: searches,
+  });
+}
+
+async function settle(charge: string, credits: number) {
+  for (let attempt = 1;; attempt++) {
+    try {
+      return await database.settle(charge, credits);
+    } catch (why) {
+      if (attempt === SETTLING_ATTEMPTS) {
+        // It stays charged the most it could cost.
+        return console.warn("a call was not settled:", String(why));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+    }
+  }
+}
+
+class CallUnderWay {
+  static readonly all = new Set<CallUnderWay>();
+  readonly usage = new StreamedUsage();
+  private readonly beganAt = performance.now();
+  private isOver = false;
+
+  constructor(private readonly charge: string) {
+    CallUnderWay.all.add(this);
+  }
+
+  /** One that said nothing of what it read stays charged the most it could. */
+  async settleWhatItUsed() {
+    const used = this.usage.soFar();
+    if (used) await settle(this.charge, creditsForUsage(used));
+  }
+
+  async end() {
+    if (this.isOver) return;
+    this.isOver = true;
+    CallUnderWay.all.delete(this);
+    await this.settleWhatItUsed();
+    const { ended, stopReason, toolsCalled, droppedThinking } = this.usage;
+    if (droppedThinking.length) {
+      console.warn("earlier thinking was left out:", droppedThinking);
+    }
+    console.info(
+      "a coding call ended:",
+      JSON.stringify({
+        took_ms: Math.round(performance.now() - this.beganAt),
+        ended,
+        stop_reason: stopReason,
+        called: toolsCalled,
+        ...this.usage.soFar(),
+      }),
+    );
+  }
+}
+
+// Supabase warns some seconds before it ends a function: what was used until
+// then is charged, in case nothing after it is.
+addEventListener("beforeunload", () => {
+  for (const call of CallUnderWay.all) {
+    const settling = call.settleWhatItUsed();
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(settling);
+  }
+});
+
+/** Events that come close together go out as one, and share one timer: each
+ * write and each timer costs computing, of which a function has 2 seconds.
+ *
+ * A phone that hangs up hangs up on the provider too, which stops writing. */
+function relayed(
+  events: ReadableStream<Uint8Array>,
+  call: CallUnderWay,
+  connection: AbortController,
+): ReadableStream<Uint8Array> {
+  const reader = events.getReader();
+  let phoneHungUp = false;
+  let unsent: Uint8Array[] = [];
+  let sending = Promise.resolve();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const hangUp = () => {
+    clearTimeout(timer);
+    connection.abort();
+    reader.cancel().catch(() => {});
+  };
+  const hangUpIfSilent = () => {
+    timer = setTimeout(() => {
+      console.warn("a coding call went silent");
+      hangUp();
+    }, SILENT_STREAM_TIMEOUT_MS);
+  };
+
+  async function relay(phone: ReadableStreamDefaultController<Uint8Array>) {
+    const send = async () => {
+      const bytes = concat(unsent);
+      unsent = [];
+      call.usage.read(bytes);
+      // Before the end goes out: whoever reads an answer to its end then asks
+      // what is left.
+      if (call.usage.ended) await call.end();
+      if (bytes.length && !phoneHungUp) phone.enqueue(bytes);
+    };
+    hangUpIfSilent();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        unsent.push(value);
+        if (unsent.length > 1) continue;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          hangUpIfSilent();
+          sending = send();
+        }, BATCH_MS);
+      }
+    } catch (why) {
+      if (!phoneHungUp) console.warn("a coding call broke off:", String(why));
+    }
+    clearTimeout(timer);
+    await sending;
+    await send();
+    await call.end();
+    // One that broke off goes without its last event, which tells the phone it
+    // was cut off.
+    if (!phoneHungUp) phone.close();
+    hangUp();
+  }
+
+  return new ReadableStream({
+    start(phone) {
+      relay(phone).catch((why) => {
+        hangUp();
+        if (!phoneHungUp) phone.error(why);
+      });
+    },
+    async cancel() {
+      phoneHungUp = true;
+      call.usage.read(concat(unsent));
+      unsent = [];
+      hangUp();
+      const ending = call.end();
+      if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(ending);
+      await ending;
+    },
+  });
+}
+
+export async function relayCodingCall(
+  settings: Settings,
+  account: string,
+  asked: unknown,
+  phone: AbortSignal,
+): Promise<Response> {
+  if (!settings.anthropic) throw new Refusal("coding_model_not_set_up");
+  if (!isObject(asked)) throw new Refusal("not_json");
+  const call = callFrom(asked);
+  const askedTokens = Number(asked.max_tokens) || MOST_TOKENS;
+  const charged = await database.chargeCodingCall(settings, account, {
+    readingCredits: mostCreditsForReading(call),
+    creditsPerToken: CREDITS_PER_OUTPUT_TOKEN,
+    mostTokens: Math.min(Math.floor(askedTokens), MOST_TOKENS),
+    fewestTokens: Math.min(FEWEST_TOKENS, Math.floor(askedTokens)),
+  });
+  if ("refused" in charged) {
+    throw new Refusal(
+      charged.refused === "unpaid" ? "unpaid" : "too_few_credits",
+    );
+  }
+
+  const hangUp = new AbortController();
+  const timer = setTimeout(() => hangUp.abort(), FIRST_ANSWER_TIMEOUT_MS);
+  const hangUpToo = () => hangUp.abort();
+  phone.addEventListener("abort", hangUpToo);
+  let answer: Response;
+  try {
+    answer = await fetch(`${settings.anthropic.apiUrl}/v1/messages`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": settings.anthropic.apiKey,
+        "anthropic-version": ANTHROPIC_VERSION,
+        "anthropic-beta": THINKING_BINDING_BETA,
+      },
+      body: JSON.stringify({ ...call, max_tokens: charged.tokens }),
+      signal: hangUp.signal,
+    });
+  } catch (why) {
+    if (phone.aborted) {
+      await settle(charged.charge, 0);
+      throw new Refusal("coding_model_unreachable");
+    }
+    // It may have read, written and billed without the answer coming back, so
+    // it stays charged the most it could cost.
+    console.warn("the coding model did not answer:", String(why));
+    throw new Refusal("coding_model_unreachable");
+  } finally {
+    clearTimeout(timer);
+    phone.removeEventListener("abort", hangUpToo);
+  }
+  if (!answer.ok || !answer.body) {
+    // The provider bills for no call it refuses.
+    await settle(charged.charge, 0);
+    const said = await answer.text();
+    console.warn(`the coding model refused a call: ${answer.status} ${said}`);
+    // From here these would tell the phone it is signed out, or has no plan.
+    if ([401, 402, 403].includes(answer.status)) {
+      throw new Refusal("coding_model_refuses_the_gateway");
+    }
+    return new Response(said, {
+      status: answer.status,
+      headers: { "content-type": "application/json" },
+    });
+  }
+  return new Response(
+    relayed(answer.body, new CallUnderWay(charged.charge), hangUp),
+    {
+      headers: {
+        "content-type": "text/event-stream",
+        "cache-control": "no-cache",
+      },
+    },
+  );
+}

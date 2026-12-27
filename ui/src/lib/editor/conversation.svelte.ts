@@ -37,6 +37,7 @@ import {
 	readsOnly,
 	requestInfoOf,
 	textOf,
+	wasCutOff,
 } from './coding-agent';
 
 export type Request = 'change' | 'question';
@@ -61,6 +62,9 @@ export class RequestRefused extends Error {
 
 const STOPPED = 'The person stopped it. Nothing changed.';
 const TOO_MANY_STEPS = 'the change took too many steps and was dropped';
+const CONTINUATIONS_AFTER_CUT_OFFS = 3;
+const CUT_OFF =
+	'Your last answer was cut off before its end, and no tool it called ran. Go on from there in shorter answers: write a large file as a first part, and add the rest with edit_file.';
 /** The model never sees these lines. */
 const SHOWN_ONLY_ACTIVITY = 'editor.said';
 
@@ -400,12 +404,18 @@ export class Conversation {
 			metadata: { opening },
 		});
 		this.asking = undefined;
+		let continuationsLeft = CONTINUATIONS_AFTER_CUT_OFFS;
 		for (;;) {
 			this.turnsTaken = 0;
 			await sending;
 			this.turnsLeft -= this.turnsTaken;
 			if (this.stopping) return stopped;
 			const error = chat.error;
+			if (error && wasCutOff(error) && continuationsLeft > 0) {
+				continuationsLeft--;
+				sending = chat.sendMessage(CUT_OFF);
+				continue;
+			}
 			if (error) {
 				const refused = refusalReasonOf(error);
 				return refused

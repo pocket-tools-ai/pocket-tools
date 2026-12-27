@@ -460,6 +460,10 @@ export function messagesForModel(messages: readonly UIMessage[]): UIMessage[] {
 	]);
 }
 
+/** The model wrote more than one answer may hold, or the connection broke: the
+ * gateway's refusals have a `status`. */
+export const wasCutOff = (error: Error) => !('status' in error);
+
 export function failureReason(error: Error): string {
 	const raw = (error as { rawEvent?: { error?: unknown } }).rawEvent?.error;
 	if (typeof raw === 'string') return raw;
