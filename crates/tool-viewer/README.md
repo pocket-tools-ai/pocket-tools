@@ -1,7 +1,7 @@
 # tool-viewer
 
 What a shared tool's link opens without the app. A tool's link is
-`https://eina.einesdebutxaca.cat/<bundle>#<route inside the tool>`, its
+`https://tool.pockettools.ai/<bundle>#<route inside the tool>`, its
 bundle's hash in base64url (43 characters), such
 as `…/<hash>#/item/abc/`. The path names the tool alone; where inside it
 goes after the `#`, which browsers never send to the server:
@@ -11,9 +11,13 @@ goes after the `#`, which browsers never send to the server:
 - anywhere else, the browser gets this server, which shows the tool itself,
   live, at that route, to look at only.
 
-`einesdebutxaca.cat` stays the static website (GitHub Pages) that says what
-pocket-tools is; the viewer has its own subdomain, `eina.`, since Pages
-can't hand one path to another server.
+The app shares links at `eina.einesdebutxaca.cat` instead when it speaks
+Catalan. That address leads to this one, except for `/.well-known/`, which
+phones read on it too before they open its links in the app.
+
+`pockettools.ai` stays the static website (GitHub Pages) that says what
+pocket-tools is, and `einesdebutxaca.cat` leads there; the viewer has its
+own subdomain, `tool.`, since Pages can't hand one path to another server.
 
 ## How it shows a tool
 
@@ -72,8 +76,8 @@ SUPABASE_URL=… SUPABASE_KEY=… cargo run -p tool-viewer -- \
 | Setting | Default | |
 | --- | --- | --- |
 | `ADDR` | `0.0.0.0:3000` | Where it listens. |
-| `PUBLIC_URL` | `https://eina.einesdebutxaca.cat` | Where browsers reach it; a tool's files may load only from their folder here. |
-| `APP_SITE` | `https://einesdebutxaca.cat` | Where "get the app" goes. |
+| `PUBLIC_URL` | `https://tool.pockettools.ai` | Where browsers reach it; a tool's files may load only from their folder here. |
+| `APP_SITE` | `https://pockettools.ai` | Where "get the app" goes. |
 | `DATA_DIR` | `./data` | What it syncs. Disposable. |
 | `SUPABASE_URL`, `SUPABASE_KEY` | | The relay, as the app's. |
 | `IROH_RELAY_URL` | n0's in Europe | Where the app's devices home, to reach them directly. |

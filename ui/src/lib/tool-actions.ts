@@ -11,6 +11,7 @@ import {
 } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
+import { getLocale } from './paraglide/runtime.js';
 import { mutate, queryClient } from './queries/client';
 import { type Tool, toolQueries } from './queries/tools';
 import { showShareDialog } from './share-dialog';
@@ -30,7 +31,7 @@ export async function shareTool(tool: Tool) {
 	const link = await withPreloader(
 		m.tool_sharing(),
 		m.tool_share_failed(),
-		() => commands.shareTool(tool.id, lastRoute(tool.id)),
+		() => commands.shareTool(tool.id, lastRoute(tool.id), getLocale()),
 	);
 	if (!link) return;
 	showShareDialog({

@@ -64,6 +64,16 @@
 					"scheme": [
 						"https"
 					],
+					"host": "tool.pockettools.ai",
+					"pathPrefix": [
+						"/"
+					],
+					"appLink": true
+				},
+				{
+					"scheme": [
+						"https"
+					],
 					"host": "eina.einesdebutxaca.cat",
 					"pathPrefix": [
 						"/"

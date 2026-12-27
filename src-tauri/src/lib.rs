@@ -21,6 +21,7 @@ mod tool_folder_files;
 mod tool_windows;
 
 use filesystem::FileSystem;
+use notifications::change_requests::Language;
 use tauri::Manager;
 
 macro_rules! run_or_build_env {
@@ -57,7 +58,17 @@ pub fn agent_gateway_url() -> Option<String> {
     ))
 }
 
-pub fn viewer_url() -> reqwest::Url {
+pub fn viewer_url(language: Language) -> reqwest::Url {
+    configured_viewer_url().unwrap_or_else(|| {
+        let public = match language {
+            Language::Catalan => links::CATALAN_VIEWER,
+            Language::English => links::PUBLIC_VIEWER,
+        };
+        public.parse().expect("a URL")
+    })
+}
+
+pub fn configured_viewer_url() -> Option<reqwest::Url> {
     run_or_build_env!("VIEWER_URL")
         .filter(|url| !url.is_empty())
         .and_then(|url| {
@@ -65,7 +76,6 @@ pub fn viewer_url() -> reqwest::Url {
                 .inspect_err(|error| log::error!("The viewer {url} is no URL: {error}"))
                 .ok()
         })
-        .unwrap_or_else(|| links::PUBLIC_VIEWER.parse().expect("a URL"))
 }
 
 /// A phone's sign-in sheet gives tokens for the "web application" client. A computer's browser

@@ -24,12 +24,12 @@ struct Args {
     #[arg(
         long,
         env = "PUBLIC_URL",
-        default_value = "https://eina.einesdebutxaca.cat"
+        default_value = "https://tool.pockettools.ai"
     )]
     public_url: String,
 
     /// The website that says what pocket-tools is and where to get it
-    #[arg(long, env = "APP_SITE", default_value = "https://einesdebutxaca.cat")]
+    #[arg(long, env = "APP_SITE", default_value = "https://pockettools.ai")]
     app_site: String,
 
     /// The Supabase project tools sync and share through

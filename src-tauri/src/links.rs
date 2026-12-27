@@ -1,12 +1,16 @@
-//! `https://eina.einesdebutxaca.cat/<bundle>#/item/abc/` names the bundle by its hash in
-//! base64url and, after the `#`, which a browser never sends, where in the tool it points.
+//! `https://tool.pockettools.ai/<bundle>#/item/abc/` names the bundle by its hash in
+//! base64url and, after the `#`, which a browser never sends, where in the tool it points. Shared
+//! in Catalan, the link is at `eina.einesdebutxaca.cat`, which leads to the same viewer.
 //! `einesdebutxaca://install?tool=<bundle>&route=<route>` names the same. `VIEWER_URL` has links
-//! point at another viewer; links to either are read.
+//! point at another viewer; links to any of them are read.
 
 use reqwest::Url;
 use tool::BundleHash;
 
-pub const PUBLIC_VIEWER: &str = "https://eina.einesdebutxaca.cat";
+use crate::notifications::change_requests::Language;
+
+pub const PUBLIC_VIEWER: &str = "https://tool.pockettools.ai";
+pub const CATALAN_VIEWER: &str = "https://eina.einesdebutxaca.cat";
 const INSTALL: &str = "install";
 pub const MAX_ZIP_BYTES: u64 = 16 * 1024 * 1024;
 
@@ -32,8 +36,8 @@ pub fn normalize_route(given: &str) -> Option<String> {
     (route != "/").then_some(route)
 }
 
-pub fn share_link(bundle: &BundleHash, route: Option<&str>) -> String {
-    share_link_at(&crate::viewer_url(), bundle, route)
+pub fn share_link(bundle: &BundleHash, route: Option<&str>, language: Language) -> String {
+    share_link_at(&crate::viewer_url(language), bundle, route)
 }
 
 fn share_link_at(viewer: &Url, bundle: &BundleHash, route: Option<&str>) -> String {
@@ -45,14 +49,20 @@ fn share_link_at(viewer: &Url, bundle: &BundleHash, route: Option<&str>) -> Stri
 }
 
 pub fn parse_tool_link(link: &str) -> Result<ToolLink, NotAToolLink> {
-    parse_tool_link_of_viewer(&crate::viewer_url(), link)
+    parse_tool_link_of_viewer(crate::configured_viewer_url().as_ref(), link)
 }
 
-fn parse_tool_link_of_viewer(viewer: &Url, link: &str) -> Result<ToolLink, NotAToolLink> {
+fn parse_tool_link_of_viewer(
+    configured_viewer: Option<&Url>,
+    link: &str,
+) -> Result<ToolLink, NotAToolLink> {
     let not_a_link = || NotAToolLink(link.to_string());
-    let public_viewer = Url::parse(PUBLIC_VIEWER).expect("a URL");
+    let public_viewers = [PUBLIC_VIEWER, CATALAN_VIEWER].map(|url| Url::parse(url).expect("a URL"));
     let at_a_viewer = |parsed: &Url| {
-        parsed.origin() == viewer.origin() || parsed.origin() == public_viewer.origin()
+        configured_viewer
+            .into_iter()
+            .chain(&public_viewers)
+            .any(|viewer| parsed.origin() == viewer.origin())
     };
     let parsed = Url::parse(link.trim()).map_err(|_| not_a_link())?;
     let (hash, route) = match parsed.scheme() {
@@ -96,10 +106,10 @@ mod tests {
             route: None,
         };
         for link in [
-            share_link(&hash, None),
-            share_link(&hash, Some("/")),
+            share_link(&hash, None, Language::English),
+            share_link(&hash, Some("/"), Language::Catalan),
             format!("einesdebutxaca://install?tool={name}"),
-            format!(" https://eina.einesdebutxaca.cat/{name}/ "),
+            format!(" https://tool.pockettools.ai/{name}/ "),
             format!("https://eina.einesdebutxaca.cat/{name}#/"),
         ] {
             assert_eq!(parse_tool_link(&link).unwrap(), at_the_start, "{link}");
@@ -110,10 +120,10 @@ mod tests {
     fn a_link_points_where_in_the_tool_it_was_shared() {
         let hash = hash();
         let name = hash.link_name();
-        let link = share_link(&hash, Some("/item/abc/"));
+        let link = share_link(&hash, Some("/item/abc/"), Language::English);
         assert_eq!(
             link,
-            format!("https://eina.einesdebutxaca.cat/{name}#/item/abc/")
+            format!("https://tool.pockettools.ai/{name}#/item/abc/")
         );
         let at_the_item = ToolLink {
             bundle: hash,
@@ -123,7 +133,7 @@ mod tests {
         let custom = format!("einesdebutxaca://install?tool={name}&route=%2Fitem%2Fabc%2F");
         assert_eq!(parse_tool_link(&custom).unwrap(), at_the_item);
 
-        let with_query = share_link(&hash, Some("/search/?q=pa amb tomàquet"));
+        let with_query = share_link(&hash, Some("/search/?q=pa amb tomàquet"), Language::Catalan);
         let found = parse_tool_link(&with_query).unwrap();
         assert_eq!(
             found.route.as_deref(),
@@ -132,7 +142,17 @@ mod tests {
     }
 
     #[test]
-    fn a_link_points_at_the_viewer_named_and_either_is_read() {
+    fn a_link_shared_in_catalan_is_at_the_catalan_address() {
+        let hash = hash();
+        let name = hash.link_name();
+        assert_eq!(
+            share_link(&hash, Some("/item/abc/"), Language::Catalan),
+            format!("https://eina.einesdebutxaca.cat/{name}#/item/abc/")
+        );
+    }
+
+    #[test]
+    fn a_link_points_at_the_viewer_named_and_any_is_read() {
         let hash = hash();
         let name = hash.link_name();
         let local: Url = "http://127.0.0.1:3000".parse().unwrap();
@@ -144,16 +164,17 @@ mod tests {
         };
         for link in [
             link,
+            format!("https://tool.pockettools.ai/{name}#/item/abc/"),
             format!("https://eina.einesdebutxaca.cat/{name}#/item/abc/"),
         ] {
             assert_eq!(
-                parse_tool_link_of_viewer(&local, &link).unwrap(),
+                parse_tool_link_of_viewer(Some(&local), &link).unwrap(),
                 at_the_item,
                 "{link}"
             );
         }
         let elsewhere = format!("http://127.0.0.1:3001/{name}#/item/abc/");
-        assert!(parse_tool_link_of_viewer(&local, &elsewhere).is_err());
+        assert!(parse_tool_link_of_viewer(Some(&local), &elsewhere).is_err());
     }
 
     #[test]
@@ -165,7 +186,7 @@ mod tests {
             "einesdebutxaca://install".to_string(),
             format!("https://example.com/{name}"),
             format!("https://eina.einesdebutxaca.cat/{}", "ab".repeat(32)),
-            "https://eina.einesdebutxaca.cat/".to_string(),
+            "https://tool.pockettools.ai/".to_string(),
             "https://eina.einesdebutxaca.cat/hola/item/".to_string(),
             format!("https://eina.einesdebutxaca.cat/{name}/item/abc/"),
             "hola".to_string(),

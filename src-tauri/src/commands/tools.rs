@@ -5,8 +5,8 @@ use tool::{OpHash, ToolBundle, ToolId};
 use super::{CommandError, run_and_report_changed_tools};
 
 use crate::{
-    changed::WithWhatChanged, cloning::clone_tool as clone_as, links, opened_tool_files,
-    pending_installs::PendingInstalls,
+    changed::WithWhatChanged, cloning::clone_tool as clone_as, links,
+    notifications::change_requests::Language, opened_tool_files, pending_installs::PendingInstalls,
 };
 use tools_runtime::{
     ChangeRequestInfo, CustomizationState, MyChangeRequest, PublishedCheck, ToolInfo, ToolsRuntime,
@@ -223,9 +223,10 @@ pub async fn share_tool(
     tools: State<'_, ToolsRuntime>,
     tool_id: ToolId,
     route: Option<String>,
+    language: Language,
 ) -> Result<String, CommandError> {
     let hash = tools.upload_authors_version(tool_id).await?;
-    Ok(links::share_link(&hash, route.as_deref()))
+    Ok(links::share_link(&hash, route.as_deref(), language))
 }
 
 #[tauri::command]

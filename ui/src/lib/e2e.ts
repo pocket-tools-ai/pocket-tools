@@ -9,6 +9,7 @@ import {
 } from './bindings';
 import { saveSession } from './gateway';
 import { installFromFile } from './links';
+import { getLocale } from './paraglide/runtime.js';
 import { queryClient } from './queries/client';
 import { toolQueries } from './queries/tools';
 import { showTool } from './show-tool';
@@ -103,7 +104,7 @@ const appForTests = {
 	signInAs: saveSession,
 	shareLink: async () => {
 		const toolId = await onlyToolId();
-		return commands.shareTool(toolId, lastRoute(toolId));
+		return commands.shareTool(toolId, lastRoute(toolId), getLocale());
 	},
 	/** Only the next time. */
 	failToSavePermissions: () => {
