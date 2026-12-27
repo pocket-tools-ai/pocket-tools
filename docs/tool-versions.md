@@ -277,6 +277,9 @@ Long-press a tool in the launcher → **Edit** opens it in the tool editor.
 - **An edit that changes the rules can only be proposed.** The rules are
   everyone's: nothing of it runs until the author accepts it, on anybody's
   device, theirs included.
+- Other tools of someone else's that the edit changes too (a function it
+  calls) are customized as well with "Només per a mi", and proposed to their
+  authors with "Proposa el canvi".
 - The app puts the tool's genesis and `history/` into every edit, whatever the
   edited files said.
 
@@ -471,6 +474,9 @@ name.
 - **Who asked for a change.** The app has no names for people yet, so a
   request shows what it changes, not who asked.
 - **Why a request was declined.** A decline carries no words.
+- **A customization on the person's other devices.** The personal space
+  names it everywhere, but its bundle stays on the device that made it, and
+  the others run the author's version.
 - **Hearing of requests while the app is closed.** The author hears of them
   when the app starts or comes back to the foreground. Anything sooner
   needs a push service.

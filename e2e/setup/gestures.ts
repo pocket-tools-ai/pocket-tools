@@ -166,3 +166,11 @@ export async function sharedLink(app: App): Promise<string> {
 	const at = route ? `&route=${encodeURIComponent(route)}` : '';
 	return `einesdebutxaca://install?tool=${hash}${at}`;
 }
+
+/** The page of the app's only tool, as what it runs has it. */
+export async function toolText(app: App): Promise<string> {
+	// Opening it moves it to the newest version that arrived.
+	await openTool(app);
+	await leaveTool(app);
+	return app.browser.execute(() => window.appForTests.toolFile('index.html'));
+}
