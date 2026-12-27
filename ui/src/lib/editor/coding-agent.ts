@@ -1,6 +1,11 @@
-import { type UIMessage, toolDefinition } from '@tanstack/ai';
+import {
+	type ChatMiddleware,
+	type UIMessage,
+	toolDefinition,
+} from '@tanstack/ai';
 import { createAnthropicChat } from '@tanstack/ai-anthropic';
 import { webFetchTool, webSearchTool } from '@tanstack/ai-anthropic/tools';
+import { z } from 'zod';
 
 import { renderAttempt } from '../AttemptRenderer.svelte';
 import { type AgentRequest, type Value, commands } from '../bindings';
@@ -35,35 +40,30 @@ export const readsOnly = (asked: AgentRequest['kind']) =>
 export const requestInfoOf = (message: UIMessage): RequestInfo | undefined =>
 	message.role === 'user' ? message.metadata?.opening : undefined;
 
-const repositoryProperty = {
-	type: 'string',
-	description:
+const repository = z
+	.string()
+	.describe(
 		'A public repository on GitHub, as owner/name, such as facebook/react',
-};
+	);
 
-const pathProperty = (description: string) => ({
-	type: 'string',
-	description,
-});
-
-const toolToReadProperty = {
-	type: 'string',
-	description:
+const toolToRead = z
+	.string()
+	.optional()
+	.describe(
 		"The id of another of the person's tools, as list_tools gives it, to read it: you can change only the tool you are changing. Leave it out for that one.",
-};
+	);
 
-// The app refuses what does not fit the tool's schema.
-const inputAs = <Input>(input: unknown) => input as Input;
+const pathInTool = z.string().describe('Path inside the tool');
 
-// A model that names another tool to write means that one, which it can never
-// change.
-function writingInputAs<Input>(input: unknown): Input {
-	if (typeof input === 'object' && input !== null && 'tool' in input)
-		throw new Error(
-			'Only the tool being edited can be changed: another tool is only read.',
-		);
-	return input as Input;
-}
+/** A model that names another tool to write means that one, which it can never
+ * change. */
+const inputForEditedTool = <Shape extends z.ZodRawShape>(shape: Shape) =>
+	z.strictObject(shape, {
+		error: issue =>
+			issue.code === 'unrecognized_keys' && issue.keys.includes('tool')
+				? 'Only the tool being edited can be changed: another tool is only read.'
+				: undefined,
+	});
 
 /** The model reads the message. */
 async function withErrorMessage<T>(command: Promise<T>): Promise<T> {
@@ -90,133 +90,93 @@ export function attemptTools(editorId: string) {
 			() => mutate(commands.attemptAbort(editorId)).catch(() => {}),
 			{ once: true },
 		);
-	const reading = [
+	return [
 		toolDefinition({
 			name: 'list_tools',
 			description:
 				"Lists the person's other tools: the id and name of each, the functions it already has and the external ones it calls. Call it when you make a tool or give one a new kind of thing, to copy the definitions other tools have for that kind, and for a request that needs something another tool has.",
-			inputSchema: { type: 'object', properties: {} },
+			inputSchema: z.object({}),
 		}).server(() => withErrorMessage(commands.attemptListTools(editorId))),
 		toolDefinition({
 			name: 'list_files',
 			description: 'Lists every file of the tool with its size in bytes.',
-			inputSchema: { type: 'object', properties: { tool: toolToReadProperty } },
-		}).server(input =>
-			withErrorMessage(
-				commands.attemptListFiles(
-					editorId,
-					inputAs<{ tool?: string }>(input).tool || null,
-				),
-			),
+			inputSchema: z.object({ tool: toolToRead }),
+		}).server(({ tool }) =>
+			withErrorMessage(commands.attemptListFiles(editorId, tool || null)),
 		),
 		toolDefinition({
 			name: 'read_file',
 			description: 'Reads one text file of the tool.',
-			inputSchema: {
-				type: 'object',
-				properties: {
-					path: pathProperty(
-						`Path inside the tool, such as ${uiPath('index.html')}`,
-					),
-					tool: toolToReadProperty,
-				},
-				required: ['path'],
-			},
-		}).server(input => {
-			const { path, tool } = inputAs<{ path: string; tool?: string }>(input);
-			return withErrorMessage(
-				commands.attemptReadFile(editorId, tool || null, path),
-			);
-		}),
+			inputSchema: z.object({
+				path: z
+					.string()
+					.describe(`Path inside the tool, such as ${uiPath('index.html')}`),
+				tool: toolToRead,
+			}),
+		}).server(({ path, tool }) =>
+			withErrorMessage(commands.attemptReadFile(editorId, tool || null, path)),
+		),
 		...webTools(),
 		toolDefinition({
 			name: 'list_repository_files',
 			description:
 				'Lists the files of a public repository on GitHub, or of a folder of it, with their size in bytes. Where there are many, only what is directly there, with how many files each folder has.',
-			inputSchema: {
-				type: 'object',
-				properties: {
-					repository: repositoryProperty,
-					folder: {
-						type: 'string',
-						description:
-							'A folder of the repository. Leave it out for all of it.',
-					},
-				},
-				required: ['repository'],
-			},
-		}).server(input => {
-			const { repository, folder } = inputAs<{
-				repository: string;
-				folder?: string;
-			}>(input);
-			return withErrorMessage(
+			inputSchema: z.object({
+				repository,
+				folder: z
+					.string()
+					.optional()
+					.describe('A folder of the repository. Leave it out for all of it.'),
+			}),
+		}).server(({ repository, folder }) =>
+			withErrorMessage(
 				commands.attemptListRepositoryFiles(
 					editorId,
 					repository,
 					folder || null,
 				),
-			);
-		}),
+			),
+		),
 		toolDefinition({
 			name: 'read_repository_file',
 			description:
 				'Reads one text file of a public repository on GitHub, without copying it into the tool.',
-			inputSchema: {
-				type: 'object',
-				properties: {
-					repository: repositoryProperty,
-					path: pathProperty('Path from the top of the repository'),
-				},
-				required: ['repository', 'path'],
-			},
-		}).server(input => {
-			const { repository, path } = inputAs<{
-				repository: string;
-				path: string;
-			}>(input);
-			return withErrorMessage(
+			inputSchema: z.object({
+				repository,
+				path: z.string().describe('Path from the top of the repository'),
+			}),
+		}).server(({ repository, path }) =>
+			withErrorMessage(
 				commands.attemptReadRepositoryFile(editorId, repository, path),
-			);
-		}),
-	];
-	const tools = [
-		...reading,
+			),
+		),
 		toolDefinition({
 			name: 'copy_from_repository',
 			description:
 				"Copies files of a public repository on GitHub into the tool as they are, large ones and images too, and answers the tool's files. It copies all that is in `folder`, or only `paths` of it, each to the path it has inside `folder`. If the tool has another file in the place of one, nothing is copied. A tool that is still blank is replaced instead, and keeps its name and icon.",
-			inputSchema: {
-				type: 'object',
-				properties: {
-					repository: repositoryProperty,
-					folder: {
-						type: 'string',
-						description:
-							'The folder of the repository to copy from. Leave it out for the top of it.',
-					},
-					paths: {
-						type: 'array',
-						items: { type: 'string' },
-						description:
-							'Files, or folders with all that is in them, by their path inside `folder`',
-					},
-					to: {
-						type: 'string',
-						description:
-							'The folder of the tool to put them in, such as ui/lib/three. Leave it out for the top of the tool.',
-					},
-				},
-				required: ['repository'],
-			},
-		}).server(input => {
-			const { repository, folder, paths, to } = inputAs<{
-				repository: string;
-				folder?: string;
-				paths?: string[];
-				to?: string;
-			}>(input);
-			return withErrorMessage(
+			inputSchema: z.object({
+				repository,
+				folder: z
+					.string()
+					.optional()
+					.describe(
+						'The folder of the repository to copy from. Leave it out for the top of it.',
+					),
+				paths: z
+					.array(z.string())
+					.optional()
+					.describe(
+						'Files, or folders with all that is in them, by their path inside `folder`',
+					),
+				to: z
+					.string()
+					.optional()
+					.describe(
+						'The folder of the tool to put them in, such as ui/lib/three. Leave it out for the top of the tool.',
+					),
+			}),
+		}).server(({ repository, folder, paths, to }) =>
+			withErrorMessage(
 				commands.attemptCopyFromRepository(
 					editorId,
 					repository,
@@ -224,26 +184,17 @@ export function attemptTools(editorId: string) {
 					paths?.length ? paths : null,
 					to || null,
 				),
-			);
-		}),
+			),
+		),
 		toolDefinition({
 			name: 'write_file',
 			description:
 				'Writes a whole text file, whether it is new or replaces one. For a small change to a large file use edit_file.',
-			inputSchema: {
-				type: 'object',
-				additionalProperties: false,
-				properties: {
-					path: pathProperty('Path inside the tool'),
-					contents: { type: 'string', description: 'The whole file' },
-				},
-				required: ['path', 'contents'],
-			},
-		}).server(async input => {
-			const { path, contents } = writingInputAs<{
-				path: string;
-				contents: string;
-			}>(input);
+			inputSchema: inputForEditedTool({
+				path: pathInTool,
+				contents: z.string().describe('The whole file'),
+			}),
+		}).server(async ({ path, contents }) => {
 			await withErrorMessage(
 				commands.attemptWriteFile(editorId, path, contents),
 			);
@@ -253,25 +204,12 @@ export function attemptTools(editorId: string) {
 			name: 'edit_file',
 			description:
 				'Replaces the one place where `old` appears in a file with `new`. `old` must appear exactly once: include enough around the change to make it so.',
-			inputSchema: {
-				type: 'object',
-				additionalProperties: false,
-				properties: {
-					path: pathProperty('Path inside the tool'),
-					old: {
-						type: 'string',
-						description: 'Text that is in the file now, exactly once',
-					},
-					new: { type: 'string', description: 'What takes its place' },
-				},
-				required: ['path', 'old', 'new'],
-			},
-		}).server(async input => {
-			const edit = writingInputAs<{
-				path: string;
-				old: string;
-				new: string;
-			}>(input);
+			inputSchema: inputForEditedTool({
+				path: pathInTool,
+				old: z.string().describe('Text that is in the file now, exactly once'),
+				new: z.string().describe('What takes its place'),
+			}),
+		}).server(async edit => {
 			await withErrorMessage(
 				commands.attemptEditFile(editorId, edit.path, edit.old, edit.new),
 			);
@@ -280,16 +218,8 @@ export function attemptTools(editorId: string) {
 		toolDefinition({
 			name: 'delete_file',
 			description: 'Removes a file from the tool.',
-			inputSchema: {
-				type: 'object',
-				additionalProperties: false,
-				properties: {
-					path: pathProperty('Path inside the tool'),
-				},
-				required: ['path'],
-			},
-		}).server(async input => {
-			const { path } = writingInputAs<{ path: string }>(input);
+			inputSchema: inputForEditedTool({ path: pathInTool }),
+		}).server(async ({ path }) => {
 			await withErrorMessage(commands.attemptDeleteFile(editorId, path));
 			return 'done';
 		}),
@@ -297,33 +227,21 @@ export function attemptTools(editorId: string) {
 			name: 'try_function',
 			description:
 				"Runs the code of a functions/<name>/ with an input, on what the tool's scenarios.json writes and never on the person's data, and answers its output, or why it failed. What it writes is checked and thrown away. The external functions it calls give the example of their output schema.",
-			inputSchema: {
-				type: 'object',
-				additionalProperties: false,
-				properties: {
-					name: {
-						type: 'string',
-						description: 'The name of the folder in functions/',
-					},
-					input: {
-						type: 'object',
-						description: 'What fits its inputSchema',
-					},
-				},
-				required: ['name', 'input'],
-			},
-		}).server(async input => {
-			const trying = writingInputAs<{ name: string; input: Value }>(input);
-			return withErrorMessage(
-				commands.attemptTryFunction(editorId, trying.name, trying.input),
-			);
-		}),
+			inputSchema: inputForEditedTool({
+				name: z.string().describe('The name of the folder in functions/'),
+				input: z.looseObject({}).describe('What fits its inputSchema'),
+			}),
+		}).server(({ name, input }) =>
+			withErrorMessage(
+				commands.attemptTryFunction(editorId, name, input as Value),
+			),
+		),
 		toolDefinition({
 			name: 'check',
 			description:
 				'Runs every check the tool must pass before the person can see the change: its files make a tool, its rules compile, its scenarios hold, made-up operations do not trip its rules, and its page loads on a phone-sized screen without errors. Answers { valid, problems, notes, on_screen }: errors on the page, and a page that does not finish loading in time, are problems; what the layout looks like (text something covers, the page wider than the screen, text cut short, small tap targets) are notes, since some are on purpose; on_screen lists the visible elements with their boxes.',
-			inputSchema: { type: 'object', properties: {} },
-		}).server(async (_input: unknown, context) => {
+			inputSchema: z.object({}),
+		}).server(async (_input, context) => {
 			abortAttemptOnStop(context);
 			const page = await renderAttempt(editorId, context?.abortSignal);
 			const report = await withErrorMessage(
@@ -333,7 +251,6 @@ export function attemptTools(editorId: string) {
 			return report;
 		}),
 	];
-	return tools.map(withDurationLogged);
 }
 
 function logFindings(report: string) {
@@ -352,25 +269,11 @@ function logFindings(report: string) {
 	}
 }
 
-function withDurationLogged<Tool extends { name: string; execute?: unknown }>(
-	tool: Tool,
-): Tool {
-	const execute = tool.execute;
-	if (typeof execute !== 'function') return tool;
-	return {
-		...tool,
-		execute: async (...args: unknown[]) => {
-			const began = performance.now();
-			try {
-				return await execute(...args);
-			} finally {
-				console.info(
-					`The coding tool ${tool.name} took ${Math.round(performance.now() - began)} ms`,
-				);
-			}
-		},
-	};
-}
+export const logToolDurations: ChatMiddleware = {
+	name: 'tool-durations',
+	onAfterToolCall: (_, { toolName, duration }) =>
+		console.info(`The coding tool ${toolName} took ${duration} ms`),
+};
 
 /** Null if it passes, or nothing changed, which needs no render. */
 export async function checkFailureMessage(editorId: string) {
@@ -431,6 +334,26 @@ export function textOf(message: UIMessage): string {
 	return texts.join('\n');
 }
 
+/** An answer cut off in its words, and gone on with after `cutOffPrompt`, is one
+ * answer. One cut off in a tool call is not: its words led to the call. */
+export function finalAnswerText(
+	messages: readonly UIMessage[],
+	cutOffPrompt: string,
+): string {
+	const sent = messages.filter(({ role }) => role !== 'activity');
+	const last = sent.map(({ role }) => role).lastIndexOf('assistant');
+	if (last < 0) return '';
+	const texts = [textOf(sent[last])];
+	for (let at = last - 1; at > 0; at -= 2) {
+		if (textOf(sent[at]) !== cutOffPrompt) break;
+		const lastPart = sent[at - 1].parts.at(-1);
+		if (lastPart?.type !== 'text') break;
+		const { content } = lastPart;
+		texts.unshift(/\s$/.test(content) ? content : `${content} `);
+	}
+	return texts.join('').trim();
+}
+
 interface Exchange {
 	opening: UIMessage;
 	messages: UIMessage[];
@@ -458,6 +381,16 @@ export function messagesForModel(messages: readonly UIMessage[]): UIMessage[] {
 		opening,
 		...messages,
 	]);
+}
+
+const CUT_OFF_CODES = ['max_tokens', 'incomplete-stream'];
+/** What the adapter makes of an error that has none, as a broken connection. */
+const MISSING_CODE = 'undefined';
+
+/** One that broke before the answer began would only break again. */
+export function wasCutOff(error: Error, answerBegan: boolean): boolean {
+	const code = String((error as { code?: unknown }).code);
+	return CUT_OFF_CODES.includes(code) || (code === MISSING_CODE && answerBegan);
 }
 
 export function failureReason(error: Error): string {

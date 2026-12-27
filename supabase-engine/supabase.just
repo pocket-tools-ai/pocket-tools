@@ -6,6 +6,21 @@ deploy: build-store-operations
     supabase --workdir supabase-engine functions deploy store-operations
     supabase --workdir supabase-engine functions deploy store-blob
 
+# deploy the agent-gateway function to the linked project: `just supabase deploy` first, for its tables, and its secrets set (docs/agent-gateway.md)
+deploy-agent-gateway:
+    supabase --workdir supabase-engine functions deploy agent-gateway
+
+# test the agent-gateway function against the local Supabase, with Google, Apple, the stores and the models simulated
+test-agent-gateway:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    supabase_env=$(just supabase _local-env)
+    eval "$supabase_env"
+    export SUPABASE_SERVICE_ROLE_KEY=$SUPABASE_SECRET_KEY SUPABASE_ANON_KEY=$SUPABASE_KEY
+    # The root package.json is the app's, not these functions'.
+    export DENO_NO_PACKAGE_JSON=1
+    nix shell --inputs-from . nixpkgs#deno -c deno test --allow-net --allow-env supabase-engine/tests/agent-gateway
+
 # build the relay's checks (supabase-engine/crates/relay-verifier) into the WebAssembly the store-operations and store-blob functions load
 build-store-operations:
     #!/usr/bin/env bash

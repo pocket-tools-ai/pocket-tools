@@ -108,11 +108,10 @@ the checkout that started it. `just e2e` also runs the tests of
 `supabase-engine/crates/supabase-relay` against it, the only check of the migrations'
 functions and of the Edge Function.
 
-What the agent gateway (`crates/agent-gateway`) needs to serve only who
-signed in and holds a plan, at Google, in the stores, at RevenueCat and in
-its own settings, is in [its design](agent-gateway.md); without those it
-runs only with `--free`, which must never be reachable by strangers, and
-which its Droplet never passes.
+The agent gateway is an Edge Function of the same project, deployed apart
+with `just supabase deploy-agent-gateway`. For now it is free for everybody,
+up to one amount a week; how to set that up, and what charging takes, is in
+[its design](agent-gateway.md#setting-it-up).
 
 ## Servers
 
@@ -120,7 +119,7 @@ A server is a crate with an `image.nix`, its Docker image
 (`nix build .#<crate>-image`), and a `deploy.env`: its domain, the port it
 listens on, and which settings it gets. Each runs on its own DigitalOcean
 Droplet, `<crate>-<ENV>`, with Caddy in front for HTTPS. Today: the tool
-viewer and the agent gateway.
+viewer.
 
 Once, before the first deploy:
 
@@ -132,8 +131,8 @@ Once, before the first deploy:
 3. The repository is private, and so are its images: a classic token with
    only `read:packages`, as `GHCR_PULL_TOKEN`, lets each Droplet pull them.
 4. Settings that are secret go in `.env.production.local`, never
-   committed: `GHCR_PULL_TOKEN` and the gateway's keys (the `SETTINGS` in
-   `crates/agent-gateway/deploy.env`). The rest come from `.env.production`.
+   committed: `GHCR_PULL_TOKEN`, and any a server's `deploy.env` names in
+   its `SETTINGS`. The rest come from `.env.production`.
 
 Then `ENV=production just create-all-servers` deploys Supabase (`just supabase deploy`)
 and every server, creating any Droplet that is missing. It prints each

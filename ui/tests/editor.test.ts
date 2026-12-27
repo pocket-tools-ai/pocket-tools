@@ -1,5 +1,6 @@
 import type { UIMessage } from '@tanstack/ai';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { type ServerResponse, createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, beforeEach, test } from 'node:test';
@@ -12,18 +13,25 @@ import {
 import { GatewayAccess } from '../src/lib/editor/access.svelte.ts';
 import {
 	MAX_TURNS,
-	attemptTools,
 	describeToolCall,
 	messagesForModel,
 } from '../src/lib/editor/coding-agent.ts';
 import { Conversation } from '../src/lib/editor/conversation.svelte.ts';
 import { m } from '../src/lib/paraglide/messages.js';
+import { getLocale } from '../src/lib/paraglide/runtime.js';
 import { queryClient } from '../src/lib/queries/client.ts';
 import { editorQueries } from '../src/lib/queries/editor.ts';
 
 /** `stalls` if it never ends. */
 type Answer =
-	| ({ thinks?: string; stalls?: true } & (
+	| ({
+			thinks?: string;
+			stalls?: true;
+			/** The block it is cut in, before its last delta. */
+			cutInBlock?: number;
+			cutOff?:
+				'by length' | 'midway' | 'by a broken connection' | 'by a full context';
+	  } & (
 			| { says: string }
 			| { asks: string; input: object }
 			| { searches: string; says: string }
@@ -42,6 +50,7 @@ interface Call {
 const gateway = {
 	answers: [] as Answer[],
 	calls: [] as Call[],
+	credits: { left: 0, renews: null as number | null },
 	until: Promise.resolve(),
 };
 
@@ -136,17 +145,30 @@ function streamed(
 		},
 	});
 	const blocks = blocksOf(answer, gateway.calls.length);
-	blocks.forEach(({ start, deltas }, index) => {
+	const { cutInBlock = Infinity } = answer;
+	blocks.slice(0, cutInBlock + 1).forEach(({ start, deltas }, index) => {
+		const isCut = index === cutInBlock;
 		event(res, 'content_block_start', { index, content_block: start });
-		for (const delta of deltas)
+		for (const delta of isCut ? deltas.slice(0, -1) : deltas)
 			event(res, 'content_block_delta', { index, delta });
-		event(res, 'content_block_stop', { index });
+		if (!isCut) event(res, 'content_block_stop', { index });
 	});
 	call.returned = blocks.map(({ whole }) => whole);
 	if (answer.stalls) return;
+	if (answer.cutOff === 'midway') return void res.end();
+	if (answer.cutOff === 'by a broken connection')
+		return void setTimeout(() => res.destroy(), 50);
 	const searched = 'searches' in answer;
 	event(res, 'message_delta', {
-		delta: { stop_reason: 'asks' in answer ? 'tool_use' : 'end_turn' },
+		delta: {
+			stop_reason: answer.cutOff
+				? answer.cutOff === 'by a full context'
+					? 'model_context_window_exceeded'
+					: 'max_tokens'
+				: 'asks' in answer
+					? 'tool_use'
+					: 'end_turn',
+		},
 		usage: {
 			output_tokens: 5,
 			...(searched && { server_tool_use: { web_search_requests: 1 } }),
@@ -157,6 +179,7 @@ function streamed(
 }
 
 const server = createServer(async (req, res) => {
+	if (req.url === '/credits') return res.end(JSON.stringify(gateway.credits));
 	let raw = '';
 	for await (const chunk of req) raw += chunk;
 	const call: Call = { body: JSON.parse(raw), hungUp: false, returned: [] };
@@ -203,6 +226,7 @@ let editing: Promise<void>;
 beforeEach(() => {
 	gateway.answers = [];
 	gateway.calls = [];
+	gateway.credits = { left: 0, renews: null };
 	gateway.until = Promise.resolve();
 	done = [];
 	failing = [];
@@ -409,16 +433,31 @@ test('a write that names another tool is refused, and changes nothing', async ()
 		assert.equal(tool.input_schema.additionalProperties, false);
 });
 
-test('the writing tools refuse another tool even past their schema', async () => {
-	const named = { path: 'index.html', name: 'f', input: {}, tool: 't2' };
-	for (const tool of attemptTools('e1').filter(({ name }) =>
-		['write_file', 'edit_file', 'delete_file', 'try_function'].includes(name),
-	))
-		await assert.rejects(
-			(tool.execute as (input: object) => Promise<unknown>)(named),
+test('every writing tool refuses another tool, does nothing, and tells the model why', async () => {
+	const inputs = {
+		write_file: { path: 'index.html', contents: 'Hola' },
+		edit_file: { path: 'index.html', old: 'Hola', new: 'Llista' },
+		delete_file: { path: 'index.html' },
+		try_function: { name: 'f', input: {} },
+	};
+	for (const [asks, input] of Object.entries(inputs)) {
+		const { conversation } = anEditor();
+		gateway.calls = [];
+		done = [];
+		gateway.answers = [
+			{ asks, input: { ...input, tool: 't2' } },
+			{ says: 'No puc.' },
+		];
+
+		await conversation.ask('change', 'canvia la Compra');
+
+		assert.match(
+			JSON.stringify(gateway.calls[1].body.messages.at(-1)),
 			/Only the tool being edited can be changed/,
+			asks,
 		);
-	assert.deepEqual(done, []);
+		assert.deepEqual(done, ['begin change', 'check', 'commit'], asks);
+	}
 });
 
 // The app refuses on a question's attempt whatever would change the tool.
@@ -567,6 +606,132 @@ test('a change that never finishes is dropped after so many turns', async () => 
 	assert.ok(!done.includes('commit'));
 });
 
+test('an answer cut off goes on from the last tool that ran, and what was done stays', async () => {
+	for (const cutOff of [
+		'by length',
+		'midway',
+		'by a broken connection',
+	] as const) {
+		const { conversation } = anEditor();
+		gateway.calls = [];
+		done = [];
+		const input = { path: 'index.html', old: 'Hola', new: 'Adéu' };
+		gateway.answers = [
+			{ asks: 'read_file', input: { path: 'index.html' } },
+			{ asks: 'edit_file', input, cutOff },
+			{ asks: 'edit_file', input },
+			{ says: 'Fet.' },
+		];
+
+		assert.equal(await conversation.ask('change', 'digues adéu'), 'Fet.');
+
+		assert.deepEqual(done, [
+			'begin change',
+			'read index.html',
+			'edit index.html',
+			'check',
+			'commit',
+		]);
+		const goingOn = sent(gateway.calls[2]);
+		assert.match(goingOn.at(-1)[1], /tool_result.*cut off before its end/);
+		assert.ok(!JSON.stringify(gateway.calls[2].body.messages).includes('Adéu'));
+	}
+});
+
+test('what is kept of an answer cut off anywhere is what the provider takes back', async () => {
+	const edit = { path: 'index.html', old: 'Hola', new: 'Adéu' };
+	const cut = [
+		{ thinks: 'Hmm', says: 'Ara', cutInBlock: 0 },
+		{ thinks: 'Hmm', says: 'Ara', cutInBlock: 1 },
+		{ thinks: 'Hmm', says: 'Ara' },
+		{ thinks: 'Hmm', asks: 'edit_file', input: edit, cutInBlock: 1 },
+		{ thinks: 'Hmm', asks: 'edit_file', input: edit },
+		{ searches: 'list view', says: 'Ara', cutInBlock: 0 },
+		{ searches: 'list view', says: 'Ara', cutInBlock: 1 },
+		{ searches: 'list view', says: 'Ara', cutInBlock: 2 },
+	];
+	for (const cutOff of ['midway', 'by length'] as const) {
+		for (const answer of cut) {
+			const { conversation } = anEditor();
+			gateway.calls = [];
+			gateway.answers = [
+				{ asks: 'read_file', input: { path: 'index.html' } },
+				{ ...answer, cutOff },
+				{ says: 'Fet.' },
+			];
+
+			const said = await conversation.ask('change', 'digues adéu');
+			assert.match(said, /^(Ara )?Fet\.$/);
+
+			const blocks: any[] = gateway.calls[2].body.messages.flatMap(
+				({ content }: any) => (typeof content === 'string' ? [] : content),
+			);
+			const which = JSON.stringify({ cutOff, ...answer, blocks });
+			const answered = new Set(blocks.map(block => block.tool_use_id));
+			for (const block of blocks) {
+				if (block.type.endsWith('tool_use'))
+					assert.ok(answered.has(block.id), which);
+				if (block.type === 'thinking') assert.ok(block.signature, which);
+				if (block.type === 'text') assert.ok(block.text, which);
+			}
+		}
+	}
+});
+
+test('an answer cut off in its words is shown whole once it goes on', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [
+		{ says: 'La llista té', cutOff: 'by length' },
+		{ says: 'tres coses.\n\n', cutOff: 'by length' },
+		{ says: 'Cap repetida.' },
+	];
+
+	const answer = await conversation.ask('question', 'què hi ha?');
+
+	assert.equal(answer, 'La llista té tres coses.\n\nCap repetida.');
+});
+
+test('the app may reach the gateway of the production Supabase project', () => {
+	const root = new URL('../../', import.meta.url);
+	const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
+	const project = read('.env.production').match(/^SUPABASE_URL=(.+)$/m)![1];
+
+	assert.ok(
+		read('src-tauri/capabilities/gateway.json').includes(
+			`"${project}/functions/v1/agent-gateway/*"`,
+		),
+	);
+});
+
+test('a change whose every answer is cut off is dropped', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = Array.from({ length: 9 }, () => ({
+		says: 'Fa',
+		cutOff: 'midway' as const,
+	}));
+
+	await assert.rejects(conversation.ask('change', 'trenca-ho'));
+
+	assert.equal(gateway.calls.length, 4);
+	assert.ok(done.includes('abort'));
+});
+
+test('what would only fail again is not asked again', async () => {
+	const full = anEditor();
+	gateway.answers = [{ says: 'Fa', cutOff: 'by a full context' }];
+	await assert.rejects(full.conversation.ask('change', 'trenca-ho'));
+	assert.equal(gateway.calls.length, 1);
+
+	const offline = anEditor();
+	let tried = 0;
+	commands.gatewayUrl = async () => {
+		tried++;
+		return 'http://127.0.0.1:9';
+	};
+	await assert.rejects(offline.conversation.ask('change', 'trenca-ho'));
+	assert.equal(tried, 1);
+});
+
 test('what was typed without a plan is back in the text box while the plan is offered', async () => {
 	const { conversation, access } = anEditor();
 	gateway.answers = [{ refuses: 402 }];
@@ -582,6 +747,20 @@ test('what was typed without a plan is back in the text box while the plan is of
 	assert.deepEqual(said(conversation), []);
 	assert.equal(gateway.calls.length, 1);
 	assert.ok(done.includes('abort'));
+});
+
+test('whoever has more credits coming is told when, and offered no plan', async () => {
+	const { conversation, access } = anEditor();
+	const renews = Date.UTC(2027, 0, 4, 12);
+	gateway.credits = { left: 0, renews };
+
+	assert.equal(await conversation.handleGatewayRefusal('unpaid'), false);
+
+	assert.equal(access.offering, undefined);
+	const day = new Date(renews).toLocaleDateString(getLocale());
+	assert.deepEqual(said(conversation), [
+		['agent', m.plan_used_up_until({ renews: day }), false],
+	]);
 });
 
 test('whoever was refused hears whether what was missing is there, once the offer is answered', async () => {
@@ -749,8 +928,19 @@ test('the conversation is kept with the draft, and comes back with it', async ()
 	]);
 });
 
+const setDraftConflicts = (conflicts: string[]) =>
+	queryClient.setQueryData(editorQueries.draft('e1').queryKey, {
+		name: 'Compra',
+		mode: 'tryingRequest',
+		changed: true,
+		blank: false,
+		filesHash: 'hash',
+		conflicts,
+	});
+
 test('a change request whose introduction is refused, and stays so, is introduced no further', async () => {
 	const { conversation, access } = anEditor();
+	setDraftConflicts([]);
 	gateway.answers = [{ refuses: 401 }];
 
 	const introducing = conversation.describeChangeRequest();
@@ -767,16 +957,25 @@ test('a change request whose introduction is refused, and stays so, is introduce
 	assert.equal(conversation.running, undefined);
 });
 
+test('a change request the gateway refuses to introduce still says which files it could not bring over', async () => {
+	const { conversation, access } = anEditor();
+	setDraftConflicts(['index.html']);
+	gateway.answers = [{ refuses: 401 }];
+
+	const introducing = conversation.describeChangeRequest();
+	await until('sign-in is offered', () => access.offering === 'sign-in');
+	await access.closeOffer(false);
+	assert.equal(await introducing, undefined);
+
+	assert.equal(gateway.calls.length, 1);
+	assert.deepEqual(said(conversation), [
+		['agent', m.editor_request_left_out({ files: 'index.html' }), false],
+	]);
+});
+
 test('a step of the introduction refused until someone signs in runs again once they have, and what it could not bring over is said, also to the voice', async () => {
 	const { conversation, access } = anEditor();
-	queryClient.setQueryData(editorQueries.draft('e1').queryKey, {
-		name: 'Compra',
-		mode: 'tryingRequest',
-		changed: true,
-		blank: false,
-		filesHash: 'hash',
-		conflicts: ['index.html'],
-	});
+	setDraftConflicts(['index.html']);
 	gateway.answers = [
 		{ refuses: 401 },
 		{ says: 'Canvia el nom.' },
@@ -805,14 +1004,7 @@ test('a step of the introduction refused until someone signs in runs again once 
 
 test('a change request the model could not describe is not read aloud, even if something could not be brought over', async () => {
 	const { conversation } = anEditor();
-	queryClient.setQueryData(editorQueries.draft('e1').queryKey, {
-		name: 'Compra',
-		mode: 'tryingRequest',
-		changed: true,
-		blank: false,
-		filesHash: 'hash',
-		conflicts: ['index.html'],
-	});
+	setDraftConflicts(['index.html']);
 	gateway.answers = [{ refuses: 500 }, { says: 'No he pogut.' }];
 	commands.attemptCommit = async () => {
 		done.push('commit');

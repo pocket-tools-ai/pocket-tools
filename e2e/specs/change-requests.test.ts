@@ -283,7 +283,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 			await martaOpensChangeRequests();
 			await openEditorAtHome(marta, () => reviewRequest(marta));
 			await untilIdle(marta);
-			await marta.$('editor-decline').click();
+			await finishEditing(marta, 'editor-decline');
 			await marta.untilPage('requests-tab');
 			await marta.$('requests-empty').waitForDisplayed();
 
