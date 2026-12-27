@@ -6,6 +6,7 @@ use std::{sync::atomic::Ordering, time::Duration};
 use futures::StreamExt;
 use tool::{BundleHash, OpHash, ToolBundle, ToolId};
 use tool_node::{ChangeRequestBundles, ChangeRequestInfo, KnownVersions, ToolNode};
+use tool_store::RequestState;
 
 use super::{ToolsRuntime, ToolsRuntimeError, versions::VERSIONS_TIMEOUT};
 
@@ -90,7 +91,10 @@ impl ToolsRuntime {
         Ok(bundles.await??)
     }
 
-    /// This device stays on the version it runs.
+    /// This device stays on the version it runs. The request is made on the
+    /// author's version this device has, also when it runs a customization of it.
+    /// Made from a customized tool, it has the earlier requests in it too, so
+    /// it replaces those still waiting.
     pub async fn create_change_request(
         &self,
         tool_id: ToolId,
@@ -99,14 +103,28 @@ impl ToolsRuntime {
     ) -> Result<OpHash, ToolsRuntimeError> {
         // Not while the tool is removed or moves to another version.
         let _changing = self.changing.lock().await;
+        let authors_version = self.tool_record(tool_id)?.bundle_hash;
+        let replaces_earlier = self.customization(tool_id).is_some();
+        let me = self.me()?;
         let running = self.compiled_tool(tool_id).await?;
         self.change_versions(running, async |node| {
             // On a tool only just installed it may still be on its way. If it
             // doesn't come, the request is refused for that.
-            let running = node.tool().bundle().hash();
-            node.wait_until_author_published_bundle(running, VERSIONS_TIMEOUT)
+            node.wait_until_author_published_bundle(authors_version, VERSIONS_TIMEOUT)
                 .await;
-            node.versions().create_change_request(files, summary).await
+            let versions = node.versions();
+            let asked = versions
+                .create_change_request_on(authors_version, files, summary)
+                .await?;
+            if replaces_earlier {
+                let earlier = versions.list_change_requests()?.into_iter().filter(|it| {
+                    it.author == me && it.state == RequestState::Waiting && it.hash != asked
+                });
+                for earlier in earlier {
+                    versions.withdraw_change_request(earlier.hash).await?;
+                }
+            }
+            Ok(asked)
         })
         .await
     }

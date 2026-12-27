@@ -10,9 +10,9 @@ pub enum VersionRefusal {
     #[error(transparent)]
     NotATool(#[from] ToolError),
     #[error(
-        "the version this device runs has not arrived from the tool's author yet: try again in a moment"
+        "the version the change is made on has not arrived from the tool's author yet: try again in a moment"
     )]
-    RunningVersionNotArrived,
+    VersionNotArrived,
     #[error("only the tool's author publishes its versions: anyone else asks them for a change")]
     OnlyTheAuthorPublishes,
     #[error("the tool's author publishes new versions: they have nobody to ask for a change")]

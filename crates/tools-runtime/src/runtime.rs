@@ -1,6 +1,7 @@
 mod bridged_calls;
 mod change_requests;
 mod changes;
+mod customizations;
 mod data_copy;
 mod identity;
 mod microphone;
@@ -23,6 +24,7 @@ pub use bridged_calls::{
     DecisionNeeded, UndecidedCall,
 };
 pub use changes::{ToolsChange, ToolsSnapshot};
+pub use customizations::{CustomizationState, CustomizationToMerge};
 pub use data_copy::DataCopy;
 pub use identity::{AvatarChange, IdentityPermission};
 pub use networks::{ToolEvent, ToolEventKind};
@@ -97,8 +99,10 @@ pub struct InstalledTool {
     pub id: ToolId,
     /// None when its files no longer make a tool: still listed, to be deleted.
     pub manifest: Option<Manifest>,
+    /// What runs: the author's version or the person's customization of it.
     pub bundle: tool::BundleHash,
     pub is_identity_tool: bool,
+    pub customization: Option<CustomizationState>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -110,6 +114,7 @@ pub struct ToolInfo {
     pub is_author: bool,
     /// None until the person decides.
     pub microphone_permission: Option<Permission>,
+    pub customization: Option<CustomizationState>,
 }
 
 impl ToolsRuntime {
@@ -153,8 +158,10 @@ impl ToolsRuntime {
         if let Some(tool) = locked(&self.compiled).get(&tool_id) {
             return Ok(tool.clone());
         }
-        let bundle = self.bundle(tool_id).await?;
-        let tool = Arc::new(run_blocking(move || Ok(bundle.compile()?)).await?);
+        let record = self.tool_record(tool_id)?;
+        let tool = self
+            .compiled_bundle(self.running_bundle(&record).await)
+            .await?;
         locked(&self.compiled).insert(tool_id, tool.clone());
         Ok(tool)
     }
@@ -189,26 +196,23 @@ impl ToolsRuntime {
         Ok(())
     }
 
+    /// The author's version: nobody could install a customization, which no
+    /// author published.
     pub async fn pack_as_tool_file(&self, tool_id: ToolId) -> Result<Vec<u8>, ToolsRuntimeError> {
-        Ok(self.bundle(tool_id).await?.to_zip()?)
-    }
-
-    pub async fn bundle(&self, tool_id: ToolId) -> Result<tool::ToolBundle, ToolsRuntimeError> {
         let record = self.tool_record(tool_id)?;
-        self.blobs
-            .read_bundle(record.bundle_hash)
-            .await?
-            .ok_or(ToolsRuntimeError::NoBundle)
+        Ok(self.read_bundle(record.bundle_hash).await?.to_zip()?)
     }
 
     pub async fn installed_tools(&self) -> Vec<InstalledTool> {
         let mut installed = Vec::new();
         for record in self.tool_records() {
+            let bundle = self.running_bundle(&record).await;
             installed.push(InstalledTool {
                 id: record.tool_id,
-                manifest: self.blobs.manifest(record.bundle_hash).await,
-                bundle: record.bundle_hash,
+                manifest: self.blobs.manifest(bundle).await,
+                bundle,
                 is_identity_tool: self.identity_tool_id() == Some(record.tool_id),
+                customization: self.customization_state(&record).await,
             });
         }
         installed
@@ -239,9 +243,13 @@ impl ToolsRuntime {
         };
         Ok(ToolInfo {
             id: tool_id,
-            manifest: self.blobs.manifest(record.bundle_hash).await,
+            manifest: self
+                .blobs
+                .manifest(self.running_bundle(&record).await)
+                .await,
             is_author,
             microphone_permission: self.microphone_permission(tool_id),
+            customization: self.customization_state(&record).await,
         })
     }
 
@@ -285,13 +293,14 @@ impl ToolsRuntime {
 
     pub async fn tool_icon(&self, tool_id: ToolId) -> Option<Vec<u8>> {
         let record = self.tool_record(tool_id).ok()?;
-        self.blobs.icon(record.bundle_hash).await
+        self.blobs.icon(self.running_bundle(&record).await).await
     }
 
     /// Compiles nothing: showing a tool needs its files, not its rules.
     pub async fn tool_file(&self, tool_id: ToolId, path: &str) -> Option<Vec<u8>> {
         let record = self.tool_record(tool_id).ok()?;
-        self.blobs.ui_file(record.bundle_hash, path).await
+        let running = self.running_bundle(&record).await;
+        self.blobs.ui_file(running, path).await
     }
 }
 
@@ -332,6 +341,7 @@ mod tests {
             manifest: manifest.clone(),
             bundle: record(&marta, compra).bundle_hash,
             is_identity_tool: false,
+            customization: None,
         };
         assert_eq!(marta.tools.installed_tools().await, vec![listed]);
         let about = ToolInfo {
@@ -339,6 +349,7 @@ mod tests {
             manifest,
             is_author: true,
             microphone_permission: None,
+            customization: None,
         };
         assert_eq!(marta.tools.tool_info(compra).await.unwrap(), about);
         wait_for_changes(

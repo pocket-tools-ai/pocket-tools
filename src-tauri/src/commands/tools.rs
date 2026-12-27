@@ -194,7 +194,7 @@ pub async fn share_tool(
     tool_id: ToolId,
     route: Option<String>,
 ) -> Result<String, CommandError> {
-    let hash = tools.upload_running_bundle(tool_id).await?;
+    let hash = tools.upload_authors_version(tool_id).await?;
     Ok(links::share_link(&hash, route.as_deref()))
 }
 

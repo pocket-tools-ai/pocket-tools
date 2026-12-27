@@ -4,7 +4,7 @@ use tool::{FunctionHash, ToolId};
 use tool_node::KnownVersions;
 
 use super::ToolsRuntime;
-use crate::personal_space::{DecidedPermissions, Permission, ToolRecord};
+use crate::personal_space::{Customization, DecidedPermissions, Permission, ToolRecord};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ToolsChange {
@@ -25,6 +25,7 @@ pub struct ToolsSnapshot {
     records: Vec<ToolRecord>,
     decided_permissions: HashMap<(ToolId, FunctionHash), DecidedPermissions>,
     microphone_permissions: HashMap<ToolId, Permission>,
+    customizations: HashMap<ToolId, Customization>,
     known_versions: HashMap<ToolId, KnownVersions>,
 }
 
@@ -37,8 +38,14 @@ impl ToolsSnapshot {
             }
         };
         // The list shows each tool's name, from the files of the version it runs.
-        if self.records != before.records {
+        if self.records != before.records || self.customizations != before.customizations {
             tell(ToolsChange::InstalledTools);
+        }
+        let (now, then) = (&self.customizations, &before.customizations);
+        for tool_id in now.keys().chain(then.keys()) {
+            if now.get(tool_id) != then.get(tool_id) {
+                tell(ToolsChange::Tool { tool_id: *tool_id });
+            }
         }
         let record = |of: &ToolsSnapshot, tool_id: ToolId| {
             of.records
@@ -86,20 +93,13 @@ impl ToolsSnapshot {
 
 impl ToolsRuntime {
     pub fn snapshot(&self) -> ToolsSnapshot {
+        let personal = self.personal_space.contents();
+        let personal = personal.borrow();
         ToolsSnapshot {
-            records: self.tool_records(),
-            decided_permissions: self
-                .personal_space
-                .contents()
-                .borrow()
-                .decided_permissions
-                .clone(),
-            microphone_permissions: self
-                .personal_space
-                .contents()
-                .borrow()
-                .microphone_permissions
-                .clone(),
+            records: personal.tools.clone(),
+            decided_permissions: personal.decided_permissions.clone(),
+            microphone_permissions: personal.microphone_permissions.clone(),
+            customizations: personal.customizations.clone(),
             known_versions: self.known_versions.borrow().clone(),
         }
     }

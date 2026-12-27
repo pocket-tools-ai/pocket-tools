@@ -38,19 +38,36 @@ impl VersionsTopic {
         files: ToolBundle,
         summary: String,
     ) -> Result<OpHash, ToolNodeError> {
+        let running = self.store.tool().bundle().hash();
+        self.create_change_request_on(running, files, summary).await
+    }
+
+    /// `version` is the author's version the request is made on, which need not be
+    /// the bundle the node runs: someone may run the tool with changes of their own,
+    /// which no version names.
+    pub async fn create_change_request_on(
+        &self,
+        version: BundleHash,
+        files: ToolBundle,
+        summary: String,
+    ) -> Result<OpHash, ToolNodeError> {
         if self.is_author() {
             return Err(VersionRefusal::TheAuthorAsksNobody.into());
         }
         if summary.chars().count() > MAX_SUMMARY_CHARS {
             return Err(VersionRefusal::SummaryTooLong.into());
         }
-        let next = self.next_version(files).await?;
-        let running = self.store.tool().bundle().hash();
         let parent = self
             .list_versions()?
             .into_iter()
-            .rfind(|version| version.bundle == running)
-            .ok_or(VersionRefusal::RunningVersionNotArrived)?;
+            .rfind(|published| published.bundle == version)
+            .ok_or(VersionRefusal::VersionNotArrived)?;
+        let made_on = match self.blobs.read_bundle(version).await {
+            Ok(Some(bundle)) => compile(bundle).await?.map_err(VersionRefusal::NotATool)?,
+            Ok(None) => return Err(ToolNodeError::BundleNotHere(version)),
+            Err(error) => return Err(ToolNodeError::blobs(error)),
+        };
+        let next = self.version_after(&made_on, files).await?;
         let (bundle, _kept) = self.store_bundle(&next).await?;
         self.create_change_request_with_bundle(bundle, next.rules_hash(), parent.hash(), summary)
             .await
@@ -118,8 +135,15 @@ impl VersionsTopic {
     }
 
     async fn next_version(&self, files: ToolBundle) -> Result<Arc<Tool>, ToolNodeError> {
-        let running = self.store.tool();
-        let next = files.as_version_after(running);
+        self.version_after(self.store.tool(), files).await
+    }
+
+    async fn version_after(
+        &self,
+        previous: &Tool,
+        files: ToolBundle,
+    ) -> Result<Arc<Tool>, ToolNodeError> {
+        let next = files.as_version_after(previous);
         let too_large = |contents: &Vec<u8>| contents.len() as u64 > MAX_BLOB_BYTES;
         if let Some((path, _)) = next
             .files()
@@ -128,7 +152,7 @@ impl VersionsTopic {
         {
             return Err(VersionRefusal::FileTooLarge(path.clone()).into());
         }
-        if next.hash() == running.bundle().hash() {
+        if next.hash() == previous.bundle().hash() {
             return Err(VersionRefusal::NothingChanged.into());
         }
         let next = compile(next).await?.map_err(VersionRefusal::NotATool)?;

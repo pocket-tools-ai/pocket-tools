@@ -3,8 +3,7 @@ use std::{sync::Arc, time::Duration};
 use tool::{BundleHash, GenesisNonce, Tool, ToolBundle, ToolError, ToolId};
 use tool_node::{ToolNode, ToolNodeError};
 
-use super::{ToolsRuntime, ToolsRuntimeError, locked, run_blocking};
-use crate::personal_space::{PersonalOp, ToolRecord};
+use super::{ToolsRuntime, ToolsRuntimeError, run_blocking};
 
 pub(super) const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -166,7 +165,9 @@ impl ToolsRuntime {
         .await?
     }
 
-    pub async fn upload_running_bundle(
+    /// Never the person's customization: nobody could install what no author
+    /// published.
+    pub async fn upload_authors_version(
         &self,
         tool_id: ToolId,
     ) -> Result<BundleHash, ToolsRuntimeError> {
@@ -183,24 +184,14 @@ impl ToolsRuntime {
         Ok(bundle)
     }
 
-    /// Its bundle must be on this device already, and the caller hold `changing`.
+    /// With the person's customization brought onto it. Its bundle must be on
+    /// this device already, and the caller hold `changing`.
     pub(super) async fn set_installed_version(
         &self,
-        tool: Arc<Tool>,
+        authors_version: Arc<Tool>,
     ) -> Result<(), ToolsRuntimeError> {
-        let tool_id = tool.id();
-        let bundle_hash = tool.bundle().hash();
-        self.blobs.keep_running_bundle(tool_id, bundle_hash).await?;
-        locked(&self.compiled).insert(tool_id, tool);
-        // The record must never name a bundle the device could lose.
-        self.blobs.flush_to_disk().await?;
-        self.personal_space
-            .publish(PersonalOp::ToolInstalled(ToolRecord {
-                tool_id,
-                bundle_hash,
-            }))
-            .await?;
-        Ok(())
+        let customization = self.customization(authors_version.id());
+        self.settle_onto(authors_version, customization).await
     }
 }
 

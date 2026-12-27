@@ -2,8 +2,9 @@
 
 A tool keeps being the same tool, with the same data, while its author changes
 how it looks and what its rules are. Anyone who has it can edit it: the
-author's edit is a new version, anyone else's goes to the author, who
-accepts it or not. Or they clone it, and the clone is theirs.
+author's edit is a new version. Anyone else's is their customization, on
+their devices alone, and can also go to the author, who accepts it or not.
+Or they clone it, and the clone is theirs.
 
 ## What a tool is
 
@@ -244,7 +245,8 @@ waits under a number that means nothing else.
 
 When a tool is opened, before it shows, the device looks at the author's
 versions it has (`move_to_newest_version` in `crates/tools-runtime`: opening
-a tool alone never moves it). If the newest isn't the bundle the device runs:
+a tool alone never moves it). If the newest isn't the author's version the
+device has:
 
 1. Take the bundle that version names, which the tool's node fetched when the
    version arrived, like any blob an operation names: only the files that
@@ -253,7 +255,8 @@ a tool alone never moves it). If the newest isn't the bundle the device runs:
 2. Check it: it lists its files as the app does, same genesis, its rules are
    the ones the version states, and it carries every set of rules there has
    been before it.
-3. Swap it in, and start the tool's network on it.
+3. Swap it in, with the person's customization brought onto it (see
+   [Customizations](#customizations)), and start the tool's network on it.
 
 A version that arrives while the tool is open is taken the next time it is
 opened. One that fails the check is refused and logged; the device stays on
@@ -265,12 +268,77 @@ Long-press a tool in the launcher → **Edit** opens it in the tool editor.
 
 - **The author's edit** is published as the tool's newest version. Everyone
   who has the tool moves to it the next time they open it.
-- **Anyone else's edit** goes to the author as a change request. Every one waits for the author, even one that
-  only changes the look: until the author accepts it, nothing changes on
-  anybody's device, theirs included. Once accepted, it is a version like
-  any other.
+- **Anyone else** says who their edit is for as they save it:
+  - **Només per a mi**: it is their [customization](#customizations), and
+    runs at once. Nothing goes to the author.
+  - **Proposa el canvi**: it is their customization at once too, and goes to
+    the author as a change request. Once the author accepts it, it is a
+    version like any other, and everyone has it.
+- **An edit that changes the rules can only be proposed.** The rules are
+  everyone's: nothing of it runs until the author accepts it, on anybody's
+  device, theirs included.
 - The app puts the tool's genesis and `history/` into every edit, whatever the
   edited files said.
+
+### Customizations
+
+Anyone who has a tool they didn't make can change it for themselves: its
+look, its name and icon, its `functions/` and `external-functions/`,
+everything outside `rules/`. Its rules are always the author's, so they go on
+reading and writing the same data as everyone else.
+
+**What runs is then not a version its author published.** The device keeps
+the two apart:
+
+- The **author's version**, which the tool's record in the personal space
+  names. It is what updates are compared with, what a change request is made
+  on, and what a link or a `.tool` file carries: nobody could install anything
+  else.
+- The **customization**, a whole bundle like any other, which runs in its
+  place. It has the same genesis, so the tool is in the same network, and the
+  files it didn't change are the same blobs. Nobody else is told of it: a
+  tool's node hands other devices only what the operations of its network
+  name.
+
+The personal space says so, and the last operation counts. Removing the tool
+removes its customization too:
+
+```
+customized { toolId, customization: { bundle, madeOn, rules } }
+customizationRemoved { toolId }
+```
+
+`madeOn` is the author's version it was made on, and `rules` that version's.
+The device keeps both bundles, and the author's version, for as long as the
+personal space names them. Another of the person's devices gets the
+operation but not the bundle, which nobody shares: there the author's version
+runs, as if there were no customization.
+
+**When the author publishes a version**, the customization is brought onto
+it as the tool moves to it, with the same merge as
+[requests made on an older version](#requests-made-on-an-older-version):
+`madeOn` is the base, the author's new version the newest, and the
+customization the request.
+
+| The new version | What happens |
+| --- | --- |
+| Has what the customization changed already (a proposal of it was accepted, or the author made the same) | There is no customization any more |
+| Changed other files | Merged by itself: the customization has both, made on the new version |
+| Changed the same files, or the rules, or the two don't compile together | **Diverged**: the author's version runs |
+
+**A diverged customization** has a badge on the tool's icon on Home.
+Opening the tool opens the tool editor first, and the coding agent merges the
+two (see [Merging a customization](tool-editor.md#merging-a-customization)).
+Leaving it without saving goes back to Home, and the author's version runs
+until the person merges it. A version that arrives while the person edits is
+not undone by what they save: that is brought onto it the same way.
+
+**Torna a l'original**, on the manage page, removes the customization, after
+asking. The data stays: it was always the same.
+
+The author has no customization of a tool they made: what they change is a
+version for everyone. If the author declines a proposal, the customization
+stays.
 
 ### Change requests
 
@@ -281,20 +349,26 @@ They live in `$versions`, next to the versions:
   that nobody has published yet. Its bundle travels to the author, and so
   does the one of the version it was made from: the author may have let it
   go, and whoever asks has it.
-  **It says nothing of what it changes in words**: those would be a
-  stranger's, and could say one thing while the files do another. The
-  author's own coding agent tells them what it does, from its files (see
-  [Looking at one](#looking-at-one)).
+  It carries a `summary`, what it does in the words of whoever asks, which
+  their coding agent writes from what changed as they hand it in. Those words
+  are a stranger's, and could say one thing while the files do another, so
+  the author's own coding agent still tells them what it does, from its files
+  (see [Looking at one](#looking-at-one)).
 - `decline`, from the author, names a change request, which must be open.
+- `withdraw`, from whoever asked, names their own request while it waits. If
+  `main` has its version, it is accepted, whichever arrived first.
 - **A request is accepted once `main` has its version.** Nothing else says
-  so. Otherwise it is open until a decline declines it.
+  so. Otherwise it is open until a decline or a withdrawal closes it.
 - So accepting one also accepts any other it comes from.
 - The author moves `main` and declines, and doesn't ask. Nobody else does
   either of those.
 
-A request's version is made from the one the device runs. If that version hasn't
-arrived from the author yet, the edit is refused straight away, and the
-person tries again in a moment.
+A request's version is made on the author's version the device has, also when
+it runs a customization of it: its files are the customized tool with the
+edit, so a new proposal has the earlier ones in it. **A device with a
+customization withdraws its own earlier requests still waiting for that tool**
+when it makes a new one. If the author's version hasn't arrived from the author
+yet, the edit is refused straight away, and the person tries again in a moment.
 
 #### Hearing of them
 
@@ -381,8 +455,8 @@ be rules the tool had before, Accept is refused, as for any edit.
 Long-press a tool in the launcher → **Manage** → **Clone**, and give it a
 name.
 
-- The clone is made from the version this device runs: the author's, or the
-  one kept after an update was refused.
+- The clone is made from what this device runs: the author's version, or the
+  one kept after an update was refused, with the person's customization.
 - It gets a new genesis: this device as its author, a new nonce, and the
   rules it has now as the ones it begins with. So it is a tool of its own, in
   a network of its own, with its own versions. Nothing points back at the

@@ -129,10 +129,12 @@ impl ToolsRuntime {
     /// Does nothing unless that version has reached this device and is sound.
     pub async fn move_to_newest_version(&self, tool_id: ToolId) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
+        let record = self.tool_record(tool_id)?;
         let running = self.compiled_tool(tool_id).await?;
-        let running_bundle = running.bundle().hash();
         let update = self.with_node(running, async |node| {
-            node.versions().check_newest_version(running_bundle).await
+            node.versions()
+                .check_newest_version(record.bundle_hash)
+                .await
         });
         let newer = match update.await?? {
             NewestVersionCheck::Ready { tool, .. } => tool,
@@ -140,11 +142,28 @@ impl ToolsRuntime {
                 log::warn!("The newest version of {tool_id} is refused: {reason}");
                 return Ok(());
             }
-            NewestVersionCheck::UpToDate | NewestVersionCheck::BundleNotArrivedYet => return Ok(()),
+            NewestVersionCheck::UpToDate | NewestVersionCheck::BundleNotArrivedYet => {
+                // Another of the person's devices may have moved the tool before
+                // this one brought the customization along.
+                let customization = self.customization(tool_id);
+                if customization.is_some_and(|it| it.made_on != record.bundle_hash) {
+                    let authors_version = self.compiled_bundle(record.bundle_hash).await?;
+                    self.settle_onto(authors_version, self.customization(tool_id))
+                        .await?;
+                    self.reopen_if_open(tool_id).await?;
+                }
+                return Ok(());
+            }
         };
-        self.set_installed_version(newer.clone()).await?;
+        self.set_installed_version(newer).await?;
+        self.reopen_if_open(tool_id).await
+    }
+
+    /// On what it runs now, if the person has it open.
+    pub(super) async fn reopen_if_open(&self, tool_id: ToolId) -> Result<(), ToolsRuntimeError> {
         if self.node_of_open_tool(tool_id).await.is_ok() {
-            self.open_node_for(&newer, Holder::Person).await?;
+            let running = self.compiled_tool(tool_id).await?;
+            self.open_node_for(&running, Holder::Person).await?;
         }
         Ok(())
     }

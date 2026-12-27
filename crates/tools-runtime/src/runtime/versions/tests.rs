@@ -81,7 +81,8 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
         .author;
     assert_eq!(author, marta.author());
 
-    let files = joan.tools.bundle(joans).await.unwrap();
+    let files = joan.tools.read_bundle(record(&joan, joans).bundle_hash);
+    let files = files.await.unwrap();
     let checked = joan.tools.check_published(files).await.unwrap();
     assert!(matches!(checked, PublishedCheck::AlreadyInstalled(id) if id == joans));
 
@@ -510,7 +511,8 @@ async fn a_tool_looked_at_and_not_installed_leaves_nothing_behind() {
     let pere = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
     marta.share(compra).await;
-    let files = marta.tools.bundle(compra).await.unwrap();
+    let files = marta.tools.read_bundle(record(&marta, compra).bundle_hash);
+    let files = files.await.unwrap();
 
     let checked = pere.tools.check_published(files).await.unwrap();
     assert!(

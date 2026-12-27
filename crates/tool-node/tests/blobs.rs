@@ -283,6 +283,37 @@ fn restyled_list(previous: &tool::Tool) -> tool::Tool {
         .unwrap()
 }
 
+#[tokio::test]
+async fn every_bundle_a_tool_runs_from_is_kept_and_no_other() {
+    let dir = tempfile::tempdir().unwrap();
+    let blobs = tool_node::Blobs::open(dir.path()).await.unwrap();
+    let first = fixtures::list_tool_of(tool::Author::fictional("marta"), "");
+    let tool_id = first.id();
+    let (authors, _kept) = blobs.put_bundle(first.bundle()).await.unwrap();
+    let customized = restyled_list(&first);
+    let (customized, _kept) = blobs.put_bundle(customized.bundle()).await.unwrap();
+    let kept = async || {
+        let tags = blobs.store().tags().list().await.unwrap();
+        let tags: Vec<_> = tags.try_collect().await.unwrap();
+        let hashes = tags.into_iter().map(|tag| {
+            // As a list, so that the files it names are kept too.
+            assert_eq!(tag.format, iroh_blobs::BlobFormat::HashSeq);
+            *tag.hash.as_bytes()
+        });
+        hashes.collect::<HashSet<[u8; 32]>>()
+    };
+
+    let both = [authors, customized];
+    blobs.keep_running_bundles(tool_id, &both).await.unwrap();
+    let both = HashSet::from(both.map(|bundle| *bundle.as_bytes()));
+    assert_eq!(kept().await, both);
+    blobs
+        .keep_running_bundles(tool_id, &[authors])
+        .await
+        .unwrap();
+    assert_eq!(kept().await, HashSet::from([*authors.as_bytes()]));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_version_brings_only_the_files_that_changed() {
     let relay = MemRelay::default();
@@ -376,7 +407,7 @@ async fn a_change_request_brings_the_version_it_was_made_from() {
         .await
         .unwrap();
     blobs
-        .keep_running_bundle(first.id(), next_bundle)
+        .keep_running_bundles(first.id(), &[next_bundle])
         .await
         .unwrap();
     drop(kept);

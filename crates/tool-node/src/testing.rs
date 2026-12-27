@@ -19,7 +19,10 @@ pub async fn open_node_of_installed_tool(
     dir: &Path,
 ) -> ToolNode {
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
-    blobs.keep_running_bundle(tool.id(), bundle).await.unwrap();
+    blobs
+        .keep_running_bundles(tool.id(), &[bundle])
+        .await
+        .unwrap();
     ToolNode::open(ToolNodeConfig {
         tool,
         credentials: credentials.clone(),
