@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
+import { simulateCodingModel } from '../setup/coding-model.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
 	ask,
@@ -11,7 +12,6 @@ import {
 	simulateVoice,
 	untilIdle,
 } from '../setup/editor.ts';
-import { simulateGateway } from '../setup/gateway.ts';
 import {
 	goBack,
 	leaveTool,
@@ -33,7 +33,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 	let marta: App;
 	let joan: App;
 
-	simulateGateway(asked => {
+	simulateCodingModel(asked => {
 		if (asked.includes('is about to propose what they changed'))
 			return `${TITLED}\n\n${SUMMED_UP}`;
 		if (asked.includes('asks you, its author, to take in a change'))

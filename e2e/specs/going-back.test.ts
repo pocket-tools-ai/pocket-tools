@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
+import { simulateCodingModel } from '../setup/coding-model.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import { simulateVoice } from '../setup/editor.ts';
-import { simulateGateway } from '../setup/gateway.ts';
 import {
 	dialog,
 	leaveTool,
@@ -19,7 +19,7 @@ describe("Android's back, from wherever the person is", () => {
 	const { step } = devices;
 	let marta: App;
 
-	simulateGateway(() => "D'acord.");
+	simulateCodingModel(() => "D'acord.");
 
 	const pressBack = () =>
 		marta.browser.execute(() => window.appForTests.pressBack());

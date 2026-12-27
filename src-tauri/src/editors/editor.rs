@@ -278,7 +278,7 @@ impl Editor {
         };
         *locked(&self.running_attempt) = Some(Arc::new(running_attempt));
         Ok(AttemptStart {
-            instructions: INSTRUCTIONS.to_string(),
+            instructions: instructions_for_the_model(),
             opening,
         })
     }
@@ -579,4 +579,19 @@ fn not_of_someone_elses_tool() -> EditorsError {
 
 fn not_trying_a_request() -> EditorsError {
     EditorsError::Refused("this editor is not trying a change request".to_string())
+}
+
+#[cfg(not(feature = "e2e-tests"))]
+fn instructions_for_the_model() -> String {
+    INSTRUCTIONS.to_string()
+}
+
+/// The end-to-end tests run side by side against one scripted model, which
+/// tells by this whose test a call is (supabase-engine/tests/scripted-model).
+#[cfg(feature = "e2e-tests")]
+fn instructions_for_the_model() -> String {
+    match std::env::var("CODING_MODEL_SCRIPT") {
+        Ok(script) => format!("{INSTRUCTIONS}\n\nScript: {script}"),
+        Err(_) => INSTRUCTIONS.to_string(),
+    }
 }
