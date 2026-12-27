@@ -3,7 +3,7 @@ use tool_node::OpHash;
 use tool_store::RequestState;
 
 use crate::{
-    ChangeRequestBundles, ChangeRequestInfo, ToolsChange, ToolsRuntimeError,
+    ChangeRequestBundles, ChangeRequestInfo, RequestWording, ToolsChange, ToolsRuntimeError,
     testing::{
         Device, MemRelay, add_item, page_of, record, reopen_on_newer_version, restyled,
         shopping_list, until, until_items, wait_for_changes, with_quantities,
@@ -15,7 +15,10 @@ async fn ask_for(device: &Device, tool_id: ToolId, files: TestTool) -> OpHash {
     let asking = device.tools.create_change_request(
         tool_id,
         files.bundle(),
-        "Verd.".to_string(),
+        RequestWording {
+            title: "Llista".to_string(),
+            summary: "Diu Llista.".to_string(),
+        },
         edited_from.bundle().hash(),
     );
     asking.await.unwrap();
@@ -151,6 +154,10 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     let asked = marta.tools.my_change_requests(compra).await;
     assert!(asked.unwrap().is_empty());
     let request = &to_answer[0];
+    assert_eq!(
+        (request.title.as_str(), request.summary.as_str()),
+        ("Llista", "Diu Llista.")
+    );
     assert!(!request.changes_rules && !request.is_behind_main);
     assert_eq!(
         request.changed_files.as_deref(),
@@ -260,7 +267,13 @@ async fn a_request_on_top_of_another_is_accepted_after_it() {
     let (bundle, _kept) = joan.tools.blobs.put_bundle(&later).await.unwrap();
     let other = node
         .versions()
-        .create_change_request_with_bundle(bundle, rules, asked.version.hash(), String::new())
+        .create_change_request_with_bundle(
+            bundle,
+            rules,
+            asked.version.hash(),
+            String::new(),
+            String::new(),
+        )
         .await
         .unwrap();
     joan.tools.close(joans).await;

@@ -812,14 +812,16 @@ test('a summary the person stops hands nothing in', async () => {
 
 test('a summary that fails, or says nothing, is sent as none', async () => {
 	const { conversation } = anEditor();
+	const none = { title: '', summary: '' };
 	gateway.answers = [{ refuses: 500 }];
-	assert.deepEqual(await conversation.summarizeForAuthor(), {});
+	assert.deepEqual(await conversation.summarizeForAuthor(), none);
 
 	gateway.answers = [{ says: '' }];
-	assert.deepEqual(await conversation.summarizeForAuthor(), {});
+	assert.deepEqual(await conversation.summarizeForAuthor(), none);
 
-	gateway.answers = [{ says: 'Diu Llista.' }];
+	gateway.answers = [{ says: 'Llista\n\nDiu Llista.' }];
 	assert.deepEqual(await conversation.summarizeForAuthor(), {
+		title: 'Llista',
 		summary: 'Diu Llista.',
 	});
 });

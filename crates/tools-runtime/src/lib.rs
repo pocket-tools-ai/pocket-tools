@@ -13,7 +13,7 @@ pub use runtime::{
     AllowedForNow, AvatarChange, BridgedCallError, BridgedCallPermissions, CallTargets,
     CallingTool, CheckedTool, CustomizationState, CustomizationToMerge, DataCopy, DecisionNeeded,
     FetchSharedBundleError, IdentityPermission, InstalledTool, KeptBundle, PublishedCheck,
-    ToolEvent, ToolEventKind, ToolInfo, ToolsChange, ToolsRuntime, ToolsRuntimeError,
-    ToolsSnapshot, UndecidedCall, run_blocking,
+    RequestWording, ToolEvent, ToolEventKind, ToolInfo, ToolsChange, ToolsRuntime,
+    ToolsRuntimeError, ToolsSnapshot, UndecidedCall, run_blocking,
 };
 pub use tool_node::{ChangeRequestBundles, ChangeRequestInfo};
