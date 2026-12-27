@@ -218,13 +218,17 @@ describe('a change someone asks the author for, from editing to everyone having 
 			async () => (await joansRequestState()) === 'accepted',
 			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the acceptance never came' },
 		);
+		// Opening the tool takes the new version, which has all of his
+		// customization: then there is none.
 		await joan.browser.waitUntil(
-			async () => (await toolText(joan)).includes('Una llista de la compra'),
+			async () => {
+				await toolText(joan);
+				return !(await joanHasCustomization());
+			},
 			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the new version never came' },
 		);
+		assert.match(await toolText(joan), /Una llista de la compra/);
 		assert.equal(await tileName(joan), 'Compra de la setmana');
-		// The author's version has it all now.
-		assert.ok(!(await joanHasCustomization()));
 	});
 
 	step(

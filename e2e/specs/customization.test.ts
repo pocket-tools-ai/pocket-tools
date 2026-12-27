@@ -122,12 +122,21 @@ describe("someone else's tool customized, as its author's versions come", () => 
 				{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the new version never came' },
 			);
 			// A tap that came as it diverged opens the editor to merge: left as it is.
+			// Quitting asks first only once the merge changed the draft.
 			const editor = '.page-current[data-testid="tool-editor-page"]';
+			const launcher =
+				'.page-current[data-testid="launcher-page"], .page-current [data-testid="launcher-page"]';
 			if (await joan.browser.$(editor).isExisting()) {
 				await untilIdle(joan);
 				await joan.$('editor-quit').click();
-				await dialog(joan).waitForDisplayed();
-				await dialog(joan).$$('.dialog-button')[1].click();
+				await joan.browser.waitUntil(
+					async () =>
+						(await dialog(joan).isDisplayed()) ||
+						(await joan.browser.$(launcher).isExisting()),
+					{ timeoutMsg: 'quitting the merge did nothing' },
+				);
+				if (await dialog(joan).isDisplayed())
+					await dialog(joan).$$('.dialog-button')[1].click();
 				await joan.untilPage('launcher-page');
 			}
 			await joan.$('tool-tile-diverged').waitForExist();
