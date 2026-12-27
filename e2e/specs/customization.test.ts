@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
-import { simulateCodingModel } from '../setup/coding-model.ts';
+import {
+	needsScriptedModel,
+	simulateCodingModel,
+} from '../setup/coding-model.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
 	ask,
@@ -26,7 +29,7 @@ import { toolFile, ui } from '../setup/tool-files.ts';
 const MERGED = 'Hi són els dos canvis.';
 
 describe("someone else's tool customized, as its author's versions come", () => {
-	const devices = temporaryDevices();
+	const devices = temporaryDevices(needsScriptedModel);
 	const { step } = devices;
 	let marta: App;
 	let joan: App;

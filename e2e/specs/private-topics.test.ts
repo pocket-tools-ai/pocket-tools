@@ -4,7 +4,7 @@ import { describe } from 'node:test';
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import { sharedLink } from '../setup/gestures.ts';
-import { relayHasUnencrypted } from '../setup/relay.ts';
+import { againstProduction, relayHasUnencrypted } from '../setup/relay.ts';
 import {
 	addItem,
 	callTool,
@@ -91,13 +91,17 @@ describe('a private topic, between the people in it', () => {
 		]);
 	});
 
-	step('the relay never holds what was written', async () => {
-		for (const text of ['regal per la Laia', 'pastís', 'només per a mi']) {
-			assert.equal(
-				await relayHasUnencrypted(devices.relay, text),
-				false,
-				`the relay holds "${text}" in the clear`,
-			);
-		}
-	});
+	step(
+		'the relay never holds what was written',
+		async () => {
+			for (const text of ['regal per la Laia', 'pastís', 'només per a mi']) {
+				assert.equal(
+					await relayHasUnencrypted(devices.relay, text),
+					false,
+					`the relay holds "${text}" in the clear`,
+				);
+			}
+		},
+		{ skip: againstProduction && "production's database is out of reach" },
+	);
 });

@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
-import { type Answer, simulateCodingModel } from '../setup/coding-model.ts';
+import {
+	type Answer,
+	needsScriptedModel,
+	simulateCodingModel,
+} from '../setup/coding-model.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import { inToolFrame, inToolWindow, leaveTool } from '../setup/gestures.ts';
 import { toolFile, ui } from '../setup/tool-files.ts';
@@ -11,7 +15,7 @@ import { toolFile, ui } from '../setup/tool-files.ts';
 const BROKEN_ANEW = 'anotherMissingFunction();';
 
 describe('a tool that goes wrong while someone uses it', () => {
-	const devices = temporaryDevices();
+	const devices = temporaryDevices(needsScriptedModel);
 	const { step } = devices;
 	let marta: App;
 	let lastAsked = '';

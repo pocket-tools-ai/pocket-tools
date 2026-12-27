@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
-import { simulateCodingModel } from '../setup/coding-model.ts';
+import {
+	needsScriptedModel,
+	simulateCodingModel,
+} from '../setup/coding-model.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
 	ask,
@@ -27,7 +30,7 @@ const TITLED = 'Salutació en català';
 const SUMMED_UP = 'Saluda en català, amb un altre nom.';
 
 describe('a change someone asks the author for, from editing to everyone having it', () => {
-	const devices = temporaryDevices();
+	const devices = temporaryDevices(needsScriptedModel);
 	const { step } = devices;
 	/** The author: the first to install it. */
 	let marta: App;

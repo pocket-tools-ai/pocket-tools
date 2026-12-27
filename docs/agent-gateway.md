@@ -1,6 +1,6 @@
 # The agent gateway: who pays for the models
 
-`supabase-engine/supabase/functions/agent-gateway`, an Edge Function that holds
+`supabase/functions/agent-gateway`, an Edge Function that holds
 the keys of the models the [tool editor](tool-editor.md) uses. Phones hold
 none. It serves whoever is signed in and holds a plan with credits left, and
 takes what each call cost. It is in the relay's project, but shares no code,
@@ -214,7 +214,7 @@ To charge, all of it, without `FREE_FOR_EVERYBODY`.
    financial data and manage orders and subscriptions. Its JSON key.
 6. **The App Store**: an In-App Purchase key from App Store Connect (Users and
    Access, Integrations), its id and the issuer's.
-7. The secrets, with `supabase --workdir supabase-engine secrets set NAME=…`:
+7. The secrets, with `supabase secrets set NAME=…`:
 
 | Secret | Is |
 | --- | --- |
@@ -229,8 +229,8 @@ To charge, all of it, without `FREE_FOR_EVERYBODY`.
 | `APP_STORE_ISSUER_ID`, `APP_STORE_KEY_ID`, `APP_STORE_PRIVATE_KEY` | The In-App Purchase key, the last one as in its `.p8` file. |
 | `ACCEPT_TEST_PURCHASES` | `true` lets purchases that cost testers nothing pay for real calls. Apple's reviewers buy that way. |
 
-8. `just supabase deploy`, for the tables, and `just supabase
-   deploy-agent-gateway`.
+8. `just supabase deploy`, which stops before deploying anything while a
+   secret the gateway needs is missing.
 9. Build the app as usual: it finds the gateway in its Supabase project
    (another project's address has to be let in `src-tauri/capabilities/gateway.json`).
    For phones it needs `GOOGLE_CLIENT_ID`; for computers,
@@ -241,7 +241,7 @@ To charge, all of it, without `FREE_FOR_EVERYBODY`.
 The local Supabase that `just dev` starts serves it with its other functions,
 at `$SUPABASE_URL/functions/v1/agent-gateway`, free for everybody and with the
 model keys in `.env.local`. `just supabase _local-env` writes those to
-`supabase-engine/supabase/functions/.env`, which git ignores, and restarts the
+`supabase/functions/.env`, which git ignores, and restarts the
 functions server when they change.
 
 ## In the end-to-end tests
@@ -250,7 +250,7 @@ The apps in `just e2e` reach the real gateway the same way, at
 `$SUPABASE_URL/functions/v1/agent-gateway`, of a local Supabase of the tests'
 own: `just supabase _e2e-env` starts it as the project `einesdebutxaca-e2e`,
 on ports 55xxx where `just dev`'s are on 54xxx, from a copy of
-`supabase-engine/supabase` in `~/.cache/einesdebutxaca/e2e-supabase`. Its
+`supabase/` in `~/.cache/einesdebutxaca/e2e-supabase`. Its
 gateway is free for everybody, and its `ANTHROPIC_API_URL` and
 `ELEVENLABS_API_URL` are the scripted model's.
 
@@ -258,7 +258,7 @@ gateway is free for everybody, and its `ANTHROPIC_API_URL` and
   its container is made. Test settings in `just dev`'s would make it again,
   and point its gateway at the scripted model. Another stack costs
   more memory and a slower first run; the two never meet.
-- **The scripted model** (`supabase-engine/tests/scripted-model`) stands in for
+- **The scripted model** (`supabase/tests/scripted-model`) stands in for
   Claude's Messages API, streaming as it does, and for the ElevenLabs calls
   the gateway makes. It runs in a container on the stack's network, by the
   edge runtime's image: a rootless docker reaches no port on this computer's

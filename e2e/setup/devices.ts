@@ -6,10 +6,12 @@ import { after, before, it } from 'node:test';
 import { App } from './app.ts';
 import { Desktop } from './desktop.ts';
 import { agreeToInstall, fillInIdentity, untilToolShown } from './gestures.ts';
-import { type Relay, SYNC_TIMEOUT, localRelay } from './relay.ts';
+import { type Relay, SYNC_TIMEOUT, relayFromEnvironment } from './relay.ts';
 import { Screen } from './screen.ts';
 
-export function temporaryDevices() {
+type Skipping = { skip?: string | false };
+
+export function temporaryDevices({ skip: skipAll = false }: Skipping = {}) {
 	let dir: string;
 	let relay: Relay;
 	let screen: Screen | undefined;
@@ -21,7 +23,7 @@ export function temporaryDevices() {
 
 	before(async () => {
 		dir = await mkdtemp(path.join(tmpdir(), 'eines-e2e-'));
-		relay = localRelay();
+		relay = relayFromEnvironment();
 		screen = await Screen.start();
 		console.log(`Logs and data are in ${dir}`);
 	});
@@ -66,8 +68,12 @@ export function temporaryDevices() {
 	}
 
 	/** Each step builds on the last, so after one fails the rest are skipped. */
-	function step(name: string, run: () => Promise<void>) {
-		it(name, async t => {
+	function step(
+		name: string,
+		run: () => Promise<void>,
+		{ skip = skipAll }: Skipping = {},
+	) {
+		it(name, { skip }, async t => {
 			if (failed) return t.skip('an earlier step failed');
 			try {
 				await run();

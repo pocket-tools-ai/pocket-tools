@@ -5,10 +5,12 @@ export interface Relay {
 	key: string;
 }
 
+export const againstProduction = process.env.ENV === 'production';
+
 /** The relay is polled. */
 export const SYNC_TIMEOUT = 60_000;
 
-export function localRelay(): Relay {
+export function relayFromEnvironment(): Relay {
 	const url = process.env.SUPABASE_URL;
 	const key = process.env.SUPABASE_KEY;
 	if (!url || !key) throw new Error('SUPABASE_URL is not set: run `just e2e`');

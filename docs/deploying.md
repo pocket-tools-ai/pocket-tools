@@ -4,11 +4,11 @@ The app runs no server of its own for syncing. Its relay, which holds
 operations and the blobs they name for devices that are not online at the
 same time, is a Supabase project: a table of operations, one of how far each
 log goes, the database functions that store and read them, and a public
-bucket of blobs, all in `supabase-engine/supabase/migrations`; and two Edge Functions, in
-`supabase-engine/supabase/functions`, the only ways a device stores anything:
+bucket of blobs, all in `supabase/migrations`; and two Edge Functions, in
+`supabase/functions`, the only ways a device stores anything:
 
 - `store-operations` keeps an operation only once p2panda's own checks
-  (`supabase-engine/crates/relay-verifier`, built to WebAssembly) find it signed by the
+  (`supabase/crates/relay-verifier`, built to WebAssembly) find it signed by the
   author its header names, over the body it comes with, and of the topic it
   is sent in; it keeps it at the log and sequence number its header says,
   only as the next one of its log and linked to the one before it, so a log
@@ -28,22 +28,25 @@ and Docker running, which `supabase functions deploy` bundles the function
 in.
 
 1. Create the project at Supabase, then link this folder to it:
-   `supabase --workdir supabase-engine link --project-ref <the project's ref>`.
-2. Run `just supabase deploy`. It runs, in order:
-   - `just supabase build-store-operations`: builds `supabase-engine/crates/relay-verifier` for
+   `supabase link --project-ref <the project's ref>`.
+2. Set the agent gateway's secrets ([which](agent-gateway.md#setting-it-up)),
+   and run `just supabase deploy`. It checks that they are set, and runs, in
+   order:
+   - `just supabase build-store-operations`: builds `supabase/crates/relay-verifier` for
      `wasm32-unknown-unknown` and copies it to
-     `supabase-engine/supabase/functions/_shared/verify.wasm`, which is not committed;
+     `supabase/functions/_shared/verify.wasm`, which is not committed;
    - `supabase db push`: applies the migrations, which let only the
      functions' key store operations and blobs, and each signed-in key keep
      its own push token and subscriptions. The earlier migrations were
      squashed into it, so the hosted project's history no longer matches:
      on the next deploy, reset its database first
-     (`supabase --workdir supabase-engine db reset --linked`), which empties the relay;
+     (`supabase db reset --linked`), which empties the relay;
    - `supabase functions deploy store-operations` and
      `supabase functions deploy store-blob`: upload the functions with
-     `verify.wasm`, as `supabase-engine/supabase/config.toml` says:
+     `verify.wasm`, as `supabase/config.toml` says:
      store-operations only for a device's session token, which the gateway
-     checks, and store-blob for the publishable key alone.
+     checks, and store-blob for the publishable key alone;
+   - `supabase functions deploy agent-gateway`.
 
    The functions reach the database and the bucket with the `SUPABASE_URL`
    and `SUPABASE_SERVICE_ROLE_KEY` Supabase gives every function. Deploy the
@@ -58,7 +61,7 @@ in.
    hour while it syncs, and many phones share an address behind a carrier's
    NAT.
 4. For push notifications, set the Firebase project's service account key:
-   `supabase --workdir supabase-engine secrets set FCM_SERVICE_ACCOUNT="$(cat service-account.json)"`,
+   `supabase secrets set FCM_SERVICE_ACCOUNT="$(cat service-account.json)"`,
    and upload the APNs key to that Firebase project. Without the secret,
    store-operations stores as before and pushes nothing. The Android app
    needs the same project: add an Android app for `ai.pockettools.pockettools`
@@ -70,9 +73,8 @@ in.
    key is public, like an anon key.
 
 To redeploy only the functions after changing them or the verifier:
-`just supabase build-store-operations && supabase --workdir supabase-engine
-functions deploy store-operations && supabase --workdir supabase-engine
-functions deploy store-blob`.
+`just supabase build-store-operations && supabase functions deploy
+store-operations && supabase functions deploy store-blob`.
 
 Nothing the relay keeps expires: an install link keeps working.
 
@@ -103,15 +105,15 @@ Locally, `just dev` starts Supabase's own stack in docker
 (`supabase start`) and points the app at it; it keeps running between runs,
 and `just dev clean` empties it. Each time it builds the verifier, applies
 any migration the running database lacks, and restarts a stack started
-without the edge runtime. Its edge runtime serves `supabase-engine/supabase/functions` of
+without the edge runtime. Its edge runtime serves `supabase/functions` of
 the checkout that started it. `just e2e` does the same with a stack of its
 own, beside that one ([why](agent-gateway.md#in-the-end-to-end-tests)), and
-also runs the tests of `supabase-engine/crates/supabase-relay` against it, the
+also runs the tests of `supabase/crates/supabase-relay` against it, the
 only check of the migrations' functions and of the Edge Function.
 
-The agent gateway is an Edge Function of the same project, deployed apart
-with `just supabase deploy-agent-gateway`. For now it is free for everybody,
-up to one amount a week; how to set that up, and what charging takes, is in
+The agent gateway is an Edge Function of the same project, deployed with
+the others. For now it is free for everybody, up to one amount a week; how to
+set that up, and what charging takes, is in
 [its design](agent-gateway.md#setting-it-up).
 
 ## Servers
@@ -160,6 +162,22 @@ rebuilt at any time. How to run it, its settings, and the two
 app's signing key's fingerprint) are in [its README](../crates/tool-viewer/README.md).
 Point `tool.pockettools.ai` and `eina.einesdebutxaca.cat` at it, behind
 one proxy that sets `X-Forwarded-For`.
+
+## Testing what is deployed
+
+`ENV=production just e2e` drives the desktop app against the project in
+`.env.production`, and opens shared links in the deployed viewer. It needs
+everything deployed, and Web3's sign-in rate limit raised: every test device
+signs in from one address. It skips:
+
+- the specs that edit tools, whose answers are the scripted model's;
+- whether the relay holds private text in the clear, which reads its database;
+- the tests of `supabase-relay` and of the agent gateway, which are for a
+  local Supabase.
+
+The usage page's spec passes only while the gateway is free for everybody.
+What a run writes stays in the relay. Pushes and links that open the app
+are Android's, so they are tried by hand on a phone.
 
 ## Releasing the app
 

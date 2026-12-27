@@ -16,12 +16,12 @@ import {
 	toolWindow,
 	untilToolShown,
 } from './setup/gestures.ts';
-import { localRelay } from './setup/relay.ts';
+import { relayFromEnvironment } from './setup/relay.ts';
 import { toolFile } from './setup/tool-files.ts';
 
 const root = path.resolve(process.argv[2] ?? 'screenshots');
 const dir = await mkdtemp(path.join(tmpdir(), 'eines-shots-'));
-const relay = localRelay();
+const relay = relayFromEnvironment();
 const desktop = await Desktop.start(dir);
 // A change to green keeps running.
 const script = startScript(asked =>

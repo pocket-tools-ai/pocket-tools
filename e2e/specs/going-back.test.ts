@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
-import { simulateCodingModel } from '../setup/coding-model.ts';
+import {
+	needsScriptedModel,
+	simulateCodingModel,
+} from '../setup/coding-model.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import { simulateVoice } from '../setup/editor.ts';
 import {
@@ -15,7 +18,7 @@ import { toolFile } from '../setup/tool-files.ts';
 
 // Pressed through the app, which listens to Android's back only on Android.
 describe("Android's back, from wherever the person is", () => {
-	const devices = temporaryDevices();
+	const devices = temporaryDevices(needsScriptedModel);
 	const { step } = devices;
 	let marta: App;
 
