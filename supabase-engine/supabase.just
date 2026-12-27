@@ -36,6 +36,22 @@ build-store-operations:
 _local-env: build-store-operations
     #!/usr/bin/env bash
     set -euo pipefail
+    # The local functions server's settings: the agent gateway free for
+    # everybody, with the model keys in .env.local. It reads them as it starts.
+    settings=supabase-engine/supabase/functions/.env
+    wanted=$(
+        echo "FREE_FOR_EVERYBODY=true"
+        echo "PLAN_WEEKLY_CREDITS=${PLAN_WEEKLY_CREDITS:-1000000}"
+        if [ -f .env.local ]; then
+            grep -E '^(ANTHROPIC_API_KEY|ELEVENLABS_API_KEY|ELEVENLABS_AGENT_ID)=' .env.local || true
+        fi
+    )
+    # The functions server reads them, and which functions there are, only as
+    # its container is made: a running stack is made again to take a change.
+    if [ "$wanted" != "$(cat "$settings" 2>/dev/null)" ]; then
+        printf '%s\n' "$wanted" > "$settings"
+        supabase --workdir supabase-engine stop >&2 || true
+    fi
     supabase --workdir supabase-engine start ${SUPABASE_EXCLUDE:+--exclude "$SUPABASE_EXCLUDE"} >&2
     # A stack started before the store-operations function existed runs no
     # edge runtime, and `supabase start` leaves a running stack as it is.

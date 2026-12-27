@@ -48,8 +48,18 @@ pub fn iroh_relay() -> Option<tool_node::RelayUrl> {
         .ok()
 }
 
+/// An Edge Function of the Supabase project the app syncs through. AGENT_GATEWAY_URL is only for
+/// the end-to-end tests, which answer as the gateway themselves.
 pub fn agent_gateway_url() -> Option<String> {
     run_or_build_env!("AGENT_GATEWAY_URL")
+        .filter(|url| !url.is_empty())
+        .or_else(|| {
+            let supabase = run_or_build_env!("SUPABASE_URL").filter(|url| !url.is_empty())?;
+            Some(format!(
+                "{}/functions/v1/agent-gateway",
+                supabase.trim_end_matches('/')
+            ))
+        })
 }
 
 pub fn viewer_url() -> reqwest::Url {
