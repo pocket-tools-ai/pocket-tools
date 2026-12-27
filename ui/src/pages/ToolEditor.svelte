@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Page } from 'framework7-svelte';
+	import { Page, f7 } from 'framework7-svelte';
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 
@@ -18,6 +18,8 @@
 	import type { FirstRequest } from '../lib/show-editor';
 	import { ToolApi } from '../lib/tool-api';
 	import { toolFileUrl } from '../lib/tool-files';
+	import { m } from '../lib/paraglide/messages.js';
+	import { showToolAsItRuns } from '../lib/show-tool';
 
 	let {
 		opened,
@@ -71,7 +73,16 @@
 		document.querySelector<HTMLElement>('#editor-typed')?.focus();
 	});
 
-	// A change request is described before the first talk. An editor opened with a
+	// It is what runs while the customization stays diverged.
+	function openAuthorsVersionInstead() {
+		f7.dialog.alert(m.editor_merge_not_run(), () => {
+			f7router.back();
+			if (draft.toolId) showToolAsItRuns(draft.toolId);
+		});
+	}
+
+	// A change request is described, and a diverged customization merged, before
+	// the first talk. An editor opened with a
 	// request of its own stays at the text box, where that can be stopped.
 	onMount(() => {
 		let left = false;
@@ -81,6 +92,12 @@
 			await access.handOverPlanFromStore();
 			if (!left && mode === 'tryingRequest')
 				await conversation.introduceChangeRequest();
+			if (
+				!left &&
+				mode === 'mergingCustomization' &&
+				(await conversation.mergeCustomization()) === 'refused'
+			)
+				return openAuthorsVersionInstead();
 			if (!request) talk.beginFirst();
 			else if (!left && (await conversation.askFirstRequest(request.text)))
 				request.onAnswered?.();

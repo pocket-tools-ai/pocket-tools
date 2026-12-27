@@ -11,16 +11,19 @@ export interface FirstRequest {
 	onAnswered?: () => void;
 }
 
-/** The draft is read first, so the editor shows it from the start. */
+/** The draft is read first, so the editor shows it from the start.
+ * `replacingCurrentPage` leaves the page under it as the way back. */
 export async function showEditor(
 	opened: OpenedEditor,
 	firstRequest?: FirstRequest,
+	{ replacingCurrentPage = false } = {},
 ) {
 	await queryClient.query(editorQueries.draft(opened.editorId)).catch(error => {
 		console.error('Could not read the draft', error);
 	});
 	f7.views.main.router.navigate(`/editor/${opened.editorId}/`, {
 		props: { opened, firstRequest },
+		reloadCurrent: replacingCurrentPage,
 	});
 }
 

@@ -5,8 +5,10 @@ import { alertOnFailure, doneOrAlert, toast } from '../dialogs';
 import { escapeHtml } from '../html';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { mutate } from '../queries/client';
+import { mutate, queryClient } from '../queries/client';
+import { toolQueries } from '../queries/tools';
 import { showEditor } from '../show-editor';
+import { showToolAsItRuns } from '../show-tool';
 import type { Draft } from './draft';
 
 interface HandingIn {
@@ -20,6 +22,34 @@ interface HandingIn {
 	) => Promise<string | undefined>;
 	failed: () => string;
 }
+
+const PROPOSING: HandingIn = {
+	label: m.editor_suggest,
+	confirm: m.editor_suggest_confirm,
+	async handIn(editorId, _, summary) {
+		await mutate(commands.createChangeRequest(editorId, summary));
+		return m.tool_edit_requested();
+	},
+	failed: m.editor_send_failed,
+};
+
+/** Someone else's tool, kept as the person's customization. */
+const CUSTOMIZING: Omit<HandingIn, 'label' | 'confirm'> = {
+	async handIn(editorId) {
+		await mutate(commands.customizeTool(editorId));
+		return m.tool_edit_customized();
+	},
+	failed: m.editor_finish_failed,
+};
+
+/** The person's customization too, as long as the rules stay the same. */
+const CUSTOMIZING_AND_PROPOSING: Omit<HandingIn, 'label' | 'confirm'> = {
+	async handIn(editorId, _, summary) {
+		await mutate(commands.createChangeRequest(editorId, summary));
+		return m.tool_edit_customized_and_requested();
+	},
+	failed: m.editor_send_failed,
+};
 
 const HANDING_IN: Record<EditorMode, HandingIn> = {
 	creating: {
@@ -40,14 +70,11 @@ const HANDING_IN: Record<EditorMode, HandingIn> = {
 		},
 		failed: m.editor_finish_failed,
 	},
-	suggesting: {
-		label: m.editor_suggest,
-		confirm: m.editor_suggest_confirm,
-		async handIn(editorId, _, summary) {
-			await mutate(commands.createChangeRequest(editorId, summary));
-			return m.tool_edit_requested();
-		},
-		failed: m.editor_send_failed,
+	suggesting: { ...PROPOSING, label: m.editor_save },
+	mergingCustomization: {
+		...CUSTOMIZING,
+		label: m.editor_save,
+		confirm: m.editor_merge_confirm,
 	},
 	tryingRequest: {
 		label: m.editor_accept,
@@ -75,6 +102,7 @@ const HANDING_IN_OTHER_TOOLS: Omit<HandingIn, 'label'> = {
 
 function changedOtherToolsTexts(
 	changedOtherTools: ChangedToolInfo[],
+	{ isProposed = true } = {},
 ): string[] {
 	const names = (tools: ChangedToolInfo[]) =>
 		escapeHtml(
@@ -84,7 +112,7 @@ function changedOtherToolsTexts(
 	const theirs = changedOtherTools.filter(({ isAuthor }) => !isAuthor);
 	return [
 		...(mine.length ? [m.editor_also_changes({ names: names(mine) })] : []),
-		...(theirs.length
+		...(theirs.length && isProposed
 			? [m.editor_also_suggests({ names: names(theirs) })]
 			: []),
 	];
@@ -120,10 +148,16 @@ export class EditorExit {
 	/** Asked once more, as none of it can be taken back from here. */
 	async confirmAndHandIn() {
 		const { mode } = this.draft;
-		const { changed, name, changedOtherTools } = await this.draft.readDraft();
-		const isHandedIn = changed || mode === 'tryingRequest';
+		const { changed, name, changedOtherTools, changesRules } =
+			await this.draft.readDraft();
+		const merges = mode === 'mergingCustomization';
+		// Merged into just the author's version, it is still to be kept so.
+		const isHandedIn = changed || mode === 'tryingRequest' || merges;
 		if (!isHandedIn && changedOtherTools.length === 0)
 			return this.leaveEditor();
+		if (isHandedIn && mode === 'suggesting' && !changesRules)
+			return this.askForWhom(name, changedOtherTools);
+		if (merges) return this.confirmMerge(name, changesRules);
 		const handingIn = isHandedIn ? HANDING_IN[mode] : HANDING_IN_OTHER_TOOLS;
 		const asked = [
 			handingIn.confirm(),
@@ -134,13 +168,56 @@ export class EditorExit {
 		const isAsked =
 			(isHandedIn && mode === 'suggesting') ||
 			changedOtherTools.some(({ isAuthor }) => !isAuthor);
-		f7.dialog.confirm(asked.join('<br><br>'), escapeHtml(name), async () => {
-			if (this.isSummarizing) return;
-			this.isSummarizing = true;
-			const summary = isAsked ? await this.summarizeForAuthor() : undefined;
-			this.isSummarizing = false;
-			this.handIn(handingIn, name, summary ?? '');
+		f7.dialog.confirm(asked.join('<br><br>'), escapeHtml(name), () =>
+			this.summarizeAndHandIn(handingIn, name, isAsked),
+		);
+	}
+
+	/** Changes to someone else's tool run for the person at once either way. */
+	private askForWhom(name: string, changedOtherTools: ChangedToolInfo[]) {
+		const also = changedOtherToolsTexts(changedOtherTools, {
+			isProposed: false,
 		});
+		f7.dialog
+			.create({
+				title: escapeHtml(name),
+				text: [m.editor_for_whom(), ...also].join('<br><br>'),
+				cssClass: 'for-whom',
+				verticalButtons: true,
+				buttons: [
+					{
+						text: m.editor_for_me(),
+						strong: true,
+						onClick: () => this.summarizeAndHandIn(CUSTOMIZING, name, false),
+					},
+					{
+						text: m.editor_suggest(),
+						onClick: () =>
+							this.summarizeAndHandIn(CUSTOMIZING_AND_PROPOSING, name, true),
+					},
+					{ text: m.cancel(), color: 'gray' },
+				],
+			})
+			.open();
+	}
+
+	/** A proposal still waiting is replaced by the merged result. Then the tool
+	 * opens. */
+	private async confirmMerge(name: string, changesRules: boolean) {
+		const { toolId } = this.draft;
+		const mine = toolId
+			? await queryClient.query(toolQueries.myChangeRequests(toolId))
+			: [];
+		const isProposed =
+			changesRules || mine.some(({ state }) => state === 'waiting');
+		const handingIn = isProposed
+			? CUSTOMIZING_AND_PROPOSING
+			: HANDING_IN.mergingCustomization;
+		f7.dialog.confirm(m.editor_merge_confirm(), escapeHtml(name), () =>
+			this.summarizeAndHandIn(handingIn, name, isProposed, () => {
+				if (toolId) showToolAsItRuns(toolId);
+			}),
+		);
 	}
 
 	async quit() {
@@ -149,6 +226,19 @@ export class EditorExit {
 		f7.dialog.confirm(m.editor_discard_confirm(), escapeHtml(name), () =>
 			this.leaveEditor(),
 		);
+	}
+
+	private async summarizeAndHandIn(
+		handingIn: Pick<HandingIn, 'handIn' | 'failed'>,
+		name: string,
+		isAsked: boolean,
+		then?: () => void,
+	) {
+		if (this.isSummarizing) return;
+		this.isSummarizing = true;
+		const summary = isAsked ? await this.summarizeForAuthor() : undefined;
+		this.isSummarizing = false;
+		this.handIn(handingIn, name, summary ?? '', then);
 	}
 
 	// Left first: whatever moves the app while the work runs could take the way
@@ -162,6 +252,7 @@ export class EditorExit {
 		{ handIn, failed }: Pick<HandingIn, 'handIn' | 'failed'>,
 		name: string,
 		summary: string,
+		then?: () => void,
 	) {
 		// A second tap, before the editor is gone.
 		if (this.isHandingInOrDeclining) return;
@@ -181,11 +272,12 @@ export class EditorExit {
 		});
 		if (!handedIn) return this.reopenEditor();
 		if (handedIn.said) toast(handedIn.said);
+		then?.();
 	}
 
 	private reopenEditor() {
-		const { editorId, mode } = this.draft;
-		showEditor({ editorId, mode });
+		const { editorId, mode, toolId } = this.draft;
+		showEditor({ editorId, mode, toolId });
 	}
 
 	async decline() {

@@ -199,5 +199,18 @@
 	"feedback_sent": "Gràcies! Ho hem rebut.",
 	"feedback_queued": "S'enviarà quan hi hagi connexió",
 	"feedback_failed": "No s'ha pogut enviar",
-	"webview_too_old": "Per fer servir l'app, actualitza «Android System WebView» a la botiga d'aplicacions i torna-la a obrir."
+	"webview_too_old": "Per fer servir l'app, actualitza «Android System WebView» a la botiga d'aplicacions i torna-la a obrir.",
+	"editor_for_whom": "Per a qui són aquests canvis?",
+	"editor_for_me": "Només per a mi",
+	"editor_merge_confirm": "Vols fer servir l'eina així? Només tu la veuràs així.",
+	"editor_merge_failed": "No s'han pogut ajuntar els teus canvis amb els nous de l'eina. Demana-ho de nou, o surt i fes servir l'original.",
+	"editor_merge_not_run": "No s'han pogut ajuntar els teus canvis amb els nous, i l'eina s'obre com la té qui l'ha feta.",
+	"tool_edit_customized": "Desat només per a tu",
+	"tool_edit_customized_and_requested": "Desat per a tu i enviat a l'autor",
+	"tool_customized": "Amb els teus canvis",
+	"tool_customization_diverged": "Ajunta els teus canvis amb els nous",
+	"tool_customization_remove": "Torna a l'original",
+	"tool_customization_remove_confirm": "Vols tornar a l'eina com la té qui l'ha feta? Perdràs els teus canvis, però no les dades.",
+	"tool_customization_removed": "Ja fas servir l'original",
+	"tool_customization_remove_failed": "No s'ha pogut tornar a l'original"
 }

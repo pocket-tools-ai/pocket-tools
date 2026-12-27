@@ -316,6 +316,8 @@ export type OpenRequestArrived = null;
 export type OpenedEditor = {
 	editorId: string,
 	mode: EditorMode,
+	/**  None for a tool being created: it is not one of this device's yet. */
+	toolId: string | null,
 };
 
 export type PageFinding = {

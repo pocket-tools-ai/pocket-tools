@@ -1,11 +1,14 @@
 <script lang="ts">
 	import {
+		mdiAccountEditOutline,
 		mdiSourceFork,
 		mdiContentSaveOutline,
 		mdiDeleteOutline,
 		mdiPencilOutline,
 		mdiSendClockOutline,
 		mdiShareVariantOutline,
+		mdiUndoVariant,
+		mdiUpdate,
 	} from '@mdi/js';
 	import { createQuery } from '@tanstack/svelte-query';
 	import {
@@ -29,9 +32,11 @@
 		deleteTool,
 		editTool,
 		exportTool,
+		removeCustomization,
 		shareTool,
 	} from '../lib/tool-actions';
 	import { toolQueries } from '../lib/queries/tools';
+	import { mergeCustomization } from '../lib/show-tool';
 
 	let {
 		f7route,
@@ -130,6 +135,45 @@
 				>
 					{#snippet media()}
 						<MdiIcon path={mdiSendClockOutline} size={22} />
+					{/snippet}
+				</ListItem>
+			</List>
+		{/if}
+
+		{#if tool.customization}
+			<List insetIos strongIos dividersIos>
+				{#if tool.customization === 'applied'}
+					<ListItem
+						title={m.tool_customized()}
+						data-testid="tool-manage-customization"
+						data-state={tool.customization}
+					>
+						{#snippet media()}
+							<MdiIcon path={mdiAccountEditOutline} size={22} />
+						{/snippet}
+					</ListItem>
+				{:else}
+					<ListItem
+						link="#"
+						title={m.tool_customization_diverged()}
+						data-testid="tool-manage-customization"
+						data-state={tool.customization}
+						onClick={() => mergeCustomization(toolId)}
+					>
+						{#snippet media()}
+							<MdiIcon path={mdiUpdate} size={22} />
+						{/snippet}
+					</ListItem>
+				{/if}
+				<ListItem
+					link="#"
+					noChevron
+					title={m.tool_customization_remove()}
+					data-testid="tool-manage-remove-customization"
+					onClick={() => removeCustomization(tool)}
+				>
+					{#snippet media()}
+						<MdiIcon path={mdiUndoVariant} size={22} />
 					{/snippet}
 				</ListItem>
 			</List>

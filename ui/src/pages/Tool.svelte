@@ -14,6 +14,8 @@
 	import { ToolApi } from '../lib/tool-api';
 	import { toolFileUrl } from '../lib/tool-files';
 	import { rememberRoute } from '../lib/tool-routes';
+	import { mergeCustomization } from '../lib/show-tool';
+	import { toolOfThisWindow } from '../lib/tool-window';
 
 	let {
 		f7route,
@@ -45,10 +47,14 @@
 	// Then every call fails, which nothing in the tool can fix.
 	let hasNetworkFailed = $state(false);
 	function openNetwork() {
+		const before = installed.data?.find(({ id }) => id === toolId);
 		const opening = commands.openTool(toolId);
 		networkOpen = opening;
 		opening.then(
-			() => (hasNetworkFailed = false),
+			() => {
+				hasNetworkFailed = false;
+				if (before?.customization !== 'diverged') mergeIfDiverged();
+			},
 			error => {
 				hasNetworkFailed = true;
 				console.error(`Could not open ${toolId}`, error);
@@ -65,6 +71,16 @@
 				.finally(() => commands.closeTool(opened));
 		};
 	});
+
+	// Moving to the newest version may have made the customization diverge just
+	// now. One that diverged before opens here only when the person chose so.
+	// A tool's own window leaves the editor to the app's.
+	async function mergeIfDiverged() {
+		if (toolOfThisWindow) return;
+		const { customization } = await commands.tool(toolId);
+		if (customization === 'diverged')
+			mergeCustomization(toolId, { replacingCurrentPage: true });
+	}
 
 	const installed = createQuery(() => toolQueries.installed());
 	const runningBundle = $derived(

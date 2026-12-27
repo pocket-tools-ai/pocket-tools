@@ -67,6 +67,8 @@ pub enum EditorMode {
 pub struct OpenedEditor {
     pub editor_id: String,
     pub mode: EditorMode,
+    /// None for a tool being created: it is not one of this device's yet.
+    pub tool_id: Option<ToolId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -173,9 +175,13 @@ impl Editors {
 
     fn add(&self, editor: Editor) -> OpenedEditor {
         let editor_id = uuid::Uuid::new_v4().to_string();
-        let mode = editor.mode();
+        let (mode, tool_id) = (editor.mode(), editor.installed_tool_id());
         locked(&self.open_editors).insert(editor_id.clone(), Arc::new(editor));
-        OpenedEditor { editor_id, mode }
+        OpenedEditor {
+            editor_id,
+            mode,
+            tool_id,
+        }
     }
 
     /// If `hand_in` fails the editor stays open, to try again or discard.

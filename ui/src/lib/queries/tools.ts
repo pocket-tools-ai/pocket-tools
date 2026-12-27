@@ -1,6 +1,10 @@
 import { queryOptions } from '@tanstack/svelte-query';
 
-import { type InstalledTool, commands } from '../bindings';
+import {
+	type CustomizationState,
+	type InstalledTool,
+	commands,
+} from '../bindings';
 import { m } from '../paraglide/messages.js';
 import { toolIconUrl } from '../tool-files';
 import { keys } from './keys';
@@ -28,6 +32,7 @@ function toolWithNameAndIcon({
 export type InstalledTools = (Tool & {
 	bundle: string;
 	isIdentityTool: boolean;
+	customization: CustomizationState | null;
 })[];
 
 export const toolQueries = {
@@ -40,6 +45,7 @@ export const toolQueries = {
 					...toolWithNameAndIcon(tool),
 					bundle: tool.bundle,
 					isIdentityTool: tool.isIdentityTool,
+					customization: tool.customization,
 				})),
 		}),
 	tool: (toolId: string) =>
@@ -51,6 +57,7 @@ export const toolQueries = {
 					...toolWithNameAndIcon(tool),
 					isAuthor: tool.isAuthor,
 					microphonePermission: tool.microphonePermission,
+					customization: tool.customization,
 				};
 			},
 		}),

@@ -199,5 +199,18 @@
 	"feedback_sent": "Thank you! We got it.",
 	"feedback_queued": "It will be sent when there is a connection",
 	"feedback_failed": "It could not be sent",
-	"webview_too_old": "To use the app, update “Android System WebView” in the app store and open it again."
+	"webview_too_old": "To use the app, update “Android System WebView” in the app store and open it again.",
+	"editor_for_whom": "Who are these changes for?",
+	"editor_for_me": "Just for me",
+	"editor_merge_confirm": "Use the tool like this? Only you will see it this way.",
+	"editor_merge_failed": "Your changes could not be merged with the tool's new ones. Ask again, or leave and use the original.",
+	"editor_merge_not_run": "Your changes could not be merged with the new ones, so the tool opens as its author has it.",
+	"tool_edit_customized": "Saved just for you",
+	"tool_edit_customized_and_requested": "Saved for you and sent to the author",
+	"tool_customized": "With your changes",
+	"tool_customization_diverged": "Merge your changes with the new ones",
+	"tool_customization_remove": "Back to the original",
+	"tool_customization_remove_confirm": "Go back to the tool as its author has it? You'll lose your changes, but not your data.",
+	"tool_customization_removed": "You're using the original now",
+	"tool_customization_remove_failed": "Could not go back to the original"
 }
