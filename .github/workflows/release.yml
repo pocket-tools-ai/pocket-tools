@@ -1,0 +1,292 @@
+name: Release
+
+# A version tag makes a draft release with the app for every platform, and
+# pushes the tool viewer's image. Publishing the draft, and deploying the
+# backend (`ENV=production just deploy`), stay by hand.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+env:
+  # Incremental builds don't carry over between runs; they only make the
+  # cache bigger.
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  create-release-draft:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      releaseId: ${{ steps.create.outputs.id }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the app's version
+        id: version
+        run: echo "value=$(jq -r .version src-tauri/tauri.conf.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Create the draft release
+        id: create
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          prerelease: true
+          name: Eines de butxaca v${{ steps.version.outputs.value }}
+          body: See the assets to download this version and install it.
+
+  create-sentry-release:
+    runs-on: ubuntu-latest
+    env:
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # As error_reports.rs names it.
+      - name: Name the release the app tags its reports with
+        id: release
+        run: |
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          echo "name=einesdebutxaca@${version}+${GITHUB_SHA:0:12}" >> "$GITHUB_OUTPUT"
+
+      - name: Create the Sentry release, with its commits
+        if: env.SENTRY_AUTH_TOKEN != ''
+        uses: getsentry/action-release@v3
+        with:
+          release: ${{ steps.release.outputs.name }}
+          environment: production
+          set_commits: auto
+          ignore_missing: true
+          ignore_empty: true
+
+  release-desktop-app:
+    needs: create-release-draft
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-26 # Arm Macs.
+            args: --target aarch64-apple-darwin
+            debug_files: target/aarch64-apple-darwin/release/einesdebutxaca target/aarch64-apple-darwin/release/einesdebutxaca.dSYM
+          - platform: macos-26 # Intel Macs.
+            args: --target x86_64-apple-darwin
+            debug_files: target/x86_64-apple-darwin/release/einesdebutxaca target/x86_64-apple-darwin/release/einesdebutxaca.dSYM
+          # Not the flake's shell: an AppImage carries the libraries it was
+          # built against, and those must be an ordinary distribution's.
+          - platform: ubuntu-22.04
+            args: --bundles appimage,deb
+            debug_files: target/release/einesdebutxaca
+          - platform: windows-latest
+            args: ""
+            debug_files: target/release/einesdebutxaca.exe target/release/*.pdb
+    runs-on: ${{ matrix.platform }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "10.15"
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+      CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+      CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO: ${{ startsWith(matrix.platform, 'ubuntu') && 'off' || 'packed' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+
+      - name: Install the packages
+        run: pnpm install --frozen-lockfile --reporter=append-only
+
+      # actions/runner-images#14097: homebrew's cargo and rustup are broken
+      # shims, and with them there the next step would think rustup installed.
+      - name: Remove homebrew's Rust shims (macOS)
+        if: startsWith(matrix.platform, 'macos')
+        run: rm -f /opt/homebrew/bin/cargo /opt/homebrew/bin/rustc /opt/homebrew/bin/rustup /opt/homebrew/bin/rustup-init
+
+      # It reads rust-toolchain.toml, the same compiler as everywhere.
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          rustflags: ""
+
+      - name: Add the Intel target (macOS)
+        if: matrix.args == '--target x86_64-apple-darwin'
+        run: rustup target add x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Install the system libraries (Linux)
+        if: startsWith(matrix.platform, 'ubuntu')
+        run: |
+          # packages.microsoft.com answers 403 on some runners, which fails apt-get update.
+          grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake clang file patchelf \
+            libssl-dev libdbus-1-dev libgtk-3-dev librsvg2-dev \
+            libwebkit2gtk-4.1-dev libsoup-3.0-dev libayatana-appindicator3-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+
+      # Built into the app; SENTRY_DSN comes from the secrets instead.
+      - name: Take the production settings
+        shell: bash
+        run: |
+          set -a; . .env.production; set +a
+          {
+            echo "ENV=production"
+            echo "SUPABASE_URL=$SUPABASE_URL"
+            echo "SUPABASE_KEY=$SUPABASE_KEY"
+          } >> "$GITHUB_ENV"
+
+      - name: Build the app into the release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          releaseId: ${{ needs.create-release-draft.outputs.releaseId }}
+          args: ${{ matrix.args }}
+
+      - name: Upload the debug files to Sentry
+        if: env.SENTRY_AUTH_TOKEN != ''
+        shell: bash
+        run: pnpm dlx @sentry/cli@2 debug-files upload ${{ matrix.debug_files }}
+
+  release-android-app:
+    needs: create-release-draft
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    env:
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+    defaults:
+      run:
+        # The flake's Android shell, as `just android` uses. Without its
+        # compiler cache: here rust-cache keeps the build.
+        shell: nix develop .#androidDev --command env -u RUSTC_WRAPPER bash -e {0}
+    steps:
+      # The flake brings its own SDK and NDK.
+      - name: Make room on the disk meanwhile
+        shell: bash
+        run: |
+          nohup sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /usr/local/.ghcup > /dev/null 2>&1 &
+          rm -rf ~/.rustup ~/.cargo/bin
+
+      - uses: actions/checkout@v7
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+
+      - name: Put the shell's toolchain on the path
+        run: dirname "$(command -v cargo)" >> "$GITHUB_PATH"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+          shared-key: android-release
+
+      # Both read as the app builds, and never committed.
+      - name: Set up the signing key and the Firebase project
+        env:
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          cd src-tauri/gen/android
+          if [ -n "$ANDROID_KEY_BASE64" ]; then
+            base64 -d <<< "$ANDROID_KEY_BASE64" > "$RUNNER_TEMP/keystore.jks"
+            {
+              echo "keyAlias=$ANDROID_KEY_ALIAS"
+              echo "password=$ANDROID_KEY_PASSWORD"
+              echo "storeFile=$RUNNER_TEMP/keystore.jks"
+            } > key.properties
+          fi
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          fi
+
+      - name: Take the production settings
+        run: |
+          set -a; . .env.production; set +a
+          {
+            echo "ENV=production"
+            echo "SUPABASE_URL=$SUPABASE_URL"
+            echo "SUPABASE_KEY=$SUPABASE_KEY"
+          } >> "$GITHUB_ENV"
+
+      - name: Build the app
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          pnpm install --frozen-lockfile --reporter=append-only
+          pnpm tauri android build --aab --apk
+          # --split-per-abi would split the AAB too, and Play wants the
+          # universal one: the per-ABI APKs are a second packaging of the same build.
+          pnpm tauri android build --apk --split-per-abi --config '{"build":{"beforeBuildCommand":""}}'
+
+      - name: Upload the AAB to the release
+        uses: svenstaro/upload-release-action@v2
+        with:
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          file: src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab
+          release_id: ${{ needs.create-release-draft.outputs.releaseId }}
+          draft: true
+          overwrite: true
+
+      # Unsigned, without the key's secrets, and named so.
+      - name: Upload the universal and per-ABI APKs to the release
+        uses: svenstaro/upload-release-action@v2
+        with:
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          file: src-tauri/gen/android/app/build/outputs/apk/*/release/app-*-release*.apk
+          file_glob: true
+          release_id: ${{ needs.create-release-draft.outputs.releaseId }}
+          draft: true
+          overwrite: true
+
+      - name: Upload the debug files to Sentry
+        if: env.SENTRY_AUTH_TOKEN != ''
+        run: pnpm dlx @sentry/cli@2 debug-files upload target/*-linux-android*/release/libtauri_app_lib.so
+
+  release-viewer-image:
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+
+      # As `just droplet deploy` pushes it, tagged with the version too.
+      - name: Build the tool viewer's image and push it
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          stream=$(nix build .#tool-viewer-image --no-link --print-out-paths)
+          "$stream" > "$RUNNER_TEMP/image.tar"
+          for tag in "$version" "$(git rev-parse --short HEAD)"; do
+            nix run nixpkgs#skopeo -- copy --dest-creds "${{ github.actor }}:$GITHUB_TOKEN" \
+              "docker-archive:$RUNNER_TEMP/image.tar" "docker://ghcr.io/pocket-tools-ai/tool-viewer:$tag"
+          done

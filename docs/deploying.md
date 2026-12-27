@@ -135,7 +135,7 @@ Once, before the first deploy:
    committed: `GHCR_PULL_TOKEN`, and any a server's `deploy.env` names in
    its `SETTINGS`. The rest come from `.env.production`.
 
-Then `ENV=production just create-all-servers` deploys Supabase (`just supabase deploy`)
+Then `ENV=production just deploy` deploys Supabase (`just supabase deploy`)
 and every server, creating any Droplet that is missing. It prints each
 Droplet's address: point its `DOMAIN` at it, an A record, and Caddy gets
 the certificate by itself. Later, `ENV=production just droplet deploy
@@ -158,3 +158,24 @@ rebuilt at any time. How to run it, its settings, and the two
 app's signing key's fingerprint) are in [its README](../crates/tool-viewer/README.md).
 Point `eina.einesdebutxaca.cat` at it, behind one proxy that sets
 `X-Forwarded-For`.
+
+## Releasing the app
+
+Pushing a version tag, `v<the version in src-tauri/tauri.conf.json>`, runs
+`.github/workflows/release.yml`. It makes a draft release with the app for
+Arm and Intel Macs, Linux (AppImage and deb), Windows and Android (the AAB
+for Play, and APKs), and pushes the tool viewer's image to
+`ghcr.io/pocket-tools-ai/tool-viewer`, tagged with the version and the
+commit. Publish the draft by hand once it looks right; deploying the
+backend (`ENV=production just deploy`) stays by hand too.
+
+The app is built with `.env.production` and these repository secrets.
+Without one, the step that needs it does without:
+
+| Secret | For |
+| --- | --- |
+| `SENTRY_DSN` | Where the app sends reports. |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | The Sentry release and its debug files. |
+| `ANDROID_KEY_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Signing the Android app: the keystore in base64, its key's alias and their one password. Without them the APKs and AAB are unsigned. |
+| `GOOGLE_SERVICES_JSON` | The Firebase project's `google-services.json`, for push notifications. |
+| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | Signing and notarizing the Mac app. |
