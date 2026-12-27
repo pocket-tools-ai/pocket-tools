@@ -164,8 +164,8 @@
 		</List>
 	{/if}
 	{#if answered.length > 0}
-		<div class="section-header">
-			<BlockTitle>{m.change_requests_answered()}</BlockTitle>
+		<BlockTitle class="with-action">
+			<span>{m.change_requests_answered()}</span>
 			<button
 				type="button"
 				class="clear"
@@ -174,7 +174,7 @@
 			>
 				{m.change_requests_clear()}
 			</button>
-		</div>
+		</BlockTitle>
 		<List mediaList insetIos strongIos dividersIos>
 			{#each answered as { tool, request } (request.hash)}
 				<!-- Put away as a notification is: swiped aside. -->
@@ -295,14 +295,18 @@
 	}
 
 	/* The section's title, and what clears it, on one line. */
-	.section-header {
+	:global(.block-title.with-action) {
 		display: flex;
-		align-items: baseline;
+		align-items: center;
 		justify-content: space-between;
+		overflow: visible;
 	}
 
+	/* As wide as its word: a block title stretches what is in it. */
 	.clear {
-		margin-inline-end: var(--f7-block-padding-horizontal);
+		flex: none;
+		width: auto;
+		margin: -4px 0 -4px -8px;
 		padding: 4px 8px;
 		border: none;
 		border-radius: 8px;
