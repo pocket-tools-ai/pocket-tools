@@ -3,6 +3,7 @@
 use std::{
     collections::BTreeMap,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
 use bytes::Bytes;
@@ -70,6 +71,7 @@ impl Held {
 pub struct MemRelay {
     held: Arc<Mutex<Held>>,
     blobs: Arc<Mutex<BTreeMap<BlobHash, Bytes>>>,
+    delay: Arc<Mutex<Duration>>,
 }
 
 impl MemRelay {
@@ -78,6 +80,10 @@ impl MemRelay {
             operations: Arc::new(self.clone()),
             blobs: Arc::new(self.clone()),
         }
+    }
+
+    pub fn delay_listing_changes(&self, delay: Duration) {
+        *self.delay.lock().unwrap() = delay;
     }
 
     pub fn count_operations_of(&self, author: &Author) -> usize {
@@ -129,6 +135,8 @@ impl OperationRelay for MemRelay {
         &self,
         since: &BTreeMap<Topic, ChangeNumber>,
     ) -> Result<BTreeMap<Topic, Changes>, anyhow::Error> {
+        let delay = *self.delay.lock().unwrap();
+        tokio::time::sleep(delay).await;
         let held = self.held.lock().unwrap();
         let mut changed = BTreeMap::new();
         for (topic, since) in since {

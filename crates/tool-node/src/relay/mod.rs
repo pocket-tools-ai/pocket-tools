@@ -234,6 +234,15 @@ impl NodeRelay {
         holds_all_of(&relay_heights, &self.signed_logs, open, author).await
     }
 
+    pub(crate) async fn wait_until_versions_synced(&self) {
+        let versions = p2panda_topic(&self.synced.versions_id);
+        let mut relay_heights = self.relay_heights.clone();
+        // Fails only once the node closes.
+        let _ = relay_heights
+            .wait_for(|heights| heights.contains_key(&versions))
+            .await;
+    }
+
     pub(crate) fn stop(&self) {
         self.syncing.abort();
     }
