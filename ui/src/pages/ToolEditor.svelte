@@ -24,10 +24,12 @@
 	let {
 		opened,
 		firstRequest,
+		routeAfterMerge,
 		f7router,
 	}: {
 		opened: OpenedEditor;
 		firstRequest?: FirstRequest;
+		routeAfterMerge?: string;
 		f7router: { back(): void };
 	} = $props();
 
@@ -43,6 +45,7 @@
 		draft,
 		() => f7router.back(),
 		() => conversation.summarizeForAuthor(),
+		untrack(() => routeAfterMerge),
 	);
 
 	const isTextBoxShown = $derived(talk.talkState === 'off');
@@ -77,7 +80,11 @@
 	function openAuthorsVersionInstead() {
 		f7.dialog.alert(m.editor_merge_not_run(), () => {
 			f7router.back();
-			if (draft.toolId) showToolAsItRuns(draft.toolId);
+			if (draft.toolId)
+				showToolAsItRuns(
+					draft.toolId,
+					untrack(() => routeAfterMerge),
+				);
 		});
 	}
 
@@ -92,9 +99,11 @@
 			await access.handOverPlanFromStore();
 			if (!left && mode === 'tryingRequest')
 				await conversation.introduceChangeRequest();
+			// Shown again after saving it failed, it may be merged already.
 			if (
 				!left &&
 				mode === 'mergingCustomization' &&
+				!(await draft.readDraft()).customizationIsMerged &&
 				(await conversation.mergeCustomization()) === 'refused'
 			)
 				return openAuthorsVersionInstead();

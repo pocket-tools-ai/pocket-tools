@@ -12,17 +12,21 @@ export interface FirstRequest {
 }
 
 /** The draft is read first, so the editor shows it from the start.
- * `replacingCurrentPage` leaves the page under it as the way back. */
+ * `replacingCurrentPage` leaves the page under it as the way back.
+ * `routeAfterMerge` is where the tool opens once a merge is saved. */
 export async function showEditor(
 	opened: OpenedEditor,
 	firstRequest?: FirstRequest,
-	{ replacingCurrentPage = false } = {},
+	{
+		replacingCurrentPage = false,
+		routeAfterMerge,
+	}: { replacingCurrentPage?: boolean; routeAfterMerge?: string } = {},
 ) {
 	await queryClient.query(editorQueries.draft(opened.editorId)).catch(error => {
 		console.error('Could not read the draft', error);
 	});
 	f7.views.main.router.navigate(`/editor/${opened.editorId}/`, {
-		props: { opened, firstRequest },
+		props: { opened, firstRequest, routeAfterMerge },
 		reloadCurrent: replacingCurrentPage,
 	});
 }

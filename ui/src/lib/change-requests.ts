@@ -1,6 +1,10 @@
 import { f7 } from 'framework7-svelte';
 
-import { type ChangeRequestInfo, commands } from './bindings';
+import {
+	type ChangeRequestInfo,
+	type RequestState,
+	commands,
+} from './bindings';
 import { doneOrAlert, toast, withPreloader } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
@@ -40,13 +44,16 @@ export function whatItDoes(request: ChangeRequestInfo) {
 	return facts.join(' · ');
 }
 
+type ShownRequestState = Exclude<RequestState, 'withdrawn'>;
+
+/** Of one from `myChangeRequests`, which leaves out those withdrawn. */
 export function myRequestState(request: ChangeRequestInfo) {
+	const state = request.state as ShownRequestState;
 	return {
 		waiting: m.tool_my_request_waiting,
 		accepted: m.tool_my_request_accepted,
 		declined: m.tool_my_request_declined,
-		withdrawn: m.change_request_withdrawn,
-	}[request.state]();
+	}[state]();
 }
 
 /** Asked first: the author no longer sees it, and it can't be sent again. */

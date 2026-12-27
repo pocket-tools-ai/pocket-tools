@@ -154,7 +154,8 @@
 						title={m.tool_customization_diverged()}
 						data-testid="tool-manage-customization"
 						data-state={tool.customization}
-						onClick={() => showCustomizationMerge(toolId)}
+						onClick={() =>
+							showCustomizationMerge(toolId, { replacing: 'managePage' })}
 					>
 						{#snippet media()}
 							<MdiIcon path={mdiUpdate} size={22} />

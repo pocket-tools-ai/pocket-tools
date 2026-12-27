@@ -108,8 +108,12 @@ without `genesis.json` and `history/`, which are the app's to write.
   newest version. Anyone else's is their customization, and with "Proposa el
   canvi" also a change request to the author, made on the author's version
   with the summary their coding agent writes of it. One that changes the
-  rules is only the request: it changes nothing on their device until the
-  author accepts it. The editor knows which one it is from the tool: whether
+  rules, of this tool or of another of someone else's that changes with it,
+  is only the request: it changes nothing on their device until the author
+  accepts it.
+- **The summary**: if the person stops it, by tapping or by voice, nothing
+  is handed in and the editor stays. If it fails, or the model says nothing,
+  the request goes without one. The editor knows which one it is from the tool: whether
   this device is its author.
 - **The draft of a customized tool** is the customization, so what is
   proposed from it has the earlier changes in it too.
@@ -280,12 +284,23 @@ instead of the tool:
   and as the person had it, and the rules the author changed, and asked to
   keep the rules as the author has them. What it makes is checked like any
   change, also where nothing conflicted.
+- **It is merged** once a change of the agent passes the check: the merge
+  asked for as the editor opens, or, if that failed or was stopped, whatever
+  the person asks for next. Until then the draft has the author's side of
+  each conflict, and Save says to ask for it first. Shown again after a Save
+  that failed, the editor doesn't ask for the merge again once it is merged.
 - **Save keeps the result as the customization**, now made on the author's
-  version, and opens the tool. It is refused until the agent has merged it.
+  version, and opens the tool, where a link or a notification asked.
   If the person had a proposal waiting for that tool, Save sends the merged
-  result as a new one, which replaces it.
-- **Leaving without saving** goes back to Home: the tool doesn't open, its
-  badge stays, and the author's version runs.
+  result as a new one, which replaces it, and says so.
+- **Merged into just the author's version**, Save removes the customization,
+  and withdraws the proposals of it still waiting: the author's version has
+  all of them.
+- **Merged into other rules**, Save only proposes it, and removes the
+  customization: the author's version runs while the author decides.
+- **Leaving without saving** goes back to Home, also when it was opened from
+  the tool's manage page: the tool doesn't open, its badge stays, and the
+  author's version runs.
 - If the agent can't run (signed out, or out of credits), the editor says so
   and the tool opens on the author's version.
 

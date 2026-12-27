@@ -273,13 +273,21 @@ Long-press a tool in the launcher → **Edit** opens it in the tool editor.
     runs at once. Nothing goes to the author.
   - **Proposa el canvi**: it is their customization at once too, and goes to
     the author as a change request. Once the author accepts it, it is a
-    version like any other, and everyone has it.
+    version like any other, and everyone has it. The customization and the
+    request are made together: if one can't be, neither is.
 - **An edit that changes the rules can only be proposed.** The rules are
   everyone's: nothing of it runs until the author accepts it, on anybody's
   device, theirs included.
 - Other tools of someone else's that the edit changes too (a function it
-  calls) are customized as well with "Només per a mi", and proposed to their
-  authors with "Proposa el canvi".
+  calls) are customized as well, with either choice, and with "Proposa el
+  canvi" proposed to their authors too: a tool runs a customization only
+  when every other tool it changed has what it calls. If the rules change of
+  any of them, the edited tool or another, none is customized, and all are
+  only proposed.
+- **Edited on a device that lacks the customization's files**, made on
+  another of the person's devices, the editor begins from the author's
+  version, and saving replaces that customization. The editor says so as it
+  asks who the edit is for.
 - The app puts the tool's genesis and `history/` into every edit, whatever the
   edited files said.
 
@@ -307,11 +315,13 @@ The personal space says so, and the last operation counts. Removing the tool
 removes its customization too:
 
 ```
-customized { toolId, customization: { bundle, madeOn, rules } }
+customized { toolId, customization: { bundle, madeOn, rules, proposals } }
 customizationRemoved { toolId }
 ```
 
 `madeOn` is the author's version it was made on, and `rules` that version's.
+`proposals` are the change requests proposed from it with "Proposa el canvi".
+They stay with it as it is brought onto newer versions, and go with it.
 The device keeps both bundles, and the author's version, for as long as the
 personal space names them. Another of the person's devices gets the
 operation but not the bundle, which nobody shares: there the author's version
@@ -321,13 +331,26 @@ runs, as if there were no customization.
 it as the tool moves to it, with the same merge as
 [requests made on an older version](#requests-made-on-an-older-version):
 `madeOn` is the base, the author's new version the newest, and the
-customization the request.
+customization the request. Once the author has accepted one of its
+proposals, maybe changing it, the newest of those is the base instead: only
+what the person changed since proposing it is still theirs, and if nothing
+is, there is no customization any more.
 
 | The new version | What happens |
 | --- | --- |
 | Has what the customization changed already (a proposal of it was accepted, or the author made the same) | There is no customization any more |
 | Changed other files | Merged by itself: the customization has both, made on the new version |
 | Changed the same files, or the rules, or the two don't compile together | **Diverged**: the author's version runs |
+
+Another of the person's devices may have moved the tool to a newer version
+first, leaving the customization behind its record. This one brings it
+along the same way, by itself: when the personal space says so, during the
+catch-up that opens each tool's network, and before a tool opens. Only what
+can't be merged by itself is diverged. The record is always written before
+the customization, so a customization is never ahead of its record.
+
+What another device changes of a tool's record or customization, such as
+**Torna a l'original**, runs here at once too, also in a tool that is open.
 
 **A diverged customization** has a badge on the tool's icon on Home.
 Opening the tool opens the tool editor first, and the coding agent merges the
@@ -337,7 +360,8 @@ until the person merges it. A version that arrives while the person edits is
 not undone by what they save: that is brought onto it the same way.
 
 **Torna a l'original**, on the manage page, removes the customization, after
-asking. The data stays: it was always the same.
+asking. The data stays: it was always the same. Its proposals still waiting
+stay with the author.
 
 The author has no customization of a tool they made: what they change is a
 version for everyone. If the author declines a proposal, the customization
@@ -372,9 +396,12 @@ They live in `$versions`, next to the versions:
 
 A request's version is made on the author's version the device has, also when
 it runs a customization of it: its files are the customized tool with the
-edit, so a new proposal has the earlier ones in it. **A device with a
-customization withdraws its own earlier requests still waiting for that tool**
-when it makes a new one. If the author's version hasn't arrived from the author
+edit, so a new proposal has the earlier ones in it. **A proposal made from a
+customization withdraws the earlier proposals of that customization still
+waiting**: those it records (`proposals`), and no other, so a request
+sent from the author's version, or before going back to the original,
+stays. A summary longer than a request can say is cut to fit.
+If the author's version hasn't arrived from the author
 yet, the edit is refused straight away, and the person tries again in a moment.
 
 #### Hearing of them

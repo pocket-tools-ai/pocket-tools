@@ -54,7 +54,7 @@
 	"discard_changes_confirm": "Discard your changes?",
 	"editor_save_confirm": "Save these changes? Everyone who has the tool will get them.",
 	"editor_create_confirm": "Save this new tool?",
-	"editor_suggest_confirm": "Send these changes to the tool's author? You'll get them once they accept them.",
+	"editor_suggest_confirm": "These changes touch the rules, which are the same for everyone, so nothing of them changes for you yet: they go to the authors, and you will get them once they accept them.",
 	"editor_accept_confirm": "Accept this change? Everyone who has the tool will get it.",
 	"editor_changing": "Changing the tool…",
 	"editor_thinking": "Thinking…",
@@ -212,5 +212,11 @@
 	"tool_customization_remove": "Back to the original",
 	"tool_customization_remove_confirm": "Go back to the tool as its author has it? You'll lose your changes, but not your data.",
 	"tool_customization_removed": "You're using the original now",
-	"tool_customization_remove_failed": "Could not go back to the original"
+	"tool_customization_remove_failed": "Could not go back to the original",
+	"editor_merge_rules_confirm": "Merged, the tool has other rules, which are the same for everyone: it goes to its author, and meanwhile you use their version.",
+	"editor_merge_and_send_confirm": "Use the tool like this? Only you will see it this way, and it also goes to its author, in place of what you sent before.",
+	"editor_merge_authors_confirm": "The author's version already has all your changes. Use it?",
+	"editor_merge_not_merged": "Your changes are not merged with the tool's new ones yet. Ask for it first.",
+	"tool_edit_back_to_authors": "It's the author's version now",
+	"editor_replaces_other_device": "These take the place of the changes you made on another device."
 }

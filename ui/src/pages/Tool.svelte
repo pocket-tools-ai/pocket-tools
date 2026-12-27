@@ -34,11 +34,16 @@
 	});
 	$effect(() => close);
 	let isUnloaded = $state(false);
+	// Another page may be on top of this one, or about to be.
+	let isLeft = false;
 	function unloadTool() {
 		errorsSinceLoaded = [];
 		isUnloaded = true;
 	}
-	const loadTool = () => (isUnloaded = false);
+	function comeIn() {
+		isUnloaded = false;
+		isLeft = false;
+	}
 
 	// Opening the network moves the tool to its author's newest version. The tool
 	// loads meanwhile, and its calls wait. A tool's own window is destroyed
@@ -74,12 +79,21 @@
 
 	// Moving to the newest version may have made the customization diverge just
 	// now. One that diverged before opens here only when the person chose so.
-	// A tool's own window leaves the editor to the app's.
+	// A tool's own window leaves the editor to the app's. By the time it is
+	// known the person may have left, and the editor would take the place of
+	// whatever shows now.
+	$effect(() => () => (isLeft = true));
 	async function mergeIfDiverged() {
 		if (toolOfThisWindow) return;
-		const { customization } = await commands.tool(toolId);
-		if (customization === 'diverged')
-			showCustomizationMerge(toolId, { replacingCurrentPage: true });
+		const about = await commands.tool(toolId).catch(error => {
+			console.warn(`Could not read ${toolId}`, error);
+			return undefined;
+		});
+		if (isLeft || about?.customization !== 'diverged') return;
+		showCustomizationMerge(toolId, {
+			route: currentRoute,
+			replacing: 'toolPage',
+		});
 	}
 
 	const installed = createQuery(() => toolQueries.installed());
@@ -145,8 +159,9 @@
 	data-testid="tool-page"
 	noNavbar
 	noToolbar
-	onPageBeforeIn={loadTool}
-	onPageAfterIn={loadTool}
+	onPageBeforeIn={comeIn}
+	onPageAfterIn={comeIn}
+	onPageBeforeOut={() => (isLeft = true)}
 >
 	<div class="full-screen" bind:this={shown}>
 		{#key reloads}

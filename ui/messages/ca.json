@@ -54,7 +54,7 @@
 	"discard_changes_confirm": "Vols descartar els canvis?",
 	"editor_save_confirm": "Vols desar aquests canvis? Tothom qui té l'eina els rebrà.",
 	"editor_create_confirm": "Vols desar aquesta eina nova?",
-	"editor_suggest_confirm": "Vols enviar aquests canvis a qui ha fet l'eina? Els rebràs quan els accepti.",
+	"editor_suggest_confirm": "Aquests canvis toquen les regles, que són les mateixes per a tothom, i encara no et canvien res: van als autors, i els tindràs quan els acceptin.",
 	"editor_accept_confirm": "Vols acceptar aquest canvi? Tothom qui té l'eina el rebrà.",
 	"editor_changing": "Canviant l'eina…",
 	"editor_thinking": "Pensant…",
@@ -212,5 +212,11 @@
 	"tool_customization_remove": "Torna a l'original",
 	"tool_customization_remove_confirm": "Vols tornar a l'eina com la té qui l'ha feta? Perdràs els teus canvis, però no les dades.",
 	"tool_customization_removed": "Ja fas servir l'original",
-	"tool_customization_remove_failed": "No s'ha pogut tornar a l'original"
+	"tool_customization_remove_failed": "No s'ha pogut tornar a l'original",
+	"editor_merge_rules_confirm": "Ajuntada, l'eina té unes altres regles, que són les mateixes per a tothom: s'enviarà a qui l'ha feta, i mentrestant faràs servir la seva versió.",
+	"editor_merge_and_send_confirm": "Vols fer servir l'eina així? Només tu la veuràs així, i també s'enviarà a qui l'ha feta, en lloc del que li havies enviat.",
+	"editor_merge_authors_confirm": "La versió de qui l'ha feta ja té tots els teus canvis. Vols fer-la servir?",
+	"editor_merge_not_merged": "Els teus canvis encara no s'han ajuntat amb els nous de l'eina. Demana-ho primer.",
+	"tool_edit_back_to_authors": "Ara és la versió de qui l'ha feta",
+	"editor_replaces_other_device": "Aquests canvis substitueixen els que hi vas fer en un altre dispositiu."
 }

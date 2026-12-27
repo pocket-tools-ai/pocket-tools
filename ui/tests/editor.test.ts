@@ -761,3 +761,28 @@ test('a step of the introduction refused until someone signs in runs again once 
 		['agent', m.editor_request_left_out({ files: 'index.html' }), false],
 	]);
 });
+
+test('a summary the person stops hands nothing in', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = ['holds'];
+
+	const summarizing = conversation.summarizeForAuthor();
+	await until('the model is called', () => gateway.calls.length === 1);
+	conversation.stop();
+
+	assert.equal(await summarizing, 'stopped');
+});
+
+test('a summary that fails, or says nothing, is sent as none', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [{ refuses: 500 }];
+	assert.deepEqual(await conversation.summarizeForAuthor(), {});
+
+	gateway.answers = [{ says: '' }];
+	assert.deepEqual(await conversation.summarizeForAuthor(), {});
+
+	gateway.answers = [{ says: 'Diu Llista.' }];
+	assert.deepEqual(await conversation.summarizeForAuthor(), {
+		summary: 'Diu Llista.',
+	});
+});
