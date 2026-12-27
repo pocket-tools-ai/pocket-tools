@@ -291,7 +291,7 @@ instead of the tool:
   that failed, the editor doesn't ask for the merge again once it is merged.
 - **Save keeps the result as the customization**, now made on the author's
   version, and opens the tool, where a link or a notification asked.
-  If the customization has proposals of its own still waiting, Save sends
+  If the customization has proposals still waiting, Save sends
   the merged result as a new proposal, which withdraws them once it is sent,
   and says so. Any other request of the person's, such as one sent from the
   author's version, doesn't count, and stays (see

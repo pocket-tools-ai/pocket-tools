@@ -57,10 +57,10 @@ pub struct Customization {
     /// Always those of `made_on`: the rules are everyone's.
     pub rules: RulesHash,
     /// The change requests proposed from it, oldest first. A newer proposal has
-    /// what they asked for in it, so it replaces those still waiting; one the
-    /// author accepted is what it is brought onto their version from. Recorded on
-    /// a newer `made_on`, it keeps only those still waiting: one accepted is in
-    /// `made_on` by then.
+    /// what they asked for in it, so it replaces those still waiting, which leave
+    /// the list as it is added. One the author accepted is what it is brought
+    /// onto their version from, so it stays until it is recorded on a newer
+    /// `made_on`: then only those still waiting stay.
     pub proposals: Vec<OpHash>,
 }
 

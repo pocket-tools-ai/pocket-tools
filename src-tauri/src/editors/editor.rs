@@ -77,7 +77,7 @@ impl EditTarget {
     fn edited_from(&self) -> Option<BundleHash> {
         match self {
             EditTarget::SomeoneElses { edited_from, .. } => Some(*edited_from),
-            EditTarget::MergingCustomization { merging, .. } => Some(merging.customized_bundle),
+            EditTarget::MergingCustomization { merging, .. } => Some(merging.customization_bundle),
             _ => None,
         }
     }
@@ -159,7 +159,7 @@ impl Editor {
             changes_rules: draft.changes_rules() || other_tools_change_rules,
             changed_other_tools,
             customization_is_merged: self.is_customization_merged(),
-            customization_has_waiting_proposals: matches!(
+            merged_customization_has_waiting_proposals: matches!(
                 &self.target,
                 EditTarget::MergingCustomization { merging, .. } if merging.has_waiting_proposals
             ),

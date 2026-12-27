@@ -94,8 +94,8 @@ pub struct ShownDraft {
     /// So the merge is not asked for again when the editor shows again, after
     /// saving it failed.
     pub customization_is_merged: bool,
-    /// Of its own: saving the merge then proposes it too, in their place.
-    pub customization_has_waiting_proposals: bool,
+    /// Saving the merge then proposes it too, in their place.
+    pub merged_customization_has_waiting_proposals: bool,
     /// Another of the person's devices made the customization, whose files never
     /// came here: what this one saves takes its place.
     pub replaces_customization_from_another_device: bool,

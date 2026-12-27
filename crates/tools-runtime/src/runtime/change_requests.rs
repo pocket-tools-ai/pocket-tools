@@ -127,6 +127,7 @@ impl ToolsRuntime {
     /// and `proposed` goes to the author, both or neither: the customization is
     /// recorded first, and the one before it recorded again if the request
     /// can't be sent. The earlier proposals it has in it are withdrawn after.
+    /// Once the request is sent, nothing that fails after undoes the save.
     pub async fn customize_and_propose(
         &self,
         tool_id: ToolId,
@@ -151,15 +152,22 @@ impl ToolsRuntime {
         // Boxed: each is a large future, and together they would overflow the
         // stack of whoever polls this.
         Box::pin(self.bring_onto_and_record(authors_version.clone(), customization)).await?;
+        let recorded_bundle = self.customization(tool_id).map(|it| it.bundle);
+        // Another of the person's devices may record one meanwhile: that one
+        // stays.
+        let is_still_recorded =
+            || self.customization(tool_id).map(|it| it.bundle) == recorded_bundle;
         let sending = Box::pin(self.send_change_request(tool_id, proposed, summary));
         let asked = match sending.await {
             Ok(asked) => asked,
             Err(error) => {
-                let restoring = self.record_tool_and_customization(authors_version, before);
-                if let Err(restoring) = Box::pin(restoring).await {
-                    log::warn!(
-                        "The customization of {tool_id} before could not be recorded again: {restoring}"
-                    );
+                if is_still_recorded() {
+                    let restoring = self.record_tool_and_customization(authors_version, before);
+                    if let Err(restoring) = Box::pin(restoring).await {
+                        log::warn!(
+                            "The customization of {tool_id} before could not be recorded again: {restoring}"
+                        );
+                    }
                 }
                 if let Err(reopening) = self.reopen_if_open(tool_id).await {
                     log::warn!("{tool_id} could not open again on what it runs now: {reopening}");
@@ -167,10 +175,17 @@ impl ToolsRuntime {
                 return Err(error);
             }
         };
-        // Sent, so that a later proposal from it replaces this one.
-        if let Some(recorded) = self.customization(tool_id) {
+        // Sent, so that a later proposal from it replaces this one. Those it
+        // replaces go; one accepted stays until `made_on` moves past it.
+        if let Some(recorded) = self.customization(tool_id)
+            && is_still_recorded()
+        {
+            let kept = recorded
+                .proposals
+                .iter()
+                .filter(|it| !replaced.contains(it));
             let customization = Customization {
-                proposals: vec![asked],
+                proposals: kept.copied().chain([asked]).collect(),
                 ..recorded
             };
             let recording =
@@ -182,7 +197,9 @@ impl ToolsRuntime {
             }
         }
         self.withdraw_replaced_proposals(tool_id, &replaced).await;
-        self.reopen_if_open(tool_id).await?;
+        if let Err(error) = self.reopen_if_open(tool_id).await {
+            log::warn!("{tool_id} could not open again on what it runs now: {error}");
+        }
         Ok(asked)
     }
 
@@ -215,7 +232,7 @@ impl ToolsRuntime {
         // What the model wrote may be longer than a request can say.
         let summary: String = summary.chars().take(MAX_SUMMARY_CHARS).collect();
         let running = self.compiled_tool(tool_id).await?;
-        self.change_versions(running, async |node| {
+        let sending = self.with_node(running, async |node| {
             // On a tool only just installed it may still be on its way. If it
             // doesn't come, the request is refused for that.
             node.wait_until_author_published_bundle(authors_version, VERSIONS_TIMEOUT)
@@ -223,9 +240,16 @@ impl ToolsRuntime {
             let asking = node
                 .versions()
                 .create_change_request_on(authors_version, files, summary);
-            asking.await
-        })
-        .await
+            let asked = asking.await?;
+            // Sent already: whoever asked must not think it wasn't.
+            if let Err(error) = self.refresh_known_versions(node).await {
+                log::warn!(
+                    "What is known of the versions of {tool_id} could not be read again: {error}"
+                );
+            }
+            Ok::<_, tool_node::ToolNodeError>(asked)
+        });
+        Ok(sending.await??)
     }
 
     /// The request that replaces them is sent already: it stays, whatever

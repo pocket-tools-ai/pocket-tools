@@ -14,14 +14,14 @@ export type MergeSaveOutcome =
 export function whatSavingTheMergeDoes({
 	changed,
 	changesRules,
-	customizationHasWaitingProposals,
+	mergedCustomizationHasWaitingProposals,
 }: Pick<
 	ShownDraft,
-	'changed' | 'changesRules' | 'customizationHasWaitingProposals'
+	'changed' | 'changesRules' | 'mergedCustomizationHasWaitingProposals'
 >): MergeSaveOutcome {
 	if (!changed) return 'authorsVersion';
 	if (changesRules) return 'proposedInstead';
-	return customizationHasWaitingProposals
+	return mergedCustomizationHasWaitingProposals
 		? 'customizedAndProposed'
 		: 'customized';
 }

@@ -17,9 +17,7 @@ import type { Summarized } from './conversation.svelte';
 import type { Draft } from './draft';
 import { type MergeSaveOutcome, whatSavingTheMergeDoes } from './merge-hand-in';
 
-interface HandingIn {
-	label: () => string;
-	confirm: () => string;
+interface HandInWork {
 	/** Gives what to say once it is done, if anything. */
 	handIn: (
 		editorId: string,
@@ -29,9 +27,12 @@ interface HandingIn {
 	failed: () => string;
 }
 
-type UnlabeledHandIn = Omit<HandingIn, 'label' | 'confirm'>;
+interface HandInButton extends HandInWork {
+	label: () => string;
+	confirm: () => string;
+}
 
-const PROPOSING: HandingIn = {
+const PROPOSING: HandInButton = {
 	label: m.editor_suggest,
 	confirm: m.editor_suggest_confirm,
 	async handIn(editorId, _, summary) {
@@ -41,7 +42,7 @@ const PROPOSING: HandingIn = {
 	failed: m.editor_send_failed,
 };
 
-const CUSTOMIZING: UnlabeledHandIn = {
+const CUSTOMIZING: HandInWork = {
 	async handIn(editorId) {
 		await mutate(commands.customizeTool(editorId));
 		return m.tool_edit_customized();
@@ -50,7 +51,7 @@ const CUSTOMIZING: UnlabeledHandIn = {
 };
 
 /** The person's customization too, as long as the rules stay the same. */
-const CUSTOMIZING_AND_PROPOSING: UnlabeledHandIn = {
+const CUSTOMIZING_AND_PROPOSING: HandInWork = {
 	async handIn(editorId, _, summary) {
 		await mutate(commands.createChangeRequest(editorId, summary));
 		return m.tool_edit_customized_and_requested();
@@ -58,7 +59,7 @@ const CUSTOMIZING_AND_PROPOSING: UnlabeledHandIn = {
 	failed: m.editor_send_failed,
 };
 
-const HANDING_IN: Record<EditorMode, HandingIn> = {
+const HANDING_IN: Record<EditorMode, HandInButton> = {
 	creating: {
 		label: m.editor_save,
 		confirm: m.editor_create_confirm,
@@ -96,7 +97,7 @@ const HANDING_IN: Record<EditorMode, HandingIn> = {
 
 const SAVING_THE_MERGE: Record<
 	MergeSaveOutcome,
-	{ handingIn: UnlabeledHandIn; confirm: () => string; isProposed: boolean }
+	{ handingIn: HandInWork; confirm: () => string; isProposed: boolean }
 > = {
 	authorsVersion: {
 		handingIn: {
@@ -127,7 +128,7 @@ const SAVING_THE_MERGE: Record<
 };
 
 /** The draft is as it was: only other tools changed with it. */
-const HANDING_IN_OTHER_TOOLS: Omit<HandingIn, 'label'> = {
+const HANDING_IN_OTHER_TOOLS: Omit<HandInButton, 'label'> = {
 	confirm: m.editor_save_other_tools_confirm,
 	async handIn(editorId, _, summary) {
 		const saved = await mutate(commands.saveOtherTools(editorId, summary));
@@ -276,7 +277,7 @@ export class EditorExit {
 	}
 
 	private async summarizeAndHandIn(
-		handingIn: UnlabeledHandIn,
+		handingIn: HandInWork,
 		name: string,
 		isProposed: boolean,
 		then?: () => void,
@@ -300,7 +301,7 @@ export class EditorExit {
 	}
 
 	private async handIn(
-		{ handIn, failed }: UnlabeledHandIn,
+		{ handIn, failed }: HandInWork,
 		name: string,
 		summary: string,
 		then?: () => void,

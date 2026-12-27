@@ -33,10 +33,8 @@ pub struct CustomizationToMerge {
     /// The author's version with all of the customization that touches no file
     /// the author changed too.
     pub merged: Merged,
-    /// What the merge is an edit of, as an edit begun from the customization
-    /// would be.
-    pub customized_bundle: BundleHash,
-    /// Of its own: saving the merge then proposes it too, in their place.
+    pub customization_bundle: BundleHash,
+    /// Saving the merge then proposes it too, in their place.
     pub has_waiting_proposals: bool,
 }
 
@@ -258,7 +256,7 @@ impl ToolsRuntime {
             authors_version,
             merge_base,
             merged,
-            customized_bundle: customization.bundle,
+            customization_bundle: customization.bundle,
             has_waiting_proposals: !waiting.is_empty(),
         }))
     }
@@ -313,10 +311,18 @@ impl ToolsRuntime {
                     }
                 }
             }
-            // Each proposal of it accepted so far is in the newest: from now on
-            // it would be an older base than `made_on`.
+            // Merged in the editor onto the newest, its answered proposals go as
+            // they would brought along by itself. On the `made_on` it had they
+            // stay: this device may know one was accepted before its record moves
+            // to the version that has it, and that one is the base it is brought
+            // onto it from.
             Some(customization) => {
-                let proposals = self.still_waiting(tool_id, &customization.proposals);
+                let made_on_before = self.customization(tool_id).map(|it| it.made_on);
+                let moved = made_on_before.is_some_and(|before| before != customization.made_on);
+                let proposals = match moved {
+                    true => self.still_waiting(tool_id, &customization.proposals),
+                    false => customization.proposals,
+                };
                 let customization = Customization {
                     proposals,
                     ..customization
@@ -361,8 +367,8 @@ impl ToolsRuntime {
     /// Once the author accepted a proposal of it, maybe changed, only what the
     /// person changed since is theirs. From `made_on`, the author's changes to the
     /// proposal would look like changes to the same files. Only one `made_on`
-    /// doesn't have yet is still in `proposals`: each is left out as the
-    /// customization is recorded on a version that has it.
+    /// doesn't have yet is still in `proposals`: the answered ones are left out
+    /// once the customization is recorded on a newer `made_on`.
     async fn merge_base_of(&self, tool_id: ToolId, customization: &Customization) -> BundleHash {
         let known = self.known_versions.borrow().get(&tool_id).cloned();
         let newest_accepted = known.and_then(|known| {

@@ -40,7 +40,7 @@
 		errorsSinceLoaded = [];
 		isUnloaded = true;
 	}
-	function showAgain() {
+	function enterPage() {
 		isUnloaded = false;
 		hasLeftPage = false;
 	}
@@ -161,8 +161,8 @@
 	data-testid="tool-page"
 	noNavbar
 	noToolbar
-	onPageBeforeIn={showAgain}
-	onPageAfterIn={showAgain}
+	onPageBeforeIn={enterPage}
+	onPageAfterIn={enterPage}
 	onPageBeforeOut={() => (hasLeftPage = true)}
 >
 	<div class="full-screen" bind:this={shown}>

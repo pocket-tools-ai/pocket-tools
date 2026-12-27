@@ -379,8 +379,8 @@ export type ShownDraft = {
 	 *  saving it failed.
 	 */
 	customizationIsMerged: boolean,
-	/**  Of its own: saving the merge then proposes it too, in their place. */
-	customizationHasWaitingProposals: boolean,
+	/**  Saving the merge then proposes it too, in their place. */
+	mergedCustomizationHasWaitingProposals: boolean,
 	/**
 	 *  Another of the person's devices made the customization, whose files never
 	 *  came here: what this one saves takes its place.

@@ -275,9 +275,11 @@ Long-press a tool in the launcher → **Edit** opens it in the tool editor.
     the author as a change request. Once the author accepts it, it is a
     version like any other, and everyone has it. The customization is
     recorded first, then the request sent; if it can't be sent, the
-    customization before is recorded again, or none if there was none. The
-    earlier proposals it replaces are withdrawn after: if that fails, they
-    stay waiting, and the save still counts.
+    customization before is recorded again, or none if there was none,
+    unless another of the person's devices recorded one meanwhile, which
+    stays. Once the request is sent, the save counts, whatever fails after:
+    the earlier proposals it replaces are withdrawn then, and if that fails,
+    they stay waiting.
 - **An edit that changes the rules can only be proposed.** The rules are
   everyone's: nothing of it runs until the author accepts it, on anybody's
   device, theirs included.
@@ -329,13 +331,19 @@ customizationRemoved { toolId }
 
 `madeOn` is the author's version it was made on, and `rules` that version's.
 `proposals` are the change requests proposed from it with "Proposa el canvi".
-Each time it is recorded on a newer `madeOn` (customized, merged in the
-editor or brought along by itself), only those still waiting stay: one
-accepted is in `madeOn` by then. A customization saved from an edit that
-didn't begin from it, as on a device without its bundle, begins with none. A
-proposal that changes the rules, made from a customized tool, has the
-customization in it, so it withdraws its proposals still waiting too; it
-runs for nobody, so it isn't added to them.
+A new proposal from it is added to them, and those it withdraws leave them;
+the others stay. Only when it is recorded on a newer `madeOn` (customized,
+merged in the editor or brought along by itself) do the answered ones leave:
+until then, one accepted is what it is brought onto the next version from,
+also once this device knows it was accepted while the tool is still on the
+version before. A customization saved from an edit that didn't begin from
+it, as on a device without its bundle, begins with none. A customization
+brought along while its editor is open is no longer what that edit began
+from, so saving it neither replaces nor keeps its proposals, and the author
+may get both the old proposal and the new one. A proposal that changes the
+rules, made from a customized tool, has the customization in it, so it
+withdraws its proposals still waiting too; it runs for nobody, so it isn't
+added to them.
 The device keeps both bundles, and the author's version, for as long as the
 personal space names them. Another of the person's devices gets the
 operation but not the bundle, which nobody shares: there the author's version

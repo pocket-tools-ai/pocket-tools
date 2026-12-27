@@ -4,24 +4,24 @@ import { test } from 'node:test';
 import { whatSavingTheMergeDoes } from '../src/lib/editor/merge-hand-in.ts';
 
 test('a merge into just the author version leaves no customization, whatever was proposed', () => {
-	for (const customizationHasWaitingProposals of [false, true])
+	for (const mergedCustomizationHasWaitingProposals of [false, true])
 		assert.equal(
 			whatSavingTheMergeDoes({
 				changed: false,
 				changesRules: false,
-				customizationHasWaitingProposals,
+				mergedCustomizationHasWaitingProposals,
 			}),
 			'authorsVersion',
 		);
 });
 
 test('a merge into other rules is only proposed, also over a proposal still waiting', () => {
-	for (const customizationHasWaitingProposals of [false, true])
+	for (const mergedCustomizationHasWaitingProposals of [false, true])
 		assert.equal(
 			whatSavingTheMergeDoes({
 				changed: true,
 				changesRules: true,
-				customizationHasWaitingProposals,
+				mergedCustomizationHasWaitingProposals,
 			}),
 			'proposedInstead',
 		);
@@ -32,14 +32,14 @@ test('a merge runs for the person, and is sent again only in place of a proposal
 	assert.equal(
 		whatSavingTheMergeDoes({
 			...merged,
-			customizationHasWaitingProposals: false,
+			mergedCustomizationHasWaitingProposals: false,
 		}),
 		'customized',
 	);
 	assert.equal(
 		whatSavingTheMergeDoes({
 			...merged,
-			customizationHasWaitingProposals: true,
+			mergedCustomizationHasWaitingProposals: true,
 		}),
 		'customizedAndProposed',
 	);

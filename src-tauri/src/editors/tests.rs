@@ -1277,7 +1277,7 @@ async fn joans_diverged_customization(proposed: bool) -> (Device, Device, ToolId
     assert_eq!(opened.mode, EditorMode::MergingCustomization);
     let editor = editors.get(&opened.editor_id).unwrap();
     let shown = editor.shown_draft();
-    assert_eq!(shown.customization_has_waiting_proposals, proposed);
+    assert_eq!(shown.merged_customization_has_waiting_proposals, proposed);
     (marta, joan, compra, editors, opened.editor_id)
 }
 

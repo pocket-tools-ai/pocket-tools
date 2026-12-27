@@ -239,7 +239,7 @@ async fn a_customization_diverges_where_the_author_changed_the_same_files() {
     let made_on = merging.authors_version.bundle().hash();
     let merged = joan
         .tools
-        .customize(compra, both.bundle(), made_on, merging.customized_bundle);
+        .customize(compra, both.bundle(), made_on, merging.customization_bundle);
     merged.await.unwrap();
     assert_eq!(
         state(&joan, compra).await,
@@ -321,7 +321,7 @@ async fn a_customization_diverges_on_new_rules_and_the_authors_version_runs() {
 
     let made_on = merging.authors_version.bundle().hash();
     joan.tools
-        .customize(compra, files, made_on, merging.customized_bundle)
+        .customize(compra, files, made_on, merging.customization_bundle)
         .await
         .unwrap();
     assert_eq!(
@@ -408,7 +408,7 @@ async fn a_proposal_from_a_customization_replaces_only_those_it_proposed_before(
     .await;
     assert!(!to_answer.contains(&first));
 
-    // Gone back to the original, the next customization proposes on its own.
+    // Gone back to the original, the next customization replaces none of them.
     joan.tools.remove_customization(compra).await.unwrap();
     let third = customize_and_propose(&joan, compra, restyled()).await;
     assert_eq!(
@@ -681,9 +681,12 @@ async fn a_merge_saved_once_a_proposal_was_accepted_is_brought_along_from_the_me
         .ui("index.html", "<h1>Llista!</h1>")
         .ui("style.css", "h1 { color: green }");
     let made_on = merging.authors_version.bundle().hash();
-    let saving = joan
-        .tools
-        .customize(compra, merged.bundle(), made_on, merging.customized_bundle);
+    let saving = joan.tools.customize(
+        compra,
+        merged.bundle(),
+        made_on,
+        merging.customization_bundle,
+    );
     saving.await.unwrap();
     let customization = joan.tools.customization(compra).unwrap();
     assert!(customization.proposals.is_empty());
@@ -732,6 +735,79 @@ async fn a_customization_made_where_its_files_never_came_replaces_none_of_its_pr
     let both = sorted(vec![first, second]).into_iter();
     let both: Vec<_> = both.map(|it| (it, RequestState::Waiting)).collect();
     assert_eq!(my_requests(&joan, compra).await, both);
+    marta.close().await;
+    joan.close().await;
+}
+
+/// Joan proposed his customization, and Marta accepted it, changing it: his
+/// device knows, while it is still on the version before.
+async fn joans_proposal_known_accepted() -> (Device, Device, ToolId, tool::OpHash) {
+    let (marta, joan, compra) = joans_customization().await;
+    let v1 = authors_version(&joan, compra);
+    let proposed = customize_and_propose(&joan, compra, restyled()).await;
+    until("the request reaches Marta", async || {
+        open_until_versions_arrive(&marta, compra).await;
+        let bundles = marta.tools.change_request_bundles(compra, proposed).await;
+        bundles.ok()
+    })
+    .await;
+    // She changes the very file it changed.
+    let changed = shopping_list().ui("index.html", "<h1>Llista!</h1>");
+    let accepting = marta
+        .tools
+        .accept_change_request(compra, proposed, changed.bundle());
+    accepting.await.unwrap();
+    until("Joan's device knows it was accepted", async || {
+        let tool = joan.tools.compiled_tool(compra).await.unwrap();
+        let refreshing = joan.tools.with_node(tool, async |node| {
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            joan.tools.refresh_known_versions(node).await.unwrap();
+        });
+        refreshing.await.unwrap();
+        let accepted = (proposed, RequestState::Accepted);
+        my_requests(&joan, compra)
+            .await
+            .contains(&accepted)
+            .then_some(())
+    })
+    .await;
+    assert_eq!(authors_version(&joan, compra), v1);
+    (marta, joan, compra, proposed)
+}
+
+async fn brought_onto_the_accepted_by_itself(joan: &Device, compra: ToolId) {
+    reopen_on_newer_version(joan, compra).await;
+    assert_eq!(state(joan, compra).await, Some(CustomizationState::Applied));
+    assert_eq!(page_of(joan, compra).await, "<h1>Llista!</h1>");
+    assert_eq!(style_of(joan, compra).await, "h1 { color: green }");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_accepted_proposal_known_before_the_tool_moves_is_still_what_it_is_brought_along_from() {
+    let (marta, joan, compra, proposed) = joans_proposal_known_accepted().await;
+    let green = restyled().ui("style.css", "h1 { color: green }");
+    customize(&joan, compra, green).await;
+    let customization = joan.tools.customization(compra).unwrap();
+    assert_eq!(customization.proposals, vec![proposed]);
+
+    brought_onto_the_accepted_by_itself(&joan, compra).await;
+    let customization = joan.tools.customization(compra).unwrap();
+    assert!(customization.proposals.is_empty());
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_proposal_after_one_known_accepted_keeps_that_one_until_the_tool_moves() {
+    let (marta, joan, compra, proposed) = joans_proposal_known_accepted().await;
+    let green = restyled().ui("style.css", "h1 { color: green }");
+    let second = customize_and_propose(&joan, compra, green).await;
+    let customization = joan.tools.customization(compra).unwrap();
+    assert_eq!(customization.proposals, vec![proposed, second]);
+
+    brought_onto_the_accepted_by_itself(&joan, compra).await;
+    let customization = joan.tools.customization(compra).unwrap();
+    assert_eq!(customization.proposals, vec![second]);
     marta.close().await;
     joan.close().await;
 }
