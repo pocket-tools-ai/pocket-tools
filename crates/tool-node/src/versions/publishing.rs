@@ -23,11 +23,16 @@ impl VersionsTopic {
         bundle: BundleHash,
         rules: RulesHash,
         parent: VersionHash,
+        title: String,
         summary: String,
     ) -> Result<OpHash, ToolNodeError> {
         let version = self.create_version(bundle, rules, Some(parent)).await?;
-        self.publish(VersionOp::ChangeRequest { version, summary })
-            .await
+        self.publish(VersionOp::ChangeRequest {
+            version,
+            title,
+            summary,
+        })
+        .await
     }
 
     /// `bundle` is what was requested, or that as the author changed it.

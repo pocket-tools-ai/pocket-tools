@@ -193,7 +193,10 @@ async fn someone_elses_draft_proposed_runs_for_them_and_goes_to_the_author() {
         .await;
     let not_the_author = editor.publish_new_version(&joan.tools).await;
     assert!(matches!(not_the_author, Err(EditorsError::Refused(_))));
-    editor.create_change_request(&joan.tools, "").await.unwrap();
+    editor
+        .create_change_request(&joan.tools, "", "")
+        .await
+        .unwrap();
 
     // It runs for Joan at once, as his customization.
     assert_eq!(page_of(&joan, joans).await, "<h1>Llista</h1>");
@@ -563,7 +566,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     let joans_editor = editors.get(&joans_editor_id).unwrap();
     joans_editor.change(&joan.tools, retitle).await;
     joans_editor
-        .create_change_request(&joan.tools, "")
+        .create_change_request(&joan.tools, "", "")
         .await
         .unwrap();
     let martas_editor_id = editors.open(&marta.tools, compra).await.unwrap().editor_id;
@@ -840,7 +843,7 @@ async fn a_change_to_the_rules_can_only_be_proposed_and_runs_for_nobody() {
         "{refused:?}"
     );
     editor
-        .create_change_request(&joan.tools, "Més d'una lletra.")
+        .create_change_request(&joan.tools, "Més lletres", "Més d'una lletra.")
         .await
         .unwrap();
     assert_eq!(customization_of(&joan, compra).await, None);
@@ -861,7 +864,7 @@ async fn a_diverged_customization_is_merged_in_the_editor_and_replaces_its_propo
     let editor = editors.get(&opened.editor_id).unwrap();
     editor.change(&joan.tools, retitle).await;
     editor
-        .create_change_request(&joan.tools, "Llista.")
+        .create_change_request(&joan.tools, "Llista", "Llista.")
         .await
         .unwrap();
     let first = joan.tools.my_change_requests(compra).await.unwrap()[0].hash;
@@ -902,13 +905,17 @@ async fn a_diverged_customization_is_merged_in_the_editor_and_replaces_its_propo
     assert!(editor.shown_draft().conflicts.is_empty());
 
     editor
-        .create_change_request(&joan.tools, "Bon dia, llista.")
+        .create_change_request(&joan.tools, "Bon dia", "Bon dia, llista.")
         .await
         .unwrap();
     let applied = customization_of(&joan, compra).await;
     assert_eq!(applied, Some(CustomizationState::Applied));
     assert_eq!(page_of(&joan, compra).await, "<h1>Bon dia, llista</h1>");
     let mine = joan.tools.my_change_requests(compra).await.unwrap();
+    assert_eq!(
+        (mine[0].title.as_str(), mine[0].summary.as_str()),
+        ("Bon dia", "Bon dia, llista.")
+    );
     let mine: Vec<_> = mine.iter().map(|it| (it.hash, it.state)).collect();
     assert_eq!(mine.len(), 1);
     assert_ne!(mine[0].0, first);
@@ -931,7 +938,9 @@ async fn joans_diverged_customization(proposed: bool) -> (Device, Device, ToolId
     let editor = editors.get(&opened.editor_id).unwrap();
     editor.change(&joan.tools, retitle).await;
     if proposed {
-        editor.create_change_request(&joan.tools, "Llista.").await
+        editor
+            .create_change_request(&joan.tools, "Llista", "Llista.")
+            .await
     } else {
         editor.customize(&joan.tools).await
     }
@@ -1027,7 +1036,7 @@ async fn a_merge_into_other_rules_goes_to_the_author_and_the_authors_version_run
     assert!(editor.shown_draft().changes_rules);
 
     editor
-        .create_change_request(&joan.tools, "Més d'una lletra.")
+        .create_change_request(&joan.tools, "Més lletres", "Més d'una lletra.")
         .await
         .unwrap();
     assert_eq!(customization_of(&joan, compra).await, None);

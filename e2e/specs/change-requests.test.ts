@@ -23,6 +23,7 @@ import { SYNC_TIMEOUT } from '../setup/relay.ts';
 import { toolFile, ui } from '../setup/tool-files.ts';
 
 const DESCRIBED = "Canvia el nom de l'eina i la salutació.";
+const TITLED = 'Salutació en català';
 const SUMMED_UP = 'Saluda en català, amb un altre nom.';
 
 describe('a change someone asks the author for, from editing to everyone having it', () => {
@@ -34,7 +35,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 
 	simulateGateway(asked => {
 		if (asked.includes('is about to propose what they changed'))
-			return SUMMED_UP;
+			return `${TITLED}\n\n${SUMMED_UP}`;
 		if (asked.includes('asks you, its author, to take in a change'))
 			return DESCRIBED;
 		if (asked.includes('Saluda en català'))
@@ -74,15 +75,24 @@ describe('a change someone asks the author for, from editing to everyone having 
 	const tileName = async (app: App) =>
 		(await app.$('tool-tile').$('.name').getText()).trim();
 
-	// An item is tapped on its link.
 	// The requests are a tab of Home, beside the tools.
 	async function showTools(app: App) {
 		await app.$('home-tab-tools').click();
 		await app.untilPage('tools-tab');
 	}
 
-	const tapRequest = (app: App) =>
-		app.browser.$('[data-testid="requests-request"] .item-link').click();
+	// An item is tapped on its link, and opens the request's sheet.
+	async function showRequest(app: App) {
+		await app.browser.$('[data-testid="requests-request"] .item-link').click();
+		const sheet = app.$('change-request-sheet');
+		await sheet.waitForDisplayed();
+		return sheet;
+	}
+
+	async function reviewRequest(app: App) {
+		const sheet = await showRequest(app);
+		await sheet.$('[data-testid="change-request-sheet-action"]').click();
+	}
 
 	/** In a talk: nothing else renames it in the editor. */
 	async function rename(app: App, name: string) {
@@ -182,18 +192,23 @@ describe('a change someone asks the author for, from editing to everyone having 
 				'[data-testid="requests-request"]',
 			);
 			assert.equal(requests.length, 1);
-			// What it does, in the words its sender's agent wrote as it was sent.
+			// Named in the words its sender's agent wrote as it was sent.
 			await marta.browser.waitUntil(
-				async () => (await requests[0].getText()).includes(SUMMED_UP),
+				async () => (await requests[0].getText()).includes(TITLED),
 				{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the change never arrived' },
 			);
+			assert.ok(!(await requests[0].getText()).includes(SUMMED_UP));
 		},
 	);
 
 	step(
-		"opening it shows the change in the editor, as the author's agent describes it",
+		"tapping it shows what it does, and reviewing it shows the change in the editor, as the author's agent describes it",
 		async () => {
-			await openEditorAtHome(marta, () => tapRequest(marta));
+			const sheet = await showRequest(marta);
+			assert.match(await sheet.getText(), new RegExp(SUMMED_UP));
+			await openEditorAtHome(marta, () =>
+				sheet.$('[data-testid="change-request-sheet-action"]').click(),
+			);
 			await marta.browser.waitUntil(
 				async () =>
 					(await marta.$('editor-conversation').getText()).includes(DESCRIBED),
@@ -248,7 +263,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 			await martaOpensChangeRequests();
 			const request = marta.$('requests-request');
 			assert.equal(await request.getAttribute('data-behind-main'), 'true');
-			await openEditorAtHome(marta, () => tapRequest(marta));
+			await openEditorAtHome(marta, () => reviewRequest(marta));
 			await untilIdle(marta);
 			await finishEditing(marta, 'editor-accept');
 			await marta.untilPage('requests-tab');
@@ -266,7 +281,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		async () => {
 			await suggest(app => rename(app, 'Res'));
 			await martaOpensChangeRequests();
-			await openEditorAtHome(marta, () => tapRequest(marta));
+			await openEditorAtHome(marta, () => reviewRequest(marta));
 			await untilIdle(marta);
 			await marta.$('editor-decline').click();
 			await marta.untilPage('requests-tab');

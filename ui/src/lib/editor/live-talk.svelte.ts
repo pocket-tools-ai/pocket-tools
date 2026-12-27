@@ -2,7 +2,11 @@ import type { OrbState } from '../VoiceOrb.svelte';
 import { toast } from '../dialogs';
 import { type GatewayRefusalReason, refusalReasonOf } from '../gateway';
 import { m } from '../paraglide/messages.js';
-import { talkOpening } from '../voice/agent';
+import {
+	type ChangeRequestDescription,
+	type TalkStart,
+	talkOpening,
+} from '../voice/agent';
 import { type Line, type Voice, startVoice } from '../voice/voice';
 import type { Conversation } from './conversation.svelte';
 import type { Draft } from './draft';
@@ -28,6 +32,8 @@ export class LiveTalk {
 	/** The ids of the lines still being said. */
 	private growingLineIds: Partial<Record<Line['from'], string>> = {};
 	private requestUnderWay?: Promise<string>;
+	private descriptionToReadAloud?: ChangeRequestDescription;
+	private untoldByDroppedTalk: string[] = [];
 	private draft: Draft;
 	private conversation: Conversation;
 
@@ -69,8 +75,17 @@ export class LiveTalk {
 			: 'connecting';
 	}
 
-	beginFirst() {
+	beginFirst(descriptionToReadAloud?: ChangeRequestDescription) {
+		this.descriptionToReadAloud = descriptionToReadAloud;
 		if (!this.left && this.firstTalkPending) this.begin();
+	}
+
+	private talkStart(): TalkStart {
+		if (this.talkedBefore) return 'wait';
+		if (this.descriptionToReadAloud)
+			return { readAloud: this.descriptionToReadAloud };
+		// Not over what is already shown, such as what they typed.
+		return this.conversation.lines.length === 0 ? 'greet' : 'wait';
 	}
 
 	/** `asked` by the person, who is then told if it can't be had. */
@@ -83,16 +98,17 @@ export class LiveTalk {
 		const { draft, conversation } = this;
 		try {
 			const { name, blank } = await draft.readDraft();
+			const start = this.talkStart();
 			const started = await startVoice({
 				opening: talkOpening({
 					toolName: name,
 					isBlank: blank,
 					before: conversation.lines.map(({ from, text }) => ({ from, text })),
-					// It greets once, not each time a talk begins, and not over what is
-					// already shown, such as what a change request being tried does.
-					speaksFirst: !this.talkedBefore && conversation.lines.length === 0,
+					start,
 				}),
+				hidesAnswerToOpening: typeof start === 'object',
 				requestUnderWay: this.requestUnderWay,
+				untoldByEarlierTalk: this.untoldByDroppedTalk,
 				calls: {
 					requestChange: request =>
 						this.follow(conversation.ask('change', request)),
@@ -107,9 +123,10 @@ export class LiveTalk {
 				onSaid: (said, newTurn) => this.turnGrew('agent', said, newTurn),
 				onHeard: heard => this.turnGrew('person', heard, true),
 				onSpeaking: now => (this.speaking = now),
-				onClosed: ended => {
+				onClosed: (ended, untold) => {
 					// The person ended it: it is not renewed.
 					if (this.talkState === 'off') return;
+					this.untoldByDroppedTalk.push(...untold);
 					this.clearEndedTalk();
 					if (this.left) return;
 					this.talkState = 'off';
@@ -125,6 +142,7 @@ export class LiveTalk {
 			// The person ended it, or left, while it was getting ready.
 			if (this.left || this.talkState !== 'connecting') return started.close();
 			this.voice = started;
+			this.untoldByDroppedTalk = [];
 			// Not as a dropped talk begins again: with a microphone that brings
 			// nothing it would go on, and be paid for, for ever.
 			if (asked || !this.talkedBefore) this.lastActiveAt = Date.now();

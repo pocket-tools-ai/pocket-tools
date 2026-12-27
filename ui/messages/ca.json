@@ -122,6 +122,9 @@
 	"change_request_withdraw_confirm": "Vols retirar aquesta proposta? L'autor ja no la veurà.",
 	"change_request_withdrawn": "Has retirat la proposta",
 	"change_request_withdraw_failed": "No s'ha pogut retirar la proposta",
+	"change_request_review": "Revisa",
+	"change_request_withdraw": "Retira la proposta",
+	"change_request_no_summary": "No hi ha cap resum d'aquest canvi.",
 	"editor_suggest": "Proposa el canvi",
 	"editor_send_failed": "No s'ha pogut enviar",
 	"editor_accept": "Accepta",
@@ -215,5 +218,8 @@
 	"editor_merge_authors_confirm": "La versió de qui l'ha feta ja té tots els teus canvis. Vols fer-la servir?",
 	"editor_merge_not_merged": "Els teus canvis encara no s'han ajuntat amb els nous de l'eina. Demana-ho primer.",
 	"tool_edit_back_to_authors": "Ara és la versió de qui l'ha feta",
-	"editor_replaces_other_device": "Aquests canvis substitueixen els que hi vas fer en un altre dispositiu."
+	"editor_replaces_other_device": "Aquests canvis substitueixen els que hi vas fer en un altre dispositiu.",
+	"change_request_tag_waiting": "Pendent de revisió",
+	"change_request_tag_accepted": "Acceptada",
+	"change_request_tag_declined": "Rebutjada"
 }

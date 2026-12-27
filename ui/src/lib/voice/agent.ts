@@ -89,22 +89,41 @@ export interface Line {
 	text: string;
 }
 
-/** What the agent is told as a talk begins. `speaksFirst` for the first talk
- * of an editor: a talk that takes over from one that ended waits for them. */
+/** What the editor said of the change request it opened on. */
+export interface ChangeRequestDescription {
+	whatItDoes: string;
+	leftOut?: string;
+}
+
+/** The first talk of an editor greets them, or reads them what the editor
+ * said of the change request they opened; a talk that takes over from one
+ * that ended waits for them. */
+export type TalkStart =
+	'greet' | 'wait' | { readAloud: ChangeRequestDescription };
+
+/** What the agent is told as a talk begins. */
 export function talkOpening({
 	toolName,
 	isBlank,
 	before,
-	speaksFirst,
+	start,
 }: {
 	toolName: string;
 	isBlank: boolean;
 	before: Line[];
-	speaksFirst: boolean;
+	start: TalkStart;
 }): string {
 	const tool = isBlank
 		? `The tool is "${toolName}", new and still empty.`
 		: `The tool is "${toolName}".`;
+	if (typeof start === 'object') {
+		const { whatItDoes, leftOut } = start.readAloud;
+		const alsoLeftOut = leftOut
+			? ` Then tell them too, in one short sentence, what the editor could not bring over of it: «${leftOut}»`
+			: '';
+		// Not with the rest of what was said, which it never speaks of.
+		return `${FROM_THE_EDITOR} the talk begins. ${tool} The person opened a change that someone proposed to them for it, and is trying it now. The editor describes what it does so: «${whatItDoes}» Tell them now, in your words, all of what it does.${alsoLeftOut} Then say nothing more until they speak.)`;
+	}
 	const said = before
 		.slice(-12)
 		.map(line => `${line.from === 'person' ? 'Person' : 'You'}: ${line.text}`)
@@ -112,11 +131,12 @@ export function talkOpening({
 	const history = said
 		? `\nWhat was said in the editor before this talk, typed or spoken. Never speak of it unless they do:\n${said}\n`
 		: ' ';
-	const ask = !speaksFirst
-		? 'Say nothing until they speak.'
-		: isBlank
-			? 'Ask them, in one short sentence and nothing else, which tool to make today: in Catalan, "Quina eina fem avui?"'
-			: 'Greet them in one short sentence and ask what they would like to change, without speaking of what was done before.';
+	const ask =
+		start === 'wait'
+			? 'Say nothing until they speak.'
+			: isBlank
+				? 'Ask them, in one short sentence and nothing else, which tool to make today: in Catalan, "Quina eina fem avui?"'
+				: 'Greet them in one short sentence and ask what they would like to change, without speaking of what was done before.';
 	return `${FROM_THE_EDITOR} the talk begins. ${tool}${history}${ask})`;
 }
 
