@@ -14,7 +14,7 @@ export type Subscription = {
   replacedPurchaseId?: string;
 };
 
-export type HeldPurchase = {
+export type SavedPurchase = {
   store: Store;
   purchase_id: string;
   is_test: boolean;
@@ -31,25 +31,25 @@ async function call<T>(name: string, given: object): Promise<T> {
     "application/json",
     AbortSignal.timeout(15_000),
   );
-  const said = await answer.text();
-  if (!answer.ok) throw new Error(`${name}: ${answer.status} ${said}`);
-  return (said ? JSON.parse(said) : null) as T;
+  const responseText = await answer.text();
+  if (!answer.ok) throw new Error(`${name}: ${answer.status} ${responseText}`);
+  return (responseText ? JSON.parse(responseText) : null) as T;
 }
 
-const weekOf = (settings: Settings) => ({
+const weeklyCreditsOf = (settings: Settings) => ({
   weekly_credits: settings.weeklyCredits,
   trial_weekly_credits: settings.trialWeeklyCredits,
 });
 
 export const database = {
   /** False if the purchase is another account's. */
-  keepPurchase: (
+  savePurchase: (
     account: string,
     store: Store,
     purchaseId: string,
     subscription: Subscription,
   ) =>
-    call<boolean>("keep_plan_purchase", {
+    call<boolean>("save_plan_purchase", {
       store,
       purchase_id: purchaseId,
       account,
@@ -61,16 +61,17 @@ export const database = {
       replaced_id: subscription.replacedPurchaseId ?? null,
     }),
 
-  mayAskStore: (account: string, mostAnHour: number) =>
-    call<boolean>("may_ask_store", { account, most_an_hour: mostAnHour }),
+  /** False once the account had the stores asked too often. */
+  countStoreLookup: (account: string, mostAnHour: number) =>
+    call<boolean>("count_store_lookup", { account, most_an_hour: mostAnHour }),
 
   latestPurchase: (account: string) =>
-    call<HeldPurchase | null>("latest_plan_purchase", { account }),
+    call<SavedPurchase | null>("latest_plan_purchase", { account }),
 
-  credits: (settings: Settings, account: string) =>
-    call<Credits>("plan_credits", { account, ...weekOf(settings) }),
+  creditsThisWeek: (settings: Settings, account: string) =>
+    call<Credits>("plan_credits", { account, ...weeklyCreditsOf(settings) }),
 
-  chargeCodingCall: (
+  chargeMostACallMayCost: (
     settings: Settings,
     account: string,
     most: {
@@ -84,7 +85,7 @@ export const database = {
       { charge: string; tokens: number } | { refused: "unpaid" | "too-few" }
     >("charge_coding_call", {
       account,
-      ...weekOf(settings),
+      ...weeklyCreditsOf(settings),
       reading_credits: most.readingCredits,
       credits_per_token: most.creditsPerToken,
       most_tokens: most.mostTokens,
@@ -94,18 +95,18 @@ export const database = {
   reserveTalk: (settings: Settings, account: string, mostUnsettled: number) =>
     call<{ charge: string } | { refused: "unpaid" | "too-many" }>(
       "reserve_talk",
-      { account, ...weekOf(settings), most_unsettled: mostUnsettled },
+      { account, ...weeklyCreditsOf(settings), most_unsettled: mostUnsettled },
     ),
 
-  nameTalk: (charge: string, talkId: string) =>
-    call<null>("name_talk", { id: charge, talk_id: talkId }),
+  setTalkId: (charge: string, talkId: string) =>
+    call<null>("set_talk_id", { id: charge, talk_id: talkId }),
 
-  talksToAskAbout: (account: string, everySeconds: number) =>
+  talksDueForCostCheck: (account: string, everySeconds: number) =>
     call<{ id: string; talk_id: string; made_at: string }[]>(
-      "talks_to_ask_about",
+      "talks_due_for_cost_check",
       { account, every_seconds: everySeconds },
     ),
 
-  settle: (charge: string, credits: number) =>
-    call<null>("settle_model_charge", { id: charge, credits }),
+  setFinalCost: (charge: string, credits: number) =>
+    call<null>("set_final_cost", { id: charge, credits }),
 };

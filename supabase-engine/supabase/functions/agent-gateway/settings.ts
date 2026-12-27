@@ -8,14 +8,14 @@ export type SignInProvider = {
   keysUrl: string;
 };
 
-export type GooglePlay = {
+export type GooglePlaySettings = {
   package: string;
   serviceAccount: { client_email: string; private_key: string };
   tokenUrl: string;
   apiUrl: string;
 };
 
-export type AppStore = {
+export type AppStoreSettings = {
   bundleId: string;
   issuerId: string;
   keyId: string;
@@ -34,107 +34,117 @@ export type Settings = {
   trialWeeklyCredits: number;
   /** Testers' purchases cost them nothing. */
   acceptsTestPurchases: boolean;
-  googlePlay?: GooglePlay;
-  appStore?: AppStore;
+  googlePlay?: GooglePlaySettings;
+  appStore?: AppStoreSettings;
   anthropic?: { apiUrl: string; apiKey: string };
   elevenLabs?: { apiUrl: string; apiKey: string; agentId: string };
 };
 
-function needed(name: string): string {
-  const value = Deno.env.get(name);
+const optional = (name: string) => Deno.env.get(name) || undefined;
+
+function required(name: string): string {
+  const value = optional(name);
   if (!value) throw new Error(`${name} is not set`);
   return value;
 }
 
-function credits(name: string, value: string): number {
-  const credits = Number(value);
+function requiredCredits(name: string): number {
+  const credits = Number(required(name));
   if (!Number.isSafeInteger(credits) || credits < 0) {
     throw new Error(`${name} is not a number of credits`);
   }
   return credits;
 }
 
-/** The `*_URL` ones are only for tests. */
-export function settingsFromEnvironment(): Settings {
-  const setting = (name: string) => Deno.env.get(name) || undefined;
+function signInProviders(): SignInProvider[] {
+  const providers: SignInProvider[] = [];
   const googleIds = [
-    setting("GOOGLE_CLIENT_ID"),
-    setting("GOOGLE_DESKTOP_CLIENT_ID"),
+    optional("GOOGLE_CLIENT_ID"),
+    optional("GOOGLE_DESKTOP_CLIENT_ID"),
   ].filter((id) => id !== undefined);
-  const bundleId = setting("APPLE_BUNDLE_ID");
-  const signInProviders: SignInProvider[] = [];
   if (googleIds.length) {
-    signInProviders.push({
+    providers.push({
       name: "google",
       issuers: ["accounts.google.com", "https://accounts.google.com"],
       appIds: googleIds,
-      keysUrl: setting("GOOGLE_KEYS_URL") ??
+      keysUrl: optional("GOOGLE_KEYS_URL") ??
         "https://www.googleapis.com/oauth2/v3/certs",
     });
   }
+  const bundleId = optional("APPLE_BUNDLE_ID");
   if (bundleId) {
-    signInProviders.push({
+    providers.push({
       name: "apple",
       issuers: ["https://appleid.apple.com"],
       appIds: [bundleId],
-      keysUrl: setting("APPLE_KEYS_URL") ??
+      keysUrl: optional("APPLE_KEYS_URL") ??
         "https://appleid.apple.com/auth/keys",
     });
   }
+  return providers;
+}
 
-  const isFree = setting("FREE_FOR_EVERYBODY") === "true";
-  const weekly = needed("PLAN_WEEKLY_CREDITS");
-  const serviceAccount = setting("GOOGLE_PLAY_SERVICE_ACCOUNT");
-  const appStoreKey = setting("APP_STORE_PRIVATE_KEY");
-  const anthropicKey = setting("ANTHROPIC_API_KEY");
-  const elevenLabsKey = setting("ELEVENLABS_API_KEY");
-  const agentId = setting("ELEVENLABS_AGENT_ID");
+function googlePlay(): GooglePlaySettings | undefined {
+  const serviceAccount = optional("GOOGLE_PLAY_SERVICE_ACCOUNT");
+  if (!serviceAccount) return undefined;
+  return {
+    package: required("GOOGLE_PLAY_PACKAGE"),
+    serviceAccount: JSON.parse(serviceAccount),
+    tokenUrl: optional("GOOGLE_TOKEN_URL") ??
+      "https://oauth2.googleapis.com/token",
+    apiUrl: optional("GOOGLE_PLAY_API_URL") ??
+      "https://androidpublisher.googleapis.com",
+  };
+}
+
+function appStore(): AppStoreSettings | undefined {
+  const privateKey = optional("APP_STORE_PRIVATE_KEY");
+  if (!privateKey) return undefined;
+  return {
+    bundleId: required("APPLE_BUNDLE_ID"),
+    issuerId: required("APP_STORE_ISSUER_ID"),
+    keyId: required("APP_STORE_KEY_ID"),
+    // An .env file keeps a key on one line.
+    privateKey: privateKey.replaceAll("\\n", "\n"),
+    apiUrl: optional("APP_STORE_API_URL") ?? "https://api.storekit.apple.com",
+    sandboxApiUrl: optional("APP_STORE_SANDBOX_API_URL") ??
+      "https://api.storekit-sandbox.apple.com",
+    rootCertificate: APPLE_ROOT_CERTIFICATE,
+  };
+}
+
+function anthropic(): Settings["anthropic"] {
+  const apiKey = optional("ANTHROPIC_API_KEY");
+  if (!apiKey) return undefined;
+  const apiUrl = optional("ANTHROPIC_API_URL") ?? "https://api.anthropic.com";
+  return { apiUrl, apiKey };
+}
+
+function elevenLabs(): Settings["elevenLabs"] {
+  const apiKey = optional("ELEVENLABS_API_KEY");
+  const agentId = optional("ELEVENLABS_AGENT_ID");
+  if (!apiKey || !agentId) return undefined;
+  const apiUrl = optional("ELEVENLABS_API_URL") ?? "https://api.elevenlabs.io";
+  return { apiUrl, apiKey, agentId };
+}
+
+/** The `*_URL` ones are only for tests. */
+export function settingsFromEnvironment(): Settings {
+  const isFree = optional("FREE_FOR_EVERYBODY") === "true";
   return {
     isFree,
-    sessionSecret: isFree ? "" : needed("SESSION_SECRET"),
-    signInProviders,
-    weeklyCredits: credits("PLAN_WEEKLY_CREDITS", weekly),
-    trialWeeklyCredits: credits(
-      "TRIAL_WEEKLY_CREDITS",
-      setting("TRIAL_WEEKLY_CREDITS") ?? weekly,
+    sessionSecret: isFree ? "" : required("SESSION_SECRET"),
+    signInProviders: signInProviders(),
+    weeklyCredits: requiredCredits("PLAN_WEEKLY_CREDITS"),
+    trialWeeklyCredits: requiredCredits(
+      optional("TRIAL_WEEKLY_CREDITS")
+        ? "TRIAL_WEEKLY_CREDITS"
+        : "PLAN_WEEKLY_CREDITS",
     ),
-    acceptsTestPurchases: setting("ACCEPT_TEST_PURCHASES") === "true",
-    googlePlay: serviceAccount
-      ? {
-        package: needed("GOOGLE_PLAY_PACKAGE"),
-        serviceAccount: JSON.parse(serviceAccount),
-        tokenUrl: setting("GOOGLE_TOKEN_URL") ??
-          "https://oauth2.googleapis.com/token",
-        apiUrl: setting("GOOGLE_PLAY_API_URL") ??
-          "https://androidpublisher.googleapis.com",
-      }
-      : undefined,
-    appStore: appStoreKey
-      ? {
-        bundleId: needed("APPLE_BUNDLE_ID"),
-        issuerId: needed("APP_STORE_ISSUER_ID"),
-        keyId: needed("APP_STORE_KEY_ID"),
-        // An .env file keeps a key on one line.
-        privateKey: appStoreKey.replaceAll("\\n", "\n"),
-        apiUrl: setting("APP_STORE_API_URL") ??
-          "https://api.storekit.apple.com",
-        sandboxApiUrl: setting("APP_STORE_SANDBOX_API_URL") ??
-          "https://api.storekit-sandbox.apple.com",
-        rootCertificate: APPLE_ROOT_CERTIFICATE,
-      }
-      : undefined,
-    anthropic: anthropicKey
-      ? {
-        apiUrl: setting("ANTHROPIC_API_URL") ?? "https://api.anthropic.com",
-        apiKey: anthropicKey,
-      }
-      : undefined,
-    elevenLabs: elevenLabsKey && agentId
-      ? {
-        apiUrl: setting("ELEVENLABS_API_URL") ?? "https://api.elevenlabs.io",
-        apiKey: elevenLabsKey,
-        agentId,
-      }
-      : undefined,
+    acceptsTestPurchases: optional("ACCEPT_TEST_PURCHASES") === "true",
+    googlePlay: googlePlay(),
+    appStore: appStore(),
+    anthropic: anthropic(),
+    elevenLabs: elevenLabs(),
   };
 }

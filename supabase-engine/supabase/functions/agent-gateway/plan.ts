@@ -1,11 +1,14 @@
-import { purchaseInTransaction, subscriptionAtAppStore } from "./app-store.ts";
+import {
+  fetchAppStoreSubscription,
+  verifyAppStoreTransaction,
+} from "./app-store.ts";
 import {
   database,
-  type HeldPurchase,
+  type SavedPurchase,
   type Store,
   type Subscription,
 } from "./database.ts";
-import { subscriptionAtGooglePlay } from "./google-play.ts";
+import { fetchGooglePlaySubscription } from "./google-play.ts";
 import { Refusal } from "./refusal.ts";
 import type { Settings } from "./settings.ts";
 
@@ -14,50 +17,56 @@ const RUNNING_PLAN_CHECKED_EVERY_MS = 24 * 60 * 60 * 1000;
 const EXPIRED_PLAN_CHECKED_EVERY_MS = 60 * 1000;
 const FREE_PLAN_RUNS_FOR_MS = 30 * 24 * 60 * 60 * 1000;
 // The app hands its plan over each time the editor opens.
-const MOST_HANDED_OVER_AN_HOUR = 60;
+const MAX_STORE_LOOKUPS_PER_HOUR = 60;
 
-function subscriptionAtItsStore(
+type Purchase = { store: Store; id: string; isTest: boolean };
+
+function fetchSubscription(
   settings: Settings,
-  store: Store,
-  id: string,
-  isTest: boolean,
+  { store, id, isTest }: Purchase,
 ): Promise<Subscription | undefined> {
   if (store === "app-store" && settings.appStore) {
-    return subscriptionAtAppStore(settings.appStore, { id, isTest });
+    return fetchAppStoreSubscription(settings.appStore, { id, isTest });
   }
   if (store === "google-play" && settings.googlePlay) {
-    return subscriptionAtGooglePlay(settings.googlePlay, id);
+    return fetchGooglePlaySubscription(settings.googlePlay, id);
   }
   throw new Refusal("no_plans_from_that_store");
 }
 
-export async function handOverPurchase(
+async function identifyPurchase(
+  settings: Settings,
+  platform: unknown,
+  token: string,
+): Promise<Purchase> {
+  if (platform === "android") {
+    return { store: "google-play", id: token, isTest: false };
+  }
+  if (platform === "ios" && settings.appStore) {
+    const purchase = await verifyAppStoreTransaction(settings.appStore, token);
+    if (!purchase) throw new Refusal("purchase_not_taken");
+    return { store: "app-store", ...purchase };
+  }
+  throw new Refusal("no_plans_from_that_store");
+}
+
+export async function verifyAndSavePurchase(
   settings: Settings,
   account: string,
   platform: unknown,
   token: unknown,
 ) {
   if (typeof token !== "string" || !token) throw new Refusal("not_json");
-  let store: Store;
-  let id = token;
-  let isTest = false;
-  if (platform === "android") store = "google-play";
-  else if (platform === "ios" && settings.appStore) {
-    store = "app-store";
-    const purchase = await purchaseInTransaction(settings.appStore, token);
-    if (!purchase) throw new Refusal("purchase_not_taken");
-    ({ id, isTest } = purchase);
-  } else throw new Refusal("no_plans_from_that_store");
-
-  if (!await database.mayAskStore(account, MOST_HANDED_OVER_AN_HOUR)) {
+  const purchase = await identifyPurchase(settings, platform, token);
+  if (!await database.countStoreLookup(account, MAX_STORE_LOOKUPS_PER_HOUR)) {
     throw new Refusal("too_many_purchases");
   }
   let subscription: Subscription | undefined;
   try {
-    subscription = await subscriptionAtItsStore(settings, store, id, isTest);
-  } catch (why) {
-    if (why instanceof Refusal) throw why;
-    console.warn("a store did not say what a purchase is:", String(why));
+    subscription = await fetchSubscription(settings, purchase);
+  } catch (error) {
+    if (error instanceof Refusal) throw error;
+    console.warn("a store did not say what a purchase is:", String(error));
     throw new Refusal("store_unreachable");
   }
   if (!subscription) throw new Refusal("purchase_not_taken");
@@ -65,15 +74,16 @@ export async function handOverPurchase(
     console.info("a tester's purchase was not taken");
     throw new Refusal("purchase_not_taken");
   }
-  if (!await database.keepPurchase(account, store, id, subscription)) {
+  const { store, id } = purchase;
+  if (!await database.savePurchase(account, store, id, subscription)) {
     throw new Refusal("purchase_of_another_account");
   }
 }
 
 // The credits are counted as a paid plan's are, so what everybody spends
 // together has a weekly limit.
-async function keepFreePlan(account: string) {
-  await database.keepPurchase(account, "google-play", "free", {
+async function extendFreePlan(account: string) {
+  await database.savePurchase(account, "google-play", "free", {
     isTest: false,
     startedAt: new Date(),
     expiresAt: new Date(Date.now() + FREE_PLAN_RUNS_FOR_MS),
@@ -82,15 +92,17 @@ async function keepFreePlan(account: string) {
   });
 }
 
-const isDueForACheck = (held: HeldPurchase) => {
-  const isRunning = Date.parse(held.expires_at) > Date.now();
-  const every = isRunning
+const isRunning = (saved: SavedPurchase) =>
+  Date.parse(saved.expires_at) > Date.now();
+
+const isDueForStoreCheck = (saved: SavedPurchase) => {
+  const checkedEvery = isRunning(saved)
     ? RUNNING_PLAN_CHECKED_EVERY_MS
     : EXPIRED_PLAN_CHECKED_EVERY_MS;
-  return Date.parse(held.checked_at) + every <= Date.now();
+  return Date.parse(saved.checked_at) + checkedEvery <= Date.now();
 };
 
-const ended = (isTest: boolean): Subscription => ({
+const subscriptionEndedNow = (isTest: boolean): Subscription => ({
   isTest,
   startedAt: new Date(),
   expiresAt: new Date(),
@@ -99,32 +111,29 @@ const ended = (isTest: boolean): Subscription => ({
 });
 
 /** Asks the store again about a plan that may have renewed, or been refunded. */
-export async function bringPlanUpToDate(settings: Settings, account: string) {
-  if (settings.isFree) return await keepFreePlan(account);
-  const held = await database.latestPurchase(account);
-  if (!held) return;
-  const { store, purchase_id: id, is_test: isTest } = held;
-  const isRunning = Date.parse(held.expires_at) > Date.now();
+export async function refreshPlan(settings: Settings, account: string) {
+  if (settings.isFree) return await extendFreePlan(account);
+  const saved = await database.latestPurchase(account);
+  if (!saved) return;
+  const { store, purchase_id: id, is_test: isTest } = saved;
+  const save = (subscription: Subscription) =>
+    database.savePurchase(account, store, id, subscription);
+
   if (isTest && !settings.acceptsTestPurchases) {
-    if (isRunning) {
-      await database.keepPurchase(account, store, id, ended(isTest));
-    }
+    if (isRunning(saved)) await save(subscriptionEndedNow(isTest));
     return;
   }
-  if (!isDueForACheck(held)) return;
+  if (!isDueForStoreCheck(saved)) return;
   try {
-    const now = await subscriptionAtItsStore(settings, store, id, isTest);
-    await database.keepPurchase(
-      account,
+    const subscription = await fetchSubscription(settings, {
       store,
       id,
-      now ?? ended(isTest),
-    );
-  } catch (why) {
-    console.warn("a plan could not be checked again:", String(why));
+      isTest,
+    });
+    await save(subscription ?? subscriptionEndedNow(isTest));
+  } catch (error) {
+    console.warn("a plan could not be checked again:", String(error));
     // One already paid for is not lost to its store being down.
-    if (!isRunning) {
-      throw new Refusal("plan_not_looked_up");
-    }
+    if (!isRunning(saved)) throw new Refusal("plan_not_looked_up");
   }
 }

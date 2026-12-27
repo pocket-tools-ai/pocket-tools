@@ -11,12 +11,12 @@ import {
 } from "npm:jose@6.1.3";
 import type { Subscription } from "./database.ts";
 import { PLAN_PRODUCT } from "./plan-product.ts";
-import type { AppStore } from "./settings.ts";
+import type { AppStoreSettings } from "./settings.ts";
 
 const TIMEOUT_MS = 15_000;
 // What marks the certificates Apple signs App Store receipts with.
-const SIGNING_CERTIFICATE_MARK = "1.2.840.113635.100.6.11.1";
-const INTERMEDIATE_CERTIFICATE_MARK = "1.2.840.113635.100.6.2.1";
+const APPLE_SIGNING_CERTIFICATE_OID = "1.2.840.113635.100.6.11.1";
+const APPLE_INTERMEDIATE_CERTIFICATE_OID = "1.2.840.113635.100.6.2.1";
 
 const ACTIVE = 1;
 const IN_GRACE_PERIOD = 4;
@@ -49,8 +49,8 @@ export type AppStorePurchase = { id: string; isTest: boolean };
 
 /** Undefined unless Apple signed it for this app's plan: the numbers of
  * transactions can be guessed, so the phone's word alone is not enough. */
-export async function purchaseInTransaction(
-  store: AppStore,
+export async function verifyAppStoreTransaction(
+  store: AppStoreSettings,
   signedTransaction: string,
 ): Promise<AppStorePurchase | undefined> {
   try {
@@ -66,8 +66,8 @@ export async function purchaseInTransaction(
     const isTrusted = await intermediate.verify({ publicKey: root, date }) &&
       await signing.verify({ publicKey: intermediate, date }) &&
       intermediate.getExtension(BasicConstraintsExtension)?.ca === true &&
-      intermediate.getExtension(INTERMEDIATE_CERTIFICATE_MARK) !== null &&
-      signing.getExtension(SIGNING_CERTIFICATE_MARK) !== null;
+      intermediate.getExtension(APPLE_INTERMEDIATE_CERTIFICATE_OID) !== null &&
+      signing.getExtension(APPLE_SIGNING_CERTIFICATE_OID) !== null;
     if (!isTrusted) throw new Error("not signed by Apple");
     const key = await signing.publicKey.export(
       { name: "ECDSA", namedCurve: "P-256" },
@@ -88,13 +88,13 @@ export async function purchaseInTransaction(
       id: transaction.originalTransactionId,
       isTest: transaction.environment === "Sandbox",
     };
-  } catch (why) {
-    console.info("a transaction was not taken:", String(why));
+  } catch (error) {
+    console.info("a transaction was not taken:", String(error));
     return undefined;
   }
 }
 
-async function requestToken(store: AppStore): Promise<string> {
+async function appStoreRequestToken(store: AppStoreSettings): Promise<string> {
   return await new SignJWT({ bid: store.bundleId })
     .setProtectedHeader({ alg: "ES256", kid: store.keyId, typ: "JWT" })
     .setIssuer(store.issuerId)
@@ -105,15 +105,15 @@ async function requestToken(store: AppStore): Promise<string> {
 }
 
 /** Undefined if the App Store knows of no such plan. */
-export async function subscriptionAtAppStore(
-  store: AppStore,
+export async function fetchAppStoreSubscription(
+  store: AppStoreSettings,
   purchase: AppStorePurchase,
 ): Promise<Subscription | undefined> {
   const url = purchase.isTest ? store.sandboxApiUrl : store.apiUrl;
   const answer = await fetch(
     `${url}/inApps/v1/subscriptions/${encodeURIComponent(purchase.id)}`,
     {
-      headers: { authorization: `Bearer ${await requestToken(store)}` },
+      headers: { authorization: `Bearer ${await appStoreRequestToken(store)}` },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     },
   );

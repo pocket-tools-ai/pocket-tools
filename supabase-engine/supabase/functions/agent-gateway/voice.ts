@@ -10,13 +10,13 @@ import type { Settings } from "./settings.ts";
 const SIGNED_URL_LIFETIME_MS = 15 * 60 * 1000;
 const ENDED_TALK_GIVEN_UP_ON_AFTER_MS = 60 * 60 * 1000;
 const GOING_TALK_GIVEN_UP_ON_AFTER_MS = 24 * 60 * 60 * 1000;
-const MOST_TALKS_UNSETTLED = 5;
+const MAX_UNPAID_TALKS = 5;
 const TIMEOUT_MS = 15_000;
 
 type ElevenLabs = NonNullable<Settings["elevenLabs"]>;
 
 /** Undefined while it may still go on. */
-async function dollarsOfTalk(
+async function fetchTalkCostInDollars(
   { apiUrl, apiKey }: ElevenLabs,
   talkId: string,
   beganAt: number,
@@ -49,38 +49,45 @@ async function dollarsOfTalk(
   }
 }
 
-export async function settleTalksThatEnded(
+export async function chargeFinishedTalks(
   settings: Settings,
   account: string,
-  { askedAboutEverySeconds }: { askedAboutEverySeconds: number },
+  { secondsBetweenChecks }: { secondsBetweenChecks: number },
 ) {
   const { elevenLabs } = settings;
   if (!elevenLabs) return;
-  const talks = await database.talksToAskAbout(account, askedAboutEverySeconds);
+  const talks = await database.talksDueForCostCheck(
+    account,
+    secondsBetweenChecks,
+  );
   await Promise.all(talks.map(async (talk) => {
     try {
       const beganAt = Date.parse(talk.made_at);
-      const dollars = await dollarsOfTalk(elevenLabs, talk.talk_id, beganAt);
+      const dollars = await fetchTalkCostInDollars(
+        elevenLabs,
+        talk.talk_id,
+        beganAt,
+      );
       if (dollars === undefined) return;
-      await database.settle(talk.id, creditsForDollars(dollars));
-    } catch (why) {
-      console.info("ElevenLabs did not say how a talk goes:", String(why));
+      await database.setFinalCost(talk.id, creditsForDollars(dollars));
+    } catch (error) {
+      console.info("ElevenLabs did not say how a talk goes:", String(error));
     }
   }));
 }
 
 /** What TanStack AI calls a realtime token, which the phone hands its
  * ElevenLabs adapter as it is. */
-export async function beginTalk(settings: Settings, account: string) {
+export async function startTalk(settings: Settings, account: string) {
   const { elevenLabs } = settings;
   if (!elevenLabs) throw new Refusal("voice_not_set_up");
   const { apiUrl, apiKey, agentId } = elevenLabs;
-  await settleTalksThatEnded(settings, account, { askedAboutEverySeconds: 0 });
+  await chargeFinishedTalks(settings, account, { secondsBetweenChecks: 0 });
 
   const reserved = await database.reserveTalk(
     settings,
     account,
-    MOST_TALKS_UNSETTLED,
+    MAX_UNPAID_TALKS,
   );
   if ("refused" in reserved) {
     throw new Refusal(
@@ -106,12 +113,12 @@ export async function beginTalk(settings: Settings, account: string) {
     token = (await answer.json()).signed_url;
     talkId = new URL(token).searchParams.get("conversation_id");
     if (!talkId) throw new Error("its URL names no talk");
-  } catch (why) {
-    console.warn("ElevenLabs signed no URL for a talk:", String(why));
-    await database.settle(reserved.charge, 0);
+  } catch (error) {
+    console.warn("ElevenLabs signed no URL for a talk:", String(error));
+    await database.setFinalCost(reserved.charge, 0);
     throw new Refusal("voice_model_unreachable");
   }
-  await database.nameTalk(reserved.charge, talkId);
+  await database.setTalkId(reserved.charge, talkId);
   return {
     provider: "elevenlabs",
     token,

@@ -57,7 +57,7 @@ const pathInTool = z.string().describe('Path inside the tool');
 
 /** A model that names another tool to write means that one, which it can never
  * change. */
-const inputThatWrites = <Shape extends z.ZodRawShape>(shape: Shape) =>
+const inputForEditedTool = <Shape extends z.ZodRawShape>(shape: Shape) =>
 	z.strictObject(shape, {
 		error: issue =>
 			issue.code === 'unrecognized_keys' && issue.keys.includes('tool')
@@ -190,7 +190,7 @@ export function attemptTools(editorId: string) {
 			name: 'write_file',
 			description:
 				'Writes a whole text file, whether it is new or replaces one. For a small change to a large file use edit_file.',
-			inputSchema: inputThatWrites({
+			inputSchema: inputForEditedTool({
 				path: pathInTool,
 				contents: z.string().describe('The whole file'),
 			}),
@@ -204,7 +204,7 @@ export function attemptTools(editorId: string) {
 			name: 'edit_file',
 			description:
 				'Replaces the one place where `old` appears in a file with `new`. `old` must appear exactly once: include enough around the change to make it so.',
-			inputSchema: inputThatWrites({
+			inputSchema: inputForEditedTool({
 				path: pathInTool,
 				old: z.string().describe('Text that is in the file now, exactly once'),
 				new: z.string().describe('What takes its place'),
@@ -218,7 +218,7 @@ export function attemptTools(editorId: string) {
 		toolDefinition({
 			name: 'delete_file',
 			description: 'Removes a file from the tool.',
-			inputSchema: inputThatWrites({ path: pathInTool }),
+			inputSchema: inputForEditedTool({ path: pathInTool }),
 		}).server(async ({ path }) => {
 			await withErrorMessage(commands.attemptDeleteFile(editorId, path));
 			return 'done';
@@ -227,7 +227,7 @@ export function attemptTools(editorId: string) {
 			name: 'try_function',
 			description:
 				"Runs the code of a functions/<name>/ with an input, on what the tool's scenarios.json writes and never on the person's data, and answers its output, or why it failed. What it writes is checked and thrown away. The external functions it calls give the example of their output schema.",
-			inputSchema: inputThatWrites({
+			inputSchema: inputForEditedTool({
 				name: z.string().describe('The name of the folder in functions/'),
 				input: z.looseObject({}).describe('What fits its inputSchema'),
 			}),
@@ -269,7 +269,7 @@ function logFindings(report: string) {
 	}
 }
 
-export const toolDurationsLogged: ChatMiddleware = {
+export const logToolDurations: ChatMiddleware = {
 	name: 'tool-durations',
 	onAfterToolCall: (_, { toolName, duration }) =>
 		console.info(`The coding tool ${toolName} took ${duration} ms`),
@@ -365,12 +365,12 @@ export function messagesForModel(messages: readonly UIMessage[]): UIMessage[] {
 
 const CUT_OFF_CODES = ['max_tokens', 'incomplete-stream'];
 /** What the adapter makes of an error that has none, as a broken connection. */
-const NO_CODE = 'undefined';
+const MISSING_CODE = 'undefined';
 
 /** One that broke before the answer began would only break again. */
 export function wasCutOff(error: Error, answerBegan: boolean): boolean {
 	const code = String((error as { code?: unknown }).code);
-	return CUT_OFF_CODES.includes(code) || (code === NO_CODE && answerBegan);
+	return CUT_OFF_CODES.includes(code) || (code === MISSING_CODE && answerBegan);
 }
 
 export function failureReason(error: Error): string {

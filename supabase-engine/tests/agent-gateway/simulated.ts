@@ -27,7 +27,7 @@ function serve(answer: (request: Request) => Response | Promise<Response>) {
 const rsa = await generateKeyPair("RS256", { extractable: true });
 const ec = await generateKeyPair("ES256", { extractable: true });
 
-const signers = serve(async () =>
+const signInKeysServer = serve(async () =>
   Response.json({
     keys: [{ ...await exportJWK(rsa.publicKey), kid: "one", alg: "RS256" }],
   })
@@ -75,7 +75,7 @@ const google = serve((request) => {
     : new Response("gone", { status: 410 });
 });
 
-export const boughtAtGooglePlay = ({
+export const googlePlayPurchase = ({
   state = "ACTIVE",
   started = fromNow(-1000),
   expires = fromNow(4 * WEEK_MS),
@@ -165,7 +165,7 @@ export const signedByApple = (
     .setProtectedHeader({ alg: "ES256", x5c })
     .sign(key);
 
-export const boughtAtAppStore = (id: string, {
+export const appStoreTransaction = (id: string, {
   started = fromNow(-1000),
   expires = fromNow(4 * WEEK_MS),
   environment = "Production",
@@ -212,11 +212,11 @@ const appStoreServer = (environment: string) =>
 const production = appStoreServer("Production");
 const sandbox = appStoreServer("Sandbox");
 
-const sent = (type: string, data: object) =>
+const serverSentEvent = (type: string, data: object) =>
   `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
 
 /** What Claude streams, in the order it streams it. */
-export function said(
+export function claudeEvents(
   { usage = {}, words = ["Fet."], stopReason = "end_turn", outputTokens = 100 }:
     {
       usage?: object;
@@ -226,25 +226,25 @@ export function said(
     } = {},
 ): string[] {
   return [
-    sent("message_start", {
+    serverSentEvent("message_start", {
       message: { usage: { input_tokens: 1000, output_tokens: 1, ...usage } },
     }),
-    sent("content_block_start", {
+    serverSentEvent("content_block_start", {
       index: 0,
       content_block: { type: "text", text: "" },
     }),
     ...words.map((text) =>
-      sent("content_block_delta", {
+      serverSentEvent("content_block_delta", {
         index: 0,
         delta: { type: "text_delta", text },
       })
     ),
-    sent("content_block_stop", { index: 0 }),
-    sent("message_delta", {
+    serverSentEvent("content_block_stop", { index: 0 }),
+    serverSentEvent("message_delta", {
       delta: { stop_reason: stopReason },
       usage: { output_tokens: outputTokens, ...usage },
     }),
-    sent("message_stop", {}),
+    serverSentEvent("message_stop", {}),
   ];
 }
 
@@ -276,7 +276,7 @@ const anthropic = serve(async (request) => {
   return new Response(
     new ReadableStream({
       start(phone) {
-        for (const event of answer.events ?? said()) {
+        for (const event of answer.events ?? claudeEvents()) {
           phone.enqueue(utf8.encode(event));
         }
         if (!answer.stalls) phone.close();
@@ -316,13 +316,13 @@ export const settings: Settings = {
       name: "google",
       issuers: ["https://accounts.google.com"],
       appIds: ["the-app"],
-      keysUrl: signers.url,
+      keysUrl: signInKeysServer.url,
     },
     {
       name: "apple",
       issuers: ["https://appleid.apple.com"],
       appIds: ["the-app"],
-      keysUrl: signers.url,
+      keysUrl: signInKeysServer.url,
     },
   ],
   weeklyCredits: 1000,
@@ -351,7 +351,7 @@ export const settings: Settings = {
   elevenLabs: { apiUrl: voice.url, apiKey: "labs-key", agentId: "the-agent" },
 };
 
-export function startAgain() {
+export function resetSimulatedServices() {
   claude.answers = [];
   claude.calls = [];
   claude.hungUpOn = 0;
@@ -379,7 +379,7 @@ export class Person {
   }
 
   static async withPlan(
-    bought: Parameters<typeof boughtAtGooglePlay>[0] = {},
+    bought: Parameters<typeof googlePlayPurchase>[0] = {},
     changed: Partial<Settings> = {},
   ) {
     const person = await Person.signedIn(changed);
@@ -416,12 +416,12 @@ export class Person {
 
   readonly playToken: string = crypto.randomUUID();
 
-  buyAtGooglePlay(bought: Parameters<typeof boughtAtGooglePlay>[0] = {}) {
-    googlePlay.purchases.set(this.playToken, boughtAtGooglePlay(bought));
-    return this.handOver("android", this.playToken);
+  buyAtGooglePlay(bought: Parameters<typeof googlePlayPurchase>[0] = {}) {
+    googlePlay.purchases.set(this.playToken, googlePlayPurchase(bought));
+    return this.submitPurchase("android", this.playToken);
   }
 
-  handOver(platform: string, token: string) {
+  submitPurchase(platform: string, token: string) {
     const product = "plan_monthly";
     return this.request("POST", "/purchases", { platform, token, product });
   }
@@ -439,17 +439,21 @@ export class Person {
     return await (await this.request("GET", "/credits")).json();
   }
 
-  async left(): Promise<number> {
+  async creditsLeft(): Promise<number> {
     return (await this.credits()).left;
   }
 }
 
-export async function kindOf(asking: Promise<Response>) {
+export async function refusalOf(asking: Promise<Response>) {
   const answer = await asking;
   return [answer.status, (await answer.json()).kind];
 }
 
-async function change(table: string, account: string, changed?: object) {
+async function editOrDeleteRows(
+  table: string,
+  account: string,
+  changed?: object,
+) {
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const answer = await fetch(
     `${Deno.env.get("SUPABASE_URL")}/rest/v1/${table}?account=eq.${account}`,
@@ -466,12 +470,12 @@ async function change(table: string, account: string, changed?: object) {
   if (!answer.ok) throw new Error(await answer.text());
 }
 
-export const changePurchases = (of: Person, changed: object) =>
-  change("plan_purchases", of.account, changed);
-export const changeCharges = (of: Person, changed: object) =>
-  change("model_charges", of.account, changed);
+export const editSavedPurchases = (of: Person, changed: object) =>
+  editOrDeleteRows("plan_purchases", of.account, changed);
+export const editSavedCharges = (of: Person, changed: object) =>
+  editOrDeleteRows("model_charges", of.account, changed);
 
-export async function loseWhatIsKeptOf(person: { account: string }) {
-  await change("plan_purchases", person.account);
-  await change("model_charges", person.account);
+export async function deleteSavedDataOf(person: { account: string }) {
+  await editOrDeleteRows("plan_purchases", person.account);
+  await editOrDeleteRows("model_charges", person.account);
 }

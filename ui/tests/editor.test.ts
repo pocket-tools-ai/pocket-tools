@@ -883,7 +883,7 @@ test('the conversation is kept with the draft, and comes back with it', async ()
 	]);
 });
 
-const draftConflictsIn = (conflicts: string[]) =>
+const setDraftConflicts = (conflicts: string[]) =>
 	queryClient.setQueryData(editorQueries.draft('e1').queryKey, {
 		name: 'Compra',
 		mode: 'tryingRequest',
@@ -895,7 +895,7 @@ const draftConflictsIn = (conflicts: string[]) =>
 
 test('a change request whose introduction is refused, and stays so, is introduced no further', async () => {
 	const { conversation, access } = anEditor();
-	draftConflictsIn([]);
+	setDraftConflicts([]);
 	gateway.answers = [{ refuses: 401 }];
 
 	const introducing = conversation.introduceChangeRequest();
@@ -914,7 +914,7 @@ test('a change request whose introduction is refused, and stays so, is introduce
 
 test('a change request the gateway refuses to introduce still says which files it could not bring over', async () => {
 	const { conversation, access } = anEditor();
-	draftConflictsIn(['index.html']);
+	setDraftConflicts(['index.html']);
 	gateway.answers = [{ refuses: 401 }];
 
 	const introducing = conversation.introduceChangeRequest();
@@ -930,7 +930,7 @@ test('a change request the gateway refuses to introduce still says which files i
 
 test('a step of the introduction refused until someone signs in runs again once they have, and what it could not bring over is said', async () => {
 	const { conversation, access } = anEditor();
-	draftConflictsIn(['index.html']);
+	setDraftConflicts(['index.html']);
 	gateway.answers = [
 		{ refuses: 401 },
 		{ says: 'Canvia el nom.' },

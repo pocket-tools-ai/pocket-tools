@@ -1,4 +1,4 @@
-import { type CodingUsage, NOTHING_USED } from "./prices.ts";
+import { type CodingUsage, NO_USAGE } from "./prices.ts";
 
 export const ESTIMATED_BYTES_PER_TOKEN = 4;
 
@@ -44,7 +44,7 @@ export class StreamedUsage {
   }
 
   /** Undefined if it never said even what it read. */
-  soFar(): CodingUsage | undefined {
+  usageSoFar(): CodingUsage | undefined {
     if (!this.usage || this.ended) return this.usage;
     // Cut off before it said all it wrote: estimated from what came.
     const written = Math.ceil(this.writtenLength / ESTIMATED_BYTES_PER_TOKEN);
@@ -74,13 +74,13 @@ export class StreamedUsage {
     }
     switch (event.type) {
       case "message_start":
-        this.usage = { ...NOTHING_USED };
-        this.takeUsage(event.message?.usage);
+        this.usage = { ...NO_USAGE };
+        this.updateUsage(event.message?.usage);
         this.noteDroppedThinking(event.message?.input_transformations);
         break;
       // Its counts are the call's so far, not what was added.
       case "message_delta":
-        this.takeUsage(event.usage);
+        this.updateUsage(event.usage);
         this.stopReason = event.delta?.stop_reason ?? this.stopReason;
         this.noteDroppedThinking(event.input_transformations);
         break;
@@ -94,7 +94,7 @@ export class StreamedUsage {
     }
   }
 
-  private takeUsage(reported?: ReportedUsage) {
+  private updateUsage(reported?: ReportedUsage) {
     if (!this.usage || !reported) return;
     for (
       const kind of [

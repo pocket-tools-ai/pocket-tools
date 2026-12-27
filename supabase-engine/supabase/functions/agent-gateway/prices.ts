@@ -12,7 +12,7 @@ export type CodingUsage = {
   web_searches: number;
 };
 
-export const NOTHING_USED: CodingUsage = {
+export const NO_USAGE: CodingUsage = {
   input_tokens: 0,
   cache_creation_input_tokens: 0,
   cache_read_input_tokens: 0,

@@ -1,7 +1,7 @@
 import { importPKCS8, SignJWT } from "npm:jose@6.1.3";
 import type { Subscription } from "./database.ts";
 import { PLAN_PRODUCT } from "./plan-product.ts";
-import type { GooglePlay } from "./settings.ts";
+import type { GooglePlaySettings } from "./settings.ts";
 
 const TIMEOUT_MS = 15_000;
 const STATES_WITH_ACCESS = [
@@ -28,7 +28,7 @@ type SubscriptionPurchase = {
 
 let accessToken: { token: string; until: number } | undefined;
 
-async function accessTokenOf(play: GooglePlay): Promise<string> {
+async function googleAccessToken(play: GooglePlaySettings): Promise<string> {
   if (accessToken && accessToken.until > Date.now()) return accessToken.token;
   const key = await importPKCS8(play.serviceAccount.private_key, "RS256");
   const assertion = await new SignJWT({
@@ -60,11 +60,11 @@ async function accessTokenOf(play: GooglePlay): Promise<string> {
 }
 
 /** Undefined if Google Play knows of no such plan. */
-export async function subscriptionAtGooglePlay(
-  play: GooglePlay,
+export async function fetchGooglePlaySubscription(
+  play: GooglePlaySettings,
   purchaseToken: string,
 ): Promise<Subscription | undefined> {
-  const headers = { authorization: `Bearer ${await accessTokenOf(play)}` };
+  const headers = { authorization: `Bearer ${await googleAccessToken(play)}` };
   const purchases =
     `${play.apiUrl}/androidpublisher/v3/applications/${play.package}/purchases`;
   const token = encodeURIComponent(purchaseToken);
@@ -97,9 +97,9 @@ export async function subscriptionAtGooglePlay(
       `${purchases}/subscriptions/${PLAN_PRODUCT}/tokens/${token}:acknowledge`,
       { method: "POST", headers, signal: AbortSignal.timeout(TIMEOUT_MS) },
     );
-    const said = await acknowledged.text();
+    const responseText = await acknowledged.text();
     if (!acknowledged.ok) {
-      console.warn("a purchase was not acknowledged:", said);
+      console.warn("a purchase was not acknowledged:", responseText);
     }
   }
   const expires = new Date(plan.expiryTime);

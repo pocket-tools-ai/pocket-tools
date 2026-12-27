@@ -9,7 +9,7 @@ import { encodeHex } from "jsr:@std/encoding@1/hex";
 import { Refusal } from "./refusal.ts";
 import type { Settings } from "./settings.ts";
 
-const EVERYBODY = "everybody";
+const SHARED_FREE_ACCOUNT = "everybody";
 const SESSION_DURATION = "30 days";
 
 const utf8 = new TextEncoder();
@@ -17,7 +17,7 @@ const utf8 = new TextEncoder();
 // Kept between requests: the keys are fetched again only for one not known yet.
 const publishedKeys = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 
-function keysAt(url: string) {
+function publishedKeysFrom(url: string) {
   let keys = publishedKeys.get(url);
   if (!keys) {
     keys = createRemoteJWKSet(new URL(url), { timeoutDuration: 15_000 });
@@ -27,7 +27,7 @@ function keysAt(url: string) {
 }
 
 // Hashed: the person's number at the provider is kept nowhere.
-async function accountOf(provider: string, sub: string): Promise<string> {
+async function accountIdFor(provider: string, sub: string): Promise<string> {
   const named = utf8.encode(`${provider}:${sub}`);
   return encodeHex(await crypto.subtle.digest("SHA-256", named));
 }
@@ -45,35 +45,39 @@ export async function signIn(
   }
   let signed: JWTPayload;
   try {
-    ({ payload: signed } = await jwtVerify(token, keysAt(provider.keysUrl), {
-      // Never a secret's: a token cannot pick a way of signing that needs no
-      // published key.
-      algorithms: ["RS256", "ES256"],
-      audience: provider.appIds,
-      issuer: provider.issuers,
-      requiredClaims: ["sub", "exp"],
-    }));
-  } catch (why) {
-    const unreachable = !(why instanceof errors.JOSEError) ||
-      why instanceof errors.JWKSTimeout ||
-      why.code === "ERR_JOSE_GENERIC";
-    console.info("a sign-in was not taken:", String(why));
+    ({ payload: signed } = await jwtVerify(
+      token,
+      publishedKeysFrom(provider.keysUrl),
+      {
+        // Never a secret's: a token cannot pick a way of signing that needs no
+        // published key.
+        algorithms: ["RS256", "ES256"],
+        audience: provider.appIds,
+        issuer: provider.issuers,
+        requiredClaims: ["sub", "exp"],
+      },
+    ));
+  } catch (error) {
+    const unreachable = !(error instanceof errors.JOSEError) ||
+      error instanceof errors.JWKSTimeout ||
+      error.code === "ERR_JOSE_GENERIC";
+    console.info("a sign-in was not taken:", String(error));
     throw new Refusal(
       unreachable ? "signers_unreachable" : "sign_in_not_taken",
     );
   }
   return await new SignJWT()
     .setProtectedHeader({ alg: "HS256" })
-    .setSubject(await accountOf(provider.name, signed.sub!))
+    .setSubject(await accountIdFor(provider.name, signed.sub!))
     .setExpirationTime(SESSION_DURATION)
     .sign(utf8.encode(settings.sessionSecret));
 }
 
-export async function signedInAccount(
+export async function authenticateAccount(
   settings: Settings,
   request: Request,
 ): Promise<string> {
-  if (settings.isFree) return EVERYBODY;
+  if (settings.isFree) return SHARED_FREE_ACCOUNT;
   const session = request.headers.get("authorization")?.match(/^Bearer (.+)$/)
     ?.[1];
   if (!session) throw new Refusal("signed_out");

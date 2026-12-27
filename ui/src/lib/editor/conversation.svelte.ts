@@ -27,15 +27,15 @@ import {
 	checkFailureMessage,
 	codingModel,
 	failureReason,
+	logToolDurations,
 	messagesForModel,
 	requestInfoOf,
 	textOf,
-	toolDurationsLogged,
 	wasCutOff,
 } from './coding-agent';
 import {
 	type Asking,
-	linesOf,
+	conversationLinesFrom,
 	shownOnlyMessage,
 	withLineText,
 	withRequestEnded,
@@ -59,9 +59,13 @@ export class RequestRefused extends Error {
 
 const STOPPED = 'The person stopped it. Nothing changed.';
 const TOO_MANY_STEPS = 'the change took too many steps and was dropped';
-const CONTINUATIONS_AFTER_CUT_OFFS = 3;
-const CUT_OFF =
+const MAX_CONTINUATIONS_AFTER_CUT_OFFS = 3;
+const CUT_OFF_PROMPT =
 	'Your last answer was cut off before its end, and no tool it called ran. Go on from there in shorter answers: write a large file as a first part, and add the rest with edit_file.';
+
+type ModelMessageToSend = Parameters<
+	ReturnType<typeof createChat>['sendMessage']
+>[0];
 
 type Outcome =
 	| { answered: string; changed: boolean }
@@ -127,7 +131,10 @@ export class Conversation {
 
 	private currentLines() {
 		const { isBusy, asking } = this;
-		return linesOf(this.chat.messages, { isRunning: isBusy, asking });
+		return conversationLinesFrom(this.chat.messages, {
+			isRunning: isBusy,
+			asking,
+		});
 	}
 
 	addLineOnlyForPerson(from: Line['from'], text: string): string {
@@ -192,7 +199,7 @@ export class Conversation {
 				return iterationCount < turnsLeft;
 			},
 			middleware: [
-				toolDurationsLogged,
+				logToolDurations,
 				{
 					name: 'answer-began',
 					onBeforeModelCall: () => {
@@ -250,38 +257,44 @@ export class Conversation {
 		);
 	}
 
+	/** Resolves once the model stopped, with what broke it if anything did. */
+	private async sendToModel(message: ModelMessageToSend) {
+		this.turnsTaken = 0;
+		this.answerBegan = false;
+		const answered = this.chat.sendMessage(message);
+		this.asking = undefined;
+		await answered;
+		this.turnsLeft -= this.turnsTaken;
+		return this.chat.error;
+	}
+
 	private async runToItsEnd(
 		id: string,
 		request: AgentRequest,
 		typed?: string,
 	): Promise<Outcome> {
-		const { editorId, chat } = this;
+		const { editorId } = this;
 		const stopped: Outcome = { ended: { stopped: true } };
 		const begun = await mutate(commands.attemptBegin(editorId, request));
 		if (this.stopping) return stopped;
 		this.instructions = begun.instructions;
 		const opening: RequestInfo = { asked: request.kind, typed };
-		let sending = chat.sendMessage({
+		let message: ModelMessageToSend = {
 			id,
 			content: begun.opening,
 			metadata: { opening },
-		});
-		this.asking = undefined;
-		let continuationsLeft = CONTINUATIONS_AFTER_CUT_OFFS;
+		};
+		let continuationsLeft = MAX_CONTINUATIONS_AFTER_CUT_OFFS;
 		for (;;) {
-			this.turnsTaken = 0;
-			this.answerBegan = false;
-			await sending;
-			this.turnsLeft -= this.turnsTaken;
+			const error = await this.sendToModel(message);
 			if (this.stopping) return stopped;
-			const error = chat.error;
 			if (
 				error &&
-				wasCutOff(error, this.answerBegan) &&
-				continuationsLeft > 0
+				continuationsLeft > 0 &&
+				wasCutOff(error, this.answerBegan)
 			) {
 				continuationsLeft--;
-				sending = chat.sendMessage(CUT_OFF);
+				message = CUT_OFF_PROMPT;
 				continue;
 			}
 			if (error) {
@@ -291,10 +304,10 @@ export class Conversation {
 					: { ended: { failed: failureReason(error) } };
 			}
 			if (this.turnsLeft <= 0) return { ended: { failed: TOO_MANY_STEPS } };
-			const failing = await checkFailureMessage(editorId);
+			const failingCheck = await checkFailureMessage(editorId);
 			if (this.stopping) return stopped;
-			if (!failing) break;
-			sending = chat.sendMessage(failing);
+			if (!failingCheck) break;
+			message = failingCheck;
 		}
 		const { changed } = await mutate(commands.attemptCommit(editorId));
 		return { answered: this.answerTo(id), changed };

@@ -1,22 +1,22 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import {
   appStore,
-  boughtAtAppStore,
-  boughtAtGooglePlay,
-  changeCharges,
-  changePurchases,
+  appStoreTransaction,
   claude,
+  claudeEvents,
+  deleteSavedDataOf,
+  editSavedCharges,
+  editSavedPurchases,
   elevenLabs,
   fromNow,
   googlePlay,
+  googlePlayPurchase,
   identityToken,
-  kindOf,
-  loseWhatIsKeptOf,
   Person,
-  said,
+  refusalOf,
+  resetSimulatedServices,
   settings,
   signedByApple,
-  startAgain,
   strangersChain,
   WEEK_MS,
 } from "./simulated.ts";
@@ -28,18 +28,18 @@ function test(name: string, run: () => Promise<void>) {
     sanitizeOps: false,
     sanitizeResources: false,
     async fn() {
-      startAgain();
+      resetSimulatedServices();
       await run();
     },
   });
 }
 
-const settled = (ms = 300) =>
+const pause = (ms = 300) =>
   new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), ms));
 
 test("a free gateway serves whoever calls, up to one amount a week for all", async () => {
   const everybody = { account: "everybody" };
-  await loseWhatIsKeptOf(everybody);
+  await deleteSavedDataOf(everybody);
   const free = { isFree: true, sessionSecret: "", weeklyCredits: 1_000_000 };
   const answer = await new Person(free).ask();
   assertEquals(answer.status, 200);
@@ -48,10 +48,10 @@ test("a free gateway serves whoever calls, up to one amount a week for all", asy
   assertEquals(talk.status, 200);
   await talk.body?.cancel();
   const spent = { ...free, weeklyCredits: 1 };
-  assertEquals(await kindOf(new Person(spent).ask()), [402, "unpaid"]);
-  assertEquals(await kindOf(new Person().ask()), [401, "signed_out"]);
+  assertEquals(await refusalOf(new Person(spent).ask()), [402, "unpaid"]);
+  assertEquals(await refusalOf(new Person().ask()), [401, "signed_out"]);
   // `just dev` counts what it spends in the same account.
-  await loseWhatIsKeptOf(everybody);
+  await deleteSavedDataOf(everybody);
 });
 
 test("signing in takes a token Google or Apple signed for this app", async () => {
@@ -66,27 +66,27 @@ test("signing in takes a token Google or Apple signed for this app", async () =>
   const refused = [401, "sign_in_not_taken"];
   const another = { audience: "another-app" };
   assertEquals(
-    await kindOf(signIn("google", await identityToken("maria", another))),
+    await refusalOf(signIn("google", await identityToken("maria", another))),
     refused,
   );
   assertEquals(
-    await kindOf(signIn("google", await identityToken("maria", apple))),
+    await refusalOf(signIn("google", await identityToken("maria", apple))),
     refused,
   );
-  assertEquals(await kindOf(signIn("google", "not a token")), refused);
+  assertEquals(await refusalOf(signIn("google", "not a token")), refused);
   assertEquals(
-    await kindOf(signIn("facebook", await identityToken("maria"))),
+    await refusalOf(signIn("facebook", await identityToken("maria"))),
     refused,
   );
 });
 
-test("signers that can't be reached are not the person's fault", async () => {
+test("signInKeysServer that can't be reached are not the person's fault", async () => {
   const [google] = settings.signInProviders;
   const keysUrl = "http://127.0.0.1:1";
   const person = new Person({ signInProviders: [{ ...google, keysUrl }] });
   const token = await identityToken("maria");
   assertEquals(
-    await kindOf(
+    await refusalOf(
       person.request("POST", "/session", { provider: "google", token }),
     ),
     [502, "signers_unreachable"],
@@ -95,12 +95,12 @@ test("signers that can't be reached are not the person's fault", async () => {
 
 test("a call nobody pays for never reaches the model", async () => {
   const stranger = new Person();
-  assertEquals(await kindOf(stranger.ask()), [401, "signed_out"]);
+  assertEquals(await refusalOf(stranger.ask()), [401, "signed_out"]);
   stranger.session = (await Person.signedIn({ sessionSecret: "another" }))
     .session;
-  assertEquals(await kindOf(stranger.ask()), [401, "signed_out"]);
+  assertEquals(await refusalOf(stranger.ask()), [401, "signed_out"]);
   const unpaid = await Person.signedIn();
-  assertEquals(await kindOf(unpaid.ask()), [402, "unpaid"]);
+  assertEquals(await refusalOf(unpaid.ask()), [402, "unpaid"]);
   assertEquals(await unpaid.credits(), { left: 0, renews: null });
   assertEquals(claude.calls.length, 0);
 });
@@ -117,7 +117,7 @@ test("a call is made with the gateway's key, model and limits, and comes back as
       { type: "web_search_20260318", name: "web_search", max_uses: 99 },
     ],
   });
-  assertEquals(await answer.text(), said().join(""));
+  assertEquals(await answer.text(), claudeEvents().join(""));
   const [{ body, headers }] = claude.calls;
   assertEquals(headers.get("x-api-key"), "claude-key");
   assertEquals(body.model, "claude-sonnet-5-6");
@@ -134,7 +134,7 @@ test("a call is made with the gateway's key, model and limits, and comes back as
 test("the tools the provider runs and bills for are refused, but for the web's", async () => {
   const person = await Person.withPlan();
   const running = { type: "code_execution_20260521", name: "code_execution" };
-  assertEquals(await kindOf(person.ask({ tools: [running] })), [
+  assertEquals(await refusalOf(person.ask({ tools: [running] })), [
     400,
     "tools_the_provider_runs",
   ]);
@@ -144,15 +144,15 @@ test("the tools the provider runs and bills for are refused, but for the web's",
 test("each answer is taken from the week's credits, its searches on top", async () => {
   const person = await Person.withPlan();
   await (await person.ask()).text();
-  assertEquals(await person.left(), 970);
+  assertEquals(await person.creditsLeft(), 970);
 
   const usage = {
     cache_read_input_tokens: 10_000,
     server_tool_use: { web_search_requests: 1 },
   };
-  claude.answers = [{ events: said({ usage }) }];
+  claude.answers = [{ events: claudeEvents({ usage }) }];
   await (await person.ask()).text();
-  assertEquals(await person.left(), 970 - 30 - 10 - 100);
+  assertEquals(await person.creditsLeft(), 970 - 30 - 10 - 100);
 });
 
 test("a call may write only as much as the credits left pay for", async () => {
@@ -162,7 +162,7 @@ test("a call may write only as much as the credits left pay for", async () => {
   assert(body.max_tokens > 4_800 && body.max_tokens < 5_000);
 
   const poor = await Person.withPlan({}, { weeklyCredits: 50 });
-  assertEquals(await kindOf(poor.ask()), [402, "too_few_credits"]);
+  assertEquals(await refusalOf(poor.ask()), [402, "too_few_credits"]);
 });
 
 test("calls side by side are let in only while the credits cover them all", async () => {
@@ -176,12 +176,12 @@ test("calls side by side are let in only while the credits cover them all", asyn
     await answered.text();
     return answered.status;
   }));
-  await settled();
+  await pause();
   // What they hold back is not spent.
-  assertEquals(await person.left(), 350);
+  assertEquals(await person.creditsLeft(), 350);
   answer();
   assertEquals((await statuses).sort(), [200, 200, 200, 402, 402, 402]);
-  assertEquals(await person.left(), 350 - 3 * 30);
+  assertEquals(await person.creditsLeft(), 350 - 3 * 30);
 });
 
 test("a call the provider refuses costs nothing, and its refusal of the gateway is not the phone's", async () => {
@@ -190,37 +190,37 @@ test("a call the provider refuses costs nothing, and its refusal of the gateway 
   const refused = await person.ask();
   assertEquals(refused.status, 400);
   assertEquals(await refused.json(), { error: { message: "no" } });
-  assertEquals(await kindOf(person.ask()), [
+  assertEquals(await refusalOf(person.ask()), [
     502,
     "coding_model_refuses_the_gateway",
   ]);
-  assertEquals(await person.left(), 1000);
+  assertEquals(await person.creditsLeft(), 1000);
 });
 
 test("a phone that stops an answer hangs up on the model and pays for what was written", async () => {
   const person = await Person.withPlan();
-  const events = said({ words: ["a".repeat(400)] }).slice(0, 3);
+  const events = claudeEvents({ words: ["a".repeat(400)] }).slice(0, 3);
   claude.answers = [{ events, stalls: true }];
   const reader = (await person.ask()).body!.getReader();
   await reader.read();
-  await settled();
+  await pause();
   await reader.cancel();
-  await settled();
+  await pause();
   assertEquals(claude.hungUpOn, 1);
   // 20 credits read, and about 100 tokens written at a tenth each.
-  const left = await person.left();
+  const left = await person.creditsLeft();
   assert(left >= 968 && left <= 980, `${left} left`);
 });
 
 test("what was written before the model pauses does not wait for it to go on", async () => {
   const person = await Person.withPlan();
-  claude.answers = [{ events: said().slice(0, 3), stalls: true }];
+  claude.answers = [{ events: claudeEvents().slice(0, 3), stalls: true }];
   const reader = (await person.ask()).body!.getReader();
-  const first = await Promise.race([reader.read(), settled(1_500)]);
+  const first = await Promise.race([reader.read(), pause(1_500)]);
   assert(first, "nothing came");
   assertEquals(
     new TextDecoder().decode(first.value),
-    said().slice(0, 3).join(""),
+    claudeEvents().slice(0, 3).join(""),
   );
   await reader.cancel();
 });
@@ -230,19 +230,19 @@ test("a phone that stops before the model answers pays nothing", async () => {
   claude.answers = [{ after: new Promise((later) => setTimeout(later, 500)) }];
   const stopping = new AbortController();
   const asked = person.ask({}, stopping.signal);
-  await settled();
+  await pause();
   stopping.abort();
   await (await asked).body?.cancel();
-  assertEquals(await person.left(), 1000);
+  assertEquals(await person.creditsLeft(), 1000);
 });
 
 test("an answer cut off ends without its last event, and is charged for what came", async () => {
   const person = await Person.withPlan();
-  const events = said({ words: ["a".repeat(4000)] }).slice(0, 3);
+  const events = claudeEvents({ words: ["a".repeat(4000)] }).slice(0, 3);
   claude.answers = [{ events }];
   const text = await (await person.ask()).text();
   assert(!text.includes("message_stop"));
-  const left = await person.left();
+  const left = await person.creditsLeft();
   assert(left >= 879 && left <= 881, `${left} left`);
 });
 
@@ -250,9 +250,9 @@ test("an answer that never says what it used costs the most it could", async () 
   const person = await Person.withPlan({ started: fromNow(-3_600_000) });
   claude.answers = [{ events: [] }];
   await (await person.ask()).text();
-  await changeCharges(person, { made_at: fromNow(-500_000) });
+  await editSavedCharges(person, { made_at: fromNow(-500_000) });
   // 1,000 tokens at a tenth, and what little it read.
-  const left = await person.left();
+  const left = await person.creditsLeft();
   assert(left < 900 && left > 895, `${left} left`);
 });
 
@@ -263,14 +263,14 @@ test("credits come back each week, and what was left does not pile up", async ()
   assertEquals(left, 970);
   assert(Math.abs(renews! - +fromNow(60_000)) < 5_000);
 
-  await changePurchases(person, { started_at: fromNow(-WEEK_MS - 1) });
-  await changeCharges(person, { made_at: fromNow(-10_000) });
-  assertEquals(await person.left(), 1000);
+  await editSavedPurchases(person, { started_at: fromNow(-WEEK_MS - 1) });
+  await editSavedCharges(person, { made_at: fromNow(-10_000) });
+  assertEquals(await person.creditsLeft(), 1000);
 });
 
 test("a trial gives its own amount, and a plan that stops this week says nothing follows", async () => {
   const trying = await Person.withPlan({ onTrial: true });
-  assertEquals(await trying.left(), 200);
+  assertEquals(await trying.creditsLeft(), 200);
   const leaving = await Person.withPlan({
     state: "CANCELED",
     renews: false,
@@ -283,24 +283,27 @@ test("a plan is its first account's, however often it is handed over", async () 
   const maria = await Person.withPlan();
   assertEquals((await maria.buyAtGooglePlay()).status, 204);
   const thief = await Person.signedIn();
-  assertEquals(await kindOf(thief.handOver("android", maria.playToken)), [
-    409,
-    "purchase_of_another_account",
-  ]);
-  assertEquals(await thief.left(), 0);
-  assertEquals(await maria.left(), 1000);
+  assertEquals(
+    await refusalOf(thief.submitPurchase("android", maria.playToken)),
+    [
+      409,
+      "purchase_of_another_account",
+    ],
+  );
+  assertEquals(await thief.creditsLeft(), 0);
+  assertEquals(await maria.creditsLeft(), 1000);
 });
 
 test("a plan comes back from its store if the database is lost, with a full week", async () => {
   const person = await Person.withPlan();
   await (await person.ask()).text();
-  await loseWhatIsKeptOf(person);
-  assertEquals(await kindOf(person.ask()), [402, "unpaid"]);
+  await deleteSavedDataOf(person);
+  assertEquals(await refusalOf(person.ask()), [402, "unpaid"]);
   assertEquals(
-    (await person.handOver("android", person.playToken)).status,
+    (await person.submitPurchase("android", person.playToken)).status,
     204,
   );
-  assertEquals(await person.left(), 1000);
+  assertEquals(await person.creditsLeft(), 1000);
 });
 
 test("subscribing again before the end goes on with the same week, and the plan it replaces ends", async () => {
@@ -309,32 +312,32 @@ test("subscribing again before the end goes on with the same week, and the plan 
   const again = crypto.randomUUID();
   googlePlay.purchases.set(
     again,
-    boughtAtGooglePlay({
+    googlePlayPurchase({
       replaces: person.playToken,
       expires: fromNow(5 * WEEK_MS),
     }),
   );
   const thief = await Person.signedIn();
-  assertEquals(await kindOf(thief.handOver("android", again)), [
+  assertEquals(await refusalOf(thief.submitPurchase("android", again)), [
     409,
     "purchase_of_another_account",
   ]);
 
-  assertEquals((await person.handOver("android", again)).status, 204);
-  assertEquals(await person.left(), 970);
+  assertEquals((await person.submitPurchase("android", again)).status, 204);
+  assertEquals(await person.creditsLeft(), 970);
   googlePlay.purchases.delete(again);
-  await changePurchases(person, { checked_at: fromNow(-25 * 3600 * 1000) });
-  assertEquals(await person.left(), 0);
+  await editSavedPurchases(person, { checked_at: fromNow(-25 * 3600 * 1000) });
+  assertEquals(await person.creditsLeft(), 0);
 });
 
 test("an account has the stores asked only so often", async () => {
   const person = await Person.signedIn();
   for (let handed = 0; handed < 60; handed++) {
-    const answer = await person.handOver("android", "made-up");
+    const answer = await person.submitPurchase("android", "made-up");
     assertEquals(answer.status, 400);
     await answer.body?.cancel();
   }
-  assertEquals(await kindOf(person.handOver("android", "made-up")), [
+  assertEquals(await refusalOf(person.submitPurchase("android", "made-up")), [
     429,
     "too_many_purchases",
   ]);
@@ -345,11 +348,11 @@ test("a tester's plan stops paying once test purchases are not accepted", async 
   const tester = await Person.withPlan({ isTest: true }, {
     acceptsTestPurchases: true,
   });
-  assertEquals(await tester.left(), 1000);
+  assertEquals(await tester.creditsLeft(), 1000);
   const later = new Person();
   later.session = tester.session;
-  assertEquals(await later.left(), 0);
-  assertEquals(await kindOf(later.ask()), [402, "unpaid"]);
+  assertEquals(await later.creditsLeft(), 0);
+  assertEquals(await refusalOf(later.ask()), [402, "unpaid"]);
 });
 
 test("a purchase nobody acknowledged is, or Google would give it back", async () => {
@@ -360,34 +363,40 @@ test("a purchase nobody acknowledged is, or Google would give it back", async ()
 test("Google Play purchases that are not a running plan give nothing", async () => {
   const person = await Person.signedIn();
   const nothing = [400, "purchase_not_taken"];
-  assertEquals(await kindOf(person.handOver("android", "made-up")), nothing);
   assertEquals(
-    await kindOf(person.buyAtGooglePlay({ product: "another" })),
+    await refusalOf(person.submitPurchase("android", "made-up")),
     nothing,
   );
-  assertEquals(await kindOf(person.buyAtGooglePlay({ isTest: true })), nothing);
+  assertEquals(
+    await refusalOf(person.buyAtGooglePlay({ product: "another" })),
+    nothing,
+  );
+  assertEquals(
+    await refusalOf(person.buyAtGooglePlay({ isTest: true })),
+    nothing,
+  );
   for (const state of ["ON_HOLD", "PAUSED", "EXPIRED"]) {
     await person.buyAtGooglePlay({ state });
-    assertEquals(await kindOf(person.ask()), [402, "unpaid"]);
+    assertEquals(await refusalOf(person.ask()), [402, "unpaid"]);
   }
   const tester = await Person.withPlan({ isTest: true }, {
     acceptsTestPurchases: true,
   });
-  assertEquals(await tester.left(), 1000);
+  assertEquals(await tester.creditsLeft(), 1000);
 });
 
 test("a plan that ran out is asked about again, and goes on once it renewed", async () => {
   const person = await Person.withPlan();
   const longAgo = { expires_at: fromNow(-1000), checked_at: fromNow(-70_000) };
-  await changePurchases(person, longAgo);
-  assertEquals(await person.left(), 1000);
+  await editSavedPurchases(person, longAgo);
+  assertEquals(await person.creditsLeft(), 1000);
   assertEquals(googlePlay.asked, 2);
 
   googlePlay.purchases.delete(person.playToken);
-  await changePurchases(person, longAgo);
-  assertEquals(await kindOf(person.ask()), [402, "unpaid"]);
+  await editSavedPurchases(person, longAgo);
+  assertEquals(await refusalOf(person.ask()), [402, "unpaid"]);
   // Not again at once.
-  assertEquals(await person.left(), 0);
+  assertEquals(await person.creditsLeft(), 0);
   assertEquals(googlePlay.asked, 3);
 });
 
@@ -395,74 +404,80 @@ test("a refund shows within a day", async () => {
   const person = await Person.withPlan();
   googlePlay.purchases.set(
     person.playToken,
-    boughtAtGooglePlay({ state: "EXPIRED" }),
+    googlePlayPurchase({ state: "EXPIRED" }),
   );
-  assertEquals(await person.left(), 1000);
-  await changePurchases(person, { checked_at: fromNow(-25 * 3600 * 1000) });
-  assertEquals(await person.left(), 0);
+  assertEquals(await person.creditsLeft(), 1000);
+  await editSavedPurchases(person, { checked_at: fromNow(-25 * 3600 * 1000) });
+  assertEquals(await person.creditsLeft(), 0);
 });
 
 test("a store that is down stops only plans that ran out", async () => {
   const person = await Person.withPlan();
   googlePlay.isDown = true;
   const longAgo = fromNow(-25 * 3600 * 1000);
-  await changePurchases(person, { checked_at: longAgo });
-  assertEquals(await person.left(), 1000);
-  await changePurchases(person, {
+  await editSavedPurchases(person, { checked_at: longAgo });
+  assertEquals(await person.creditsLeft(), 1000);
+  await editSavedPurchases(person, {
     checked_at: longAgo,
     expires_at: fromNow(-1),
   });
-  assertEquals(await kindOf(person.ask()), [503, "plan_not_looked_up"]);
-  assertEquals(await kindOf(person.handOver("android", person.playToken)), [
-    502,
-    "store_unreachable",
-  ]);
+  assertEquals(await refusalOf(person.ask()), [503, "plan_not_looked_up"]);
+  assertEquals(
+    await refusalOf(person.submitPurchase("android", person.playToken)),
+    [
+      502,
+      "store_unreachable",
+    ],
+  );
 });
 
 test("a plan bought at the App Store pays, in its grace period too", async () => {
   const person = await Person.signedIn();
   const id = crypto.randomUUID();
-  const transaction = boughtAtAppStore(id);
+  const transaction = appStoreTransaction(id);
   const held = { status: 1, transaction, renewal: { autoRenewStatus: 1 } };
   appStore.statuses.set(`Production ${id}`, held);
-  const handOver = async () =>
-    (await person.handOver("ios", await signedByApple(transaction))).status;
-  assertEquals(await handOver(), 204);
-  assertEquals(await person.left(), 1000);
+  const submitPurchase = async () =>
+    (await person.submitPurchase("ios", await signedByApple(transaction)))
+      .status;
+  assertEquals(await submitPurchase(), 204);
+  assertEquals(await person.creditsLeft(), 1000);
 
-  const lapsed = boughtAtAppStore(id, { expires: fromNow(-1000) });
+  const lapsed = appStoreTransaction(id, { expires: fromNow(-1000) });
   const renewal = { autoRenewStatus: 1, gracePeriodExpiresDate: +fromNow(1e6) };
   appStore.statuses.set(`Production ${id}`, {
     status: 4,
     transaction: lapsed,
     renewal,
   });
-  assertEquals(await handOver(), 204);
-  assertEquals(await person.left(), 1000);
+  assertEquals(await submitPurchase(), 204);
+  assertEquals(await person.creditsLeft(), 1000);
 
   appStore.statuses.set(`Production ${id}`, { ...held, status: 5 });
-  assertEquals(await handOver(), 204);
-  assertEquals(await person.left(), 0);
+  assertEquals(await submitPurchase(), 204);
+  assertEquals(await person.creditsLeft(), 0);
 });
 
 test("an App Store trial gives the trial's amount", async () => {
   const person = await Person.signedIn();
   const id = crypto.randomUUID();
-  const transaction = boughtAtAppStore(id, { offerDiscountType: "FREE_TRIAL" });
+  const transaction = appStoreTransaction(id, {
+    offerDiscountType: "FREE_TRIAL",
+  });
   const renewal = { autoRenewStatus: 1 };
   appStore.statuses.set(`Production ${id}`, {
     status: 1,
     transaction,
     renewal,
   });
-  await person.handOver("ios", await signedByApple(transaction));
-  assertEquals(await person.left(), 200);
+  await person.submitPurchase("ios", await signedByApple(transaction));
+  assertEquals(await person.creditsLeft(), 200);
 });
 
 test("a transaction Apple did not sign for this app's plan gives nothing", async () => {
   const person = await Person.signedIn();
   const id = crypto.randomUUID();
-  const transaction = boughtAtAppStore(id);
+  const transaction = appStoreTransaction(id);
   const renewal = { autoRenewStatus: 1 };
   appStore.statuses.set(`Production ${id}`, {
     status: 1,
@@ -470,10 +485,11 @@ test("a transaction Apple did not sign for this app's plan gives nothing", async
     renewal,
   });
   const nothing = [400, "purchase_not_taken"];
-  const handOver = (token: string) => kindOf(person.handOver("ios", token));
+  const submitPurchase = (token: string) =>
+    refusalOf(person.submitPurchase("ios", token));
 
   assertEquals(
-    await handOver(await signedByApple(transaction, strangersChain)),
+    await submitPurchase(await signedByApple(transaction, strangersChain)),
     nothing,
   );
   const [header, , signature] = (await signedByApple(transaction)).split(".");
@@ -481,16 +497,19 @@ test("a transaction Apple did not sign for this app's plan gives nothing", async
     JSON.stringify({ ...transaction, signedDate: Date.now() }),
   )
     .replace(/=+$/, "");
-  assertEquals(await handOver(`${header}.${changed}.${signature}`), nothing);
-  const another = boughtAtAppStore(id, { bundleId: "another-app" });
-  assertEquals(await handOver(await signedByApple(another)), nothing);
-  const testers = boughtAtAppStore(id, { environment: "Sandbox" });
+  assertEquals(
+    await submitPurchase(`${header}.${changed}.${signature}`),
+    nothing,
+  );
+  const another = appStoreTransaction(id, { bundleId: "another-app" });
+  assertEquals(await submitPurchase(await signedByApple(another)), nothing);
+  const testers = appStoreTransaction(id, { environment: "Sandbox" });
   appStore.statuses.set(`Sandbox ${id}`, {
     status: 1,
     transaction: testers,
     renewal,
   });
-  assertEquals(await handOver(await signedByApple(testers)), nothing);
+  assertEquals(await submitPurchase(await signedByApple(testers)), nothing);
 });
 
 test("a talk is charged what ElevenLabs says it cost, once it is over", async () => {
@@ -502,10 +521,10 @@ test("a talk is charged what ElevenLabs says it cost, once it is over", async ()
 
   const id = elevenLabs.latest;
   elevenLabs.talks.set(id, { status: "in-progress", metadata: {} });
-  assertEquals(await person.left(), 1000);
+  assertEquals(await person.creditsLeft(), 1000);
   elevenLabs.talks.set(id, { status: "done", metadata: { cost_fiat: 0.05 } });
-  await changeCharges(person, { talk_asked_about_at: fromNow(-60_000) });
-  assertEquals(await person.left(), 500);
+  await editSavedCharges(person, { talk_asked_about_at: fromNow(-60_000) });
+  assertEquals(await person.creditsLeft(), 500);
 });
 
 test("only so many talks go on at once, and one nobody joined costs nothing", async () => {
@@ -516,8 +535,8 @@ test("only so many talks go on at once, and one nobody joined costs nothing", as
     assertEquals(answer.status, 200);
     await answer.body?.cancel();
   }
-  assertEquals(await kindOf(talk()), [429, "talks_not_paid_yet"]);
-  await changeCharges(person, { made_at: fromNow(-16 * 60 * 1000) });
+  assertEquals(await refusalOf(talk()), [429, "talks_not_paid_yet"]);
+  await editSavedCharges(person, { made_at: fromNow(-16 * 60 * 1000) });
   assertEquals((await talk()).status, 200);
 });
 
@@ -529,16 +548,16 @@ test("talks that never say what they cost are given up on, and let others begin"
     const failed = { status: "failed", metadata: {} };
     elevenLabs.talks.set(elevenLabs.latest, failed);
   }
-  assertEquals(await kindOf(talk()), [429, "talks_not_paid_yet"]);
-  await changeCharges(person, { made_at: fromNow(-61 * 60 * 1000) });
+  assertEquals(await refusalOf(talk()), [429, "talks_not_paid_yet"]);
+  await editSavedCharges(person, { made_at: fromNow(-61 * 60 * 1000) });
   const after = await talk();
   assertEquals(after.status, 200);
   await after.body?.cancel();
 
-  await changeCharges(person, { settled: false });
+  await editSavedCharges(person, { settled: false });
   elevenLabs.isDown = true;
-  await changeCharges(person, { made_at: fromNow(-61 * 60 * 1000) });
-  assertEquals(await kindOf(talk()), [502, "voice_model_unreachable"]);
+  await editSavedCharges(person, { made_at: fromNow(-61 * 60 * 1000) });
+  assertEquals(await refusalOf(talk()), [502, "voice_model_unreachable"]);
   elevenLabs.isDown = false;
   assertEquals((await talk()).status, 200);
 });
@@ -546,7 +565,7 @@ test("talks that never say what they cost are given up on, and let others begin"
 test("talks need a plan with credits, and ElevenLabs", async () => {
   const unpaid = await Person.signedIn();
   const talk = (person: Person) =>
-    kindOf(person.request("POST", "/voice/talk", {}));
+    refusalOf(person.request("POST", "/voice/talk", {}));
   assertEquals(await talk(unpaid), [402, "unpaid"]);
   assertEquals(elevenLabs.urlsSigned, 0);
   const person = await Person.withPlan();
@@ -559,8 +578,8 @@ test("a gateway without the models' keys says what is not set up", async () => {
     anthropic: undefined,
     elevenLabs: undefined,
   });
-  assertEquals(await kindOf(person.ask()), [503, "coding_model_not_set_up"]);
-  assertEquals(await kindOf(person.request("POST", "/voice/talk", {})), [
+  assertEquals(await refusalOf(person.ask()), [503, "coding_model_not_set_up"]);
+  assertEquals(await refusalOf(person.request("POST", "/voice/talk", {})), [
     503,
     "voice_not_set_up",
   ]);
@@ -580,7 +599,7 @@ test("nobody but the gateway reads or writes who paid and what they spent", asyn
     assertEquals(read.status, 401);
     await read.body?.cancel();
   }
-  const settling = await fetch(`${rest}/rpc/settle_model_charge`, {
+  const settling = await fetch(`${rest}/rpc/set_final_cost`, {
     method: "POST",
     headers,
     body: JSON.stringify({ id: crypto.randomUUID(), credits: 0 }),

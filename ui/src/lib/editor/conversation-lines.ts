@@ -135,7 +135,7 @@ const workingLine = (
 	isWorking: true,
 });
 
-export function linesOf(
+export function conversationLinesFrom(
 	messages: readonly UIMessage[],
 	{ isRunning, asking }: { isRunning: boolean; asking?: Asking },
 ): ConversationLine[] {
