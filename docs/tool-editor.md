@@ -343,7 +343,8 @@ Its tools:
   tools: for each kind of thing it holds, functions named after the general
   kind to list them (filtered by what people would ask by), get one, and add,
   change and remove one, reusing another tool's definition for that kind when
-  there is one.
+  there is one. A merge of a customization adds those that fit too; resolving
+  a change request's conflicts adds nothing of its own.
 - **It offers, unasked, to have one tool call another**, and never does it
   without a yes: when it makes a tool, or has one keep something new, it looks
   at the others once and ends with one offer if one clearly fits.

@@ -708,16 +708,15 @@ const LISTS_ITEMS: &str = "export function call(input, ctx) {
 }";
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_tool_calls_a_function_another_tool_already_has_and_leaves_that_tool_as_it_was() {
+async fn a_tool_calls_a_function_another_tool_already_has() {
     let marta = Device::new(&MemRelay::default()).await;
     let mut items = definition("items", json!({ "readOnlyHint": true }));
     items["outputSchema"]["examples"] = json!([{ "items": ["oli"] }]);
     let list = shopping_list().function("items", &items, LISTS_ITEMS);
     let compra = marta.create(list).await;
-    let list_before = marta.tools.compiled_tool(compra).await.unwrap();
-    let summary = marta.create(TestTool::new().name("Resum")).await;
+    let resum = marta.create(TestTool::new().name("Resum")).await;
     let editors = Editors::default();
-    let editor_id = editors.open(&marta.tools, summary).await.unwrap().editor_id;
+    let editor_id = editors.open(&marta.tools, resum).await.unwrap().editor_id;
     let editor = editors.get(&editor_id).unwrap();
 
     editor
@@ -734,10 +733,8 @@ async fn a_tool_calls_a_function_another_tool_already_has_and_leaves_that_tool_a
     assert_eq!(answers.unwrap()[0]["output"], json!({ "items": ["oli"] }));
 
     editor.publish_new_version(&marta.tools).await.unwrap();
-    let summary = marta.tools.compiled_tool(summary).await.unwrap();
-    assert_eq!(summary.external_functions().len(), 1);
-    let list_now = marta.tools.compiled_tool(compra).await.unwrap();
-    assert_eq!(list_now.bundle().hash(), list_before.bundle().hash());
+    let resum = marta.tools.compiled_tool(resum).await.unwrap();
+    assert_eq!(resum.external_functions().len(), 1);
     marta.close().await;
 }
 

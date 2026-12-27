@@ -27,7 +27,7 @@ pub(super) struct TriedRequest {
 
 pub(super) enum EditTarget {
     New,
-    Own,
+    Authored,
     SomeoneElses {
         /// What a customization or a change request is made on, whether the draft
         /// began from a customization or not.
@@ -57,7 +57,7 @@ impl EditTarget {
     fn mode(&self) -> EditorMode {
         match self {
             EditTarget::New => EditorMode::Creating,
-            EditTarget::Own => EditorMode::Editing,
+            EditTarget::Authored => EditorMode::Editing,
             EditTarget::SomeoneElses { .. } => EditorMode::Customizing,
             EditTarget::MergingCustomization { .. } => EditorMode::MergingCustomization,
             EditTarget::ChangeRequest { .. } => EditorMode::TryingRequest,
@@ -423,8 +423,8 @@ impl Editor {
     }
 
     pub async fn publish_new_version(&self, tools: &ToolsRuntime) -> Result<(), EditorsError> {
-        let EditTarget::Own = &self.target else {
-            return Err(not_of_ones_own_tool());
+        let EditTarget::Authored = &self.target else {
+            return Err(not_of_an_authored_tool());
         };
         let draft = self.draft_to_hand_in()?;
         let files = draft.merge_onto_current_version(&*tools.compiled_tool(self.tool_id()).await?);
@@ -565,8 +565,8 @@ fn not_of_a_new_tool() -> EditorsError {
     EditorsError::Refused("this editor is of a tool that exists already".to_string())
 }
 
-fn not_of_ones_own_tool() -> EditorsError {
-    EditorsError::Refused("this editor is not of a tool of this device's".to_string())
+fn not_of_an_authored_tool() -> EditorsError {
+    EditorsError::Refused("this editor is not of a tool the person made".to_string())
 }
 
 fn not_of_someone_elses_tool() -> EditorsError {

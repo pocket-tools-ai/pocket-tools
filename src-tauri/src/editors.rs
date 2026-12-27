@@ -247,7 +247,7 @@ impl Editors {
                     conflicts: Mutex::new(merged.conflicts),
                 }
             }
-            None if tools.is_author(&running)? => EditTarget::Own,
+            None if tools.is_author(&running)? => EditTarget::Authored,
             None => match merging {
                 Some(merging) => {
                     let authors_version = merging.authors_version.clone();

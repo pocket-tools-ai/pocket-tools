@@ -57,6 +57,12 @@ the person was asked on the way is no business of the caller's.
 What goes in must fit the input schema and what comes out the output schema.
 A function that is not in `external-functions/` can't be called.
 
+A tool answers with the version that runs. While a customization is diverged
+that is its author's version
+([tool-versions.md](tool-versions.md#customizations)), so a function only the
+customization added answers no call until the person merges it, from that
+tool's page or from another tool that copied the function.
+
 ## The code of a function
 
 `index.js` runs in the sandbox the rules run in: no network, no clock, nothing
@@ -173,8 +179,10 @@ files, and has this one call a function another already has by copying its
 definition into `external-functions/` word for word: `check` notes
 `no-tool-has-it` for one no tool has. A function no tool has yet is made by
 editing the tool that would have it, on its own. Every tool the agent builds
-or changes offers what it keeps through its own `functions/`: for each kind of
-thing, ones to list them, get one, and add, change and remove one.
+or changes for the person, or merges with their customization, offers what
+it keeps through its own `functions/`: for each kind of thing, ones to list
+them, get one, and add, change and remove one. Resolving a change request's
+conflicts adds none of these: only what the two sides have.
 
 ## Limits
 

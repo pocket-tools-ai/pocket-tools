@@ -55,6 +55,16 @@ const toolToReadProperty = {
 // The app refuses what does not fit the tool's schema.
 const inputAs = <Input>(input: unknown) => input as Input;
 
+// A model that names another tool to write means that one, which it can never
+// change.
+function writingInputAs<Input>(input: unknown): Input {
+	if (typeof input === 'object' && input !== null && 'tool' in input)
+		throw new Error(
+			'Only the tool being edited can be changed: another tool is only read.',
+		);
+	return input as Input;
+}
+
 /** The model reads the message. */
 async function withErrorMessage<T>(command: Promise<T>): Promise<T> {
 	try {
@@ -84,7 +94,7 @@ export function attemptTools(editorId: string) {
 		toolDefinition({
 			name: 'list_tools',
 			description:
-				"Lists the person's other tools: the id and name of each, the functions it already has and the external ones it calls. For a request that needs something another tool has, and once when you make a new tool or have one keep a new kind of thing.",
+				"Lists the person's other tools: the id and name of each, the functions it already has and the external ones it calls. Call it when you make a tool or give one a new kind of thing, to copy the definitions other tools have for that kind, and for a request that needs something another tool has.",
 			inputSchema: { type: 'object', properties: {} },
 		}).server(() => withErrorMessage(commands.attemptListTools(editorId))),
 		toolDefinition({
@@ -222,6 +232,7 @@ export function attemptTools(editorId: string) {
 				'Writes a whole text file, whether it is new or replaces one. For a small change to a large file use edit_file.',
 			inputSchema: {
 				type: 'object',
+				additionalProperties: false,
 				properties: {
 					path: pathProperty('Path inside the tool'),
 					contents: { type: 'string', description: 'The whole file' },
@@ -229,9 +240,10 @@ export function attemptTools(editorId: string) {
 				required: ['path', 'contents'],
 			},
 		}).server(async input => {
-			const { path, contents } = inputAs<{ path: string; contents: string }>(
-				input,
-			);
+			const { path, contents } = writingInputAs<{
+				path: string;
+				contents: string;
+			}>(input);
 			await withErrorMessage(
 				commands.attemptWriteFile(editorId, path, contents),
 			);
@@ -243,6 +255,7 @@ export function attemptTools(editorId: string) {
 				'Replaces the one place where `old` appears in a file with `new`. `old` must appear exactly once: include enough around the change to make it so.',
 			inputSchema: {
 				type: 'object',
+				additionalProperties: false,
 				properties: {
 					path: pathProperty('Path inside the tool'),
 					old: {
@@ -254,7 +267,7 @@ export function attemptTools(editorId: string) {
 				required: ['path', 'old', 'new'],
 			},
 		}).server(async input => {
-			const edit = inputAs<{
+			const edit = writingInputAs<{
 				path: string;
 				old: string;
 				new: string;
@@ -269,13 +282,14 @@ export function attemptTools(editorId: string) {
 			description: 'Removes a file from the tool.',
 			inputSchema: {
 				type: 'object',
+				additionalProperties: false,
 				properties: {
 					path: pathProperty('Path inside the tool'),
 				},
 				required: ['path'],
 			},
 		}).server(async input => {
-			const { path } = inputAs<{ path: string }>(input);
+			const { path } = writingInputAs<{ path: string }>(input);
 			await withErrorMessage(commands.attemptDeleteFile(editorId, path));
 			return 'done';
 		}),
@@ -285,6 +299,7 @@ export function attemptTools(editorId: string) {
 				"Runs the code of a functions/<name>/ with an input, on what the tool's scenarios.json writes and never on the person's data, and answers its output, or why it failed. What it writes is checked and thrown away. The external functions it calls give the example of their output schema.",
 			inputSchema: {
 				type: 'object',
+				additionalProperties: false,
 				properties: {
 					name: {
 						type: 'string',
@@ -297,8 +312,8 @@ export function attemptTools(editorId: string) {
 				},
 				required: ['name', 'input'],
 			},
-		}).server(input => {
-			const trying = inputAs<{ name: string; input: Value }>(input);
+		}).server(async input => {
+			const trying = writingInputAs<{ name: string; input: Value }>(input);
 			return withErrorMessage(
 				commands.attemptTryFunction(editorId, trying.name, trying.input),
 			);

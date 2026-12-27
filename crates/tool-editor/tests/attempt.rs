@@ -559,7 +559,7 @@ async fn a_customization_is_merged_with_the_rules_the_author_changed_and_checked
     assert_eq!(attempt.failing_check(nothing_wrong()).await.unwrap(), None);
 }
 
-mod other_tools {
+mod functions {
     use serde_json::json;
     use tool::testing::definition;
 
@@ -573,15 +573,15 @@ mod other_tools {
         Arc::new(list.compile())
     }
 
-    fn summary_changed_with(list: &Arc<Tool>) -> Attempt {
-        let summary = TestTool::new().name("Resum").compile();
-        let draft = Draft::of(Arc::new(summary));
+    fn resum_with_other_tool(list: &Arc<Tool>) -> Attempt {
+        let resum = TestTool::new().name("Resum").compile();
+        let draft = Draft::of(Arc::new(resum));
         let request = Request::Change("mostra què hi ha a la llista");
         Attempt::begin(&draft, vec![list.clone()], request).0
     }
 
     async fn check_calling(called: Value) -> Value {
-        let mut attempt = summary_changed_with(&list_with_items());
+        let mut attempt = resum_with_other_tool(&list_with_items());
         attempt
             .write_file("external-functions/items.json", &called.to_string())
             .unwrap();
@@ -591,7 +591,7 @@ mod other_tools {
     #[test]
     fn another_tool_and_its_functions_are_read_as_they_are() {
         let list = list_with_items();
-        let attempt = summary_changed_with(&list);
+        let attempt = resum_with_other_tool(&list);
         let listed = attempt.list_tools();
         assert!(listed.contains(&format!("- {} \"Compra\"", list.id())));
         assert!(listed.contains("has functions/items"));

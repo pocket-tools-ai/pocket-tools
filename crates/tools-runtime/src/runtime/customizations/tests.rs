@@ -775,7 +775,7 @@ async fn joans_proposal_known_accepted() -> (Device, Device, ToolId, tool::OpHas
     (marta, joan, compra, proposed)
 }
 
-async fn brought_onto_the_accepted_by_itself(joan: &Device, compra: ToolId) {
+async fn applied_on_the_accepted_version(joan: &Device, compra: ToolId) {
     reopen_on_newer_version(joan, compra).await;
     assert_eq!(state(joan, compra).await, Some(CustomizationState::Applied));
     assert_eq!(page_of(joan, compra).await, "<h1>Llista!</h1>");
@@ -790,7 +790,7 @@ async fn an_accepted_proposal_known_before_the_tool_moves_is_still_what_it_is_br
     let customization = joan.tools.customization(compra).unwrap();
     assert_eq!(customization.proposals, vec![proposed]);
 
-    brought_onto_the_accepted_by_itself(&joan, compra).await;
+    applied_on_the_accepted_version(&joan, compra).await;
     let customization = joan.tools.customization(compra).unwrap();
     assert!(customization.proposals.is_empty());
     marta.close().await;
@@ -805,7 +805,7 @@ async fn a_proposal_after_one_known_accepted_keeps_that_one_until_the_tool_moves
     let customization = joan.tools.customization(compra).unwrap();
     assert_eq!(customization.proposals, vec![proposed, second]);
 
-    brought_onto_the_accepted_by_itself(&joan, compra).await;
+    applied_on_the_accepted_version(&joan, compra).await;
     let customization = joan.tools.customization(compra).unwrap();
     assert_eq!(customization.proposals, vec![second]);
     marta.close().await;

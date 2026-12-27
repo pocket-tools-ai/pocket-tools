@@ -371,8 +371,11 @@ What another device changes of a tool's record or customization, such as
 Opening the tool opens the tool editor first, and the coding agent merges the
 two (see [Merging a customization](tool-editor.md#merging-a-customization)).
 Leaving it without saving goes back to Home, and the author's version runs
-until the person merges it. A version that arrives while the person edits is
-not undone by what they save: that is brought onto it the same way.
+until the person merges it. Meanwhile a call to a function only the
+customization added fails, from its own page and from any other tool that
+copied that function ([bridged-calls.md](bridged-calls.md)). A version that
+arrives while the person edits is not undone by what they save: that is
+brought onto it the same way.
 
 **Torna a l'original**, on the manage page, removes the customization, after
 asking. The data stays: it was always the same. Its proposals still waiting

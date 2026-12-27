@@ -294,8 +294,11 @@ impl ToolsRuntime {
         let (customization, _kept) = match customization {
             Some(customization) if customization.made_on != newest => {
                 let merge_base = self.merge_base_of(tool_id, &customization).await;
-                let on_newer =
-                    Box::pin(self.on_newer_version(&customization, merge_base, &authors_version));
+                let on_newer = Box::pin(self.customization_brought_onto(
+                    &customization,
+                    merge_base,
+                    &authors_version,
+                ));
                 match on_newer.await {
                     CustomizationOnNewerVersion::AuthorHasItAll => (None, None),
                     CustomizationOnNewerVersion::Diverged => (Some(customization), None),
@@ -393,7 +396,7 @@ impl ToolsRuntime {
         proposals.iter().filter(is_waiting).copied().collect()
     }
 
-    async fn on_newer_version(
+    async fn customization_brought_onto(
         &self,
         customization: &Customization,
         merge_base: BundleHash,
@@ -503,13 +506,13 @@ impl ToolsRuntime {
                     .collect();
                 before = now;
                 for tool_id in changed {
-                    tools.follow_change_to(tool_id).await;
+                    tools.bring_along_after_record_moved(tool_id).await;
                 }
             }
         })
     }
 
-    async fn follow_change_to(&self, tool_id: ToolId) {
+    async fn bring_along_after_record_moved(&self, tool_id: ToolId) {
         let _changing = self.changing.lock().await;
         // Removed meanwhile.
         if self.find_tool_record(tool_id).is_none() {
