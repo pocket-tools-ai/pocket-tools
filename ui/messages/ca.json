@@ -223,5 +223,6 @@
 	"change_request_tag_waiting": "Pendent",
 	"change_request_tag_accepted": "Acceptada",
 	"change_request_tag_declined": "Rebutjada",
-	"change_request_dismiss": "Treu de la llista"
+	"change_request_dismiss": "Treu",
+	"change_request_dismiss_failed": "No s'ha pogut treure la proposta"
 }

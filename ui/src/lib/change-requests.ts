@@ -99,3 +99,12 @@ export async function dismissChangeRequest(
 ) {
 	await mutate(commands.dismissChangeRequest(tool.id, request.hash));
 }
+
+/** On all the person's devices, so none of them tells of these again. */
+export async function markAnswersSeen(byTool: Map<string, string[]>) {
+	await Promise.all(
+		[...byTool].map(([toolId, hashes]) =>
+			mutate(commands.markChangeRequestAnswersSeen(toolId, hashes)),
+		),
+	);
+}

@@ -33,6 +33,6 @@ pub use tool::{OpHash, TopicId};
 pub use tool_relay::{BlobRelay, Relays};
 pub use topics::ToolTopic;
 pub use versions::{
-    ChangeRequestBundles, ChangeRequestInfo, KnownVersions, NewestVersionCheck, VersionRefusal,
-    VersionsTopic, WhyVersionIsRefused, check_author_published_in_temporary_node,
+    ChangeRequestBundles, ChangeRequestInfo, ChangeRequestNews, KnownVersions, NewestVersionCheck,
+    VersionRefusal, VersionsTopic, WhyVersionIsRefused, check_author_published_in_temporary_node,
 };

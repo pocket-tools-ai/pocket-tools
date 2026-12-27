@@ -1,15 +1,22 @@
-import { createQueries, createQuery } from '@tanstack/svelte-query';
+import {
+	type CreateQueryOptions,
+	createQueries,
+	createQuery,
+} from '@tanstack/svelte-query';
 
 import type { ChangeRequestInfo } from './bindings';
 import { toolQueries } from './queries/tools';
 
-type RequestsOfOneTool =
-	| typeof toolQueries.changeRequestsToAnswer
-	| typeof toolQueries.myChangeRequests;
+type RequestsOfOneTool<Request, Key extends readonly unknown[]> = (
+	toolId: string,
+) => CreateQueryOptions<Request[], Error, Request[], Key>;
 
 /** Of all the person's tools, newest first: those that wait for them to
  * answer, or those they asked for. */
-function requestsOfAllTools(requestsOf: RequestsOfOneTool) {
+function requestsOfAllTools<
+	Request extends ChangeRequestInfo,
+	Key extends readonly unknown[],
+>(requestsOf: RequestsOfOneTool<Request, Key>) {
 	const installed = createQuery(() => toolQueries.installed());
 	const tools = $derived(
 		(installed.data ?? []).filter(tool => !tool.isIdentityTool),
@@ -20,7 +27,7 @@ function requestsOfAllTools(requestsOf: RequestsOfOneTool) {
 	const all = $derived(
 		tools
 			.flatMap((tool, i) =>
-				(ofEachTool[i]?.data ?? []).map((request: ChangeRequestInfo) => ({
+				((ofEachTool[i]?.data ?? []) as Request[]).map(request => ({
 					tool,
 					request,
 				})),

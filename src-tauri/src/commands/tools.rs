@@ -9,7 +9,7 @@ use crate::{
     pending_installs::PendingInstalls,
 };
 use tools_runtime::{
-    ChangeRequestInfo, CustomizationState, PublishedCheck, ToolInfo, ToolsRuntime,
+    ChangeRequestInfo, CustomizationState, MyChangeRequest, PublishedCheck, ToolInfo, ToolsRuntime,
 };
 
 #[tauri::command]
@@ -37,8 +37,22 @@ pub async fn change_requests_to_answer(
 pub async fn my_change_requests(
     tools: State<'_, ToolsRuntime>,
     tool_id: ToolId,
-) -> Result<Vec<ChangeRequestInfo>, CommandError> {
+) -> Result<Vec<MyChangeRequest>, CommandError> {
     Ok(tools.my_change_requests(tool_id).await?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn mark_change_request_answers_seen(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+    change_requests: Vec<OpHash>,
+) -> Result<WithWhatChanged<()>, CommandError> {
+    run_and_report_changed_tools(
+        &tools,
+        tools.mark_change_request_answers_seen(tool_id, change_requests),
+    )
+    .await
 }
 
 #[tauri::command]

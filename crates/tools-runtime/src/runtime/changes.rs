@@ -27,6 +27,7 @@ pub struct ToolsSnapshot {
     microphone_permissions: HashMap<ToolId, Permission>,
     customizations: HashMap<ToolId, Customization>,
     dismissed_change_requests: HashMap<ToolId, HashSet<OpHash>>,
+    seen_change_request_answers: HashMap<ToolId, HashSet<OpHash>>,
     known_versions: HashMap<ToolId, KnownVersions>,
 }
 
@@ -73,13 +74,20 @@ impl ToolsSnapshot {
                 tell(ToolsChange::Tool { tool_id: *tool_id });
             }
         }
-        let (now, then) = (
-            &self.dismissed_change_requests,
-            &before.dismissed_change_requests,
-        );
-        for tool_id in now.keys().chain(then.keys()) {
-            if now.get(tool_id) != then.get(tool_id) {
-                tell(ToolsChange::ToolChangeRequests { tool_id: *tool_id });
+        for (now, then) in [
+            (
+                &self.dismissed_change_requests,
+                &before.dismissed_change_requests,
+            ),
+            (
+                &self.seen_change_request_answers,
+                &before.seen_change_request_answers,
+            ),
+        ] {
+            for tool_id in now.keys().chain(then.keys()) {
+                if now.get(tool_id) != then.get(tool_id) {
+                    tell(ToolsChange::ToolChangeRequests { tool_id: *tool_id });
+                }
             }
         }
         for &tool_id in self
@@ -111,6 +119,7 @@ impl ToolsRuntime {
             microphone_permissions: personal.microphone_permissions.clone(),
             customizations: personal.customizations.clone(),
             dismissed_change_requests: personal.dismissed_change_requests.clone(),
+            seen_change_request_answers: personal.seen_change_request_answers.clone(),
             known_versions: self.known_versions.borrow().clone(),
         }
     }

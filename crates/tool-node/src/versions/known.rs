@@ -63,7 +63,53 @@ impl VersionsTopic {
     }
 }
 
+/// What happened to a change request between two reads of what is known.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChangeRequestNews {
+    /// One this device asked for went from waiting to accepted or declined.
+    MineAnswered {
+        hash: OpHash,
+        title: String,
+        state: RequestState,
+    },
+    /// Someone asked the author for a change.
+    ArrivedToAnswer { hash: OpHash, title: String },
+}
+
+impl ChangeRequestNews {
+    pub fn change_request(&self) -> OpHash {
+        match self {
+            ChangeRequestNews::MineAnswered { hash, .. }
+            | ChangeRequestNews::ArrivedToAnswer { hash, .. } => *hash,
+        }
+    }
+}
+
 impl KnownVersions {
+    pub fn change_request_news_since(&self, before: &KnownVersions) -> Vec<ChangeRequestNews> {
+        let mut news = Vec::new();
+        for request in &self.change_requests {
+            let state_before = before.change_request(request.hash).map(|it| it.state);
+            let is_answered = matches!(
+                request.state,
+                RequestState::Accepted | RequestState::Declined
+            );
+            let (hash, title) = (request.hash, request.title.clone());
+            if request.author == self.me {
+                if is_answered && state_before == Some(RequestState::Waiting) {
+                    let state = request.state;
+                    news.push(ChangeRequestNews::MineAnswered { hash, title, state });
+                }
+            } else if self.is_author
+                && request.state == RequestState::Waiting
+                && state_before.is_none()
+            {
+                news.push(ChangeRequestNews::ArrivedToAnswer { hash, title });
+            }
+        }
+        news
+    }
+
     pub fn change_request(&self, hash: OpHash) -> Option<&ChangeRequest> {
         self.change_requests
             .iter()

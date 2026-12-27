@@ -7,8 +7,10 @@ import 'tauri-plugin-virtual-keyboard';
 
 import App from './App.svelte';
 import './app.css';
+import { commands } from './lib/bindings';
 import { useDeviceLocale } from './lib/locale';
 import { m } from './lib/paraglide/messages.js';
+import { getLocale } from './lib/paraglide/runtime.js';
 import { queryClient, refetchOnAppChanges } from './lib/queries/client';
 import { identityQueries } from './lib/queries/identity';
 import { toolQueries } from './lib/queries/tools';
@@ -18,6 +20,11 @@ import { isWebviewTooOld } from './lib/webview-too-old';
 Framework7.use(Framework7Svelte);
 useDeviceLocale();
 if (!toolOfThisWindow) {
+	commands
+		.useNotificationLanguage(getLocale())
+		.catch(error =>
+			console.error('Could not set what notifications say', error),
+		);
 	document.title = m.app_name();
 	// A phone's window has no title to set.
 	getCurrentWindow()

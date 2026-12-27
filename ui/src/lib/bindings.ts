@@ -20,9 +20,12 @@ export const commands = {
 	/**  Empty for someone else's tool. */
 	changeRequestsToAnswer: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ChangeRequestInfo[]>("change_requests_to_answer", { toolId }, options),
 	/**  Newest first. */
-	myChangeRequests: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ChangeRequestInfo[]>("my_change_requests", { toolId }, options),
+	myChangeRequests: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<MyChangeRequest[]>("my_change_requests", { toolId }, options),
 	withdrawChangeRequest: (toolId: string, changeRequest: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("withdraw_change_request", { toolId, changeRequest }, options),
 	dismissChangeRequest: (toolId: string, changeRequest: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("dismiss_change_request", { toolId, changeRequest }, options),
+	markChangeRequestAnswersSeen: (toolId: string, changeRequests: string[], options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("mark_change_request_answers_seen", { toolId, changeRequests }, options),
+	/**  The page's, so what the app says in a notification is in the language it shows. */
+	useNotificationLanguage: (language: Language, options?: InvokeOptions) => __TAURI_INVOKE<void>("use_notification_language", { language }, options),
 	deleteTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("delete_tool", { toolId }, options),
 	/**  False on a phone, which shows the tool in the one window it has. */
 	showToolWindow: (toolId: string, route: string | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("show_tool_window", { toolId, route }, options),
@@ -282,6 +285,8 @@ export type InstalledTool = {
 	customization: CustomizationState | null,
 };
 
+export type Language = "ca" | "en";
+
 export type LoggedOp = {
 	logId: string,
 	position: number,
@@ -302,6 +307,11 @@ export type MembersChangedEvent = {
 	topicId: string,
 };
 
+export type MyChangeRequest = {
+	/**  Never of one still waiting. */
+	isAnswerSeen: boolean,
+} & ChangeRequestInfo;
+
 export type NewOperationsEvent = {
 	origin: CallOrigin,
 } & GrownLog;
@@ -311,7 +321,7 @@ export type Op = {
 	timestamp: number,
 } & WrittenOp;
 
-export type OpenRequest = { kind: "toolLink"; link: string } | { kind: "toolFile"; file: string } | { kind: "notification"; toolId: string; route: string | null } | 
+export type OpenRequest = { kind: "toolLink"; link: string } | { kind: "toolFile"; file: string } | { kind: "notification"; toolId: string; route: string | null } | { kind: "changeRequestNotification"; toolId: string; changeRequest: string } | 
 /**  From the tool's own window, which has no way to the coding agent. */
 { kind: "toolToFix"; toolId: string; request: string };
 

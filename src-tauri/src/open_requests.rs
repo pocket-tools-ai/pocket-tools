@@ -7,10 +7,12 @@ use serde::Serialize;
 use tauri::{AppHandle, Listener, Manager, Url};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_specta::Event;
-use tool::ToolId;
+use tool::{OpHash, ToolId};
 
 use crate::{
-    commands::CommandError, notifications::parse_app_route, opened_tool_files::is_tool_file,
+    commands::CommandError,
+    notifications::{change_requests::parse_requests_route, parse_app_route},
+    opened_tool_files::is_tool_file,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -29,6 +31,10 @@ pub enum OpenRequest {
     Notification {
         tool_id: ToolId,
         route: Option<String>,
+    },
+    ChangeRequestNotification {
+        tool_id: ToolId,
+        change_request: OpHash,
     },
     /// From the tool's own window, which has no way to the coding agent.
     ToolToFix {
@@ -169,7 +175,14 @@ impl NotificationTap {
         if self.action_id != "tap" {
             return None;
         }
-        let (tool_id, route) = parse_app_route(self.notification.route.as_deref()?)?;
+        let tapped_route = self.notification.route.as_deref()?;
+        if let Some((tool_id, change_request)) = parse_requests_route(tapped_route) {
+            return Some(OpenRequest::ChangeRequestNotification {
+                tool_id,
+                change_request,
+            });
+        }
+        let (tool_id, route) = parse_app_route(tapped_route)?;
         Some(OpenRequest::Notification { tool_id, route })
     }
 }

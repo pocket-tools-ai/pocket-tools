@@ -5,7 +5,10 @@ use serde_json::{Value, json};
 use tool::{Author, BundleHash, OpHash, ToolBundle, ToolId, testing::TestTool};
 
 pub use crate::personal_space::ToolRecord;
-use crate::{DataFolder, PublishedCheck, ToolsChange, ToolsRuntime};
+use tokio::sync::mpsc::UnboundedReceiver;
+use tool_node::ChangeRequestNews;
+
+use crate::{DataFolder, PublishedCheck, ToolEvent, ToolEventKind, ToolsChange, ToolsRuntime};
 pub use tool_node::testing::until;
 
 pub async fn wait_for_changes(
@@ -52,6 +55,7 @@ pub struct Device {
     _folder: tempfile::TempDir,
     data_folder: DataFolder,
     pub tools: ToolsRuntime,
+    tool_events: std::sync::Mutex<UnboundedReceiver<ToolEvent>>,
 }
 
 impl Device {
@@ -59,14 +63,38 @@ impl Device {
         let folder = tempfile::tempdir().unwrap();
         let data_folder = DataFolder::new(folder.path().into()).unwrap();
         // No iroh relay: devices in a test reach each other on this computer.
-        let (tools, _) = ToolsRuntime::open_in(data_folder.clone(), Some(relay.relays()), None)
-            .await
-            .unwrap();
+        let (tools, tool_events) =
+            ToolsRuntime::open_in(data_folder.clone(), Some(relay.relays()), None)
+                .await
+                .unwrap();
         Device {
             _folder: folder,
             data_folder,
             tools,
+            tool_events: std::sync::Mutex::new(tool_events),
         }
+    }
+
+    /// What a runtime knows of the versions as it starts: nothing until it
+    /// reads each tool's. A runtime can't open on the same folder again in the
+    /// same process, so this stands in for the app starting again.
+    pub async fn as_if_started_again(&self) {
+        for record in self.tools.tool_records() {
+            self.tools.close(record.tool_id).await;
+        }
+        self.tools.forget_known_versions();
+    }
+
+    /// What the runtime told of change requests since this was last asked.
+    pub fn change_request_news(&self) -> Vec<ChangeRequestNews> {
+        let mut events = self.tool_events.lock().unwrap();
+        let mut news = Vec::new();
+        while let Ok(ToolEvent { kind, .. }) = events.try_recv() {
+            if let ToolEventKind::ChangeRequestNews(told) = kind {
+                news.push(told);
+            }
+        }
+        news
     }
 
     pub fn author(&self) -> Author {

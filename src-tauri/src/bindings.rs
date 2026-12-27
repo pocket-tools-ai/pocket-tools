@@ -19,6 +19,8 @@ pub fn typed_commands_and_events() -> Builder<Wry> {
             commands::tools::my_change_requests,
             commands::tools::withdraw_change_request,
             commands::tools::dismiss_change_request,
+            commands::tools::mark_change_request_answers_seen,
+            commands::notifications::use_notification_language,
             commands::tools::delete_tool,
             commands::tools::show_tool_window,
             commands::tools::check_tool_link,

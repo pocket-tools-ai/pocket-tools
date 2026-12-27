@@ -1,6 +1,7 @@
 //! A notification is not shown when the person is looking at the very place in the tool it would
 //! open; elsewhere in the tool, it still shows.
 
+pub mod change_requests;
 mod notified_operations;
 #[cfg(mobile)]
 pub mod push;
@@ -22,6 +23,24 @@ pub async fn show(app: &AppHandle, tool_id: ToolId, hash: &OpHash, notification:
     {
         return;
     }
+    let route = app_route(tool_id, notification.route.as_deref());
+    show_notification(
+        app,
+        &notification.title,
+        &notification.body,
+        route,
+        notification.thread.as_deref(),
+    );
+}
+
+/// `app_route` is what a tap on it opens.
+fn show_notification(
+    app: &AppHandle,
+    title: &str,
+    body: &str,
+    app_route: String,
+    thread: Option<&str>,
+) {
     let notifications = app.notification();
     // Asked the first time there is something to show.
     let allowed = match notifications.permission_state() {
@@ -37,15 +56,15 @@ pub async fn show(app: &AppHandle, tool_id: ToolId, hash: &OpHash, notification:
     }
     let mut shown = notifications
         .builder()
-        .title(&notification.title)
-        .body(&notification.body)
-        .route(app_route(tool_id, notification.route.as_deref()))
+        .title(title)
+        .body(body)
+        .route(app_route)
         .auto_cancel();
-    if let Some(thread) = &notification.thread {
+    if let Some(thread) = thread {
         shown = shown.group(thread);
     }
     if let Err(error) = shown.show() {
-        log::warn!("A notification of {tool_id} could not be shown: {error}");
+        log::warn!("A notification could not be shown: {error}");
     }
 }
 
@@ -74,7 +93,12 @@ pub fn parse_app_route(app_route: &str) -> Option<(ToolId, Option<String>)> {
 
 /// False if it was claimed before.
 pub async fn claim_notification(notified: &NotifiedOperations, hash: &OpHash) -> bool {
-    notified.claim(hash).await.unwrap_or_else(|error| {
+    claim_notification_of(notified, hash, b"").await
+}
+
+/// What happened to the operation, `what`, is claimed apart from what else happens to it.
+async fn claim_notification_of(notified: &NotifiedOperations, hash: &OpHash, what: &[u8]) -> bool {
+    notified.claim(hash, what).await.unwrap_or_else(|error| {
         log::warn!("Showing a notification not knowing if it was: {error}");
         true
     })

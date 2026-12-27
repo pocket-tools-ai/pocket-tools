@@ -6,6 +6,7 @@ import {
 	commands,
 	events,
 } from './bindings';
+import { showChangeRequest } from './change-request-to-show.svelte';
 import { alertFailure, withPreloader } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
@@ -75,6 +76,8 @@ async function handleOpenRequest(opened: OpenRequest) {
 			return installFromFile(opened.file);
 		case 'notification':
 			return showTool(opened.toolId, opened.route ?? undefined);
+		case 'changeRequestNotification':
+			return showChangeRequest(opened.toolId, opened.changeRequest);
 		case 'toolToFix':
 			await openEditorToFix(opened.toolId, { text: opened.request });
 	}

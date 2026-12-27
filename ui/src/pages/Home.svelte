@@ -22,7 +22,11 @@
 	import { alertOnFailure } from '../lib/dialogs';
 	import { m } from '../lib/paraglide/messages.js';
 	import { showEditor } from '../lib/show-editor';
-	import { requestsToAnswer } from '../lib/requests-of-all-tools.svelte';
+	import { countUnseenAnswers } from '../lib/change-request-answers';
+	import {
+		myRequests,
+		requestsToAnswer,
+	} from '../lib/requests-of-all-tools.svelte';
 	import RequestsTab from './home/RequestsTab.svelte';
 	import SettingsTab from './home/SettingsTab.svelte';
 	import ToolsTab from './home/ToolsTab.svelte';
@@ -50,7 +54,11 @@
 	type TabId = (typeof TABS)[number]['id'];
 
 	let shown = $state<TabId>('tools');
-	const requests = requestsToAnswer();
+	const toAnswer = requestsToAnswer();
+	const sent = myRequests();
+	const requestsBadge = $derived(
+		toAnswer.all.length + countUnseenAnswers(sent.all),
+	);
 	const title = $derived(TABS.find(tab => tab.id === shown)!.title());
 
 	/** A tool is made in the tool editor, by talking: it begins there from
@@ -98,9 +106,9 @@
 			>
 				<i class="icon">
 					<MdiIcon path={tab.icon} />
-					{#if tab.id === 'requests' && requests.all.length > 0}
+					{#if tab.id === 'requests' && requestsBadge > 0}
 						<span class="badge color-red" data-testid="home-requests-badge">
-							{requests.all.length}
+							{requestsBadge}
 						</span>
 					{/if}
 				</i>
@@ -139,7 +147,9 @@
 				{#if tab.id === 'tools'}
 					<ToolsTab />
 				{:else if tab.id === 'requests'}
-					<div class="column"><RequestsTab /></div>
+					<div class="column">
+						<RequestsTab isShown={shown === 'requests'} />
+					</div>
 				{:else}
 					<div class="column"><SettingsTab /></div>
 				{/if}

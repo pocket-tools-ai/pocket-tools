@@ -12,8 +12,8 @@ pub use personal_space::{Permission, PersonalSpaceError};
 pub use runtime::{
     AllowedForNow, AvatarChange, BridgedCallError, BridgedCallPermissions, CallTargets,
     CallingTool, CheckedTool, CustomizationState, CustomizationToMerge, DataCopy, DecisionNeeded,
-    FetchSharedBundleError, IdentityPermission, InstalledTool, KeptBundle, PublishedCheck,
-    RequestWording, ToolEvent, ToolEventKind, ToolInfo, ToolsChange, ToolsRuntime,
+    FetchSharedBundleError, IdentityPermission, InstalledTool, KeptBundle, MyChangeRequest,
+    PublishedCheck, RequestWording, ToolEvent, ToolEventKind, ToolInfo, ToolsChange, ToolsRuntime,
     ToolsRuntimeError, ToolsSnapshot, UndecidedCall, run_blocking,
 };
-pub use tool_node::{ChangeRequestBundles, ChangeRequestInfo};
+pub use tool_node::{ChangeRequestBundles, ChangeRequestInfo, ChangeRequestNews};

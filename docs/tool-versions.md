@@ -462,6 +462,43 @@ into one live list per tool, which the launcher subscribes to:
   answered one has nothing to do.
   An accepted one reaches them as any version does, the next time they open
   the tool.
+  An answered one is put away like a notification: swiped aside (a part
+  swipe shows **Treu**), or with the × at the end of its row. It is kept in
+  the personal space (`ChangeRequestDismissed`), so it is gone from the list
+  on all the person's devices.
+
+On a wide window (where Home's tabs go down the side) the sheet is a dialog
+in the middle of the window instead.
+
+The badge of **Propostes de canvis** also counts **answers not seen yet**:
+answers to the person's own requests until they have looked at them. One is
+seen once the tab shows it under **Enviades**, or its sheet opens. That is kept
+in the personal space too (`ChangeRequestAnswersSeen`, a tool's requests seen
+at once), so seeing it on one device counts on all of them; `my_change_requests`
+says of each whether its answer was seen.
+
+**The device also tells by a system notification**, titled with the tool's
+name, in the language the app shows (Catalan or English):
+
+- to whoever asked, when a request of theirs goes from waiting to accepted or
+  declined, and its answer isn't seen yet: "S'ha acceptat la teva proposta
+  «Fons vermell»" or "S'ha rebutjat…" ("Your proposal «Fons vermell» was
+  accepted", "…was declined");
+- to the author, when a new request arrives: "T'han proposat un canvi:
+  «Fons vermell»" ("You've been proposed a change: «Fons vermell»").
+
+Without a title, the «…» is left out. Tapping one opens the tab, with that
+request's sheet. `tools-runtime` finds these as it reads what is known of a
+tool's versions again: what changed since the read before is news, and the
+first read of a tool since the app started is only what was known already, so
+nothing known at start is told again. The app shows each once per request and
+what happened to it on this device, claimed with the operations it notified
+(which the app keeps across restarts). The page tells the app which language
+it shows as it starts.
+
+While the app is closed nothing is told: there is no push for these. The
+answer, or the request, is noticed at the next start or return to the
+foreground, when the app catches up.
 
 #### Looking at one
 

@@ -128,6 +128,11 @@ pub(crate) enum PersonalOp {
         tool_id: ToolId,
         change_request: OpHash,
     },
+    /// Answers to requests of this person's that they have looked at.
+    ChangeRequestAnswersSeen {
+        tool_id: ToolId,
+        change_requests: Vec<OpHash>,
+    },
 }
 
 #[derive(Clone, Debug, Default)]
@@ -139,6 +144,7 @@ pub(crate) struct PersonalSpaceContents {
     pub microphone_permissions: HashMap<ToolId, Permission>,
     pub customizations: HashMap<ToolId, Customization>,
     pub dismissed_change_requests: HashMap<ToolId, HashSet<OpHash>>,
+    pub seen_change_request_answers: HashMap<ToolId, HashSet<OpHash>>,
     // What this device publishes is applied as it is published, and then
     // arrives like anyone's.
     applied: HashSet<Hash>,
@@ -175,6 +181,7 @@ impl PersonalSpaceContents {
                     .retain(|(caller, _), _| *caller != tool_id);
                 self.microphone_permissions.remove(&tool_id);
                 self.dismissed_change_requests.remove(&tool_id);
+                self.seen_change_request_answers.remove(&tool_id);
                 self.customizations.remove(&tool_id);
             }
             PersonalOp::GrantBridgedCallPermission(call) => {
@@ -211,6 +218,15 @@ impl PersonalSpaceContents {
                     .entry(tool_id)
                     .or_default()
                     .insert(change_request);
+            }
+            PersonalOp::ChangeRequestAnswersSeen {
+                tool_id,
+                change_requests,
+            } => {
+                self.seen_change_request_answers
+                    .entry(tool_id)
+                    .or_default()
+                    .extend(change_requests);
             }
         }
         true

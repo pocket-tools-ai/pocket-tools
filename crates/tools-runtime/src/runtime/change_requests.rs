@@ -4,12 +4,15 @@
 use std::{collections::HashSet, sync::atomic::Ordering, time::Duration};
 
 use futures::StreamExt;
+use serde::Serialize;
 use tool::{BundleHash, OpHash, ToolBundle, ToolId};
-use tool_node::{ChangeRequestBundles, ChangeRequestInfo, KnownVersions, ToolNode};
+use tool_node::{
+    ChangeRequestBundles, ChangeRequestInfo, ChangeRequestNews, KnownVersions, ToolNode,
+};
 use tool_store::{MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, RequestState};
 
 use super::{
-    ToolsRuntime, ToolsRuntimeError,
+    ToolEvent, ToolEventKind, ToolsRuntime, ToolsRuntimeError,
     customizations::{PreparedCustomization, withdraw_waiting},
     versions::VERSIONS_TIMEOUT,
 };
@@ -28,16 +31,72 @@ pub struct RequestWording {
     pub summary: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MyChangeRequest {
+    #[serde(flatten)]
+    pub info: ChangeRequestInfo,
+    /// Never of one still waiting.
+    pub is_answer_seen: bool,
+}
+
+impl std::ops::Deref for MyChangeRequest {
+    type Target = ChangeRequestInfo;
+
+    fn deref(&self) -> &ChangeRequestInfo {
+        &self.info
+    }
+}
+
 impl ToolsRuntime {
+    /// The first read of a tool's since the runtime started is what was known
+    /// already: only what changes after it is news.
     pub(super) async fn refresh_known_versions(
         &self,
         node: &ToolNode,
     ) -> Result<(), tool_store::StoreError> {
         let known = node.versions().known_versions().await?;
         let tool_id = node.tool().id();
-        self.known_versions
-            .send_if_modified(|all| all.insert(tool_id, known.clone()).as_ref() != Some(&known));
+        let mut before = None;
+        self.known_versions.send_if_modified(|all| {
+            before = all.insert(tool_id, known.clone());
+            before.as_ref() != Some(&known)
+        });
+        if let Some(before) = before {
+            self.tell_change_request_news(tool_id, known.change_request_news_since(&before));
+        }
         Ok(())
+    }
+
+    #[cfg(feature = "testing")]
+    pub fn forget_known_versions(&self) {
+        self.known_versions.send_replace(Default::default());
+    }
+
+    /// Not of an answer the person has seen, or put away, on another device.
+    fn tell_change_request_news(&self, tool_id: ToolId, news: Vec<ChangeRequestNews>) {
+        let looked_at = self.change_requests_looked_at(tool_id);
+        for news in news {
+            if let ChangeRequestNews::MineAnswered { hash, .. } = &news
+                && looked_at.contains(hash)
+            {
+                continue;
+            }
+            let kind = ToolEventKind::ChangeRequestNews(news);
+            let _ = self.tool_events.send(ToolEvent { tool_id, kind });
+        }
+    }
+
+    fn change_requests_looked_at(&self, tool_id: ToolId) -> HashSet<OpHash> {
+        let personal = self.personal_space.contents();
+        let personal = personal.borrow();
+        let seen = personal.seen_change_request_answers.get(&tool_id);
+        let dismissed = personal.dismissed_change_requests.get(&tool_id);
+        seen.into_iter()
+            .chain(dismissed)
+            .flatten()
+            .copied()
+            .collect()
     }
 
     /// Newest first.
@@ -55,27 +114,50 @@ impl ToolsRuntime {
     pub async fn my_change_requests(
         &self,
         tool_id: ToolId,
-    ) -> Result<Vec<ChangeRequestInfo>, ToolsRuntimeError> {
-        Ok(match self.known_versions_of(tool_id)? {
-            Some(known) => {
-                let dismissed = self.dismissed_change_requests(tool_id);
-                let mine = known.my_change_requests(&self.blobs).await;
-                mine.into_iter()
-                    .filter(|request| !dismissed.contains(&request.hash))
-                    .collect()
-            }
-            None => Vec::new(),
-        })
+    ) -> Result<Vec<MyChangeRequest>, ToolsRuntimeError> {
+        let Some(known) = self.known_versions_of(tool_id)? else {
+            return Ok(Vec::new());
+        };
+        let mine = known.my_change_requests(&self.blobs).await;
+        let personal = self.personal_space.contents();
+        let personal = personal.borrow();
+        let dismissed = personal.dismissed_change_requests.get(&tool_id);
+        let seen = personal.seen_change_request_answers.get(&tool_id);
+        fn is_in(hashes: Option<&HashSet<OpHash>>, hash: &OpHash) -> bool {
+            hashes.is_some_and(|hashes| hashes.contains(hash))
+        }
+        Ok(mine
+            .into_iter()
+            .filter(|request| !is_in(dismissed, &request.hash))
+            .map(|info| MyChangeRequest {
+                is_answer_seen: info.state != RequestState::Waiting && is_in(seen, &info.hash),
+                info,
+            })
+            .collect())
     }
 
-    fn dismissed_change_requests(&self, tool_id: ToolId) -> HashSet<OpHash> {
-        let personal = self.personal_space.contents();
-        let dismissed = personal
-            .borrow()
-            .dismissed_change_requests
-            .get(&tool_id)
-            .cloned();
-        dismissed.unwrap_or_default()
+    /// Those still waiting, or not this device's, are left out.
+    pub async fn mark_change_request_answers_seen(
+        &self,
+        tool_id: ToolId,
+        change_requests: Vec<OpHash>,
+    ) -> Result<(), ToolsRuntimeError> {
+        let mine = self.my_change_requests(tool_id).await?;
+        let answered_unseen: Vec<OpHash> = mine
+            .iter()
+            .filter(|request| request.state != RequestState::Waiting && !request.is_answer_seen)
+            .map(|request| request.hash)
+            .filter(|hash| change_requests.contains(hash))
+            .collect();
+        if answered_unseen.is_empty() {
+            return Ok(());
+        }
+        let seen = PersonalOp::ChangeRequestAnswersSeen {
+            tool_id,
+            change_requests: answered_unseen,
+        };
+        self.personal_space.publish(seen).await?;
+        Ok(())
     }
 
     /// Only one of this device's already answered: one waiting is withdrawn.

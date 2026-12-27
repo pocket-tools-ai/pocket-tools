@@ -23,7 +23,7 @@ pub use bridged_calls::{
     AllowedForNow, BridgedCallError, BridgedCallPermissions, CallTargets, CallingTool,
     DecisionNeeded, UndecidedCall,
 };
-pub use change_requests::RequestWording;
+pub use change_requests::{MyChangeRequest, RequestWording};
 pub use changes::{ToolsChange, ToolsSnapshot};
 pub use customizations::{CustomizationState, CustomizationToMerge, KeptBundle};
 pub use data_copy::DataCopy;

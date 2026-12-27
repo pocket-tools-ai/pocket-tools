@@ -6,7 +6,7 @@ mod refusal;
 mod updates;
 
 pub use change_request_bundles::ChangeRequestBundles;
-pub use known::{ChangeRequestInfo, KnownVersions};
+pub use known::{ChangeRequestInfo, ChangeRequestNews, KnownVersions};
 pub use refusal::VersionRefusal;
 pub use updates::{
     NewestVersionCheck, WhyVersionIsRefused, check_author_published_in_temporary_node,

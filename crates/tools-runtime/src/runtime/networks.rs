@@ -11,7 +11,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 use tool::{Notification, OpHash, Tool, ToolId};
-use tool_node::{NewestVersionCheck, NodeEvent, ToolNode, ToolNodeConfig};
+use tool_node::{ChangeRequestNews, NewestVersionCheck, NodeEvent, ToolNode, ToolNodeConfig};
 use tool_store::StoreEvent;
 
 use super::{ToolsRuntime, ToolsRuntimeError, locked};
@@ -32,6 +32,7 @@ pub enum ToolEventKind {
         hash: OpHash,
         notification: Notification,
     },
+    ChangeRequestNews(ChangeRequestNews),
 }
 
 // Each network is locked on its own: opening one, or waiting for one to

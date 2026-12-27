@@ -223,5 +223,6 @@
 	"change_request_tag_waiting": "Waiting",
 	"change_request_tag_accepted": "Accepted",
 	"change_request_tag_declined": "Declined",
-	"change_request_dismiss": "Remove from the list"
+	"change_request_dismiss": "Remove",
+	"change_request_dismiss_failed": "The proposal could not be removed"
 }

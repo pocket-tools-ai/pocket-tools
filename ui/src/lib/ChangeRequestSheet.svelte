@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
-	import { Block, Button, Chip, Sheet } from 'framework7-svelte';
+	import { Block, Button, Chip, Popup, Sheet } from 'framework7-svelte';
 	import { onMount } from 'svelte';
 
 	import type { ChangeRequestInfo } from './bindings';
+	import { unseenAnswersByTool } from './change-request-answers';
 	import {
-		dismissChangeRequest,
+		markAnswersSeen,
 		myRequestStateTag,
 		requestFlags,
 		tryOutChangeRequest,
@@ -27,6 +28,9 @@
 		onclose(): void;
 	} = $props();
 
+	// Where Home's tabs go down the side: a computer's window, where a sheet
+	// would span all of it.
+	const isWide = matchMedia('(min-width: 960px)').matches;
 	let opened = $state(false);
 	let isBusy = $state(false);
 
@@ -77,42 +81,67 @@
 		if (!isMine)
 			return {
 				label: m.change_request_review(),
+				isDestructive: false,
 				act: () =>
 					whileBusy(async () => {
 						opened = false;
 						await tryOutChangeRequest(tool.id, shown);
 					}),
 			};
-		if (isWaiting)
-			return {
-				label: m.change_request_withdraw(),
-				color: 'red',
-				act: () =>
-					whileBusy(async () => {
-						if (await withdrawChangeRequest(tool, shown)) opened = false;
-					}),
-			};
+		if (!isWaiting) return undefined;
 		return {
-			label: m.change_request_dismiss(),
+			label: m.change_request_withdraw(),
+			isDestructive: true,
 			act: () =>
 				whileBusy(async () => {
-					await dismissChangeRequest(tool, shown);
-					opened = false;
+					if (await withdrawChangeRequest(tool, shown)) opened = false;
 				}),
 		};
 	});
+
+	let isMarkedSeen = false;
+	$effect(() => {
+		if (!isMine || isMarkedSeen || !mine.data) return;
+		const unseen = unseenAnswersByTool(
+			mine.data
+				.filter(request => request.hash === hash)
+				.map(request => ({ tool, request })),
+		);
+		if (unseen.size === 0) return;
+		isMarkedSeen = true;
+		markAnswersSeen(unseen).catch(error =>
+			console.error('Could not mark the answer as seen', error),
+		);
+	});
 </script>
 
-<Sheet
-	{opened}
-	class="change-request-sheet"
-	backdrop
-	closeByBackdropClick
-	swipeToClose
-	onSheetClosed={onclose}
-	data-testid="change-request-sheet"
->
-	<div class="swipe-handler"></div>
+{#if isWide}
+	<Popup
+		{opened}
+		class="change-request-sheet change-request-dialog"
+		backdrop
+		closeByBackdropClick
+		onPopupClosed={onclose}
+		data-testid="change-request-sheet"
+	>
+		{@render content()}
+	</Popup>
+{:else}
+	<Sheet
+		{opened}
+		class="change-request-sheet"
+		backdrop
+		closeByBackdropClick
+		swipeToClose
+		onSheetClosed={onclose}
+		data-testid="change-request-sheet"
+	>
+		<div class="swipe-handler"></div>
+		{@render content()}
+	</Sheet>
+{/if}
+
+{#snippet content()}
 	{#if request}
 		<Block>
 			<div class="tool">
@@ -140,10 +169,11 @@
 			{/if}
 			{#if action}
 				<Button
-					fill
+					fill={!action.isDestructive}
+					outline={action.isDestructive}
 					large
 					round
-					color={action.color}
+					color={action.isDestructive ? 'red' : undefined}
 					disabled={isBusy}
 					onClick={action.act}
 					data-testid="change-request-sheet-action"
@@ -153,7 +183,7 @@
 			{/if}
 		</Block>
 	{/if}
-</Sheet>
+{/snippet}
 
 <style>
 	:global(.change-request-sheet) {
@@ -170,6 +200,22 @@
 	:global(.change-request-sheet .block) {
 		margin: 0;
 		padding-block: 20px calc(16px + var(--f7-safe-area-bottom));
+	}
+
+	/* Centred as a dialog, as tall as what it says, also in a window too
+	   short for Framework7's own centred popup. */
+	:global(.popup.change-request-sheet.change-request-dialog) {
+		inset: 0;
+		margin: auto;
+		width: min(520px, calc(100% - 32px));
+		height: fit-content;
+		max-height: 85vh;
+		overflow-y: auto;
+		border-radius: var(--f7-popup-tablet-border-radius);
+	}
+
+	:global(.change-request-dialog .block) {
+		padding: 24px;
 	}
 
 	.tool {

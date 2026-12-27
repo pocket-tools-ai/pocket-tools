@@ -104,6 +104,7 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let state = tauri::async_runtime::block_on(app_state::AppState::get_or_open(files))?;
     app.manage(pending_installs::PendingInstalls::default());
     app.manage(notifications::RouteOnScreenRequests::default());
+    app.manage(notifications::change_requests::NotificationLanguage::default());
     #[cfg(desktop)]
     app.manage(tool_windows::ToolWindows::default());
     app.manage(state.tools.clone());
@@ -123,6 +124,12 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                     }
                     tools_runtime::ToolEventKind::Notification { hash, notification } => {
                         notifications::show(&shown_in, tool_id, &hash, notification).await
+                    }
+                    tools_runtime::ToolEventKind::ChangeRequestNews(news) => {
+                        let showing = notifications::change_requests::show_change_request_news(
+                            &shown_in, tool_id, news,
+                        );
+                        showing.await
                     }
                 }
             }
