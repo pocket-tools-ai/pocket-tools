@@ -108,7 +108,7 @@ fn accepted_by_an_in_memory_topic(tool: &Tool, written: &[Written]) -> Vec<bool>
         .iter()
         .map(|written| {
             let ReceivedOp { op, .. } = written.as_received(tool);
-            let accepted = in_memory_topic.validate(&op.written) == Ok(Ok(()));
+            let accepted = in_memory_topic.validate(&op.written).is_accepted();
             if accepted {
                 in_memory_topic.add_accepted_op(op.hash, op.written);
             } else {

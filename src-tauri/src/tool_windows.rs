@@ -47,10 +47,6 @@ pub async fn show(
 ) -> tauri::Result<()> {
     let windows = app.state::<ToolWindows>();
     let _opening = windows.0.lock().await;
-    if let Some(window) = app.get_webview_window(&label(tool_id)) {
-        window.unminimize()?;
-        return window.set_focus();
-    }
     let mut query = reqwest::Url::parse("tauri://localhost/").expect("a URL");
     query
         .query_pairs_mut()
@@ -59,6 +55,15 @@ pub async fn show(
         query.query_pairs_mut().append_pair("route", route);
     }
     let query = query.query().unwrap_or_default().to_string();
+    if let Some(window) = app.get_webview_window(&label(tool_id)) {
+        if route.is_some() {
+            let mut page = window.url()?;
+            page.set_query(Some(&query));
+            window.navigate(page)?;
+        }
+        window.unminimize()?;
+        return window.set_focus();
+    }
     let page = WebviewUrl::App(format!("index.html?{query}").into());
     let window = WebviewWindowBuilder::new(app, label(tool_id), page)
         .title(title)

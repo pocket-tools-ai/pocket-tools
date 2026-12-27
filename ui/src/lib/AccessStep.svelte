@@ -37,8 +37,9 @@
 	async function runAccountAction(
 		doing: () => Promise<boolean | void>,
 		failed: string,
+		refused?: string,
 	) {
-		if (await accountAction.run(doing, failed)) ondone();
+		if (await accountAction.run(doing, failed, refused)) ondone();
 	}
 </script>
 
@@ -75,7 +76,12 @@
 	<Button
 		round
 		large
-		onClick={() => runAccountAction(handOverPlanFromStore, m.plan_not_found())}
+		onClick={() =>
+			runAccountAction(
+				handOverPlanFromStore,
+				m.plan_restore_failed(),
+				m.plan_not_found(),
+			)}
 		disabled={accountAction.busy}
 	>
 		{m.plan_restore()}

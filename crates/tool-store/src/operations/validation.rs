@@ -1,5 +1,5 @@
 use rusqlite::Connection;
-use tool::{MissingOp, OpHash, RulesHash, Tool};
+use tool::{MissingOp, OpHash, RulesHash, RulesVerdict, Tool};
 
 use super::{
     ReadableOps,
@@ -74,18 +74,14 @@ impl<'a> ToolTopicsValidator<'a> {
         connection: &Connection,
         topic_type: &str,
         stored: &StoredOp,
-    ) -> rusqlite::Result<Result<Verdict, MissingOp>> {
-        let verdict = ReadableOps::with_readable_ops(
+    ) -> rusqlite::Result<RulesVerdict> {
+        ReadableOps::with_readable_ops(
             connection,
             &stored.topic,
             &self.rules_oldest_first,
             &stored.op.written.rules,
             |readable| self.tool.validate(topic_type, &stored.op.written, readable),
-        )?;
-        Ok(verdict.map(|verdict| match verdict {
-            Ok(()) => Verdict::Ready,
-            Err(_) => Verdict::Rejected,
-        }))
+        )
     }
 }
 
@@ -109,8 +105,9 @@ impl TopicValidator for ToolTopicsValidator<'_> {
         let verdict = match self.validate_dependencies(connection, &stored)? {
             Verdict::Ready => {
                 match self.validate_by_tool_rules(connection, &topic_type, &stored)? {
-                    Ok(verdict) => verdict,
-                    Err(MissingOp(missing)) => {
+                    RulesVerdict::Accepted => Verdict::Ready,
+                    RulesVerdict::Refused(_) => Verdict::Rejected,
+                    RulesVerdict::NamesMissingOp(MissingOp(missing)) => {
                         queries::set_waiting_for(connection, hash, &missing)?;
                         return Ok(None);
                     }

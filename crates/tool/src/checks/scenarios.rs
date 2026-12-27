@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::{
-    Author, InMemoryTopic, OpHash, OpTypeLookup, Problem, ProblemKind, Tool, WrittenOp,
-    bundle::layout::SCENARIOS_PATH,
+    Author, InMemoryTopic, OpHash, OpTypeLookup, Problem, ProblemKind, RulesVerdict, Tool,
+    WrittenOp, bundle::layout::SCENARIOS_PATH,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -139,8 +139,8 @@ fn play_topic<'a>(
             hash_by_name.insert(name.clone(), hash);
         }
         match (in_memory_topic.validate(&op), step.refused) {
-            (Ok(Ok(())), false) => in_memory_topic.add_accepted_op(hash, op),
-            (Ok(Ok(())), true) => {
+            (RulesVerdict::Accepted, false) => in_memory_topic.add_accepted_op(hash, op),
+            (RulesVerdict::Accepted, true) => {
                 in_memory_topic.record_refused_op(hash);
                 problems.push(Problem::new(
                     SCENARIOS_PATH,
@@ -149,7 +149,7 @@ fn play_topic<'a>(
                     )),
                 ));
             }
-            (Ok(Err(refusal)), refused) => {
+            (RulesVerdict::Refused(refusal), refused) => {
                 in_memory_topic.record_refused_op(hash);
                 if !refused {
                     problems.push(Problem::new(
@@ -160,7 +160,7 @@ fn play_topic<'a>(
                     ));
                 }
             }
-            (Err(missing), false) => problems.push(Problem::new(
+            (RulesVerdict::NamesMissingOp(missing), false) => problems.push(Problem::new(
                 SCENARIOS_PATH,
                 ProblemKind::ScenarioRefused(format!(
                     "{at} should be accepted, but {missing}: no earlier step wrote it"
@@ -168,7 +168,7 @@ fn play_topic<'a>(
             )),
             // On a device it would wait forever, so what names it is never
             // accepted either.
-            (Err(_), true) => in_memory_topic.record_refused_op(hash),
+            (RulesVerdict::NamesMissingOp(_), true) => in_memory_topic.record_refused_op(hash),
         }
     }
     (in_memory_topic, problems)

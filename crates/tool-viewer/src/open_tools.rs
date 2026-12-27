@@ -76,15 +76,7 @@ fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// It signs nothing anyone reads, so a new one is as good.
 pub fn credentials_in(data_dir: &Path) -> io::Result<Credentials> {
     std::fs::create_dir_all(data_dir)?;
-    let path = data_dir.join("credentials.json");
-    if let Ok(stored) = std::fs::read(&path)
-        && let Ok(credentials) = serde_json::from_slice(&stored)
-    {
-        return Ok(credentials);
-    }
-    let credentials = Credentials::generate();
-    std::fs::write(&path, serde_json::to_vec(&credentials)?)?;
-    Ok(credentials)
+    tool_node::load_or_create_credentials(data_dir)
 }
 
 fn touch(dir: &Path) -> io::Result<()> {
@@ -231,7 +223,14 @@ impl OpenTools {
             }
             return Err(ViewError::NotPublished);
         }
-        let node = match node.versions().check_newest_version(bundle).await? {
+        let checked = match node.versions().check_newest_version(bundle).await {
+            Ok(checked) => checked,
+            Err(error) => {
+                node.close().await;
+                return Err(error.into());
+            }
+        };
+        let node = match checked {
             NewestVersionCheck::Ready { tool, bundle } => {
                 node.close().await;
                 locked(&self.0.tool_id_by_bundle).insert(bundle, tool_id);

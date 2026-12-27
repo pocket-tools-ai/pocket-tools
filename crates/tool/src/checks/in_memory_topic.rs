@@ -4,8 +4,8 @@ use std::{
 };
 
 use crate::{
-    Author, InvalidReference, LookupError, MissingOp, OpHash, OperationLookup, RulesRejection,
-    Tool, WrittenOp,
+    Author, InvalidReference, LookupError, MissingOp, OpHash, OperationLookup, RulesVerdict, Tool,
+    WrittenOp,
 };
 
 pub struct InMemoryTopic<'a> {
@@ -34,7 +34,7 @@ impl<'a> InMemoryTopic<'a> {
         }
     }
 
-    pub fn validate(&self, op: &WrittenOp) -> Result<Result<(), RulesRejection>, MissingOp> {
+    pub fn validate(&self, op: &WrittenOp) -> RulesVerdict {
         self.tool.validate(&self.topic_type, op, self)
     }
 

@@ -2,7 +2,7 @@
 //! taken back, and all they write after a refused one is refused too.
 
 use serde_json::Value;
-use tool::{Author, BlobHash, TopicId, WrittenOp};
+use tool::{Author, BlobHash, RulesVerdict, TopicId, WrittenOp};
 
 use crate::{
     Status, StoreError, ToolStore, WriteRejection,
@@ -56,14 +56,17 @@ impl ToolStore {
             }
         };
         after_previous.map_err(WriteRejection::from)?;
-        ReadableOps::with_readable_ops(
+        let verdict = ReadableOps::with_readable_ops(
             connection,
             topic,
             &rules_oldest_first,
             &written.rules,
             |readable| self.tool().validate(&topic_type, &written, readable),
-        )??
-        .map_err(WriteRejection::from)?;
-        Ok(written)
+        )?;
+        match verdict {
+            RulesVerdict::Accepted => Ok(written),
+            RulesVerdict::Refused(refusal) => Err(WriteRejection::from(refusal).into()),
+            RulesVerdict::NamesMissingOp(missing) => Err(missing.into()),
+        }
     }
 }
