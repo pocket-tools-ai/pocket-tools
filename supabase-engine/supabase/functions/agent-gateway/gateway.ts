@@ -31,6 +31,9 @@ async function handleRoute(
   request: Request,
   route: string,
 ): Promise<Response> {
+  if (settings.isFree && ["POST /session", "POST /purchases"].includes(route)) {
+    throw new Refusal("charges_nobody");
+  }
   switch (route) {
     case "GET /health":
       return Response.json({ status: "ok" });

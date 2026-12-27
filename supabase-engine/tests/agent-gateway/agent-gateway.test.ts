@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
+import { settingsFromEnvironment } from "../../supabase/functions/agent-gateway/settings.ts";
 import {
   appStore,
   appStoreTransaction,
@@ -47,6 +48,10 @@ test("a free gateway serves whoever calls, up to one amount a week for all", asy
   const talk = await new Person(free).request("POST", "/voice/talk", {});
   assertEquals(talk.status, 200);
   await talk.body?.cancel();
+  assertEquals(await refusalOf(new Person(free).buyAtGooglePlay()), [
+    404,
+    "charges_nobody",
+  ]);
   const spent = { ...free, weeklyCredits: 1 };
   assertEquals(await refusalOf(new Person(spent).ask()), [402, "unpaid"]);
   assertEquals(await refusalOf(new Person().ask()), [401, "signed_out"]);
@@ -225,7 +230,7 @@ test("what was written before the model pauses does not wait for it to go on", a
   await reader.cancel();
 });
 
-test("a phone that stops before the model answers pays nothing", async () => {
+test("a phone that stops before the model answers pays for what it had read", async () => {
   const person = await Person.withPlan();
   claude.answers = [{ after: new Promise((later) => setTimeout(later, 500)) }];
   const stopping = new AbortController();
@@ -233,7 +238,61 @@ test("a phone that stops before the model answers pays nothing", async () => {
   await pause();
   stopping.abort();
   await (await asked).body?.cancel();
+  const left = await person.creditsLeft();
+  assert(left > 990 && left < 1000, `${left} left`);
+});
+
+test("a model that can't be reached costs nothing", async () => {
+  const closed = Deno.listen({ hostname: "127.0.0.1", port: 0 });
+  const { port } = closed.addr;
+  closed.close();
+  const anthropic = {
+    apiUrl: `http://127.0.0.1:${port}`,
+    apiKey: "claude-key",
+  };
+  const person = await Person.withPlan({}, { anthropic });
+  assertEquals(await refusalOf(person.ask()), [
+    502,
+    "coding_model_unreachable",
+  ]);
   assertEquals(await person.creditsLeft(), 1000);
+});
+
+test("only text reaches the model, without the PDFs it fetched before", async () => {
+  const person = await Person.withPlan();
+  const askWith = (...content: object[]) =>
+    person.ask({ messages: [{ role: "user", content }] });
+  const url = "https://example.com/long.pdf";
+  const document = { type: "document", source: { type: "url", url } };
+  const page = (content: object) => ({
+    type: "web_fetch_tool_result",
+    tool_use_id: "one",
+    content: { type: "web_fetch_result", url, content },
+  });
+  for (
+    const block of [
+      document,
+      { type: "image", source: { type: "url", url } },
+      { type: "document", source: { type: "file", file_id: "one" } },
+      { type: "tool_result", tool_use_id: "one", content: [document] },
+      page(document),
+    ]
+  ) assertEquals(await refusalOf(askWith(block)), [400, "only_text"]);
+  assertEquals(claude.calls.length, 0);
+
+  const read = { type: "text", media_type: "text/plain", data: "Hola" };
+  const pdf = { type: "base64", media_type: "application/pdf", data: "JVBE" };
+  const answer = await askWith(
+    { type: "text", text: "Hola" },
+    { type: "tool_result", tool_use_id: "two", content: "fet" },
+    page({ type: "document", source: read }),
+    page({ type: "document", source: pdf }),
+  );
+  assertEquals(answer.status, 200);
+  await answer.text();
+  const sent = claude.calls[0].body.messages[0].content;
+  assertEquals(sent[2].content.content.source, read);
+  assertEquals(sent[3].content.content.source.type, "text");
 });
 
 test("an answer cut off ends without its last event, and is charged for what came", async () => {
@@ -458,6 +517,41 @@ test("a plan bought at the App Store pays, in its grace period too", async () =>
   assertEquals(await person.creditsLeft(), 0);
 });
 
+test("an App Store that says to ask again ends no plan", async () => {
+  const person = await Person.signedIn();
+  const id = crypto.randomUUID();
+  const transaction = appStoreTransaction(id);
+  const buy = async () =>
+    person.submitPurchase("ios", await signedByApple(transaction));
+  appStore.errorCode = 4040006;
+  assertEquals(await refusalOf(buy()), [502, "store_unreachable"]);
+
+  appStore.errorCode = undefined;
+  const renewal = { autoRenewStatus: 1 };
+  appStore.statuses.set(`Production ${id}`, {
+    status: 1,
+    transaction,
+    renewal,
+  });
+  assertEquals((await buy()).status, 204);
+  appStore.errorCode = 4040006;
+  await editSavedPurchases(person, { checked_at: fromNow(-25 * 3600 * 1000) });
+  assertEquals(await person.creditsLeft(), 1000);
+});
+
+test("a plan that renewed pays, though another of the account ended later", async () => {
+  const person = await Person.withPlan();
+  await editSavedPurchases(person, {
+    expires_at: fromNow(-WEEK_MS),
+    checked_at: fromNow(-WEEK_MS),
+  });
+  const cancelled = crypto.randomUUID();
+  const ended = { state: "EXPIRED", expires: fromNow(-1000) };
+  googlePlay.purchases.set(cancelled, googlePlayPurchase(ended));
+  assertEquals((await person.submitPurchase("android", cancelled)).status, 204);
+  assertEquals(await person.creditsLeft(), 1000);
+});
+
 test("an App Store trial gives the trial's amount", async () => {
   const person = await Person.signedIn();
   const id = crypto.randomUUID();
@@ -571,6 +665,15 @@ test("talks need a plan with credits, and ElevenLabs", async () => {
   const person = await Person.withPlan();
   elevenLabs.isDown = true;
   assertEquals(await talk(person), [502, "voice_model_unreachable"]);
+});
+
+test("the secret of sessions is too long to be found out", () => {
+  Deno.env.set("PLAN_WEEKLY_CREDITS", "1");
+  Deno.env.set("SESSION_SECRET", "x".repeat(31));
+  assertThrows(settingsFromEnvironment, Error, "SESSION_SECRET");
+  Deno.env.set("SESSION_SECRET", "x".repeat(32));
+  assertEquals(settingsFromEnvironment().sessionSecret.length, 32);
+  return Promise.resolve();
 });
 
 test("a gateway without the models' keys says what is not set up", async () => {

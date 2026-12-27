@@ -185,6 +185,7 @@ export const appStoreTransaction = (id: string, {
 });
 
 export const appStore = {
+  errorCode: undefined as number | undefined,
   statuses: new Map<
     string,
     { status: number; transaction: object; renewal: object }
@@ -195,8 +196,9 @@ const appStoreServer = (environment: string) =>
   serve(async (request) => {
     const id = new URL(request.url).pathname.split("/").at(-1)!;
     const held = appStore.statuses.get(`${environment} ${id}`);
-    if (!held) {
-      return Response.json({ errorCode: 4040010 }, { status: 404 });
+    if (!held || appStore.errorCode) {
+      const errorCode = appStore.errorCode ?? 4040010;
+      return Response.json({ errorCode }, { status: 404 });
     }
     return Response.json({
       data: [{
@@ -358,6 +360,7 @@ export function resetSimulatedServices() {
   googlePlay.acknowledged = [];
   googlePlay.asked = 0;
   googlePlay.isDown = false;
+  appStore.errorCode = undefined;
   elevenLabs.isDown = false;
   elevenLabs.urlsSigned = 0;
 }

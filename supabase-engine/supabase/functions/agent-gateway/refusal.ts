@@ -16,6 +16,8 @@ const REFUSALS = {
   store_unreachable: [502, "the store could not be reached"],
   not_json: [400, "that is not the JSON object it should be"],
   too_large: [413, "that is too large"],
+  only_text: [400, "the model may only be sent text"],
+  charges_nobody: [404, "nobody signs in or pays here for now"],
   tools_the_provider_runs: [
     400,
     "the model may only be offered tools the phone runs itself, and the provider's web_search and web_fetch",

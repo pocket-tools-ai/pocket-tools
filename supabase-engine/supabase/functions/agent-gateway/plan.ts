@@ -110,30 +110,48 @@ const subscriptionEndedNow = (isTest: boolean): Subscription => ({
   onTrial: false,
 });
 
-/** Asks the store again about a plan that may have renewed, or been refunded. */
-export async function refreshPlan(settings: Settings, account: string) {
-  if (settings.isFree) return await extendFreePlan(account);
-  const saved = await database.latestPurchase(account);
-  if (!saved) return;
+/** Resolves with whether it is running now. */
+async function refreshPurchase(
+  settings: Settings,
+  account: string,
+  saved: SavedPurchase,
+): Promise<boolean> {
   const { store, purchase_id: id, is_test: isTest } = saved;
   const save = (subscription: Subscription) =>
     database.savePurchase(account, store, id, subscription);
 
   if (isTest && !settings.acceptsTestPurchases) {
     if (isRunning(saved)) await save(subscriptionEndedNow(isTest));
-    return;
+    return false;
   }
-  if (!isDueForStoreCheck(saved)) return;
+  if (!isDueForStoreCheck(saved)) return isRunning(saved);
   try {
-    const subscription = await fetchSubscription(settings, {
-      store,
-      id,
-      isTest,
-    });
-    await save(subscription ?? subscriptionEndedNow(isTest));
+    const subscription =
+      await fetchSubscription(settings, { store, id, isTest }) ??
+        subscriptionEndedNow(isTest);
+    await save(subscription);
+    return subscription.expiresAt.getTime() > Date.now();
   } catch (error) {
     console.warn("a plan could not be checked again:", String(error));
     // One already paid for is not lost to its store being down.
-    if (!isRunning(saved)) throw new Refusal("plan_not_looked_up");
+    if (isRunning(saved)) return true;
+    throw new Refusal("plan_not_looked_up");
   }
+}
+
+/** Asks the stores again about plans that may have renewed, or been
+ * refunded. */
+export async function refreshPlan(settings: Settings, account: string) {
+  if (settings.isFree) return await extendFreePlan(account);
+  const saved = await database.recentPurchases(account);
+  const refresh = (purchase: SavedPurchase) =>
+    refreshPurchase(settings, account, purchase);
+
+  const stillRunning = await Promise.all(saved.filter(isRunning).map(refresh));
+  if (stillRunning.includes(true)) return;
+  const expired = saved.filter((purchase) => !isRunning(purchase));
+  const renewed = await Promise.allSettled(expired.map(refresh));
+  if (renewed.some((one) => one.status === "fulfilled" && one.value)) return;
+  const failed = renewed.find((one) => one.status === "rejected");
+  if (failed) throw failed.reason;
 }

@@ -18,6 +18,9 @@ const TIMEOUT_MS = 15_000;
 const APPLE_SIGNING_CERTIFICATE_OID = "1.2.840.113635.100.6.11.1";
 const APPLE_INTERMEDIATE_CERTIFICATE_OID = "1.2.840.113635.100.6.2.1";
 
+// Apple sends these with a 404, though the purchase may well exist.
+const RETRYABLE_ERROR_CODES = [4040002, 4040004, 4040006];
+
 const ACTIVE = 1;
 const IN_GRACE_PERIOD = 4;
 
@@ -117,12 +120,16 @@ export async function fetchAppStoreSubscription(
       signal: AbortSignal.timeout(TIMEOUT_MS),
     },
   );
-  if ([400, 404].includes(answer.status)) {
-    console.info("the App Store knows no such purchase:", await answer.text());
-    return undefined;
-  }
   if (!answer.ok) {
-    throw new Error(`the App Store: ${answer.status} ${await answer.text()}`);
+    const responseText = await answer.text();
+    const isRetryable = RETRYABLE_ERROR_CODES.some((code) =>
+      responseText.includes(String(code))
+    );
+    if (![400, 404].includes(answer.status) || isRetryable) {
+      throw new Error(`the App Store: ${answer.status} ${responseText}`);
+    }
+    console.info("the App Store knows no such purchase:", responseText);
+    return undefined;
   }
   const { data = [] }: Statuses = await answer.json();
   const last = data

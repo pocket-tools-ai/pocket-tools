@@ -27,10 +27,10 @@ import {
 	checkFailureMessage,
 	codingModel,
 	failureReason,
+	finalAnswerText,
 	logToolDurations,
 	messagesForModel,
 	requestInfoOf,
-	textOf,
 	wasCutOff,
 } from './coding-agent';
 import {
@@ -223,8 +223,7 @@ export class Conversation {
 		const after = messages.slice(
 			messages.findIndex(message => message.id === id) + 1,
 		);
-		const answer = after.filter(message => message.role === 'assistant').at(-1);
-		return (answer && textOf(answer)) || NOTHING_SAID;
+		return finalAnswerText(after, CUT_OFF_PROMPT) || NOTHING_SAID;
 	}
 
 	private async run(request: AgentRequest, typed?: string) {

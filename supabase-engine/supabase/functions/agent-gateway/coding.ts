@@ -76,6 +76,56 @@ function restrictedTool(tool: unknown): Json {
   throw new Refusal("tools_the_provider_runs");
 }
 
+const TEXT_BLOCKS = [
+  "text",
+  "thinking",
+  "redacted_thinking",
+  "tool_use",
+  "tool_result",
+  "server_tool_use",
+  "web_search_tool_result",
+  "web_fetch_tool_result",
+];
+
+const PDF_LEFT_OUT = {
+  type: "text",
+  media_type: "text/plain",
+  data: "(A PDF, read when it was fetched and left out since.)",
+};
+
+/** What a call reads is guessed from its size, which says nothing of what an
+ * image or a PDF costs, above all one given by its address. */
+function textOnlyBlock(block: unknown): unknown {
+  if (!isObject(block) || !TEXT_BLOCKS.includes(String(block.type))) {
+    throw new Refusal("only_text");
+  }
+  const { type, content } = block;
+  if (type === "tool_result" && Array.isArray(content)) {
+    if (!content.every((part) => isObject(part) && part.type === "text")) {
+      throw new Refusal("only_text");
+    }
+  }
+  if (type !== "web_fetch_tool_result") return block;
+  const page = isObject(content) ? content.content : undefined;
+  if (!isObject(content) || !isObject(page)) return block;
+  const source = isObject(page.source) ? page.source : {};
+  if (source.type === "text") return block;
+  if (source.type !== "base64") throw new Refusal("only_text");
+  return {
+    ...block,
+    content: { ...content, content: { ...page, source: PDF_LEFT_OUT } },
+  };
+}
+
+function textOnlyMessages(messages: unknown): unknown[] {
+  if (!Array.isArray(messages)) throw new Refusal("not_json");
+  return messages.map((message) =>
+    isObject(message) && Array.isArray(message.content)
+      ? { ...message, content: message.content.map(textOnlyBlock) }
+      : message
+  );
+}
+
 function modelRequestFrom(asked: Json): Json {
   const call: Json = {
     model: CODING_MODEL,
@@ -92,6 +142,7 @@ function modelRequestFrom(asked: Json): Json {
   for (const field of FIELDS_FROM_PHONE) {
     if (asked[field] !== undefined) call[field] = asked[field];
   }
+  call.messages = textOnlyMessages(asked.messages);
   if (call.tools !== undefined) {
     if (!Array.isArray(call.tools)) {
       throw new Refusal("tools_the_provider_runs");
@@ -261,6 +312,10 @@ function relayEvents(
   });
 }
 
+// Deno says it in words only. Nothing was sent, so nothing can be billed.
+const neverConnected = (error: unknown) =>
+  error instanceof TypeError && error.message.includes("(Connect)");
+
 export async function relayCodingCall(
   settings: Settings,
   account: string,
@@ -271,8 +326,9 @@ export async function relayCodingCall(
   if (!isObject(asked)) throw new Refusal("not_json");
   const call = modelRequestFrom(asked);
   const askedTokens = Number(asked.max_tokens) || MAX_OUTPUT_TOKENS;
+  const inputCredits = maxInputCredits(call);
   const charged = await database.chargeMostACallMayCost(settings, account, {
-    readingCredits: maxInputCredits(call),
+    readingCredits: inputCredits,
     creditsPerToken: CREDITS_PER_OUTPUT_TOKEN,
     mostTokens: Math.min(Math.floor(askedTokens), MAX_OUTPUT_TOKENS),
     fewestTokens: Math.min(MIN_OUTPUT_TOKENS, Math.floor(askedTokens)),
@@ -281,6 +337,11 @@ export async function relayCodingCall(
     throw new Refusal(
       charged.refused === "unpaid" ? "unpaid" : "too_few_credits",
     );
+  }
+
+  if (phone.aborted) {
+    await setFinalCostWithRetries(charged.charge, 0);
+    throw new Refusal("coding_model_unreachable");
   }
 
   const hangUp = new AbortController();
@@ -301,12 +362,14 @@ export async function relayCodingCall(
       signal: hangUp.signal,
     });
   } catch (error) {
-    if (phone.aborted) {
+    if (neverConnected(error)) {
       await setFinalCostWithRetries(charged.charge, 0);
-      throw new Refusal("coding_model_unreachable");
+    } else if (phone.aborted) {
+      // It may have read it all by then, and bill for it.
+      await setFinalCostWithRetries(charged.charge, Math.ceil(inputCredits));
     }
-    // It may have read, written and billed without the answer coming back, so
-    // it stays charged the most it could cost.
+    // Otherwise it may have read, written and billed without the answer coming
+    // back, so it stays charged the most it could cost.
     console.warn("the coding model did not answer:", String(error));
     throw new Refusal("coding_model_unreachable");
   } finally {

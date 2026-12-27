@@ -13,6 +13,8 @@ create table public.plan_purchases (
     expires_at timestamptz not null,
     renews boolean not null,
     on_trial boolean not null,
+    -- By a later purchase, which goes on with its weeks.
+    is_replaced boolean not null default false,
     checked_at timestamptz not null default now(),
     primary key (store, purchase_id)
 );
@@ -102,7 +104,7 @@ begin
         return false;
     end if;
     update public.plan_purchases held
-    set expires_at = least(held.expires_at, now()), renews = false
+    set expires_at = least(held.expires_at, now()), renews = false, is_replaced = true
     where held.store = replaced.store
       and held.purchase_id = replaced.purchase_id;
     return true;
@@ -121,16 +123,17 @@ as $$
     returning lookups <= count_store_lookup.most_an_hour;
 $$;
 
-create function public.latest_plan_purchase(account text) returns jsonb
+create function public.recent_plan_purchases(account text) returns setof public.plan_purchases
 language sql
 stable
 set search_path = ''
 as $$
-    select to_jsonb(plan)
+    select plan.*
     from public.plan_purchases plan
-    where plan.account = latest_plan_purchase.account
+    where plan.account = recent_plan_purchases.account
+      and not plan.is_replaced
     order by plan.expires_at desc
-    limit 1;
+    limit 5;
 $$;
 
 -- No row without a plan that is running.
@@ -347,7 +350,7 @@ begin
         select oid::regprocedure from pg_proc
         where pronamespace = 'public'::regnamespace
           and proname in (
-              'save_plan_purchase', 'latest_plan_purchase', 'plan_week', 'credits_spent_since', 'plan_credits',
+              'save_plan_purchase', 'recent_plan_purchases', 'plan_week', 'credits_spent_since', 'plan_credits',
               'charge_coding_call', 'count_store_lookup', 'reserve_talk', 'set_talk_id', 'talks_due_for_cost_check', 'set_final_cost'
           )
     loop

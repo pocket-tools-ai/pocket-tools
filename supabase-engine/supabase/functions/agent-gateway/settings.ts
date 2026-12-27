@@ -56,6 +56,19 @@ function requiredCredits(name: string): number {
   return credits;
 }
 
+// Whoever signed in could find a shorter one out from their own session.
+const MIN_SESSION_SECRET_LENGTH = 32;
+
+function sessionSecret(): string {
+  const secret = required("SESSION_SECRET");
+  if (secret.length < MIN_SESSION_SECRET_LENGTH) {
+    throw new Error(
+      `SESSION_SECRET is shorter than ${MIN_SESSION_SECRET_LENGTH} characters`,
+    );
+  }
+  return secret;
+}
+
 function signInProviders(): SignInProvider[] {
   const providers: SignInProvider[] = [];
   const googleIds = [
@@ -133,7 +146,7 @@ export function settingsFromEnvironment(): Settings {
   const isFree = optional("FREE_FOR_EVERYBODY") === "true";
   return {
     isFree,
-    sessionSecret: isFree ? "" : required("SESSION_SECRET"),
+    sessionSecret: isFree ? "" : sessionSecret(),
     signInProviders: signInProviders(),
     weeklyCredits: requiredCredits("PLAN_WEEKLY_CREDITS"),
     trialWeeklyCredits: requiredCredits(

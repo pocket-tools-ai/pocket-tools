@@ -75,7 +75,7 @@ credits a week.
 | `POST /session` | Signs someone in: `{ provider, token }` in, `{ session }` out, where the provider is `google` or `apple`. |
 | `POST /purchases` | Takes the plan a phone bought, `{ platform, token }`, and asks its store about it. |
 | `GET /credits` | What is left this week, and when the next week's credits come: `{ left, renews }`. |
-| `POST /v1/messages` | Relays a [Messages API](https://platform.claude.com/docs/en/api/messages/create) call to the coding model. Of the body it passes on `system`, `messages`, `tools` and `tool_choice`: the model, its effort and the most it may write are the gateway's to say. Of the tools the provider runs itself it lets through only searching the web and reading a page, 3 of each a call. |
+| `POST /v1/messages` | Relays a [Messages API](https://platform.claude.com/docs/en/api/messages/create) call to the coding model. Of the body it passes on `system`, `messages`, `tools` and `tool_choice`: the model, its effort and the most it may write are the gateway's to say. Of the tools the provider runs itself it lets through only searching the web and reading a page, 3 of each a call. Images and documents are refused, and a PDF it fetched before is left out: their size does not say what they cost. |
 | `POST /voice/talk` | Lets the phone begin one talk with the voice agent, on a URL signed with the gateway's key. The phone then talks to ElevenLabs directly. |
 | `GET /health` | `{ "status": "ok" }` |
 
@@ -135,6 +135,8 @@ are not kept at all, so nobody is signed out.
   At one a second the same answer arrived whole. Several long answers in one
   worker may still be cut. How many events a second Claude sends is to be
   measured with the real one.
+- **A phone that hangs up before the model answers** pays for what the call
+  had it read, which the model may bill.
 - **A phone that hangs up is noticed at a later write**, about 3 seconds after:
   what the model wrote until then is charged.
 - **An answer cut off**, by that or by its length, is not the end of a request:
@@ -212,7 +214,7 @@ To charge, all of it, without `FREE_FOR_EVERYBODY`.
 
 | Secret | Is |
 | --- | --- |
-| `SESSION_SECRET` | What sessions are signed with: long and random. Another one signs everybody out. |
+| `SESSION_SECRET` | What sessions are signed with: random, of 32 characters or more. Another one signs everybody out. |
 | `FREE_FOR_EVERYBODY` | `true` while nobody signs in or pays. |
 | `PLAN_WEEKLY_CREDITS` | What the plan gives each week, in hundredths of a cent; while free, what everybody shares. |
 | `TRIAL_WEEKLY_CREDITS` | The same while on a free trial; as much as the plan unless set. |
@@ -227,6 +229,7 @@ To charge, all of it, without `FREE_FOR_EVERYBODY`.
    deploy-agent-gateway`.
 9. Build the app with
    `AGENT_GATEWAY_URL=https://<ref>.supabase.co/functions/v1/agent-gateway`
+   (another project's address has to be let in `src-tauri/capabilities/gateway.json`)
    and, for phones, `GOOGLE_CLIENT_ID`; for computers,
    `GOOGLE_DESKTOP_CLIENT_ID` and `GOOGLE_DESKTOP_CLIENT_SECRET`.
 

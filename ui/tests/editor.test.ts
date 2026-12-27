@@ -1,5 +1,6 @@
 import type { UIMessage } from '@tanstack/ai';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { type ServerResponse, createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, beforeEach, test } from 'node:test';
@@ -655,7 +656,8 @@ test('what is kept of an answer cut off anywhere is what the provider takes back
 				{ says: 'Fet.' },
 			];
 
-			assert.equal(await conversation.ask('change', 'digues adéu'), 'Fet.');
+			const said = await conversation.ask('change', 'digues adéu');
+			assert.match(said, /^(Ara )?Fet\.$/);
 
 			const blocks: any[] = gateway.calls[2].body.messages.flatMap(
 				({ content }: any) => (typeof content === 'string' ? [] : content),
@@ -670,6 +672,31 @@ test('what is kept of an answer cut off anywhere is what the provider takes back
 			}
 		}
 	}
+});
+
+test('an answer cut off in its words is shown whole once it goes on', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [
+		{ says: 'La llista té', cutOff: 'by length' },
+		{ says: 'tres coses.\n\n', cutOff: 'by length' },
+		{ says: 'Cap repetida.' },
+	];
+
+	const answer = await conversation.ask('question', 'què hi ha?');
+
+	assert.equal(answer, 'La llista té tres coses.\n\nCap repetida.');
+});
+
+test('the app may reach the gateway of the production Supabase project', () => {
+	const root = new URL('../../', import.meta.url);
+	const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
+	const project = read('.env.production').match(/^SUPABASE_URL=(.+)$/m)![1];
+
+	assert.ok(
+		read('src-tauri/capabilities/gateway.json').includes(
+			`"${project}/functions/v1/agent-gateway/*"`,
+		),
+	);
 });
 
 test('a change whose every answer is cut off is dropped', async () => {

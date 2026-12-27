@@ -65,8 +65,8 @@ export const database = {
   countStoreLookup: (account: string, mostAnHour: number) =>
     call<boolean>("count_store_lookup", { account, most_an_hour: mostAnHour }),
 
-  latestPurchase: (account: string) =>
-    call<SavedPurchase | null>("latest_plan_purchase", { account }),
+  recentPurchases: (account: string) =>
+    call<SavedPurchase[]>("recent_plan_purchases", { account }),
 
   creditsThisWeek: (settings: Settings, account: string) =>
     call<Credits>("plan_credits", { account, ...weeklyCreditsOf(settings) }),

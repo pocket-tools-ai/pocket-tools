@@ -334,6 +334,26 @@ export function textOf(message: UIMessage): string {
 	return texts.join('\n');
 }
 
+/** An answer cut off in its words, and gone on with after `cutOffPrompt`, is one
+ * answer. One cut off in a tool call is not: its words led to the call. */
+export function finalAnswerText(
+	messages: readonly UIMessage[],
+	cutOffPrompt: string,
+): string {
+	const sent = messages.filter(({ role }) => role !== 'activity');
+	const last = sent.map(({ role }) => role).lastIndexOf('assistant');
+	if (last < 0) return '';
+	const texts = [textOf(sent[last])];
+	for (let at = last - 1; at > 0; at -= 2) {
+		if (textOf(sent[at]) !== cutOffPrompt) break;
+		const lastPart = sent[at - 1].parts.at(-1);
+		if (lastPart?.type !== 'text') break;
+		const { content } = lastPart;
+		texts.unshift(/\s$/.test(content) ? content : `${content} `);
+	}
+	return texts.join('').trim();
+}
+
 interface Exchange {
 	opening: UIMessage;
 	messages: UIMessage[];
