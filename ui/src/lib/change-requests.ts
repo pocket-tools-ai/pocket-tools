@@ -43,7 +43,6 @@ export function titleOrChangedFiles(request: ChangeRequestInfo) {
 export function requestFlags(request: ChangeRequestInfo) {
 	const flags = [];
 	if (request.changesRules) flags.push(m.change_request_changes_rules());
-	if (request.isBehindMain) flags.push(m.change_request_behind_main());
 	return flags;
 }
 
