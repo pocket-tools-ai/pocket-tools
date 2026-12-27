@@ -164,7 +164,11 @@ describe('a change someone asks the author for, from editing to everyone having 
 				await rename(app, 'Compra de la setmana');
 				await ask(app, 'Saluda en català', 'Ara saluda en català.');
 			});
-			assert.equal(await tileName(joan), 'Compra de la setmana');
+			// It is handed in once the editor is gone, the request first.
+			await joan.browser.waitUntil(
+				async () => (await tileName(joan)) === 'Compra de la setmana',
+				{ timeoutMsg: 'his edit never ran for him' },
+			);
 			assert.equal(await joansRequestState(), 'waiting');
 			assert.ok(await joanHasCustomization());
 		},
