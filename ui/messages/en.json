@@ -110,7 +110,6 @@
 	"tool_my_request_waiting": "Your suggestion is waiting",
 	"tool_my_request_accepted": "Your suggestion was accepted",
 	"tool_my_request_declined": "Your suggestion was declined",
-	"change_request_changes_rules": "Changes the rules",
 	"change_request_opening": "Getting the change…",
 	"change_request_open_failed": "The change could not be opened",
 	"change_requests_empty": "You have no change proposals waiting",

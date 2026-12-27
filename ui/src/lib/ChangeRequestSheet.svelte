@@ -8,7 +8,6 @@
 	import {
 		markAnswersSeen,
 		myRequestStateTag,
-		requestFlags,
 		tryOutChangeRequest,
 		whenSent,
 		withdrawChangeRequest,
@@ -60,8 +59,6 @@
 	$effect(() => {
 		if (isGone) opened = false;
 	});
-
-	const flags = $derived(request ? requestFlags(request) : []);
 
 	async function whileBusy(act: () => Promise<unknown>) {
 		if (isBusy) return;
@@ -162,15 +159,9 @@
 			<p class="summary" data-testid="change-request-sheet-summary">
 				{request.summary || m.change_request_no_summary()}
 			</p>
-			{#if flags.length > 0}
-				<div class="facts">
-					{#each flags as flag (flag)}<Chip text={flag} outline />{/each}
-				</div>
-			{/if}
 			{#if action}
 				<Button
-					fill={!action.isDestructive}
-					outline={action.isDestructive}
+					fill
 					large
 					round
 					color={action.isDestructive ? 'red' : undefined}
@@ -254,17 +245,6 @@
 		margin: 8px 0 0;
 		white-space: pre-line;
 		overflow-wrap: anywhere;
-	}
-
-	.facts {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-		margin-block-start: 12px;
-	}
-
-	.facts :global(.chip) {
-		margin: 0;
 	}
 
 	:global(.change-request-sheet .button) {

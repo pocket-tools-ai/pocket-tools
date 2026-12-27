@@ -110,7 +110,6 @@
 	"tool_my_request_waiting": "La teva proposta espera",
 	"tool_my_request_accepted": "S'ha acceptat la teva proposta",
 	"tool_my_request_declined": "S'ha rebutjat la teva proposta",
-	"change_request_changes_rules": "Canvia les regles",
 	"change_request_opening": "Obrint el canvi…",
 	"change_request_open_failed": "No s'ha pogut obrir el canvi",
 	"change_requests_empty": "No tens cap proposta de canvi pendent",

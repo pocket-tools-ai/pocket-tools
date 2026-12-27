@@ -49,6 +49,13 @@ body,
 	height: auto;
 }
 
+.copyable {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	margin-block-start: 12px;
+}
+
 .copyable-text {
 	margin: 12px 0 0;
 	padding: 10px 12px;
@@ -90,8 +97,10 @@ body,
 	margin: 12px calc(-1 * var(--f7-block-padding-horizontal)) 0;
 }
 
-.copyable-dialog .share-actions {
-	margin-inline: -16px;
+/* Beside its button, level with it. */
+.copyable .copyable-text {
+	flex: 1;
+	margin: 0;
 }
 
 .install-dialog-tool {

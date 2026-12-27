@@ -28,14 +28,25 @@ function row(action: string, path: string, label: string): string {
 	</a></li>`;
 }
 
-/** Sharing it otherwise is only where the system has a share sheet: a phone. */
-function qrCodeLinkAndActions(link: string, canShare: boolean): string {
-	// Four white modules around the code are the quiet zone scanners expect.
-	return `<div class="copyable-qr" data-testid="copyable-qr">${renderSVG(link, { border: 4 })}</div>
+// Four white modules around the code are the quiet zone scanners expect.
+const qrCode = (link: string) =>
+	`<div class="copyable-qr" data-testid="copyable-qr">${renderSVG(link, { border: 4 })}</div>`;
+
+/** A computer has no share sheet: the link, and a button that copies it. */
+function qrCodeAndLinkToCopy(link: string): string {
+	return `${qrCode(link)}<div class="copyable">
+		<p class="copyable-text" data-testid="copyable-text">${escapeHtml(link)}</p>
+		<a class="link icon-only" role="button" data-action="copy" data-testid="share-copy" aria-label="${escapeHtml(m.copy_link())}">${icon(mdiContentCopy)}</a>
+	</div>`;
+}
+
+/** On a phone, what can be done with the link, as rows. */
+function qrCodeLinkAndActions(link: string): string {
+	return `${qrCode(link)}
 	<p class="copyable-text" data-testid="copyable-text">${escapeHtml(link)}</p>
 	<div class="list list-strong list-dividers-ios inset-ios share-actions"><ul>
 		${row('copy', mdiContentCopy, m.copy_link())}
-		${canShare ? row('share', mdiShareVariant, m.share_link()) : ''}
+		${row('share', mdiShareVariant, m.share_link())}
 	</ul></div>`;
 }
 
@@ -69,7 +80,7 @@ function inDialog(shared: LinkToShare) {
 		title: escapeHtml(title),
 		cssClass: 'copyable-dialog',
 		text: escapeHtml(explanation),
-		content: qrCodeLinkAndActions(link, false),
+		content: qrCodeAndLinkToCopy(link),
 		buttons: [],
 		closeByBackdropClick: true,
 		destroyOnClose: true,
@@ -87,7 +98,7 @@ function inSheet(shared: LinkToShare) {
 				<div class="block">
 					<h2 class="copyable-title">${escapeHtml(title)}</h2>
 					<p class="copyable-explanation">${escapeHtml(explanation)}</p>
-					${qrCodeLinkAndActions(link, true)}
+					${qrCodeLinkAndActions(link)}
 				</div>
 			</div>
 		</div>`,

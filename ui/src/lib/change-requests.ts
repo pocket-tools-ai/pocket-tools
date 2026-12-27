@@ -40,12 +40,6 @@ export function titleOrChangedFiles(request: ChangeRequestInfo) {
 	return request.changedFiles?.map(shownPath).join(', ') ?? '';
 }
 
-export function requestFlags(request: ChangeRequestInfo) {
-	const flags = [];
-	if (request.changesRules) flags.push(m.change_request_changes_rules());
-	return flags;
-}
-
 type ShownRequestState = Exclude<RequestState, 'withdrawn'>;
 
 /** Of one from `myChangeRequests`, which leaves out those withdrawn. */
