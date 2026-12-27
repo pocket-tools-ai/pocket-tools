@@ -129,6 +129,7 @@
 	"editor_send_failed": "It could not be sent",
 	"editor_accept": "Accept",
 	"editor_decline": "Decline",
+	"editor_decline_confirm": "Decline this change?",
 	"editor_decline_failed": "It could not be declined",
 	"editor_accept_failed": "It could not be accepted",
 	"editor_request_left_out": "These files of the change could not be brought over: {files}. Ask for them, or decline it.",
@@ -219,7 +220,8 @@
 	"editor_merge_not_merged": "Your changes are not merged with the tool's new ones yet. Ask for it first.",
 	"tool_edit_back_to_authors": "It's the author's version now",
 	"editor_replaces_other_device": "These take the place of the changes you made on another device.",
-	"change_request_tag_waiting": "Waiting for review",
+	"change_request_tag_waiting": "Waiting",
 	"change_request_tag_accepted": "Accepted",
-	"change_request_tag_declined": "Declined"
+	"change_request_tag_declined": "Declined",
+	"change_request_dismiss": "Remove from the list"
 }
