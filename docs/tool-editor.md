@@ -108,9 +108,8 @@ without `genesis.json` and `history/`, which are the app's to write.
   newest version. Anyone else's is their customization, and with "Proposa el
   canvi" also a change request to the author, made on the author's version
   with the summary their coding agent writes of it. One that changes the
-  rules, of this tool or of another of someone else's that changes with it,
-  is only the request: it changes nothing on their device until the author
-  accepts it.
+  rules is only the request: it changes nothing on their device until the
+  author accepts it.
 - **The summary**: if the person stops it, by tapping or by voice, nothing
   is handed in and the editor stays. If it fails, or the model says nothing,
   the request goes without one. The editor knows which one it is from the tool: whether
@@ -326,22 +325,20 @@ Its tools:
 | Tool | Does | For questions too |
 | --- | --- | --- |
 | `list_tools` | the person's other tools, and the functions each has and calls | yes |
-| `list_files` | every file of the draft with its size | yes |
-| `read_file` | one file's text | yes |
+| `list_files` | every file of the draft, or of another tool, with its size | yes |
+| `read_file` | one file's text, of the draft or of another tool | yes |
 | `write_file` | writes a whole file, new or not | |
 | `edit_file` | replaces the one place some text appears in a file | |
 | `delete_file` | removes a file | |
 | `try_function` | runs the code of a `functions/<name>/` on what the tool's scenarios write | |
 | `check` | everything a draft must pass: it compiles, its scenarios hold, made-up operations against its rules, and its page rendered on a phone-sized screen | |
 
-- **The file tools reach the person's other tools too**, for one to call
-  another's functions ([bridged-calls.md](bridged-calls.md)): they read all of each, and
-  only add functions, with what goes with them in its `scenarios.json` and its
-  `AGENTS.md`. The app refuses any change that takes something away of what it
-  had (`only_adds`): others may count on it. What changed is part of the
-  attempt and then of the draft, and `check` covers it. **Save** hands in the
-  other tools first: a new version of the person's own, a change request for
-  someone else's, which the dialog says.
+- **It changes only the tool being edited.** `list_tools`, `list_files` and
+  `read_file` read the person's other tools too, for this one to call a
+  function another already has ([bridged-calls.md](bridged-calls.md)), with
+  its definition copied word for word into `external-functions/`. The tools
+  that write take no other tool. When no tool has the function this one
+  needs, the model says so: that tool has to be edited on its own first.
 - **It offers, unasked, to have one tool call another**, and never does it
   without a yes: when it makes a tool, or has one keep something new, it looks
   at the others once and ends with one offer if one clearly fits.

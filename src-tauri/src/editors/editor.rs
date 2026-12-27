@@ -7,17 +7,17 @@ use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 use tool::{BundleHash, OpHash, Tool, ToolId, api::ApiCall};
 use tool_editor::{
-    AnswerWithEvents, Attempt, AttemptError, ChangedTool, Conflict, Draft, INSTRUCTIONS, OtherTool,
-    Request, SimulatedBackend,
+    AnswerWithEvents, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, Request,
+    SimulatedBackend,
 };
 use tools_runtime::{
-    ChangeRequestBundles, CustomizationState, CustomizationToMerge, KeptBundle, ToolsRuntime,
-    ToolsRuntimeError, run_blocking,
+    ChangeRequestBundles, CustomizationToMerge, KeptBundle, ToolsRuntime, ToolsRuntimeError,
+    run_blocking,
 };
 
 use super::{
-    AgentRequest, AttemptStart, ChangedToolInfo, CommitOutcome, EditorMode, EditorsError,
-    ShownDraft, compiled, locked, tool_name,
+    AgentRequest, AttemptStart, CommitOutcome, EditorMode, EditorsError, ShownDraft, compiled,
+    locked, tool_name,
 };
 
 pub(super) struct TriedRequest {
@@ -83,13 +83,6 @@ impl EditTarget {
     }
 }
 
-#[derive(Clone, Copy)]
-enum SomeoneElsesToolsAre<'a> {
-    Proposed { summary: &'a str },
-    Customized,
-    CustomizedAndProposed { summary: &'a str },
-}
-
 /// With the files the backend was made for.
 type RenderBackend = Option<(BundleHash, SimulatedBackend)>;
 
@@ -148,16 +141,13 @@ impl Editor {
             } if !is_merged.load(Ordering::SeqCst) => paths(&merging.merged.conflicts),
             _ => Vec::new(),
         };
-        let changed_other_tools: Vec<_> = draft.changed_tools().map(ChangedToolInfo::of).collect();
-        let other_tools_change_rules = change_someone_elses_rules(draft.changed_tools());
         ShownDraft {
             name: draft.name(),
             changed: draft.is_changed(),
             blank: draft.is_blank(),
             files_hash: draft.files().hash(),
             conflicts,
-            changes_rules: draft.changes_rules() || other_tools_change_rules,
-            changed_other_tools,
+            changes_rules: draft.changes_rules(),
             customization_is_merged: self.is_customization_merged(),
             merged_customization_has_waiting_proposals: matches!(
                 &self.target,
@@ -221,11 +211,7 @@ impl Editor {
         asked: AgentRequest,
     ) -> Result<AttemptStart, EditorsError> {
         self.drop_attempt();
-        let mut other_tools = Vec::new();
-        for tool in tools.tools_other_than(self.tool_id()).await {
-            let is_author = tools.is_author(&tool)?;
-            other_tools.push(OtherTool { tool, is_author });
-        }
+        let other_tools = tools.tools_other_than(self.tool_id()).await;
         let draft = locked(&self.draft).clone();
         let resolved;
         let request = match (&asked, &self.target) {
@@ -242,9 +228,12 @@ impl Editor {
                     language,
                 }
             }
-            (AgentRequest::Summary { language }, target) => Request::Summarize {
-                language,
-                authors_version: target.authors_version().map(|version| version.bundle()),
+            (AgentRequest::Summary { language }, target) => match target.authors_version() {
+                Some(authors_version) => Request::Summarize {
+                    language,
+                    authors_version: authors_version.bundle(),
+                },
+                None => return Err(not_of_someone_elses_tool()),
             },
             (AgentRequest::Resolution, EditTarget::ChangeRequest { conflicts, .. }) => {
                 resolved = std::mem::take(&mut *locked(conflicts));
@@ -378,7 +367,7 @@ impl Editor {
     ) -> Result<tokio::sync::MutexGuard<'a, RenderBackend>, EditorsError> {
         let next = {
             let attempt = running_attempt.attempt.lock().await;
-            attempt.next_version(None)?
+            attempt.next_version()
         };
         let hash = next.hash();
         let mut render_backend = running_attempt.render_backend.lock().await;
@@ -401,16 +390,11 @@ impl Editor {
     /// The coding model reads the output, so it runs on what the tool's scenarios write.
     pub async fn try_function(
         &self,
-        other_tool: Option<ToolId>,
         function_name: &str,
         input: Value,
     ) -> Result<Value, EditorsError> {
         let running_attempt = self.running_attempt()?;
-        let next = running_attempt
-            .attempt
-            .lock()
-            .await
-            .next_version(other_tool)?;
+        let next = running_attempt.attempt.lock().await.next_version();
         let tool = compiled(next).await?;
         let Some(function) = tool.functions().get(function_name).cloned() else {
             return Err(AttemptError::NoSuchFunction(function_name.to_string()).into());
@@ -430,45 +414,28 @@ impl Editor {
         *locked(&self.conversation) = conversation;
     }
 
-    // Whichever way a draft is handed in, the other tools that change with it
-    // go first: once the tool calls their functions, they have them. `summary` goes
-    // with each change request this makes, of this tool or of another. Customized
-    // for the person, the other tools that aren't theirs are customized too.
-
-    pub async fn create_tool(
-        &self,
-        tools: &ToolsRuntime,
-        summary: &str,
-    ) -> Result<ToolId, EditorsError> {
+    pub async fn create_tool(&self, tools: &ToolsRuntime) -> Result<ToolId, EditorsError> {
         let EditTarget::New = &self.target else {
             return Err(not_of_a_new_tool());
         };
-        let proposed = SomeoneElsesToolsAre::Proposed { summary };
-        let draft = self.draft_to_hand_in(tools, proposed).await?;
+        let draft = self.draft_to_hand_in()?;
         Ok(tools.create_tool(draft.next_version()).await?)
     }
 
-    pub async fn publish_new_version(
-        &self,
-        tools: &ToolsRuntime,
-        summary: &str,
-    ) -> Result<(), EditorsError> {
+    pub async fn publish_new_version(&self, tools: &ToolsRuntime) -> Result<(), EditorsError> {
         let EditTarget::Own = &self.target else {
             return Err(not_of_ones_own_tool());
         };
-        let proposed = SomeoneElsesToolsAre::Proposed { summary };
-        let draft = self.draft_to_hand_in(tools, proposed).await?;
+        let draft = self.draft_to_hand_in()?;
         let files = draft.merge_onto_current_version(&*tools.compiled_tool(self.tool_id()).await?);
         tools.publish_new_version(self.tool_id(), files).await?;
         Ok(())
     }
 
-    /// A change request to the author, made on their version. Unless the rules
-    /// change, of this tool or of another of someone else's that changes with it,
-    /// it is the person's customization at once too, and so is each of those
-    /// other tools: as it is saved, a tool calls only what they have. With other rules
-    /// nothing runs: a customization being merged then gives way to the author's
-    /// version.
+    /// A change request to the author, made on their version, that goes with
+    /// `summary`. Unless the rules change, it is the person's customization at once
+    /// too. With other rules nothing runs: a customization being merged then gives
+    /// way to the author's version.
     pub async fn create_change_request(
         &self,
         tools: &ToolsRuntime,
@@ -479,13 +446,7 @@ impl Editor {
         else {
             return Err(not_of_someone_elses_tool());
         };
-        let changes_rules = self.changes_someone_elses_rules();
-        let other_tools_are = if changes_rules {
-            SomeoneElsesToolsAre::Proposed { summary }
-        } else {
-            SomeoneElsesToolsAre::CustomizedAndProposed { summary }
-        };
-        let draft = self.draft_to_hand_in(tools, other_tools_are).await?;
+        let draft = self.draft_to_hand_in()?;
         let tool_id = self.tool_id();
         if !draft.is_changed() {
             return self
@@ -495,6 +456,7 @@ impl Editor {
         // Merged onto what runs now, before the customization changes that.
         let proposed = draft.merge_onto_current_version(&*tools.compiled_tool(tool_id).await?);
         let summary = summary.to_string();
+        let changes_rules = draft.changes_rules();
         match &self.target {
             EditTarget::MergingCustomization { .. } if changes_rules => {
                 let proposing =
@@ -530,13 +492,7 @@ impl Editor {
         else {
             return Err(not_of_someone_elses_tool());
         };
-        // Before the other tools that change with it are customized.
-        if self.changes_someone_elses_rules() {
-            return Err(rules_only_proposed());
-        }
-        let draft = self
-            .draft_to_hand_in(tools, SomeoneElsesToolsAre::Customized)
-            .await?;
+        let draft = self.draft_to_hand_in()?;
         if !draft.is_changed() {
             return self
                 .drop_customization_merged_into_authors_version(tools)
@@ -559,11 +515,6 @@ impl Editor {
         Ok(removing.await?)
     }
 
-    fn changes_someone_elses_rules(&self) -> bool {
-        let draft = locked(&self.draft);
-        draft.changes_rules() || change_someone_elses_rules(draft.changed_tools())
-    }
-
     fn is_customization_merged(&self) -> bool {
         match &self.target {
             EditTarget::MergingCustomization { is_merged, .. } => is_merged.load(Ordering::SeqCst),
@@ -572,16 +523,10 @@ impl Editor {
     }
 
     /// As the draft has it, changed by the author or not.
-    pub async fn accept_change_request(
-        &self,
-        tools: &ToolsRuntime,
-        summary: &str,
-    ) -> Result<(), EditorsError> {
+    pub async fn accept_change_request(&self, tools: &ToolsRuntime) -> Result<(), EditorsError> {
         let EditTarget::ChangeRequest { tried, .. } = &self.target else {
             return Err(not_trying_a_request());
         };
-        let proposed = SomeoneElsesToolsAre::Proposed { summary };
-        self.save_changed_tools(tools, proposed).await?;
         let files = locked(&self.draft).files().clone();
         tools
             .accept_change_request(self.tool_id(), tried.hash, files)
@@ -599,133 +544,21 @@ impl Editor {
         Ok(())
     }
 
-    pub async fn save_other_tools(
-        &self,
-        tools: &ToolsRuntime,
-        summary: &str,
-    ) -> Result<Vec<ChangedToolInfo>, EditorsError> {
-        if locked(&self.draft).is_changed() {
-            return Err(EditorsError::Refused(
-                "the draft changed too, and would be lost".to_string(),
-            ));
-        }
-        let proposed = SomeoneElsesToolsAre::Proposed { summary };
-        self.save_changed_tools(tools, proposed).await
-    }
-
     /// A customization being merged is handed in also when it merged into just the
     /// author's version: then it is no customization any more.
-    async fn draft_to_hand_in(
-        &self,
-        tools: &ToolsRuntime,
-        someone_elses_tools_are: SomeoneElsesToolsAre<'_>,
-    ) -> Result<Arc<Draft>, EditorsError> {
-        if let EditTarget::MergingCustomization { is_merged, .. } = &self.target {
-            if !is_merged.load(Ordering::SeqCst) {
-                return Err(EditorsError::Refused(
+    fn draft_to_hand_in(&self) -> Result<Arc<Draft>, EditorsError> {
+        let draft = locked(&self.draft).clone();
+        match &self.target {
+            EditTarget::MergingCustomization { .. } if !self.is_customization_merged() => {
+                Err(EditorsError::Refused(
                     "the coding agent has not merged the customization yet".to_string(),
-                ));
+                ))
             }
-        } else if !locked(&self.draft).is_changed() {
-            return Err(EditorsError::Refused("nothing changed".to_string()));
+            EditTarget::MergingCustomization { .. } => Ok(draft),
+            _ if !draft.is_changed() => Err(EditorsError::Refused("nothing changed".to_string())),
+            _ => Ok(draft),
         }
-        self.save_changed_tools(tools, someone_elses_tools_are)
-            .await?;
-        Ok(locked(&self.draft).clone())
     }
-
-    /// Each tool saved leaves the draft, so that trying again after a failure does not save it
-    /// twice.
-    async fn save_changed_tools(
-        &self,
-        tools: &ToolsRuntime,
-        someone_elses_tools_are: SomeoneElsesToolsAre<'_>,
-    ) -> Result<Vec<ChangedToolInfo>, EditorsError> {
-        let changed_tools: Vec<ChangedTool> =
-            locked(&self.draft).changed_tools().cloned().collect();
-        let customizes = matches!(
-            someone_elses_tools_are,
-            SomeoneElsesToolsAre::Customized | SomeoneElsesToolsAre::CustomizedAndProposed { .. }
-        );
-        if customizes && change_someone_elses_rules(&changed_tools) {
-            return Err(rules_only_proposed());
-        }
-        // Saved onto the author's version, it would lose the customization.
-        for changed in changed_tools
-            .iter()
-            .filter(|changed| !changed.before().is_author)
-        {
-            let tool_id = changed.before().tool.id();
-            match tools.bring_customization_along(tool_id).await {
-                Ok(Some(CustomizationState::Diverged)) => {
-                    let name = changed.before().tool.name().to_string();
-                    return Err(EditorsError::CustomizationToMergeFirst(name));
-                }
-                Ok(_) | Err(ToolsRuntimeError::UnknownTool(_)) => {}
-                Err(error) => return Err(error.into()),
-            }
-        }
-        let mut saved = Vec::new();
-        for changed in changed_tools {
-            let tool_id = changed.before().tool.id();
-            let now = match tools.compiled_tool(tool_id).await {
-                Ok(tool) => tool,
-                // Deleted since.
-                Err(ToolsRuntimeError::UnknownTool(_)) => continue,
-                Err(error) => return Err(error.into()),
-            };
-            let merged = changed.merge_into(&now);
-            // An edit of what runs now, which may be a customization.
-            let edited_from = now.bundle().hash();
-            if !merged.conflicts.is_empty() {
-                return Err(EditorsError::ToolChangedSince(now.name().to_string()));
-            }
-            match someone_elses_tools_are {
-                _ if changed.before().is_author => {
-                    tools.publish_new_version(tool_id, merged.files).await?;
-                }
-                SomeoneElsesToolsAre::Proposed { summary } => {
-                    let proposing = tools.create_change_request(
-                        tool_id,
-                        merged.files,
-                        summary.to_string(),
-                        edited_from,
-                    );
-                    proposing.await?;
-                }
-                SomeoneElsesToolsAre::Customized => {
-                    let made_on = tools.compiled_authors_version(tool_id).await?;
-                    let made_on = made_on.bundle().hash();
-                    let customizing = tools.customize(tool_id, merged.files, made_on, edited_from);
-                    customizing.await?;
-                }
-                SomeoneElsesToolsAre::CustomizedAndProposed { summary } => {
-                    let made_on = tools.compiled_authors_version(tool_id).await?;
-                    let made_on = made_on.bundle().hash();
-                    let customized = merged.files.clone();
-                    let proposing = tools.customize_and_propose(
-                        tool_id,
-                        customized,
-                        made_on,
-                        edited_from,
-                        merged.files,
-                        summary.to_string(),
-                    );
-                    proposing.await?;
-                }
-            }
-            saved.push(ChangedToolInfo::of(&changed));
-            Arc::make_mut(&mut locked(&self.draft)).remove_changed_tool(&tool_id);
-        }
-        Ok(saved)
-    }
-}
-
-fn rules_only_proposed() -> EditorsError {
-    EditorsError::Refused(
-        "the rules are the same for everyone: a change to them can only be proposed to the tool's author"
-            .to_string(),
-    )
 }
 
 fn not_of_a_new_tool() -> EditorsError {
@@ -742,12 +575,4 @@ fn not_of_someone_elses_tool() -> EditorsError {
 
 fn not_trying_a_request() -> EditorsError {
     EditorsError::Refused("this editor is not trying a change request".to_string())
-}
-
-fn change_someone_elses_rules<'a>(
-    changed_tools: impl IntoIterator<Item = &'a ChangedTool>,
-) -> bool {
-    changed_tools
-        .into_iter()
-        .any(|changed| !changed.before().is_author && changed.changes_rules())
 }

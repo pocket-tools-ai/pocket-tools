@@ -13,10 +13,7 @@ use tool::{
     BundleHash, OpHash, Problem, Tool, ToolBundle, ToolId,
     api::{Access, Member},
 };
-use tool_editor::{
-    AttemptError, ChangedTool, Draft, OtherTool, SimulatedBackend, SimulatedBackendError,
-    blank_tool_files,
-};
+use tool_editor::{AttemptError, Draft, SimulatedBackend, SimulatedBackendError, blank_tool_files};
 use tool_store::Database;
 
 pub use editor::Editor;
@@ -33,12 +30,6 @@ pub enum EditorsError {
     Stopped,
     #[error("{0}")]
     Refused(String),
-    /// The other tool's name.
-    #[error("{0} has changed since: ask for it again")]
-    ToolChangedSince(String),
-    /// The other tool's name.
-    #[error("{0} has a customization to merge first: open it and merge it")]
-    CustomizationToMergeFirst(String),
     #[error(transparent)]
     Attempt(#[from] AttemptError),
     #[error(transparent)]
@@ -87,10 +78,8 @@ pub struct ShownDraft {
     /// Files that both the change request, or the customization, and the newest
     /// version changed, not resolved yet.
     pub conflicts: Vec<String>,
-    /// It, or someone else's tool it changes, has other rules: those are everyone's,
-    /// so it can only be proposed.
+    /// Those are everyone's, so on someone else's tool it can only be proposed.
     pub changes_rules: bool,
-    pub changed_other_tools: Vec<ChangedToolInfo>,
     /// So the merge is not asked for again when the editor shows again, after
     /// saving it failed.
     pub customization_is_merged: bool,
@@ -99,24 +88,6 @@ pub struct ShownDraft {
     /// Another of the person's devices made the customization, whose files never
     /// came here: what this one saves takes its place.
     pub replaces_customization_from_another_device: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ChangedToolInfo {
-    pub name: String,
-    /// Someone else's gets a change request.
-    pub is_author: bool,
-}
-
-impl ChangedToolInfo {
-    fn of(changed: &ChangedTool) -> Self {
-        let OtherTool { tool, is_author } = changed.before();
-        ChangedToolInfo {
-            name: tool.name().to_string(),
-            is_author: *is_author,
-        }
-    }
 }
 
 #[derive(Clone, Debug, Deserialize, specta::Type)]
@@ -133,8 +104,8 @@ pub enum AgentRequest {
     Description {
         language: String,
     },
-    /// What the person changed, for the author of each tool that will get it as a change
-    /// request, told in `language` as `Description` is.
+    /// What the person changed in someone else's tool, for its author, who will get it as a
+    /// change request, told in `language` as `Description` is.
     Summary {
         language: String,
     },

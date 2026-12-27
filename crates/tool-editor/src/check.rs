@@ -13,7 +13,6 @@ use tool_fuzzer::{
 };
 
 use crate::{
-    changed_tools::{ChangedTools, OtherTool, with_changes},
     render::{PageFinding, RenderOutcome},
     simulated_backend::{SimulatedBackend, SimulatedBackendError},
 };
@@ -43,17 +42,12 @@ impl CheckReport {
 pub(crate) async fn check(
     before: Arc<Tool>,
     next: ToolBundle,
-    other_tools: &[OtherTool],
-    changed_tools: &ChangedTools,
+    other_tools: &[Arc<Tool>],
     page: RenderOutcome,
 ) -> CheckReport {
-    let (other_tools, changed_tools) = (other_tools.to_vec(), changed_tools.clone());
+    let other_tools = other_tools.to_vec();
     let checked = tokio::task::spawn_blocking(move || {
         let mut report = report_on(&before, next.clone());
-        report
-            .problems
-            .extend(problems_of_changed_tools(&changed_tools));
-        let other_tools = with_changes(&other_tools, &changed_tools);
         report
             .notes
             .extend(external_functions_no_tool_has(next, &other_tools));
@@ -110,28 +104,14 @@ fn run_function(
     SimulatedBackend::with_scenario_data(tool.clone())?.try_function(function, input)
 }
 
-fn problems_of_changed_tools(changed_tools: &ChangedTools) -> Vec<Finding> {
-    let mut problems = Vec::new();
-    for (tool_id, changed) in changed_tools {
-        let report = report_on(&changed.before().tool, changed.next_version());
-        for problem in report.problems {
-            problems.push(Finding {
-                at: format!("{} of the tool {tool_id}", problem.at),
-                ..problem
-            });
-        }
-    }
-    problems
-}
-
 /// Two definitions a word apart are two functions, and nothing else says so.
-fn external_functions_no_tool_has(next: ToolBundle, other_tools: &[OtherTool]) -> Vec<Finding> {
+fn external_functions_no_tool_has(next: ToolBundle, other_tools: &[Arc<Tool>]) -> Vec<Finding> {
     let Ok(tool) = next.compile() else {
         return Vec::new();
     };
     let some_tool_has = |definition: &FunctionDefinition| {
         let mut other_tools = other_tools.iter();
-        other_tools.any(|other| other.tool.function(&definition.hash).is_some())
+        other_tools.any(|other| other.function(&definition.hash).is_some())
     };
     let external_functions = tool.external_functions().iter();
     external_functions

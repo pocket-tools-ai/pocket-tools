@@ -1,15 +1,18 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
-use tool::{MANIFEST_PATH, Problem, ToolBundle, ToolId, is_a_rule, is_written_only_by_the_app};
+use tool::{
+    MANIFEST_PATH, Problem, Tool, ToolBundle, ToolId, is_a_rule, is_written_only_by_the_app,
+};
 
 use crate::{
     blank,
-    changed_tools::{ChangedTool, OtherTool, rebase_changes_onto_current_tools, with_changes},
     check::check,
     draft::{Draft, own_files},
     merge::Conflict,
     naming::{SplitFiles, renamed},
-    only_adds::{NotAnAddition, check_only_adds},
     render::RenderOutcome,
     text::{self, OwnPath, TextError},
 };
@@ -34,11 +37,11 @@ pub enum Request<'a> {
         requested: &'a ToolBundle,
         language: &'a str,
     },
-    /// For the author of each tool that gets the person's changes as a change
-    /// request: this one if it is someone else's, and each other tool not theirs.
+    /// For the author of someone else's tool, who gets the person's changes as a
+    /// change request made on `authors_version`.
     Summarize {
         language: &'a str,
-        authors_version: Option<&'a ToolBundle>,
+        authors_version: &'a ToolBundle,
     },
     Resolve(&'a [Conflict]),
     /// The person's customization, made on `made_on`, onto the author's newer
@@ -73,8 +76,6 @@ pub enum AttemptError {
     TooHeavy(usize),
     #[error("{0} is not one of the person's other tools: list_tools says which there are")]
     NoSuchTool(ToolId),
-    #[error(transparent)]
-    NotAnAddition(#[from] NotAnAddition),
     #[error("there is no functions/{0} that works: check says what is wrong with it")]
     NoSuchFunction(String),
 }
@@ -82,7 +83,7 @@ pub enum AttemptError {
 pub struct Attempt {
     mode: Mode,
     draft: Draft,
-    other_tools: Vec<OtherTool>,
+    other_tools: Vec<Arc<Tool>>,
     name_at_start: String,
     /// Nothing changed since it last passed the check, or since the request began.
     checked: bool,
@@ -114,16 +115,11 @@ fn list_of_files(files: &ToolBundle) -> String {
     lines.join("\n")
 }
 
-fn list_of_tools(tools: &[OtherTool]) -> String {
+fn list_of_tools(tools: &[Arc<Tool>]) -> String {
     let mut lines = Vec::new();
-    for OtherTool { tool, is_author } in tools {
-        let author = if *is_author {
-            "the person made it"
-        } else {
-            "someone else made it"
-        };
+    for tool in tools {
         let (tool_id, name) = (tool.id(), tool.name());
-        lines.push(format!("- {tool_id} \"{name}\" ({author})"));
+        lines.push(format!("- {tool_id} \"{name}\""));
         for (name, function) in tool.functions() {
             let description = &function.definition.description;
             lines.push(format!("  - has functions/{name}: {description}"));
@@ -165,26 +161,15 @@ impl Request<'_> {
                 requested,
                 language,
             } => {
-                let changes = changed_files_shown(base, requested, "##");
+                let changes = changed_files_shown(base, requested);
                 format!("{DESCRIBE} Answer in {language}.{changes}")
             }
             Request::Summarize {
                 language,
                 authors_version,
             } => {
-                let mut asked = format!("{SUMMARIZE} Answer in {language}.");
-                let mut push_tool_changes = |name: &str, was: &ToolBundle, asks: &ToolBundle| {
-                    let changes = changed_files_shown(was, asks, "###");
-                    asked.push_str(&format!("\n\n## {name}{changes}"));
-                };
-                if let Some(authors_version) = authors_version {
-                    push_tool_changes(&draft.name(), authors_version, &draft.files);
-                }
-                for changed in draft.changed_tools().filter(|it| !it.before().is_author) {
-                    let before = &changed.before().tool;
-                    push_tool_changes(before.name(), before.bundle(), changed.files());
-                }
-                asked
+                let changes = changed_files_shown(authors_version, &draft.files);
+                format!("{SUMMARIZE} Answer in {language}.{changes}")
             }
             Request::Resolve(conflicts) => {
                 let mut asked = String::from(RESOLVE);
@@ -251,14 +236,10 @@ fn copy_with_manifest_and_icon_of(
 }
 
 impl Attempt {
-    pub fn begin(draft: &Draft, other_tools: Vec<OtherTool>, request: Request) -> (Self, String) {
-        let changed_tools = rebase_changes_onto_current_tools(&draft.changed_tools, &other_tools);
+    pub fn begin(draft: &Draft, other_tools: Vec<Arc<Tool>>, request: Request) -> (Self, String) {
         let attempt = Attempt {
             mode: request.mode(),
-            draft: Draft {
-                changed_tools,
-                ..draft.clone()
-            },
+            draft: draft.clone(),
             other_tools,
             name_at_start: draft.name(),
             // What came over by itself was never checked together.
@@ -274,37 +255,15 @@ impl Attempt {
             }
             _ => files,
         };
-        let to_make_again = match attempt.mode {
-            Mode::Change => attempt.changes_to_make_again(draft),
-            Mode::Question => String::new(),
-        };
         let asked = request.asked(draft);
-        (attempt, format!("{asked}{to_make_again}{begins}"))
-    }
-
-    fn changes_to_make_again(&self, draft: &Draft) -> String {
-        let gone = draft.changed_tools.iter();
-        let gone = gone.filter(|(tool_id, _)| !self.draft.changed_tools.contains_key(tool_id));
-        gone.map(|(tool_id, changed)| {
-            let name = changed.before().tool.name();
-            format!(
-                "\n\nWhat was changed in the tool {tool_id} \"{name}\" for this one is gone: that tool changed in the same place since, or is not there any more. Look at what it has now, and make what this one still needs of it again."
-            )
-        })
-        .collect()
+        (attempt, format!("{asked}{begins}"))
     }
 
     pub fn list_tools(&self) -> String {
         if self.other_tools.is_empty() {
             return "The person has no other tools.".to_string();
         }
-        list_of_tools(&with_changes(&self.other_tools, &self.draft.changed_tools))
-    }
-
-    fn other_tool(&self, tool_id: ToolId) -> Result<&OtherTool, AttemptError> {
-        let mut other_tools = self.other_tools.iter();
-        let found = other_tools.find(|other| other.tool.id() == tool_id);
-        found.ok_or(AttemptError::NoSuchTool(tool_id))
+        list_of_tools(&self.other_tools)
     }
 
     /// `None` is the tool being edited.
@@ -312,10 +271,10 @@ impl Attempt {
         let Some(tool_id) = other_tool else {
             return Ok(&self.draft.files);
         };
-        match self.draft.changed_tools.get(&tool_id) {
-            Some(changed) => Ok(changed.files()),
-            None => Ok(self.other_tool(tool_id)?.tool.bundle()),
-        }
+        let mut other_tools = self.other_tools.iter();
+        let found = other_tools.find(|other| other.id() == tool_id);
+        let found = found.ok_or(AttemptError::NoSuchTool(tool_id))?;
+        Ok(found.bundle())
     }
 
     pub fn list_files(&self, other_tool: Option<ToolId>) -> Result<String, AttemptError> {
@@ -370,63 +329,26 @@ impl Attempt {
         Ok(())
     }
 
-    pub fn write_file(
-        &mut self,
-        other_tool: Option<ToolId>,
-        path: &str,
-        contents: &str,
-    ) -> Result<(), AttemptError> {
-        self.change(other_tool, path, |files, path| {
-            Ok(text::written(files, path, contents))
-        })
+    pub fn write_file(&mut self, path: &str, contents: &str) -> Result<(), AttemptError> {
+        self.change(path, |files, path| Ok(text::written(files, path, contents)))
     }
 
-    pub fn edit_file(
-        &mut self,
-        other_tool: Option<ToolId>,
-        path: &str,
-        old: &str,
-        new: &str,
-    ) -> Result<(), AttemptError> {
-        self.change(other_tool, path, |files, path| {
-            text::edited(files, path, old, new)
-        })
+    pub fn edit_file(&mut self, path: &str, old: &str, new: &str) -> Result<(), AttemptError> {
+        self.change(path, |files, path| text::edited(files, path, old, new))
     }
 
-    pub fn delete_file(
-        &mut self,
-        other_tool: Option<ToolId>,
-        path: &str,
-    ) -> Result<(), AttemptError> {
-        self.change(other_tool, path, text::deleted)
+    pub fn delete_file(&mut self, path: &str) -> Result<(), AttemptError> {
+        self.change(path, text::deleted)
     }
 
     fn change(
         &mut self,
-        other_tool: Option<ToolId>,
         path: &str,
         change: impl FnOnce(&ToolBundle, &OwnPath) -> Result<ToolBundle, TextError>,
     ) -> Result<(), AttemptError> {
         self.check_may_change_files()?;
-        let changed = change(self.files_of(other_tool)?, &OwnPath::parse(path)?)?;
-        let changed = own_files(&changed);
-        if let Some(tool_id) = other_tool {
-            let before = self.other_tool(tool_id)?.tool.bundle();
-            check_only_adds(before, &changed, path)?;
-        }
-        refuse_too_heavy(&changed)?;
-        match other_tool {
-            None => self.draft.files = changed,
-            Some(tool_id) => {
-                let before = self.other_tool(tool_id)?.clone();
-                match ChangedTool::new(before, &changed) {
-                    Some(changed) => self.draft.changed_tools.insert(tool_id, changed),
-                    None => self.draft.changed_tools.remove(&tool_id),
-                };
-            }
-        }
-        self.checked = false;
-        Ok(())
+        let changed = change(&self.draft.files, &OwnPath::parse(path)?)?;
+        self.replace_files(own_files(&changed))
     }
 
     fn check_may_change_files(&self) -> Result<(), AttemptError> {
@@ -440,14 +362,8 @@ impl Attempt {
         &self.draft.files
     }
 
-    pub fn next_version(&self, other_tool: Option<ToolId>) -> Result<ToolBundle, AttemptError> {
-        let Some(tool_id) = other_tool else {
-            return Ok(self.draft.next_version());
-        };
-        match self.draft.changed_tools.get(&tool_id) {
-            Some(changed) => Ok(changed.next_version()),
-            None => Ok(self.other_tool(tool_id)?.tool.bundle().clone()),
-        }
+    pub fn next_version(&self) -> ToolBundle {
+        self.draft.next_version()
     }
 
     /// For a draft not known to work as it is, such as a customization not merged
@@ -466,14 +382,7 @@ impl Attempt {
         self.check_may_change_files()?;
         let next = self.draft.next_version();
         let before = self.draft.base.tool().clone();
-        let checked = check(
-            before,
-            next,
-            &self.other_tools,
-            &self.draft.changed_tools,
-            page,
-        );
-        let checked = checked.await;
+        let checked = check(before, next, &self.other_tools, page).await;
         self.checked = checked.report.valid();
         Ok(checked.to_json_for_model())
     }
@@ -506,12 +415,7 @@ impl Attempt {
         } else {
             renamed(&self.draft.files, &self.name_at_start, name)?
         };
-        let changed_tools = match self.mode {
-            Mode::Change => self.draft.changed_tools.clone(),
-            // Also those that can't be saved as they are, which saving says.
-            Mode::Question => draft.changed_tools.clone(),
-        };
-        Ok(draft.replace_files_and_changed_tools(files, changed_tools))
+        Ok(draft.replace_files(files))
     }
 }
 
@@ -529,13 +433,13 @@ fn differing_files<'a>(
         .filter(|(_, was, now)| was != now)
 }
 
-/// Each under a `heading` of its path.
-fn changed_files_shown(was: &ToolBundle, asks: &ToolBundle, heading: &str) -> String {
+/// Each under a heading of its path.
+fn changed_files_shown(was: &ToolBundle, asks: &ToolBundle) -> String {
     differing_files(was, asks)
         .filter(|(path, ..)| !is_written_only_by_the_app(path))
         .map(|(path, was, asks)| {
             format!(
-                "\n\n{heading} {path}\n\nAs it was:\n{}\n\nAs they would have it:\n{}",
+                "\n\n## {path}\n\nAs it was:\n{}\n\nAs they would have it:\n{}",
                 shown(was),
                 shown(asks),
             )

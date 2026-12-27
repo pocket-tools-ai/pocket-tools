@@ -225,7 +225,7 @@ beforeEach(() => {
 		done.push(`read ${path}`);
 		return '<h1>Hola</h1>';
 	};
-	commands.attemptEditFile = async (_, _tool, path) => {
+	commands.attemptEditFile = async (_, path) => {
 		done.push(`edit ${path}`);
 		await editing;
 		return null;

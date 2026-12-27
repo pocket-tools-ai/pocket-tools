@@ -2,12 +2,7 @@ use std::sync::Arc;
 
 use tool::{Problem, Tool, ToolBundle, ToolId, is_written_only_by_the_app};
 
-use crate::{
-    blank,
-    changed_tools::{ChangedTool, ChangedTools},
-    merge::merge,
-    naming::renamed,
-};
+use crate::{blank, merge::merge, naming::renamed};
 
 pub(crate) fn own_files(files: &ToolBundle) -> ToolBundle {
     let own = files
@@ -51,7 +46,6 @@ pub struct Draft {
     pub(crate) base: DraftBase,
     // Never one the app keeps: those go in when the draft becomes a version.
     pub(crate) files: ToolBundle,
-    pub(crate) changed_tools: ChangedTools,
     /// The model names it with the first change, unless the person does before.
     pub(crate) has_placeholder_name: bool,
 }
@@ -69,7 +63,6 @@ impl Draft {
         Draft {
             files: own_files(base.tool().bundle()),
             base,
-            changed_tools: ChangedTools::default(),
             has_placeholder_name: false,
         }
     }
@@ -90,14 +83,6 @@ impl Draft {
 
     pub fn tool_id(&self) -> ToolId {
         self.base.tool().id()
-    }
-
-    pub fn changed_tools(&self) -> impl Iterator<Item = &ChangedTool> {
-        self.changed_tools.values()
-    }
-
-    pub fn remove_changed_tool(&mut self, tool_id: &ToolId) {
-        self.changed_tools.remove(tool_id);
     }
 
     pub fn next_version(&self) -> ToolBundle {
@@ -131,12 +116,7 @@ impl Draft {
     }
 
     /// Says whether the files changed.
-    pub(crate) fn replace_files_and_changed_tools(
-        &mut self,
-        files: ToolBundle,
-        changed_tools: ChangedTools,
-    ) -> bool {
-        self.changed_tools = changed_tools;
+    pub(crate) fn replace_files(&mut self, files: ToolBundle) -> bool {
         let changed = files != self.files;
         if changed {
             self.files = files;

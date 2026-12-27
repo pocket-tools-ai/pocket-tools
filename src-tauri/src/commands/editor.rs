@@ -9,10 +9,7 @@ use tool_editor::RenderOutcome;
 use super::{CommandError, run_and_report_changed_tools};
 use crate::{
     changed::{Changed, WithWhatChanged},
-    editors::{
-        AgentRequest, AttemptStart, ChangedToolInfo, CommitOutcome, Editors, OpenedEditor,
-        ShownDraft,
-    },
+    editors::{AgentRequest, AttemptStart, CommitOutcome, Editors, OpenedEditor, ShownDraft},
     github_repositories::{GithubRepositories, join_folder},
 };
 use tools_runtime::ToolsRuntime;
@@ -89,7 +86,8 @@ pub async fn attempt_begin(
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, beginning).await
 }
 
-/// In the commands below `other_tool` is one of these, and `None` the tool being edited.
+/// Its tools are only read: `other_tool` in `attempt_list_files` and `attempt_read_file` is
+/// one of them, and `None` the tool being edited.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_list_tools(
@@ -189,13 +187,12 @@ pub async fn attempt_copy_from_repository(
 pub async fn attempt_write_file(
     editors: State<'_, Editors>,
     editor_id: String,
-    other_tool: Option<ToolId>,
     path: String,
     contents: String,
 ) -> Result<(), CommandError> {
     let editor = editors.get(&editor_id)?;
     Ok(editor
-        .work_on_attempt(async |attempt| attempt.write_file(other_tool, &path, &contents))
+        .work_on_attempt(async |attempt| attempt.write_file(&path, &contents))
         .await?)
 }
 
@@ -205,14 +202,13 @@ pub async fn attempt_write_file(
 pub async fn attempt_edit_file(
     editors: State<'_, Editors>,
     editor_id: String,
-    other_tool: Option<ToolId>,
     path: String,
     old: String,
     replacement: String,
 ) -> Result<(), CommandError> {
     let editor = editors.get(&editor_id)?;
     Ok(editor
-        .work_on_attempt(async |attempt| attempt.edit_file(other_tool, &path, &old, &replacement))
+        .work_on_attempt(async |attempt| attempt.edit_file(&path, &old, &replacement))
         .await?)
 }
 
@@ -221,12 +217,11 @@ pub async fn attempt_edit_file(
 pub async fn attempt_delete_file(
     editors: State<'_, Editors>,
     editor_id: String,
-    other_tool: Option<ToolId>,
     path: String,
 ) -> Result<(), CommandError> {
     let editor = editors.get(&editor_id)?;
     Ok(editor
-        .work_on_attempt(async |attempt| attempt.delete_file(other_tool, &path))
+        .work_on_attempt(async |attempt| attempt.delete_file(&path))
         .await?)
 }
 
@@ -235,14 +230,11 @@ pub async fn attempt_delete_file(
 pub async fn attempt_try_function(
     editors: State<'_, Editors>,
     editor_id: String,
-    other_tool: Option<ToolId>,
     function_name: String,
     input: Value,
 ) -> Result<String, CommandError> {
     let editor = editors.get(&editor_id)?;
-    let output = editor
-        .try_function(other_tool, &function_name, input)
-        .await?;
+    let output = editor.try_function(&function_name, input).await?;
     Ok(output.to_string())
 }
 
@@ -340,11 +332,9 @@ pub async fn create_tool(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
-    summary: String,
 ) -> Result<WithWhatChanged<ToolId>, CommandError> {
-    let done = editors.close_once_handed_in(&editor_id, async |editor| {
-        editor.create_tool(&tools, &summary).await
-    });
+    let done =
+        editors.close_once_handed_in(&editor_id, async |editor| editor.create_tool(&tools).await);
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
 
@@ -354,10 +344,9 @@ pub async fn publish_new_version(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
-    summary: String,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     let done = editors.close_once_handed_in(&editor_id, async |editor| {
-        editor.publish_new_version(&tools, &summary).await
+        editor.publish_new_version(&tools).await
     });
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }
@@ -395,24 +384,9 @@ pub async fn accept_change_request(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
     editor_id: String,
-    summary: String,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     let done = editors.close_once_handed_in(&editor_id, async |editor| {
-        editor.accept_change_request(&tools, &summary).await
-    });
-    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn save_other_tools(
-    editors: State<'_, Editors>,
-    tools: State<'_, ToolsRuntime>,
-    editor_id: String,
-    summary: String,
-) -> Result<WithWhatChanged<Vec<ChangedToolInfo>>, CommandError> {
-    let done = editors.close_once_handed_in(&editor_id, async |editor| {
-        editor.save_other_tools(&tools, &summary).await
+        editor.accept_change_request(&tools).await
     });
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, done).await
 }

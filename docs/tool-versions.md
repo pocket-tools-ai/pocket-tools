@@ -283,16 +283,6 @@ Long-press a tool in the launcher → **Edit** opens it in the tool editor.
 - **An edit that changes the rules can only be proposed.** The rules are
   everyone's: nothing of it runs until the author accepts it, on anybody's
   device, theirs included.
-- Other tools of someone else's that the edit changes too (a function it
-  calls) are customized as well, with either choice, and with "Proposa el
-  canvi" proposed to their authors too, so as it is saved every other tool
-  it changed has what it calls. If one of those customizations diverges
-  later, the author's version of that tool runs, and the calls to what it
-  added may fail until the person merges it. If the rules change of any of
-  them, the edited tool or another, none is customized, and all are only
-  proposed. If another of them has a diverged customization, the save is
-  refused, naming that tool: saved on the author's version, its
-  customization would be lost, so the person opens it and merges it first.
 - **Edited on a device that lacks the customization's files**, made on
   another of the person's devices, the editor begins from the author's
   version, and saving replaces that customization. The editor says so as it

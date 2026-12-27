@@ -52,7 +52,10 @@ export const commands = {
 	renameDraft: (editorId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("rename_draft", { editorId, name }, options),
 	/**  Takes the place of a request before that did not finish. */
 	attemptBegin: (editorId: string, asked: AgentRequest, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<AttemptStart>>("attempt_begin", { editorId, asked }, options),
-	/**  In the commands below `other_tool` is one of these, and `None` the tool being edited. */
+	/**
+	 *  Its tools are only read: `other_tool` in `attempt_list_files` and `attempt_read_file` is
+	 *  one of them, and `None` the tool being edited.
+	 */
 	attemptListTools: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_list_tools", { editorId }, options),
 	attemptListFiles: (editorId: string, otherTool: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_list_files", { editorId, otherTool }, options),
 	attemptReadFile: (editorId: string, otherTool: string | null, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_read_file", { editorId, otherTool, path }, options),
@@ -60,11 +63,11 @@ export const commands = {
 	attemptReadRepositoryFile: (editorId: string, repository: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_read_repository_file", { editorId, repository, path }, options),
 	/**  `paths` are inside `folder`; without them, all of it is copied. */
 	attemptCopyFromRepository: (editorId: string, repository: string, folder: string | null, paths: string[] | null, to: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_copy_from_repository", { editorId, repository, folder, paths, to }, options),
-	attemptWriteFile: (editorId: string, otherTool: string | null, path: string, contents: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_write_file", { editorId, otherTool, path, contents }, options),
+	attemptWriteFile: (editorId: string, path: string, contents: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_write_file", { editorId, path, contents }, options),
 	/**  `old` must be in the file exactly once. */
-	attemptEditFile: (editorId: string, otherTool: string | null, path: string, old: string, replacement: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_edit_file", { editorId, otherTool, path, old, replacement }, options),
-	attemptDeleteFile: (editorId: string, otherTool: string | null, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_delete_file", { editorId, otherTool, path }, options),
-	attemptTryFunction: (editorId: string, otherTool: string | null, functionName: string, input: Value, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_try_function", { editorId, otherTool, functionName, input }, options),
+	attemptEditFile: (editorId: string, path: string, old: string, replacement: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_edit_file", { editorId, path, old, replacement }, options),
+	attemptDeleteFile: (editorId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_delete_file", { editorId, path }, options),
+	attemptTryFunction: (editorId: string, functionName: string, input: Value, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_try_function", { editorId, functionName, input }, options),
 	/**  `page` is what the interface found when it rendered the attempt's files. */
 	attemptCheck: (editorId: string, page: RenderOutcome, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_check", { editorId, page }, options),
 	/**  Saves rendering the page for `attempt_failing_check` when nothing changed. */
@@ -75,13 +78,12 @@ export const commands = {
 	attemptAbort: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("attempt_abort", { editorId }, options),
 	conversation: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Value | null>("conversation", { editorId }, options),
 	keepConversation: (editorId: string, conversation: Value | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("keep_conversation", { editorId, conversation }, options),
-	createTool: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("create_tool", { editorId, summary }, options),
-	publishNewVersion: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("publish_new_version", { editorId, summary }, options),
+	createTool: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("create_tool", { editorId }, options),
+	publishNewVersion: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("publish_new_version", { editorId }, options),
 	createChangeRequest: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("create_change_request", { editorId, summary }, options),
 	/**  Someone else's tool, changed for this person alone: nothing goes to its author. */
 	customizeTool: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("customize_tool", { editorId }, options),
-	acceptChangeRequest: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("accept_change_request", { editorId, summary }, options),
-	saveOtherTools: (editorId: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<ChangedToolInfo[]>>("save_other_tools", { editorId, summary }, options),
+	acceptChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("accept_change_request", { editorId }, options),
 	discardEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("discard_editing", { editorId }, options),
 	/**  `None` in a build without an agent gateway. */
 	gatewayUrl: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("gateway_url", undefined, options),
@@ -127,8 +129,8 @@ export type AgentRequest = { kind: "change"; request: string } | { kind: "questi
  */
 { kind: "description"; language: string } | 
 /**
- *  What the person changed, for the author of each tool that will get it as a change
- *  request, told in `language` as `Description` is.
+ *  What the person changed in someone else's tool, for its author, who will get it as a
+ *  change request, told in `language` as `Description` is.
  */
 { kind: "summary"; language: string } | 
 /**
@@ -191,23 +193,13 @@ export type Changed =
 /**  Also when one's name or icon changes. */
 { kind: "installedTools" } | { kind: "tool"; toolId: string } | { kind: "toolChangeRequests"; toolId: string } | { kind: "draft"; editorId: string };
 
-export type ChangedToolInfo = {
-	name: string,
-	/**  Someone else's gets a change request. */
-	isAuthor: boolean,
-};
-
 export type CommandError = 
 /**  What was asked can't be done, as things are now. */
 { kind: "refused"; message: string } | 
 /**  It should have worked. */
 { kind: "failed"; message: string } | 
 /**  The relay or GitHub, as when there is no connection. */
-{ kind: "notReached"; message: string } | 
-/**  The message is the name of the other tool. */
-{ kind: "toolChangedSince"; message: string } | 
-/**  The message is the name of the other tool. */
-{ kind: "customizationToMergeFirst"; message: string };
+{ kind: "notReached"; message: string };
 
 export type CommitOutcome = {
 	changed: boolean,
@@ -368,12 +360,8 @@ export type ShownDraft = {
 	 *  version changed, not resolved yet.
 	 */
 	conflicts: string[],
-	/**
-	 *  It, or someone else's tool it changes, has other rules: those are everyone's,
-	 *  so it can only be proposed.
-	 */
+	/**  Those are everyone's, so on someone else's tool it can only be proposed. */
 	changesRules: boolean,
-	changedOtherTools: ChangedToolInfo[],
 	/**
 	 *  So the merge is not asked for again when the editor shows again, after
 	 *  saving it failed.

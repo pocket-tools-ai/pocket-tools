@@ -18,10 +18,6 @@ pub enum CommandError {
     Failed(String),
     /// The relay or GitHub, as when there is no connection.
     NotReached(String),
-    /// The message is the name of the other tool.
-    ToolChangedSince(String),
-    /// The message is the name of the other tool.
-    CustomizationToMergeFirst(String),
 }
 
 fn log_and_convert(kind: fn(String) -> CommandError, error: impl Display) -> CommandError {
@@ -72,12 +68,6 @@ impl From<EditorsError> for CommandError {
     fn from(error: EditorsError) -> Self {
         match error {
             EditorsError::Tools(error) => error.into(),
-            EditorsError::ToolChangedSince(name) => {
-                log_and_convert(CommandError::ToolChangedSince, name)
-            }
-            EditorsError::CustomizationToMergeFirst(name) => {
-                log_and_convert(CommandError::CustomizationToMergeFirst, name)
-            }
             error => log_and_convert(CommandError::Refused, error),
         }
     }

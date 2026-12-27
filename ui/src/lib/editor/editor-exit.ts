@@ -1,15 +1,9 @@
 import { f7 } from 'framework7-svelte';
 
-import {
-	type ChangedToolInfo,
-	type EditorMode,
-	type ShownDraft,
-	commands,
-} from '../bindings';
+import { type EditorMode, type ShownDraft, commands } from '../bindings';
 import { alertOnFailure, doneOrAlert, toast } from '../dialogs';
 import { escapeHtml } from '../html';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
 import { mutate } from '../queries/client';
 import { showEditor } from '../show-editor';
 import { showToolAsItRuns } from '../show-tool';
@@ -63,8 +57,8 @@ const HANDING_IN: Record<EditorMode, HandInButton> = {
 	creating: {
 		label: m.editor_save,
 		confirm: m.editor_create_confirm,
-		async handIn(editorId, name, summary) {
-			await mutate(commands.createTool(editorId, summary));
+		async handIn(editorId, name) {
+			await mutate(commands.createTool(editorId));
 			return m.editor_created({ name: escapeHtml(name) });
 		},
 		failed: m.editor_finish_failed,
@@ -72,8 +66,8 @@ const HANDING_IN: Record<EditorMode, HandInButton> = {
 	editing: {
 		label: m.editor_save,
 		confirm: m.editor_save_confirm,
-		async handIn(editorId, _, summary) {
-			await mutate(commands.publishNewVersion(editorId, summary));
+		async handIn(editorId) {
+			await mutate(commands.publishNewVersion(editorId));
 			return m.tool_edit_published();
 		},
 		failed: m.editor_finish_failed,
@@ -87,8 +81,8 @@ const HANDING_IN: Record<EditorMode, HandInButton> = {
 	tryingRequest: {
 		label: m.editor_accept,
 		confirm: m.editor_accept_confirm,
-		async handIn(editorId, _, summary) {
-			await mutate(commands.acceptChangeRequest(editorId, summary));
+		async handIn(editorId) {
+			await mutate(commands.acceptChangeRequest(editorId));
 			return m.tool_change_request_accepted();
 		},
 		failed: m.editor_accept_failed,
@@ -127,37 +121,6 @@ const SAVING_THE_MERGE: Record<
 	},
 };
 
-/** The draft is as it was: only other tools changed with it. */
-const HANDING_IN_OTHER_TOOLS: Omit<HandInButton, 'label'> = {
-	confirm: m.editor_save_other_tools_confirm,
-	async handIn(editorId, _, summary) {
-		const saved = await mutate(commands.saveOtherTools(editorId, summary));
-		if (saved.length === 0) return undefined;
-		return saved.some(({ isAuthor }) => isAuthor)
-			? m.tool_edit_published()
-			: m.tool_edit_requested();
-	},
-	failed: m.editor_finish_failed,
-};
-
-function changedOtherToolsTexts(
-	changedOtherTools: ChangedToolInfo[],
-	{ isProposed = true } = {},
-): string[] {
-	const names = (tools: ChangedToolInfo[]) =>
-		escapeHtml(
-			new Intl.ListFormat(getLocale()).format(tools.map(({ name }) => name)),
-		);
-	const mine = changedOtherTools.filter(({ isAuthor }) => isAuthor);
-	const theirs = changedOtherTools.filter(({ isAuthor }) => !isAuthor);
-	return [
-		...(mine.length ? [m.editor_also_changes({ names: names(mine) })] : []),
-		...(theirs.length && isProposed
-			? [m.editor_also_suggests({ names: names(theirs) })]
-			: []),
-	];
-}
-
 export class EditorExit {
 	/** Then leaving must not drop the draft. */
 	isHandingInOrDeclining = false;
@@ -194,25 +157,16 @@ export class EditorExit {
 	async confirmAndHandIn() {
 		const { mode } = this.draft;
 		const shown = await this.draft.readDraft();
-		const { changed, name, changedOtherTools, changesRules } = shown;
+		const { changed, name, changesRules } = shown;
 		// Merged into just the author's version, it is still to be kept so.
 		if (mode === 'mergingCustomization') return this.confirmMerge(shown);
-		const isHandedIn = changed || mode === 'tryingRequest';
-		if (!isHandedIn && changedOtherTools.length === 0)
-			return this.leaveEditor();
-		if (isHandedIn && mode === 'customizing' && !changesRules)
-			return this.askForWhom(shown);
-		const handingIn = isHandedIn ? HANDING_IN[mode] : HANDING_IN_OTHER_TOOLS;
-		const asked = [
-			handingIn.confirm(),
-			...changedOtherToolsTexts(changedOtherTools),
-		];
+		if (!changed && mode !== 'tryingRequest') return this.leaveEditor();
+		if (mode === 'customizing' && !changesRules) return this.askForWhom(shown);
+		const handingIn = HANDING_IN[mode];
 		// Whoever gets a change request is told what it does in the words of
 		// whoever asks: written before the editor goes, which stops its model.
-		const isProposed =
-			(isHandedIn && mode === 'customizing') ||
-			changedOtherTools.some(({ isAuthor }) => !isAuthor);
-		f7.dialog.confirm(asked.join('<br><br>'), escapeHtml(name), () =>
+		const isProposed = mode === 'customizing';
+		f7.dialog.confirm(handingIn.confirm(), escapeHtml(name), () =>
 			this.summarizeAndHandIn(handingIn, name, isProposed),
 		);
 	}
@@ -220,19 +174,15 @@ export class EditorExit {
 	/** Changes to someone else's tool run for the person at once either way. */
 	private askForWhom({
 		name,
-		changedOtherTools,
 		replacesCustomizationFromAnotherDevice,
 	}: ShownDraft) {
-		const also = changedOtherToolsTexts(changedOtherTools, {
-			isProposed: false,
-		});
 		const replaces = replacesCustomizationFromAnotherDevice
 			? [m.editor_replaces_other_device()]
 			: [];
 		f7.dialog
 			.create({
 				title: escapeHtml(name),
-				text: [m.editor_for_whom(), ...also, ...replaces].join('<br><br>'),
+				text: [m.editor_for_whom(), ...replaces].join('<br><br>'),
 				cssClass: 'for-whom',
 				verticalButtons: true,
 				buttons: [
@@ -269,8 +219,8 @@ export class EditorExit {
 	}
 
 	async quit() {
-		const { changed, name, changedOtherTools } = await this.draft.readDraft();
-		if (!changed && changedOtherTools.length === 0) return this.leaveEditor();
+		const { changed, name } = await this.draft.readDraft();
+		if (!changed) return this.leaveEditor();
 		f7.dialog.confirm(m.editor_discard_confirm(), escapeHtml(name), () =>
 			this.leaveEditor(),
 		);

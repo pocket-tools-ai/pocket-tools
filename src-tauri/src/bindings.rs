@@ -61,7 +61,6 @@ pub fn typed_commands_and_events() -> Builder<Wry> {
             commands::editor::create_change_request,
             commands::editor::customize_tool,
             commands::editor::accept_change_request,
-            commands::editor::save_other_tools,
             commands::editor::discard_editing,
             commands::gateway::gateway_url,
             commands::gateway::google_client,
