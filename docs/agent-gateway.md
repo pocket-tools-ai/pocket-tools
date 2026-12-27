@@ -192,7 +192,8 @@ are not kept at all, so nobody is signed out.
 ## Setting it up
 
 For now, free: steps 3, 4 and 8, and of the secrets `FREE_FOR_EVERYBODY`,
-`PLAN_WEEKLY_CREDITS` and the models'. The app needs only `AGENT_GATEWAY_URL`.
+`PLAN_WEEKLY_CREDITS` and the models'. The app needs nothing more: it reaches the gateway at
+`<SUPABASE_URL>/functions/v1/agent-gateway`, of the project it syncs through.
 To charge, all of it, without `FREE_FOR_EVERYBODY`.
 
 1. **Google's sign-in**: at Google Cloud, OAuth clients for the app. An
@@ -230,16 +231,18 @@ To charge, all of it, without `FREE_FOR_EVERYBODY`.
 
 8. `just supabase deploy`, for the tables, and `just supabase
    deploy-agent-gateway`.
-9. Build the app with
-   `AGENT_GATEWAY_URL=https://<ref>.supabase.co/functions/v1/agent-gateway`
-   (another project's address has to be let in `src-tauri/capabilities/gateway.json`)
-   and, for phones, `GOOGLE_CLIENT_ID`; for computers,
+9. Build the app as usual: it finds the gateway in its Supabase project
+   (another project's address has to be let in `src-tauri/capabilities/gateway.json`).
+   For phones it needs `GOOGLE_CLIENT_ID`; for computers,
    `GOOGLE_DESKTOP_CLIENT_ID` and `GOOGLE_DESKTOP_CLIENT_SECRET`.
 
 ## In development
 
-`just dev` runs the same function on this computer, free, against the local
-Supabase and with the model keys in `.env.local`.
+The local Supabase that `just dev` starts serves it with its other functions,
+at `$SUPABASE_URL/functions/v1/agent-gateway`, free for everybody and with the
+model keys in `.env.local`. `just supabase _local-env` writes those to
+`supabase-engine/supabase/functions/.env`, which git ignores, and restarts the
+functions server when they change.
 
 ## Not known yet
 

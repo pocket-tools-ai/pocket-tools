@@ -10,7 +10,5 @@ procs:
   logcat:
     shell: just android logcat
     autostart: false
-  agent-gateway:
-    shell: just dev agent-gateway
   viewer:
     shell: just dev viewer
