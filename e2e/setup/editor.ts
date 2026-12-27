@@ -46,9 +46,9 @@ export async function untilIdle(app: App) {
  * or else with its second. */
 export async function finishEditing(app: App, testId: string, answer?: string) {
 	await app.$(testId).click();
+	await dialog(app).waitForDisplayed();
 	const buttons = dialog(app).$$('.dialog-button');
 	if (!answer) return buttons[1].click();
-	await dialog(app).waitForDisplayed();
 	for (const button of await buttons.getElements())
 		if ((await button.getText()).trim().toLowerCase() === answer.toLowerCase())
 			return button.click();

@@ -132,6 +132,16 @@ describe('a change someone asks the author for, from editing to everyone having 
 		return state;
 	}
 
+	// What he proposes runs for him at once, as his customization.
+	async function joanHasCustomization() {
+		await toolAction(joan, 'manage');
+		await joan.untilPage('tool-manage-page');
+		const has = await joan.$('tool-manage-customization').isExisting();
+		await goBack(joan);
+		await joan.untilPage('launcher-page');
+		return has;
+	}
+
 	step('the author installs a tool, which makes it theirs', async () => {
 		marta = await devices.launchToInstall(
 			'marta',
@@ -156,6 +166,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 			});
 			assert.equal(await tileName(joan), 'Compra de la setmana');
 			assert.equal(await joansRequestState(), 'waiting');
+			assert.ok(await joanHasCustomization());
 		},
 	);
 
@@ -208,6 +219,8 @@ describe('a change someone asks the author for, from editing to everyone having 
 			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the new version never came' },
 		);
 		assert.equal(await tileName(joan), 'Compra de la setmana');
+		// The author's version has it all now.
+		assert.ok(!(await joanHasCustomization()));
 	});
 
 	step(
