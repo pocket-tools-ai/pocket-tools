@@ -332,18 +332,18 @@ const app = new Framework7({
 app.once('pageInit', () => document.getElementById('loading')?.remove());
 
 // Opened from its link on the web, where only looking is possible: a bar
-// along the bottom of every page says so, as the app's own bars look, and
-// tapping it offers the app.
+// along the bottom of every page invites to download the app, as the app's
+// own bars look, and tapping it offers the app.
 if (readOnly) {
 	const bar = document.createElement('div');
 	bar.className = 'toolbar toolbar-bottom';
-	bar.id = 'read-only';
+	bar.id = 'download-app';
 	bar.innerHTML = `
 		<div class="toolbar-inner justify-content-center">
 			<a href="#" class="link">
-				<i class="icon f7-icons if-not-md">eye</i>
-				<i class="icon material-icons md-only">visibility</i>
-				<span class="margin-left-half">Només de lectura</span>
+				<i class="icon f7-icons if-not-md">arrow_down_circle</i>
+				<i class="icon material-icons md-only">download</i>
+				<span class="margin-left-half">Descarrega-la ara</span>
 			</a>
 		</div>`;
 	bar.querySelector('a').addEventListener('click', event => {

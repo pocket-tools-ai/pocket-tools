@@ -54,9 +54,9 @@ describe('a tool shared again after the app was reopened', () => {
 			.$('[data-testid="tool-frame"]')
 			.waitForDisplayed({ timeout: SYNC_TIMEOUT });
 		await inViewedTool(browser, async () => {
-			const bar = browser.$('#read-only.toolbar-bottom');
+			const bar = browser.$('#download-app.toolbar-bottom');
 			await bar.waitForDisplayed({ timeout: SYNC_TIMEOUT });
-			assert.match(await bar.getText(), /Només de lectura/);
+			assert.match(await bar.getText(), /Descarrega-la ara/);
 			await bar.$('a').click();
 		});
 		const offer = browser.$('[data-testid="needs-app-dialog"]');
