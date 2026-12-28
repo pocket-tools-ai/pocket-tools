@@ -141,6 +141,23 @@ function showEmptyTool({ name, icon }) {
 	emptyTool.hidden = false;
 }
 
+function linkToThisToolInTheApp() {
+	const params = new URLSearchParams({ tool: bundle });
+	const route = currentRoute();
+	if (route) params.set('route', route);
+	return `einesdebutxaca://install?${params}`;
+}
+
+// Nothing tells a page whether the app is installed: where it is not, the
+// link does nothing (Safari says it can't open it) and the dialog, open
+// behind it, says where to get it.
+function openInTheAppIfInstalled() {
+	// Only a tap may leave the browser, not a tool's code by itself.
+	const wasTapped = navigator.userActivation?.isActive ?? true;
+	if (!wasTapped) return;
+	location.href = linkToThisToolInTheApp();
+}
+
 function offerAppAndFailCallOnceClosed({ id, error }) {
 	waitingForDialog.push({ id, error });
 	if (!dialog.opened) dialog.open();
@@ -261,8 +278,11 @@ window.addEventListener('message', event => {
 				}),
 		);
 	}
-	// The tool asks to offer the app, as a call that writes does.
-	if (message.kind === 'offerApp' && !dialog.opened) dialog.open();
+	// The tool asks to offer the app, as its bar to download it does.
+	if (message.kind === 'offerApp' && !dialog.opened) {
+		dialog.open();
+		openInTheAppIfInstalled();
+	}
 	if (message.kind === 'route' && typeof message.route === 'string') {
 		// The address follows the tool, so sharing it shares where one is.
 		history.replaceState(null, '', `/${bundle}${addressOf(message.route)}`);

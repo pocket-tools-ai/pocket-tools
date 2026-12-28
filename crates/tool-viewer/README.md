@@ -41,8 +41,11 @@ The same way the app does, with the same code:
    and `me()` is `null`: the example tools show a bar along the bottom that says
    to download the app, with a download icon, and keep their buttons, whose dialog is
    what says to get the app; tapping the bar opens it too, through the
-   tool API's `offerApp()`. Private topics are never shown: the viewer's
-   key joins none.
+   tool API's `offerApp()`, and also opens the tool in the app where it is
+   installed, at the same route, by its `einesdebutxaca://` link. A page can't
+   know whether the app is there, so it always does both; without the app,
+   Safari first says that it can't open the link. Private topics are never
+   shown: the viewer's key joins none.
 
 A link to a tool shared empty names a bundle without an owner: there is no
 network to open. The page then shows the tool's name and icon, says that it

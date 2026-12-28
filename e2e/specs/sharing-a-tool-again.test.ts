@@ -53,6 +53,18 @@ describe('a tool shared again after the app was reopened', () => {
 		await browser
 			.$('[data-testid="tool-frame"]')
 			.waitForDisplayed({ timeout: SYNC_TIMEOUT });
+		await browser.execute(() => {
+			// Not in TypeScript's own types of the browser yet.
+			const { navigation } = window as unknown as {
+				navigation: EventTarget;
+			};
+			navigation.addEventListener('navigate', event => {
+				const { destination } = event as Event & {
+					destination: { url: string };
+				};
+				document.documentElement.dataset.navigatedTo = destination.url;
+			});
+		});
 		await inViewedTool(browser, async () => {
 			const bar = browser.$('#download-app.toolbar-bottom');
 			await bar.waitForDisplayed({ timeout: SYNC_TIMEOUT });
@@ -61,6 +73,14 @@ describe('a tool shared again after the app was reopened', () => {
 		});
 		const offer = browser.$('[data-testid="needs-app-dialog"]');
 		await offer.waitForDisplayed();
+		const bundle = new URL(link).pathname.split('/')[1];
+		const navigatedTo = await browser
+			.$('html')
+			.getAttribute('data-navigated-to');
+		assert.ok(
+			navigatedTo?.startsWith(`einesdebutxaca://install?tool=${bundle}`),
+			`the bar led to ${navigatedTo}, not to the app`,
+		);
 		await browser.$('[data-testid="needs-app-close"]').click();
 		await offer.waitForDisplayed({ reverse: true });
 	});
