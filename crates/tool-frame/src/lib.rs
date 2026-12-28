@@ -49,14 +49,18 @@ pub fn content_security_policy(folder_url: &str, extra_scripts: &str) -> String 
     )
 }
 
+pub fn content_type_of(path: &str) -> String {
+    mime_guess::from_path(path)
+        .first_or_octet_stream()
+        .to_string()
+}
+
 pub fn content_type(request: &FolderRequest, found: &FolderFile) -> String {
     if let Some(said) = found.mime.as_ref().filter(|said| !said.is_empty()) {
         return said.clone();
     }
     if let FolderRequest::File(path) = request {
-        return mime_guess::from_path(path)
-            .first_or_octet_stream()
-            .to_string();
+        return content_type_of(path);
     }
     let bytes = &found.bytes;
     if let Some(kind) = infer::get(bytes) {

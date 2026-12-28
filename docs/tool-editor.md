@@ -11,21 +11,35 @@ Long-press a tool in the launcher → **Edit**. Or **+**, which opens the
 editor on a new tool at once.
 
 It works as the chat apps with a voice do (ChatGPT, Claude, Gemini Live):
-talking and typing are two ways into the same conversation. The tool is
-what matters, so it takes the screen.
+talking and typing are two ways into the same conversation. A new tool is
+talked into being first, so the conversation takes the screen; once there
+is a tool, it does.
 
-- **The tool** fills the top of the screen, running as it would outside
-  the editor, a little inset, its corners rounded, with the editor's tinted
-  ground showing all round it. A new tool shows nothing until a change makes it
-  something.
-- Under it, **the conversation**: a strip of bubbles a few lines
-  tall, what the person typed or said on the right and what the editor
-  answered on the left. It follows the newest and scrolls up for the rest.
-  Before anything is said, it shows what the editor would ask ("Hola! Quina
-  eina fem avui?" for a new tool). While a request runs its bubble says
-  "Canviant l'eina…" with dots, and then the coding model's sentence on
-  what changed, or its answer to a question. It lasts while the editor is
-  open.
+- **The conversation** fills the screen above the bar: what the person
+  typed or said on the right and what the editor answered on the left. It
+  follows the newest and scrolls up for the rest. Before anything is said
+  for a new tool, it shows what the editor would ask ("Hola! Quina eina fem
+  avui?"). While the editor works, what it is doing ("Pensant…", "Canviant
+  l'eina…"), with a turning star and the seconds it has taken, shows in the
+  tool's bar in place of its name, so nothing moves; where there is no such
+  bar yet, in a line just above the bottom one. Then the coding model's
+  sentence on what changed, or its answer to a question, comes into the
+  conversation. It lasts while the editor is open.
+- **The tool** is a card over the conversation. It comes up each time a
+  change has built it anew: the first time after the plan was agreed, and
+  after every change since. An existing tool opens showing it. It runs as
+  it would outside the editor, and the bar stays under it, so the person
+  goes on asking while they look. Under it, above the bottom bar, a bar
+  with the tool's icon and name is always there: tapping it puts the tool
+  away, sliding it down into that bar (⌄), and tapping it again slides it
+  back up out of it (⌃). Hidden, it keeps running where the person left it.
+  A change thrown away goes back to a tool already seen, which stays where
+  it is.
+- **On a screen 860px wide or more** (a computer, a tablet held wide),
+  there is room for both: the conversation and its bar are a column on the
+  left a little wider than a phone (440px), and the tool fills the rest,
+  always shown: for a new tool an empty card from the start, until the
+  first change builds it. There is nothing to hide or bring back.
 - At the bottom, **one bar**, Framework7's own, so each platform's look
   draws it its way (glass on iOS). Its buttons are all one size, on one
   line, in both modes. **Quit** (✕) is always at the bottom left and

@@ -29,7 +29,7 @@ async fn find(
 ) -> Option<ShownBlob> {
     match (request, folder) {
         (FolderRequest::ToolApi | FolderRequest::ErrorReporter, _)
-        | (FolderRequest::Blob(_), Folder::Icon(_)) => None,
+        | (FolderRequest::Blob(_), Folder::Icon(_) | Folder::IconOfDraft(_)) => None,
         (FolderRequest::File(_), Folder::Icon(tool_id)) => {
             tools.tool_icon(*tool_id).await.map(file)
         }
@@ -48,6 +48,9 @@ async fn find(
         }
         (FolderRequest::File(path), Folder::Tool(tool_id)) => {
             tools.tool_file(*tool_id, path).await.map(file)
+        }
+        (FolderRequest::File(_), Folder::IconOfDraft(editor_id)) => {
+            editors.get(editor_id).ok()?.draft_icon()
         }
         (FolderRequest::File(path), Folder::DraftOfEditor(editor_id)) => {
             editors.get(editor_id).ok()?.draft_file(path).map(file)

@@ -14,6 +14,7 @@ pub const SCHEME: &str = "tool";
 
 const ICON_SUFFIX: &str = ".icon";
 const DRAFT_SUFFIX: &str = ".draft";
+const DRAFT_ICON_SUFFIX: &str = ".draft-icon";
 const RENDER_SUFFIX: &str = ".render";
 const RENDER_PROBE: &str = include_str!("../../toolkit/render-probe.js");
 
@@ -30,6 +31,8 @@ pub enum Folder<'a> {
     Tool(ToolId),
     Icon(ToolId),
     DraftOfEditor(&'a str),
+    /// At its own address, as a tool's icon is: it is not among the page's files.
+    IconOfDraft(&'a str),
     RenderOfEditor(&'a str),
 }
 
@@ -39,6 +42,7 @@ impl fmt::Display for Folder<'_> {
             Folder::Tool(tool_id) => write!(f, "{}", labels_of(tool_id)),
             Folder::Icon(tool_id) => write!(f, "{}{ICON_SUFFIX}", labels_of(tool_id)),
             Folder::DraftOfEditor(editor_id) => write!(f, "{editor_id}{DRAFT_SUFFIX}"),
+            Folder::IconOfDraft(editor_id) => write!(f, "{editor_id}{DRAFT_ICON_SUFFIX}"),
             Folder::RenderOfEditor(editor_id) => write!(f, "{editor_id}{RENDER_SUFFIX}"),
         }
     }
@@ -95,6 +99,8 @@ pub fn folder_and_path(uri: &Uri) -> Option<(&str, &str)> {
 pub fn parse<'a>(folder: &'a str, file_path: &'a str) -> Option<(Folder<'a>, FolderRequest<'a>)> {
     let folder = if let Some(editor_id) = folder.strip_suffix(RENDER_SUFFIX) {
         Folder::RenderOfEditor(editor_id_in(editor_id)?)
+    } else if let Some(editor_id) = folder.strip_suffix(DRAFT_ICON_SUFFIX) {
+        Folder::IconOfDraft(editor_id_in(editor_id)?)
     } else if let Some(editor_id) = folder.strip_suffix(DRAFT_SUFFIX) {
         Folder::DraftOfEditor(editor_id_in(editor_id)?)
     } else if let Some(tool_id) = folder.strip_suffix(ICON_SUFFIX) {
@@ -188,6 +194,7 @@ mod tests {
             Folder::Tool(tool_id),
             Folder::Icon(tool_id),
             Folder::DraftOfEditor("some-editor"),
+            Folder::IconOfDraft("some-editor"),
             Folder::RenderOfEditor("some-editor"),
         ] {
             let asked = format!("{}lib/a.js", folder.url());

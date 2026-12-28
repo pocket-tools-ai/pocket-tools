@@ -3,7 +3,6 @@
 	import Markdown from 'svelte-exmarkdown';
 
 	import { m } from '../paraglide/messages.js';
-	import WorkingLine from './WorkingLine.svelte';
 	import type { Conversation } from './conversation.svelte';
 
 	let {
@@ -15,10 +14,8 @@
 	} = $props();
 
 	const lines = $derived(conversation.lines);
-	// What is being done now goes under all that was said, also what was said
-	// after it began, as the voice goes on talking while a change runs.
+	// What is being done now is shown above the bar, not among what was said.
 	const said = $derived(lines.filter(line => !line.isWorking));
-	const working = $derived(lines.filter(line => line.isWorking));
 
 	let scroller = $state<HTMLElement>();
 	// What comes in follows only someone at the bottom: one who scrolled up to
@@ -56,10 +53,10 @@
 	data-testid="editor-conversation"
 >
 	<Messages init={false}>
-		{#if lines.length === 0}
+		{#if lines.length === 0 && isBlank}
 			<Message
 				type="received"
-				text={isBlank ? m.editor_new_tool_question() : m.editor_hint()}
+				text={m.editor_new_tool_question()}
 				first
 				last
 				tail
@@ -86,9 +83,6 @@
 				{/snippet}
 			</Message>
 		{/each}
-		{#each working as line (`${line.id}-working`)}
-			<WorkingLine text={line.text} />
-		{/each}
 	</Messages>
 </div>
 
@@ -108,16 +102,16 @@
 	.conversation {
 		flex: 1;
 		min-width: 0;
-		height: 128px;
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		/* Out to the dock's edges, so its scrollbar is at the screen's. */
 		margin: 0 -16px;
-		/* 22px: the 14px of the bar round its buttons, and the 8px below. */
-		padding: 22px 8px 8px;
-		mask-image: linear-gradient(transparent, #000 22px);
+		/* What scrolls up fades out at the top instead of being cut. */
+		padding: 16px 8px 8px;
+		mask-image: linear-gradient(transparent, #000 16px);
 	}
 
 	/* iOS's messages would paint their own ground. */
@@ -138,16 +132,6 @@
 
 	.conversation :global(.message:last-child) {
 		margin-bottom: 0;
-	}
-
-	.conversation :global(.message + .working) {
-		padding-top: 12px;
-	}
-
-	/* At the bottom, as a chat is, by a margin rather than justify-content:
-	   taller than its room, it still scrolls. */
-	.conversation :global(.messages) {
-		margin-top: auto;
 	}
 
 	/* On the dock's tint they would fade into it. */

@@ -1,12 +1,16 @@
 <script lang="ts">
+	import { mdiChevronDown, mdiChevronUp } from '@mdi/js';
 	import { Page, f7 } from 'framework7-svelte';
 	import { onMount, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
 
+	import MdiIcon from '../lib/MdiIcon.svelte';
 	import PlanSheet from '../lib/PlanSheet.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { type OpenedEditor, commands } from '../lib/bindings';
 	import ConversationLines from '../lib/editor/ConversationLines.svelte';
+	import WorkingLine from '../lib/editor/WorkingLine.svelte';
 	import TalkBar from '../lib/editor/TalkBar.svelte';
 	import TextBar from '../lib/editor/TextBar.svelte';
 	import { GatewayAccess } from '../lib/editor/access.svelte';
@@ -17,7 +21,7 @@
 	import { mutate } from '../lib/queries/client';
 	import type { FirstRequest } from '../lib/show-editor';
 	import { ToolApi } from '../lib/tool-api';
-	import { toolFileUrl } from '../lib/tool-files';
+	import { draftIconUrl, toolFileUrl } from '../lib/tool-files';
 	import { m } from '../lib/paraglide/messages.js';
 	import { showToolAsItRuns } from '../lib/show-tool';
 
@@ -49,6 +53,48 @@
 	);
 
 	const isTextBoxShown = $derived(talk.talkState === 'off');
+
+	// A blank tool has nothing to show: it is talked into being first.
+	const hasPreview = $derived(!!draft.filesHash && !draft.isBlank);
+	// Wide enough for both: the conversation a little wider than a phone, and
+	// the tool beside it, always shown, at least as wide as a phone.
+	const roomForBoth = new MediaQuery('min-width: 860px');
+	const isSideBySide = $derived(roomForBoth.current);
+	let isPreviewShown = $state(false);
+	// Beside the chat, the tool's card is there from the start, empty until
+	// the first change builds something.
+	const hasSheet = $derived(isSideBySide ? !!draft.filesHash : hasPreview);
+	const hasPreviewBar = $derived(hasPreview && !isSideBySide);
+	const isPreviewOver = $derived(hasPreviewBar && isPreviewShown);
+	// Each version built comes up to be seen, the one there on opening too. A
+	// change thrown away goes back to one already seen, which stays where it is.
+	const versionsSeen = new Set<string>();
+	$effect(() => {
+		const version = draft.filesHash;
+		if (!version || !hasPreview || versionsSeen.has(version)) return;
+		versionsSeen.add(version);
+		untrack(showPreview);
+	});
+
+	// What is being done now shows in the preview bar, or just above the
+	// bottom bar where there is none.
+	const working = $derived(conversation.lines.filter(line => line.isWorking));
+	const doingNow = $derived(working.at(-1));
+	let workingHeight = $state(0);
+	let miniBarHeight = $state(0);
+
+	function showPreview() {
+		isPreviewShown = true;
+	}
+
+	function hidePreview() {
+		isPreviewShown = false;
+	}
+
+	function togglePreview() {
+		if (isPreviewShown) hidePreview();
+		else showPreview();
+	}
 
 	// So that the bars animate only as the person switches, not as the editor
 	// opens.
@@ -128,25 +174,91 @@
 
 <Page
 	name="tool-editor"
-	class={switched ? 'tool-editor switched' : 'tool-editor'}
+	// A string: Page passes its class on as given, unlike an element.
+	class={['tool-editor', switched && 'switched', isSideBySide && 'side-by-side']
+		.filter(Boolean)
+		.join(' ')}
 	pageContent={false}
 	data-testid="tool-editor-page"
 >
-	<div class="editor">
-		<div class={conversation.isChanging ? 'tool changing' : 'tool'}>
-			{#if draft.filesHash && !draft.isBlank}
-				<!-- Anew for each change: what the last page subscribed to ends with it. -->
-				{#key draft.filesHash}
-					<ToolFrame
-						{api}
-						src={toolFileUrl(`${editorId}.draft`, 'index.html')}
-					/>
-				{/key}
-			{/if}
+	<div
+		class="editor"
+		style:--working-height="{workingHeight}px"
+		style:--mini-bar-height="{hasPreviewBar ? miniBarHeight : 0}px"
+	>
+		<div class="chat" inert={isPreviewOver}>
+			<div class="dock">
+				<ConversationLines {conversation} isBlank={draft.isBlank} />
+			</div>
 		</div>
 
-		<div class="dock">
-			<ConversationLines {conversation} isBlank={draft.isBlank} />
+		{#if hasSheet}
+			<!-- The tool slides down under the bar below it and back up out of
+			     it. Kept while hidden, so it stays where the person left it. -->
+			<div class="sheet-room">
+				<div
+					class={isSideBySide || isPreviewShown ? 'sheet shown' : 'sheet'}
+					inert={!isSideBySide && !isPreviewShown}
+					data-testid="editor-preview"
+				>
+					<div class={conversation.isChanging ? 'tool changing' : 'tool'}>
+						<!-- A blank tool's placeholder page is not shown: the card waits empty. -->
+						{#if hasPreview}
+							<!-- Anew for each change: what the last page subscribed to ends with it. -->
+							{#key draft.filesHash}
+								<ToolFrame
+									{api}
+									src={toolFileUrl(`${editorId}.draft`, 'index.html')}
+								/>
+							{/key}
+						{/if}
+					</div>
+				</div>
+			</div>
+		{/if}
+
+		{#if hasPreviewBar}
+			<!-- Always there: it shows the tool, or puts it away into itself. -->
+			<div class="mini-bar-room" bind:clientHeight={miniBarHeight}>
+				<button
+					type="button"
+					class="mini-bar"
+					onclick={togglePreview}
+					aria-label={isPreviewShown
+						? m.editor_hide_tool()
+						: m.editor_show_tool()}
+					aria-expanded={isPreviewShown}
+					data-testid="editor-preview-bar"
+				>
+					{#if draft.filesHash}
+						<img
+							class="mini-icon"
+							src={draftIconUrl(editorId, draft.filesHash)}
+							alt=""
+						/>
+					{/if}
+					<!-- What is being done now shows here while it lasts, so nothing
+					     around moves. -->
+					{#if doingNow}
+						<span class="mini-doing">
+							{#key doingNow.id}<WorkingLine text={doingNow.text} />{/key}
+						</span>
+					{:else}
+						<span class="mini-name">{draft.name}</span>
+					{/if}
+					<MdiIcon path={isPreviewShown ? mdiChevronDown : mdiChevronUp} />
+				</button>
+			</div>
+		{/if}
+
+		<div class="working" bind:clientHeight={workingHeight}>
+			{#if working.length > 0 && !hasPreviewBar}
+				<div class="working-lines">
+					{#each working as line (`${line.id}-working`)}
+						<WorkingLine text={line.text} />
+					{/each}
+				</div>
+			{/if}
 		</div>
 
 		{#if access.offering}
@@ -187,17 +299,178 @@
 		);
 	}
 
+	.chat {
+		position: absolute;
+		inset: 0 0
+			calc(
+				var(--f7-toolbar-height) + var(--f7-safe-area-bottom, 0px) +
+					var(--working-height) + var(--mini-bar-height)
+			);
+		display: flex;
+		flex-direction: column;
+		/* Clear of the screen's top, as the tool's card is. */
+		padding-top: calc(var(--f7-safe-area-top, 0px) + 12px);
+	}
+
+	/* Above the bar, and above what is being done now. */
+	.mini-bar-room {
+		position: absolute;
+		/* Apart from the tool's card above it. */
+		padding-top: 8px;
+		left: 0;
+		right: 0;
+		bottom: calc(
+			var(--f7-toolbar-height) + var(--f7-safe-area-bottom, 0px) +
+				var(--working-height)
+		);
+		display: flex;
+		flex-direction: column;
+		/* The bottom bar has room of its own round its buttons. */
+		padding-bottom: 0;
+		z-index: 1;
+	}
+
+	.mini-bar {
+		flex: 0 0 auto;
+		/* Framework7 makes every button as wide as what holds it, margins aside. */
+		width: auto;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		height: 52px;
+		margin: 0 12px;
+		padding: 0 14px;
+		border: 0;
+		border-radius: 16px;
+		background: var(--f7-page-bg-color);
+		color: var(--f7-text-color);
+		font: inherit;
+		box-shadow: 0 2px 12px rgb(0 0 0 / 25%);
+		cursor: pointer;
+		/* Its ripple as a Framework7 button's, inside its round corners. */
+		--f7-touch-ripple-color: rgba(var(--f7-theme-color-rgb), 0.25);
+		position: relative;
+		overflow: hidden;
+		z-index: 0;
+	}
+
+	.mini-icon {
+		width: 32px;
+		height: 32px;
+		border-radius: 8px;
+	}
+
+	.mini-doing {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.mini-doing :global(.working) {
+		padding: 0;
+	}
+
+	.mini-name {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-align: start;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-weight: 600;
+	}
+
+	/* Inset all round, so it reads as a card on the chat: it ends where the
+	   bar begins, and the chat's ground shows at its sides. */
+	.sheet-room {
+		position: absolute;
+		inset: calc(var(--f7-safe-area-top, 0px) + 10px) 10px
+			calc(
+				var(--f7-toolbar-height) + var(--f7-safe-area-bottom, 0px) +
+					var(--working-height) + var(--mini-bar-height)
+			);
+		pointer-events: none;
+	}
+
+	.sheet {
+		position: absolute;
+		inset: 0;
+		pointer-events: auto;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		border-radius: 20px;
+		background: var(--f7-page-bg-color);
+		box-shadow: 0 2px 16px rgb(0 0 0 / 35%);
+		/* Rounds the frame's corners in every webview. */
+		isolation: isolate;
+		/* Hidden, it has slid down under the bar it is put away in, fading as
+		   it goes: whole, so its corners and shadow stay round. */
+		transform: translateY(100%);
+		opacity: 0;
+		visibility: hidden;
+		transition:
+			transform 0.35s cubic-bezier(0.3, 0, 0.2, 1),
+			opacity 0.35s cubic-bezier(0.6, 0, 1, 1),
+			visibility 0s 0.35s;
+	}
+
+	.sheet.shown {
+		transform: none;
+		opacity: 1;
+		visibility: visible;
+		transition:
+			transform 0.35s cubic-bezier(0.3, 0, 0.2, 1),
+			opacity 0.35s cubic-bezier(0, 0, 0.4, 1);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.sheet,
+		.sheet.shown {
+			transition: none;
+		}
+	}
+
+	/* A little wider than a phone's screen. */
+	:global(.page.tool-editor.side-by-side) {
+		--chat-width: 440px;
+	}
+
+	.working {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: calc(var(--f7-toolbar-height) + var(--f7-safe-area-bottom, 0px));
+	}
+
+	.working-lines {
+		padding: 4px 16px 6px;
+	}
+
+	:global(.page.side-by-side) .chat,
+	:global(.page.side-by-side) .working,
+	:global(.page.side-by-side) .bar {
+		right: auto;
+		width: var(--chat-width);
+	}
+
+	/* A card on the editor's ground, as the tool was above the chat. */
+	:global(.page.side-by-side) .sheet-room {
+		inset: calc(var(--f7-safe-area-top, 0px) + 12px) 12px 12px
+			calc(var(--chat-width) + 12px);
+	}
+
+	:global(.page.side-by-side) .sheet {
+		border-radius: 24px;
+		box-shadow: 0 2px 12px rgb(0 0 0 / 35%);
+		transform: none;
+		transition: none;
+	}
+
 	.tool {
 		position: relative;
 		flex: 1 1 0;
 		min-height: 0;
-		margin: calc(var(--f7-safe-area-top, 0px) + 8px) 12px 0;
-		overflow: hidden;
-		border-radius: 24px;
-		background: var(--f7-page-bg-color);
-		box-shadow: 0 2px 12px rgb(0 0 0 / 35%);
-		/* Rounds the frame's corners in every webview. */
-		isolation: isolate;
 	}
 
 	/* Offsets alone don't stretch a frame. */
@@ -212,11 +485,11 @@
 		pointer-events: none;
 	}
 
-	/* Room for the bar, which Framework7 places at the bottom of the page. */
 	.dock {
-		flex: 0 0 auto;
-		padding: 0 16px
-			calc(var(--f7-toolbar-height) + var(--f7-safe-area-bottom, 0px));
+		flex: 1 1 0;
+		min-height: 0;
+		display: flex;
+		padding: 0 16px;
 	}
 
 	:global(.page.tool-editor) {

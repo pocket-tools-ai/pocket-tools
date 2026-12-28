@@ -163,6 +163,17 @@ impl Editor {
         }
     }
 
+    /// Its address names no file, so it says what it is.
+    pub fn draft_icon(&self) -> Option<tool_node::ShownBlob> {
+        let draft = locked(&self.draft).clone();
+        let files = draft.files();
+        let icon = files.manifest().ok()?.icon;
+        Some(tool_node::ShownBlob {
+            bytes: files.files().get(&icon)?.clone(),
+            mime: Some(tool_frame::content_type_of(&icon)),
+        })
+    }
+
     pub fn draft_file(&self, path: &str) -> Option<Vec<u8>> {
         let draft = locked(&self.draft).clone();
         draft.files().ui_file(path).cloned()

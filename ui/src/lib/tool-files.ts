@@ -24,6 +24,11 @@ export function toolIconUrl(toolId: string, icon: string) {
 	return toolFileUrl(`${toolId}.icon`, icon);
 }
 
+/** `version` only so a changed icon is fetched anew. */
+export function draftIconUrl(editorId: string, version: string) {
+	return toolFileUrl(`${editorId}.draft-icon`, `icon?v=${version}`);
+}
+
 function folderUrl(labels: string) {
 	// WebKitGTK's driver can't enter a frame of another origin.
 	if (import.meta.env.E2E_BUILD) {
