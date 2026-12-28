@@ -98,6 +98,11 @@
 		background: rgb(from var(--f7-theme-color) r g b / 55%);
 	}
 
+	/* With no halo to make room for, only its icon. */
+	.paused {
+		--size: 22px;
+	}
+
 	.paused .halo {
 		background: none;
 	}

@@ -113,6 +113,9 @@
 	}
 
 	.pause.paused {
+		justify-content: center;
+		gap: 8px;
+		padding: 0;
 		background: var(--f7-theme-color);
 		color: #fff;
 	}
