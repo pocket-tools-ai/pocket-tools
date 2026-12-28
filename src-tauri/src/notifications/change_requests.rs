@@ -56,7 +56,8 @@ pub async fn show_change_request_news(app: &AppHandle, tool_id: ToolId, news: Ch
     };
     let body = body_of(&news, app.state::<NotificationLanguage>().get());
     let route = requests_route(tool_id, change_request);
-    show_notification(app, &tool_name.unwrap_or_default(), &body, route, None);
+    let title = tool_name.unwrap_or_default();
+    show_notification(app, tool_id, &title, &body, route, None).await;
 }
 
 fn claim_tag(news: &ChangeRequestNews) -> &'static [u8] {

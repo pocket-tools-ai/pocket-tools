@@ -6,6 +6,7 @@ mod notified_operations;
 #[cfg(mobile)]
 pub mod push;
 mod route_on_screen;
+mod tool_icon;
 
 use tauri::{AppHandle, Manager, Url};
 use tauri_plugin_notification::{NotificationExt, PermissionState};
@@ -16,6 +17,7 @@ use tools_runtime::ToolsRuntime;
 
 pub use notified_operations::NotifiedOperations;
 pub use route_on_screen::{RouteOnScreenRequested, RouteOnScreenRequests};
+use tool_icon::tool_icon_as_base64_png;
 
 pub async fn show(app: &AppHandle, tool_id: ToolId, hash: &OpHash, notification: Notification) {
     if !claim_notification(&app.state::<NotifiedOperations>(), hash).await
@@ -26,16 +28,19 @@ pub async fn show(app: &AppHandle, tool_id: ToolId, hash: &OpHash, notification:
     let route = app_route(tool_id, notification.route.as_deref());
     show_notification(
         app,
+        tool_id,
         &notification.title,
         &notification.body,
         route,
         notification.thread.as_deref(),
-    );
+    )
+    .await;
 }
 
 /// `app_route` is what a tap on it opens.
-fn show_notification(
+async fn show_notification(
     app: &AppHandle,
+    tool_id: ToolId,
     title: &str,
     body: &str,
     app_route: String,
@@ -62,6 +67,12 @@ fn show_notification(
         .auto_cancel();
     if let Some(thread) = thread {
         shown = shown.group(thread);
+    }
+    // The plugin shows it nowhere else.
+    if cfg!(target_os = "android")
+        && let Some(icon) = tool_icon_as_base64_png(&app.state::<ToolsRuntime>(), tool_id).await
+    {
+        shown = shown.large_icon_bytes(icon);
     }
     if let Err(error) = shown.show() {
         log::warn!("A notification could not be shown: {error}");

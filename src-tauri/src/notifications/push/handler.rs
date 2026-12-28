@@ -11,7 +11,10 @@ use super::RUNNING_APP;
 use crate::{
     app_state::AppState,
     filesystem::FileSystem,
-    notifications::{app_route, claim_notification, is_person_looking_at_route},
+    notifications::{
+        app_route, claim_notification, is_person_looking_at_route,
+        tool_icon::tool_icon_as_base64_png,
+    },
 };
 
 /// Android lets go of a process woken for a push not long after.
@@ -122,10 +125,10 @@ async fn notification_to_show_for_push(
         return Ok(None);
     }
     log::info!("Showing {}", pushed.hash);
-    Ok(Some(as_push_notification_data(
-        pushed.tool_id,
-        notification,
-    )))
+    Ok(Some(NotificationData {
+        large_icon_bytes: tool_icon_as_base64_png(&state.tools, pushed.tool_id).await,
+        ..as_push_notification_data(pushed.tool_id, notification)
+    }))
 }
 
 fn as_push_notification_data(tool_id: ToolId, notification: Notification) -> NotificationData {
