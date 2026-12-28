@@ -2,10 +2,15 @@ import type { RealtimeMessage } from '@tanstack/ai/client';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { talkOpening } from '../src/lib/voice/agent.ts';
+import {
+	type EditorNews,
+	newsToSay,
+	talkOpening,
+} from '../src/lib/voice/agent.ts';
 import {
 	AgentTurns,
 	EditorMessages,
+	VoiceSilencer,
 	answerToolCall,
 	lineToShow,
 	removeVoiceTags,
@@ -22,7 +27,7 @@ function message(
 }
 
 function editorCalls(changeAnswer: Promise<string>) {
-	const done = { names: [] as string[], stops: 0 };
+	const done = { names: [] as string[], stops: 0, pauses: 0 };
 	const calls: VoiceCalls = {
 		requestChange: () => changeAnswer,
 		askQuestion: async () => 'Diu Hola.',
@@ -31,6 +36,7 @@ function editorCalls(changeAnswer: Promise<string>) {
 			return `The tool is now called "${name}".`;
 		},
 		stopRequest: () => done.stops++,
+		pauseTalk: () => done.pauses++,
 	};
 	return { calls, done };
 }
@@ -70,7 +76,7 @@ test('a change starts at once, and the agent hears how it ended', async () => {
 		'request_change',
 		{ request: 'verd' },
 		calls,
-		text => told.push(text),
+		news => told.push(newsToSay([news])),
 	);
 	await waitForPromises();
 
@@ -84,8 +90,8 @@ test('a change that fails is told as not done', async () => {
 	const told: string[] = [];
 	const { calls } = editorCalls(Promise.reject(new Error('no ha compilat')));
 
-	await answerToolCall('request_change', { request: 'verd' }, calls, text =>
-		told.push(text),
+	await answerToolCall('request_change', { request: 'verd' }, calls, news =>
+		told.push(newsToSay([news])),
 	);
 	await waitForPromises();
 
@@ -240,53 +246,66 @@ test('a turn spoken over, or with no words but voice tags, is not grown by the n
 	assert.deepEqual(lines, ['Doncs', 'Digues.']);
 });
 
+const news = (whatHappened: string): EditorNews => ({
+	whatHappened,
+	whatToSay: 'Say it.',
+});
+const say = (...happened: string[]) => newsToSay(happened.map(news));
+
+function editorMessages() {
+	const said: string[] = [];
+	const letKnow: string[] = [];
+	const messages = new EditorMessages(
+		text => said.push(text),
+		text => letKnow.push(text),
+	);
+	return { messages, said, letKnow };
+}
+
 test('what the editor tells the agent waits until it has been quiet for a moment', async t => {
 	t.mock.timers.enable({ apis: ['setTimeout'] });
-	const sent: string[] = [];
-	const messages = new EditorMessages(text => sent.push(text));
+	const { messages, said: sent } = editorMessages();
 
-	messages.tell('ara');
-	assert.deepEqual(sent, ['ara']);
+	messages.tell(news('ara'));
+	assert.deepEqual(sent, [say('ara')]);
 
 	messages.agentSpeaks(true);
-	messages.tell('plan');
-	messages.tell('i més');
+	messages.tell(news('plan'));
+	messages.tell(news('i més'));
 	messages.agentSpeaks(false);
 	t.mock.timers.tick(100);
 	// Its voice paused and went on.
 	messages.agentSpeaks(true);
 	t.mock.timers.tick(1000);
-	assert.deepEqual(sent, ['ara']);
+	assert.deepEqual(sent, [say('ara')]);
 
 	messages.agentSpeaks(false);
 	t.mock.timers.tick(1000);
-	assert.deepEqual(sent, ['ara', 'plan\n\ni més']);
+	assert.deepEqual(sent, [say('ara'), say('plan', 'i més')]);
 });
 
 test('what was waiting to be told is dropped with the talk', async t => {
 	t.mock.timers.enable({ apis: ['setTimeout'] });
-	const sent: string[] = [];
-	const messages = new EditorMessages(text => sent.push(text));
+	const { messages, said: sent } = editorMessages();
 
 	messages.agentSpeaks(true);
-	messages.tell('plan');
+	messages.tell(news('plan'));
 	messages.agentSpeaks(false);
 	messages.dropWaiting();
 	// Told at once, with no wait left over from the talk.
-	messages.tell('ara');
-	assert.deepEqual(sent, ['ara']);
+	messages.tell(news('ara'));
+	assert.deepEqual(sent, [say('ara')]);
 	t.mock.timers.tick(1000);
 
-	assert.deepEqual(sent, ['ara']);
+	assert.deepEqual(sent, [say('ara')]);
 });
 
 test('what the editor tells the agent waits for the person to be quiet too', async t => {
 	t.mock.timers.enable({ apis: ['setTimeout'] });
-	const sent: string[] = [];
-	const messages = new EditorMessages(text => sent.push(text));
+	const { messages, said: sent } = editorMessages();
 
 	messages.agentSpeaks(true);
-	messages.tell('plan');
+	messages.tell(news('plan'));
 	messages.agentSpeaks(false);
 	t.mock.timers.tick(300);
 	messages.personSpeaks(true);
@@ -297,20 +316,73 @@ test('what the editor tells the agent waits for the person to be quiet too', asy
 	t.mock.timers.tick(400);
 	assert.deepEqual(sent, []);
 	t.mock.timers.tick(100);
-	assert.deepEqual(sent, ['plan']);
+	assert.deepEqual(sent, [say('plan')]);
 });
 
 test('what a dropped talk had still to tell is taken for the next one', async t => {
 	t.mock.timers.enable({ apis: ['setTimeout'] });
-	const sent: string[] = [];
-	const messages = new EditorMessages(text => sent.push(text));
+	const { messages, said: sent } = editorMessages();
 
 	messages.agentSpeaks(true);
-	messages.tell('plan');
-	messages.tell('i més');
-	assert.deepEqual(messages.takeWaiting(), ['plan', 'i més']);
+	messages.tell(news('plan'));
+	messages.tell(news('i més'));
+	assert.deepEqual(messages.takeWaiting(), [news('plan'), news('i més')]);
 	messages.agentSpeaks(false);
 	t.mock.timers.tick(1000);
 
 	assert.deepEqual(sent, []);
+});
+
+test('while the talk is paused the agent is let know what happened, and says nothing of it, then or later', async t => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const { messages, said, letKnow } = editorMessages();
+
+	messages.agentSpeaks(true);
+	messages.tell(news('plan'));
+	messages.setPaused(true);
+	messages.agentSpeaks(false);
+	messages.tell(news('canvi'));
+	t.mock.timers.tick(1000);
+	messages.setPaused(false);
+	t.mock.timers.tick(1000);
+
+	assert.deepEqual(said, []);
+	assert.equal(letKnow.length, 2);
+	assert.match(letKnow[0], /plan.*Say nothing of it/);
+	assert.doesNotMatch(letKnow.join(), /Say it\./);
+	messages.tell(news('ara'));
+	assert.deepEqual(said, [say('ara')]);
+});
+
+test('a voice paused mid-turn is silent at once, and that turn is not taken up again', () => {
+	const volumes: number[] = [];
+	const silencer = new VoiceSilencer(volume => volumes.push(volume));
+
+	silencer.pause();
+	assert.deepEqual(volumes, [0]);
+	// It answers what it heard just before the pause.
+	silencer.turnBegins();
+	silencer.goOn(true);
+	assert.deepEqual(volumes, [0]);
+	silencer.turnBegins();
+	assert.deepEqual(volumes, [0, 1]);
+});
+
+test('a voice paused while silent is heard as soon as the talk goes on', () => {
+	const volumes: number[] = [];
+	const silencer = new VoiceSilencer(volume => volumes.push(volume));
+
+	silencer.pause();
+	silencer.goOn(false);
+
+	assert.deepEqual(volumes, [0, 1]);
+});
+
+test('the person asking to wait pauses the talk, and stops nothing', async () => {
+	const { calls, done } = editorCalls(Promise.resolve(''));
+
+	await answerToolCall('pause_talk', {}, calls, () => {});
+
+	assert.equal(done.pauses, 1);
+	assert.equal(done.stops, 0);
 });

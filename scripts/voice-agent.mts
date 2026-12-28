@@ -1,5 +1,5 @@
 // Writes the tool editor's voice agent to ElevenLabs from
-// ui/src/lib/voice/agent.ts: its four client tools, found again by name, and
+// ui/src/lib/voice/agent.ts: its five client tools, found again by name, and
 // the agent, updated when ELEVENLABS_AGENT_ID names it and made otherwise.
 import {
 	VOICE_AGENT_PROMPT,
@@ -73,7 +73,7 @@ const conversation_config = {
 	},
 	conversation: { max_duration_seconds: MOST_TALK_SECONDS },
 	// Never "are you still there?": they are silent on purpose while a change
-	// is made, or muted.
+	// is made, or paused.
 	turn: { turn_timeout: -1 },
 };
 

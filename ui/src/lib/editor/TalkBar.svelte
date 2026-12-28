@@ -7,7 +7,6 @@
 	import { m } from '../paraglide/messages.js';
 	import FinishButton from './FinishButton.svelte';
 	import QuitButton from './QuitButton.svelte';
-	import StopButton from './StopButton.svelte';
 	import type { Conversation } from './conversation.svelte';
 	import type { EditorExit } from './editor-exit';
 	import type { LiveTalk } from './live-talk.svelte';
@@ -24,14 +23,15 @@
 		ontype(): void;
 	} = $props();
 
-	const changing = $derived(conversation.isChanging);
 	const busy = $derived(conversation.isBusy);
 
-	const orbLabel = $derived(
+	const isPaused = $derived(talk.talkState === 'paused');
+	const isConnecting = $derived(talk.talkState === 'connecting');
+	const talkStateShown = $derived(
 		{
 			connecting: m.editor_voice_connecting(),
 			listening: m.editor_voice_listening(),
-			muted: m.editor_voice_muted(),
+			paused: m.editor_voice_paused(),
 			speaking: m.editor_voice_speaking(),
 		}[talk.orbState],
 	);
@@ -43,15 +43,20 @@
 	<div class="toolbar-pane switch">
 		<button
 			type="button"
-			class="mic"
-			onclick={() => talk.toggleMute()}
-			disabled={talk.talkState === 'connecting'}
-			aria-label={talk.talkState === 'muted'
-				? m.editor_unmute()
-				: m.editor_mute()}
-			data-testid="editor-mute"
+			class={isPaused ? 'pause paused' : 'pause'}
+			onclick={() => (isPaused ? talk.goOn() : talk.pause())}
+			disabled={isConnecting}
+			data-testid={isPaused ? 'editor-go-on' : 'editor-pause'}
 		>
-			<VoiceOrb voice={talk.voice} orbState={talk.orbState} label={orbLabel} />
+			<VoiceOrb voice={talk.voice} orbState={talk.orbState} />
+			<span class="words">
+				<span class="state">{talkStateShown}</span>
+				{#if !isConnecting}
+					<span class="action">
+						{isPaused ? m.editor_go_on() : m.editor_pause()}
+					</span>
+				{/if}
+			</span>
 		</button>
 		<Link
 			iconOnly
@@ -63,8 +68,7 @@
 		</Link>
 	</div>
 	<ToolbarPane>
-		<FinishButton {editorExit} disabled={busy} away={changing} />
-		<StopButton {conversation} />
+		<FinishButton {editorExit} disabled={busy} />
 	</ToolbarPane>
 </Toolbar>
 
@@ -94,16 +98,44 @@
 		}
 	}
 
-	.mic {
-		position: relative;
-		display: grid;
-		place-items: center;
-		/* Framework7 stretches every button across its row. */
-		width: 48px;
+	.pause {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		/* Of one width in every state, so nothing around it moves. Framework7
+		   stretches every button across its row. */
+		width: 138px;
 		height: 48px;
 		border: 0;
-		padding: 0;
+		border-radius: 24px;
+		padding: 0 8px 0 4px;
 		background: none;
+		color: var(--f7-text-color);
+		font: inherit;
+		text-align: start;
 		cursor: pointer;
+	}
+
+	.pause.paused {
+		background: var(--f7-theme-color);
+		color: #fff;
+	}
+
+	.words {
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		line-height: 1.2;
+		white-space: nowrap;
+	}
+
+	.state {
+		font-size: 12px;
+		opacity: 0.75;
+	}
+
+	.action {
+		font-size: 16px;
+		font-weight: 600;
 	}
 </style>

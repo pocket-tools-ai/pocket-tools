@@ -4,6 +4,7 @@ import { type GatewayRefusalReason, refusalReasonOf } from '../gateway';
 import { m } from '../paraglide/messages.js';
 import {
 	type ChangeRequestDescription,
+	type EditorNews,
 	type TalkStart,
 	talkOpening,
 } from '../voice/agent';
@@ -19,7 +20,7 @@ const SILENCE_CHECK_INTERVAL_MS = 10_000;
 
 export class LiveTalk {
 	/** `off` is at the text box. */
-	talkState = $state<'off' | 'connecting' | 'listening' | 'muted'>(
+	talkState = $state<'off' | 'connecting' | 'listening' | 'paused'>(
 		'connecting',
 	);
 	speaking = $state(false);
@@ -33,7 +34,7 @@ export class LiveTalk {
 	private growingLineIds: Partial<Record<Line['from'], string>> = {};
 	private requestUnderWay?: Promise<string>;
 	private descriptionToReadAloud?: ChangeRequestDescription;
-	private untoldByDroppedTalk: string[] = [];
+	private untoldByDroppedTalk: EditorNews[] = [];
 	private draft: Draft;
 	private conversation: Conversation;
 
@@ -41,7 +42,7 @@ export class LiveTalk {
 	constructor(draft: Draft, conversation: Conversation) {
 		this.draft = draft;
 		this.conversation = conversation;
-		$effect(() => this.applyListening());
+		$effect(() => this.applyPause());
 		$effect(() => {
 			const checking = setInterval(
 				() => this.hangUpAfterSilence(),
@@ -63,16 +64,15 @@ export class LiveTalk {
 		} else if (this.silentForLong) this.end();
 	}
 
-	private applyListening() {
-		this.voice?.setListening(this.talkState === 'listening');
+	private applyPause() {
+		this.voice?.setPaused(this.talkState === 'paused');
 	}
 
 	get orbState(): OrbState {
-		if (this.speaking) return 'speaking';
 		const talkState = this.talkState;
-		return talkState === 'listening' || talkState === 'muted'
-			? talkState
-			: 'connecting';
+		if (talkState === 'listening')
+			return this.speaking ? 'speaking' : 'listening';
+		return talkState === 'paused' ? 'paused' : 'connecting';
 	}
 
 	beginFirst(descriptionToReadAloud?: ChangeRequestDescription) {
@@ -88,8 +88,9 @@ export class LiveTalk {
 		return this.conversation.lines.length === 0 ? 'greet' : 'wait';
 	}
 
-	/** `asked` by the person, who is then told if it can't be had. */
-	async begin(asked = false) {
+	/** `asked` by the person, who is then told if it can't be had. One that
+	 * takes over from a paused talk is `startsPaused`. */
+	async begin(asked = false, startsPaused = false) {
 		if (this.voice || (this.talkState !== 'off' && !this.firstTalkPending))
 			return;
 		this.firstTalkPending = false;
@@ -115,6 +116,7 @@ export class LiveTalk {
 					askQuestion: question =>
 						this.follow(conversation.ask('question', question)),
 					stopRequest: () => conversation.stop(),
+					pauseTalk: () => this.pause(),
 					nameTool: async asked =>
 						`The tool is now called "${await draft.rename(asked)}".`,
 				},
@@ -126,6 +128,7 @@ export class LiveTalk {
 				onClosed: (ended, untold) => {
 					// The person ended it: it is not renewed.
 					if (this.talkState === 'off') return;
+					const wasPaused = this.talkState === 'paused';
 					this.untoldByDroppedTalk.push(...untold);
 					this.clearEndedTalk();
 					if (this.left) return;
@@ -136,7 +139,7 @@ export class LiveTalk {
 						Date.now() - startedAt > MIN_TALK_BEFORE_RENEWAL_MS &&
 						!this.silentForLong
 					)
-						this.begin();
+						this.begin(false, wasPaused);
 				},
 			});
 			// The person ended it, or left, while it was getting ready.
@@ -147,7 +150,7 @@ export class LiveTalk {
 			// nothing it would go on, and be paid for, for ever.
 			if (asked || !this.talkedBefore) this.lastActiveAt = Date.now();
 			this.talkedBefore = true;
-			this.talkState = 'listening';
+			this.talkState = startsPaused ? 'paused' : 'listening';
 		} catch (error) {
 			this.talkState = 'off';
 			if (asked) console.warn('The tool editor has no voice', error);
@@ -201,13 +204,19 @@ export class LiveTalk {
 		this.clearEndedTalk();
 	}
 
-	toggleMute() {
-		const talkState = this.talkState;
-		if (talkState !== 'listening' && talkState !== 'muted') return;
-		this.talkState = talkState === 'listening' ? 'muted' : 'listening';
+	pause() {
+		if (this.talkState !== 'listening') return;
+		this.talkState = 'paused';
+		this.lastActiveAt = Date.now();
+		this.applyPause();
+	}
+
+	goOn() {
+		if (this.talkState !== 'paused') return;
+		this.talkState = 'listening';
 		this.lastActiveAt = Date.now();
 		// Within the person's tap, which is when a webview lets sound wake.
-		this.applyListening();
+		this.applyPause();
 	}
 
 	leave() {

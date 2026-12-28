@@ -2,13 +2,25 @@
 // is the adapter's, and the token for a talk the agent gateway's.
 import { toolDefinition } from '@tanstack/ai';
 import { RealtimeClient } from '@tanstack/ai-client';
-import { elevenlabsRealtime } from '@tanstack/ai-elevenlabs';
+import {
+	type ElevenLabsTalk,
+	elevenlabsRealtime,
+} from '@tanstack/ai-elevenlabs';
 import type { RealtimeMessage } from '@tanstack/ai/client';
 
 import { messageOf } from '../errors';
 import { voiceTalkToken } from '../gateway';
 import { expectMicrophoneRequest } from '../microphone';
-import { type Line, VOICE_FUNCTIONS, requestEnded } from './agent';
+import {
+	type EditorNews,
+	type Line,
+	VOICE_FUNCTIONS,
+	changeEnded,
+	newsToKnow,
+	newsToSay,
+	questionAnswered,
+	requestFailed,
+} from './agent';
 import type { Voice, VoiceCalls, VoiceOptions } from './voice';
 
 /** What the model says, without the tags it directs its voice with, such as
@@ -42,10 +54,13 @@ export function lineToShow(message: RealtimeMessage): Line | undefined {
 export function startRequest(
 	what: string,
 	request: Promise<string>,
-	tellAgent: (text: string) => void,
+	newsOfAnswer: (what: string, answer: string) => EditorNews,
+	tellAgent: (news: EditorNews) => void,
 ): string {
-	const tell = (how: string) => tellAgent(requestEnded(what, how));
-	request.then(tell, error => tell(`not done. ${messageOf(error)}`));
+	request.then(
+		answer => tellAgent(newsOfAnswer(what, answer)),
+		error => tellAgent(requestFailed(what, messageOf(error))),
+	);
 	return 'It has begun. You told them already: say nothing more now. The editor will tell you how it ended.';
 }
 
@@ -54,7 +69,7 @@ export async function answerToolCall(
 	name: string,
 	input: Record<string, unknown>,
 	calls: VoiceCalls,
-	tellAgent: (text: string) => void,
+	tellAgent: (news: EditorNews) => void,
 ): Promise<string> {
 	const text = (argument: string) => String(input[argument] ?? '');
 	switch (name) {
@@ -62,12 +77,14 @@ export async function answerToolCall(
 			return startRequest(
 				'the change you asked for',
 				calls.requestChange(text('request')),
+				changeEnded,
 				tellAgent,
 			);
 		case 'ask_question':
 			return startRequest(
 				'the question you asked',
 				calls.askQuestion(text('question')),
+				questionAnswered,
 				tellAgent,
 			);
 		case 'name_tool':
@@ -75,6 +92,9 @@ export async function answerToolCall(
 		case 'stop_request':
 			calls.stopRequest();
 			return 'Stopped, if anything was under way.';
+		case 'pause_talk':
+			calls.pauseTalk();
+			return 'Paused. Say nothing.';
 		default:
 			throw new Error(`There is no function ${name}`);
 	}
@@ -133,21 +153,30 @@ export class AgentTurns {
 /** What the editor tells the agent waits until both the agent and the person
  * have been quiet for a moment: told while the agent speaks, ElevenLabs cuts
  * it off mid-sentence; told as the person begins to speak, it answers the
- * editor over them. */
+ * editor over them. While the talk is paused the agent is only let know. */
 export class EditorMessages {
-	private send: (text: string) => void;
-	private waiting: string[] = [];
+	private say: (text: string) => void;
+	private letKnow: (text: string) => void;
+	private waiting: EditorNews[] = [];
+	private isPaused = false;
 	private isAgentSpeaking = false;
 	private isPersonSpeaking = false;
 	private quietTimer?: ReturnType<typeof setTimeout>;
 
-	constructor(send: (text: string) => void) {
-		this.send = send;
+	constructor(say: (text: string) => void, letKnow: (text: string) => void) {
+		this.say = say;
+		this.letKnow = letKnow;
 	}
 
-	tell(text: string) {
-		this.waiting.push(text);
-		if (!this.isAnyoneSpeaking && !this.quietTimer) this.sendWaiting();
+	tell(...news: EditorNews[]) {
+		this.waiting.push(...news);
+		if (this.isPaused) this.letKnowWaiting();
+		else if (!this.isAnyoneSpeaking && !this.quietTimer) this.sendWaiting();
+	}
+
+	setPaused(paused: boolean) {
+		this.isPaused = paused;
+		if (paused) this.letKnowWaiting();
 	}
 
 	agentSpeaks(speaking: boolean) {
@@ -163,7 +192,7 @@ export class EditorMessages {
 	}
 
 	/** For the talk that begins again after this one dropped. */
-	takeWaiting(): string[] {
+	takeWaiting(): EditorNews[] {
 		clearTimeout(this.quietTimer);
 		this.quietTimer = undefined;
 		const waiting = this.waiting;
@@ -193,13 +222,48 @@ export class EditorMessages {
 
 	private sendWaiting() {
 		if (this.waiting.length === 0) return;
-		const text = this.waiting.join('\n\n');
-		this.waiting = [];
-		this.send(text);
+		this.say(newsToSay(this.takeWaiting()));
+	}
+
+	private letKnowWaiting() {
+		if (this.waiting.length === 0) return;
+		this.letKnow(newsToKnow(this.takeWaiting()));
 	}
 }
 
 const QUIET_BEFORE_TELLING_MS = 500;
+
+/** The voice goes silent as the talk is paused, and what it was saying then is
+ * still sent, and played unheard: gone on with, only its next turn sounds. */
+export class VoiceSilencer {
+	private setVolume: (volume: 0 | 1) => void;
+	private isPaused = false;
+	isSilenced = false;
+
+	constructor(setVolume: (volume: 0 | 1) => void) {
+		this.setVolume = setVolume;
+	}
+
+	pause() {
+		this.isPaused = true;
+		this.setSilenced(true);
+	}
+
+	goOn(isMidTurn: boolean) {
+		this.isPaused = false;
+		if (!isMidTurn) this.setSilenced(false);
+	}
+
+	turnBegins() {
+		if (!this.isPaused) this.setSilenced(false);
+	}
+
+	private setSilenced(silenced: boolean) {
+		if (silenced === this.isSilenced) return;
+		this.isSilenced = silenced;
+		this.setVolume(silenced ? 0 : 1);
+	}
+}
 
 // WebKitGTK, Linux's webview, puts what the speakers play into the microphone
 // whatever `echoCancellation` asks, and the agent answered its own voice. There
@@ -259,7 +323,8 @@ export async function startRealtimeVoice(
 	options: VoiceOptions,
 ): Promise<Voice> {
 	let isClosedByUs = false;
-	let isPersonListening = true;
+	let isPaused = false;
+	let elevenLabsTalk: ElevenLabsTalk | undefined;
 	// As ElevenLabs tells it, never from our own microphone starting or
 	// stopping, which changes the client's mode too.
 	let isVoiceSpeaking = false;
@@ -268,7 +333,7 @@ export async function startRealtimeVoice(
 	// The talk begins listening.
 	let isMicrophoneOn = true;
 	const applyMicrophone = () => {
-		const on = isPersonListening && !(microphoneHearsSpeakers && isVoiceHeard);
+		const on = !isPaused && !(microphoneHearsSpeakers && isVoiceHeard);
 		if (on === isMicrophoneOn) return;
 		isMicrophoneOn = on;
 		if (on) client.startListening();
@@ -290,7 +355,9 @@ export async function startRealtimeVoice(
 		// for ever: on Linux the microphone would stay off, and what the editor
 		// tells it would wait for good.
 		voiceIsHeard(
-			isVoiceSpeaking && now - voiceLastSoundedAt < VOICE_HELD_BACK_AFTER_MS,
+			isVoiceSpeaking &&
+				!voiceSilencer.isSilenced &&
+				now - voiceLastSoundedAt < VOICE_HELD_BACK_AFTER_MS,
 		);
 		editorMessages.personSpeaks(
 			isMicrophoneOn && (audio?.inputLevel ?? 0) > PERSON_SPEAKS_ABOVE,
@@ -299,11 +366,17 @@ export async function startRealtimeVoice(
 	let checkingSound: ReturnType<typeof setInterval> | undefined;
 
 	const agentTurns = new AgentTurns(options.onSaid);
-	const editorMessages = new EditorMessages(text => {
-		agentTurns.hidesNextTurn = true;
-		client.sendText(text);
-	});
-	const tellHowItEnded = (text: string) => editorMessages.tell(text);
+	const editorMessages = new EditorMessages(
+		text => {
+			agentTurns.hidesNextTurn = true;
+			client.sendText(text);
+		},
+		text => elevenLabsTalk?.sendContextualUpdate(text),
+	);
+	const tellHowItEnded = (news: EditorNews) => editorMessages.tell(news);
+	const voiceSilencer = new VoiceSilencer(volume =>
+		elevenLabsTalk?.setVolume({ volume }),
+	);
 
 	const tools = VOICE_FUNCTIONS.map(fn =>
 		toolDefinition({
@@ -329,9 +402,13 @@ export async function startRealtimeVoice(
 			onVoiceSpeaking: speaking => {
 				isVoiceSpeaking = speaking;
 				if (speaking) voiceLastSoundedAt = Date.now();
-				voiceIsHeard(speaking);
+				voiceIsHeard(speaking && !voiceSilencer.isSilenced);
 			},
-			onResponseBegins: () => agentTurns.startTurn(),
+			onResponseBegins: () => {
+				agentTurns.startTurn();
+				voiceSilencer.turnBegins();
+			},
+			onTalkStarted: talk => (elevenLabsTalk = talk),
 		}),
 		getToken: () => {
 			const token = earlyToken ?? voiceTalkToken();
@@ -372,17 +449,24 @@ export async function startRealtimeVoice(
 	agentTurns.hidesNextTurn = options.hidesAnswerToOpening ?? false;
 	client.sendText(options.opening);
 	const untold = options.untoldByEarlierTalk ?? [];
-	if (untold.length > 0) editorMessages.tell(untold.join('\n\n'));
+	if (untold.length > 0) editorMessages.tell(...untold);
 	if (options.requestUnderWay)
 		startRequest(
 			'what was under way before this talk',
 			options.requestUnderWay,
+			changeEnded,
 			tellHowItEnded,
 		);
 
 	return {
-		setListening(wanted) {
-			isPersonListening = wanted;
+		setPaused(paused) {
+			if (paused === isPaused) return;
+			isPaused = paused;
+			if (paused) {
+				voiceSilencer.pause();
+				voiceIsHeard(false);
+			} else voiceSilencer.goOn(isVoiceSpeaking);
+			editorMessages.setPaused(paused);
 			applyMicrophone();
 		},
 		levels() {

@@ -94,7 +94,7 @@ const appForTests = {
 						.catch(() => {});
 			});
 			return {
-				setListening: () => {},
+				setPaused: () => {},
 				levels: () => ({ person: talking(), model: 0 }),
 				close: () => {},
 			};

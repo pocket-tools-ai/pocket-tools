@@ -11,6 +11,7 @@
 	import { type OpenedEditor, commands } from '../lib/bindings';
 	import ConversationLines from '../lib/editor/ConversationLines.svelte';
 	import WorkingLine from '../lib/editor/WorkingLine.svelte';
+	import StopButton from '../lib/editor/StopButton.svelte';
 	import TalkBar from '../lib/editor/TalkBar.svelte';
 	import TextBar from '../lib/editor/TextBar.svelte';
 	import { GatewayAccess } from '../lib/editor/access.svelte';
@@ -82,6 +83,7 @@
 	const doingNow = $derived(working.at(-1));
 	let workingHeight = $state(0);
 	let miniBarHeight = $state(0);
+	let stopWidth = $state(0);
 
 	function showPreview() {
 		isPreviewShown = true;
@@ -246,17 +248,29 @@
 					{:else}
 						<span class="mini-name">{draft.name}</span>
 					{/if}
+					{#if conversation.isChanging}
+						<span class="stop-room" style:width="{stopWidth}px"></span>
+					{/if}
 					<MdiIcon path={isPreviewShown ? mdiChevronDown : mdiChevronUp} />
 				</button>
+				<!-- Over the room the bar leaves it: a button can't hold another. -->
+				{#if conversation.isChanging}
+					<div class="mini-stop" bind:clientWidth={stopWidth}>
+						<StopButton {conversation} />
+					</div>
+				{/if}
 			</div>
 		{/if}
 
 		<div class="working" bind:clientHeight={workingHeight}>
-			{#if working.length > 0 && !hasPreviewBar}
-				<div class="working-lines">
-					{#each working as line (`${line.id}-working`)}
-						<WorkingLine text={line.text} />
-					{/each}
+			{#if (working.length > 0 || conversation.isChanging) && !hasPreviewBar}
+				<div class="working-row">
+					<div class="working-lines">
+						{#each working as line (`${line.id}-working`)}
+							<WorkingLine text={line.text} />
+						{/each}
+					</div>
+					{#if conversation.isChanging}<StopButton {conversation} />{/if}
 				</div>
 			{/if}
 		</div>
@@ -361,6 +375,21 @@
 		border-radius: 8px;
 	}
 
+	.stop-room {
+		flex: none;
+	}
+
+	.mini-stop {
+		position: absolute;
+		/* Before the bar's arrow. */
+		right: calc(12px + 14px + 24px + 10px);
+		top: 8px;
+		height: 52px;
+		display: flex;
+		align-items: center;
+		z-index: 1;
+	}
+
 	.mini-doing {
 		flex: 1;
 		min-width: 0;
@@ -443,8 +472,16 @@
 		bottom: calc(var(--f7-toolbar-height) + var(--f7-safe-area-bottom, 0px));
 	}
 
-	.working-lines {
+	.working-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
 		padding: 4px 16px 6px;
+	}
+
+	.working-lines {
+		flex: 1;
+		min-width: 0;
 	}
 
 	:global(.page.side-by-side) .chat,
@@ -604,12 +641,6 @@
 	:global(.page.tool-editor .toolbar::before),
 	:global(.page.tool-editor .toolbar::after) {
 		display: none;
-	}
-
-	/* For the arc that turns around it. */
-	:global(.page.tool-editor .toolbar-pane .link.working) {
-		position: relative;
-		overflow: visible;
 	}
 
 	:global(.page.tool-editor .messagebar-area) {

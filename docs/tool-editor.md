@@ -44,11 +44,15 @@ is a tool, it does.
   draws it its way (glass on iOS). Its buttons are all one size, on one
   line, in both modes. **Quit** (✕) is always at the bottom left and
   **Save** (a floppy disk) at the bottom right.
-  - **Voice**: in the middle of the screen, a switch: the mic, and the
-    keyboard beside it. The mic moves with whoever talks: a halo swells
-    with the person's voice, bars move with the voice's, it breathes while
-    the voice gets ready, and fades while muted. Tapping it mutes. The
-    keyboard ends the talk.
+  - **Voice**: in the middle of the screen, **Pausa**, and the keyboard
+    beside it. It says in words what is going on ("T'escolto", "Parlant",
+    "En pausa") and what a tap does ("Pausa", "Continua"): a mic that muted
+    when tapped was taken for a picture. Its halo swells with whoever
+    talks, darker for the voice. The keyboard ends the talk.
+  - **Paused**, the voice goes silent at once, mid-word too, and hears
+    nothing, so that the person can talk to someone beside them. What is
+    being done goes on, and how it ends shows without being said, then or
+    later. Asking for it by voice ("espera", "un moment") pauses too.
   - **Text**: the text box between Quit and Save, with a waveform inside
     it at its end, which starts a talk. Once something is typed, the
     waveform goes and Save makes room for a round **Send**; Enter sends
@@ -57,9 +61,9 @@ is a tool, it does.
   - The two cross-fade into each other, the box growing out of the switch
     and the switch back out of the box.
 - **While a change runs**, the tool stays as it is, and can be used, until
-  it reloads changed. **Stop**, an arc turning round a stop square, takes
-  Save's place, and throws the change away. The mic stays, and the talk goes
-  on.
+  it reloads changed. **Stop** is on the line that says what is being done,
+  not in the bottom bar, where it would read as stopping the talk. It throws
+  the change away, and the talk goes on. Save waits, disabled.
 - **Save** asks first, saying who gets it ("Tothom qui té l'eina els
   rebrà"), and the editor closes with a toast: "Desat", "Enviat a l'autor"
   or "Acceptat". For someone else's tool it asks who the changes are for:
@@ -479,9 +483,8 @@ editor's functions where Mini only said it would.
 
 ## The voice module
 
-`ui/src/lib/voice`. The editor knows one interface: start, stop listening,
-close, how loud the person and the voice are now, what each of them says as
-text, and the four calls the voice may make. `realtime-voice.ts` is the one
+`ui/src/lib/voice`. The editor knows one interface: start, pause, close, how loud the person and the voice are now, what each of them says as
+text, and the five calls the voice may make. `realtime-voice.ts` is the one
 implementation, on TanStack AI's realtime client with its ElevenLabs
 adapter: another provider is another adapter and its token from the gateway.
 A patch of ours (`patches/`) makes the adapter mute the microphone, which it
@@ -489,10 +492,12 @@ otherwise only says it does. It also forwards what the voice says as each
 chunk of it plays, which ElevenLabs otherwise writes only once the model
 wrote it all, a second or more after the voice began; ElevenLabs' own mode,
 apart from the client's, which our microphone starting and stopping changes
-too; when a response begins; and when the person speaks over one.
+too; when a response begins; and when the person speaks over one. And it
+hands over ElevenLabs' own talk, for its volume and for telling the agent
+something that it doesn't answer (`sendContextualUpdate`).
 
 `agent.ts` is what the agent is: its prompt, the same for every talk, and its
-four functions. `scripts/voice-agent.mts` (`just dev voice-agent`) writes
+five functions. `scripts/voice-agent.mts` (`just dev voice-agent`) writes
 them to ElevenLabs, and the app declares the same functions as client tools.
 What differs per talk the editor tells the agent as it begins, in a message
 plainly its own, "(Not the person but the editor: …)": the tool's name,
@@ -501,7 +506,9 @@ which only the first talk of an editor does. Opened on a change request, the
 first talk instead reads them what the editor said the change does, and
 what it couldn't bring over of it, and then waits; if the editor couldn't
 say what it does, the talk only waits. How a change or a question ended
-goes the same way, a plan to be read whole. Told less plainly, the model
+goes the same way, with how little to say of it: "Fet." for a change, which
+the person sees, and only the question for a plan, which they have on the
+screen. Told less plainly, the model
 answered the editor as if the person had said it.
 
 What the editor tells the voice waits until both the voice and the person
@@ -511,6 +518,12 @@ answer the editor over them. A voice that ElevenLabs says speaks, but whose
 sound has stayed silent for a second and a half, is taken as quiet: a
 webview may hold its sound back, and it would otherwise speak for ever. What
 a talk that broke had still to tell goes to the one begun again.
+
+A pause turns the volume down to nothing, since ElevenLabs has no way to be
+interrupted by us. The turn it cuts goes on unheard, and is not taken up
+again: the volume comes back with the next one. What the editor has to tell
+meanwhile goes as a contextual update, which the agent knows of and does not
+speak about.
 
 The voice is told to speak the person's language, Catalan unless they speak
 another, to say a few words before it calls, and never to describe a tool it
@@ -524,10 +537,11 @@ The slow calls are answered as they begin, and the agent is told later how
 they ended: so the person can go on talking, or stop it, meanwhile.
 
 A talk is paid for by the minute, whoever speaks. So one in which nobody has
-spoken for three minutes, muted or not, ends, and the editor goes back home,
+spoken for three minutes, paused or not, ends, and the editor goes back home,
 where the mic starts another. While a change is made it stays, to say what
 changed. A talk that broke, after lasting over a minute, is begun again with
-what was said until then, and nobody is greeted again.
+what was said until then, and nobody is greeted again; paused, it begins
+paused.
 
 On Linux the webview, WebKitGTK, puts what the speakers play into the
 microphone whatever echo cancellation asks, and the voice answered itself:

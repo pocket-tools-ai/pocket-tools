@@ -6,7 +6,6 @@
 	import { m } from '../paraglide/messages.js';
 	import FinishButton from './FinishButton.svelte';
 	import QuitButton from './QuitButton.svelte';
-	import StopButton from './StopButton.svelte';
 	import type { Conversation } from './conversation.svelte';
 	import type { EditorExit } from './editor-exit';
 
@@ -22,7 +21,6 @@
 		ontalk(): void;
 	} = $props();
 
-	const changing = $derived(conversation.isChanging);
 	const busy = $derived(conversation.isBusy);
 	const typing = $derived(conversation.typed.trim() !== '');
 
@@ -64,8 +62,8 @@
 	{#snippet innerEnd()}
 		<Link
 			iconOnly
-			class={typing && !changing ? 'swap' : 'swap away'}
-			inert={!typing || changing}
+			class={typing ? 'swap' : 'swap away'}
+			inert={!typing}
 			onclick={send}
 			disabled={busy}
 			aria-label={m.editor_send()}
@@ -73,7 +71,6 @@
 		>
 			<MdiIcon path={mdiSend} />
 		</Link>
-		<FinishButton {editorExit} disabled={busy} away={typing || changing} />
-		<StopButton {conversation} />
+		<FinishButton {editorExit} disabled={busy} away={typing} />
 	{/snippet}
 </Messagebar>

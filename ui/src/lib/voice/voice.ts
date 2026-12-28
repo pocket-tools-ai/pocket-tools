@@ -1,3 +1,4 @@
+import type { EditorNews } from './agent';
 import { startRealtimeVoice } from './realtime-voice';
 
 export type { Line } from './agent';
@@ -9,6 +10,7 @@ export interface VoiceCalls {
 	askQuestion(question: string): Promise<string>;
 	nameTool(name: string): Promise<string>;
 	stopRequest(): void;
+	pauseTalk(): void;
 }
 
 export interface VoiceOptions {
@@ -18,20 +20,21 @@ export interface VoiceOptions {
 	/** One an earlier talk began: this one tells the person how it ends. */
 	requestUnderWay?: Promise<string>;
 	/** What the editor had to tell an earlier talk that dropped first. */
-	untoldByEarlierTalk?: string[];
+	untoldByEarlierTalk?: EditorNews[];
 	calls: VoiceCalls;
 	/** Each of the model's turns, once said. */
 	onSaid(text: string, newTurn: boolean): void;
 	onHeard(text: string): void;
 	onSpeaking(speaking: boolean): void;
 	/** Not called after `close`. */
-	onClosed(ended: Error, untold: string[]): void;
+	onClosed(ended: Error, untold: EditorNews[]): void;
 }
 
 export interface Voice {
-	/** It starts listening. */
-	setListening(listening: boolean): void;
-	/** From 0 to 1. The person's is 0 while muted. */
+	/** Paused, it is silent at once and hears nothing, and what it was saying is
+	 * not taken up again. It starts unpaused. */
+	setPaused(paused: boolean): void;
+	/** From 0 to 1. Both are 0 while paused. */
 	levels(): { person: number; model: number };
 	close(): void;
 }

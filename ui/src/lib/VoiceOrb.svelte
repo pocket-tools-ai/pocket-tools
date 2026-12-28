@@ -1,9 +1,9 @@
 <script lang="ts" module>
-	export type OrbState = 'connecting' | 'listening' | 'muted' | 'speaking';
+	export type OrbState = 'connecting' | 'listening' | 'paused' | 'speaking';
 </script>
 
 <script lang="ts">
-	import { mdiMicrophone, mdiMicrophoneOff } from '@mdi/js';
+	import { mdiMicrophone, mdiPause } from '@mdi/js';
 
 	import MdiIcon from './MdiIcon.svelte';
 	import type { Voice } from './voice/voice';
@@ -11,11 +11,9 @@
 	let {
 		voice,
 		orbState,
-		label,
 	}: {
 		voice: Voice | undefined;
 		orbState: OrbState;
-		label: string;
 	} = $props();
 
 	let orb = $state<HTMLDivElement>();
@@ -47,24 +45,11 @@
 	});
 </script>
 
-<div
-	class="orb {orbState}"
-	bind:this={orb}
-	role="img"
-	aria-label={label}
-	data-testid="editor-orb"
->
+<div class="orb {orbState}" bind:this={orb} aria-hidden="true">
 	<span class="halo"></span>
 	<span class="core">
-		{#if orbState === 'speaking'}
-			<span class="bars" aria-hidden="true">
-				<i style="--share: 0.55"></i>
-				<i style="--share: 1"></i>
-				<i style="--share: 0.8"></i>
-				<i style="--share: 0.45"></i>
-			</span>
-		{:else if orbState === 'muted'}
-			<MdiIcon path={mdiMicrophoneOff} />
+		{#if orbState === 'listening' || orbState === 'speaking'}
+			<MdiIcon path={mdiPause} />
 		{:else}
 			<MdiIcon path={mdiMicrophone} />
 		{/if}
@@ -91,36 +76,29 @@
 
 	.halo {
 		background: rgb(from var(--f7-theme-color) r g b / 22%);
-		transform: scale(calc(1 + var(--level) * 0.55));
+		transform: scale(calc(1 + var(--level) * 0.3));
 		transition: transform 60ms linear;
 	}
 
 	.core {
-		display: grid;
-		place-items: center;
-		inset: 6px;
-	}
-
-	.bars {
 		display: flex;
 		align-items: center;
-		gap: 3px;
-		height: 24px;
+		justify-content: center;
+		inset: 0;
 	}
 
-	.bars i {
-		width: 4px;
-		height: calc(5px + var(--level) * var(--share) * 19px);
-		border-radius: 2px;
-		background: currentColor;
-		transition: height 60ms linear;
+	.core :global(svg) {
+		flex: none;
+		width: 22px;
+		height: 22px;
 	}
 
-	.muted {
-		opacity: 0.5;
+	/* Apart from the person's at a glance. */
+	.speaking .halo {
+		background: rgb(from var(--f7-theme-color) r g b / 55%);
 	}
 
-	.muted .halo {
+	.paused .halo {
 		background: none;
 	}
 
@@ -136,14 +114,9 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.halo,
-		.bars i {
+		.halo {
 			animation: none !important;
 			transition: none;
-		}
-
-		.speaking .bars i {
-			height: calc(5px + var(--share) * 12px);
 		}
 	}
 </style>
