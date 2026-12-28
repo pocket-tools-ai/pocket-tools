@@ -16,6 +16,12 @@ The app offers to send:
 - **A panic**, the next time the app starts. The plugin keeps one from the
   moment it happens, also when only a task of the app's broke and the app went
   on. Not those of a push handled before the app starts.
+- **A crash outside Rust on Android**, also the next time it starts, in the same
+  question: the stack running out, a fault in a library, an exception in Kotlin.
+  No panic hook runs then, so `CrashesOutsideRust.kt` keeps the exception, or
+  asks Android for the record it made of the crash, which has the stack from
+  Android 12 on. A crash before the app was last updated is not offered. The
+  stack is in the report's additional data.
 
 A report carries the error, the system and the build it happened on, and the
 app's latest log, as they are: nothing is redacted, and the question the person

@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { f7 } from 'framework7-svelte';
 
-import { commands } from './bindings';
+import { type CrashOutsideRust, commands } from './bindings';
 import { toast } from './dialogs';
 import { isCommandError, messageOf } from './errors';
 import { m } from './paraglide/messages.js';
@@ -46,12 +46,35 @@ export function offerToReport(failedTitle: string, error: unknown) {
 /** Whoever closes the question with no answer is asked again the next time. */
 export async function offerToReportLastCrash() {
 	if (!(await commands.canSendErrorReports())) return;
-	if (!(await invoke('plugin:sentry-reporting|pending_crash_report'))) return;
+	const panicked = await invoke<boolean>(
+		'plugin:sentry-reporting|pending_crash_report',
+	);
+	const crash = await commands.lastCrashOutsideRust();
+	if (!panicked && !crash) return;
 	askToSend(m.crash_report_title(), m.crash_report_dont_send(), {
-		send: () => invoke('plugin:sentry-reporting|send_pending_crash_report'),
-		dontSend: () =>
-			invoke('plugin:sentry-reporting|discard_pending_crash_report'),
+		send: async () => {
+			const outcomes: SendOutcome[] = [];
+			if (panicked)
+				outcomes.push(
+					await invoke('plugin:sentry-reporting|send_pending_crash_report'),
+				);
+			if (crash) outcomes.push(await sendCrashOutsideRust(crash));
+			return outcomes.includes('queued') ? 'queued' : 'sent';
+		},
+		dontSend: async () => {
+			await invoke('plugin:sentry-reporting|discard_pending_crash_report');
+			await commands.forgetCrashOutsideRust();
+		},
 	});
+}
+
+async function sendCrashOutsideRust(crash: CrashOutsideRust) {
+	const outcome = await invoke<SendOutcome>(
+		'plugin:sentry-reporting|send_error_report',
+		{ message: 'The app closed', error: crash },
+	);
+	await commands.forgetCrashOutsideRust();
+	return outcome;
 }
 
 interface Answers {

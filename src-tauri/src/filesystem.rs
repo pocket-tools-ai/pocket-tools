@@ -53,4 +53,8 @@ impl FileSystem {
     pub fn error_reports_dir(&self) -> PathBuf {
         self.app_data_dir.join("error-reports")
     }
+
+    pub fn crashes_outside_rust_dir(&self) -> PathBuf {
+        self.app_data_dir.join("crashes-outside-rust")
+    }
 }

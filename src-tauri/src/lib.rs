@@ -3,6 +3,7 @@ mod bindings;
 mod changed;
 mod cloning;
 mod commands;
+mod crash_outside_rust;
 mod editors;
 mod error_reports;
 mod filesystem;

@@ -68,6 +68,8 @@ pub fn typed_commands_and_events() -> Builder<Wry> {
             commands::gateway::gateway_url,
             commands::gateway::google_client,
             commands::error_reports::can_send_error_reports,
+            commands::error_reports::last_crash_outside_rust,
+            commands::error_reports::forget_crash_outside_rust,
             commands::tool_calls::open_tool,
             commands::tool_calls::close_tool,
             commands::tool_calls::tool_call,

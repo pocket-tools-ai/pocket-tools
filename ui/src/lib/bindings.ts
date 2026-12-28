@@ -94,6 +94,8 @@ export const commands = {
 	/**  `None` in a build that signs nobody in. */
 	googleClient: (options?: InvokeOptions) => __TAURI_INVOKE<GoogleClient | null>("google_client", undefined, options),
 	canSendErrorReports: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("can_send_error_reports", undefined, options),
+	lastCrashOutsideRust: (options?: InvokeOptions) => __TAURI_INVOKE<CrashOutsideRust | null>("last_crash_outside_rust", undefined, options),
+	forgetCrashOutsideRust: (options?: InvokeOptions) => __TAURI_INVOKE<null>("forget_crash_outside_rust", undefined, options),
 	/**
 	 *  Answers the bundle the tool runs once moved to its author's newest version, whose files show
 	 *  instead of those that may have begun to.
@@ -212,6 +214,13 @@ export type CommandError =
 
 export type CommitOutcome = {
 	changed: boolean,
+};
+
+/**  The fields an error report takes. */
+export type CrashOutsideRust = {
+	name: string,
+	message: string,
+	stack: string,
 };
 
 export type CustomizationState = "applied" | 
