@@ -234,11 +234,25 @@ async function expectingEachMicrophoneRequest(work: () => Promise<void>) {
 	}
 }
 
-/** Before the gateway is asked for a talk: one that begins without a microphone
- * would hold a place among those that can go on at once. */
+// Android's webview says of its permission only that it would ask.
+const MICROPHONE_WORKED = 'microphone-worked';
+
 async function askForMicrophone() {
+	localStorage.removeItem(MICROPHONE_WORKED);
 	const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 	for (const track of stream.getTracks()) track.stop();
+	localStorage.setItem(MICROPHONE_WORKED, 'yes');
+}
+
+/** A talk that gets no microphone holds a place among those that can go on at
+ * once: the gateway is asked for one before the microphone opens only where it
+ * opened the last time. */
+function requestTokenEarly() {
+	if (!localStorage.getItem(MICROPHONE_WORKED)) return;
+	const token = voiceTalkToken();
+	// It is awaited only once the microphone is open, if it opens.
+	token.catch(() => {});
+	return token;
 }
 
 export async function startRealtimeVoice(
@@ -306,8 +320,12 @@ export async function startRealtimeVoice(
 		),
 	);
 
+	let earlyToken = requestTokenEarly();
 	const client = new RealtimeClient({
 		adapter: elevenlabsRealtime({
+			// ElevenLabs waits 3 seconds on Android, for it to change to the sound of
+			// a call: measured on three phones, it has long before the voice begins.
+			connectionDelay: { default: 0 },
 			onVoiceSpeaking: speaking => {
 				isVoiceSpeaking = speaking;
 				if (speaking) voiceLastSoundedAt = Date.now();
@@ -315,7 +333,11 @@ export async function startRealtimeVoice(
 			},
 			onResponseBegins: () => agentTurns.startTurn(),
 		}),
-		getToken: voiceTalkToken,
+		getToken: () => {
+			const token = earlyToken ?? voiceTalkToken();
+			earlyToken = undefined;
+			return token;
+		},
 		tools,
 		onMessage: message => {
 			const line = lineToShow(message);

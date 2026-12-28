@@ -1,5 +1,5 @@
 diff --git a/dist/esm/realtime/adapter.js b/dist/esm/realtime/adapter.js
-index ee169a91415721362978aa1d8da60e99656f896d..136f845c194c402c58bcf41cdbb8869e2f46508b 100644
+index ee169a91415721362978aa1d8da60e99656f896d..602c4351d4b657e8a143f60e678dac3e4678f5db 100644
 --- a/dist/esm/realtime/adapter.js
 +++ b/dist/esm/realtime/adapter.js
 @@ -33,10 +33,20 @@ function elevenlabsRealtime(options = {}) {
@@ -24,7 +24,15 @@ index ee169a91415721362978aa1d8da60e99656f896d..136f845c194c402c58bcf41cdbb8869e
  	const emptyFrequencyData = /* @__PURE__ */ new Uint8Array(128);
  	const emptyTimeDomainData = (/* @__PURE__ */ new Uint8Array(128)).fill(128);
  	function emit(event, payload) {
-@@ -72,8 +82,14 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
+@@ -56,6 +66,7 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
+ 	};
+ 	const sessionOptions = {
+ 		signedUrl: token.token,
++		connectionDelay: options.connectionDelay,
+ 		onConnect: () => {
+ 			logger.provider(`provider=elevenlabs direction=in type=connect`, { frame: { type: "connect" } });
+ 			emit("status_change", { status: "connected" });
+@@ -72,8 +83,14 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
  				mode
  			} });
  			emit("mode_change", { mode: mode === "speaking" ? "speaking" : "listening" });
@@ -40,7 +48,7 @@ index ee169a91415721362978aa1d8da60e99656f896d..136f845c194c402c58bcf41cdbb8869e
  			logger.provider(`provider=elevenlabs direction=in type=message`, { frame: {
  				type: "message",
  				source,
-@@ -85,7 +101,17 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
+@@ -85,7 +102,17 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
  				transcript: message,
  				isFinal: true
  			});
@@ -59,7 +67,7 @@ index ee169a91415721362978aa1d8da60e99656f896d..136f845c194c402c58bcf41cdbb8869e
  				id: generateMessageId(),
  				role,
  				timestamp: Date.now(),
-@@ -94,6 +120,23 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
+@@ -94,6 +121,23 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
  					transcript: message
  				}]
  			} });
@@ -83,7 +91,7 @@ index ee169a91415721362978aa1d8da60e99656f896d..136f845c194c402c58bcf41cdbb8869e
  		},
  		onError: (error) => {
  			logger.errors("elevenlabs.realtime fatal", {
-@@ -122,9 +165,12 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
+@@ -122,9 +166,12 @@ async function createElevenLabsConnection(token, _options, logger, clientToolDef
  			emit("status_change", { status: "idle" });
  		},
  		async startAudioCapture() {
@@ -97,10 +105,10 @@ index ee169a91415721362978aa1d8da60e99656f896d..136f845c194c402c58bcf41cdbb8869e
  		},
  		sendText(text) {
 diff --git a/dist/esm/realtime/types.d.ts b/dist/esm/realtime/types.d.ts
-index bf5088030c6dbd01af810c3b4e2ad278681f07f3..8409da6894582b14832a981d82c2863cfa5ed630 100644
+index bf5088030c6dbd01af810c3b4e2ad278681f07f3..ee307daa655bd278261a41ec6e01395c26f645fc 100644
 --- a/dist/esm/realtime/types.d.ts
 +++ b/dist/esm/realtime/types.d.ts
-@@ -33,6 +33,10 @@ export interface ElevenLabsRealtimeOptions {
+@@ -33,6 +33,13 @@ export interface ElevenLabsRealtimeOptions {
       * - A {@link DebugConfig} object selects categories and/or a custom sink.
       */
      debug?: DebugOption;
@@ -108,6 +116,9 @@ index bf5088030c6dbd01af810c3b4e2ad278681f07f3..8409da6894582b14832a981d82c2863c
 +    onVoiceSpeaking?: (speaking: boolean) => void;
 +    /** As one of its responses is first heard, or written without a voice. */
 +    onResponseBegins?: () => void;
++    /** How long the ElevenLabs client waits before it connects, in milliseconds:
++     * its own default is 3000 on Android. */
++    connectionDelay?: { default: number; android?: number; ios?: number };
  }
  /**
   * ElevenLabs conversation mode
