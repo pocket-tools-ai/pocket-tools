@@ -171,17 +171,38 @@ impl ToolsRuntime {
         &self,
         tool_id: ToolId,
     ) -> Result<BundleHash, ToolsRuntimeError> {
-        let record = self.tool_record(tool_id)?;
+        let bundle = self.tool_record(tool_id)?.bundle_hash;
+        let tool = self.compiled_tool(tool_id).await?;
+        self.upload_bundle_through(tool, bundle).await?;
+        Ok(bundle)
+    }
+
+    /// As this device runs it, with the person's customization. It says nothing of
+    /// the tool it was made from: whoever had that could join it and read its data.
+    pub async fn upload_without_owner(
+        &self,
+        tool_id: ToolId,
+    ) -> Result<BundleHash, ToolsRuntimeError> {
+        let tool = self.compiled_tool(tool_id).await?;
+        let without_owner = tool.bundle().clone().without_owner();
+        let (bundle, _kept) = self.blobs.put_bundle(&without_owner).await?;
+        self.upload_bundle_through(tool, bundle).await?;
+        Ok(bundle)
+    }
+
+    async fn upload_bundle_through(
+        &self,
+        tool: Arc<Tool>,
+        bundle: BundleHash,
+    ) -> Result<(), ToolsRuntimeError> {
         if self.relays.is_none() {
             return Err(ToolsRuntimeError::Refused(
                 "there is no relay to share tools through".to_string(),
             ));
         }
-        let tool = self.compiled_tool(tool_id).await?;
-        let bundle = record.bundle_hash;
         self.with_node(tool, async |node| node.blobs().upload_bundle(bundle).await)
             .await??;
-        Ok(bundle)
+        Ok(())
     }
 
     /// With the person's customization brought onto it. Its bundle must be on

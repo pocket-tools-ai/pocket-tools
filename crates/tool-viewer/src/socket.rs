@@ -1,7 +1,9 @@
 //! The page sends `{ id, method, args }` for each call. It hears, as JSON:
 //! - `{ kind: "ready", tool, name }` once the tool's node is open, `tool`
 //!   being the folder its files are served from;
-//! - `{ kind: "failed", reason }` if it can't be, and the socket closes;
+//! - `{ kind: "startsEmpty", name, icon }` for a tool without an owner, which has
+//!   nothing to show, and the socket closes;
+//! - `{ kind: "failed", reason }` if it can't be opened, and the socket closes;
 //! - `{ kind: "result", id, value }`, `{ kind: "result", id, error }`, or
 //!   `{ kind: "result", id, needsApp: true, error }` for a call only the app
 //!   can make, which the page fails with `error` once it has offered the app;
@@ -30,7 +32,7 @@ use tool::api::{ApiCall, HostCall, NodeCall};
 use tool_node::{NodeEvent, NodeEvents, ToolNode};
 use tool_store::StoreEvent;
 
-use crate::{AppState, NEEDS_THE_APP, ReadOnlyAnswer, bundle_in, decide_for_viewer};
+use crate::{AppState, NEEDS_THE_APP, ReadOnlyAnswer, ViewError, bundle_in, decide_for_viewer};
 
 /// More than any call of the tool API that only reads.
 const MAX_MESSAGE_BYTES: usize = 64 * 1024;
@@ -62,8 +64,13 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHas
         Ok(watching) => watching,
         Err(error) => {
             tracing::info!(%bundle, %error, "not shown");
-            let failed = json!({ "kind": "failed", "reason": error.to_string() });
-            let _ = to_page.send(Message::text(failed.to_string())).await;
+            let told = match error {
+                ViewError::WithoutOwner { name, icon } => {
+                    json!({ "kind": "startsEmpty", "name": name, "icon": icon })
+                }
+                error => json!({ "kind": "failed", "reason": error.to_string() }),
+            };
+            let _ = to_page.send(Message::text(told.to_string())).await;
             let _ = to_page.close().await;
             return;
         }

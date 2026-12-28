@@ -14,9 +14,50 @@ interface LinkToShare {
 }
 
 export function showShareDialog(shared: LinkToShare) {
-	if (f7.device.desktop) inDialog(shared);
-	else inSheet(shared);
+	const { title, explanation, link } = shared;
+	const content = f7.device.desktop
+		? qrCodeAndLinkToCopy(link)
+		: qrCodeLinkAndActions(link);
+	const modal = showModal({ title, explanation, content });
+	actOnTaps(modal, shared);
 }
+
+export type WhatToShare = 'with-data' | 'empty';
+
+/** `undefined` if they close it without choosing. */
+export function askWhetherToShareData(
+	toolName: string,
+): Promise<WhatToShare | undefined> {
+	const modal = showModal({
+		title: m.tool_share_data_question({ name: toolName }),
+		content: `<div class="list list-strong list-dividers-ios inset-ios media-list share-actions"><ul>
+			${choice('with-data', m.tool_share_with_data(), m.tool_share_with_data_explanation())}
+			${choice('empty', m.tool_share_empty(), m.tool_share_empty_explanation())}
+		</ul></div>`,
+	});
+	let chosen: WhatToShare | undefined;
+	for (const what of ['with-data', 'empty'] as const) {
+		modal.el
+			?.querySelector(`[data-what="${what}"]`)
+			?.addEventListener('click', () => {
+				// Another row may pass under a second tap as it closes.
+				chosen ??= what;
+				modal.close();
+			});
+	}
+	return new Promise(resolve => modal.onClosed(() => resolve(chosen)));
+}
+
+const choice = (
+	what: WhatToShare,
+	label: string,
+	explanation: string,
+) => `<li><a class="item-link item-content" role="button" data-what="${what}" data-testid="share-${what}">
+		<div class="item-inner">
+			<div class="item-title-row"><div class="item-title">${escapeHtml(label)}</div></div>
+			<div class="item-text">${escapeHtml(explanation)}</div>
+		</div>
+	</a></li>`;
 
 const icon = (path: string) =>
 	`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="${path}" fill="currentColor" /></svg>`;
@@ -51,9 +92,8 @@ function qrCodeLinkAndActions(link: string): string {
 }
 
 function actOnTaps(
-	el: HTMLElement | undefined,
+	{ el, close }: ShownModal,
 	{ link, openShareSheet }: LinkToShare,
-	close: () => void,
 ) {
 	const copy = el?.querySelector<HTMLElement>('[data-action="copy"]');
 	copy?.addEventListener('click', async () => {
@@ -73,31 +113,49 @@ function actOnTaps(
 	});
 }
 
-function inDialog(shared: LinkToShare) {
-	const { title, explanation, link } = shared;
+interface ShownModal {
+	el?: HTMLElement;
+	close: () => void;
+	onClosed: (handler: () => void) => void;
+}
+
+interface ModalToShow {
+	title: string;
+	explanation?: string;
+	/** HTML. */
+	content: string;
+}
+
+const showModal = (modal: ModalToShow): ShownModal =>
+	f7.device.desktop ? showDialog(modal) : showSheet(modal);
+
+function showDialog({ title, explanation, content }: ModalToShow): ShownModal {
 	const dialog = f7.dialog.create({
 		title: escapeHtml(title),
 		cssClass: 'copyable-dialog',
-		text: escapeHtml(explanation),
-		content: qrCodeAndLinkToCopy(link),
+		text: explanation && escapeHtml(explanation),
+		content,
 		buttons: [],
 		closeByBackdropClick: true,
 		destroyOnClose: true,
 	});
-	actOnTaps(dialog.el, shared, () => dialog.close());
 	dialog.open();
+	return {
+		el: dialog.el,
+		close: () => dialog.close(),
+		onClosed: handler => dialog.on('closed', handler),
+	};
 }
 
-function inSheet(shared: LinkToShare) {
-	const { title, explanation, link } = shared;
+function showSheet({ title, explanation, content }: ModalToShow): ShownModal {
 	const sheet = f7.sheet.create({
 		content: `<div class="sheet-modal copyable-sheet" data-testid="copyable-sheet">
 			<div class="sheet-modal-inner">
 				<div class="swipe-handler"></div>
 				<div class="block">
 					<h2 class="copyable-title">${escapeHtml(title)}</h2>
-					<p class="copyable-explanation">${escapeHtml(explanation)}</p>
-					${qrCodeLinkAndActions(link)}
+					${explanation ? `<p class="copyable-explanation">${escapeHtml(explanation)}</p>` : ''}
+					${content}
 				</div>
 			</div>
 		</div>`,
@@ -106,9 +164,13 @@ function inSheet(shared: LinkToShare) {
 		swipeToClose: true,
 		push: false,
 	});
-	actOnTaps(sheet.el, shared, () => sheet.close());
 	sheet.on('closed', () => sheet.destroy());
 	sheet.open();
+	return {
+		el: sheet.el,
+		close: () => sheet.close(),
+		onClosed: handler => sheet.on('closed', handler),
+	};
 }
 
 const SHOWN_COPIED_MS = 1500;

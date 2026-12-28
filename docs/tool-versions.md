@@ -235,10 +235,10 @@ that names it.
 
 Looking at a tool and not installing it leaves nothing behind.
 
-A tool file without a genesis is nobody's: before it is checked, this device
-makes a tool of it, with itself as the author and a new nonce. Installing it
-publishes its first version; if the person does not, the tool is dropped,
-and nothing of it was ever anywhere. While the person decides, either kind
+A tool without a genesis, from a file or a link, is nobody's: before it is
+checked, this device makes a tool of it, with itself as the author and a new
+nonce. Installing it publishes its first version; if the person does not, the
+tool is dropped, and nothing of it was ever anywhere. While the person decides, either kind
 waits under a number that means nothing else.
 
 ## Updates
@@ -556,6 +556,21 @@ author can ask for them by typing or talking, or decline.
 The merged rules are new rules, judged like any version's: if they happen to
 be rules the tool had before, Accept is refused, as for any edit.
 
+## Sharing
+
+**Share** asks whether to share the tool with its data:
+
+- **With its data**: the link is the hash of the author's version.
+  Whoever opens it joins the tool's network and sees all that is public in it.
+  Private topics stay with their members.
+- **Just the tool, empty**: the link is the hash of the same files without
+  `genesis.json` and `history/`, as this device runs them, with the person's
+  customization. Each device that opens it makes a new tool of it, as of a
+  file without a genesis. The link is not a mark on the first one, which
+  anybody could take off to join the tool and read its data.
+
+Sharing one thing from inside a tool doesn't ask: it is always with its data.
+
 ## Cloning
 
 Long-press a tool in the launcher → **Manage** → **Clone**, and give it a
@@ -571,6 +586,8 @@ name.
   clone to the tool it came from.
 - **Its data starts empty.** Nothing the original had comes with it.
 - It is not shared until this person shares it.
+
+Sharing a tool empty is the same for somebody else: they make the clone.
 
 ## Left out on purpose
 

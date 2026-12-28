@@ -35,6 +35,7 @@ export const commands = {
 	install: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("install", { pendingId }, options),
 	cancelInstall: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_install", { pendingId }, options),
 	shareTool: (toolId: string, route: string | null, language: Language, options?: InvokeOptions) => __TAURI_INVOKE<string>("share_tool", { toolId, route, language }, options),
+	shareToolEmpty: (toolId: string, language: Language, options?: InvokeOptions) => __TAURI_INVOKE<string>("share_tool_empty", { toolId, language }, options),
 	saveToolFile: (toolId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_tool_file", { toolId, path }, options),
 	catchUpOnChangeRequests: (options?: InvokeOptions) => __TAURI_INVOKE<null>("catch_up_on_change_requests", undefined, options),
 	cloneTool: (toolId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("clone_tool", { toolId, name }, options),
@@ -423,7 +424,9 @@ export type ToolInfo = {
 	customization: CustomizationState | null,
 };
 
-export type ToolToInstallCheck = { kind: "pending"; pendingId: string; name: string; icon: number[]; route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null };
+export type ToolToInstallCheck = { kind: "pending"; pendingId: string; name: string; icon: number[]; 
+/**  A new tool of the person's own, not one they join. */
+startsEmpty: boolean; route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null };
 
 export type TopicLog = {
 	logId: string,

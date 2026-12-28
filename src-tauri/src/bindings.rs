@@ -28,6 +28,7 @@ pub fn typed_commands_and_events() -> Builder<Wry> {
             commands::tools::install,
             commands::tools::cancel_install,
             commands::tools::share_tool,
+            commands::tools::share_tool_empty,
             commands::tools::save_tool_file,
             commands::tools::catch_up_on_change_requests,
             commands::tools::clone_tool,

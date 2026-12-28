@@ -14,7 +14,7 @@ import { m } from './paraglide/messages.js';
 import { getLocale } from './paraglide/runtime.js';
 import { mutate, queryClient } from './queries/client';
 import { type Tool, toolQueries } from './queries/tools';
-import { showShareDialog } from './share-dialog';
+import { askWhetherToShareData, showShareDialog } from './share-dialog';
 import { openShareSheet } from './share-sheet';
 import { showEditor } from './show-editor';
 import { lastRoute } from './tool-routes';
@@ -28,10 +28,19 @@ export async function editTool(tool: Tool) {
 
 /** Android's WebView has no `navigator.share`: the app opens the sheet. */
 export async function shareTool(tool: Tool) {
-	await shareLink(tool, lastRoute(tool.id), {
-		title: m.tool_share_title({ name: tool.name }),
-		explanation: m.tool_share_explanation(),
-	});
+	const whatToShare = await askWhetherToShareData(tool.name);
+	if (!whatToShare) return;
+	const title = m.tool_share_title({ name: tool.name });
+	if (whatToShare === 'with-data')
+		await showLinkToShare(
+			() => commands.shareTool(tool.id, lastRoute(tool.id), getLocale()),
+			{ title, explanation: m.tool_share_explanation() },
+		);
+	else
+		await showLinkToShare(() => commands.shareToolEmpty(tool.id, getLocale()), {
+			title,
+			explanation: m.tool_share_empty_link_explanation(),
+		});
 }
 
 /** One thing in the tool, which the tool itself offers to share: on a phone
@@ -52,21 +61,20 @@ export async function shareInTool(
 		if (link) await openShareSheet(title ? `${title}\n${link}` : link);
 		return;
 	}
-	await shareLink(tool, route, {
+	await showLinkToShare(() => commands.shareTool(tool.id, route, getLocale()), {
 		title: title ?? m.tool_share_title({ name: tool.name }),
 		explanation: m.tool_share_item_explanation(),
 	});
 }
 
-async function shareLink(
-	tool: Tool,
-	route: string | null,
+async function showLinkToShare(
+	uploadAndGetLink: () => Promise<string>,
 	{ title, explanation }: { title: string; explanation: string },
 ) {
 	const link = await withPreloader(
 		m.tool_sharing(),
 		m.tool_share_failed(),
-		() => commands.shareTool(tool.id, route, getLocale()),
+		uploadAndGetLink,
 	);
 	if (!link) return;
 	showShareDialog({

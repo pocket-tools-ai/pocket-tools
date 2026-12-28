@@ -158,13 +158,24 @@ export async function webLink(app: App): Promise<string> {
 	return app.browser.execute(() => window.appForTests.shareLink());
 }
 
-/** A desktop takes the app's own kind of link, not the web's. */
 export async function sharedLink(app: App): Promise<string> {
-	const link = new URL(await webLink(app));
+	return asAppLink(await webLink(app));
+}
+
+/** A desktop takes the app's own kind of link, not the web's. */
+export function asAppLink(webLink: string): string {
+	const link = new URL(webLink);
 	const hash = link.pathname.split('/')[1];
 	const route = link.hash.slice(1);
 	const at = route ? `&route=${encodeURIComponent(route)}` : '';
 	return `einesdebutxaca://install?tool=${hash}${at}`;
+}
+
+export async function chooseToShare(app: App, what: 'with-data' | 'empty') {
+	const choice = app.$(`share-${what}`);
+	await choice.waitForClickable();
+	await choice.click();
+	await app.$('copyable-text').waitForDisplayed();
 }
 
 /** The page of the app's only tool, as what it runs has it. */

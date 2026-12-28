@@ -594,3 +594,24 @@ async fn a_page_has_the_viewer_sync_so_many_topics() {
     other.value("topic", json!(["items", "c"])).await;
     marta.node.close().await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tool_without_an_owner_is_named_and_opens_nothing() {
+    let relay = MemRelay::default();
+    let marta = marta_shares(&relay, true).await;
+    let without_owner = marta.node.tool().bundle().clone().without_owner();
+    let blobs = marta.node.blobs();
+    let (bundle, _kept) = blobs
+        .blobs_of_every_tool()
+        .put_bundle(&without_owner)
+        .await
+        .unwrap();
+    blobs.upload_bundle(bundle).await.unwrap();
+    let viewer = viewer(&relay, limits()).await;
+
+    let (_, told) = Page::open(&viewer, bundle).await;
+    assert_eq!(told["kind"], "startsEmpty");
+    assert_eq!(told["name"], "Compra");
+    assert!(told["icon"].as_str().unwrap().contains("<svg"));
+    marta.node.close().await;
+}

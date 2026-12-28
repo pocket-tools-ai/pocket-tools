@@ -135,6 +135,8 @@ pub enum ToolToInstallCheck {
         pending_id: String,
         name: String,
         icon: Vec<u8>,
+        /// A new tool of the person's own, not one they join.
+        starts_empty: bool,
         route: Option<String>,
     },
     AlreadyInstalled {
@@ -176,7 +178,8 @@ async fn check_and_wait_for_agreement(
     bundle: ToolBundle,
     route: Option<String>,
 ) -> Result<ToolToInstallCheck, CommandError> {
-    let checked = if bundle.has_genesis() {
+    let starts_empty = !bundle.has_genesis();
+    let checked = if !starts_empty {
         match tools.check_published(bundle).await? {
             PublishedCheck::Published(published) => published,
             PublishedCheck::AlreadyInstalled(tool_id) => {
@@ -194,6 +197,7 @@ async fn check_and_wait_for_agreement(
         pending_id: pending.add(checked),
         name,
         icon,
+        starts_empty,
         route,
     })
 }
@@ -227,6 +231,17 @@ pub async fn share_tool(
 ) -> Result<String, CommandError> {
     let hash = tools.upload_authors_version(tool_id).await?;
     Ok(links::share_link(&hash, route.as_deref(), language))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn share_tool_empty(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+    language: Language,
+) -> Result<String, CommandError> {
+    let hash = tools.upload_without_owner(tool_id).await?;
+    Ok(links::share_link(&hash, None, language))
 }
 
 #[tauri::command]

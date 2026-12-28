@@ -44,6 +44,10 @@ The same way the app does, with the same code:
    tool API's `offerApp()`. Private topics are never shown: the viewer's
    key joins none.
 
+A link to a tool shared empty names a bundle without an owner: there is no
+network to open. The page then shows the tool's name and icon, says that it
+starts empty, and offers the app.
+
 The page around the tool has nothing of its own on screen: the tool takes
 all of it. Its Framework7 (core and the dialog) is bundled from the
 interface's by `just viewer-framework7`, into `page/`.

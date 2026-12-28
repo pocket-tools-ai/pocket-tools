@@ -40,3 +40,49 @@ iframe[hidden] {
 a.dialog-button {
 	text-decoration: none;
 }
+
+.empty-tool {
+	box-sizing: border-box;
+	height: 100%;
+	padding: 2rem 1.5rem;
+	overflow-y: auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+}
+
+/* Not `justify-content`: on a short screen it puts the top out of reach. */
+.empty-tool > :first-child {
+	margin-top: auto;
+}
+
+.empty-tool > :last-child {
+	margin-bottom: auto;
+}
+
+.empty-tool > * {
+	flex-shrink: 0;
+}
+
+.empty-tool[hidden] {
+	display: none;
+}
+
+.empty-tool img {
+	width: 5rem;
+	height: 5rem;
+	border-radius: 1.25rem;
+}
+
+.empty-tool h1 {
+	margin: 1rem 0 0;
+	font-size: 1.5rem;
+}
+
+.empty-tool p {
+	max-width: 21rem;
+	margin: 0.75rem 0 1.5rem;
+	line-height: 1.5;
+	opacity: 0.75;
+}

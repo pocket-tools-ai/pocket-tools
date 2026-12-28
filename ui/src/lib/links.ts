@@ -32,7 +32,7 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 		await showTool(checked.toolId, checked.route ?? undefined);
 		return;
 	}
-	const { pendingId, name, icon, route } = checked;
+	const { pendingId, name, icon, startsEmpty, route } = checked;
 	const iconUrl = URL.createObjectURL(
 		new Blob([new Uint8Array(icon)], { type: 'image/svg+xml' }),
 	);
@@ -40,13 +40,13 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 	return new Promise<void>(answered => {
 		f7.dialog
 			.create({
-				title: m.install_title(),
+				title: startsEmpty ? m.install_title() : m.join_title(),
 				cssClass: 'install-dialog',
-				content: `<div class="install-dialog-tool"><img src="${iconUrl}" alt="" /><strong>${escapeHtml(name)}</strong></div>`,
+				content: `<div class="install-dialog-tool"><img src="${iconUrl}" alt="" /><strong>${escapeHtml(name)}</strong><p>${escapeHtml(startsEmpty ? m.install_explanation() : m.join_explanation())}</p></div>`,
 				buttons: [
 					{ text: m.cancel() },
 					{
-						text: m.install_accept(),
+						text: startsEmpty ? m.install_accept() : m.join_accept(),
 						strong: true,
 						onClick: () => {
 							installing = mutate(commands.install(pendingId))

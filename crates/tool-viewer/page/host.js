@@ -14,6 +14,8 @@ const textsByLanguage = {
 		failed: 'Aquesta eina no es pot mostrar',
 		reconnecting: 'S’ha perdut la connexió. Tornant-hi…',
 		getApp: 'Obtén l’app',
+		startsEmpty:
+			'Comença buida, i serà teva. Per fer-la servir, descarrega’t Eines de Butxaca i torna a obrir aquest enllaç.',
 		dialogTitle: 'Descarrega’t l’app',
 		dialogText:
 			'Aquesta eina es mostra en mode de només lectura.<br><br>Descarrega’t Eines de Butxaca per poder-hi interactuar.',
@@ -26,6 +28,8 @@ const textsByLanguage = {
 		failed: 'This tool can’t be shown',
 		reconnecting: 'The connection was lost. Reconnecting…',
 		getApp: 'Get the app',
+		startsEmpty:
+			'It starts empty, and it’s yours. To use it, download pocket-tools and open this link again.',
 		dialogTitle: 'Download the app',
 		dialogText:
 			'This tool is shown read-only.<br><br>Download pocket-tools to interact with it.',
@@ -44,6 +48,7 @@ const downloadPage = document.querySelector(
 ).content;
 const frame = document.querySelector('iframe');
 const status = document.querySelector('.status');
+const emptyTool = document.querySelector('.empty-tool');
 // As the app is set up, so its dialog looks the same: iOS on Apple's
 // devices and Material elsewhere, light or dark as the system is.
 const app = new Framework7({
@@ -61,15 +66,21 @@ const dialog = app.dialog.create({
 dialog.$el.attr('data-testid', 'needs-app-dialog');
 const [notNow, getAppButton] = dialog.$el.find('.dialog-button');
 notNow.dataset.testid = 'needs-app-close';
-// Getting the app is a link, opened where the browser opens links.
-const getApp = document.createElement('a');
-getApp.className = `${getAppButton.className} get-app`;
-getApp.textContent = words.getApp;
-getApp.href = downloadPage;
-getApp.target = '_blank';
-getApp.rel = 'noopener';
+const getApp = linkToGetApp(`${getAppButton.className} get-app`);
 getApp.addEventListener('click', () => dialog.close());
 getAppButton.replaceWith(getApp);
+
+// A link, not a button: opened where the browser opens links.
+function linkToGetApp(className) {
+	const link = document.createElement('a');
+	// Framework7 keeps a link without `external` from opening.
+	link.className = `external ${className}`;
+	link.textContent = words.getApp;
+	link.href = downloadPage;
+	link.target = '_blank';
+	link.rel = 'noopener';
+	return link;
+}
 
 // The link is `/<bundle>`, its hash in base64url, and then, after a `#`,
 // where inside the tool it points.
@@ -91,8 +102,8 @@ const unanswered = new Set();
 const waitingForDialog = [];
 let socket;
 let toolFolder;
-// The viewer said the tool can't be shown: trying again shows nothing more.
-let failed = false;
+// The viewer said there is no tool to show: trying again shows nothing more.
+let isNothingToShow = false;
 
 function tellFrame(message) {
 	// A sandboxed frame has no origin of its own to name as the target.
@@ -110,6 +121,24 @@ function showTool() {
 	frame.src = `/__tool/${toolFolder}/index.html?${params}`;
 	frame.hidden = false;
 	showStatus('');
+}
+
+function showEmptyTool({ name, icon }) {
+	showStatus('');
+	const image = document.createElement('img');
+	image.src = `data:image/svg+xml,${encodeURIComponent(icon)}`;
+	image.alt = '';
+	const title = document.createElement('h1');
+	title.textContent = name;
+	const explanation = document.createElement('p');
+	explanation.textContent = words.startsEmpty;
+	emptyTool.append(
+		image,
+		title,
+		explanation,
+		linkToGetApp('button button-fill button-large button-round'),
+	);
+	emptyTool.hidden = false;
 }
 
 function offerAppAndFailCallOnceClosed({ id, error }) {
@@ -135,7 +164,12 @@ function handleViewerMessage(message) {
 		case 'failed':
 			showStatus(`${words.failed}: ${message.reason}`);
 			frame.hidden = true;
-			failed = true;
+			isNothingToShow = true;
+			return;
+		case 'startsEmpty':
+			document.title = message.name;
+			isNothingToShow = true;
+			showEmptyTool(message);
 			return;
 		case 'result':
 			unanswered.delete(message.id);
@@ -159,7 +193,7 @@ function connect() {
 		handleViewerMessage(JSON.parse(event.data)),
 	);
 	socket.addEventListener('close', () => {
-		if (failed) return;
+		if (isNothingToShow) return;
 		// Its calls will never be answered on this socket.
 		for (const id of unanswered) {
 			tellFrame({ kind: 'result', id, error: words.reconnecting });
@@ -238,7 +272,7 @@ window.addEventListener('message', event => {
 // Someone changed the address by hand: the tool opens where it now says.
 // The tool's own moves replace the address, which tells no one.
 window.addEventListener('hashchange', () => {
-	if (toolFolder !== undefined && !failed) showTool();
+	if (toolFolder !== undefined && !isNothingToShow) showTool();
 });
 
 showStatus(words.opening);

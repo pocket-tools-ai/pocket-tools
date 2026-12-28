@@ -31,8 +31,8 @@ const LOOK_FOR_FORGOTTEN_EVERY: Duration = Duration::from_secs(60 * 60);
 pub enum ViewError {
     #[error("the tool could not be fetched: {0}")]
     Fetch(String),
-    #[error("this is not a tool someone shared")]
-    NotShared,
+    #[error("this tool has no owner: whoever opens it in the app gets their own")]
+    WithoutOwner { name: String, icon: String },
     #[error("these files are not a tool that works: {0}")]
     NotATool(#[from] ToolError),
     #[error("its author has not published this version of the tool")]
@@ -176,7 +176,6 @@ impl OpenTools {
         })
     }
 
-    /// Only a tool that names its author is anyone's to share.
     async fn fetch(&self, bundle: BundleHash) -> Result<Tool, ViewError> {
         let files = match self.0.blobs.read_bundle(bundle).await? {
             Some(files) => files,
@@ -187,11 +186,22 @@ impl OpenTools {
                     .map_err(ViewError::Fetch)?
             }
         };
-        if !files.has_genesis() {
-            return Err(ViewError::NotShared);
+        let has_owner = files.has_genesis();
+        let compiled = tokio::task::spawn_blocking(move || {
+            if has_owner {
+                files.compile()
+            } else {
+                files.made_by_fictional_author("nobody").compile()
+            }
+        });
+        let tool = compiled.await.map_err(io::Error::other)??;
+        if !has_owner {
+            return Err(ViewError::WithoutOwner {
+                name: tool.name().to_string(),
+                icon: tool.icon().as_str().to_string(),
+            });
         }
-        let compiled = tokio::task::spawn_blocking(move || files.compile());
-        Ok(compiled.await.map_err(io::Error::other)??)
+        Ok(tool)
     }
 
     async fn start(&self, tool: Tool, bundle: BundleHash) -> Result<OpenTool, ViewError> {
@@ -297,7 +307,9 @@ impl OpenTools {
                     return Err(error);
                 }
                 Err(
-                    error @ (ViewError::Fetch(_) | ViewError::NotShared | ViewError::NotATool(_)),
+                    error @ (ViewError::Fetch(_)
+                    | ViewError::WithoutOwner { .. }
+                    | ViewError::NotATool(_)),
                 ) => {
                     tracing::warn!(bundle = %version.bundle, %error, "a version is passed over");
                     continue;

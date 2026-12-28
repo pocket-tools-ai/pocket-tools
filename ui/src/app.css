@@ -117,6 +117,11 @@ body,
 	border-radius: 18px;
 }
 
+.install-dialog-tool p {
+	margin: 0;
+	text-align: center;
+}
+
 .tool-menu {
 	--f7-popover-width: 180px;
 }
