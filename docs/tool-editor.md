@@ -193,14 +193,16 @@ one short question first: what a sensible default settles, it never asks
 about. What is typed instead goes to the coding model alone.
 
 While the tool is blank, nothing is built until the person agrees to a
-plan. The coding model is told to answer the first request with a plan of
-the tool, in a few short sentences and as the person will see it (its
-screens, what can be added or changed and by whom, what others see), and
-to ask whether to make it so. What the person answers, typed or passed on
-by the voice, is the next request: the plan changed, until they say yes.
-These answers change nothing, so they stay in what the model is sent and
-it sees its own plan and their answer. Once they say yes, it builds that
-plan, and with that first change gives the tool a working name too.
+plan. The coding model is told to answer the first request with the
+smallest version worth trying, in two or three short sentences and as the
+person will see it, and to ask whether to make it so. What the person
+answers, typed or passed on by the voice, is the next request: the plan
+changed, until they say yes. These answers change nothing, so they stay in
+what the model is sent and it sees its own plan and their answer. Once they
+say yes, it builds only that, and with that first change gives the tool a
+working name too. The first version is something to react to: the sooner the
+person sees it, the sooner they say what is wrong. On six requests it took
+80 seconds instead of 184, on average.
 Either way the name is for now: renaming is a word or a tap away. An icon
 that is still the blank's letter follows the name; with the first change
 the coding model draws the tool its own.
@@ -344,12 +346,13 @@ Its tools:
   its definition copied word for word into `external-functions/`. The tools
   that write take no other tool. When no tool has the function this one
   needs, the model says so: that tool has to be edited on its own first.
-- **Every tool it builds or changes offers what it keeps** to the other
-  tools: for each kind of thing it holds, functions named after the general
-  kind to list them (filtered by what people would ask by), get one, and add,
-  change and remove one, reusing another tool's definition for that kind when
-  there is one. A merge of a customization adds those that fit too; resolving
-  a change request's conflicts adds nothing of its own.
+- **Every tool it changes offers what it keeps** to the other tools, and a
+  new one only from its next change on, so that it is seen sooner: for
+  each kind of thing it holds, functions named after the general kind to
+  list them (filtered by what people would ask by), get one, and add,
+  change and remove one, reusing another tool's definition for that kind
+  when there is one. A merge of a customization adds those that fit too;
+  resolving a change request's conflicts adds nothing of its own.
 - **It offers, unasked, to have one tool call another**, and never does it
   without a yes: when it makes a tool, or has one keep something new, it looks
   at the others once and ends with one offer if one clearly fits.
