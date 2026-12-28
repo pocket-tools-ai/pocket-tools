@@ -81,7 +81,14 @@ describe('a tool shared again after the app was reopened', () => {
 			navigatedTo?.startsWith(`einesdebutxaca://install?tool=${bundle}`),
 			`the bar led to ${navigatedTo}, not to the app`,
 		);
-		await browser.$('[data-testid="needs-app-close"]').click();
+		// As when the app opens over the browser.
+		await browser.execute(() => {
+			Object.defineProperty(document, 'visibilityState', {
+				configurable: true,
+				value: 'hidden',
+			});
+			document.dispatchEvent(new Event('visibilitychange'));
+		});
 		await offer.waitForDisplayed({ reverse: true });
 	});
 

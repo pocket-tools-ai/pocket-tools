@@ -57,11 +57,18 @@ const app = new Framework7({
 	darkMode: 'auto',
 	colors: { primary: '#1f2869' },
 });
+// From the tap that tries the app's link until the dialog closes.
+let isTryingToOpenTheApp = false;
 const dialog = app.dialog.create({
 	title: words.dialogTitle,
 	text: words.dialogText,
 	buttons: [{ text: words.notNow }, { text: words.getApp, strong: true }],
-	on: { closed: () => failWaitingCalls() },
+	on: {
+		closed: () => {
+			isTryingToOpenTheApp = false;
+			failWaitingCalls();
+		},
+	},
 });
 dialog.$el.attr('data-testid', 'needs-app-dialog');
 const [notNow, getAppButton] = dialog.$el.find('.dialog-button');
@@ -155,8 +162,19 @@ function openInTheAppIfInstalled() {
 	// Only a tap may leave the browser, not a tool's code by itself.
 	const wasTapped = navigator.userActivation?.isActive ?? true;
 	if (!wasTapped) return;
+	isTryingToOpenTheApp = true;
 	location.href = linkToThisToolInTheApp();
 }
+
+// The page went out of sight after trying the link: most likely the app
+// opened over it, and whoever comes back needs no dialog. Where the app opens
+// beside the browser the page stays in sight, and so does the dialog.
+document.addEventListener('visibilitychange', () => {
+	if (document.visibilityState === 'hidden' && isTryingToOpenTheApp) {
+		const animate = false;
+		dialog.close(animate);
+	}
+});
 
 function offerAppAndFailCallOnceClosed({ id, error }) {
 	waitingForDialog.push({ id, error });

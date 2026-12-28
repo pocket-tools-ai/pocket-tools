@@ -43,9 +43,10 @@ The same way the app does, with the same code:
    what says to get the app; tapping the bar opens it too, through the
    tool API's `offerApp()`, and also opens the tool in the app where it is
    installed, at the same route, by its `einesdebutxaca://` link. A page can't
-   know whether the app is there, so it always does both; without the app,
-   Safari first says that it can't open the link. Private topics are never
-   shown: the viewer's key joins none.
+   know whether the app is there, so it always does both, and closes the
+   dialog if the page then goes out of sight, as when the app opens over it.
+   Without the app, Safari first says that it can't open the link. Private
+   topics are never shown: the viewer's key joins none.
 
 A link to a tool shared empty names a bundle without an owner: there is no
 network to open. The page then shows the tool's name and icon, says that it
