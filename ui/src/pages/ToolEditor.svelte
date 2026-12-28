@@ -201,7 +201,7 @@
 					inert={!isSideBySide && !isPreviewShown}
 					data-testid="editor-preview"
 				>
-					<div class={conversation.isChanging ? 'tool changing' : 'tool'}>
+					<div class="tool">
 						<!-- A blank tool's placeholder page is not shown: the card waits empty. -->
 						{#if hasPreview}
 							<!-- Anew for each change: what the last page subscribed to ends with it. -->
@@ -479,10 +479,6 @@
 		top: 0;
 		left: 0;
 		height: 100%;
-	}
-
-	.tool.changing :global(iframe) {
-		pointer-events: none;
 	}
 
 	.dock {
