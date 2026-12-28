@@ -31,6 +31,7 @@ export class Viewer {
 				ADDR: `127.0.0.1:${port}`,
 				DATA_DIR: path.join(dir, 'data'),
 				PUBLIC_URLS: url,
+				APP_SITES: 'https://pockettools.ai',
 				SUPABASE_URL: relay.url,
 				SUPABASE_KEY: relay.key,
 			},

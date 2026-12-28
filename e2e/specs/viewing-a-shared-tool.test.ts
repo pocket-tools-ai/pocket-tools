@@ -121,7 +121,7 @@ describe('a shared tool, opened from its link without the app', () => {
 		const getApp = dialog.$('a.get-app');
 		assert.equal(
 			await getApp.getAttribute('href'),
-			'https://pockettools.ai',
+			'https://pockettools.ai/download/',
 		);
 		await browser.$('[data-testid="needs-app-close"]').click();
 		await dialog.waitForDisplayed({ reverse: true });

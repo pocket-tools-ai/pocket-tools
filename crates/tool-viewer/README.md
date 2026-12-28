@@ -14,9 +14,10 @@ goes after the `#`, which browsers never send to the server:
 The app shares links at `eina.einesdebutxaca.cat` instead when it speaks
 Catalan. The viewer answers there too, under that address.
 
-`pockettools.ai` stays the static website (GitHub Pages) that says what
-pocket-tools is, and `einesdebutxaca.cat` leads there; the viewer has its
-own subdomain, `tool.`, since Pages can't hand one path to another server.
+`pockettools.ai` and `einesdebutxaca.cat` stay the static websites (Cloudflare
+Pages) that say what pocket-tools is, and the viewer sends each visitor to
+the one of the address they came by; it has its own subdomains, `tool.` and
+`eina.`, since Pages can't hand one path to another server.
 
 ## How it shows a tool
 
@@ -69,14 +70,15 @@ By hand:
 
 ```sh
 SUPABASE_URL=… SUPABASE_KEY=… cargo run -p tool-viewer -- \
-  --public-url http://127.0.0.1:3000 --data-dir ./data
+  --public-urls http://127.0.0.1:3000 --app-sites https://pockettools.ai \
+  --data-dir ./data
 ```
 
 | Setting | Default | |
 | --- | --- | --- |
 | `ADDR` | `0.0.0.0:3000` | Where it listens. |
 | `PUBLIC_URLS` | `https://tool.pockettools.ai,https://eina.einesdebutxaca.cat` | Where browsers reach it, with commas between the addresses; a tool's files may load only from their folder here. |
-| `APP_SITE` | `https://pockettools.ai` | Where "get the app" goes. |
+| `APP_SITES` | `https://pockettools.ai,https://einesdebutxaca.cat` | The website for each of `PUBLIC_URLS`, in their order: "get the app" goes to its `/download/`, and `/` to the site itself. |
 | `DATA_DIR` | `./data` | What it syncs. Disposable. |
 | `SUPABASE_URL`, `SUPABASE_KEY` | | The relay, as the app's. |
 | `IROH_RELAY_URL` | n0's in Europe | Where the app's devices home, to reach them directly. |

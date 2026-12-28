@@ -37,7 +37,8 @@ pub(crate) async fn host(
     if bundle_in(&bundle).is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
-    let page = PAGE.replace("{{APP_SITE}}", &attribute(&state.config.app_site));
+    let download_page = format!("{}/download/", state.config.app_site_asked(&headers));
+    let page = PAGE.replace("{{DOWNLOAD_PAGE}}", &attribute(&download_page));
     (
         [
             (header::CONTENT_TYPE, "text/html; charset=utf-8"),

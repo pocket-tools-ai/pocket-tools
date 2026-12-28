@@ -30,9 +30,16 @@ struct Args {
     )]
     public_urls: Vec<String>,
 
-    /// The website that says what pocket-tools is and where to get it
-    #[arg(long, env = "APP_SITE", default_value = "https://pockettools.ai")]
-    app_site: String,
+    /// The website that says what pocket-tools is and where to get it, with
+    /// no trailing slash: one for each of the public URLs, in their order,
+    /// with commas between them
+    #[arg(
+        long,
+        env = "APP_SITES",
+        value_delimiter = ',',
+        default_value = "https://pockettools.ai,https://einesdebutxaca.cat"
+    )]
+    app_sites: Vec<String>,
 
     /// The Supabase project tools sync and share through
     #[arg(long, env = "SUPABASE_URL")]
@@ -69,6 +76,12 @@ async fn main() -> anyhow::Result<()> {
     if args.public_urls.iter().any(|url| url.ends_with('/')) {
         bail!("PUBLIC_URLS are where the viewer answers, with no trailing slash");
     }
+    if args.app_sites.iter().any(|site| site.ends_with('/')) {
+        bail!("APP_SITES are the websites' home pages, with no trailing slash");
+    }
+    if args.app_sites.len() != args.public_urls.len() {
+        bail!("APP_SITES needs one website for each of the PUBLIC_URLS, in their order");
+    }
     if args.well_known_dir.is_none() {
         tracing::warn!("no WELL_KNOWN_DIR: links open here even where the app is installed");
     }
@@ -84,7 +97,7 @@ async fn main() -> anyhow::Result<()> {
     let config = Config {
         data_dir: args.data_dir,
         public_urls: args.public_urls,
-        app_site: args.app_site,
+        app_sites: args.app_sites,
         relays: supabase.relays(),
         iroh_relay: Some(iroh_relay),
         well_known_dir: args.well_known_dir,

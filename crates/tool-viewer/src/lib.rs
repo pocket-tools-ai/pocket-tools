@@ -35,7 +35,10 @@ pub struct Config {
     /// As browsers reach it, with no trailing slash. The first is where a
     /// request to none of them is answered as if it came.
     pub public_urls: Vec<String>,
-    pub app_site: String,
+    /// The website that says what the app is and where to get it, one for each
+    /// of `public_urls` in the same order, so a visitor stays on the name
+    /// they came by. No trailing slash.
+    pub app_sites: Vec<String>,
     pub relays: Relays,
     pub iroh_relay: Option<RelayUrl>,
     pub well_known_dir: Option<PathBuf>,
@@ -48,9 +51,31 @@ impl Config {
     pub fn public_url_asked(&self, headers: &HeaderMap) -> &str {
         public_url_asked(&self.public_urls, headers)
     }
+
+    pub fn app_site_asked(&self, headers: &HeaderMap) -> &str {
+        app_site_asked(&self.public_urls, &self.app_sites, headers)
+    }
+}
+
+fn app_site_asked<'a>(
+    public_urls: &[String],
+    app_sites: &'a [String],
+    headers: &HeaderMap,
+) -> &'a str {
+    app_sites
+        .get(address_asked(public_urls, headers))
+        .or(app_sites.first())
+        .map_or("", String::as_str)
 }
 
 fn public_url_asked<'a>(public_urls: &'a [String], headers: &HeaderMap) -> &'a str {
+    public_urls
+        .get(address_asked(public_urls, headers))
+        .map_or("", String::as_str)
+}
+
+/// A request to none of them is answered as if it came to the first.
+fn address_asked(public_urls: &[String], headers: &HeaderMap) -> usize {
     let asked = headers
         .get(header::HOST)
         .and_then(|host| host.to_str().ok());
@@ -61,9 +86,8 @@ fn public_url_asked<'a>(public_urls: &'a [String], headers: &HeaderMap) -> &'a s
     };
     public_urls
         .iter()
-        .find(|url| asked == Some(host_of(url).as_str()))
-        .or(public_urls.first())
-        .map_or("", String::as_str)
+        .position(|url| asked == Some(host_of(url).as_str()))
+        .unwrap_or(0)
 }
 
 #[derive(Clone, Debug)]
@@ -146,8 +170,8 @@ fn sockets_limited()
     GovernorLayer::new(config)
 }
 
-async fn home(State(state): State<AppState>) -> Redirect {
-    Redirect::temporary(&state.config.app_site)
+async fn home(State(state): State<AppState>, headers: HeaderMap) -> Redirect {
+    Redirect::temporary(state.config.app_site_asked(&headers))
 }
 
 /// They name the app's signing key, which only its builds know, so they are handed
@@ -214,5 +238,24 @@ mod tests {
             public_url_asked(&urls, &HeaderMap::new()),
             "https://tool.pockettools.ai"
         );
+    }
+
+    #[test]
+    fn each_address_leads_to_its_own_site_and_any_other_to_the_first() {
+        let urls = [
+            "https://tool.pockettools.ai".to_string(),
+            "https://eina.einesdebutxaca.cat".to_string(),
+        ];
+        let sites = [
+            "https://pockettools.ai".to_string(),
+            "https://einesdebutxaca.cat".to_string(),
+        ];
+        let asked = |host: &str| app_site_asked(&urls, &sites, &asking(host));
+        assert_eq!(
+            asked("eina.einesdebutxaca.cat"),
+            "https://einesdebutxaca.cat"
+        );
+        assert_eq!(asked("tool.pockettools.ai"), "https://pockettools.ai");
+        assert_eq!(asked("example.com"), "https://pockettools.ai");
     }
 }

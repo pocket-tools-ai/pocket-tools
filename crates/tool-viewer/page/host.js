@@ -37,7 +37,9 @@ const words = navigator.language?.toLowerCase().startsWith('ca')
 document.documentElement.lang = words === textsByLanguage.ca ? 'ca' : 'en';
 document.title = words.appName;
 
-const appSite = document.querySelector('meta[name="app-site"]').content;
+const downloadPage = document.querySelector(
+	'meta[name="download-page"]',
+).content;
 const frame = document.querySelector('iframe');
 const status = document.querySelector('.status');
 // As the app is set up, so its dialog looks the same: iOS on Apple's
@@ -61,7 +63,7 @@ notNow.dataset.testid = 'needs-app-close';
 const getApp = document.createElement('a');
 getApp.className = `${getAppButton.className} get-app`;
 getApp.textContent = words.getApp;
-getApp.href = appSite;
+getApp.href = downloadPage;
 getApp.target = '_blank';
 getApp.rel = 'noopener';
 getApp.addEventListener('click', () => dialog.close());
