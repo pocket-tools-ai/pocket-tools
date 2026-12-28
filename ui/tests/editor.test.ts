@@ -204,11 +204,22 @@ after(() => {
 	server.close();
 });
 
+const app = Object.assign(new EventTarget(), {
+	visibilityState: 'visible',
+});
+const setAppHidden = (hidden: boolean) => {
+	app.visibilityState = hidden ? 'hidden' : 'visible';
+	app.dispatchEvent(new Event('visibilitychange'));
+};
+
 let session: string | null;
 Object.assign(globalThis, {
+	document: app,
 	window: {
 		__TAURI_INTERNALS__: {
 			invoke: async (command: string, args: { value?: string }) => {
+				if (command.startsWith('plugin:foreground-service|'))
+					foregroundServiceCalls.push(command.split('|')[1]);
 				if (command === 'plugin:store|get') return [session, session !== null];
 				if (command === 'plugin:store|set') session = args.value ?? null;
 				if (command === 'plugin:store|delete') session = null;
@@ -218,6 +229,7 @@ Object.assign(globalThis, {
 	},
 });
 
+let foregroundServiceCalls: string[];
 let done: string[];
 let failing: (string | null)[];
 let kept: Value | null;
@@ -233,6 +245,8 @@ beforeEach(() => {
 	kept = null;
 	editing = Promise.resolve();
 	session = 'maria';
+	app.visibilityState = 'visible';
+	foregroundServiceCalls = [];
 	commands.gatewayUrl = async () => url;
 	commands.attemptBegin = async (_, asked: AgentRequest) => {
 		done.push(`begin ${asked.kind}`);
@@ -730,6 +744,56 @@ test('what would only fail again is not asked again', async () => {
 	};
 	await assert.rejects(offline.conversation.ask('change', 'trenca-ho'));
 	assert.equal(tried, 1);
+});
+
+test('a change whose connection is lost while the app is hidden goes on once the app is back', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [
+		{ asks: 'edit_file', input: { path: 'a', old: 'b', new: 'c' } },
+		{ says: 'Ara', stalls: true },
+		{ says: 'Fet.' },
+	];
+	const asked = conversation.ask('change', 'fes-ho');
+	await until('it answers again', () => gateway.calls.length === 2);
+	await settled();
+
+	setAppHidden(true);
+	let tried = 0;
+	commands.gatewayUrl = async () => {
+		tried++;
+		return app.visibilityState === 'hidden' ? 'http://127.0.0.1:9' : url;
+	};
+	server.closeAllConnections();
+	await new Promise(resolve => setTimeout(resolve, 300));
+	assert.equal(tried, 0);
+	assert.ok(conversation.isChanging);
+
+	setAppHidden(false);
+	await asked;
+
+	assert.equal(gateway.calls.length, 3);
+	assert.deepEqual(done, ['begin change', 'edit a', 'check', 'commit']);
+	await until('the app may stop', () => foregroundServiceCalls.length === 2);
+	assert.deepEqual(foregroundServiceCalls, ['start', 'stop']);
+});
+
+test('a change goes on also if the network is not back as soon as the app', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [{ says: 'Ara', stalls: true }, { says: 'Fet.' }];
+	const asked = conversation.ask('change', 'fes-ho');
+	await until('it answers', () => gateway.calls.length === 1);
+	await settled();
+
+	setAppHidden(true);
+	let tried = 0;
+	commands.gatewayUrl = async () =>
+		++tried === 1 ? 'http://127.0.0.1:9' : url;
+	server.closeAllConnections();
+	setAppHidden(false);
+	await asked;
+
+	assert.equal(tried, 2);
+	assert.ok(done.includes('commit'));
 });
 
 test('what was typed without a plan is back in the text box while the plan is offered', async () => {

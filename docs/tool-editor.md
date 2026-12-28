@@ -429,6 +429,14 @@ Its tools:
   out, not refuse, a thinking block whose conversation changed, and logs
   each one. A request that was stopped or failed is never sent again.
 - A request gets at most 40 turns of the model.
+- **A request goes on while the app is hidden**, and is never lost by leaving
+  it. Android takes the network from an app nobody sees, on some phones
+  within seconds: while a request runs, a foreground service keeps the app
+  running, behind a notification
+  ([its plugin](../crates/tauri-plugin-foreground-service/README.md)). If
+  the connection is lost all the same, the editor waits until the person is
+  back and has the model go on: the files it wrote stay, and only the answer
+  it was writing is written again.
 
 The model is TanStack AI's Anthropic adapter, pointed at the agent
 gateway with the session of whoever is signed in, through the app's own

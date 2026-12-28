@@ -69,6 +69,8 @@
 	"editor_step_editing": "Editant {path}…",
 	"editor_step_deleting": "Esborrant {path}…",
 	"editor_step_checking": "Comprovant…",
+	"editor_keeps_running": "Treballant en la teva eina…",
+	"editor_keeps_running_channel": "Feina a l'editor d'eines",
 	"editor_step_searching": "Cercant {query} al web…",
 	"editor_step_fetching": "Llegint {site}…",
 	"editor_failed": "No s'ha pogut fer: {why}",

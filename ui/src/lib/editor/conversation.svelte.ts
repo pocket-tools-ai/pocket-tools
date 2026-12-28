@@ -5,6 +5,7 @@ import {
 	stream,
 } from '@tanstack/ai-client';
 import { createChat } from '@tanstack/ai-svelte';
+import * as foregroundService from 'tauri-plugin-foreground-service-api';
 
 import { type AgentRequest, type Value, commands } from '../bindings';
 import { messageOf } from '../errors';
@@ -18,6 +19,7 @@ import { shownPath } from '../tool-files';
 import type { ChangeRequestDescription } from '../voice/agent';
 import type { Line } from '../voice/voice';
 import type { GatewayAccess } from './access.svelte';
+import { untilAppHasNetworkAgain, watchForAppHidden } from './app-hidden';
 import {
 	MAX_TURNS,
 	NOTHING_SAID,
@@ -27,6 +29,7 @@ import {
 	attemptTools,
 	checkFailureMessage,
 	codingModel,
+	connectionBroke,
 	failureReason,
 	finalAnswerText,
 	logToolDurations,
@@ -266,11 +269,12 @@ export class Conversation {
 	private async sendToModel(message: ModelMessageToSend) {
 		this.turnsTaken = 0;
 		this.answerBegan = false;
+		const appHidden = watchForAppHidden();
 		const answered = this.chat.sendMessage(message);
 		this.asking = undefined;
-		await answered;
+		await answered.finally(() => appHidden.stop());
 		this.turnsLeft -= this.turnsTaken;
-		return this.chat.error;
+		return { error: this.chat.error, appWasHidden: appHidden.wasHidden() };
 	}
 
 	private async runToItsEnd(
@@ -290,15 +294,23 @@ export class Conversation {
 			metadata: { opening },
 		};
 		let continuationsLeft = MAX_CONTINUATIONS_AFTER_CUT_OFFS;
+		let personLeftApp = false;
 		for (;;) {
-			const error = await this.sendToModel(message);
+			const { error, appWasHidden } = await this.sendToModel(message);
 			if (this.stopping) return stopped;
+			if (appWasHidden) {
+				personLeftApp = true;
+				continuationsLeft = MAX_CONTINUATIONS_AFTER_CUT_OFFS;
+			}
+			const lostByLeaving = personLeftApp && error && connectionBroke(error);
 			if (
 				error &&
 				continuationsLeft > 0 &&
-				wasCutOff(error, this.answerBegan)
+				(lostByLeaving || wasCutOff(error, this.answerBegan))
 			) {
 				continuationsLeft--;
+				if (lostByLeaving) await untilAppHasNetworkAgain();
+				if (this.stopping) return stopped;
 				message = CUT_OFF_PROMPT;
 				continue;
 			}
@@ -320,10 +332,18 @@ export class Conversation {
 
 	private async whileRunning<T>(work: Work, doing: () => Promise<T>) {
 		this.running = work;
+		const keptRunning = foregroundService
+			.start({
+				title: m.editor_keeps_running(),
+				channelName: m.editor_keeps_running_channel(),
+				icon: 'ic_notification',
+			})
+			.catch(error => console.warn('The app may stop if hidden', error));
 		try {
 			return await doing();
 		} finally {
 			this.running = undefined;
+			void keptRunning.then(foregroundService.stop).catch(console.warn);
 		}
 	}
 

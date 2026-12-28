@@ -1,0 +1,10 @@
+{
+	"name": "tauri-plugin-foreground-service-api",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"exports": "./guest-js/index.ts",
+	"dependencies": {
+		"@tauri-apps/api": "^2.12.4"
+	}
+}

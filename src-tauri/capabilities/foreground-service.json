@@ -1,0 +1,7 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "foreground-service-capability",
+	"description": "The tool editor keeps the app running on Android while the coding model works and nobody sees it",
+	"windows": ["main"],
+	"permissions": ["foreground-service:default"]
+}

@@ -23,6 +23,7 @@
 				"gateway-capability",
 				"purchases-capability",
 				"notifications-capability",
+				"foreground-service-capability",
 				"error-reports-capability"
 			]
 		}

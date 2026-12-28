@@ -239,6 +239,7 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_iap::init());
     builder
         .manage(opened_queue)
+        .plugin(tauri_plugin_foreground_service::init())
         .plugin(tauri_plugin_fs::init())
         // The coding agent calls the agent gateway past what a webview may fetch.
         .plugin(tauri_plugin_http::init())

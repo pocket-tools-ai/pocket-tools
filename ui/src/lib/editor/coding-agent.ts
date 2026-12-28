@@ -387,10 +387,16 @@ const CUT_OFF_CODES = ['max_tokens', 'incomplete-stream'];
 /** What the adapter makes of an error that has none, as a broken connection. */
 const MISSING_CODE = 'undefined';
 
+const codeOf = (error: Error) => String((error as { code?: unknown }).code);
+
+export const connectionBroke = (error: Error) => codeOf(error) === MISSING_CODE;
+
 /** One that broke before the answer began would only break again. */
 export function wasCutOff(error: Error, answerBegan: boolean): boolean {
-	const code = String((error as { code?: unknown }).code);
-	return CUT_OFF_CODES.includes(code) || (code === MISSING_CODE && answerBegan);
+	return (
+		CUT_OFF_CODES.includes(codeOf(error)) ||
+		(connectionBroke(error) && answerBegan)
+	);
 }
 
 export function failureReason(error: Error): string {

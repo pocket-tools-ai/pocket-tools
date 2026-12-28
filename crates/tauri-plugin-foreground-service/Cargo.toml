@@ -1,0 +1,17 @@
+[package]
+name = "tauri-plugin-foreground-service"
+version = "0.1.0"
+description = "Keeps an Android app running, with its network, while work the person began goes on and nobody sees it"
+edition = "2024"
+links = "tauri-plugin-foreground-service"
+
+[dependencies]
+serde = { workspace = true }
+tauri = "2"
+thiserror = { workspace = true }
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }
+
+[lints]
+workspace = true

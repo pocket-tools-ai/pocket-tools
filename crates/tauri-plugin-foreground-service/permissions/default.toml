@@ -1,0 +1,3 @@
+[default]
+description = "Starting and stopping the foreground service"
+permissions = ["allow-start", "allow-stop"]

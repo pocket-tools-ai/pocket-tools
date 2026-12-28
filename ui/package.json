@@ -30,6 +30,7 @@
 		"framework7-svelte": "^9.4.0",
 		"signalium": "^3.0.3",
 		"svelte-exmarkdown": "5.0.2",
+		"tauri-plugin-foreground-service-api": "workspace:*",
 		"tauri-plugin-virtual-keyboard": "github:dash-chat/tauri-plugin-virtual-keyboard#cc8c6870f7255b9f06f428bac77ac77396e4eaaa",
 		"uqr": "0.1.3",
 		"zod": "^4.6.7"
