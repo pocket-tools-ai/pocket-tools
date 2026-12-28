@@ -56,9 +56,10 @@ is a tool, it does.
     tool keeps its room.
   - The two cross-fade into each other, the box growing out of the switch
     and the switch back out of the box.
-- **While a change runs**, the tool stays as it is until it reloads
-  changed. **Stop**, an arc turning round a stop square, takes Save's place,
-  and throws the change away. The mic stays, and the talk goes on.
+- **While a change runs**, the tool stays as it is, and can be used, until
+  it reloads changed. **Stop**, an arc turning round a stop square, takes
+  Save's place, and throws the change away. The mic stays, and the talk goes
+  on.
 - **Save** asks first, saying who gets it ("Tothom qui té l'eina els
   rebrà"), and the editor closes with a toast: "Desat", "Enviat a l'autor"
   or "Acceptat". For someone else's tool it asks who the changes are for:
