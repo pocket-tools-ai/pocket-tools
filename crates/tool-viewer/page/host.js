@@ -18,6 +18,7 @@ const textsByLanguage = {
 		dialogText:
 			'Aquesta eina es mostra en mode de només lectura.<br><br>Descarrega’t Eines de Butxaca per poder-hi interactuar.',
 		notNow: 'Ara no',
+		linkCopied: 'S’ha copiat l’enllaç',
 	},
 	en: {
 		appName: 'pocket-tools',
@@ -29,6 +30,7 @@ const textsByLanguage = {
 		dialogText:
 			'This tool is shown read-only.<br><br>Download pocket-tools to interact with it.',
 		notNow: 'Not now',
+		linkCopied: 'Link copied',
 	},
 };
 const words = navigator.language?.toLowerCase().startsWith('ca')
@@ -169,6 +171,33 @@ function connect() {
 	});
 }
 
+function addressOf(route) {
+	const path = route.startsWith('/') ? route : `/${route}`;
+	return path === '/' ? '' : `#${path}`;
+}
+
+// A phone's browser has a share sheet; a computer's mostly doesn't, so the
+// link is copied there.
+async function share({ route, title }) {
+	const url =
+		typeof route === 'string'
+			? `${location.origin}/${bundle}${addressOf(route)}`
+			: location.href;
+	if (navigator.share) {
+		try {
+			await navigator.share({
+				url,
+				...(typeof title === 'string' ? { title } : {}),
+			});
+		} catch (error) {
+			if (error?.name !== 'AbortError') throw error;
+		}
+		return;
+	}
+	await navigator.clipboard.writeText(url);
+	app.toast.show({ text: words.linkCopied, closeTimeout: 2000 });
+}
+
 window.addEventListener('message', event => {
 	if (event.source !== frame.contentWindow || event.data?.toolApi !== true)
 		return;
@@ -187,15 +216,22 @@ window.addEventListener('message', event => {
 			}),
 		);
 	}
+	if (message.kind === 'share') {
+		share(message).then(
+			() => tellFrame({ kind: 'result', id: message.id }),
+			error =>
+				tellFrame({
+					kind: 'result',
+					id: message.id,
+					error: String(error?.message ?? error),
+				}),
+		);
+	}
 	// The tool asks to offer the app, as a call that writes does.
 	if (message.kind === 'offerApp' && !dialog.opened) dialog.open();
 	if (message.kind === 'route' && typeof message.route === 'string') {
-		const route = message.route.startsWith('/')
-			? message.route
-			: `/${message.route}`;
 		// The address follows the tool, so sharing it shares where one is.
-		const after = route === '/' ? '' : `#${route}`;
-		history.replaceState(null, '', `/${bundle}${after}`);
+		history.replaceState(null, '', `/${bundle}${addressOf(message.route)}`);
 	}
 });
 

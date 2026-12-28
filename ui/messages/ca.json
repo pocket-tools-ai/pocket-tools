@@ -7,6 +7,7 @@
 	"tool_share": "Comparteix",
 	"tool_share_title": "Comparteix {name}",
 	"tool_share_explanation": "Escaneja aquest codi amb un altre mòbil, o copia l'enllaç i envia'l a qui vulguis, perquè pugui afegir aquesta eina a la seva butxaca.",
+	"tool_share_item_explanation": "Escaneja aquest codi amb un altre mòbil, o copia l'enllaç i envia'l a qui vulguis, perquè ho pugui obrir.",
 	"tool_broken": "Una eina que ja no funciona",
 	"tool_went_wrong": "Alguna cosa ha fallat",
 	"tool_fix_it": "Arregla-ho",

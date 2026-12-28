@@ -13,6 +13,7 @@
 	import { toolQueries } from '../lib/queries/tools';
 	import { ToolApi } from '../lib/tool-api';
 	import { toolFileUrl } from '../lib/tool-files';
+	import { shareInTool } from '../lib/tool-actions';
 	import { rememberRoute } from '../lib/tool-routes';
 	import { showCustomizationMerge } from '../lib/show-tool';
 	import { toolOfThisWindow } from '../lib/tool-window';
@@ -179,6 +180,11 @@
 					onRoute={route => {
 						currentRoute = route;
 						rememberRoute(toolId, route);
+					}}
+					onShare={async ({ route, title }) => {
+						const tool = installed.data?.find(({ id }) => id === toolId);
+						if (!tool) throw new Error('the tool is not installed');
+						await shareInTool(tool, route ?? currentRoute ?? null, title);
 					}}
 					onPageError={error =>
 						(errorsSinceLoaded = withPageErrorAdded(errorsSinceLoaded, error))}

@@ -7,6 +7,7 @@
 	"tool_share": "Share",
 	"tool_share_title": "Share {name}",
 	"tool_share_explanation": "Scan this code with another phone, or copy the link and send it to anyone you like, so they can add this tool to their pocket.",
+	"tool_share_item_explanation": "Scan this code with another phone, or copy the link and send it to anyone you like, so they can open it.",
 	"tool_broken": "A tool that no longer works",
 	"tool_went_wrong": "Something went wrong",
 	"tool_fix_it": "Fix it",

@@ -1,3 +1,10 @@
+<script lang="ts" module>
+	export interface SharedFromTool {
+		route: string | null;
+		title: string | null;
+	}
+</script>
+
 <script lang="ts">
 	import { untrack } from 'svelte';
 
@@ -12,7 +19,8 @@
 	}
 
 	/** Calls wait for `ready`, so the tool loads before what answers it is there.
-	 * Without `askForMicrophone`, the tool gets no microphone. */
+	 * Without `askForMicrophone`, the tool gets no microphone, and without
+	 * `onShare` it can't share. */
 	let {
 		api,
 		ready = Promise.resolve(),
@@ -21,6 +29,7 @@
 		onRoute,
 		onPageError,
 		askForMicrophone,
+		onShare,
 		frame = $bindable(),
 	}: {
 		api: ToolAnswerer;
@@ -30,6 +39,7 @@
 		onRoute?: (route: string) => void;
 		onPageError?: (error: PageError) => void;
 		askForMicrophone?: () => Promise<void>;
+		onShare?: (shared: SharedFromTool) => Promise<void>;
 		frame?: HTMLIFrameElement;
 	} = $props();
 
@@ -56,6 +66,7 @@
 	type ToolMessage = { toolApi?: true } & (
 		| ({ kind: 'call' } & ToolCall)
 		| { kind: 'microphone'; id: number }
+		| ({ kind: 'share'; id: number } & SharedFromTool)
 		| { kind: 'route'; route: unknown }
 		| { kind: 'pageError'; error: unknown }
 	);
@@ -83,6 +94,15 @@
 		await askForMicrophone();
 	}
 
+	async function answerShare({ route, title }: SharedFromTool) {
+		if (!onShare)
+			throw new Error('nothing can be shared where the tool is shown now');
+		await onShare({
+			route: typeof route === 'string' ? route : null,
+			title: typeof title === 'string' ? title : null,
+		});
+	}
+
 	function onMessage(event: MessageEvent<ToolMessage>) {
 		if (event.source !== frame?.contentWindow || event.data.toolApi !== true) {
 			return;
@@ -92,6 +112,8 @@
 			answerWith(message.id, () => answerCall(message));
 		if (message.kind === 'microphone')
 			answerWith(message.id, answerAboutMicrophone);
+		if (message.kind === 'share')
+			answerWith(message.id, () => answerShare(message));
 		if (message.kind === 'route' && typeof message.route === 'string') {
 			onRoute?.(message.route);
 		}

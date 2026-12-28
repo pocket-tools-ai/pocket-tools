@@ -105,6 +105,19 @@ export function showingRoute(route) {
 }
 
 /**
+ * Offers the person a link to one thing in the tool, such as an event of a
+ * calendar: it opens the tool at `route` (`/event/abc/`), as
+ * `showingRoute` says, and `title` says what it is (`Dinner on Friday`).
+ * Resolves once it is offered: the person chooses whether and how to send it.
+ */
+export const share = ({ route, title } = {}) =>
+	sendAndAwaitResult('share', {
+		kind: 'share',
+		route: route == null ? null : String(route),
+		title: title == null ? null : String(title),
+	});
+
+/**
  * Whether the tool is only being looked at: opened from its link on the
  * web, by someone without the app. Everything reads as in the app, but
  * nobody writes: `me()` resolves with `null`, and a call that would write,

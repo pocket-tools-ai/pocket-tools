@@ -28,15 +28,50 @@ export async function editTool(tool: Tool) {
 
 /** Android's WebView has no `navigator.share`: the app opens the sheet. */
 export async function shareTool(tool: Tool) {
+	await shareLink(tool, lastRoute(tool.id), {
+		title: m.tool_share_title({ name: tool.name }),
+		explanation: m.tool_share_explanation(),
+	});
+}
+
+/** One thing in the tool, which the tool itself offers to share: on a phone
+ * straight to the system's share sheet, since the tool's own button already
+ * said what is shared. */
+export async function shareInTool(
+	tool: Tool,
+	route: string | null,
+	title: string | null,
+) {
+	if (!f7.device.desktop) {
+		const link = await withPreloader(
+			m.tool_sharing(),
+			m.tool_share_failed(),
+			() => commands.shareTool(tool.id, route, getLocale()),
+		);
+		// The sheet takes only text: the title goes with the link, as a message.
+		if (link) await openShareSheet(title ? `${title}\n${link}` : link);
+		return;
+	}
+	await shareLink(tool, route, {
+		title: title ?? m.tool_share_title({ name: tool.name }),
+		explanation: m.tool_share_item_explanation(),
+	});
+}
+
+async function shareLink(
+	tool: Tool,
+	route: string | null,
+	{ title, explanation }: { title: string; explanation: string },
+) {
 	const link = await withPreloader(
 		m.tool_sharing(),
 		m.tool_share_failed(),
-		() => commands.shareTool(tool.id, lastRoute(tool.id), getLocale()),
+		() => commands.shareTool(tool.id, route, getLocale()),
 	);
 	if (!link) return;
 	showShareDialog({
-		title: m.tool_share_title({ name: tool.name }),
-		explanation: m.tool_share_explanation(),
+		title,
+		explanation,
 		link,
 		openShareSheet: () => {
 			openShareSheet(link).catch(error =>
