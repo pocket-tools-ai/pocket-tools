@@ -45,7 +45,8 @@ viewer:
     port=${VIEWER_PORT:-3000}
     echo "VIEWER_URL=http://127.0.0.1:$port"
     exec cargo run -p tool-viewer -- --addr 127.0.0.1:$port \
-        --public-url http://127.0.0.1:$port --data-dir .dbs/dev/viewer
+        --public-urls http://127.0.0.1:$port --app-sites https://pockettools.ai \
+        --data-dir .dbs/dev/viewer
 
 # remove every dev instance's data and everything the local Supabase holds; the next `just dev` starts from nothing
 clean:
