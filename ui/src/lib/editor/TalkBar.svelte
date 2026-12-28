@@ -46,17 +46,13 @@
 			class={isPaused ? 'pause paused' : 'pause'}
 			onclick={() => (isPaused ? talk.goOn() : talk.pause())}
 			disabled={isConnecting}
+			aria-label={isConnecting
+				? talkStateShown
+				: `${talkStateShown}. ${isPaused ? m.editor_go_on() : m.editor_pause()}`}
 			data-testid={isPaused ? 'editor-go-on' : 'editor-pause'}
 		>
 			<VoiceOrb voice={talk.voice} orbState={talk.orbState} />
-			<span class="words">
-				<span class="state">{talkStateShown}</span>
-				{#if !isConnecting}
-					<span class="action">
-						{isPaused ? m.editor_go_on() : m.editor_pause()}
-					</span>
-				{/if}
-			</span>
+			<span class="state">{talkStateShown}</span>
 		</button>
 		<Link
 			iconOnly
@@ -121,21 +117,9 @@
 		color: #fff;
 	}
 
-	.words {
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		line-height: 1.2;
-		white-space: nowrap;
-	}
-
 	.state {
-		font-size: 12px;
-		opacity: 0.75;
-	}
-
-	.action {
 		font-size: 16px;
 		font-weight: 600;
+		white-space: nowrap;
 	}
 </style>

@@ -44,10 +44,10 @@ is a tool, it does.
   draws it its way (glass on iOS). Its buttons are all one size, on one
   line, in both modes. **Quit** (✕) is always at the bottom left and
   **Save** (a floppy disk) at the bottom right.
-  - **Voice**: in the middle of the screen, **Pausa**, and the keyboard
-    beside it. It says in words what is going on ("T'escolto", "Parlant",
-    "En pausa") and what a tap does ("Pausa", "Continua"): a mic that muted
-    when tapped was taken for a picture. Its halo swells with whoever
+  - **Voice**: in the middle of the screen, a pause button that says what is
+    going on ("Escoltant", "Parlant", "En pausa"), and the keyboard beside
+    it. Its icon is what a tap does: pause, or a mic to go on. A mic that
+    muted when tapped was taken for a picture. Its halo swells with whoever
     talks, darker for the voice. The keyboard ends the talk.
   - **Paused**, the voice goes silent at once, mid-word too, and hears
     nothing, so that the person can talk to someone beside them. What is
