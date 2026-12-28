@@ -129,7 +129,7 @@ test("a call is made with the gateway's key, model and limits, and comes back as
   const [{ body, headers }] = claude.calls;
   assertEquals(headers.get("x-api-key"), "claude-key");
   assertEquals(body.model, "claude-sonnet-5-6");
-  assertEquals(body.max_tokens, 16_000);
+  assertEquals(body.max_tokens, 32_000);
   assertEquals(body.system, "You change a tool.");
   assertEquals(body.metadata, undefined);
   assertEquals(body.tools[1], {
@@ -165,7 +165,7 @@ test("each answer is taken from the week's credits, its searches on top", async 
 
 test("a call may write only as much as the credits left pay for", async () => {
   const person = await Person.withPlan({}, { weeklyCredits: 500 });
-  await (await person.ask({ max_tokens: 16_000 })).text();
+  await (await person.ask({ max_tokens: 32_000 })).text();
   const [{ body }] = claude.calls;
   assert(body.max_tokens > 4_800 && body.max_tokens < 5_000);
 

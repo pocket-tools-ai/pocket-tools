@@ -21,9 +21,10 @@ const ANTHROPIC_VERSION = "2023-06-01";
 // Lets a call say what to do with a thinking block whose conversation changed
 // since.
 const THINKING_BINDING_BETA = "thinking-binding-controls-2026-08-01";
-// About 200 seconds of writing: Supabase ends a function after 400 at most,
-// whatever it is doing, and one may already be some way in.
-export const MAX_OUTPUT_TOKENS = 16_000;
+// A new tool is often one answer of over 20,000, and the phone loses all that
+// was in one cut off. About 150 seconds of writing: Supabase ends a function
+// after 400 at most, whatever it is doing, and one may already be some way in.
+export const MAX_OUTPUT_TOKENS = 32_000;
 const MIN_OUTPUT_TOKENS = 1_000;
 // The default thinks long before every tool call, and a request makes dozens.
 const EFFORT = "medium";

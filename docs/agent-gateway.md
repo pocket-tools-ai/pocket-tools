@@ -129,9 +129,10 @@ are not kept at all, so nobody is signed out.
 - **A coding call is charged the most it may cost before it is made**, and what
   it did cost once it ends. Whatever goes wrong in between, it was charged.
 - **Supabase ends a function after 400 seconds**, or 2 seconds of computing, and
-  one may serve several calls. So an answer holds at most 16,000 tokens, about
-  200 seconds of writing. When Supabase warns that the end is near, what was
-  used until then is charged.
+  one may serve several calls. So an answer holds at most 32,000 tokens, about
+  150 seconds of writing. Fewer cut off a new tool written in one answer, and
+  the phone loses all that was in it. When Supabase warns that the end is
+  near, what was used until then is charged.
 - **What the model writes goes to the phone once a second.** Each write costs
   computing: at one every 150 ms the local runtime stopped a worker after 188
   seconds, with a 200-second answer of 25 events a second and a slow one in it.
