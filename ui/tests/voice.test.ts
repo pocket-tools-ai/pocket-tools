@@ -129,7 +129,7 @@ test('a new tool is asked for, an open one greeted, and a later talk waits', () 
 	});
 
 	assert.match(newTool, /new and still empty/);
-	assert.match(newTool, /Quina eina fem avui\?/);
+	assert.match(newTool, /Hola! Quina eina fem avui\?/);
 	assert.match(openTool, /Person: Afegeix categories/);
 	assert.match(openTool, /Greet them/);
 	assert.match(laterTalk, /Say nothing until they speak/);

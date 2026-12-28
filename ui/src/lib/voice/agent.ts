@@ -135,7 +135,7 @@ export function talkOpening({
 		start === 'wait'
 			? 'Say nothing until they speak.'
 			: isBlank
-				? 'Ask them, in one short sentence and nothing else, which tool to make today: in Catalan, "Quina eina fem avui?"'
+				? 'Say hello and ask them, in one short sentence and nothing else, which tool to make today: in Catalan, "Hola! Quina eina fem avui?"'
 				: 'Greet them in one short sentence and ask what they would like to change, without speaking of what was done before.';
 	return `${FROM_THE_EDITOR} the talk begins. ${tool}${history}${ask})`;
 }

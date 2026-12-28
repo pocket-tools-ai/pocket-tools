@@ -978,7 +978,7 @@ test('each call to the model is the one before it, with its answer and what is n
 test('the conversation is kept with the draft, and comes back with it', async () => {
 	const { conversation } = anEditor();
 	gateway.answers = [{ says: 'Fet.' }];
-	conversation.addLineOnlyForPerson('agent', 'Quina eina fem avui?');
+	conversation.addLineOnlyForPerson('agent', 'Hola! Quina eina fem avui?');
 	await conversation.ask('change', 'una llista', 'una llista');
 	await until('it is kept', () => kept !== null);
 
@@ -986,7 +986,7 @@ test('the conversation is kept with the draft, and comes back with it', async ()
 	await until('it comes back', () => again.lines.length === 3);
 
 	assert.deepEqual(said(again), [
-		['agent', 'Quina eina fem avui?', false],
+		['agent', 'Hola! Quina eina fem avui?', false],
 		['person', 'una llista', false],
 		['agent', 'Fet.', false],
 	]);

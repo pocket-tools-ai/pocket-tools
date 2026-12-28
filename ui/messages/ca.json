@@ -47,7 +47,7 @@
 	"tool_cloned": "El clon ja és entre les teves eines",
 	"tool_clone_failed": "No s'ha pogut clonar l'eina",
 	"editor_new_tool_name": "Eina nova",
-	"editor_new_tool_question": "Quina eina fem avui?",
+	"editor_new_tool_question": "Hola! Quina eina fem avui?",
 	"editor_open_failed": "No s'ha pogut obrir l'editor d'eines",
 	"editor_save": "Desa",
 	"editor_close": "Tanca",

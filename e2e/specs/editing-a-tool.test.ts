@@ -43,18 +43,18 @@ describe('the tool editor, talked and typed to', () => {
 	step('a new tool starts in a live talk, asking which tool', async () => {
 		app = await launch('marta');
 		await app.untilPage('launcher-empty');
-		await simulateVoice(app, { said: 'Quina eina fem avui?' });
+		await simulateVoice(app, { said: 'Hola! Quina eina fem avui?' });
 		await app.$('launcher-make').click();
 		await app.untilPage('tool-editor-page');
 		await app.$('editor-end-talk').waitForDisplayed();
-		await untilLines([['agent', 'Quina eina fem avui?']]);
+		await untilLines([['agent', 'Hola! Quina eina fem avui?']]);
 	});
 
 	step('ending the talk leaves the text box, and what was said', async () => {
 		await endTalk(app);
 		// The voice bar fades out while the text box fades in.
 		await app.$('editor-end-talk').waitForExist({ reverse: true });
-		await untilLines([['agent', 'Quina eina fem avui?']]);
+		await untilLines([['agent', 'Hola! Quina eina fem avui?']]);
 	});
 
 	step('the text box takes what is typed', async () => {
@@ -64,7 +64,7 @@ describe('the tool editor, talked and typed to', () => {
 	step('what is sent is answered in the same conversation', async () => {
 		await app.$('editor-send').click();
 		await untilLines([
-			['agent', 'Quina eina fem avui?'],
+			['agent', 'Hola! Quina eina fem avui?'],
 			['person', 'Una llista de la compra amb preus'],
 			['agent', 'De moment no he canviat res.'],
 		]);
@@ -84,7 +84,7 @@ describe('the tool editor, talked and typed to', () => {
 		await app.$('editor-stop').click();
 		await app.$('editor-stop').waitForDisplayed({ reverse: true });
 		await untilLines([
-			['agent', 'Quina eina fem avui?'],
+			['agent', 'Hola! Quina eina fem avui?'],
 			['person', 'Una llista de la compra amb preus'],
 			['agent', 'De moment no he canviat res.'],
 			['person', 'Fes el fons verd'],

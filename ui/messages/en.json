@@ -47,7 +47,7 @@
 	"tool_cloned": "Your clone is in your tools",
 	"tool_clone_failed": "The tool could not be cloned",
 	"editor_new_tool_name": "New tool",
-	"editor_new_tool_question": "Which tool shall we make today?",
+	"editor_new_tool_question": "Hi! Which tool shall we make today?",
 	"editor_open_failed": "The tool editor could not be opened",
 	"editor_save": "Save",
 	"editor_close": "Close",

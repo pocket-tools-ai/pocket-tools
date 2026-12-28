@@ -21,8 +21,8 @@ what matters, so it takes the screen.
 - Under it, **the conversation**: a strip of bubbles a few lines
   tall, what the person typed or said on the right and what the editor
   answered on the left. It follows the newest and scrolls up for the rest.
-  Before anything is said, it shows what the editor would ask ("Quina eina
-  fem avui?" for a new tool). While a request runs its bubble says
+  Before anything is said, it shows what the editor would ask ("Hola! Quina
+  eina fem avui?" for a new tool). While a request runs its bubble says
   "Canviant l'eina…" with dots, and then the coding model's sentence on
   what changed, or its answer to a question. It lasts while the editor is
   open.
@@ -55,7 +55,7 @@ what matters, so it takes the screen.
   only if something changed. A tool's name is given by voice ("call it
   Compra").
 - **Opening the editor** starts a live talk, the same for a new tool as
-  for one that exists: the voice asks "Quina eina fem avui?" for a new
+  for one that exists: the voice asks "Hola! Quina eina fem avui?" for a new
   one, and what to change for one that exists. It opens showing the talk
   getting ready, and the person can switch to typing at any time.
 - With no microphone, no voice, or no plan, the waveform says why it can't,
@@ -184,7 +184,7 @@ again after every change to the draft, which it does.
 only holds the place of one, "Eina nova", an icon with its first letter, and
 a plain page that shows the name. Its simulated backend starts empty.
 
-The voice opens asking "Quina eina fem avui?"; with no voice, the line under
+The voice opens asking "Hola! Quina eina fem avui?"; with no voice, the line under
 the tool and the text box ask it. Once the person says what they want, the
 voice thinks of a working name of one to three words, calls `name_tool` with
 it without asking, says "De moment li dic «Llista de la compra»", and asks

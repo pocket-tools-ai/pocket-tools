@@ -64,7 +64,7 @@ async function screensIn(theme: 'md' | 'ios') {
 	};
 	try {
 		await shot('3-launcher-empty');
-		await simulateVoice(app, { said: 'Quina eina fem avui?' });
+		await simulateVoice(app, { said: 'Hola! Quina eina fem avui?' });
 		await app.$('launcher-make').click();
 		await app.untilPage('tool-editor-page');
 		await untilAnswers(app, 1);
