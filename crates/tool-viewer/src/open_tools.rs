@@ -209,8 +209,8 @@ impl OpenTools {
     /// A link just shared may get here before the version it names. The slot is
     /// not held meanwhile: a made-up link keeps the tool from nobody else.
     async fn wait_for_newest_version(&self, slot: &Slot, linked: BundleHash) {
-        let (watching, running) = match slot.lock().await.as_ref() {
-            Some(open) => (open.guard_for_viewer(), open.bundle),
+        let (watching, running, refused) = match slot.lock().await.as_ref() {
+            Some(open) => (open.guard_for_viewer(), open.bundle, open.refused),
             None => return,
         };
         let node = &watching.node;
@@ -219,9 +219,12 @@ impl OpenTools {
                 self.is_published(node, linked).await;
             }
             let versions = node.versions().list_versions().unwrap_or_default();
-            let Some(newest) = versions.last().filter(|newest| newest.bundle != running) else {
+            let Some(newest) = versions.last() else {
                 return;
             };
+            if newest.bundle == running || Some(newest.bundle) == refused {
+                return;
+            }
             // The node fetches it too, but whoever asks now would see the old one.
             if let Err(error) = self.fetch(newest.bundle).await {
                 tracing::warn!(bundle = %newest.bundle, %error, "the newest version did not come");
