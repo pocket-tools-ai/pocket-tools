@@ -29,7 +29,7 @@ use axum::{
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio::sync::{broadcast::error::RecvError, mpsc, oneshot};
+use tokio::sync::{broadcast::error::RecvError, mpsc};
 use tool::BundleHash;
 use tool::api::{ApiCall, HostCall, NodeCall};
 use tool_node::{NodeEvent, NodeEvents, ToolNode};
@@ -98,7 +98,7 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHas
     }
 
     let (tell, mut told) = mpsc::channel::<Value>(256);
-    let (tell_replaced, replaced) = oneshot::channel();
+    // Hands the socket back once there is nothing more to tell.
     let writing = tokio::spawn(async move {
         while let Some(message) = told.recv().await {
             if to_page
@@ -106,16 +106,10 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHas
                 .await
                 .is_err()
             {
-                return;
+                break;
             }
         }
-        let newer_version = CloseFrame {
-            code: NEWER_VERSION,
-            reason: "newer version".into(),
-        };
-        if replaced.await.is_ok() {
-            let _ = to_page.send(Message::Close(Some(newer_version))).await;
-        }
+        to_page
     });
     let hearing = tokio::spawn(forward_node_events(node.clone(), events, tell.clone()));
     let calls_at_once = Arc::new(tokio::sync::Semaphore::new(CALLS_AT_ONCE));
@@ -124,27 +118,24 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHas
         limit: state.config.limits.topics_per_page,
     });
 
-    loop {
+    let is_replaced = loop {
         let message = tokio::select! {
             message = from_page.next() => message,
-            () = watching.wait_until_node_is_replaced() => {
-                let _ = tell_replaced.send(());
-                break;
-            }
+            () = watching.wait_until_node_is_replaced() => break true,
         };
         let Some(Ok(message)) = message else {
-            break;
+            break false;
         };
         let text = match message {
             Message::Text(text) => text,
-            Message::Close(_) => break,
+            Message::Close(_) => break false,
             _ => continue,
         };
         let Ok(call) = serde_json::from_str::<ToolCall>(&text) else {
-            break;
+            break false;
         };
         let Ok(permit) = calls_at_once.clone().acquire_owned().await else {
-            break;
+            break false;
         };
         let (node, tell, topics) = (node.clone(), tell.clone(), topics.clone());
         tokio::spawn(async move {
@@ -152,10 +143,18 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHas
             let _ = tell.send(answer).await;
             drop(permit);
         });
-    }
+    };
     hearing.abort();
     drop(tell);
-    let _ = writing.await;
+    if let Ok(mut to_page) = writing.await
+        && is_replaced
+    {
+        let newer_version = CloseFrame {
+            code: NEWER_VERSION,
+            reason: "newer version".into(),
+        };
+        let _ = to_page.send(Message::Close(Some(newer_version))).await;
+    }
     drop(watching);
 }
 
