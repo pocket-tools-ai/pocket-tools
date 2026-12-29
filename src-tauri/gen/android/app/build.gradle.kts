@@ -17,6 +17,9 @@ val tauriProperties = Properties().apply {
 
 android {
     compileSdk = 37
+    // The one nix/android.nix installs. Without the NDK it looks for, Gradle
+    // packages the libraries with all their symbols, and only warns of it.
+    ndkVersion = "28.1.13356709"
     namespace = "ai.pockettools.pockettools"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
@@ -47,12 +50,6 @@ android {
             isDebuggable = true
             isJniDebuggable = true
             isMinifyEnabled = false
-            packaging {
-                jniLibs.keepDebugSymbols.add("*/arm64-v8a/*.so")
-                jniLibs.keepDebugSymbols.add("*/armeabi-v7a/*.so")
-                jniLibs.keepDebugSymbols.add("*/x86/*.so")
-                jniLibs.keepDebugSymbols.add("*/x86_64/*.so")
-            }
         }
         getByName("release") {
             optimization {
@@ -73,6 +70,14 @@ android {
     }
     buildFeatures {
         buildConfig = true
+    }
+}
+
+// Not in the debug build type above, where Tauri's template has it: `packaging`
+// there is the whole app's, and release kept its symbols too.
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.packaging.jniLibs.keepDebugSymbols.add("**/*.so")
     }
 }
 
