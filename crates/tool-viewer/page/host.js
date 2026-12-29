@@ -48,7 +48,7 @@ const textsByLanguage = {
 			'Come back to this page and add the tool to the app.',
 		],
 		stepsFromPlayStore: [
-			'Install the pocket-tools app from the Play Store.',
+			'Install the Pocket Tools app from the Play Store.',
 			'Open it. This tool will be waiting for you there.',
 		],
 		notNow: 'Not now',
