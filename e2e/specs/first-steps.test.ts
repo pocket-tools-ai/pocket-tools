@@ -26,19 +26,21 @@ describe('what the app explains the first time', () => {
 	});
 
 	step('the editor says what it is before it begins to listen', async () => {
-		await simulateVoice(marta, { said: 'Hola! Quina eina fem avui?' });
+		await simulateVoice(marta, { said: 'Ja t’escolto.' });
 		await marta.$('launcher-make').click();
 		await marta.untilPage('tool-editor-page');
 		await marta.$('editor-welcome').waitForDisplayed();
 		assert.doesNotMatch(
 			await marta.$('editor-conversation').getText(),
-			/Quina eina/,
+			/Ja t’escolto/,
 		);
 		await marta.$('editor-welcome-start').click();
 		await marta.$('editor-welcome').waitForExist({ reverse: true });
 		await marta.browser.waitUntil(
 			async () =>
-				(await marta.$('editor-conversation').getText()).includes('Quina eina'),
+				(await marta.$('editor-conversation').getText()).includes(
+					'Ja t’escolto',
+				),
 			{ timeoutMsg: 'the talk never began' },
 		);
 		await marta.$('editor-quit').click();
