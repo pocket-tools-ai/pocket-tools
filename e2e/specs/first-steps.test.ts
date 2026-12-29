@@ -29,13 +29,21 @@ describe('what the app explains the first time', () => {
 		await simulateVoice(marta, { said: 'Ja t’escolto.' });
 		await marta.$('launcher-make').click();
 		await marta.untilPage('tool-editor-page');
-		await marta.$('editor-welcome').waitForDisplayed();
+		const tour = marta.$('editor-tour');
+		await tour.waitForDisplayed();
 		assert.doesNotMatch(
 			await marta.$('editor-conversation').getText(),
 			/Ja t’escolto/,
 		);
-		await marta.$('editor-welcome-start').click();
-		await marta.$('editor-welcome').waitForExist({ reverse: true });
+		// The greeting, and one for each of the four buttons.
+		for (let stop = 1; stop <= 5; stop++) {
+			await marta.browser.waitUntil(
+				async () => (await tour.getText()).includes(`${stop}/5`),
+				{ timeoutMsg: `the tour never came to its stop ${stop}` },
+			);
+			await marta.$('editor-tour-next').click();
+		}
+		await tour.waitForExist({ reverse: true });
 		await marta.browser.waitUntil(
 			async () =>
 				(await marta.$('editor-conversation').getText()).includes(

@@ -15,25 +15,30 @@
 		talk,
 		conversation,
 		editorExit,
+		isOnTour,
 		ontype,
 	}: {
 		talk: LiveTalk;
 		conversation: Conversation;
 		editorExit: EditorExit;
+		/** Its buttons are being shown, before the talk begins: they look as they
+		 * will while it goes on. */
+		isOnTour: boolean;
 		ontype(): void;
 	} = $props();
 
 	const busy = $derived(conversation.isBusy);
 
 	const isPaused = $derived(talk.talkState === 'paused');
-	const isConnecting = $derived(talk.talkState === 'connecting');
+	const orbState = $derived(isOnTour ? 'listening' : talk.orbState);
+	const isConnecting = $derived(orbState === 'connecting');
 	const talkStateShown = $derived(
 		{
 			connecting: m.editor_voice_connecting(),
 			listening: m.editor_voice_listening(),
 			paused: m.editor_voice_paused(),
 			speaking: m.editor_voice_speaking(),
-		}[talk.orbState],
+		}[orbState],
 	);
 </script>
 
@@ -51,7 +56,7 @@
 				: `${talkStateShown}. ${isPaused ? m.editor_go_on() : m.editor_pause()}`}
 			data-testid={isPaused ? 'editor-go-on' : 'editor-pause'}
 		>
-			<VoiceOrb voice={talk.voice} orbState={talk.orbState} />
+			<VoiceOrb voice={talk.voice} {orbState} />
 			<span class="state">{talkStateShown}</span>
 		</button>
 		<Link

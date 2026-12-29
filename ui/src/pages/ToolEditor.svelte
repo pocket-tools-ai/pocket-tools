@@ -9,7 +9,7 @@
 	import PlanSheet from '../lib/PlanSheet.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { type OpenedEditor, commands } from '../lib/bindings';
-	import EditorWelcome from '../lib/editor/EditorWelcome.svelte';
+	import EditorTour from '../lib/editor/EditorTour.svelte';
 	import ConversationLines from '../lib/editor/ConversationLines.svelte';
 	import WorkingLine from '../lib/editor/WorkingLine.svelte';
 	import StopButton from '../lib/editor/StopButton.svelte';
@@ -59,15 +59,15 @@
 	);
 
 	// Not over a request or a change of someone's, which is what they came for.
-	let isWelcoming = $state(
+	let isOnTour = $state(
 		!isFirstStepDone('meetEditor') &&
 			untrack(() => !firstRequest) &&
 			['creating', 'editing', 'customizing'].includes(mode),
 	);
 
-	function endWelcome() {
+	function endTour() {
 		markFirstStepDone('meetEditor');
-		isWelcoming = false;
+		isOnTour = false;
 		talk.beginFirst();
 	}
 
@@ -192,7 +192,7 @@
 				(await conversation.mergeCustomization()) === 'refused'
 			)
 				return openAuthorsVersionInstead();
-			if (isWelcoming) return;
+			if (isOnTour) return;
 			if (!request) talk.beginFirst(descriptionToReadAloud);
 			else if (!left && (await conversation.askFirstRequest(request.text)))
 				request.onAnswered?.();
@@ -335,11 +335,17 @@
 		</div>
 	{:else}
 		<div class="bar" transition:fade={{ duration: switching }}>
-			<TalkBar {talk} {conversation} {editorExit} ontype={typeInstead} />
+			<TalkBar
+				{talk}
+				{conversation}
+				{editorExit}
+				{isOnTour}
+				ontype={typeInstead}
+			/>
 		</div>
 	{/if}
 
-	{#if isWelcoming}<EditorWelcome onstart={endWelcome} />{/if}
+	{#if isOnTour}<EditorTour onend={endTour} />{/if}
 </Page>
 
 <style>
