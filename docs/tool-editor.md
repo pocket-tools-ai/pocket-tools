@@ -67,9 +67,10 @@ is a tool, it does.
 - **Save** asks first, saying who gets it ("Tothom qui té l'eina els
   rebrà"), and the editor closes with a toast: "Desat", "Enviat a l'autor"
   or "Acceptat". For someone else's tool it asks who the changes are for:
-  **"Només per a mi"** keeps them as the person's customization at once
-  ("Desat només per a tu"), and **"Proposa el canvi"** does that too and
-  sends them to the author. A change to the rules can only be proposed (see
+  **"Proposa el canvi"**, the default, keeps them as the person's
+  customization at once and sends them to the author, and **"Només per a
+  mi"** only keeps them ("Desat només per a tu"). A change to the rules can
+  only be proposed (see
   [Customizations](tool-versions.md#customizations)). **Quit** asks first
   only if something changed. A tool's name is given by voice ("call it
   Compra").
