@@ -7,7 +7,8 @@ import {
 	events,
 } from './bindings';
 import { showChangeRequest } from './change-request-to-show.svelte';
-import { alertFailure, withPreloader } from './dialogs';
+import { alertOnFailure, whilePreloading } from './dialogs';
+import { messageOf } from './errors';
 import { markFirstStepDone } from './first-steps.svelte';
 import { escapeHtml } from './html';
 import {
@@ -20,19 +21,60 @@ import { openEditorToFix } from './show-editor';
 import { showTool } from './show-tool';
 
 export function installFromLink(link: string) {
-	return offerToInstall(() => commands.checkToolLink(link));
+	return alertOnFailure(m.link_failed(), () => offerToolOfLink(link));
 }
 
 /** `file` is a URL the system handed over, or a path. */
 export function installFromFile(file: string) {
-	return offerToInstall(() => commands.checkToolFile(file));
+	return alertOnFailure(m.link_failed(), () =>
+		offerToInstall(() => commands.checkToolFile(file)),
+	);
+}
+
+function offerToolOfLink(link: string) {
+	return offerToInstall(() => commands.checkToolLink(link));
+}
+
+/** They were told that it would be waiting here, and have no link at hand. */
+async function offerToolTheAppWasInstalledFor(link: string) {
+	let isWanted = true;
+	while (isWanted) {
+		try {
+			await offerToolOfLink(link);
+			break;
+		} catch (error) {
+			isWanted = await askWhetherToTryAgain(error);
+		}
+	}
+	await commands.forgetToolTheAppWasInstalledFor();
+}
+
+function askWhetherToTryAgain(error: unknown) {
+	return new Promise<boolean>(answered => {
+		let triesAgain = false;
+		f7.dialog
+			.create({
+				title: m.link_failed(),
+				text: escapeHtml(messageOf(error)),
+				destroyOnClose: true,
+				buttons: [
+					{ text: m.plan_not_now() },
+					{
+						text: m.account_try_again(),
+						strong: true,
+						onClick: () => (triesAgain = true),
+					},
+				],
+				on: { closed: () => answered(triesAgain) },
+			})
+			.open();
+	});
 }
 
 /** Settles once the person answered, and what they agreed to is installed: the
- * same link opened again then shows the tool. */
+ * same link opened again then shows the tool. Rejects if it could not be. */
 async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
-	const checked = await withPreloader(m.link_opening(), m.link_failed(), check);
-	if (!checked) return;
+	const checked = await whilePreloading(m.link_opening(), check);
 	if (checked.kind === 'alreadyInstalled') {
 		await showToolFromLink(checked.toolId, checked.route);
 		return;
@@ -54,9 +96,11 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 						text: startsEmpty ? m.install_accept() : m.join_accept(),
 						strong: true,
 						onClick: () => {
-							installing = mutate(commands.install(pendingId))
-								.then(toolId => showToolFromLink(toolId, route))
-								.catch(failed);
+							installing = mutate(commands.install(pendingId)).then(toolId =>
+								showToolFromLink(toolId, route),
+							);
+							// Told once the dialog has closed, which may be later.
+							installing.catch(() => {});
 						},
 					},
 				],
@@ -80,16 +124,14 @@ function showToolFromLink(toolId: string, route: string | null) {
 	return showTool(toolId, route ?? undefined);
 }
 
-function failed(error: unknown) {
-	void alertFailure(m.link_failed(), error);
-}
-
 async function handleOpenRequest(opened: OpenRequest) {
 	switch (opened.kind) {
 		case 'toolLink':
-			return installFromLink(opened.link);
+			return void (await installFromLink(opened.link));
+		case 'toolTheAppWasInstalledFor':
+			return offerToolTheAppWasInstalledFor(opened.link);
 		case 'toolFile':
-			return installFromFile(opened.file);
+			return void (await installFromFile(opened.file));
 		case 'notification':
 			return showTool(opened.toolId, opened.route ?? undefined);
 		case 'changeRequestNotification':

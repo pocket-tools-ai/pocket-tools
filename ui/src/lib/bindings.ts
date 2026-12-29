@@ -47,6 +47,11 @@ export const commands = {
 	 */
 	bringCustomizationAlong: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<CustomizationState | null>>("bring_customization_along", { toolId }, options),
 	takeOpenRequests: (options?: InvokeOptions) => __TAURI_INVOKE<OpenRequest[]>("take_open_requests", undefined, options),
+	/**
+	 *  Once the person answered. Until then it is offered each time the app starts: they may close it
+	 *  halfway, or have no network yet.
+	 */
+	forgetToolTheAppWasInstalledFor: (options?: InvokeOptions) => __TAURI_INVOKE<void>("forget_tool_the_app_was_installed_for", undefined, options),
 	fixToolInLauncher: (toolId: string, request: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("fix_tool_in_launcher", { toolId, request }, options),
 	openEditor: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedEditor>("open_editor", { toolId }, options),
 	openChangeRequest: (toolId: string, changeRequest: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedEditor>("open_change_request", { toolId, changeRequest }, options),
@@ -331,7 +336,7 @@ export type Op = {
 	timestamp: number,
 } & WrittenOp;
 
-export type OpenRequest = { kind: "toolLink"; link: string } | { kind: "toolFile"; file: string } | { kind: "notification"; toolId: string; route: string | null } | { kind: "changeRequestNotification"; toolId: string; changeRequest: string } | 
+export type OpenRequest = { kind: "toolLink"; link: string } | { kind: "toolTheAppWasInstalledFor"; link: string } | { kind: "toolFile"; file: string } | { kind: "notification"; toolId: string; route: string | null } | { kind: "changeRequestNotification"; toolId: string; changeRequest: string } | 
 /**  From the tool's own window, which has no way to the coding agent. */
 { kind: "toolToFix"; toolId: string; request: string };
 
