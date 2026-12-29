@@ -1,5 +1,5 @@
 {
-	"productName": "pocket-tools",
+	"productName": "Pocket Tools",
 	"version": "0.1.4",
 	"identifier": "ai.pockettools.pockettools",
 	"build": {
@@ -11,7 +11,7 @@
 	"app": {
 		"windows": [
 			{
-				"title": "pocket-tools",
+				"title": "Pocket Tools",
 				"width": 420,
 				"height": 820
 			}
@@ -44,7 +44,7 @@
 					"tool"
 				],
 				"name": "Pocket tool",
-				"description": "A tool for pocket-tools",
+				"description": "A tool for Pocket Tools",
 				"role": "Viewer",
 				"mimeType": "application/vnd.einesdebutxaca.tool",
 				"exportedType": {

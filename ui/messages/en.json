@@ -1,6 +1,6 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"app_name": "pocket-tools",
+	"app_name": "Pocket Tools",
 	"launcher_title": "My tools",
 	"launcher_empty_title": "No tools yet",
 	"launcher_empty_hint": "Tap + to make one by talking, or open a link someone shares with you",
@@ -35,7 +35,7 @@
 	"launcher_make_first": "Create your first tool",
 	"welcome_tagline": "The tool you need, made to measure.",
 	"welcome_create_title": "Create",
-	"welcome_create_text": "pocket-tools is an app for making your own tools, just the way you need them, to solve your own problems.",
+	"welcome_create_text": "Pocket Tools is an app for making your own tools, just the way you need them, to solve your own problems.",
 	"welcome_share_title": "Share",
 	"welcome_share_text": "Send a tool with a link and use it together: family, friends, neighbours…",
 	"welcome_edit_title": "Edit",

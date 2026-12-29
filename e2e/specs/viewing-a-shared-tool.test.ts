@@ -129,7 +129,7 @@ describe('a shared tool, opened from its link without the app', () => {
 			await browser.waitUntil(
 				async () =>
 					(await browser.$('#error').getText()).includes(
-						'This needs the pocket-tools app',
+						'This needs the Pocket Tools app',
 					),
 				{ timeoutMsg: 'the tool never heard its write failed' },
 			);

@@ -27,18 +27,18 @@ const textsByLanguage = {
 		linkCopied: 'S’ha copiat l’enllaç',
 	},
 	en: {
-		appName: 'pocket-tools',
+		appName: 'Pocket Tools',
 		opening: 'Opening the tool…',
 		failed: 'This tool can’t be shown',
 		reconnecting: 'The connection was lost. Reconnecting…',
 		getApp: 'Download the app',
 		addTool: 'I have the app: add the tool',
-		dialogTitle: 'This is a pocket-tools tool',
+		dialogTitle: 'This is a tool from Pocket Tools',
 		startsEmpty:
-			'It’s a tool of the pocket-tools app. It starts empty, and it’s yours.',
+			'It’s a tool of the Pocket Tools app. It starts empty, and it’s yours.',
 		dialogText: 'Here you can only look at it. To use it:',
 		steps: [
-			'Download the pocket-tools app.',
+			'Download the Pocket Tools app.',
 			'Come back to this page and add the tool to the app.',
 		],
 		notNow: 'Not now',
