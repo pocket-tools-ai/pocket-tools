@@ -14,6 +14,7 @@ const textsByLanguage = {
 		failed: 'Aquesta eina no es pot mostrar',
 		reconnecting: 'S’ha perdut la connexió. Tornant-hi…',
 		getApp: 'Descarrega l’app',
+		installApp: 'Instal·la l’app',
 		addTool: 'Ja tinc l’app: afegeix l’eina',
 		dialogTitle: 'Això és una eina d’Eines de Butxaca',
 		startsEmpty:
@@ -22,6 +23,10 @@ const textsByLanguage = {
 		steps: [
 			'Descarrega’t l’aplicació Eines de Butxaca.',
 			'Torna a aquesta pàgina i afegeix l’eina a l’aplicació.',
+		],
+		stepsFromPlayStore: [
+			'Instal·la l’aplicació Eines de Butxaca des de la Play Store.',
+			'Obre-la. Aquesta eina ja t’hi esperarà.',
 		],
 		notNow: 'Ara no',
 		linkCopied: 'S’ha copiat l’enllaç',
@@ -32,6 +37,7 @@ const textsByLanguage = {
 		failed: 'This tool can’t be shown',
 		reconnecting: 'The connection was lost. Reconnecting…',
 		getApp: 'Download the app',
+		installApp: 'Install the app',
 		addTool: 'I have the app: add the tool',
 		dialogTitle: 'This is a pocket-tools tool',
 		startsEmpty:
@@ -40,6 +46,10 @@ const textsByLanguage = {
 		steps: [
 			'Download the pocket-tools app.',
 			'Come back to this page and add the tool to the app.',
+		],
+		stepsFromPlayStore: [
+			'Install the pocket-tools app from the Play Store.',
+			'Open it. This tool will be waiting for you there.',
 		],
 		notNow: 'Not now',
 		linkCopied: 'Link copied',
@@ -51,6 +61,17 @@ const words = navigator.language?.toLowerCase().startsWith('ca')
 document.documentElement.lang = words === textsByLanguage.ca ? 'ca' : 'en';
 document.title = words.appName;
 
+// The link is `/<bundle>`, its hash in base64url, and then, after a `#`,
+// where inside the tool it points.
+const bundle = location.pathname.split('/')[1];
+
+/** Where in the tool the person is: what follows the `#` in the address. */
+function currentRoute() {
+	const route = location.hash.slice(1);
+	return route === '' || route === '/' ? null : route;
+}
+
+const PLAY_STORE_APP = 'ai.pockettools.pockettools';
 const downloadPage = document.querySelector(
 	'meta[name="download-page"]',
 ).content;
@@ -65,7 +86,10 @@ const app = new Framework7({
 	darkMode: 'auto',
 	colors: { primary: '#1f2869' },
 });
-const steps = `<ol class="steps">${words.steps.map(step => `<li>${step}</li>`).join('')}</ol>`;
+// There the store tells the app, once installed, what tool it was for.
+const isPlayStoreHere = app.device.android;
+const stepsToUseIt = isPlayStoreHere ? words.stepsFromPlayStore : words.steps;
+const steps = `<ol class="steps">${stepsToUseIt.map(step => `<li>${step}</li>`).join('')}</ol>`;
 // From the tap that tries the app's link until the dialog closes.
 let isTryingToOpenTheApp = false;
 const dialog = app.dialog.create({
@@ -76,7 +100,11 @@ const dialog = app.dialog.create({
 	// It stays open while the app is downloaded: whoever comes back finds the
 	// second step where they left it.
 	buttons: [
-		{ text: words.getApp, strong: true, close: false },
+		{
+			text: isPlayStoreHere ? words.installApp : words.getApp,
+			strong: true,
+			close: false,
+		},
 		{ text: words.addTool, close: false, onClick: addThisToolInTheApp },
 		{ text: words.notNow },
 	],
@@ -98,21 +126,27 @@ function linkToGetApp(className) {
 	const link = document.createElement('a');
 	// Framework7 keeps a link without `external` from opening.
 	link.className = `external ${className}`;
-	link.textContent = words.getApp;
-	link.href = downloadPage;
-	link.target = '_blank';
 	link.rel = 'noopener';
+	if (isPlayStoreHere) {
+		link.textContent = words.installApp;
+		link.href = playStoreLink();
+		// Where the person is in the tool may have changed since.
+		link.addEventListener('click', () => (link.href = playStoreLink()));
+	} else {
+		link.textContent = words.getApp;
+		link.href = downloadPage;
+		link.target = '_blank';
+	}
 	return link;
 }
 
-// The link is `/<bundle>`, its hash in base64url, and then, after a `#`,
-// where inside the tool it points.
-const bundle = location.pathname.split('/')[1];
-
-/** Where in the tool the person is: what follows the `#` in the address. */
-function currentRoute() {
-	const route = location.hash.slice(1);
-	return route === '' || route === '/' ? null : route;
+// The app reads its referrer the first time it opens.
+function playStoreLink() {
+	const params = new URLSearchParams({
+		id: PLAY_STORE_APP,
+		referrer: String(thisToolForTheApp()),
+	});
+	return `https://play.google.com/store/apps/details?${params}`;
 }
 
 function showStatus(text) {
@@ -169,11 +203,12 @@ function showEmptyTool({ name, icon }) {
 	emptyTool.hidden = false;
 }
 
-function linkToThisToolInTheApp() {
+/** What names this tool to the app, in its own link and in the store's. */
+function thisToolForTheApp() {
 	const params = new URLSearchParams({ tool: bundle });
 	const route = currentRoute();
 	if (route) params.set('route', route);
-	return `einesdebutxaca://install?${params}`;
+	return params;
 }
 
 // Nothing tells a page whether the app is installed: where it is not, the
@@ -181,7 +216,7 @@ function linkToThisToolInTheApp() {
 // still says where to get it.
 function addThisToolInTheApp() {
 	isTryingToOpenTheApp = true;
-	location.href = linkToThisToolInTheApp();
+	location.href = `einesdebutxaca://install?${thisToolForTheApp()}`;
 }
 
 // The page went out of sight after trying the link: most likely the app

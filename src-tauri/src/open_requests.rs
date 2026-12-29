@@ -6,11 +6,13 @@ use std::{collections::HashSet, sync::Mutex};
 use serde::Serialize;
 use tauri::{AppHandle, Listener, Manager, Url};
 use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_install_referrer::InstallReferrerExt;
 use tauri_specta::Event;
 use tool::{OpHash, ToolId};
 
 use crate::{
     commands::CommandError,
+    links::tool_link_in_referrer,
     notifications::{change_requests::parse_requests_route, parse_app_route},
     opened_tool_files::is_tool_file,
 };
@@ -53,6 +55,8 @@ pub struct OpenRequestQueue(Mutex<QueuedOpenRequests>);
 struct QueuedOpenRequests {
     waiting: Vec<OpenRequest>,
     links_handed_over: HashSet<String>,
+    /// The link to the tool the app was installed for.
+    installed_for: Option<OpenRequest>,
 }
 
 impl OpenRequestQueue {
@@ -85,6 +89,19 @@ impl OpenRequestQueue {
             .links_handed_over
             .extend(links.iter().map(Url::to_string));
         self.add(links.into_iter().map(open_request_for_url))
+    }
+
+    fn add_link_installed_for(&self, link: Url) -> bool {
+        let opened = open_request_for_url(link);
+        self.lock().installed_for = Some(opened.clone());
+        self.add([opened])
+    }
+
+    fn has_what_it_was_installed_for(&self, taken: &[OpenRequest]) -> bool {
+        self.lock()
+            .installed_for
+            .as_ref()
+            .is_some_and(|installed_for| taken.contains(installed_for))
     }
 
     /// `current_links` has the link that started the app, or for which Android made its activity
@@ -127,7 +144,30 @@ pub fn queue_tool_files(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
     notify_ui_if_added(app, app.state::<OpenRequestQueue>().add_files(urls));
 }
 
+/// On Android, the first time: whoever came from a tool's page without the app is offered that
+/// tool, with nothing to go back for.
+async fn queue_tool_the_app_was_installed_for(app: AppHandle) {
+    match app.install_referrer().pending().await {
+        Ok(Some(referrer)) => match tool_link_in_referrer(&referrer) {
+            Some(link) => {
+                let added = app.state::<OpenRequestQueue>().add_link_installed_for(link);
+                notify_ui_if_added(&app, added);
+            }
+            None => forget_what_it_was_installed_for(&app).await,
+        },
+        Ok(None) => {}
+        Err(error) => log::warn!("What the app was installed for could not be read: {error}"),
+    }
+}
+
+async fn forget_what_it_was_installed_for(app: &AppHandle) {
+    if let Err(error) = app.install_referrer().mark_as_handled().await {
+        log::warn!("What the app was installed for will be offered again: {error}");
+    }
+}
+
 pub fn start_queueing_open_requests(app: &AppHandle) {
+    tauri::async_runtime::spawn(queue_tool_the_app_was_installed_for(app.clone()));
     let handle = app.clone();
     app.deep_link().on_open_url(move |event| {
         let added = handle.state::<OpenRequestQueue>().add_links(event.urls());
@@ -222,7 +262,12 @@ pub fn take_open_requests(
         log::warn!("The link the app opened with could not be read: {error}");
         None
     });
-    queue.take(current_links.unwrap_or_default())
+    let taken = queue.take(current_links.unwrap_or_default());
+    // Not before: the app may be closed while it still asks who the person is.
+    if queue.has_what_it_was_installed_for(&taken) {
+        tauri::async_runtime::spawn(async move { forget_what_it_was_installed_for(&app).await });
+    }
+    taken
 }
 
 #[cfg(test)]
@@ -260,6 +305,18 @@ mod tests {
         assert!(!queue.add_links([link(2)]));
         assert_eq!(queue.take(vec![link(2)]), [open_request_for_url(link(2))]);
         assert_eq!(queue.take(vec![link(2)]), []);
+    }
+
+    #[test]
+    fn what_the_app_was_installed_for_is_known_once_taken() {
+        let queue = OpenRequestQueue::default();
+        assert!(queue.add_links([link(5)]));
+        let taken = queue.take(Vec::new());
+        assert!(!queue.has_what_it_was_installed_for(&taken));
+        assert!(queue.add_link_installed_for(link(6)));
+        let taken = queue.take(Vec::new());
+        assert_eq!(taken, [open_request_for_url(link(6))]);
+        assert!(queue.has_what_it_was_installed_for(&taken));
     }
 
     #[test]

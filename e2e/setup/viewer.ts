@@ -54,7 +54,12 @@ export class Viewer {
 	}
 }
 
-export async function phoneBrowser(): Promise<WebdriverIO.Browser> {
+const ANDROID_CHROME =
+	'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
+
+export async function phoneBrowser({
+	saysItIsAndroid = false,
+} = {}): Promise<WebdriverIO.Browser> {
 	const binary = process.env.CHROME_BIN;
 	const driver = process.env.CHROMEDRIVER;
 	return remote({
@@ -62,7 +67,12 @@ export async function phoneBrowser(): Promise<WebdriverIO.Browser> {
 			browserName: 'chrome',
 			'goog:chromeOptions': {
 				...(binary ? { binary } : {}),
-				args: ['--headless=new', '--no-sandbox', '--window-size=412,820'],
+				args: [
+					'--headless=new',
+					'--no-sandbox',
+					'--window-size=412,820',
+					...(saysItIsAndroid ? [`--user-agent=${ANDROID_CHROME}`] : []),
+				],
 			},
 			...(driver ? { 'wdio:chromedriverOptions': { binary: driver } } : {}),
 		},

@@ -47,7 +47,11 @@ The same way the app does, with the same code:
    so it offers both, stays open while the app is downloaded, and closes if
    the page goes out of sight after the second, as when the app opens over
    it. Without the app that does nothing, or Safari says that it can't open
-   the link. Private topics are never shown: the viewer's key joins none.
+   the link. On Android the first step is the Play Store, whose link carries the
+   tool and the route as its `referrer`: the app reads it as it first opens
+   (`crates/tauri-plugin-install-referrer`) and offers the tool by itself, so
+   the second step is only to open it. Private topics are never shown: the
+   viewer's key joins none.
 
 A link to a tool shared empty names a bundle without an owner: there is no
 network to open. The page then shows the tool's name and icon, says that it
@@ -94,7 +98,7 @@ SUPABASE_URL=… SUPABASE_KEY=… cargo run -p tool-viewer -- \
 | --- | --- | --- |
 | `ADDR` | `0.0.0.0:3000` | Where it listens. |
 | `PUBLIC_URLS` | `https://tool.pockettools.ai,https://eina.einesdebutxaca.cat` | Where browsers reach it, with commas between the addresses; a tool's files may load only from their folder here. |
-| `APP_SITES` | `https://pockettools.ai,https://einesdebutxaca.cat` | The website for each of `PUBLIC_URLS`, in their order: "get the app" goes to its `/download/`, and `/` to the site itself. |
+| `APP_SITES` | `https://pockettools.ai,https://einesdebutxaca.cat` | The website for each of `PUBLIC_URLS`, in their order: "get the app" goes to its `/download/`, but on Android to the Play Store, and `/` to the site itself. |
 | `DATA_DIR` | `./data` | What it syncs. Disposable. |
 | `SUPABASE_URL`, `SUPABASE_KEY` | | The relay, as the app's. |
 | `IROH_RELAY_URL` | n0's in Europe | Where the app's devices home, to reach them directly. |

@@ -34,6 +34,7 @@ tauri-plugin-dialog = "2"
 tauri-plugin-foreground-service = { workspace = true }
 tauri-plugin-fs = "2"
 tauri-plugin-http = "~2.9"
+tauri-plugin-install-referrer = { workspace = true }
 tauri-plugin-log = "2"
 # The fork Dash Chat uses: FCM pushes, handled in Rust by
 # `#[receive_push_notification]`, and the tap that launched the app.

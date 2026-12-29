@@ -23,6 +23,7 @@ tool-frame = { path = "crates/tool-frame" }
 tools-runtime = { path = "crates/tools-runtime" }
 tool-viewer = { path = "crates/tool-viewer" }
 tauri-plugin-foreground-service = { path = "crates/tauri-plugin-foreground-service" }
+tauri-plugin-install-referrer = { path = "crates/tauri-plugin-install-referrer" }
 supabase-relay = { path = "supabase/crates/supabase-relay" }
 
 # The Dash Chat fork of p2panda (upstream 0.8.1 plus Dash Chat's patches), at
