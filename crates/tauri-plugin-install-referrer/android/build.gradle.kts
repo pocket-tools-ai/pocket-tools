@@ -19,6 +19,13 @@ android {
     }
 }
 
+// Or a failure in CI says only on which line it was.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
 dependencies {
     implementation("com.android.installreferrer:installreferrer:2.2")
     implementation(project(":tauri-android"))
