@@ -58,5 +58,15 @@ jobs:
       - uses: actions/checkout@v7
       - uses: DeterminateSystems/nix-installer-action@v23
       - uses: DeterminateSystems/magic-nix-cache-action@v15
+      # Maven's servers turn away who asks for too much, as runners do together.
+      - name: Keep what Gradle and the tests download
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+            ~/.m2/repository
+          key: android-plugin-${{ hashFiles('crates/tauri-plugin-install-referrer/android/*.kts', 'src-tauri/gen/android/gradle/wrapper/*.properties', 'Cargo.lock') }}
+          restore-keys: android-plugin-
       - name: Test the install referrer's plugin
         run: nix run --inputs-from . nixpkgs#just -- test-install-referrer
