@@ -199,14 +199,14 @@ export class EditorExit {
 				verticalButtons: true,
 				buttons: [
 					{
-						text: m.editor_for_me(),
-						strong: true,
-						onClick: () => this.summarizeAndHandIn(CUSTOMIZING, name, false),
-					},
-					{
 						text: m.editor_suggest(),
+						strong: true,
 						onClick: () =>
 							this.summarizeAndHandIn(CUSTOMIZING_AND_PROPOSING, name, true),
+					},
+					{
+						text: m.editor_for_me(),
+						onClick: () => this.summarizeAndHandIn(CUSTOMIZING, name, false),
 					},
 					{ text: m.cancel(), color: 'gray' },
 				],
