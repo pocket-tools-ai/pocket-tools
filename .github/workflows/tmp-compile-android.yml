@@ -1,0 +1,27 @@
+name: Compile for Android (temporary)
+on:
+  push:
+    branches: [tmp-compile-android]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: nix develop .#androidDev --command env -u RUSTC_WRAPPER bash -e {0}
+    steps:
+      - shell: bash
+        run: |
+          nohup sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup > /dev/null 2>&1 &
+          rm -rf ~/.rustup ~/.cargo/bin
+      - uses: actions/checkout@v7
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - run: dirname "$(command -v cargo)" >> "$GITHUB_PATH"
+      - run: |
+          pnpm install --frozen-lockfile --reporter=append-only
+          pnpm tauri android build --apk -t aarch64
