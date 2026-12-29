@@ -101,16 +101,20 @@ export async function exportTool(tool: Tool) {
 	});
 }
 
-export function cloneTool(tool: Tool) {
+export function cloneTool(tool: Tool, cloned?: () => void) {
 	f7.dialog.prompt(
 		m.tool_clone_name(),
 		m.tool_clone(),
 		async name => {
 			if (!name.trim()) return;
-			await withPreloader(m.tool_cloning(), m.tool_clone_failed(), async () => {
-				await mutate(commands.cloneTool(tool.id, name));
-				toast(m.tool_cloned());
-			});
+			const cloneId = await withPreloader(
+				m.tool_cloning(),
+				m.tool_clone_failed(),
+				() => mutate(commands.cloneTool(tool.id, name)),
+			);
+			if (!cloneId) return;
+			toast(m.tool_cloned());
+			cloned?.();
 		},
 		undefined,
 		escapeHtml(m.tool_clone_default({ name: tool.name })),

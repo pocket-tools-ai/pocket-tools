@@ -48,7 +48,7 @@
 		f7router,
 	}: {
 		f7route: { params: { toolId: string } };
-		f7router: { back(): void };
+		f7router: { currentRoute: { path: string }; back(): void };
 	} = $props();
 
 	const toolId = $derived(f7route.params.toolId);
@@ -61,6 +61,13 @@
 	const tool = $derived(toolQuery.data);
 	const myRequest = $derived(myRequests.data?.[0]);
 	let shownRequestHash = $state<string>();
+
+	/** Unless something else, as a link, took the person away meanwhile. */
+	function goBackToHome() {
+		const isStillHere =
+			f7router.currentRoute.path === `/tool/${toolId}/manage/`;
+		if (isStillHere) f7router.back();
+	}
 
 	// Only a desktop has where to put the file.
 	const actions = $derived(
@@ -82,7 +89,7 @@
 						id: 'clone',
 						icon: mdiSourceFork,
 						label: m.tool_clone(),
-						act: () => cloneTool(tool),
+						act: () => cloneTool(tool, goBackToHome),
 					},
 					...(f7.device.desktop
 						? [

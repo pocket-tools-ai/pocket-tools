@@ -574,7 +574,7 @@ Sharing one thing from inside a tool doesn't ask: it is always with its data.
 ## Cloning
 
 Long-press a tool in the launcher → **Manage** → **Clone**, and give it a
-name.
+name. Once it is cloned the app goes back to the launcher, where the clone is.
 
 - The clone is made from what this device runs: the author's version, or the
   one kept after an update was refused, with the person's customization.

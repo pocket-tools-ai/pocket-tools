@@ -82,6 +82,20 @@ describe("Android's back, from wherever the person is", () => {
 		},
 	);
 
+	step('goes to the launcher by itself once a tool is cloned', async () => {
+		await toolAction(marta, 'manage');
+		await marta.untilPage('tool-manage-page');
+		await marta.$('tool-manage-clone').click();
+		await dialog(marta).waitForDisplayed();
+		await dialog(marta).$$('.dialog-button')[1].click();
+		await marta.untilPage('launcher-page');
+		await marta.browser.waitUntil(
+			async () =>
+				(await marta.browser.$$('[data-testid="tool-tile"]').length) === 2,
+			{ timeoutMsg: 'the clone never showed in the launcher' },
+		);
+	});
+
 	step('leaves the editor for the page it was opened from', async () => {
 		await simulateVoice(marta, { said: 'Hola!' });
 		await toolAction(marta, 'edit');
