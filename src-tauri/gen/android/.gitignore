@@ -21,3 +21,4 @@ keystore.properties
 # The Firebase project's config for push notifications, which the notification
 # plugin reads as it builds: see docs/deploying.md.
 /google-services.json
+.kotlin
