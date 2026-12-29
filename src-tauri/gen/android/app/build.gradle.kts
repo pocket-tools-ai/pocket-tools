@@ -17,6 +17,9 @@ val tauriProperties = Properties().apply {
 
 android {
     compileSdk = 37
+    // The one nix/android.nix installs. Without the NDK it looks for, Gradle
+    // packages the libraries with all their symbols, and only warns of it.
+    ndkVersion = "28.1.13356709"
     namespace = "ai.pockettools.pockettools"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"

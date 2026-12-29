@@ -33,6 +33,7 @@
             aapt2BuildToolsVersion
           ];
           includeNDK = true;
+          # Also named in src-tauri/gen/android/app/build.gradle.kts.
           ndkVersion = "28.1.13356709";
         }).androidsdk;
 
