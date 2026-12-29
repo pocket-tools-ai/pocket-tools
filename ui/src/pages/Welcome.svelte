@@ -6,10 +6,11 @@
 	} from '@mdi/js';
 	import { Button, Page, f7 } from 'framework7-svelte';
 
+	import logo from '../../../src-tauri/app-icon.svg';
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import { m } from '../lib/paraglide/messages.js';
 
-	const SCREENS = [
+	const WHAT_IT_DOES = [
 		{
 			icon: mdiToolboxOutline,
 			title: m.welcome_create_title,
@@ -27,9 +28,11 @@
 		},
 	];
 
+	const SCREEN_COUNT = 1 + WHAT_IT_DOES.length;
+
 	let screens = $state<HTMLElement>()!;
 	let shown = $state(0);
-	const isLast = $derived(shown === SCREENS.length - 1);
+	const isLast = $derived(shown === SCREEN_COUNT - 1);
 
 	function followSwipe() {
 		shown = Math.round(screens.scrollLeft / screens.clientWidth);
@@ -43,12 +46,18 @@
 	}
 </script>
 
-<!-- What the app is for, the first time it opens. Then it asks who the person
-     is. -->
+<!-- The first time the app opens: what it is, and what it does. Then it asks who
+     the person is. -->
 <Page name="welcome" pageContent={false} data-testid="welcome-page">
 	<div class="welcome">
 		<div class="screens" bind:this={screens} onscroll={followSwipe}>
-			{#each SCREENS as { icon, title, text } (title)}
+			<section data-testid="welcome-presentation">
+				<img class="logo" src={logo} alt="" />
+				<h1 class="name">{m.app_name()}</h1>
+				<!-- As the website says it. -->
+				<p class="tagline">{m.welcome_tagline()}</p>
+			</section>
+			{#each WHAT_IT_DOES as { icon, title, text } (title)}
 				<section>
 					<div class="picture"><MdiIcon path={icon} size={88} /></div>
 					<h1>{title()}</h1>
@@ -58,7 +67,7 @@
 		</div>
 
 		<div class="dots" aria-hidden="true">
-			{#each SCREENS as { title }, index (title)}
+			{#each { length: SCREEN_COUNT }, index}
 				<span class:shown={index === shown}></span>
 			{/each}
 		</div>
@@ -135,8 +144,20 @@
 		width: 168px;
 		height: 168px;
 		border-radius: 50%;
-		background: rgb(from var(--f7-theme-color) r g b / 12%);
-		color: var(--f7-theme-color);
+		background: color-mix(in srgb, var(--f7-text-color) 10%, transparent);
+		color: var(--f7-text-color);
+	}
+
+	h1,
+	p {
+		text-wrap: balance;
+	}
+
+	.logo {
+		flex-shrink: 0;
+		width: 144px;
+		height: 144px;
+		border-radius: 32px;
 	}
 
 	h1 {
@@ -153,6 +174,15 @@
 		line-height: 1.5;
 	}
 
+	.name {
+		font-size: 38px;
+	}
+
+	.tagline {
+		font-size: 22px;
+		line-height: 1.35;
+	}
+
 	.dots {
 		display: flex;
 		justify-content: center;
@@ -164,11 +194,11 @@
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;
-		background: rgb(from var(--f7-theme-color) r g b / 25%);
+		background: color-mix(in srgb, var(--f7-text-color) 25%, transparent);
 	}
 
 	.dots .shown {
-		background: var(--f7-theme-color);
+		background: var(--f7-text-color);
 	}
 
 	.next {

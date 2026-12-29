@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use tool::api::{HostCall, NodeCall};
 
-pub const NEEDS_THE_APP: &str = "This needs the pocket-tools app";
+pub const NEEDS_THE_APP: &str = "This needs the Pocket Tools app";
 
 #[derive(Debug, PartialEq)]
 pub enum ReadOnlyAnswer {
