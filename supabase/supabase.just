@@ -115,6 +115,25 @@ _e2e-env: build-store-operations
         sleep 0.1
     done
     curl -sf "http://127.0.0.1:$model_port/health" >/dev/null
+    # `supabase start` waits for the functions server, not for each function,
+    # which boots at its first call: tests calling one all at once as it boots
+    # can get a 502. Its answer to an empty call is a refusal, once it is up.
+    eval "$(supabase --workdir "$stack" status -o env 2>/dev/null)"
+    for folder in supabase/functions/[!_]*/; do
+        function=$(basename "$folder")
+        for _ in $(seq 60); do
+            # Of the anon key, or the server refuses it without booting any.
+            status=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -X POST \
+                -H "Authorization: Bearer ${ANON_KEY:-}" "$API_URL/functions/v1/$function" || true)
+            if [[ "$status" == [234]* ]]; then break; fi
+            sleep 0.5
+        done
+        if [[ "$status" != [234]* ]]; then
+            echo "The function $function does not answer: $status" >&2
+            exit 1
+        fi
+        echo "The function $function is up ($status)" >&2
+    done
     echo "export SCRIPTED_MODEL_URL=http://127.0.0.1:$model_port"
 
 # Starts the Supabase of WORKDIR, unless it runs already, with its functions
