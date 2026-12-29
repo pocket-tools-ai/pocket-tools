@@ -240,6 +240,7 @@ pub fn run() {
     builder
         .manage(opened_queue)
         .plugin(tauri_plugin_foreground_service::init())
+        .plugin(tauri_plugin_install_referrer::init())
         .plugin(tauri_plugin_fs::init())
         // The coding agent calls the agent gateway past what a webview may fetch.
         .plugin(tauri_plugin_http::init())

@@ -179,6 +179,24 @@ The usage page's spec passes only while the gateway is free for everybody.
 What a run writes stays in the relay. Pushes and links that open the app
 are Android's, so they are tried by hand on a phone.
 
+### Installing the app from a tool's link
+
+On Android, the page of a tool sends to the Play Store with a link that says
+which tool the app is wanted for, and the app offers it once it is installed. Only
+an install through the store tells: neither an APK nor `just android
+build-install` does. On a phone whose account is among the testers of the Play
+Store's closed testing:
+
+1. uninstall the app, and open a shared tool's link in the browser;
+2. tap a button that writes, then "Install the app", and install it from the
+   store's page that opens;
+3. open it: after the welcome and the name, it offers that tool.
+
+Whoever is not a tester finds no app at that link while testing is closed. The
+first time an app gets to the store, Play App Signing's fingerprint goes in
+`assetlinks.json` too, or shared links go on opening in the browser: see [the
+viewer's README](../crates/tool-viewer/README.md).
+
 ## Releasing the app
 
 Pushing a version tag, `v<the version in src-tauri/tauri.conf.json>`, runs

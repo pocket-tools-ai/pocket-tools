@@ -1,0 +1,17 @@
+[package]
+name = "tauri-plugin-install-referrer"
+version = "0.1.0"
+description = "What the Play Store link that an Android app was installed from carried for it"
+edition = "2024"
+links = "tauri-plugin-install-referrer"
+
+[dependencies]
+serde = { workspace = true }
+tauri = "2"
+thiserror = { workspace = true }
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }
+
+[lints]
+workspace = true

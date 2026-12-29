@@ -77,17 +77,24 @@ export function closedWith(
 	signal.addEventListener('abort', close);
 }
 
-export async function withPreloader<T>(
+export async function whilePreloading<T>(
+	text: string,
+	work: () => Promise<T>,
+): Promise<T> {
+	const preloader = f7.dialog.preloader(text);
+	try {
+		return await work();
+	} finally {
+		preloader.close();
+	}
+}
+
+export function withPreloader<T>(
 	text: string,
 	failedTitle: string,
 	work: () => Promise<T>,
 ): Promise<T | undefined> {
-	const preloader = f7.dialog.preloader(text);
-	try {
-		return await alertOnFailure(failedTitle, work);
-	} finally {
-		preloader.close();
-	}
+	return whilePreloading(text, () => alertOnFailure(failedTitle, work));
 }
 
 export function toast(text: string, closeTimeout = 2000) {

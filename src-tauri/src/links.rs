@@ -3,6 +3,9 @@
 //! in Catalan, the link is at `eina.einesdebutxaca.cat`, which leads to the same viewer.
 //! `einesdebutxaca://install?tool=<bundle>&route=<route>` names the same. `VIEWER_URL` has links
 //! point at another viewer; links to any of them are read.
+//!
+//! The viewer's link to the Play Store carries `tool=<bundle>&route=<route>` as its referrer, for
+//! the app to know what tool it was installed for (`tauri-plugin-install-referrer`).
 
 use reqwest::Url;
 use tool::BundleHash;
@@ -87,6 +90,20 @@ fn parse_tool_link_of_viewer(
         bundle,
         route: route.as_deref().and_then(normalize_route),
     })
+}
+
+/// `None` where the app was installed for no tool: the store makes up a referrer then.
+pub fn tool_link_in_referrer(referrer: &str) -> Option<Url> {
+    // Whether the store hands it over still percent-encoded, it does not say.
+    let decoded = Url::parse(&format!("referrer:?it={referrer}"))
+        .ok()
+        .and_then(|url| url.query_pairs().next().map(|(_, it)| it.into_owned()));
+    [Some(referrer.to_string()), decoded]
+        .into_iter()
+        .flatten()
+        .map(|query| format!("einesdebutxaca://{INSTALL}?{query}"))
+        .find(|link| parse_tool_link(link).is_ok())
+        .and_then(|link| Url::parse(&link).ok())
 }
 
 #[cfg(test)]
@@ -175,6 +192,45 @@ mod tests {
         }
         let elsewhere = format!("http://127.0.0.1:3001/{name}#/item/abc/");
         assert!(parse_tool_link_of_viewer(Some(&local), &elsewhere).is_err());
+    }
+
+    #[test]
+    fn a_referrer_names_the_tool_the_app_was_installed_for() {
+        let hash = hash();
+        let name = hash.link_name();
+        let named = |referrer: &str| {
+            let link = tool_link_in_referrer(referrer)?;
+            Some(parse_tool_link(link.as_str()).unwrap())
+        };
+        assert_eq!(
+            named(&format!("tool={name}")),
+            Some(ToolLink {
+                bundle: hash,
+                route: None
+            })
+        );
+        let at_the_item = ToolLink {
+            bundle: hash,
+            route: Some("/item/pa & oli/".to_string()),
+        };
+        for referrer in [
+            format!("tool={name}&route=%2Fitem%2Fpa+%26+oli%2F"),
+            format!("tool%3D{name}%26route%3D%252Fitem%252Fpa%2B%2526%2Boli%252F"),
+        ] {
+            assert_eq!(named(&referrer), Some(at_the_item.clone()), "{referrer}");
+        }
+    }
+
+    #[test]
+    fn a_referrer_the_store_made_up_names_no_tool() {
+        for referrer in [
+            "",
+            "utm_source=google-play&utm_medium=organic",
+            "utm_source=(not%20set)&utm_medium=(not%20set)",
+            "tool=not-a-hash",
+        ] {
+            assert_eq!(tool_link_in_referrer(referrer), None, "{referrer}");
+        }
     }
 
     #[test]

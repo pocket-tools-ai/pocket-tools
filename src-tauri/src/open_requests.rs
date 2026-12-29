@@ -6,11 +6,13 @@ use std::{collections::HashSet, sync::Mutex};
 use serde::Serialize;
 use tauri::{AppHandle, Listener, Manager, Url};
 use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_install_referrer::InstallReferrerExt;
 use tauri_specta::Event;
 use tool::{OpHash, ToolId};
 
 use crate::{
     commands::CommandError,
+    links::tool_link_in_referrer,
     notifications::{change_requests::parse_requests_route, parse_app_route},
     opened_tool_files::is_tool_file,
 };
@@ -23,6 +25,9 @@ use crate::{
 )]
 pub enum OpenRequest {
     ToolLink {
+        link: String,
+    },
+    ToolTheAppWasInstalledFor {
         link: String,
     },
     ToolFile {
@@ -127,7 +132,34 @@ pub fn queue_tool_files(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
     notify_ui_if_added(app, app.state::<OpenRequestQueue>().add_files(urls));
 }
 
+/// On Android, the first time: whoever came from a tool's page without the app is offered that
+/// tool, with nothing to go back for.
+async fn queue_tool_the_app_was_installed_for(app: AppHandle) {
+    match app.install_referrer().pending().await {
+        Ok(Some(referrer)) => match tool_link_in_referrer(&referrer) {
+            Some(link) => {
+                let installed_for = OpenRequest::ToolTheAppWasInstalledFor { link: link.into() };
+                notify_ui_if_added(&app, app.state::<OpenRequestQueue>().add([installed_for]));
+            }
+            None => forget_tool_the_app_was_installed_for(app).await,
+        },
+        Ok(None) => {}
+        Err(error) => log::warn!("What the app was installed for could not be read: {error}"),
+    }
+}
+
+/// Once the person answered. Until then it is offered each time the app starts: they may close it
+/// halfway, or have no network yet.
+#[tauri::command]
+#[specta::specta]
+pub async fn forget_tool_the_app_was_installed_for(app: AppHandle) {
+    if let Err(error) = app.install_referrer().mark_as_handled().await {
+        log::warn!("What the app was installed for will be offered again: {error}");
+    }
+}
+
 pub fn start_queueing_open_requests(app: &AppHandle) {
+    tauri::async_runtime::spawn(queue_tool_the_app_was_installed_for(app.clone()));
     let handle = app.clone();
     app.deep_link().on_open_url(move |event| {
         let added = handle.state::<OpenRequestQueue>().add_links(event.urls());

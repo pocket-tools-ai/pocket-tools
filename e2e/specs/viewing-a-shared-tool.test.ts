@@ -141,6 +141,38 @@ describe('a shared tool, opened from its link without the app', () => {
 		});
 	});
 
+	step('on Android, the store is told which tool the app is for', async () => {
+		const android = await phoneBrowser({ saysItIsAndroid: true });
+		try {
+			await android.url(viewer.urlFor(link));
+			await android
+				.$('[data-testid="tool-frame"]')
+				.waitForDisplayed({ timeout: SYNC_TIMEOUT });
+			await inViewedTool(android, async () => {
+				await android
+					.$('#item-title=pomes')
+					.waitForDisplayed({ timeout: SYNC_TIMEOUT });
+				await android.$('#back').click();
+				await android.$('#add').click();
+			});
+			const getApp = android.$('[data-testid="needs-app-dialog"] a.get-app');
+			await getApp.waitForDisplayed();
+			// Where it leads is settled as it is tapped: here it goes nowhere.
+			await android.execute(() =>
+				document.addEventListener('click', event => event.preventDefault()),
+			);
+			await getApp.click();
+			const store = new URL((await getApp.getAttribute('href'))!);
+			assert.equal(store.host, 'play.google.com');
+			assert.equal(store.searchParams.get('id'), 'ai.pockettools.pockettools');
+			const referrer = new URLSearchParams(store.searchParams.get('referrer')!);
+			assert.equal(referrer.get('tool'), new URL(link).pathname.split('/')[1]);
+			assert.equal(referrer.get('route'), null);
+		} finally {
+			await android.deleteSession().catch(() => {});
+		}
+	});
+
 	step(
 		'the link opens the app where it is installed, at the same place',
 		async () => {

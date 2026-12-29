@@ -50,6 +50,23 @@ check:
     cargo nextest run --workspace
     pnpm -r --if-present check
 
+# test the plugin that reads what the Play Store link carried, with Google's own library and a made-up Play Store: no phone takes part
+test-install-referrer:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # A copy: it builds into its own folder, and cargo's is everyone's.
+    tauri=$(cargo metadata --format-version 1 --locked | node -e '
+        const { packages } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+        const tauri = packages.find(({ name }) => name === "tauri");
+        console.log(require("path").dirname(tauri.manifest_path));
+    ')
+    export TAURI_ANDROID_DIR="${CARGO_TARGET_DIR:-$PWD/target}/tauri-android"
+    rm -rf "$TAURI_ANDROID_DIR"
+    mkdir -p "$(dirname "$TAURI_ANDROID_DIR")"
+    cp -r "$tauri/mobile/android" "$TAURI_ANDROID_DIR"
+    chmod -R u+w "$TAURI_ANDROID_DIR"
+    src-tauri/gen/android/gradlew -p crates/tauri-plugin-install-referrer/android :testDebugUnitTest
+
 # run the end-to-end tests against an e2e build, under a virtual display, with a local Supabase of their own whose agent gateway reaches a scripted model (docs/agent-gateway.md#in-the-end-to-end-tests); `ENV=production just e2e` runs against the deployed servers instead those that can (docs/deploying.md#testing-what-is-deployed)
 e2e *ARGS:
     #!/usr/bin/env bash

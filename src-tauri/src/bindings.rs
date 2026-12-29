@@ -35,6 +35,7 @@ pub fn typed_commands_and_events() -> Builder<Wry> {
             commands::tools::remove_customization,
             commands::tools::bring_customization_along,
             open_requests::take_open_requests,
+            open_requests::forget_tool_the_app_was_installed_for,
             open_requests::fix_tool_in_launcher,
             commands::editor::open_editor,
             commands::editor::open_change_request,
