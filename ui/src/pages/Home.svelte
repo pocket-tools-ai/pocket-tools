@@ -21,6 +21,7 @@
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import { commands } from '../lib/bindings';
 	import { alertOnFailure } from '../lib/dialogs';
+	import { areOpenRequestsUnderWay } from '../lib/open-requests-under-way.svelte';
 	import { m } from '../lib/paraglide/messages.js';
 	import { showEditor } from '../lib/show-editor';
 	import { countUnseenAnswers } from '../lib/change-request-answers';
@@ -62,7 +63,10 @@
 		toAnswer.all.length + countUnseenAnswers(sent.all),
 	);
 	const tools = createQuery(() => toolQueries.inLauncher());
-	const hasNoTools = $derived(tools.data?.length === 0);
+	// Not to whoever came for a tool, which is about to be offered.
+	const isFirstToolToMake = $derived(
+		tools.data?.length === 0 && !areOpenRequestsUnderWay(),
+	);
 	const title = $derived(TABS.find(tab => tab.id === shown)!.title());
 
 	/** A tool is made in the tool editor, by talking: it begins there from
@@ -103,7 +107,7 @@
 				>
 					<MdiIcon path={mdiPlus} size={28} />
 				</Link>
-				{#if hasNoTools}{@render firstToolHint()}{/if}
+				{#if isFirstToolToMake}{@render firstToolHint()}{/if}
 			</NavRight>
 		{/if}
 	</Navbar>
@@ -145,7 +149,7 @@
 			>
 				<MdiIcon path={mdiPlus} />
 			</a>
-			{#if hasNoTools}{@render firstToolHint()}{/if}
+			{#if isFirstToolToMake}{@render firstToolHint()}{/if}
 		</div>
 	{/if}
 

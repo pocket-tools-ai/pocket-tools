@@ -8,7 +8,12 @@ import {
 } from './bindings';
 import { showChangeRequest } from './change-request-to-show.svelte';
 import { alertFailure, withPreloader } from './dialogs';
+import { markFirstStepDone } from './first-steps.svelte';
 import { escapeHtml } from './html';
+import {
+	openRequestsAreKnown,
+	whileUnderWay,
+} from './open-requests-under-way.svelte';
 import { m } from './paraglide/messages.js';
 import { mutate } from './queries/client';
 import { openEditorToFix } from './show-editor';
@@ -29,7 +34,7 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 	const checked = await withPreloader(m.link_opening(), m.link_failed(), check);
 	if (!checked) return;
 	if (checked.kind === 'alreadyInstalled') {
-		await showTool(checked.toolId, checked.route ?? undefined);
+		await showToolFromLink(checked.toolId, checked.route);
 		return;
 	}
 	const { pendingId, name, icon, startsEmpty, route } = checked;
@@ -50,7 +55,7 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 						strong: true,
 						onClick: () => {
 							installing = mutate(commands.install(pendingId))
-								.then(toolId => showTool(toolId, route ?? undefined))
+								.then(toolId => showToolFromLink(toolId, route))
 								.catch(failed);
 						},
 					},
@@ -66,6 +71,13 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 			})
 			.open();
 	});
+}
+
+// It opens by itself: how to open one needs no explaining any more, only what
+// else there is to do with it.
+function showToolFromLink(toolId: string, route: string | null) {
+	markFirstStepDone('openATool');
+	return showTool(toolId, route ?? undefined);
 }
 
 function failed(error: unknown) {
@@ -91,17 +103,24 @@ async function handleOpenRequest(opened: OpenRequest) {
 let following = Promise.resolve();
 
 function handlePendingOpenRequests() {
-	following = following.then(async () => {
-		for (const opened of await commands.takeOpenRequests()) {
-			// Each is handed out once: one that fails must not take the rest.
-			await handleOpenRequest(opened).catch(error =>
-				console.error('Could not handle what opened the app', error),
-			);
-		}
-	});
+	following = following.then(() =>
+		whileUnderWay(async () => {
+			for (const opened of await commands.takeOpenRequests()) {
+				// Each is handed out once: one that fails must not take the rest.
+				await handleOpenRequest(opened).catch(error =>
+					console.error('Could not handle what opened the app', error),
+				);
+			}
+		}),
+	);
 }
 
 export async function handleOpenRequests() {
-	await events.openRequestArrived.listen(handlePendingOpenRequests);
+	try {
+		await events.openRequestArrived.listen(handlePendingOpenRequests);
+	} catch (error) {
+		openRequestsAreKnown();
+		throw error;
+	}
 	handlePendingOpenRequests();
 }
