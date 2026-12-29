@@ -110,6 +110,8 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHas
         };
         // Whatever the old node has not answered by then, it may never answer.
         let is_replaced = tokio::select! {
+            // Being replaced ends the telling too, just after.
+            biased;
             Ok(()) = replaced => true,
             () = telling => false,
         };
