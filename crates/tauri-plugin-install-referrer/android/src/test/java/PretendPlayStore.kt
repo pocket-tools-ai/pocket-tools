@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.os.Binder
 import android.os.Bundle
+import android.os.IInterface
 import android.os.Parcel
 import android.os.Parcelable
 import android.os.RemoteException
@@ -48,6 +49,9 @@ class PretendPlayStore(private val referrer: String) : Binder() {
   fun refuseConnections() {
     shadowOf(RuntimeEnvironment.getApplication()).declareComponentUnbindable(service)
   }
+
+  // It is another app's: asked for one of this app's own, it has none.
+  override fun queryLocalInterface(descriptor: String): IInterface? = null
 
   override fun onTransact(code: Int, asked: Parcel, answer: Parcel?, flags: Int): Boolean {
     if (code != FIRST_CALL_TRANSACTION) return super.onTransact(code, asked, answer, flags)
