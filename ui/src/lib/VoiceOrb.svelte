@@ -62,6 +62,7 @@
 		--size: 44px;
 		position: relative;
 		display: grid;
+		flex: none;
 		place-items: center;
 		width: var(--size);
 		height: var(--size);
