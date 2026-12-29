@@ -13,12 +13,16 @@ const textsByLanguage = {
 		opening: 'Obrint l’eina…',
 		failed: 'Aquesta eina no es pot mostrar',
 		reconnecting: 'S’ha perdut la connexió. Tornant-hi…',
-		getApp: 'Obtén l’app',
+		getApp: 'Descarrega l’app',
+		addTool: 'Ja tinc l’app: afegeix l’eina',
+		dialogTitle: 'Això és una eina d’Eines de Butxaca',
 		startsEmpty:
-			'Comença buida, i serà teva. Per fer-la servir, descarrega’t Eines de Butxaca i torna a obrir aquest enllaç.',
-		dialogTitle: 'Descarrega’t l’app',
-		dialogText:
-			'Aquesta eina es mostra en mode de només lectura.<br><br>Descarrega’t Eines de Butxaca per poder-hi interactuar.',
+			'És una eina de l’aplicació Eines de Butxaca. Comença buida, i serà teva.',
+		dialogText: 'Aquí només la pots mirar. Per fer-la servir:',
+		steps: [
+			'Descarrega’t l’aplicació Eines de Butxaca.',
+			'Torna a aquesta pàgina i afegeix l’eina a l’aplicació.',
+		],
 		notNow: 'Ara no',
 		linkCopied: 'S’ha copiat l’enllaç',
 	},
@@ -27,12 +31,16 @@ const textsByLanguage = {
 		opening: 'Opening the tool…',
 		failed: 'This tool can’t be shown',
 		reconnecting: 'The connection was lost. Reconnecting…',
-		getApp: 'Get the app',
+		getApp: 'Download the app',
+		addTool: 'I have the app: add the tool',
+		dialogTitle: 'This is a pocket-tools tool',
 		startsEmpty:
-			'It starts empty, and it’s yours. To use it, download pocket-tools and open this link again.',
-		dialogTitle: 'Download the app',
-		dialogText:
-			'This tool is shown read-only.<br><br>Download pocket-tools to interact with it.',
+			'It’s a tool of the pocket-tools app. It starts empty, and it’s yours.',
+		dialogText: 'Here you can only look at it. To use it:',
+		steps: [
+			'Download the pocket-tools app.',
+			'Come back to this page and add the tool to the app.',
+		],
 		notNow: 'Not now',
 		linkCopied: 'Link copied',
 	},
@@ -57,12 +65,21 @@ const app = new Framework7({
 	darkMode: 'auto',
 	colors: { primary: '#1f2869' },
 });
+const steps = `<ol class="steps">${words.steps.map(step => `<li>${step}</li>`).join('')}</ol>`;
 // From the tap that tries the app's link until the dialog closes.
 let isTryingToOpenTheApp = false;
 const dialog = app.dialog.create({
 	title: words.dialogTitle,
-	text: words.dialogText,
-	buttons: [{ text: words.notNow }, { text: words.getApp, strong: true }],
+	text: words.dialogText + steps,
+	cssClass: 'needs-app',
+	verticalButtons: true,
+	// It stays open while the app is downloaded: whoever comes back finds the
+	// second step where they left it.
+	buttons: [
+		{ text: words.getApp, strong: true, close: false },
+		{ text: words.addTool, close: false, onClick: addThisToolInTheApp },
+		{ text: words.notNow },
+	],
 	on: {
 		closed: () => {
 			isTryingToOpenTheApp = false;
@@ -71,11 +88,10 @@ const dialog = app.dialog.create({
 	},
 });
 dialog.$el.attr('data-testid', 'needs-app-dialog');
-const [notNow, getAppButton] = dialog.$el.find('.dialog-button');
+const [getAppButton, addTool, notNow] = dialog.$el.find('.dialog-button');
+addTool.dataset.testid = 'needs-app-add-tool';
 notNow.dataset.testid = 'needs-app-close';
-const getApp = linkToGetApp(`${getAppButton.className} get-app`);
-getApp.addEventListener('click', () => dialog.close());
-getAppButton.replaceWith(getApp);
+getAppButton.replaceWith(linkToGetApp(`${getAppButton.className} get-app`));
 
 // A link, not a button: opened where the browser opens links.
 function linkToGetApp(className) {
@@ -139,11 +155,16 @@ function showEmptyTool({ name, icon }) {
 	title.textContent = name;
 	const explanation = document.createElement('p');
 	explanation.textContent = words.startsEmpty;
+	const addTool = document.createElement('button');
+	addTool.className = 'button button-large button-round';
+	addTool.dataset.testid = 'empty-tool-add';
+	addTool.textContent = words.addTool;
+	addTool.addEventListener('click', addThisToolInTheApp);
+	emptyTool.append(image, title, explanation);
+	emptyTool.insertAdjacentHTML('beforeend', steps);
 	emptyTool.append(
-		image,
-		title,
-		explanation,
 		linkToGetApp('button button-fill button-large button-round'),
+		addTool,
 	);
 	emptyTool.hidden = false;
 }
@@ -156,12 +177,9 @@ function linkToThisToolInTheApp() {
 }
 
 // Nothing tells a page whether the app is installed: where it is not, the
-// link does nothing (Safari says it can't open it) and the dialog, open
-// behind it, says where to get it.
-function openInTheAppIfInstalled() {
-	// Only a tap may leave the browser, not a tool's code by itself.
-	const wasTapped = navigator.userActivation?.isActive ?? true;
-	if (!wasTapped) return;
+// link does nothing (Safari says it can't open it), and what is on screen
+// still says where to get it.
+function addThisToolInTheApp() {
 	isTryingToOpenTheApp = true;
 	location.href = linkToThisToolInTheApp();
 }
@@ -302,11 +320,8 @@ window.addEventListener('message', event => {
 				}),
 		);
 	}
-	// The tool asks to offer the app, as its bar to download it does.
-	if (message.kind === 'offerApp' && !dialog.opened) {
-		dialog.open();
-		openInTheAppIfInstalled();
-	}
+	// The tool asks to offer the app, as a button that would write does.
+	if (message.kind === 'offerApp' && !dialog.opened) dialog.open();
 	if (message.kind === 'route' && typeof message.route === 'string') {
 		// The address follows the tool, so sharing it shares where one is.
 		history.replaceState(null, '', `/${bundle}${addressOf(message.route)}`);

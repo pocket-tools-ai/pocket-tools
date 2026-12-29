@@ -38,19 +38,20 @@ The same way the app does, with the same code:
    private-topic calls, `myKeyBundle`) is refused: the page offers the app in
    Framework7's dialog, as the app's own dialogs look, and once it is
    closed, the tool's call rejects. `readOnly` from `./__api.js` is `true`
-   and `me()` is `null`: the example tools show a bar along the bottom that says
-   to download the app, with a download icon, and keep their buttons, whose dialog is
-   what says to get the app; tapping the bar opens it too, through the
-   tool API's `offerApp()`, and also opens the tool in the app where it is
-   installed, at the same route, by its `einesdebutxaca://` link. A page can't
-   know whether the app is there, so it always does both, and closes the
-   dialog if the page then goes out of sight, as when the app opens over it.
-   Without the app, Safari first says that it can't open the link. Private
-   topics are never shown: the viewer's key joins none.
+   and `me()` is `null`. The example tools keep the buttons that write, and
+   where nothing would be written yet, as with the one that adds, they open
+   the same dialog through the tool API's `offerApp()`. It says that this is
+   a tool of the app, and the two steps to use it: download the app, and come
+   back to the page to add the tool, which opens the app at the same route by
+   its `einesdebutxaca://` link. A page can't know whether the app is there,
+   so it offers both, stays open while the app is downloaded, and closes if
+   the page goes out of sight after the second, as when the app opens over
+   it. Without the app that does nothing, or Safari says that it can't open
+   the link. Private topics are never shown: the viewer's key joins none.
 
 A link to a tool shared empty names a bundle without an owner: there is no
 network to open. The page then shows the tool's name and icon, says that it
-starts empty, and offers the app.
+starts empty, and gives the same two steps.
 
 The page around the tool has nothing of its own on screen: the tool takes
 all of it. Its Framework7 (core and the dialog) is bundled from the

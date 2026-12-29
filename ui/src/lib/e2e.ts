@@ -7,6 +7,7 @@ import {
 	commands,
 	events,
 } from './bindings';
+import { forgetFirstSteps, markAllFirstStepsDone } from './first-steps.svelte';
 import { saveSession } from './gateway';
 import { installFromFile } from './links';
 import { getLocale } from './paraglide/runtime.js';
@@ -71,6 +72,8 @@ const appForTests = {
 		return response.text();
 	},
 	pressBack: goBack,
+	markAllFirstStepsDone,
+	forgetFirstSteps,
 	showToolAt: async (route: string) => showTool(await onlyToolId(), route),
 	setTheme,
 	/** `heard` is what the person says and `said` what the voice does. It asks for

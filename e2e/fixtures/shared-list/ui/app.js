@@ -331,27 +331,20 @@ const app = new Framework7({
 // The first screen is in: the loading screen goes.
 app.once('pageInit', () => document.getElementById('loading')?.remove());
 
-// Opened from its link on the web, where only looking is possible: a bar
-// along the bottom of every page invites to download the app, as the app's
-// own bars look, and tapping it offers the app.
+// Opened from its link on the web, where only looking is possible, the button
+// that adds is there all the same: tapping it offers the app. Before anything
+// else hears the tap, or Framework7 would open the page it leads to.
 if (readOnly) {
-	const bar = document.createElement('div');
-	bar.className = 'toolbar toolbar-bottom';
-	bar.id = 'download-app';
-	bar.innerHTML = `
-		<div class="toolbar-inner justify-content-center">
-			<a href="#" class="link">
-				<i class="icon f7-icons if-not-md">arrow_down_circle</i>
-				<i class="icon material-icons md-only">download</i>
-				<span class="margin-left-half">Descarrega-la ara</span>
-			</a>
-		</div>`;
-	bar.querySelector('a').addEventListener('click', event => {
-		event.preventDefault();
-		offerApp();
-	});
-	// Before the pages: Framework7 makes room for it under each of them.
-	app.views.main.el.prepend(bar);
+	window.addEventListener(
+		'click',
+		event => {
+			if (!event.target.closest('#add-button')) return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			offerApp();
+		},
+		true,
+	);
 }
 
 // Opened from one of its notifications, or from a link: at the route it

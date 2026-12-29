@@ -41,6 +41,22 @@ a.dialog-button {
 	text-decoration: none;
 }
 
+.needs-app {
+	--f7-dialog-width: min(340px, calc(100vw - 32px));
+}
+
+.steps {
+	max-width: 21rem;
+	margin: 0.75rem 0 0;
+	padding-inline-start: 1.5rem;
+	text-align: start;
+	line-height: 1.4;
+}
+
+.steps li + li {
+	margin-top: 0.5rem;
+}
+
 .empty-tool {
 	box-sizing: border-box;
 	height: 100%;
@@ -80,9 +96,13 @@ a.dialog-button {
 	font-size: 1.5rem;
 }
 
+.empty-tool .steps {
+	margin-bottom: 1.5rem;
+}
+
 .empty-tool p {
 	max-width: 21rem;
-	margin: 0.75rem 0 1.5rem;
+	margin: 0.75rem 0 0;
 	line-height: 1.5;
 	opacity: 0.75;
 }

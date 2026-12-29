@@ -38,11 +38,24 @@ export async function goBack(app: App) {
 	await app.browser.$('.page-current .navbar .back').click();
 }
 
+/** What a person goes through the first time, up to the launcher. */
 export async function fillInIdentity(app: App, name: string) {
+	await app.untilPage('welcome-page');
+	const start = app.$('welcome-start');
+	await app.browser.waitUntil(async () => {
+		if (await start.isExisting()) return true;
+		// A screen still coming in is not gone on from yet.
+		await app.$('welcome-next').click();
+		await app.browser.pause(500);
+		return false;
+	});
+	await start.click();
 	await app.untilPage('identity-page');
 	await app.browser.$('.page-current input[name="name"]').setValue(name);
 	await app.$('identity-save').click();
 	await app.untilPage('launcher-page');
+	// What is explained the first time has a spec of its own.
+	await app.browser.execute(() => window.appForTests.markAllFirstStepsDone());
 }
 
 export function dialog(app: App) {

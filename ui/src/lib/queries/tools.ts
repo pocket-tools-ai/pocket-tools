@@ -48,6 +48,12 @@ export const toolQueries = {
 					customization: tool.customization,
 				})),
 		}),
+	/** Those the launcher shows: who the person is is the settings'. */
+	inLauncher: () => ({
+		...toolQueries.installed(),
+		select: (tools: InstalledTools) =>
+			tools.filter(tool => !tool.isIdentityTool),
+	}),
 	tool: (toolId: string) =>
 		queryOptions({
 			queryKey: keys.tool(toolId),

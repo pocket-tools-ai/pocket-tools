@@ -9,6 +9,7 @@
 	import PlanSheet from '../lib/PlanSheet.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { type OpenedEditor, commands } from '../lib/bindings';
+	import EditorWelcome from '../lib/editor/EditorWelcome.svelte';
 	import ConversationLines from '../lib/editor/ConversationLines.svelte';
 	import WorkingLine from '../lib/editor/WorkingLine.svelte';
 	import StopButton from '../lib/editor/StopButton.svelte';
@@ -19,6 +20,10 @@
 	import { Draft } from '../lib/editor/draft';
 	import { EditorExit } from '../lib/editor/editor-exit';
 	import { LiveTalk } from '../lib/editor/live-talk.svelte';
+	import {
+		isFirstStepDone,
+		markFirstStepDone,
+	} from '../lib/first-steps.svelte';
 	import { mutate } from '../lib/queries/client';
 	import type { FirstRequest } from '../lib/show-editor';
 	import { ToolApi } from '../lib/tool-api';
@@ -52,6 +57,19 @@
 		() => conversation.summarizeForAuthor(),
 		untrack(() => routeAfterMerge),
 	);
+
+	// Not over a request or a change of someone's, which is what they came for.
+	let isWelcoming = $state(
+		!isFirstStepDone('meetEditor') &&
+			untrack(() => !firstRequest) &&
+			['creating', 'editing', 'customizing'].includes(mode),
+	);
+
+	function endWelcome() {
+		markFirstStepDone('meetEditor');
+		isWelcoming = false;
+		talk.beginFirst();
+	}
 
 	const isTextBoxShown = $derived(talk.talkState === 'off');
 
@@ -174,6 +192,7 @@
 				(await conversation.mergeCustomization()) === 'refused'
 			)
 				return openAuthorsVersionInstead();
+			if (isWelcoming) return;
 			if (!request) talk.beginFirst(descriptionToReadAloud);
 			else if (!left && (await conversation.askFirstRequest(request.text)))
 				request.onAnswered?.();
@@ -319,6 +338,8 @@
 			<TalkBar {talk} {conversation} {editorExit} ontype={typeInstead} />
 		</div>
 	{/if}
+
+	{#if isWelcoming}<EditorWelcome onstart={endWelcome} />{/if}
 </Page>
 
 <style>
