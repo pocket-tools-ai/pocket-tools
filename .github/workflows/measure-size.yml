@@ -37,24 +37,17 @@ jobs:
           ls -l $so
           echo "== packaged"; $readelf -SW $so | grep -E 'symtab|\.text|build-id' || true; $readelf -n $so | grep 'Build ID'
           echo "== kept for Sentry"; $readelf -SW target/aarch64-linux-android/release/libtauri_app_lib.so | grep -E ' \.symtab'; $readelf -n target/aarch64-linux-android/release/libtauri_app_lib.so | grep 'Build ID'
-  mac:
-    runs-on: macos-26
-    env:
-      CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
-      CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO: packed
-      MACOSX_DEPLOYMENT_TARGET: "10.15"
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-      - uses: pnpm/action-setup@v6
-      - run: pnpm install --frozen-lockfile
-      - run: rm -f /opt/homebrew/bin/cargo /opt/homebrew/bin/rustc /opt/homebrew/bin/rustup /opt/homebrew/bin/rustup-init
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
-        with:
-          rustflags: ""
-      - run: |
-          set -a; . .env.production; set +a
-          pnpm tauri build --no-bundle --target aarch64-apple-darwin
-          ls -l target/aarch64-apple-darwin/release/einesdebutxaca
+      - name: What each cause does alone
+        if: always()
+        run: |
+          cd src-tauri/gen/android
+          strip() {
+            ./gradlew :app:stripArm64ReleaseDebugSymbols --info --rerun-tasks -x :app:rustBuildArm64Release -PabiList=arm64-v8a -ParchList=arm64 -PtargetList=aarch64 > /tmp/g.log 2>&1 || tail -40 /tmp/g.log
+            echo "RESULT $1"; grep -i "unable to strip\|ndk" /tmp/g.log | cut -c1-300 | head -8
+            find app/build/intermediates/stripped_native_libs -name 'libtauri*.so' -exec ls -l {} +
+          }
+          strip both-fixes
+          cp app/build.gradle.kts /tmp/fixed
+          sed -i '/ndkVersion =/d' app/build.gradle.kts; strip without-ndkVersion
+          cp /tmp/fixed app/build.gradle.kts
+          sed -i 's/selector().withBuildType("debug")/selector().all()/' app/build.gradle.kts; strip symbols-kept-everywhere
