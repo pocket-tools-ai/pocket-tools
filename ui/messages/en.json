@@ -99,6 +99,7 @@
 	"editor_step_checking": "Checking…",
 	"editor_keeps_running": "Working on your tool…",
 	"editor_keeps_running_channel": "Work in the tool editor",
+	"push_checking_for_messages": "Checking for messages…",
 	"editor_step_searching": "Searching the web for {query}…",
 	"editor_step_fetching": "Reading {site}…",
 	"editor_failed": "It could not be done: {why}",

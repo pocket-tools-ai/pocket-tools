@@ -27,7 +27,10 @@ rustls = { version = "0.23", default-features = false, features = ["ring"] }
 serde = { workspace = true }
 sqlx = { version = "0.9.1", features = ["runtime-tokio", "sqlite"] }
 serde_json = { workspace = true }
+# Reads the messages of the page in Rust.
+sonix-i18n = "0.1.1"
 specta = { workspace = true }
+sys-locale = "0.3"
 tauri = { version = "2.12.4", features = ["devtools"] }
 tauri-plugin-deep-link = "2"
 tauri-plugin-dialog = "2"

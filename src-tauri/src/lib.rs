@@ -8,6 +8,7 @@ mod editors;
 mod error_reports;
 mod filesystem;
 mod github_repositories;
+mod i18n;
 mod identity_tool;
 mod links;
 mod logging;
@@ -171,6 +172,7 @@ pub fn run() {
     // cryptography of its own: without this it panics as the window opens.
     let _ = rustls::crypto::ring::default_provider().install_default();
     filesystem::init_data_dir();
+    i18n::init_i18n();
     let builder = tauri::Builder::default();
     #[cfg(all(not(mobile), feature = "webdriver"))]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());

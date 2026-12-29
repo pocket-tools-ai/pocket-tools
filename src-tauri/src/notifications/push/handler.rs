@@ -86,8 +86,9 @@ pub fn receive_push_notification(
 pub fn fetching_push_notification_data(
     _context: ReceivePushNotificationContext,
 ) -> NotificationData {
+    crate::i18n::init_i18n();
     NotificationData {
-        title: Some("…".to_string()),
+        title: Some(sonix_i18n::t!("push_checking_for_messages")),
         icon: Some(NOTIFICATION_ICON.to_string()),
         ..Default::default()
     }

@@ -99,6 +99,7 @@
 	"editor_step_checking": "Comprovant…",
 	"editor_keeps_running": "Treballant en la teva eina…",
 	"editor_keeps_running_channel": "Feina a l'editor d'eines",
+	"push_checking_for_messages": "Comprovant si hi ha missatges…",
 	"editor_step_searching": "Cercant {query} al web…",
 	"editor_step_fetching": "Llegint {site}…",
 	"editor_failed": "No s'ha pogut fer: {why}",
