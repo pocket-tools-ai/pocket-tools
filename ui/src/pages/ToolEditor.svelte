@@ -9,6 +9,7 @@
 	import PlanSheet from '../lib/PlanSheet.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { type OpenedEditor, commands } from '../lib/bindings';
+	import EditorTour from '../lib/editor/EditorTour.svelte';
 	import ConversationLines from '../lib/editor/ConversationLines.svelte';
 	import WorkingLine from '../lib/editor/WorkingLine.svelte';
 	import StopButton from '../lib/editor/StopButton.svelte';
@@ -19,6 +20,10 @@
 	import { Draft } from '../lib/editor/draft';
 	import { EditorExit } from '../lib/editor/editor-exit';
 	import { LiveTalk } from '../lib/editor/live-talk.svelte';
+	import {
+		isFirstStepDone,
+		markFirstStepDone,
+	} from '../lib/first-steps.svelte';
 	import { mutate } from '../lib/queries/client';
 	import type { FirstRequest } from '../lib/show-editor';
 	import { ToolApi } from '../lib/tool-api';
@@ -52,6 +57,19 @@
 		() => conversation.summarizeForAuthor(),
 		untrack(() => routeAfterMerge),
 	);
+
+	// Not over a request or a change of someone's, which is what they came for.
+	let isOnTour = $state(
+		!isFirstStepDone('meetEditor') &&
+			untrack(() => !firstRequest) &&
+			['creating', 'editing', 'customizing'].includes(mode),
+	);
+
+	function endTour() {
+		markFirstStepDone('meetEditor');
+		isOnTour = false;
+		talk.beginFirst();
+	}
 
 	const isTextBoxShown = $derived(talk.talkState === 'off');
 
@@ -174,6 +192,7 @@
 				(await conversation.mergeCustomization()) === 'refused'
 			)
 				return openAuthorsVersionInstead();
+			if (isOnTour) return;
 			if (!request) talk.beginFirst(descriptionToReadAloud);
 			else if (!left && (await conversation.askFirstRequest(request.text)))
 				request.onAnswered?.();
@@ -316,9 +335,17 @@
 		</div>
 	{:else}
 		<div class="bar" transition:fade={{ duration: switching }}>
-			<TalkBar {talk} {conversation} {editorExit} ontype={typeInstead} />
+			<TalkBar
+				{talk}
+				{conversation}
+				{editorExit}
+				{isOnTour}
+				ontype={typeInstead}
+			/>
 		</div>
 	{/if}
+
+	{#if isOnTour}<EditorTour onend={endTour} />{/if}
 </Page>
 
 <style>

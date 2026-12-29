@@ -5,6 +5,7 @@
 		mdiPlus,
 		mdiInboxArrowDownOutline,
 	} from '@mdi/js';
+	import { createQuery } from '@tanstack/svelte-query';
 	import {
 		Link,
 		NavRight,
@@ -27,6 +28,7 @@
 		myRequests,
 		requestsToAnswer,
 	} from '../lib/requests-of-all-tools.svelte';
+	import { toolQueries } from '../lib/queries/tools';
 	import RequestsTab from './home/RequestsTab.svelte';
 	import SettingsTab from './home/SettingsTab.svelte';
 	import ToolsTab from './home/ToolsTab.svelte';
@@ -59,6 +61,8 @@
 	const requestsBadge = $derived(
 		toAnswer.all.length + countUnseenAnswers(sent.all),
 	);
+	const tools = createQuery(() => toolQueries.inLauncher());
+	const hasNoTools = $derived(tools.data?.length === 0);
 	const title = $derived(TABS.find(tab => tab.id === shown)!.title());
 
 	/** A tool is made in the tool editor, by talking: it begins there from
@@ -70,6 +74,14 @@
 		if (opened) showEditor(opened);
 	}
 </script>
+
+<!-- Around +, until there is a first tool. -->
+{#snippet firstToolHint()}
+	<span class="halo first-tool-halo"></span>
+	<span class="hint first-tool-hint" data-testid="launcher-first-tool-hint">
+		{m.launcher_make_first()}
+	</span>
+{/snippet}
 
 <!-- The tool menu goes with the page: in Material it has no backdrop, and
      + could open the editor under it. -->
@@ -91,6 +103,7 @@
 				>
 					<MdiIcon path={mdiPlus} size={28} />
 				</Link>
+				{#if hasNoTools}{@render firstToolHint()}{/if}
 			</NavRight>
 		{/if}
 	</Navbar>
@@ -132,6 +145,7 @@
 			>
 				<MdiIcon path={mdiPlus} />
 			</a>
+			{#if hasNoTools}{@render firstToolHint()}{/if}
 		</div>
 	{/if}
 
@@ -163,6 +177,27 @@
 	.column {
 		max-width: 640px;
 		margin-inline: auto;
+	}
+
+	.first-tool-halo {
+		inset: -8px;
+		border-radius: 50%;
+	}
+
+	.first-tool-hint {
+		position: absolute;
+		white-space: nowrap;
+	}
+
+	:global(.md) .first-tool-hint {
+		right: calc(100% + 24px);
+		top: 50%;
+		transform: translateY(-50%);
+	}
+
+	:global(.ios) .first-tool-hint {
+		right: 0;
+		top: calc(100% + 24px);
 	}
 
 	/* On a wide screen the tabs go down the left side. */

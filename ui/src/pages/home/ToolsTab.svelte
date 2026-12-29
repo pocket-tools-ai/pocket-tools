@@ -20,13 +20,13 @@
 	import { createQuery } from '@tanstack/svelte-query';
 
 	import MdiIcon from '../../lib/MdiIcon.svelte';
+	import {
+		isFirstStepDone,
+		markFirstStepDone,
+	} from '../../lib/first-steps.svelte';
 	import { installFromFile } from '../../lib/links';
 	import { m } from '../../lib/paraglide/messages.js';
-	import {
-		type InstalledTools,
-		type Tool,
-		toolQueries,
-	} from '../../lib/queries/tools';
+	import { type Tool, toolQueries } from '../../lib/queries/tools';
 	import { showTool } from '../../lib/show-tool';
 	import { tapHold } from '../../lib/tap-hold';
 	import {
@@ -36,12 +36,22 @@
 		showToolManagement,
 	} from '../../lib/tool-actions';
 
-	const installed = createQuery(() => ({
-		...toolQueries.installed(),
-		// Who the person is is the profile tab's.
-		select: (tools: InstalledTools) =>
-			tools.filter(tool => !tool.isIdentityTool),
-	}));
+	const installed = createQuery(() => toolQueries.inLauncher());
+
+	// On the first tool, one after the other, each until it is done.
+	const hint = $derived.by(() => {
+		if (installed.data?.length !== 1) return undefined;
+		if (!isFirstStepDone('openATool'))
+			return { testId: 'tool-hint-open', text: m.tool_hint_open() };
+		if (!isFirstStepDone('openAToolsMenu'))
+			return { testId: 'tool-hint-hold', text: m.tool_hint_hold() };
+		return undefined;
+	});
+
+	function openTool(tool: Tool) {
+		markFirstStepDone('openATool');
+		showTool(tool.id);
+	}
 
 	let toolOfTheMenu = $state<Tool>();
 	const menuRequests = createQuery(() => ({
@@ -52,6 +62,7 @@
 	let tileOfTheMenu: HTMLElement | undefined;
 
 	function offerToolActions(tool: Tool, tile: EventTarget | null) {
+		markFirstStepDone('openAToolsMenu');
 		toolOfTheMenu = tool;
 		tileOfTheMenu = tile as HTMLElement;
 		f7.popover.open('.tool-menu', tileOfTheMenu);
@@ -106,7 +117,7 @@
 			type="button"
 			class="tile"
 			data-testid="tool-tile"
-			onclick={() => showTool(tool.id)}
+			onclick={() => openTool(tool)}
 			use:tapHold={event => offerToolActions(tool, event.currentTarget)}
 			oncontextmenu={event => {
 				event.preventDefault();
@@ -124,9 +135,14 @@
 				{/if}
 			</span>
 			<span class="name">{tool.name}</span>
+			{#if hint}<span class="halo tool-halo"></span>{/if}
 		</button>
 	{/each}
 </div>
+
+{#if hint}
+	<p class="hint tool-hint" data-testid={hint.testId}>{hint.text}</p>
+{/if}
 
 <!-- Handlers go in as onClick: an onclick would also land on the list
 	     item, and run twice. -->
@@ -242,6 +258,21 @@
 		color: inherit;
 		font: inherit;
 		font-size: 12px;
+	}
+
+	.tool-halo {
+		/* Round the icon, which heads the tile. */
+		inset: -8px auto auto calc(50% - 40px);
+		width: 80px;
+		height: 80px;
+		box-sizing: border-box;
+		border-radius: 24px;
+	}
+
+	.tool-hint {
+		margin: 4px var(--f7-block-padding-horizontal);
+		width: fit-content;
+		max-width: 260px;
 	}
 
 	.tile .icon {

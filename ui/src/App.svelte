@@ -27,7 +27,7 @@
 	);
 	const asksIdentityFirst = !toolOfThisWindow && identityName === '';
 	const firstPage = asksIdentityFirst
-		? '/identity/'
+		? '/welcome/'
 		: toolOfThisWindow
 			? `/tool/${toolOfThisWindow}/${at}`
 			: '/';

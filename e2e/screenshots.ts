@@ -39,6 +39,8 @@ async function screensIn(theme: 'md' | 'ios') {
 	await mkdir(device);
 
 	let app = await App.launch(device, relay, desktop);
+	await app.untilPage('welcome-page');
+	await app.browser.saveScreenshot(path.join(out, '1-welcome.png'));
 	await fillInIdentity(app, 'Marta');
 	await app.untilPage('launcher-empty');
 	await app.browser.execute(theme => window.appForTests.setTheme(theme), theme);

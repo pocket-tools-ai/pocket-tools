@@ -207,3 +207,38 @@ textarea,
 	-webkit-user-select: text;
 	user-select: text;
 }
+
+/* Round what the person can do next, and a few words on it. Taps go through
+ * to what is under them. */
+.halo {
+	position: absolute;
+	border: 3px solid var(--f7-theme-color);
+	pointer-events: none;
+	animation: halo 1.6s ease-out infinite;
+}
+
+@keyframes halo {
+	from {
+		box-shadow: 0 0 0 0 rgb(from var(--f7-theme-color) r g b / 55%);
+	}
+	to {
+		box-shadow: 0 0 0 22px rgb(from var(--f7-theme-color) r g b / 0%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.halo {
+		animation: none;
+	}
+}
+
+.hint {
+	padding: 10px 16px;
+	border-radius: 14px;
+	background: var(--f7-theme-color);
+	color: var(--f7-md-on-primary, #fff);
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.3;
+	pointer-events: none;
+}

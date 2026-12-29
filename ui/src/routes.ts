@@ -9,6 +9,7 @@ import Tool from './pages/Tool.svelte';
 import ToolEditor from './pages/ToolEditor.svelte';
 import ToolManagement from './pages/ToolManagement.svelte';
 import Usage from './pages/Usage.svelte';
+import Welcome from './pages/Welcome.svelte';
 
 export default [
 	{ path: '/', component: Home },
@@ -20,6 +21,7 @@ export default [
 	{ path: '/permissions/', component: Permissions },
 	{ path: '/help/', component: Help },
 	{ path: '/help/feedback/', component: Feedback },
+	{ path: '/welcome/', component: Welcome },
 	{ path: '/identity/', component: Identity },
 	{ path: '/profile/name/', component: ProfileName },
 ];

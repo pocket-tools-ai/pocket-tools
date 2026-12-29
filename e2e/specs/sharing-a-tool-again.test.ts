@@ -66,20 +66,20 @@ describe('a tool shared again after the app was reopened', () => {
 			});
 		});
 		await inViewedTool(browser, async () => {
-			const bar = browser.$('#download-app.toolbar-bottom');
-			await bar.waitForDisplayed({ timeout: SYNC_TIMEOUT });
-			assert.match(await bar.getText(), /Descarrega-la ara/);
-			await bar.$('a').click();
+			const add = browser.$('#add-button');
+			await add.waitForDisplayed({ timeout: SYNC_TIMEOUT });
+			await add.click();
 		});
 		const offer = browser.$('[data-testid="needs-app-dialog"]');
 		await offer.waitForDisplayed();
+		await browser.$('[data-testid="needs-app-add-tool"]').click();
 		const bundle = new URL(link).pathname.split('/')[1];
 		const navigatedTo = await browser
 			.$('html')
 			.getAttribute('data-navigated-to');
 		assert.ok(
 			navigatedTo?.startsWith(`einesdebutxaca://install?tool=${bundle}`),
-			`the bar led to ${navigatedTo}, not to the app`,
+			`adding the tool led to ${navigatedTo}, not to the app`,
 		);
 		// As when the app opens over the browser.
 		await browser.execute(() => {
