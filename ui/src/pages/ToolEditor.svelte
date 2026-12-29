@@ -85,6 +85,23 @@
 	let miniBarHeight = $state(0);
 	let stopWidth = $state(0);
 
+	// Grown to several lines, the text box pushes up what is above it.
+	let bottomBar = $state<HTMLElement>();
+	let textBoxOverflow = $state(0);
+	$effect(() => {
+		const messagebar = bottomBar?.querySelector<HTMLElement>('.messagebar');
+		if (!bottomBar || !messagebar) return;
+		const bar = bottomBar;
+		const observer = new ResizeObserver(() => {
+			textBoxOverflow = Math.max(0, messagebar.offsetHeight - bar.offsetHeight);
+		});
+		observer.observe(messagebar);
+		return () => {
+			observer.disconnect();
+			textBoxOverflow = 0;
+		};
+	});
+
 	function showPreview() {
 		isPreviewShown = true;
 	}
@@ -185,6 +202,7 @@
 >
 	<div
 		class="editor"
+		style:--text-box-overflow="{textBoxOverflow}px"
 		style:--working-height="{workingHeight}px"
 		style:--mini-bar-height="{hasPreviewBar ? miniBarHeight : 0}px"
 	>
@@ -284,7 +302,11 @@
 	</div>
 
 	{#if isTextBoxShown}
-		<div class="bar" transition:fade={{ duration: switching }}>
+		<div
+			class="bar"
+			bind:this={bottomBar}
+			transition:fade={{ duration: switching }}
+		>
 			<TextBar
 				{conversation}
 				{editorExit}
@@ -301,24 +323,24 @@
 
 <style>
 	.editor {
+		--bottom-bar-height: calc(
+			var(--f7-toolbar-height) + var(--f7-safe-area-bottom, 0px) +
+				var(--text-box-overflow)
+		);
 		position: absolute;
 		inset: 0 0 var(--keyboard-inset-height, 0px);
 		display: flex;
 		flex-direction: column;
 		box-sizing: border-box;
-		background: color-mix(
-			in srgb,
-			var(--f7-theme-color) 16%,
-			var(--f7-page-bg-color)
-		);
+		background: var(--editor-ground-color);
 	}
 
 	.chat {
 		position: absolute;
 		inset: 0 0
 			calc(
-				var(--f7-toolbar-height) + var(--f7-safe-area-bottom, 0px) +
-					var(--working-height) + var(--mini-bar-height)
+				var(--bottom-bar-height) + var(--working-height) +
+					var(--mini-bar-height)
 			);
 		display: flex;
 		flex-direction: column;
@@ -333,10 +355,7 @@
 		padding-top: 8px;
 		left: 0;
 		right: 0;
-		bottom: calc(
-			var(--f7-toolbar-height) + var(--f7-safe-area-bottom, 0px) +
-				var(--working-height)
-		);
+		bottom: calc(var(--bottom-bar-height) + var(--working-height));
 		display: flex;
 		flex-direction: column;
 		/* The bottom bar has room of its own round its buttons. */
@@ -415,8 +434,8 @@
 		position: absolute;
 		inset: calc(var(--f7-safe-area-top, 0px) + 10px) 10px
 			calc(
-				var(--f7-toolbar-height) + var(--f7-safe-area-bottom, 0px) +
-					var(--working-height) + var(--mini-bar-height)
+				var(--bottom-bar-height) + var(--working-height) +
+					var(--mini-bar-height)
 			);
 		pointer-events: none;
 	}
@@ -469,7 +488,7 @@
 		position: absolute;
 		left: 0;
 		right: 0;
-		bottom: calc(var(--f7-toolbar-height) + var(--f7-safe-area-bottom, 0px));
+		bottom: var(--bottom-bar-height);
 	}
 
 	.working-row {
@@ -526,6 +545,11 @@
 	}
 
 	:global(.page.tool-editor) {
+		--editor-ground-color: color-mix(
+			in srgb,
+			var(--f7-theme-color) 16%,
+			var(--f7-page-bg-color)
+		);
 		/* What the safe area leaves room for is behind the keyboard. */
 		--f7-safe-area-bottom: max(
 			0px,
@@ -597,11 +621,12 @@
 		margin-bottom: 0;
 	}
 
+	/* Opaque: nothing behind it shows through while it grows. */
 	:global(.md .page.tool-editor .messagebar textarea) {
 		background-color: color-mix(
 			in srgb,
 			var(--f7-theme-color) 18%,
-			transparent
+			var(--editor-ground-color)
 		);
 	}
 
