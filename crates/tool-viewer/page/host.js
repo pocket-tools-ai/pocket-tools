@@ -219,6 +219,8 @@ function handleViewerMessage(message) {
 }
 
 let reconnectIn = 1000;
+// What the viewer closes the socket with once the tool has a newer version.
+const NEWER_VERSION = 4000;
 
 function connect() {
 	const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -227,13 +229,17 @@ function connect() {
 	socket.addEventListener('message', event =>
 		handleViewerMessage(JSON.parse(event.data)),
 	);
-	socket.addEventListener('close', () => {
+	socket.addEventListener('close', ({ code }) => {
 		if (isNothingToShow) return;
 		// Its calls will never be answered on this socket.
 		for (const id of unanswered) {
 			tellFrame({ kind: 'result', id, error: words.reconnecting });
 		}
 		unanswered.clear();
+		if (code === NEWER_VERSION) {
+			connect();
+			return;
+		}
 		showStatus(words.reconnecting);
 		setTimeout(connect, reconnectIn);
 		reconnectIn = Math.min(reconnectIn * 2, 30_000);

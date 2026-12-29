@@ -9,7 +9,7 @@ use tool_node::{
     Blobs, Credentials, ToolNode,
     testing::{MemRelay, open_node_of_installed_tool, until},
 };
-use tool_viewer::{Config, Limits, NEEDS_THE_APP, OpenTools, router};
+use tool_viewer::{Config, Limits, NEEDS_THE_APP, NEWER_VERSION, OpenTools, router};
 
 struct Martas {
     node: ToolNode,
@@ -508,6 +508,65 @@ async fn a_version_just_published_is_waited_for_though_older_ones_are_here() {
 
     let (_page, ready) = Page::open(&viewer, new_bundle).await;
     assert!(page_shown(&viewer, &ready).await.contains("Nova"));
+}
+
+async fn publish_showing(marta: &Martas, page: &str) -> BundleHash {
+    let new = list_showing(&marta.credentials, page);
+    let versions = marta.node.versions();
+    versions
+        .publish_new_version(new.bundle().clone())
+        .await
+        .unwrap();
+    let bundle = new.bundle().hash();
+    marta.node.blobs().upload_bundle(bundle).await.unwrap();
+    bundle
+}
+
+async fn closed_with(page: &mut Page) -> Option<u16> {
+    let closing = async {
+        loop {
+            match page.socket.next().await {
+                Some(Ok(Message::Close(frame))) => return frame.map(|frame| frame.code.into()),
+                Some(Ok(_)) => {}
+                _ => return None,
+            }
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(60), closing)
+        .await
+        .expect("the socket closed in time")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_link_shows_its_version_while_others_look_at_the_one_before() {
+    let relay = MemRelay::default();
+    let marta = marta_shares(&relay, true).await;
+    let viewer = viewer(&relay, Limits::default()).await;
+    let (mut before, ready) = Page::open(&viewer, marta.bundle).await;
+    assert!(page_shown(&viewer, &ready).await.contains("Compra"));
+
+    let new_bundle = publish_showing(&marta, "<h1>Nova</h1>").await;
+    let (_page, ready) = Page::open(&viewer, new_bundle).await;
+    assert!(page_shown(&viewer, &ready).await.contains("Nova"));
+    assert_eq!(closed_with(&mut before).await, Some(NEWER_VERSION));
+    let (_page, ready) = Page::open(&viewer, marta.bundle).await;
+    assert!(page_shown(&viewer, &ready).await.contains("Nova"));
+    assert_eq!(viewer.open_tools.open_count(), 1);
+    marta.node.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_left_open_moves_to_a_new_version() {
+    let relay = MemRelay::default();
+    let marta = marta_shares(&relay, true).await;
+    let viewer = viewer(&relay, Limits::default()).await;
+    let (mut page, ready) = Page::open(&viewer, marta.bundle).await;
+    assert!(page_shown(&viewer, &ready).await.contains("Compra"));
+
+    publish_showing(&marta, "<h1>Nova</h1>").await;
+    assert_eq!(closed_with(&mut page).await, Some(NEWER_VERSION));
+    assert!(page_shown(&viewer, &ready).await.contains("Nova"));
+    marta.node.close().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

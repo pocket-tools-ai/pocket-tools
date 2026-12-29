@@ -9,6 +9,9 @@
 //!   can make, which the page fails with `error` once it has offered the app;
 //! - `{ kind: "newOperations", grown }` and `{ kind: "ephemeral", message }`,
 //!   as the app tells a tool.
+//!
+//! Once the tool moves to a newer version the socket closes with the code
+//! `NEWER_VERSION`, and the page connects again at once.
 
 use std::{
     collections::HashSet,
@@ -18,7 +21,7 @@ use std::{
 use axum::{
     extract::{
         Path, State,
-        ws::{Message, WebSocket, WebSocketUpgrade},
+        ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
     },
     http::StatusCode,
     response::{IntoResponse, Response},
@@ -26,7 +29,7 @@ use axum::{
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio::sync::{broadcast::error::RecvError, mpsc};
+use tokio::sync::{broadcast::error::RecvError, mpsc, oneshot};
 use tool::BundleHash;
 use tool::api::{ApiCall, HostCall, NodeCall};
 use tool_node::{NodeEvent, NodeEvents, ToolNode};
@@ -37,6 +40,8 @@ use crate::{AppState, NEEDS_THE_APP, ReadOnlyAnswer, ViewError, bundle_in, decid
 /// More than any call of the tool API that only reads.
 const MAX_MESSAGE_BYTES: usize = 64 * 1024;
 const CALLS_AT_ONCE: usize = 16;
+/// The page knows it by this number too.
+pub const NEWER_VERSION: u16 = 4000;
 
 #[derive(Deserialize)]
 struct ToolCall {
@@ -93,6 +98,7 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHas
     }
 
     let (tell, mut told) = mpsc::channel::<Value>(256);
+    let (tell_replaced, replaced) = oneshot::channel();
     let writing = tokio::spawn(async move {
         while let Some(message) = told.recv().await {
             if to_page
@@ -103,6 +109,13 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHas
                 return;
             }
         }
+        let newer_version = CloseFrame {
+            code: NEWER_VERSION,
+            reason: "newer version".into(),
+        };
+        if replaced.await.is_ok() {
+            let _ = to_page.send(Message::Close(Some(newer_version))).await;
+        }
     });
     let hearing = tokio::spawn(forward_node_events(node.clone(), events, tell.clone()));
     let calls_at_once = Arc::new(tokio::sync::Semaphore::new(CALLS_AT_ONCE));
@@ -111,7 +124,17 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHas
         limit: state.config.limits.topics_per_page,
     });
 
-    while let Some(Ok(message)) = from_page.next().await {
+    loop {
+        let message = tokio::select! {
+            message = from_page.next() => message,
+            () = watching.wait_until_node_is_replaced() => {
+                let _ = tell_replaced.send(());
+                break;
+            }
+        };
+        let Some(Ok(message)) = message else {
+            break;
+        };
         let text = match message {
             Message::Text(text) => text,
             Message::Close(_) => break,
