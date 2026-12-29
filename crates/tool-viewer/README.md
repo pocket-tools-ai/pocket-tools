@@ -56,6 +56,13 @@ The page around the tool has nothing of its own on screen: the tool takes
 all of it. Its Framework7 (core and the dialog) is bundled from the
 interface's by `just viewer-framework7`, into `page/`.
 
+A tool runs once for everyone who looks at it, whichever of its links they
+came by, and always on its author's newest version. When a newer one is
+published, the next visit moves it there, waiting for the version its link
+names if it has not come yet, and the pages already open follow, at the route
+they were at. With no new visit, they do within some ten seconds of its files
+arriving.
+
 A tool's node closes ten minutes after nobody looks at it, and lets go of
 its blobs, which fill the disk the most; its operations stay, so the next
 visit is quick. A tool nobody has looked at for a week is let go of

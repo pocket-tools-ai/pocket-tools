@@ -9,6 +9,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
+use tokio::sync::watch;
 use tool::{BlobHash, BundleHash, Tool, ToolError, ToolId};
 use tool_frame::{FolderFile, FolderRequest};
 use tool_node::{Blobs, Credentials, NewestVersionCheck, ToolNode, ToolNodeConfig, ToolNodeError};
@@ -25,6 +26,7 @@ const REST_OF_VERSIONS_TIMEOUT: Duration = Duration::from_secs(2);
 const RELAYS_LIST_TIMEOUT: Duration = Duration::from_secs(10);
 const MOST_VERSIONS_TRIED: usize = 5;
 const LOOK_FOR_IDLE_EVERY: Duration = Duration::from_secs(30);
+const LOOK_FOR_NEWER_EVERY: Duration = Duration::from_secs(10);
 const LOOK_FOR_FORGOTTEN_EVERY: Duration = Duration::from_secs(60 * 60);
 
 #[derive(thiserror::Error, Debug)]
@@ -45,7 +47,6 @@ pub enum ViewError {
     Io(#[from] io::Error),
 }
 
-#[derive(Default)]
 struct ViewerCount {
     watching: usize,
     nobody_since: Option<Instant>,
@@ -53,7 +54,31 @@ struct ViewerCount {
 
 struct OpenTool {
     node: Arc<ToolNode>,
+    bundle: BundleHash,
+    /// The newest version, if it is one that can't be run.
+    refused: Option<BundleHash>,
     viewer_count: Arc<Mutex<ViewerCount>>,
+    /// Dropped with the rest, which tells the pages that look at it.
+    running: watch::Sender<()>,
+}
+
+impl OpenTool {
+    fn guard_for_viewer(&self) -> ViewerGuard {
+        let mut viewer_count = locked(&self.viewer_count);
+        viewer_count.watching += 1;
+        viewer_count.nobody_since = None;
+        ViewerGuard {
+            node: self.node.clone(),
+            viewer_count: self.viewer_count.clone(),
+            running: self.running.subscribe(),
+        }
+    }
+
+    fn newest_version_to_try(&self) -> Option<BundleHash> {
+        let versions = self.node.versions().list_versions().ok()?;
+        let newest = versions.last()?.bundle;
+        (newest != self.bundle && Some(newest) != self.refused).then_some(newest)
+    }
 }
 
 // Each network is locked on its own: opening one, which may wait for its
@@ -98,10 +123,20 @@ fn last_viewed(dir: &Path) -> Option<SystemTime> {
         .ok()
 }
 
-/// The tool's node stays open while this is held.
+/// The tool's node stays open while this is held, unless its author publishes
+/// a newer version.
 pub struct ViewerGuard {
     pub node: Arc<ToolNode>,
     viewer_count: Arc<Mutex<ViewerCount>>,
+    running: watch::Receiver<()>,
+}
+
+impl ViewerGuard {
+    pub async fn wait_until_node_is_replaced(&self) {
+        let mut running = self.running.clone();
+        // Nothing is ever sent: it ends once the sender is dropped.
+        while running.changed().await.is_ok() {}
+    }
 }
 
 impl Drop for ViewerGuard {
@@ -158,7 +193,9 @@ impl OpenTools {
             }
         };
         let slot = self.slot(tool_id);
+        self.wait_for_newest_version(&slot, bundle).await;
         let mut open = slot.lock().await;
+        self.move_to_newest_version(&mut open).await?;
         if open.is_none() {
             let tool = match tool {
                 Some(tool) => tool,
@@ -166,14 +203,92 @@ impl OpenTools {
             };
             *open = Some(self.start(tool, bundle).await?);
         }
-        let open = open.as_ref().expect("opened");
-        let mut viewer_count = locked(&open.viewer_count);
-        viewer_count.watching += 1;
-        viewer_count.nobody_since = None;
-        Ok(ViewerGuard {
-            node: open.node.clone(),
-            viewer_count: open.viewer_count.clone(),
-        })
+        Ok(open.as_ref().expect("opened").guard_for_viewer())
+    }
+
+    /// A link just shared may get here before the version it names. The slot is
+    /// not held meanwhile: a made-up link keeps the tool from nobody else.
+    async fn wait_for_newest_version(&self, slot: &Slot, linked: BundleHash) {
+        let (watching, running, refused) = match slot.lock().await.as_ref() {
+            Some(open) => (open.guard_for_viewer(), open.bundle, open.refused),
+            None => return,
+        };
+        let node = &watching.node;
+        let newest_arrived = async {
+            if linked != running {
+                self.is_published(node, linked).await;
+            }
+            let versions = node.versions().list_versions().unwrap_or_default();
+            let Some(newest) = versions.last() else {
+                return;
+            };
+            if newest.bundle == running || Some(newest.bundle) == refused {
+                return;
+            }
+            // The node fetches it too, but whoever asks now would see the old one.
+            if let Err(error) = self.fetch(newest.bundle).await {
+                tracing::warn!(bundle = %newest.bundle, %error, "the newest version did not come");
+            }
+        };
+        tokio::select! {
+            () = newest_arrived => {}
+            () = watching.wait_until_node_is_replaced() => {}
+            () = tokio::time::sleep(self.0.limits.versions_timeout) => {}
+        }
+    }
+
+    /// Leaves the slot empty only if the newest version fails to open.
+    async fn move_to_newest_version(&self, slot: &mut Option<OpenTool>) -> Result<(), ViewError> {
+        let Some(open) = slot else {
+            return Ok(());
+        };
+        let Some(newest) = open.newest_version_to_try() else {
+            return Ok(());
+        };
+        let tool_id = open.node.tool().id();
+        let checked = open.node.versions().check_newest_version(open.bundle).await;
+        let (tool, bundle) = match checked {
+            Ok(NewestVersionCheck::Ready { tool, bundle }) => (tool, bundle),
+            Ok(NewestVersionCheck::Refused(reason)) => {
+                tracing::warn!(%tool_id, %reason, "the newest version is refused");
+                open.refused = Some(newest);
+                return Ok(());
+            }
+            Ok(NewestVersionCheck::UpToDate | NewestVersionCheck::BundleNotArrivedYet) => {
+                return Ok(());
+            }
+            Err(error) => {
+                tracing::warn!(%tool_id, %error, "the newest version could not be checked");
+                return Ok(());
+            }
+        };
+        // Two nodes can't run on the same network's folder.
+        if let Some(replaced) = slot.take() {
+            replaced.node.close().await;
+        }
+        match self.open_node(tool, bundle).await {
+            Ok(node) => {
+                *slot = Some(self.opened(node, bundle));
+                Ok(())
+            }
+            Err(error) => {
+                self.0.open_count.fetch_sub(1, Ordering::SeqCst);
+                Err(error)
+            }
+        }
+    }
+
+    /// So that a page left open shows it too.
+    pub async fn move_open_tools_to_newest_version(&self) {
+        for (tool_id, slot) in self.all_slots() {
+            // One that is opening does so on its newest version.
+            let Ok(mut open) = slot.try_lock() else {
+                continue;
+            };
+            if let Err(error) = self.move_to_newest_version(&mut open).await {
+                tracing::warn!(%tool_id, %error, "its newest version could not be opened");
+            }
+        }
     }
 
     async fn fetch(&self, bundle: BundleHash) -> Result<Tool, ViewError> {
@@ -336,7 +451,14 @@ impl OpenTools {
         tracing::info!(%tool_id, "opened");
         OpenTool {
             node: Arc::new(node),
-            viewer_count: Arc::default(),
+            bundle,
+            refused: None,
+            // Nobody may come: its pages may all be gone by now.
+            viewer_count: Arc::new(Mutex::new(ViewerCount {
+                watching: 0,
+                nobody_since: Some(Instant::now()),
+            })),
+            running: watch::Sender::new(()),
         }
     }
 
@@ -382,14 +504,16 @@ impl OpenTools {
         }
     }
 
-    pub fn start_closing_unused_tools(&self) {
+    pub fn start_looking_after_open_tools(&self) {
         let open_tools = self.clone();
         tokio::spawn(async move {
             let mut idle = tokio::time::interval(LOOK_FOR_IDLE_EVERY);
+            let mut newer = tokio::time::interval(LOOK_FOR_NEWER_EVERY);
             let mut forgotten = tokio::time::interval(LOOK_FOR_FORGOTTEN_EVERY);
             loop {
                 tokio::select! {
                     _ = idle.tick() => open_tools.close_idle().await,
+                    _ = newer.tick() => open_tools.move_open_tools_to_newest_version().await,
                     _ = forgotten.tick() => open_tools.delete_tools_not_viewed_lately().await,
                 }
             }

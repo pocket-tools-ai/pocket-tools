@@ -23,6 +23,7 @@ use tower_governor::{
 use tower_http::{catch_panic::CatchPanicLayer, trace::TraceLayer};
 
 pub use read_only::{NEEDS_THE_APP, ReadOnlyAnswer, decide_for_viewer};
+pub use socket::NEWER_VERSION;
 
 fn bundle_in(named: &str) -> Option<tool::BundleHash> {
     tool::BundleHash::from_link_name(named)
@@ -122,7 +123,7 @@ struct AppState {
 pub async fn router(config: Config) -> anyhow::Result<(Router, OpenTools)> {
     let config = Arc::new(config);
     let open_tools = OpenTools::open(&config).await?;
-    open_tools.start_closing_unused_tools();
+    open_tools.start_looking_after_open_tools();
     let state = AppState {
         open_tools: open_tools.clone(),
         config,

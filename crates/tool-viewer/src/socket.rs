@@ -9,6 +9,9 @@
 //!   can make, which the page fails with `error` once it has offered the app;
 //! - `{ kind: "newOperations", grown }` and `{ kind: "ephemeral", message }`,
 //!   as the app tells a tool.
+//!
+//! Once the tool moves to a newer version the socket closes with the code
+//! `NEWER_VERSION`, and the page connects again at once.
 
 use std::{
     collections::HashSet,
@@ -18,7 +21,7 @@ use std::{
 use axum::{
     extract::{
         Path, State,
-        ws::{Message, WebSocket, WebSocketUpgrade},
+        ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
     },
     http::StatusCode,
     response::{IntoResponse, Response},
@@ -26,7 +29,7 @@ use axum::{
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio::sync::{broadcast::error::RecvError, mpsc};
+use tokio::sync::{broadcast::error::RecvError, mpsc, oneshot};
 use tool::BundleHash;
 use tool::api::{ApiCall, HostCall, NodeCall};
 use tool_node::{NodeEvent, NodeEvents, ToolNode};
@@ -37,6 +40,8 @@ use crate::{AppState, NEEDS_THE_APP, ReadOnlyAnswer, ViewError, bundle_in, decid
 /// More than any call of the tool API that only reads.
 const MAX_MESSAGE_BYTES: usize = 64 * 1024;
 const CALLS_AT_ONCE: usize = 16;
+/// The page knows it by this number too.
+pub const NEWER_VERSION: u16 = 4000;
 
 #[derive(Deserialize)]
 struct ToolCall {
@@ -93,15 +98,29 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHas
     }
 
     let (tell, mut told) = mpsc::channel::<Value>(256);
+    let (tell_replaced, replaced) = oneshot::channel::<()>();
     let writing = tokio::spawn(async move {
-        while let Some(message) = told.recv().await {
-            if to_page
-                .send(Message::text(message.to_string()))
-                .await
-                .is_err()
-            {
-                return;
+        let telling = async {
+            while let Some(message) = told.recv().await {
+                let message = Message::text(message.to_string());
+                if to_page.send(message).await.is_err() {
+                    return;
+                }
             }
+        };
+        // Whatever the old node has not answered by then, it may never answer.
+        let is_replaced = tokio::select! {
+            // Being replaced ends the telling too, just after.
+            biased;
+            Ok(()) = replaced => true,
+            () = telling => false,
+        };
+        if is_replaced {
+            let newer_version = CloseFrame {
+                code: NEWER_VERSION,
+                reason: "newer version".into(),
+            };
+            let _ = to_page.send(Message::Close(Some(newer_version))).await;
         }
     });
     let hearing = tokio::spawn(forward_node_events(node.clone(), events, tell.clone()));
@@ -111,24 +130,32 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHas
         limit: state.config.limits.topics_per_page,
     });
 
-    while let Some(Ok(message)) = from_page.next().await {
-        let text = match message {
-            Message::Text(text) => text,
-            Message::Close(_) => break,
-            _ => continue,
-        };
-        let Ok(call) = serde_json::from_str::<ToolCall>(&text) else {
-            break;
-        };
-        let Ok(permit) = calls_at_once.clone().acquire_owned().await else {
-            break;
-        };
-        let (node, tell, topics) = (node.clone(), tell.clone(), topics.clone());
-        tokio::spawn(async move {
-            let answer = answer(&node, call, &topics).await;
-            let _ = tell.send(answer).await;
-            drop(permit);
-        });
+    let taking_calls = async {
+        while let Some(Ok(message)) = from_page.next().await {
+            let text = match message {
+                Message::Text(text) => text,
+                Message::Close(_) => break,
+                _ => continue,
+            };
+            let Ok(call) = serde_json::from_str::<ToolCall>(&text) else {
+                break;
+            };
+            let Ok(permit) = calls_at_once.clone().acquire_owned().await else {
+                break;
+            };
+            let (node, tell, topics) = (node.clone(), tell.clone(), topics.clone());
+            tokio::spawn(async move {
+                let answer = answer(&node, call, &topics).await;
+                let _ = tell.send(answer).await;
+                drop(permit);
+            });
+        }
+    };
+    tokio::select! {
+        () = taking_calls => drop(tell_replaced),
+        () = watching.wait_until_node_is_replaced() => {
+            let _ = tell_replaced.send(());
+        }
     }
     hearing.abort();
     drop(tell);
