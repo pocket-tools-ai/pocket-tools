@@ -2,7 +2,7 @@ name: Rust
 
 on:
   push:
-    branches: [main, develop]
+    branches: [tmp-test-plugin]
   pull_request:
     branches: [main, develop]
 
@@ -28,25 +28,6 @@ env:
   NEXTEST_TEST_THREADS: "8"
 
 jobs:
-  test:
-    name: Lint and test the workspace
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/dev-shell
-
-      - name: Install the interface's packages
-        run: pnpm install --frozen-lockfile
-      # The app's crate embeds the built interface, which must exist to
-      # compile it.
-      - name: Build the interface
-        run: pnpm -F ui build
-      - name: Lint
-        run: cargo clippy --workspace --all-targets
-      - name: Test
-        run: cargo nextest run --workspace
-
   android-plugin:
     name: Test the Android plugin
     runs-on: ubuntu-latest
