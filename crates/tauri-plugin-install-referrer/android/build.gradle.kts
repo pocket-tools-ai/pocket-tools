@@ -22,4 +22,7 @@ android {
 dependencies {
     implementation("com.android.installreferrer:installreferrer:2.2")
     implementation(project(":tauri-android"))
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("com.fasterxml.jackson.core:jackson-databind:2.15.3")
 }

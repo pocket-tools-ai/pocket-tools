@@ -46,3 +46,17 @@ jobs:
         run: cargo clippy --workspace --all-targets
       - name: Test
         run: cargo nextest run --workspace
+
+  android-plugin:
+    name: Test the Android plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: nix develop .#androidDev --command env -u RUSTC_WRAPPER bash -e {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - name: Test the install referrer's plugin
+        run: nix run --inputs-from . nixpkgs#just -- test-install-referrer

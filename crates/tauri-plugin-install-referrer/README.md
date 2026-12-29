@@ -31,3 +31,12 @@ if let Some(referrer) = app.install_referrer().pending().await? {
 
 In the app: `.plugin(tauri_plugin_install_referrer::init())`. It has no
 commands, so no capability names it.
+
+## Tests
+
+`just test-install-referrer`, in the `androidDev` shell, runs the plugin with
+Google's own library on this computer, against a made-up Play Store that
+answers as the real one does: over the same service, by the interface that
+Google [documents](https://developer.android.com/google/play/installreferrer/igetinstallreferrerservice).
+That the real store hands over what a link carried is Google's part, and is
+tried by hand: see [docs/deploying.md](../../docs/deploying.md).
