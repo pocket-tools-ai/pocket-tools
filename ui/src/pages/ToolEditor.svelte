@@ -306,11 +306,7 @@
 		display: flex;
 		flex-direction: column;
 		box-sizing: border-box;
-		background: color-mix(
-			in srgb,
-			var(--f7-theme-color) 16%,
-			var(--f7-page-bg-color)
-		);
+		background: var(--editor-ground-color);
 	}
 
 	.chat {
@@ -526,6 +522,11 @@
 	}
 
 	:global(.page.tool-editor) {
+		--editor-ground-color: color-mix(
+			in srgb,
+			var(--f7-theme-color) 16%,
+			var(--f7-page-bg-color)
+		);
 		/* What the safe area leaves room for is behind the keyboard. */
 		--f7-safe-area-bottom: max(
 			0px,
@@ -597,11 +598,12 @@
 		margin-bottom: 0;
 	}
 
+	/* Opaque: grown to several lines, it reaches over the bar above it. */
 	:global(.md .page.tool-editor .messagebar textarea) {
 		background-color: color-mix(
 			in srgb,
 			var(--f7-theme-color) 18%,
-			transparent
+			var(--editor-ground-color)
 		);
 	}
 
