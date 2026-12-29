@@ -226,7 +226,11 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await marta.untilPage('requests-tab');
 		await marta.$('requests-empty').waitForDisplayed();
 		await showTools(marta);
-		assert.equal(await tileName(marta), 'Compra de la setmana');
+		// The tools are read again apart from the requests, maybe after them.
+		await marta.browser.waitUntil(
+			async () => (await tileName(marta)) === 'Compra de la setmana',
+			{ timeoutMsg: 'the accepted name never showed' },
+		);
 		assert.ok(!(await marta.$('home-requests-badge').isExisting()));
 	});
 
