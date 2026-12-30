@@ -48,7 +48,7 @@
 	<div class="toolbar-pane switch">
 		<button
 			type="button"
-			class={isPaused ? 'pause paused' : 'pause'}
+			class="pause"
 			onclick={() => (isPaused ? talk.goOn() : talk.pause())}
 			disabled={isConnecting}
 			aria-label={isConnecting
@@ -115,14 +115,6 @@
 		font: inherit;
 		text-align: start;
 		cursor: pointer;
-	}
-
-	.pause.paused {
-		justify-content: center;
-		gap: 8px;
-		padding: 0;
-		background: var(--f7-theme-color);
-		color: #fff;
 	}
 
 	.state {

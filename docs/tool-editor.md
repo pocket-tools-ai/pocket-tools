@@ -48,7 +48,8 @@ is a tool, it does.
     going on ("Escoltant", "Parlant", "En pausa"), and the keyboard beside
     it. Its icon is what a tap does: pause, or a mic to go on. A mic that
     muted when tapped was taken for a picture. Its halo swells with whoever
-    talks, darker for the voice. The keyboard ends the talk.
+    talks, darker for the voice. Paused, it looks the same but for its icon
+    and word, and its halo stays still. The keyboard ends the talk.
   - **Paused**, the voice goes silent at once, mid-word too, and hears
     nothing, so that the person can talk to someone beside them. What is
     being done goes on, and how it ends shows without being said, then or
