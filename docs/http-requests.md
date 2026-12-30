@@ -130,5 +130,6 @@ In the end-to-end tests a server of the test's stands for every domain
 
 ## Not done
 
-A page can't show a frame of another domain, such as a YouTube video, nor load
+A [link](outside-links.md) to another domain opens outside the tool. A page can't
+show a frame of another domain, such as a YouTube video, nor load
 pictures or sound from one by their URL: it fetches them.

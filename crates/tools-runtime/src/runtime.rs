@@ -7,6 +7,7 @@ mod identity;
 mod invites;
 mod microphone;
 mod networks;
+mod outside_links;
 mod shared_bundles;
 mod versions;
 
@@ -125,6 +126,8 @@ pub struct ToolInfo {
     pub is_author: bool,
     /// None until the person decides.
     pub microphone_permission: Option<Permission>,
+    /// None until the person decides.
+    pub outside_links_permission: Option<Permission>,
     /// Those it lists in its manifest.
     pub http_request_domains: Vec<HttpRequestDomainPermission>,
 }
@@ -263,6 +266,7 @@ impl ToolsRuntime {
             manifest,
             is_author,
             microphone_permission: self.microphone_permission(tool_id),
+            outside_links_permission: self.outside_links_permission(tool_id),
             http_request_domains: domains.unwrap_or_default(),
         })
     }
@@ -365,6 +369,7 @@ mod tests {
             manifest,
             is_author: true,
             microphone_permission: None,
+            outside_links_permission: None,
             http_request_domains: Vec::new(),
         };
         assert_eq!(marta.tools.tool_info(compra).await.unwrap(), about);

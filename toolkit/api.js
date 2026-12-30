@@ -222,6 +222,10 @@ export const callOne = (name, input = {}) => call('callOne', name, input);
  */
 export const callAll = (name, input = {}) => call('callAll', name, input);
 
+/** For `outside-links.js` alone: a tool has links, or calls `window.open`. */
+export const openOutsideLink = url =>
+	sendAndAwaitResult('openOutsideLink', { kind: 'outsideLink', url });
+
 /** For `fetch.js` alone: a tool calls `fetch`. */
 export async function sendHttpRequest({ body, ...request }, abandoned) {
 	const args = [{ ...request, body: body && toBase64(body) }];

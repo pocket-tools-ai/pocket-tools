@@ -311,6 +311,28 @@ async function share({ route, title }) {
 	app.toast.show({ text: words.linkCopied, closeTimeout: 2000 });
 }
 
+function openOutsideLink(url) {
+	const { protocol } = new URL(url);
+	if (protocol !== 'https:' && protocol !== 'http:')
+		throw new Error('only links to the web open outside the tool');
+	if (!navigator.userActivation?.isActive)
+		throw new Error('a link opens only when the person taps it');
+	window.open(url, '_blank', 'noopener');
+}
+
+// What the page itself answers, without the viewer.
+function answer(id, work) {
+	new Promise(resolve => resolve(work())).then(
+		() => tellFrame({ kind: 'result', id }),
+		error =>
+			tellFrame({
+				kind: 'result',
+				id,
+				error: String(error?.message ?? error),
+			}),
+	);
+}
+
 window.addEventListener('message', event => {
 	if (event.source !== frame.contentWindow || event.data?.toolApi !== true)
 		return;
@@ -329,17 +351,9 @@ window.addEventListener('message', event => {
 			}),
 		);
 	}
-	if (message.kind === 'share') {
-		share(message).then(
-			() => tellFrame({ kind: 'result', id: message.id }),
-			error =>
-				tellFrame({
-					kind: 'result',
-					id: message.id,
-					error: String(error?.message ?? error),
-				}),
-		);
-	}
+	if (message.kind === 'share') answer(message.id, () => share(message));
+	if (message.kind === 'outsideLink')
+		answer(message.id, () => openOutsideLink(message.url));
 	// The tool asks to offer the app, as a button that would write does.
 	if (message.kind === 'offerApp' && !dialog.opened) dialog.open();
 	if (message.kind === 'route' && typeof message.route === 'string') {

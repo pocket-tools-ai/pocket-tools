@@ -17,6 +17,9 @@ export const commands = {
 	tool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolInfo>("tool", { toolId }, options),
 	setMicrophonePermission: (toolId: string, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_microphone_permission", { toolId, permission }, options),
 	expectMicrophoneRequest: (options?: InvokeOptions) => __TAURI_INVOKE<void>("expect_microphone_request", undefined, options),
+	setOutsideLinksPermission: (toolId: string, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_outside_links_permission", { toolId, permission }, options),
+	/**  In the browser, or in the app that the system has for that site. */
+	openOutsideLink: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_outside_link", { url }, options),
 	/**  As a data URL. */
 	httpRequestDomainIcon: (domain: HttpRequestDomain, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("http_request_domain_icon", { domain }, options),
 	setHttpRequestDomainPermission: (toolId: string, domain: HttpRequestDomain, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_http_request_domain_permission", { toolId, domain, permission }, options),
@@ -425,6 +428,8 @@ export type ToolInfo = {
 	isAuthor: boolean,
 	/**  None until the person decides. */
 	microphonePermission: Permission | null,
+	/**  None until the person decides. */
+	outsideLinksPermission: Permission | null,
 	/**  Those it lists in its manifest. */
 	httpRequestDomains: HttpRequestDomainPermission[],
 };
