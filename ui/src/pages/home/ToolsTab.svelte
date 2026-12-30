@@ -33,6 +33,9 @@
 		showToolManagement,
 	} from '../../lib/tool-actions';
 
+	/** While the first tool's hint shows it over the page instead. */
+	let { isFirstToolLifted }: { isFirstToolLifted: boolean } = $props();
+
 	const installed = createQuery(() => toolQueries.inLauncher());
 
 	let toolOfTheMenu = $state<Tool>();
@@ -98,6 +101,7 @@
 		<button
 			type="button"
 			class="tile"
+			class:lifted={isFirstToolLifted}
 			data-testid="tool-tile"
 			onclick={() => showTool(tool.id)}
 			use:tapHold={event => offerToolActions(tool, event.currentTarget)}
@@ -235,6 +239,11 @@
 		color: inherit;
 		font: inherit;
 		font-size: 12px;
+	}
+
+	/* Not there to be seen twice, but there to be tapped. */
+	.tile.lifted {
+		opacity: 0;
 	}
 
 	.tile .icon {

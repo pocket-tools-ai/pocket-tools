@@ -3,8 +3,9 @@
 	import { fade } from 'svelte/transition';
 
 	import { m } from '../../lib/paraglide/messages.js';
+	import type { Tool } from '../../lib/queries/tools';
 
-	let { onclose }: { onclose(): void } = $props();
+	let { tool, onclose }: { tool: Tool; onclose(): void } = $props();
 
 	const ROOM_BESIDE_TOOL = 4;
 	const ROOM_OVER_TOOL = 10;
@@ -18,16 +19,16 @@
 	}
 
 	let hint = $state<HTMLElement>()!;
-	let lit = $state<Place>();
+	let toolPlace = $state<Place>();
 
 	onMount(() => {
-		const tool = hint.parentElement!.querySelector('[data-testid="tool-tile"]');
-		if (!tool) return;
+		const tile = hint.parentElement!.querySelector('[data-testid="tool-tile"]');
+		if (!tile) return;
 		// From the hint's own corner: the page may still be sliding in.
 		const measure = () => {
 			const from = hint.getBoundingClientRect();
-			const place = tool.getBoundingClientRect();
-			lit = {
+			const place = tile.getBoundingClientRect();
+			toolPlace = {
 				left: place.left - from.left - ROOM_BESIDE_TOOL,
 				top: place.top - from.top - ROOM_OVER_TOOL,
 				width: place.width + 2 * ROOM_BESIDE_TOOL,
@@ -36,7 +37,7 @@
 		};
 		const observer = new ResizeObserver(measure);
 		observer.observe(hint);
-		observer.observe(tool);
+		observer.observe(tile);
 		return () => observer.disconnect();
 	});
 
@@ -50,24 +51,40 @@
 	}
 </script>
 
-<!-- On the first tool: over all of the page, bars too, with the tool lit. -->
+<!-- On the first tool: it shows lifted over the page, bars too, all of which
+     falls into the shade. -->
 <div class="first-tool" bind:this={hint} transition:fade={{ duration: 200 }}>
-	{#if lit}
+	{#if toolPlace}
+		<div
+			class="dim"
+			style:--tool-x="{toolPlace.left + toolPlace.width / 2}px"
+			style:--tool-y="{toolPlace.top + toolPlace.height / 2}px"
+		></div>
 		<button
 			type="button"
-			class="dim"
-			style:clip-path={allBut(lit)}
+			class="all-but-tool"
+			style:clip-path={allBut(toolPlace)}
 			aria-label={m.ok()}
 			data-testid="tool-hint-dim"
 			onclick={onclose}
 		></button>
 		<div
+			class="lifted-tool"
+			aria-hidden="true"
+			style:left="{toolPlace.left}px"
+			style:top="{toolPlace.top + ROOM_OVER_TOOL}px"
+			style:width="{toolPlace.width}px"
+		>
+			{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
+			<span>{tool.name}</span>
+		</div>
+		<div
 			class="hint-card"
 			data-testid="tool-hint"
-			style:top="{lit.top + lit.height + 14}px"
-			style:left="{lit.left}px"
-			style:max-width="calc(100% - {2 * lit.left}px)"
-			style:--arrow-left="{lit.width / 2}px"
+			style:top="{toolPlace.top + toolPlace.height + 14}px"
+			style:left="{toolPlace.left}px"
+			style:max-width="calc(100% - {2 * toolPlace.left}px)"
+			style:--arrow-left="{toolPlace.width / 2}px"
 		>
 			<p><b>{m.tool_hint_tap()}</b> {m.tool_hint_tap_opens()}</p>
 			<p><b>{m.tool_hint_hold()}</b> {m.tool_hint_hold_offers()}</p>
@@ -85,12 +102,51 @@
 		pointer-events: none;
 	}
 
+	/* Deeper the further from the tool, too slowly for an edge to be seen. */
 	.dim {
+		position: absolute;
+		inset: 0;
+		background: radial-gradient(
+			circle at var(--tool-x) var(--tool-y),
+			rgb(14 17 38 / 52%),
+			rgb(14 17 38 / 60%) 160px,
+			rgb(14 17 38 / 72%) 520px
+		);
+		-webkit-backdrop-filter: blur(6px);
+		backdrop-filter: blur(6px);
+	}
+
+	/* As the tool shows in the launcher, in the colours of the shade. */
+	.lifted-tool {
+		position: absolute;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		color: #fff;
+		font-size: 12px;
+	}
+
+	.lifted-tool img {
+		width: 64px;
+		height: 64px;
+		border-radius: 16px;
+		box-shadow: 0 6px 24px rgb(0 0 0 / 35%);
+	}
+
+	.lifted-tool span {
+		max-width: 84px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.all-but-tool {
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		border: 0;
-		background: rgb(0 0 0 / 55%);
+		background: none;
 		pointer-events: auto;
 	}
 

@@ -175,7 +175,7 @@
 				onTabShow={() => (shown = tab.id)}
 			>
 				{#if tab.id === 'tools'}
-					<ToolsTab />
+					<ToolsTab isFirstToolLifted={isFirstToolHintShown} />
 				{:else if tab.id === 'requests'}
 					<div class="column">
 						<RequestsTab isShown={shown === 'requests'} />
@@ -188,7 +188,10 @@
 	</Tabs>
 
 	{#if isFirstToolHintShown}
-		<FirstToolHint onclose={() => (isFirstToolHintClosed = true)} />
+		<FirstToolHint
+			tool={tools.data![0]}
+			onclose={() => (isFirstToolHintClosed = true)}
+		/>
 	{/if}
 </Page>
 
