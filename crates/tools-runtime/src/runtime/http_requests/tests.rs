@@ -96,6 +96,10 @@ async fn answer(mut connection: TcpStream) {
         _ => ("200 OK".to_string(), String::new()),
     };
     let answered = match asked[1] {
+        "/" if headers["x-domain"] == "with-icon.example.net" => {
+            b"<link rel=\"icon\" href=\"/icon.svg\">".to_vec()
+        }
+        "/icon.svg" => b"<svg/>".to_vec(),
         "/bytes" => body,
         "/heavy" => vec![b'a'; 10 * 1024 * 1024 + 1],
         _ => serde_json::json!({ "method": asked[0], "headers": headers, "body": Base64(body) })
@@ -345,5 +349,20 @@ async fn a_draft_is_asked_about_whatever_was_said_of_the_tool() {
         .tools
         .send_http_request_of_draft(&draft, request, &for_now);
     assert_eq!(sending.await.unwrap().status, 200);
+    marta.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_icon_of_a_domain_is_its_own_if_it_has_one() {
+    let marta = device_with_internet().await;
+    let icon = marta
+        .tools
+        .http_request_domain_icon(&domain("with-icon.example.net"))
+        .await;
+    assert_eq!(
+        icon.unwrap().data_url(),
+        "data:image/svg+xml;base64,PHN2Zy8+"
+    );
+    assert_eq!(marta.tools.http_request_domain_icon(&chords()).await, None);
     marta.close().await;
 }

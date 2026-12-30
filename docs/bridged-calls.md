@@ -112,20 +112,24 @@ Kept in their personal space, as operations:
 Each has the caller, the function and the target, and the last one wins. A
 target with neither permission is not decided yet.
 
-One dialog asks for all of it, in the middle of a call, when there is
-something to decide:
+It asks in the middle of a call, **about one tool after another**, each in a
+dialog of its own that says what the function is for and shows the tool's name
+and icon. There is something to ask when
 
-- a tool that can answer has no permission yet, granted or denied. All of
-  them the first time; later a new one, marked as such, and not ticked;
-- all of those granted are gone;
+- a tool that can answer has no permission yet, granted or denied: about it, and
+  not about those decided already;
+- all of those granted are gone: about each that can answer;
 - with `callOne`, several are granted and none is preferred, or the preferred
-  one can't answer any more. No other takes its place unasked.
+  one can't answer any more: about those granted. No other takes its place
+  unasked.
+
+With `callOne`, the first they allow is the one that answers, and is preferred
+from then on. The others are not asked about, and count as denied.
 
 It answers as Android asks for its own permissions, one button under the
-other: **Permet sempre** keeps the tools ticked as allowed, **Només aquesta
-vegada** lets them answer until the tool is closed and keeps nothing, and
-**No ho permetis** denies them (**Deixa-ho igual** when only new ones are
-asked about, which leaves those decided as they were).
+other: **Permet sempre** keeps the tool as allowed, **Només aquesta vegada**
+lets it answer until the caller is closed and keeps nothing, and **No ho
+permetis** denies it.
 
 It is a dialog in the middle of the screen, as a system's own, and a tap
 outside doesn't close it. Android's back button does, which decides nothing:
@@ -136,7 +140,7 @@ The manage page of the caller lists the functions it calls, each with a page
 of its own, where every tool is allowed or not, and one preferred. What is
 touched there is saved at once.
 
-The dialog says that whoever has the caller could get to see what it reads:
+The manage page says that whoever has the caller could get to see what it reads:
 once data is inside a tool, nothing keeps its code from writing it where
 others see it. It says so for a function that writes too, which can also give
 something back.

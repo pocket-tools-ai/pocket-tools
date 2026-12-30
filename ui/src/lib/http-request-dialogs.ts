@@ -1,10 +1,11 @@
 import { type Permission, commands } from './bindings';
 import { doneOrAlert } from './dialogs';
+import globeUrl from './globe.svg';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { askPermission } from './permission-dialog';
+import { permissionReason } from './permission-reason';
 import { mutate } from './queries/client';
-import { sentence } from './sentence';
 import type { HttpRequestDecisions } from './tool-api';
 
 export function saveHttpRequestDomainPermission(
@@ -24,7 +25,13 @@ export function httpRequestDialogs(toolId?: string): HttpRequestDecisions {
 			const answer = await askPermission(
 				{
 					title: m.http_requests_ask({ tool: escapeHtml(toolName) }),
-					text: `${m.http_requests_ask_purpose()}<div class="http-request-purpose"><strong>${escapeHtml(sentence(purpose))}</strong><small>${escapeHtml(domain)}</small></div>`,
+					text: permissionReason({
+						intro: m.http_requests_ask_purpose(),
+						reason: purpose,
+						withWhom: domain,
+						iconUrl: globeUrl,
+					}),
+					laterIconUrl: commands.httpRequestDomainIcon(domain),
 					canAllowAlways: toolId !== undefined,
 				},
 				toolClosed,

@@ -166,7 +166,7 @@ impl HttpRequestSender {
     pub(super) async fn send(
         &self,
         mut request: CheckedHttpRequest,
-        allowed_domains: &[HttpRequestDomain],
+        may_go_to: impl Fn(&HttpRequestDomain) -> bool,
     ) -> Result<HttpResponse, String> {
         for _ in 0..=MAX_REDIRECTS {
             let response = self.send_once(&request).await?;
@@ -174,7 +174,7 @@ impl HttpRequestSender {
                 return read_response(&request, response).await;
             };
             request = request.redirected(response.status(), &location)?;
-            if !allowed_domains.contains(&request.domain) {
+            if !may_go_to(&request.domain) {
                 return Err(format!(
                     "it redirects to {}, where the tool's requests may not go: list it in manifest.json too",
                     request.domain
