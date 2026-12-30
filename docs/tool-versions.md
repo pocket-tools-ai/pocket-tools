@@ -481,7 +481,14 @@ name. Once it is cloned the app goes back to the launcher, where the clone is.
   original, and it carries none of its `history/`.
 - Nothing goes back to the original, and there are no change requests from a
   clone to the tool it came from.
-- **Its data starts empty.** Nothing the original had comes with it.
+- **Its data starts empty.** Nothing the original had comes with it. But a tool
+  can export what is portable in it with a function of its own, and call it
+  too: the clone, the first time whoever cloned it opens it, asks the original
+  for it with a [bridged call](bridged-calls.md), whose dialog is what asks the
+  person. That is the tool's code, not the app's. It knows it is theirs because
+  `author()` is `me()`: whoever is invited later is never asked, or their own
+  copy of the tool would end up in this one. In the tool editor `author()` is
+  `null`, so a draft doesn't fill with made-up data.
 - Nobody else has it until this person invites them.
 
 ## Left out on purpose
@@ -498,10 +505,11 @@ name. Once it is cloned the app goes back to the launcher, where the clone is.
 - **Blocking and spam**, and any limit on how many strangers can send
   requests to a tool anyone can install. Comes with p2panda's own blocking.
 - **A lost author key.** The tool can't have new versions; it can be cloned.
-- **Carrying data into a clone.** Writing the original's operations again
-  loses who wrote them and breaks the hashes payloads refer to each other
-  by; keeping them as they were means a network accepting another's
-  operations. Moving data between tools is a design of its own, for later.
+- **Carrying a tool's operations into a clone.** Writing the original's
+  operations again loses who wrote them and breaks the hashes payloads refer
+  to each other by; keeping them as they were means a network accepting another's
+  operations. What a tool exports is written in the clone as new operations,
+  by whoever brings it in.
 - **An author who signs two conflicting versions.** Two operations at one
   place in an author's log, in `$versions` or in any of the tool's topics,
   are both refused, with everything after them in that log: which one

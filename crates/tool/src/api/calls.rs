@@ -39,6 +39,8 @@ pub enum StoreCall {
 #[serde(rename_all = "camelCase")]
 pub enum HostCall {
     Me {},
+    /// Whoever made the tool.
+    Author {},
     Manifest {},
     /// Subscribes to the topic and gives its id.
     Topic {

@@ -550,6 +550,21 @@ mod functions {
     }
 
     #[tokio::test]
+    async fn an_external_function_the_tool_has_itself_is_for_its_clones() {
+        let mut attempt = resum_with_other_tool(&shopping_list());
+        let export = definition("export-summary", json!({ "readOnlyHint": true })).to_string();
+        for (path, contents) in [
+            ("functions/export-summary/definition.json", export.as_str()),
+            ("functions/export-summary/index.js", SCRIPT),
+            ("external-functions/export-summary.json", export.as_str()),
+        ] {
+            attempt.write_file(path, contents).unwrap();
+        }
+        let report = report(&attempt.check(nothing_wrong()).await.unwrap());
+        assert!(!report["notes"].to_string().contains("no-tool-has-it"));
+    }
+
+    #[tokio::test]
     async fn a_new_function_that_fails_fails_the_check() {
         let mut takes_a_day = definition("items", json!({}));
         takes_a_day["inputSchema"]["examples"] = json!([{ "day": "2026-05-04" }]);

@@ -255,6 +255,13 @@ function fromBase64(base64) {
  */
 export const me = () => call('me');
 
+/**
+ * Resolves with the id of whoever made the tool, which is `me()` for them
+ * alone: in a clone, whoever cloned it. `null` in the tool editor, where a
+ * draft has nothing to bring in from the tool it was cloned from.
+ */
+export const author = () => call('author');
+
 /** The tool's `manifest.json`, `{ name, icon }`, which is not among the files
  * a page can load: what it is called, for wherever it shows its own name. */
 export const manifest = () => call('manifest');
