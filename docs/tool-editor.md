@@ -304,14 +304,16 @@ opens it in this editor, as **Edita** does.
   whatever compiles. So the draft has the person's data and an author, and is
   handed in as any other. That is only to edit it: a broken tool never runs.
 - **The conversation starts by saying that it stopped working**, and then with
-  the coding agent's diagnosis: read only, like a question, from what the
-  compiler found and the tool's files. It says in plain words what is wrong and
-  how it would repair it, and asks whether to. The voice reads it out and
+  the coding agent, which looks at it by itself and **proposes a plan**: read
+  only, like a question, from what the compiler found and the tool's files. It
+  says in plain words what is wrong, the few steps that would repair it and what
+  stays as it is, and asks whether they accept it. The voice reads it out and
   waits.
-- **Nothing is changed until the person says so**, by voice, typing, or with
-  **Arregla-la** under the diagnosis, which is there until the tool is
-  repaired. It is there too if there was no diagnosis: any change asked of a
-  broken tool goes with what the compiler found.
+- **Nothing is changed until the person accepts the plan**, with **Accepta el
+  pla** under it, by voice or by typing. What they want different changes the
+  plan, which is proposed again. **Ara no** leaves the editor, and the tool as it
+  was. If no plan came (no connection, not signed in), **Torna-ho a mirar** is
+  there instead.
 - **The tool is not shown until it is repaired**: it would be a page of a tool
   that can't run. Then it comes up as after any change.
 - **Whoever isn't its author** proposes the repair, as any change. If the author

@@ -107,7 +107,7 @@ export interface ChangeRequestDescription {
 /** What the editor said of the change request, or of the broken tool, that
  * they opened. */
 export type ReadAloudStart =
-	{ readAloud: ChangeRequestDescription } | { readDiagnosis: string };
+	{ readAloud: ChangeRequestDescription } | { readRepairPlan: string };
 
 /** The first talk of an editor greets them, or reads them what the editor
  * said; a talk that takes over from one that ended waits for them. */
@@ -128,8 +128,8 @@ export function talkOpening({
 	const tool = isBlank
 		? `The tool is "${toolName}", new and still empty.`
 		: `The tool is "${toolName}".`;
-	if (typeof start === 'object' && 'readDiagnosis' in start)
-		return `${FROM_THE_EDITOR} the talk begins. ${tool} It stopped working, and the person opened it here to have it repaired. The editor says what is wrong with it, and how it would repair it: «${start.readDiagnosis}» Read that out to them now, ${WORD_FOR_WORD}. Then say nothing more until they speak, and pass what they answer to request_change, complete, also when it is only a yes.)`;
+	if (typeof start === 'object' && 'readRepairPlan' in start)
+		return `${FROM_THE_EDITOR} the talk begins. ${tool} It stopped working, and the person opened it here to have it repaired. The editor says what is wrong with it, and proposes a plan to repair it: «${start.readRepairPlan}» Read that out to them now, ${WORD_FOR_WORD}. Then say nothing more until they speak. Pass what they answer to request_change, complete: their yes, or what they want different, which the editor answers with the plan changed until they say yes. If they don't want it repaired, call nothing: say that they can leave with the cross.)`;
 	if (typeof start === 'object') {
 		const { whatItDoes, leftOut } = start.readAloud;
 		const alsoLeftOut = leftOut

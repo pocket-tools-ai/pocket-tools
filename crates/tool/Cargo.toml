@@ -22,6 +22,9 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2
 [features]
 # Tools for tests to run, made in a few lines.
 testing = []
+# The app stands for a later one, which no longer takes the manifest field that
+# FIELD_A_LATER_APP_REFUSES names, if it is set.
+later-app = []
 
 [dev-dependencies]
 tool = { path = ".", features = ["testing"] }

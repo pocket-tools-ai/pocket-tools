@@ -114,6 +114,8 @@ export class Conversation {
 	isBusy = $derived(this.running !== undefined);
 	isChanging = $derived(this.running === 'change');
 	typed = $state('');
+	/** Of a broken tool, once it was looked at. */
+	repairPlan = $state<'proposed' | 'missing'>();
 	readonly chat: ReturnType<typeof createChat>;
 	lines = $derived(this.currentLines());
 	private asking = $state<Asking>();
@@ -358,6 +360,8 @@ export class Conversation {
 					: { kind: 'question', question: text },
 				typed,
 			);
+			// To whatever is asked before a plan is accepted, it answers with one.
+			if (kind === 'change' && this.repairPlan) this.repairPlan = 'proposed';
 			return answered;
 		});
 	}
@@ -412,27 +416,31 @@ export class Conversation {
 		});
 	}
 
-	/** None if the model couldn't say what is wrong with the broken tool, which
-	 * the person is told. */
-	async diagnose(): Promise<string | undefined> {
-		this.addLineOnlyForPerson('agent', m.editor_broken());
+	/** None if the model couldn't tell what is wrong with the broken tool, which
+	 * the person is told. Nothing changes until they accept the plan. */
+	async proposeRepairPlan(): Promise<string | undefined> {
+		if (this.running) return;
+		if (!this.repairPlan) this.addLineOnlyForPerson('agent', m.editor_broken());
 		return this.whileRunning('introduction', async () => {
-			const diagnosed = await this.askRetryingOnceGranted({
+			const proposed = await this.askRetryingOnceGranted({
 				kind: 'diagnosis',
 				language: languageName(),
 			});
-			if (typeof diagnosed === 'object' && diagnosed.answered !== NOTHING_SAID)
-				return diagnosed.answered;
+			if (typeof proposed === 'object' && proposed.answered !== NOTHING_SAID) {
+				this.repairPlan = 'proposed';
+				return proposed.answered;
+			}
+			this.repairPlan = 'missing';
 			this.addLineOnlyForPerson('agent', m.editor_not_diagnosed());
 			return undefined;
 		});
 	}
 
-	repair() {
+	acceptRepairPlan() {
 		if (this.running) return;
-		const asked = m.tool_repair();
+		const accepted = m.repair_plan_accepted();
 		// How it ended is a line of the conversation.
-		this.ask('change', asked, asked).catch(() => {});
+		this.ask('change', accepted, accepted).catch(() => {});
 	}
 
 	/** What the person changed, named and told for the author it goes to as a

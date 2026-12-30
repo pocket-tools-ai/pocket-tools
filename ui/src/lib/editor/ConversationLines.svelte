@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Button, Message, Messages } from 'framework7-svelte';
+	import { Message, Messages } from 'framework7-svelte';
+	import type { Snippet } from 'svelte';
 	import Markdown from 'svelte-exmarkdown';
 
 	import { m } from '../paraglide/messages.js';
@@ -8,12 +9,12 @@
 	let {
 		conversation,
 		isBlank,
-		onrepair,
+		children,
 	}: {
 		conversation: Conversation;
 		isBlank: boolean;
-		/** Only while the tool is broken and can be asked to be repaired. */
-		onrepair?: () => void;
+		/** After what was said. */
+		children?: Snippet;
 	} = $props();
 
 	const lines = $derived(conversation.lines);
@@ -87,13 +88,7 @@
 			</Message>
 		{/each}
 	</Messages>
-	{#if onrepair}
-		<div class="repair">
-			<Button fill round onClick={onrepair} data-testid="editor-repair">
-				{m.tool_repair()}
-			</Button>
-		</div>
-	{/if}
+	{@render children?.()}
 </div>
 
 <style>
@@ -107,12 +102,6 @@
 
 	.markdown :global(:last-child) {
 		margin-bottom: 0;
-	}
-
-	.repair {
-		flex-shrink: 0;
-		align-self: flex-start;
-		margin: 12px 8px 4px;
 	}
 
 	.conversation {

@@ -84,8 +84,7 @@ impl ToolBundle {
 
     /// Unchecked, unlike a compiled tool's.
     pub fn manifest(&self) -> Result<Manifest, Problem> {
-        layout::parse_json(&self.files, layout::MANIFEST_PATH)
-            .map_err(|kind| Problem::new(layout::MANIFEST_PATH, kind))
+        layout::read_manifest(&self.files).map_err(|kind| Problem::new(layout::MANIFEST_PATH, kind))
     }
 
     /// Also of a manifest that `manifest` can't read.

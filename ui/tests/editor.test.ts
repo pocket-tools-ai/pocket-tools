@@ -1081,43 +1081,61 @@ test('a change request the model could not describe is not read aloud, even if s
 	assert.deepEqual(said(conversation).at(-1), ['agent', leftOut, false]);
 });
 
-test('a broken tool is diagnosed, and repaired once the person says so', async () => {
+test('of a broken tool a plan is proposed, which changes as asked and is carried out once accepted', async () => {
 	const { conversation } = anEditor();
-	const diagnosis = "L'app ara ho llegeix d'una altra manera. L'arreglo?";
-	gateway.answers = [{ says: diagnosis }, { says: 'Ja torna a funcionar.' }];
+	const plan = "1. Canvio com demana les cançons. L'acceptes?";
+	const changedPlan = '1. Ho trec. Acceptes el pla?';
+	gateway.answers = [
+		{ says: plan },
+		{ says: changedPlan },
+		{ says: 'Ja torna a funcionar.' },
+	];
 
-	assert.equal(await conversation.diagnose(), diagnosis);
-	conversation.repair();
+	const proposing = conversation.proposeRepairPlan();
+	assert.equal(conversation.repairPlan, undefined);
+	assert.equal(await proposing, plan);
+	assert.equal(conversation.repairPlan, 'proposed');
+	await conversation.ask('change', 'Treu-ho', 'Treu-ho');
+	assert.equal(conversation.repairPlan, 'proposed');
+	conversation.acceptRepairPlan();
 	await until('it is repaired', () => !conversation.isBusy);
 
 	assert.deepEqual(
 		done.filter(step => step.startsWith('begin')),
-		['begin diagnosis', 'begin change'],
+		['begin diagnosis', 'begin change', 'begin change'],
 	);
 	assert.deepEqual(said(conversation), [
 		['agent', m.editor_broken(), false],
-		['agent', diagnosis, false],
-		['person', m.tool_repair(), false],
+		['agent', plan, false],
+		['person', 'Treu-ho', false],
+		['agent', changedPlan, false],
+		['person', m.repair_plan_accepted(), false],
 		['agent', 'Ja torna a funcionar.', false],
 	]);
 	// So that a mere yes says enough.
-	assert.match(JSON.stringify(gateway.calls[1].body.messages), /L'arreglo\?/);
+	assert.match(
+		JSON.stringify(gateway.calls[2].body.messages),
+		/Ho trec\. Acceptes el pla\?/,
+	);
 });
 
-test('a broken tool that nobody could diagnose can still be repaired', async () => {
+test('a broken tool that nobody could look at is looked at again', async () => {
 	const { conversation, access } = anEditor();
-	gateway.answers = [{ refuses: 401 }];
+	gateway.answers = [{ refuses: 401 }, { says: 'Un pla.' }];
 
-	const diagnosing = conversation.diagnose();
+	const proposing = conversation.proposeRepairPlan();
 	await until('sign-in is offered', () => access.offering === 'sign-in');
 	await access.closeOffer(false);
+	assert.equal(await proposing, undefined);
+	assert.equal(conversation.repairPlan, 'missing');
 
-	assert.equal(await diagnosing, undefined);
+	assert.equal(await conversation.proposeRepairPlan(), 'Un pla.');
+	assert.equal(conversation.repairPlan, 'proposed');
 	assert.deepEqual(said(conversation), [
 		['agent', m.editor_broken(), false],
 		['agent', m.editor_not_diagnosed(), false],
+		['agent', 'Un pla.', false],
 	]);
-	assert.equal(conversation.isBusy, false);
 });
 
 test('a summary the person stops hands nothing in', async () => {

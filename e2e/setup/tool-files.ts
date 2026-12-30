@@ -299,6 +299,10 @@ document.getElementById('greet').addEventListener('click', async () => {
 });
 `;
 
+/** For an app that no longer takes `httpRequestDomains`. */
+export const OLD_FIELD =
+	', "httpRequestDomains": { "songs.example.net": "trobar cançons" }';
+
 /** Each starts as a copy of the shopping list. */
 const CHANGES = {
 	'shopping-list': () => {},
@@ -341,6 +345,14 @@ const CHANGES = {
 	'viewable-list': tool => {
 		write(tool, ui('index.html'), VIEWABLE_PAGE);
 		write(tool, ui('app.js'), VIEWABLE_SCRIPT);
+	},
+	'list-with-an-old-field': tool => {
+		CHANGES['viewable-list'](tool);
+		write(
+			tool,
+			'manifest.json',
+			`{ "name": "Compra", "icon": "icon.svg"${OLD_FIELD} }`,
+		);
 	},
 	'answering-list': tool => {
 		write(tool, 'functions/listed-items/definition.json', LISTED_ITEMS);

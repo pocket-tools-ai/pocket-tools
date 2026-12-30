@@ -11,6 +11,7 @@
 	import { type OpenedEditor, commands } from '../lib/bindings';
 	import EditorTour from '../lib/editor/EditorTour.svelte';
 	import ConversationLines from '../lib/editor/ConversationLines.svelte';
+	import RepairPlanAnswer from '../lib/editor/RepairPlanAnswer.svelte';
 	import WorkingLine from '../lib/editor/WorkingLine.svelte';
 	import StopButton from '../lib/editor/StopButton.svelte';
 	import TalkBar from '../lib/editor/TalkBar.svelte';
@@ -89,7 +90,9 @@
 	const hasPreview = $derived(
 		!!draft.filesHash && !draft.isBlank && !draft.isBroken,
 	);
-	let isRepairOffered = $state(false);
+	const isRepairPlanToAnswer = $derived(
+		draft.isBroken && !!conversation.repairPlan && !conversation.isBusy,
+	);
 	// Wide enough for both: the conversation a little wider than a phone, and
 	// the tool beside it, always shown, at least as wide as a phone.
 	const roomForBoth = new MediaQuery('min-width: 860px');
@@ -181,9 +184,8 @@
 			return readAloud && { readAloud };
 		}
 		if (!wasBroken) return;
-		const readDiagnosis = await conversation.diagnose();
-		isRepairOffered = true;
-		return readDiagnosis ? { readDiagnosis } : undefined;
+		const readRepairPlan = await conversation.proposeRepairPlan();
+		return readRepairPlan ? { readRepairPlan } : undefined;
 	}
 
 	// A change request or a broken tool is described before the first talk. An
@@ -231,13 +233,14 @@
 	>
 		<div class="chat" inert={isPreviewOver}>
 			<div class="dock">
-				<ConversationLines
-					{conversation}
-					isBlank={draft.isBlank}
-					onrepair={isRepairOffered && draft.isBroken && !conversation.isBusy
-						? () => conversation.repair()
-						: undefined}
-				/>
+				<ConversationLines {conversation} isBlank={draft.isBlank}>
+					{#if isRepairPlanToAnswer}
+						<RepairPlanAnswer
+							{conversation}
+							ondecline={() => editorExit.quit()}
+						/>
+					{/if}
+				</ConversationLines>
 			</div>
 		</div>
 
