@@ -224,6 +224,11 @@ impl SimulatedBackend {
     pub fn answer(&mut self, call: ApiCall) -> Result<AnswerWithEvents, SimulatedBackendError> {
         let call = match call {
             ApiCall::ToNode(call) => call,
+            ApiCall::HttpRequest(_) => {
+                return Err(SimulatedBackendError::Refused(
+                    "there is no network while the tool is checked".to_string(),
+                ));
+            }
             ApiCall::ToOtherTools(call) => {
                 let value = self
                     .call_made_up_tool(&call)

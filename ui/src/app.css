@@ -15,6 +15,24 @@ body,
 	overflow-wrap: anywhere;
 }
 
+.http-request-purpose {
+	margin-block-start: 12px;
+	padding: 10px 14px;
+	border-radius: 12px;
+	background: color-mix(in srgb, currentColor 7%, transparent);
+	text-align: start;
+}
+
+.http-request-purpose strong {
+	display: block;
+	font-weight: 600;
+}
+
+.http-request-purpose small {
+	font-size: 13px;
+	opacity: 0.7;
+}
+
 .copyable-dialog {
 	--f7-dialog-width: min(400px, calc(100vw - 32px));
 }

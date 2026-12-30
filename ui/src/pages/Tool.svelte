@@ -11,6 +11,7 @@
 	import { ToolMicrophone, toolsCanHaveMicrophone } from '../lib/microphone';
 	import { type PageError, withPageErrorAdded } from '../lib/page-errors';
 	import { toolQueries } from '../lib/queries/tools';
+	import { httpRequestDialogs } from '../lib/http-request-dialogs';
 	import { ToolApi } from '../lib/tool-api';
 	import { toolFileUrl } from '../lib/tool-files';
 	import { shareInTool } from '../lib/tool-actions';
@@ -28,7 +29,12 @@
 		const closing = new AbortController();
 		const page = { isOutOfSight, unloadTool };
 		return {
-			api: new ToolApi({ tool: toolId }, bridgedCallDialogs, closing.signal),
+			api: new ToolApi(
+				{ tool: toolId },
+				bridgedCallDialogs,
+				closing.signal,
+				httpRequestDialogs(toolId),
+			),
 			microphone: new ToolMicrophone(toolId, page, closing.signal),
 			close: () => closing.abort(),
 		};

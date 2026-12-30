@@ -201,6 +201,67 @@ document.getElementById('listen').addEventListener('click', () => show(microphon
 document.getElementById('sneak').addEventListener('click', () => show(unwrapped({ audio: true })));
 `;
 
+const CONNECTING_PAGE = `<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<script type="module" src="app.js"></script>
+	</head>
+	<body>
+		<button id="publish" type="button">Publica</button>
+		<button id="abandon" type="button">Publica si no triga</button>
+		<button id="search" type="button">Busca a tot arreu</button>
+		<button id="unlisted" type="button">Vés on no toca</button>
+		<button id="ownFile" type="button">Llegeix un fitxer seu</button>
+		<button id="sneak" type="button">Connecta sense dir-ho</button>
+		<p id="answer"></p>
+	</body>
+</html>
+`;
+
+// It never loads the tool API: neither would a library.
+const CONNECTING_SCRIPT = `const said = async response => response.status + ' ' + (await response.text());
+const publish = () =>
+	fetch('https://songs.example.net/songs?lang=ca', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', authorization: 'Bearer meva' },
+		body: JSON.stringify({ title: 'Cançó' }),
+	}).then(said);
+const search = async () => {
+	const domains = ['chords.example.org', 'lyrics.example.com'];
+	const found = await Promise.allSettled(
+		domains.map(domain => fetch('https://' + domain + '/').then(said)),
+	);
+	return found.map(({ value }) => value ?? 'refused').join(' | ');
+};
+const abandon = () =>
+	fetch('https://songs.example.net/abandoned', {
+		method: 'POST',
+		signal: AbortSignal.timeout(500),
+	}).then(said);
+const actions = {
+	publish,
+	abandon,
+	search,
+	unlisted: () => fetch('https://elsewhere.example.net/').then(said),
+	ownFile: () => fetch('./own-file.json').then(said),
+	sneak: () =>
+		new Promise((resolve, reject) => {
+			const request = new XMLHttpRequest();
+			request.onload = () => resolve('it got out');
+			request.onerror = () => reject(new Error('blocked'));
+			request.open('GET', 'https://songs.example.net/');
+			request.send();
+		}),
+};
+for (const [id, act] of Object.entries(actions))
+	document.getElementById(id).addEventListener('click', async () => {
+		const answer = document.getElementById('answer');
+		answer.textContent = '';
+		answer.textContent = await act().catch(error => 'failed: ' + error.message);
+	});
+`;
+
 const IDENTITY = readFileSync(
 	path.join(
 		import.meta.dirname,
@@ -298,6 +359,21 @@ const CHANGES = {
 		rename(tool, 'Escolta');
 		write(tool, ui('index.html'), LISTENING_PAGE);
 		write(tool, ui('app.js'), LISTENING_SCRIPT);
+	},
+	connecting: tool => {
+		rename(tool, 'Cançoner');
+		const manifest = JSON.parse(
+			readFileSync(path.join(tool, 'manifest.json'), 'utf8'),
+		);
+		manifest.httpRequestDomains = {
+			'songs.example.net': 'publicar les teves cançons',
+			'chords.example.org': 'trobar els acords',
+			'lyrics.example.com': 'trobar la lletra',
+		};
+		write(tool, 'manifest.json', JSON.stringify(manifest));
+		write(tool, ui('index.html'), CONNECTING_PAGE);
+		write(tool, ui('app.js'), CONNECTING_SCRIPT);
+		write(tool, ui('own-file.json'), '"meu"');
 	},
 	failing: tool => {
 		rename(tool, 'Espatllada');

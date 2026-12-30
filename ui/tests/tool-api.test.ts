@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
 import { type DecisionNeeded, commands } from '../src/lib/bindings.ts';
-import { type BridgedCallDecisions, ToolApi } from '../src/lib/tool-api.ts';
+import {
+	type BridgedCallDecisions,
+	type HttpRequestDecisions,
+	ToolApi,
+} from '../src/lib/tool-api.ts';
 
 const needsPermissions = (caller = 'recipes'): DecisionNeeded => ({
 	kind: 'permissions',
@@ -161,4 +165,113 @@ test('what is allowed only this time goes with every call, until the tool is ope
 	const reopened = new ToolApi({ tool: 'recipes' }, once);
 	await reopened.call('callAll', []);
 	assert.equal(asked, 2);
+});
+
+type HttpRequestAnswer = Awaited<
+	ReturnType<HttpRequestDecisions['decideHttpRequestDomain']>
+>;
+
+/** A tool whose requests name their domain and nothing more. */
+function connectingTool(says: (domain: string) => HttpRequestAnswer) {
+	const granted = new Set<string>();
+	const asked: string[] = [];
+	let dialogsOpen = 0;
+	commands.toolCall = async (...call) => {
+		const [domain] = call[2] as string[];
+		const allowedForNow = call[6];
+		if (granted.has(domain) || allowedForNow.includes(domain))
+			return { value: `from ${domain}` };
+		return {
+			httpRequestDomainToDecide: {
+				toolName: 'Cançoner',
+				domain,
+				purpose: 'trobar cançons',
+			},
+		};
+	};
+	const person: HttpRequestDecisions = {
+		async decideHttpRequestDomain({ domain }) {
+			asked.push(domain);
+			dialogsOpen += 1;
+			assert.equal(dialogsOpen, 1, 'one dialog at a time');
+			await new Promise(resolve => setTimeout(resolve));
+			dialogsOpen -= 1;
+			const answer = says(domain);
+			if (answer === 'decided') granted.add(domain);
+			return answer;
+		},
+	};
+	const open = () => {
+		const api = new ToolApi({ tool: 'songs' }, undefined, undefined, person);
+		return (domain: string, abandoned?: AbortSignal) =>
+			api.call('httpRequest', [domain], abandoned);
+	};
+	return { asked, open };
+}
+
+test('requests made at once ask once for each domain, one after another', async () => {
+	const { asked, open } = connectingTool(() => 'decided');
+	const request = open();
+	const answers = await Promise.all(
+		['lrclib.net', 'lacuerda.net', 'lrclib.net'].map(domain => request(domain)),
+	);
+	assert.deepEqual(answers, [
+		'from lrclib.net',
+		'from lacuerda.net',
+		'from lrclib.net',
+	]);
+	assert.deepEqual(asked, ['lrclib.net', 'lacuerda.net']);
+});
+
+test('one domain can be let and not another', async () => {
+	const { open } = connectingTool(domain =>
+		domain === 'lrclib.net' ? 'allowedForNow' : 'leftUndecided',
+	);
+	const request = open();
+	const [allowed, other] = await Promise.allSettled(
+		['lrclib.net', 'lacuerda.net'].map(domain => request(domain)),
+	);
+	assert.equal(allowed.status, 'fulfilled');
+	assert.equal(other.status, 'rejected');
+});
+
+test('a domain allowed only this time is asked about once the tool is reopened', async () => {
+	const { asked, open } = connectingTool(() => 'allowedForNow');
+	const request = open();
+	await request('lrclib.net');
+	await request('lrclib.net');
+	assert.equal(asked.length, 1);
+	await open()('lrclib.net');
+	assert.equal(asked.length, 2);
+});
+
+test('a domain left undecided is refused and not asked about again', async () => {
+	const { asked, open } = connectingTool(() => 'leftUndecided');
+	const request = open();
+	await assert.rejects(request('lrclib.net'), /did not let/);
+	await assert.rejects(request('lrclib.net'), /did not let/);
+	assert.equal(asked.length, 1);
+});
+
+test('a request abandoned while the person decides is never sent', async () => {
+	const abandoning = new AbortController();
+	const { asked, open } = connectingTool(() => {
+		abandoning.abort();
+		return 'decided';
+	});
+	const request = open();
+	await assert.rejects(request('lrclib.net', abandoning.signal), {
+		name: 'AbortError',
+	});
+	assert.equal(await request('lrclib.net'), 'from lrclib.net');
+	assert.equal(asked.length, 1);
+});
+
+test('with nobody looking, no request is sent', async () => {
+	connectingTool(() => 'decided');
+	const unseen = new ToolApi({ tool: 'songs' });
+	await assert.rejects(
+		unseen.call('httpRequest', ['lrclib.net']),
+		/nobody is here/,
+	);
 });

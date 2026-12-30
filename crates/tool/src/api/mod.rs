@@ -1,7 +1,7 @@
 mod calls;
 
 pub use calls::{
-    ApiCall, Base64, CallToOtherTools, CreateOperationOptions, HostCall, NodeCall,
+    ApiCall, Base64, CallToOtherTools, CreateOperationOptions, HostCall, HttpRequest, NodeCall,
     StoreBlobOptions, StoreCall,
 };
 

@@ -5,6 +5,7 @@ pub mod editor;
 mod error;
 pub mod error_reports;
 pub mod gateway;
+pub mod http_requests;
 pub mod identity;
 pub mod microphone;
 pub mod notifications;

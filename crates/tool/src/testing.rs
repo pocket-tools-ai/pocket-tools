@@ -66,6 +66,16 @@ impl TestTool {
         self.file(layout::MANIFEST_PATH, manifest)
     }
 
+    pub fn http_request_domains(self, domains: &[&str]) -> Self {
+        let manifest = self.files[layout::MANIFEST_PATH].clone();
+        let mut manifest: Value = serde_json::from_slice(&manifest).expect("a manifest is JSON");
+        let with_purposes = domains
+            .iter()
+            .map(|domain| (domain.to_string(), json!("trobar cançons")));
+        manifest["httpRequestDomains"] = Value::Object(with_purposes.collect());
+        self.file(layout::MANIFEST_PATH, manifest.to_string())
+    }
+
     pub fn icon(self, svg: impl AsRef<[u8]>) -> Self {
         self.file("icon.svg", svg)
     }

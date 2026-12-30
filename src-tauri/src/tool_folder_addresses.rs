@@ -247,7 +247,7 @@ mod tests {
             Some(b"<h1>Hola</h1>"),
             None,
         );
-        let probed = tool_frame::with_error_reporter(&with_probe(b"<h1>Hola</h1>"));
+        let probed = tool_frame::with_first_scripts(&with_probe(b"<h1>Hola</h1>"));
         assert_eq!(page.body(), &probed);
         let draft = served(
             Folder::DraftOfEditor("some-editor"),
@@ -257,7 +257,7 @@ mod tests {
         );
         assert_eq!(
             draft.body(),
-            &tool_frame::with_error_reporter(b"<h1>Hola</h1>")
+            &tool_frame::with_first_scripts(b"<h1>Hola</h1>")
         );
     }
 

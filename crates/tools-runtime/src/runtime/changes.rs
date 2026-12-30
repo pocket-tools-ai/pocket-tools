@@ -1,6 +1,6 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
-use tool::{FunctionHash, OpHash, ToolId};
+use tool::{FunctionHash, HttpRequestDomain, OpHash, ToolId};
 use tool_node::KnownVersions;
 
 use super::ToolsRuntime;
@@ -25,6 +25,7 @@ pub struct ToolsSnapshot {
     records: Vec<ToolRecord>,
     decided_permissions: HashMap<(ToolId, FunctionHash), DecidedPermissions>,
     microphone_permissions: HashMap<ToolId, Permission>,
+    http_request_domain_permissions: HashMap<ToolId, BTreeMap<HttpRequestDomain, Permission>>,
     customizations: HashMap<ToolId, Customization>,
     dismissed_change_requests: HashMap<ToolId, HashSet<OpHash>>,
     seen_change_request_answers: HashMap<ToolId, HashSet<OpHash>>,
@@ -74,6 +75,15 @@ impl ToolsSnapshot {
                 tell(ToolsChange::Tool { tool_id: *tool_id });
             }
         }
+        let (now, then) = (
+            &self.http_request_domain_permissions,
+            &before.http_request_domain_permissions,
+        );
+        for tool_id in now.keys().chain(then.keys()) {
+            if now.get(tool_id) != then.get(tool_id) {
+                tell(ToolsChange::Tool { tool_id: *tool_id });
+            }
+        }
         for (now, then) in [
             (
                 &self.dismissed_change_requests,
@@ -117,6 +127,7 @@ impl ToolsRuntime {
             records: personal.tools.clone(),
             decided_permissions: personal.decided_permissions.clone(),
             microphone_permissions: personal.microphone_permissions.clone(),
+            http_request_domain_permissions: personal.http_request_domain_permissions.clone(),
             customizations: personal.customizations.clone(),
             dismissed_change_requests: personal.dismissed_change_requests.clone(),
             seen_change_request_answers: personal.seen_change_request_answers.clone(),

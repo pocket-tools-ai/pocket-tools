@@ -15,6 +15,7 @@ pub fn typed_commands_and_events() -> Builder<Wry> {
             commands::tools::tool,
             commands::microphone::set_microphone_permission,
             commands::microphone::expect_microphone_request,
+            commands::http_requests::set_http_request_domain_permission,
             commands::tools::change_requests_to_answer,
             commands::tools::my_change_requests,
             commands::tools::withdraw_change_request,

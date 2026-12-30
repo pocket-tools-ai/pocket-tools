@@ -1,4 +1,4 @@
-/* global window, Blob, btoa, console, DOMException, URLSearchParams */
+/* global window, Blob, atob, btoa, console, DOMException, URLSearchParams */
 // The only way out of a tool's sandbox: every call is a message to the app
 // that hosts the tool, and every answer is a message back.
 const pendingCalls = new Map();
@@ -58,12 +58,15 @@ function call(method, ...args) {
 	return sendAndAwaitResult(method, { kind: 'call', method, args });
 }
 
-function sendAndAwaitResult(method, message) {
+function sendAndAwaitResult(method, message, abandoned) {
 	const calledFrom = new Error();
 	return new Promise((resolve, reject) => {
 		const id = ++lastId;
 		pendingCalls.set(id, { resolve, reject, method, calledFrom });
 		send({ ...message, id });
+		abandoned?.addEventListener('abort', () => send({ kind: 'abandon', id }), {
+			once: true,
+		});
 	});
 }
 
@@ -218,6 +221,25 @@ export const callOne = (name, input = {}) => call('callOne', name, input);
  * for what reads: what writes is called with `callOne`.
  */
 export const callAll = (name, input = {}) => call('callAll', name, input);
+
+/** For `fetch.js` alone: a tool calls `fetch`. */
+export async function sendHttpRequest({ body, ...request }, abandoned) {
+	const args = [{ ...request, body: body && toBase64(body) }];
+	const answer = await sendAndAwaitResult(
+		'httpRequest',
+		{ kind: 'call', method: 'httpRequest', args },
+		abandoned,
+	);
+	return { ...answer, body: fromBase64(answer.body) };
+}
+
+function fromBase64(base64) {
+	const binary = atob(base64);
+	const bytes = new Uint8Array(binary.length);
+	for (let at = 0; at < binary.length; at += 1)
+		bytes[at] = binary.charCodeAt(at);
+	return bytes;
+}
 
 /**
  * Resolves with the id of the person using the tool: the `author` of the

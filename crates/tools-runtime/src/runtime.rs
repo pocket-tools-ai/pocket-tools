@@ -3,6 +3,7 @@ mod change_requests;
 mod changes;
 mod customizations;
 mod data_copy;
+mod http_requests;
 mod identity;
 mod microphone;
 mod networks;
@@ -27,6 +28,9 @@ pub use change_requests::{MyChangeRequest, RequestWording};
 pub use changes::{ToolsChange, ToolsSnapshot};
 pub use customizations::{CustomizationState, CustomizationToMerge, KeptBundle};
 pub use data_copy::DataCopy;
+pub use http_requests::{
+    HttpRequestDomainPermission, HttpRequestDomainToDecide, HttpRequestError, HttpResponse,
+};
 pub use identity::{AvatarChange, IdentityPermission};
 pub use networks::{ToolEvent, ToolEventKind};
 pub use shared_bundles::FetchSharedBundleError;
@@ -36,6 +40,7 @@ use crate::{
     data_folder::DataFolder,
     personal_space::{Permission, PersonalOp, PersonalSpace, PersonalSpaceError, ToolRecord},
 };
+use http_requests::HttpRequestSender;
 use networks::Networks;
 
 #[derive(thiserror::Error, Debug)]
@@ -83,6 +88,7 @@ pub struct ToolsRuntime {
     relays: Option<Relays>,
     iroh_relay: Option<RelayUrl>,
     networks: Arc<Networks>,
+    http_request_sender: HttpRequestSender,
     tool_events: tokio::sync::mpsc::UnboundedSender<ToolEvent>,
     compiled: Arc<Mutex<HashMap<ToolId, Arc<Tool>>>>,
     /// Held during each change to a tool's files or record.
@@ -115,6 +121,8 @@ pub struct ToolInfo {
     pub is_author: bool,
     /// None until the person decides.
     pub microphone_permission: Option<Permission>,
+    /// Those it lists in its manifest.
+    pub http_request_domains: Vec<HttpRequestDomainPermission>,
     pub customization: Option<CustomizationState>,
 }
 
@@ -140,6 +148,7 @@ impl ToolsRuntime {
             relays,
             iroh_relay,
             networks: Arc::default(),
+            http_request_sender: HttpRequestSender::new(),
             tool_events: sending,
             compiled: Arc::default(),
             changing: Arc::default(),
@@ -254,14 +263,17 @@ impl ToolsRuntime {
             // Its files no longer make a tool.
             Err(_) => false,
         };
+        let running = self.running_bundle(&record).await;
+        let manifest = self.blobs.manifest(running).await;
+        let domains = manifest
+            .as_ref()
+            .map(|manifest| self.http_request_domain_permissions(tool_id, manifest));
         Ok(ToolInfo {
             id: tool_id,
-            manifest: self
-                .blobs
-                .manifest(self.running_bundle(&record).await)
-                .await,
+            manifest,
             is_author,
             microphone_permission: self.microphone_permission(tool_id),
+            http_request_domains: domains.unwrap_or_default(),
             customization: self.customization_state(&record).await,
         })
     }
@@ -333,6 +345,8 @@ pub async fn run_blocking<T: Send + 'static>(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
     use crate::testing::{Device, MemRelay, record, shopping_list, wait_for_changes};
 
@@ -348,6 +362,7 @@ mod tests {
         let manifest = Some(Manifest {
             name: "Compra".to_string(),
             icon: "icon.svg".to_string(),
+            http_request_domains: BTreeMap::new(),
         });
         let listed = InstalledTool {
             id: compra,
@@ -362,6 +377,7 @@ mod tests {
             manifest,
             is_author: true,
             microphone_permission: None,
+            http_request_domains: Vec::new(),
             customization: None,
         };
         assert_eq!(marta.tools.tool_info(compra).await.unwrap(), about);

@@ -10,6 +10,8 @@ interface PermissionQuestion {
 	text?: string;
 	refuseText?: string;
 	cssClass?: string;
+	/** False where nothing they say is kept. */
+	canAllowAlways?: boolean;
 	/** Gives what takes the content away. `setCanAllow` is for both ways of
 	 * allowing. */
 	mountContent?: (
@@ -20,7 +22,14 @@ interface PermissionQuestion {
 
 /** Null if they leave without deciding, or the tool closes. */
 export function askPermission(
-	{ title, text, refuseText, cssClass, mountContent }: PermissionQuestion,
+	{
+		title,
+		text,
+		refuseText,
+		cssClass,
+		canAllowAlways = true,
+		mountContent,
+	}: PermissionQuestion,
 	toolClosed: AbortSignal,
 ): Promise<PermissionAnswer | null> {
 	return new Promise(resolve => {
@@ -34,26 +43,36 @@ export function askPermission(
 			destroyOnClose: true,
 			verticalButtons: true,
 			buttons: [
+				...(canAllowAlways
+					? [
+							{
+								text: m.permission_allow_always(),
+								strong: true,
+								onClick: () => resolve('always'),
+							},
+						]
+					: []),
 				{
-					text: m.permission_allow_always(),
-					strong: true,
-					onClick: () => resolve('always'),
+					text: m.permission_allow_once(),
+					strong: !canAllowAlways,
+					onClick: () => resolve('once'),
 				},
-				{ text: m.permission_allow_once(), onClick: () => resolve('once') },
 				{
 					text: refuseText ?? m.permission_refuse(),
 					onClick: () => resolve('refused'),
 				},
 			],
 		});
-		const [always, once, refuse] = dialog.el.querySelectorAll('button');
-		always.dataset.testid = 'permission-allow';
+		const buttons = [...dialog.el.querySelectorAll('button')];
+		const [once, refuse] = buttons.slice(-2);
+		const allowing = buttons.slice(0, -1);
+		if (canAllowAlways) buttons[0].dataset.testid = 'permission-allow';
 		once.dataset.testid = 'permission-allow-once';
 		refuse.dataset.testid = 'permission-refuse';
 		const unmountContent = mountContent?.(
 			dialog.el.querySelector('.permission-content')!,
 			canAllow => {
-				for (const button of [always, once]) {
+				for (const button of allowing) {
 					button.disabled = !canAllow;
 					button.classList.toggle('disabled', !canAllow);
 				}

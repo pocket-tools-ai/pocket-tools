@@ -4,6 +4,7 @@ import {
 	type DecisionNeeded,
 	type EphemeralMessage,
 	type GrownLog,
+	type HttpRequestDomainToDecide,
 	type UndecidedCall,
 	type Value,
 	commands,
@@ -21,6 +22,14 @@ export interface BridgedCallDecisions {
 		needed: Extract<DecisionNeeded, { kind: 'confirmation' }>,
 		toolClosed: AbortSignal,
 	): Promise<boolean>;
+}
+
+export interface HttpRequestDecisions {
+	/** One left undecided is not asked about again until the tool is reopened. */
+	decideHttpRequestDomain(
+		needed: HttpRequestDomainToDecide,
+		toolClosed: AbortSignal,
+	): Promise<'decided' | 'allowedForNow' | 'leftUndecided'>;
 }
 
 // One call asks at a time: what the person says to one may settle the next.
@@ -44,21 +53,40 @@ export class ToolApi {
 	/** Closed without deciding: not asked again until the tool is reopened. */
 	private leftUndecided: UndecidedCall[] = [];
 	private allowedForNow: AllowedForNow[] = [];
+	private httpRequestDialogs?: HttpRequestDecisions;
+	private httpRequestDomainsAllowedForNow: string[] = [];
+	/** Since the tool was opened. */
+	private answeredHttpRequestDomains = new Map<
+		string,
+		'decided' | 'allowedForNow' | 'leftUndecided'
+	>();
 	private toolClosed: AbortSignal;
 
 	constructor(
 		origin: CallOrigin,
 		bridgedCallDialogs?: BridgedCallDecisions,
 		toolClosed: AbortSignal = new AbortController().signal,
+		httpRequestDialogs?: HttpRequestDecisions,
 	) {
+		this.httpRequestDialogs = httpRequestDialogs;
 		this.origin = origin;
 		this.bridgedCallDialogs = bridgedCallDialogs;
 		this.toolClosed = toolClosed;
 	}
 
-	/** A call that needs a decision did nothing yet, so it can be made again. */
-	async call(method: string, args: unknown[]): Promise<unknown> {
+	/** A call that needs a decision did nothing yet, so it can be made again,
+	 * unless the tool abandoned it while the person decided. */
+	async call(
+		method: string,
+		args: unknown[],
+		abandoned?: AbortSignal,
+	): Promise<unknown> {
 		const answer = await this.callApp(method, args, null);
+		if (answer.httpRequestDomainToDecide) {
+			await this.decideHttpRequestDomain(answer.httpRequestDomainToDecide);
+			abandoned?.throwIfAborted();
+			return this.call(method, args, abandoned);
+		}
 		if (!answer.decisionNeeded) return answer.value;
 		return inTurn(() => this.callDeciding(method, args));
 	}
@@ -76,7 +104,31 @@ export class ToolApi {
 			this.leftUndecided,
 			this.allowedForNow,
 			confirmedTarget,
+			this.httpRequestDomainsAllowedForNow,
 		);
+	}
+
+	/** Rejects if it is left undecided. Only the asking waits its turn: the
+	 * request may take long. */
+	private decideHttpRequestDomain(needed: HttpRequestDomainToDecide) {
+		return inTurn(async () => {
+			const { domain } = needed;
+			// Else what they said to another request settles this one.
+			if (!this.answeredHttpRequestDomains.has(domain)) {
+				if (this.toolClosed.aborted) throw new Error('the tool was closed');
+				if (!this.httpRequestDialogs)
+					throw new Error('nobody is here to decide where it may connect');
+				const answer = await this.httpRequestDialogs.decideHttpRequestDomain(
+					needed,
+					this.toolClosed,
+				);
+				this.answeredHttpRequestDomains.set(domain, answer);
+				if (answer === 'allowedForNow')
+					this.httpRequestDomainsAllowedForNow.push(domain);
+			}
+			if (this.answeredHttpRequestDomains.get(domain) === 'leftUndecided')
+				throw new Error(`the person did not let the tool connect to ${domain}`);
+		});
 	}
 
 	private async callDeciding(method: string, args: unknown[]) {
