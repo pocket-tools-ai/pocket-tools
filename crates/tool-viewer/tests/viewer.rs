@@ -4,12 +4,17 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio::net::TcpStream;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
-use tool::{BlobHash, BundleHash, GenesisNonce, RulesHash, Tool, TopicId, testing::TestTool};
+use tool::{
+    BlobHash, BundleHash, GenesisNonce, InviteCode, RulesHash, Tool, TopicId, testing::TestTool,
+};
 use tool_node::{
     Blobs, Credentials, ToolNode,
     testing::{MemRelay, open_node_of_installed_tool, until},
 };
-use tool_viewer::{Config, Limits, NEEDS_THE_APP, NEWER_VERSION, OpenTools, router};
+use tool_relay::{InviteLinks, testing::MemInviteLinks};
+use tool_viewer::{
+    Config, LINK_LEADS_NOWHERE, Limits, NEEDS_THE_APP, NEWER_VERSION, OpenTools, router,
+};
 
 struct Martas {
     node: ToolNode,
@@ -17,6 +22,19 @@ struct Martas {
     items: TopicId,
     credentials: Credentials,
     _dir: tempfile::TempDir,
+}
+
+impl Martas {
+    fn links_at(&self, viewer: &Viewer) -> MemInviteLinks {
+        viewer.links.from_device(self.node.author())
+    }
+
+    /// The tool's link is the same whatever version it has whoever opens it install.
+    async fn invites_to(&self, viewer: &Viewer, bundle: BundleHash) -> InviteCode {
+        let links = self.links_at(viewer);
+        let tool = self.node.tool().id();
+        links.publish_invite_link(&tool, &bundle).await.unwrap()
+    }
 }
 
 fn list_of(credentials: &Credentials) -> Arc<Tool> {
@@ -84,6 +102,7 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
 struct Viewer {
     url: String,
     open_tools: OpenTools,
+    links: MemInviteLinks,
     _dir: tempfile::TempDir,
 }
 
@@ -91,11 +110,13 @@ async fn viewer(relay: &MemRelay, limits: Limits) -> Viewer {
     let dir = tempfile::tempdir().unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
+    let links = MemInviteLinks::of_device(tool::Author::fictional("the viewer"));
     let (app, open_tools) = router(Config {
         data_dir: dir.path().to_path_buf(),
         public_urls: vec![url.clone()],
         app_sites: vec!["https://pockettools.ai".to_string()],
         relays: relay.relays(),
+        invite_links: Arc::new(links.clone()),
         iroh_relay: None,
         well_known_dir: None,
         limits,
@@ -112,6 +133,7 @@ async fn viewer(relay: &MemRelay, limits: Limits) -> Viewer {
     Viewer {
         url,
         open_tools,
+        links,
         _dir: dir,
     }
 }
@@ -131,11 +153,15 @@ struct Page {
 }
 
 impl Page {
-    async fn open(viewer: &Viewer, bundle: BundleHash) -> (Page, Value) {
+    async fn open_tool_of(marta: &Martas, viewer: &Viewer, bundle: BundleHash) -> (Page, Value) {
+        Page::open(viewer, marta.invites_to(viewer, bundle).await).await
+    }
+
+    async fn open(viewer: &Viewer, code: InviteCode) -> (Page, Value) {
         let socket_url = format!(
             "{}/__socket/{}",
             viewer.url.replace("http", "ws"),
-            bundle.link_name()
+            code.link_name()
         );
         let (socket, _) = connect_async(socket_url).await.unwrap();
         let mut page = Page {
@@ -210,7 +236,7 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     let marta = marta_shares(&relay, true).await;
     let viewer = viewer(&relay, limits()).await;
     let bundle = marta.bundle;
-    let name = bundle.link_name();
+    let name = marta.invites_to(&viewer, bundle).await.link_name();
 
     let page = get(&format!("{}/{name}#/item/abc/", viewer.url)).await;
     assert_eq!(page.status(), 200);
@@ -238,7 +264,7 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
         assert_eq!(page.status(), 200, "/{typed}");
     }
 
-    let (mut page, ready) = Page::open(&viewer, bundle).await;
+    let (mut page, ready) = Page::open_tool_of(&marta, &viewer, bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
     assert_eq!(ready["name"], "Compra");
     let network = marta.node.tool().id().to_string();
@@ -332,7 +358,7 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     .await;
     assert_eq!(get(&format!("{folder}index.html")).await.status(), 404);
 
-    let (mut page, ready) = Page::open(&viewer, bundle).await;
+    let (mut page, ready) = Page::open_tool_of(&marta, &viewer, bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
     assert_eq!(page.value("listTopics", json!([])).await, json!([]));
     let items = page.value("topic", json!(["items", ""])).await;
@@ -353,7 +379,7 @@ async fn a_bundle_its_author_never_published_is_not_shown() {
         ..limits()
     };
     let viewer = viewer(&relay, limits).await;
-    let (_, failed) = Page::open(&viewer, marta.bundle).await;
+    let (_, failed) = Page::open_tool_of(&marta, &viewer, marta.bundle).await;
     assert_eq!(failed["kind"], "failed", "{failed}");
     assert!(
         failed["reason"].as_str().unwrap().contains("not published"),
@@ -364,7 +390,7 @@ async fn a_bundle_its_author_never_published_is_not_shown() {
     assert_eq!(std::fs::read_dir(networks).unwrap().count(), 0);
 
     let nowhere: BundleHash = "ab".repeat(32).parse().unwrap();
-    let (_, failed) = Page::open(&viewer, nowhere).await;
+    let (_, failed) = Page::open_tool_of(&marta, &viewer, nowhere).await;
     assert_eq!(failed["kind"], "failed", "{failed}");
     marta.node.close().await;
 }
@@ -385,17 +411,20 @@ async fn versions_its_author_never_published_hold_up_nobody() {
         let all_blobs = blobs.blobs_of_every_tool();
         let _kept = all_blobs.put_bundle(forged.bundle()).await.unwrap();
         blobs.upload_bundle(forged.bundle().hash()).await.unwrap();
+        let code = marta.invites_to(&viewer, forged.bundle().hash()).await;
         let url = format!(
             "{}/__socket/{}",
             viewer.url.replace("http", "ws"),
-            forged.bundle().hash().link_name()
+            code.link_name()
         );
         asking.push(connect_async(url).await.unwrap());
+        // Before the link leads to the next.
+        tokio::time::sleep(Duration::from_millis(300)).await;
     }
     tokio::time::sleep(Duration::from_secs(1)).await;
 
     let asked = std::time::Instant::now();
-    let (_, ready) = Page::open(&viewer, marta.bundle).await;
+    let (_, ready) = Page::open_tool_of(&marta, &viewer, marta.bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
     let waited = asked.elapsed();
     assert!(waited < Duration::from_secs(5), "waited {waited:?}");
@@ -447,14 +476,14 @@ async fn a_newest_version_the_relay_fails_to_send_opens_no_older_one() {
     let viewer = viewer(&relay, limits()).await;
 
     relay.fail_to_send_blob(Some(BlobHash::from(new_bundle)));
-    let (_, failed) = Page::open(&viewer, made_up).await;
+    let (_, failed) = Page::open_tool_of(&marta, &viewer, made_up).await;
     assert_eq!(failed["kind"], "failed", "{failed}");
     let reason = failed["reason"].as_str().unwrap();
     assert!(reason.contains("could not be fetched"), "{reason}");
     assert_eq!(viewer.open_tools.open_count(), 0);
 
     relay.fail_to_send_blob(None);
-    let (_page, ready) = Page::open(&viewer, made_up).await;
+    let (_page, ready) = Page::open_tool_of(&marta, &viewer, made_up).await;
     assert!(page_shown(&viewer, &ready).await.contains("Nova"));
 }
 
@@ -470,14 +499,14 @@ async fn a_made_up_version_waits_little_for_a_relay_that_does_not_answer() {
         ..limits()
     };
     let viewer = viewer(&relay, limits).await;
-    let (page, ready) = Page::open(&viewer, marta.bundle).await;
+    let (page, ready) = Page::open_tool_of(&marta, &viewer, marta.bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
     drop(page);
     close_unwatched_tool(&viewer).await;
     relay.delay_listing_changes(Duration::from_secs(120));
 
     let asked = std::time::Instant::now();
-    let (_page, ready) = Page::open(&viewer, made_up).await;
+    let (_page, ready) = Page::open_tool_of(&marta, &viewer, made_up).await;
     assert!(page_shown(&viewer, &ready).await.contains("Compra"));
     let waited = asked.elapsed();
     assert!(waited < Duration::from_secs(20), "waited {waited:?}");
@@ -488,7 +517,7 @@ async fn a_version_just_published_is_waited_for_though_older_ones_are_here() {
     let relay = MemRelay::default();
     let marta = marta_shares(&relay, true).await;
     let viewer = viewer(&relay, limits()).await;
-    let (page, ready) = Page::open(&viewer, marta.bundle).await;
+    let (page, ready) = Page::open_tool_of(&marta, &viewer, marta.bundle).await;
     assert!(page_shown(&viewer, &ready).await.contains("Compra"));
     drop(page);
     close_unwatched_tool(&viewer).await;
@@ -506,7 +535,7 @@ async fn a_version_just_published_is_waited_for_though_older_ones_are_here() {
     marta.node.close_once_delivered(limit).await;
     relay.delay_listing_changes(Duration::from_secs(4));
 
-    let (_page, ready) = Page::open(&viewer, new_bundle).await;
+    let (_page, ready) = Page::open_tool_of(&marta, &viewer, new_bundle).await;
     assert!(page_shown(&viewer, &ready).await.contains("Nova"));
 }
 
@@ -542,14 +571,14 @@ async fn a_new_link_shows_its_version_while_others_look_at_the_one_before() {
     let relay = MemRelay::default();
     let marta = marta_shares(&relay, true).await;
     let viewer = viewer(&relay, Limits::default()).await;
-    let (mut before, ready) = Page::open(&viewer, marta.bundle).await;
+    let (mut before, ready) = Page::open_tool_of(&marta, &viewer, marta.bundle).await;
     assert!(page_shown(&viewer, &ready).await.contains("Compra"));
 
     let new_bundle = publish_showing(&marta, "<h1>Nova</h1>").await;
-    let (_page, ready) = Page::open(&viewer, new_bundle).await;
+    let (_page, ready) = Page::open_tool_of(&marta, &viewer, new_bundle).await;
     assert!(page_shown(&viewer, &ready).await.contains("Nova"));
     assert_eq!(closed_with(&mut before).await, Some(NEWER_VERSION));
-    let (_page, ready) = Page::open(&viewer, marta.bundle).await;
+    let (_page, ready) = Page::open_tool_of(&marta, &viewer, marta.bundle).await;
     assert!(page_shown(&viewer, &ready).await.contains("Nova"));
     assert_eq!(viewer.open_tools.open_count(), 1);
     marta.node.close().await;
@@ -560,7 +589,7 @@ async fn a_page_left_open_moves_to_a_new_version() {
     let relay = MemRelay::default();
     let marta = marta_shares(&relay, true).await;
     let viewer = viewer(&relay, Limits::default()).await;
-    let (mut page, ready) = Page::open(&viewer, marta.bundle).await;
+    let (mut page, ready) = Page::open_tool_of(&marta, &viewer, marta.bundle).await;
     assert!(page_shown(&viewer, &ready).await.contains("Compra"));
 
     publish_showing(&marta, "<h1>Nova</h1>").await;
@@ -593,7 +622,7 @@ async fn a_made_up_version_opens_an_older_one_when_the_newest_is_refused() {
     marta.node.wait_until_relay_has_everything(limit).await;
 
     let viewer = viewer(&relay, limits()).await;
-    let (_page, ready) = Page::open(&viewer, made_up.bundle().hash()).await;
+    let (_page, ready) = Page::open_tool_of(&marta, &viewer, made_up.bundle().hash()).await;
     assert!(page_shown(&viewer, &ready).await.contains("Compra"));
     marta.node.close().await;
 }
@@ -607,7 +636,7 @@ async fn what_nobody_looked_at_for_long_is_let_go() {
         ..limits()
     };
     let viewer = viewer(&relay, limits).await;
-    let (page, ready) = Page::open(&viewer, marta.bundle).await;
+    let (page, ready) = Page::open_tool_of(&marta, &viewer, marta.bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
 
     viewer.open_tools.delete_tools_not_viewed_lately().await;
@@ -623,7 +652,7 @@ async fn what_nobody_looked_at_for_long_is_let_go() {
     let networks = viewer._dir.path().join("networks");
     assert_eq!(std::fs::read_dir(networks).unwrap().count(), 0);
 
-    let (_, ready) = Page::open(&viewer, marta.bundle).await;
+    let (_, ready) = Page::open_tool_of(&marta, &viewer, marta.bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
     marta.node.close().await;
 }
@@ -637,7 +666,7 @@ async fn a_page_has_the_viewer_sync_so_many_topics() {
         ..limits()
     };
     let viewer = viewer(&relay, limits).await;
-    let (mut page, _) = Page::open(&viewer, marta.bundle).await;
+    let (mut page, _) = Page::open_tool_of(&marta, &viewer, marta.bundle).await;
     for key in ["a", "b", "a"] {
         page.value("topic", json!(["items", key])).await;
     }
@@ -649,28 +678,77 @@ async fn a_page_has_the_viewer_sync_so_many_topics() {
             .contains("more than 2 topics")
     );
 
-    let (mut other, _) = Page::open(&viewer, marta.bundle).await;
+    let (mut other, _) = Page::open_tool_of(&marta, &viewer, marta.bundle).await;
     other.value("topic", json!(["items", "c"])).await;
     marta.node.close().await;
 }
 
+async fn wait_for_ready(viewer: &Viewer, code: InviteCode) -> Page {
+    let (page, ready) = Page::open(viewer, code).await;
+    assert_eq!(ready["kind"], "ready", "{ready}");
+    page
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn a_tool_without_an_owner_is_named_and_opens_nothing() {
+async fn a_link_that_was_reset_shows_a_tool_that_is_still_open_no_more() {
     let relay = MemRelay::default();
     let marta = marta_shares(&relay, true).await;
-    let without_owner = marta.node.tool().bundle().clone().without_owner();
-    let blobs = marta.node.blobs();
-    let (bundle, _kept) = blobs
-        .blobs_of_every_tool()
-        .put_bundle(&without_owner)
+    let limits = Limits {
+        check_link_every: Duration::from_millis(200),
+        ..Limits::default()
+    };
+    let viewer = viewer(&relay, limits).await;
+    let old = marta.invites_to(&viewer, marta.bundle).await;
+    let mut looking = wait_for_ready(&viewer, old).await;
+
+    let links = marta.links_at(&viewer);
+    let tool = marta.node.tool().id();
+    let new = links.reset_invite_link(&tool, &marta.bundle).await.unwrap();
+
+    assert_eq!(closed_with(&mut looking).await, Some(LINK_LEADS_NOWHERE));
+    assert_eq!(viewer.open_tools.open_count(), 1);
+    let (_, told) = Page::open(&viewer, old).await;
+    assert_eq!(told, json!({ "kind": "linkLeadsNowhere" }));
+    wait_for_ready(&viewer, new).await;
+    marta.node.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_link_someone_else_made_to_the_tool_leads_nowhere() {
+    let relay = MemRelay::default();
+    let marta = marta_shares(&relay, true).await;
+    let viewer = viewer(&relay, limits()).await;
+    let joan = viewer.links.from_device(tool::Author::fictional("joan"));
+    let tool = marta.node.tool().id();
+    let joans = joan
+        .publish_invite_link(&tool, &marta.bundle)
         .await
         .unwrap();
-    blobs.upload_bundle(bundle).await.unwrap();
-    let viewer = viewer(&relay, limits()).await;
 
-    let (_, told) = Page::open(&viewer, bundle).await;
-    assert_eq!(told["kind"], "startsEmpty");
-    assert_eq!(told["name"], "Compra");
-    assert!(told["icon"].as_str().unwrap().contains("<svg"));
+    let (_, told) = Page::open(&viewer, joans).await;
+
+    assert_eq!(told, json!({ "kind": "linkLeadsNowhere" }));
+    assert_eq!(viewer.open_tools.open_count(), 0);
+    marta.node.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_link_that_can_not_be_checked_shows_nothing_new_and_keeps_what_is_shown() {
+    let relay = MemRelay::default();
+    let marta = marta_shares(&relay, true).await;
+    let limits = Limits {
+        check_link_every: Duration::from_millis(100),
+        ..Limits::default()
+    };
+    let viewer = viewer(&relay, limits).await;
+    let code = marta.invites_to(&viewer, marta.bundle).await;
+    let mut looking = wait_for_ready(&viewer, code).await;
+
+    viewer.links.fail(true);
+
+    let (_, told) = Page::open(&viewer, code).await;
+    assert_eq!(told["kind"], "failed", "{told}");
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(looking.value("me", json!([])).await, Value::Null);
     marta.node.close().await;
 }

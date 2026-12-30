@@ -12,13 +12,13 @@ const textsByLanguage = {
 		appName: 'Eines de Butxaca',
 		opening: 'Obrint l’eina…',
 		failed: 'Aquesta eina no es pot mostrar',
+		linkLeadsNowhere:
+			'Aquest enllaç ja no funciona. Demana’n un de nou a qui te’l va enviar.',
 		reconnecting: 'S’ha perdut la connexió. Tornant-hi…',
 		getApp: 'Descarrega l’app',
 		installApp: 'Instal·la l’app',
 		addTool: 'Ja tinc l’app: afegeix l’eina',
 		dialogTitle: 'Això és una eina d’Eines de Butxaca',
-		startsEmpty:
-			'És una eina de l’aplicació Eines de Butxaca. Comença buida, i serà teva.',
 		dialogText: 'Aquí només la pots mirar. Per fer-la servir:',
 		steps: [
 			'Descarrega’t l’aplicació Eines de Butxaca.',
@@ -35,13 +35,13 @@ const textsByLanguage = {
 		appName: 'Pocket Tools',
 		opening: 'Opening the tool…',
 		failed: 'This tool can’t be shown',
+		linkLeadsNowhere:
+			'This link doesn’t work any more. Ask whoever sent it to you for a new one.',
 		reconnecting: 'The connection was lost. Reconnecting…',
 		getApp: 'Download the app',
 		installApp: 'Install the app',
 		addTool: 'I have the app: add the tool',
 		dialogTitle: 'This is a tool from Pocket Tools',
-		startsEmpty:
-			'It’s a tool of the Pocket Tools app. It starts empty, and it’s yours.',
 		dialogText: 'Here you can only look at it. To use it:',
 		steps: [
 			'Download the Pocket Tools app.',
@@ -61,9 +61,9 @@ const words = navigator.language?.toLowerCase().startsWith('ca')
 document.documentElement.lang = words === textsByLanguage.ca ? 'ca' : 'en';
 document.title = words.appName;
 
-// The link is `/<bundle>`, its hash in base64url, and then, after a `#`,
-// where inside the tool it points.
-const bundle = location.pathname.split('/')[1];
+// The link is `/<invite code>`, in base64url, and then, after a `#`, where
+// inside the tool it points.
+const inviteCode = location.pathname.split('/')[1];
 
 /** Where in the tool the person is: what follows the `#` in the address. */
 function currentRoute() {
@@ -77,7 +77,6 @@ const downloadPage = document.querySelector(
 ).content;
 const frame = document.querySelector('iframe');
 const status = document.querySelector('.status');
-const emptyTool = document.querySelector('.empty-tool');
 // As the app is set up, so its dialog looks the same: iOS on Apple's
 // devices and Material elsewhere, light or dark as the system is.
 const app = new Framework7({
@@ -180,32 +179,19 @@ function showTool() {
 	showStatus('');
 }
 
-function showEmptyTool({ name, icon }) {
-	showStatus('');
-	const image = document.createElement('img');
-	image.src = `data:image/svg+xml,${encodeURIComponent(icon)}`;
-	image.alt = '';
-	const title = document.createElement('h1');
-	title.textContent = name;
-	const explanation = document.createElement('p');
-	explanation.textContent = words.startsEmpty;
-	const addTool = document.createElement('button');
-	addTool.className = 'button button-large button-round';
-	addTool.dataset.testid = 'empty-tool-add';
-	addTool.textContent = words.addTool;
-	addTool.addEventListener('click', addThisToolInTheApp);
-	emptyTool.append(image, title, explanation);
-	emptyTool.insertAdjacentHTML('beforeend', steps);
-	emptyTool.append(
-		linkToGetApp('button button-fill button-large button-round'),
-		addTool,
-	);
-	emptyTool.hidden = false;
+/** For good: nothing of the tool stays on screen. */
+function stopShowingTool(why) {
+	isNothingToShow = true;
+	frame.hidden = true;
+	frame.removeAttribute('src');
+	document.title = words.appName;
+	if (dialog.opened) dialog.close();
+	showStatus(why);
 }
 
-/** What names this tool to the app, in its own link and in the store's. */
+/** What invites to this tool in the app, in its own link and in the store's. */
 function thisToolForTheApp() {
-	const params = new URLSearchParams({ tool: bundle });
+	const params = new URLSearchParams({ invite: inviteCode });
 	const route = currentRoute();
 	if (route) params.set('route', route);
 	return params;
@@ -250,14 +236,10 @@ function handleViewerMessage(message) {
 			showTool();
 			return;
 		case 'failed':
-			showStatus(`${words.failed}: ${message.reason}`);
-			frame.hidden = true;
-			isNothingToShow = true;
+			stopShowingTool(`${words.failed}: ${message.reason}`);
 			return;
-		case 'startsEmpty':
-			document.title = message.name;
-			isNothingToShow = true;
-			showEmptyTool(message);
+		case 'linkLeadsNowhere':
+			stopShowingTool(words.linkLeadsNowhere);
 			return;
 		case 'result':
 			unanswered.delete(message.id);
@@ -274,15 +256,18 @@ function handleViewerMessage(message) {
 let reconnectIn = 1000;
 // What the viewer closes the socket with once the tool has a newer version.
 const NEWER_VERSION = 4000;
+// And once the tool's link was reset.
+const LINK_LEADS_NOWHERE = 4001;
 
 function connect() {
 	const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-	socket = new WebSocket(`${scheme}://${location.host}/__socket/${bundle}`);
+	socket = new WebSocket(`${scheme}://${location.host}/__socket/${inviteCode}`);
 	socket.addEventListener('open', () => (reconnectIn = 1000));
 	socket.addEventListener('message', event =>
 		handleViewerMessage(JSON.parse(event.data)),
 	);
 	socket.addEventListener('close', ({ code }) => {
+		if (code === LINK_LEADS_NOWHERE) stopShowingTool(words.linkLeadsNowhere);
 		if (isNothingToShow) return;
 		// Its calls will never be answered on this socket.
 		for (const id of unanswered) {
@@ -309,7 +294,7 @@ function addressOf(route) {
 async function share({ route, title }) {
 	const url =
 		typeof route === 'string'
-			? `${location.origin}/${bundle}${addressOf(route)}`
+			? `${location.origin}/${inviteCode}${addressOf(route)}`
 			: location.href;
 	if (navigator.share) {
 		try {
@@ -359,7 +344,7 @@ window.addEventListener('message', event => {
 	if (message.kind === 'offerApp' && !dialog.opened) dialog.open();
 	if (message.kind === 'route' && typeof message.route === 'string') {
 		// The address follows the tool, so sharing it shares where one is.
-		history.replaceState(null, '', `/${bundle}${addressOf(message.route)}`);
+		history.replaceState(null, '', `/${inviteCode}${addressOf(message.route)}`);
 	}
 });
 

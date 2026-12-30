@@ -1,8 +1,8 @@
 //! The page sends `{ id, method, args }` for each call. It hears, as JSON:
 //! - `{ kind: "ready", tool, name }` once the tool's node is open, `tool`
 //!   being the folder its files are served from;
-//! - `{ kind: "startsEmpty", name, icon }` for a tool without an owner, which has
-//!   nothing to show, and the socket closes;
+//! - `{ kind: "linkLeadsNowhere" }` if the link was reset, or never was one, and
+//!   the socket closes;
 //! - `{ kind: "failed", reason }` if it can't be opened, and the socket closes;
 //! - `{ kind: "result", id, value }`, `{ kind: "result", id, error }`, or
 //!   `{ kind: "result", id, needsApp: true, error }` for a call only the app
@@ -11,11 +11,13 @@
 //!   as the app tells a tool.
 //!
 //! Once the tool moves to a newer version the socket closes with the code
-//! `NEWER_VERSION`, and the page connects again at once.
+//! `NEWER_VERSION`, and the page connects again at once. Once the tool's link is
+//! reset it closes with `LINK_LEADS_NOWHERE`, and the page shows the tool no more.
 
 use std::{
     collections::HashSet,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
 use axum::{
@@ -30,18 +32,23 @@ use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::{broadcast::error::RecvError, mpsc, oneshot};
-use tool::BundleHash;
+use tool::InviteCode;
 use tool::api::{ApiCall, HostCall, NodeCall};
 use tool_node::{NodeEvent, NodeEvents, ToolNode};
 use tool_store::StoreEvent;
 
-use crate::{AppState, NEEDS_THE_APP, ReadOnlyAnswer, ViewError, bundle_in, decide_for_viewer};
+use crate::{
+    AppState, NEEDS_THE_APP, OpenTools, ReadOnlyAnswer, ViewError, decide_for_viewer,
+    invite_code_in,
+};
 
 /// More than any call of the tool API that only reads.
 const MAX_MESSAGE_BYTES: usize = 64 * 1024;
 const CALLS_AT_ONCE: usize = 16;
 /// The page knows it by this number too.
 pub const NEWER_VERSION: u16 = 4000;
+/// And by this one.
+pub const LINK_LEADS_NOWHERE: u16 = 4001;
 
 #[derive(Deserialize)]
 struct ToolCall {
@@ -54,25 +61,59 @@ struct ToolCall {
 pub(crate) async fn upgrade(
     ws: WebSocketUpgrade,
     State(state): State<AppState>,
-    Path(bundle): Path<String>,
+    Path(invite_code): Path<String>,
 ) -> Response {
-    let Some(bundle) = bundle_in(&bundle) else {
+    let Some(invite_code) = invite_code_in(&invite_code) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     ws.max_message_size(MAX_MESSAGE_BYTES)
-        .on_upgrade(move |socket| serve_page_socket(socket, state, bundle))
+        .on_upgrade(move |socket| serve_page_socket(socket, state, invite_code))
 }
 
-async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHash) {
+/// Why the viewer closes a page's socket, which the page acts upon.
+#[derive(Clone, Copy)]
+enum Closing {
+    NewerVersion,
+    LinkLeadsNowhere,
+}
+
+impl From<Closing> for CloseFrame {
+    fn from(closing: Closing) -> Self {
+        let (code, reason) = match closing {
+            Closing::NewerVersion => (NEWER_VERSION, "newer version"),
+            Closing::LinkLeadsNowhere => (LINK_LEADS_NOWHERE, "the link was reset"),
+        };
+        CloseFrame {
+            code,
+            reason: reason.into(),
+        }
+    }
+}
+
+/// While the relay does not answer, whoever is looking goes on.
+async fn wait_until_link_leads_nowhere(
+    open_tools: &OpenTools,
+    invite_code: &InviteCode,
+    check_every: Duration,
+) {
+    loop {
+        tokio::time::sleep(check_every).await;
+        match open_tools.check_link(invite_code).await {
+            Err(ViewError::LinkLeadsNowhere) => return,
+            Err(error) => tracing::warn!(%error, "a link in use was not checked"),
+            Ok(_) => {}
+        }
+    }
+}
+
+async fn serve_page_socket(socket: WebSocket, state: AppState, invite_code: InviteCode) {
     let (mut to_page, mut from_page) = socket.split();
-    let watching = match state.open_tools.open_tool_for_viewer(bundle).await {
+    let watching = match state.open_tools.open_tool_for_viewer(&invite_code).await {
         Ok(watching) => watching,
         Err(error) => {
-            tracing::info!(%bundle, %error, "not shown");
+            tracing::info!(%error, "not shown");
             let told = match error {
-                ViewError::WithoutOwner { name, icon } => {
-                    json!({ "kind": "startsEmpty", "name": name, "icon": icon })
-                }
+                ViewError::LinkLeadsNowhere => json!({ "kind": "linkLeadsNowhere" }),
                 error => json!({ "kind": "failed", "reason": error.to_string() }),
             };
             let _ = to_page.send(Message::text(told.to_string())).await;
@@ -98,7 +139,7 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHas
     }
 
     let (tell, mut told) = mpsc::channel::<Value>(256);
-    let (tell_replaced, replaced) = oneshot::channel::<()>();
+    let (tell_closing, closing) = oneshot::channel::<Closing>();
     let writing = tokio::spawn(async move {
         let telling = async {
             while let Some(message) = told.recv().await {
@@ -109,18 +150,14 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHas
             }
         };
         // Whatever the old node has not answered by then, it may never answer.
-        let is_replaced = tokio::select! {
-            // Being replaced ends the telling too, just after.
+        let closing = tokio::select! {
+            // Closing ends the telling too, just after.
             biased;
-            Ok(()) = replaced => true,
-            () = telling => false,
+            Ok(closing) = closing => Some(closing),
+            () = telling => None,
         };
-        if is_replaced {
-            let newer_version = CloseFrame {
-                code: NEWER_VERSION,
-                reason: "newer version".into(),
-            };
-            let _ = to_page.send(Message::Close(Some(newer_version))).await;
+        if let Some(closing) = closing {
+            let _ = to_page.send(Message::Close(Some(closing.into()))).await;
         }
     });
     let hearing = tokio::spawn(forward_node_events(node.clone(), events, tell.clone()));
@@ -152,9 +189,16 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, bundle: BundleHas
         }
     };
     tokio::select! {
-        () = taking_calls => drop(tell_replaced),
+        () = taking_calls => drop(tell_closing),
         () = watching.wait_until_node_is_replaced() => {
-            let _ = tell_replaced.send(());
+            let _ = tell_closing.send(Closing::NewerVersion);
+        }
+        () = wait_until_link_leads_nowhere(
+            &state.open_tools,
+            &invite_code,
+            state.config.limits.check_link_every,
+        ) => {
+            let _ = tell_closing.send(Closing::LinkLeadsNowhere);
         }
     }
     hearing.abort();

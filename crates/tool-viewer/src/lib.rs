@@ -15,20 +15,17 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::get,
 };
-use tool::ToolId;
+use tool::{InviteCode, ToolId};
 use tool_node::{RelayUrl, Relays};
+use tool_relay::InviteLinks;
 use tower_governor::{
     GovernorLayer, governor::GovernorConfigBuilder, key_extractor::SmartIpKeyExtractor,
 };
 use tower_http::{catch_panic::CatchPanicLayer, trace::TraceLayer};
 
-pub use read_only::{NEEDS_THE_APP, ReadOnlyAnswer, decide_for_viewer};
-pub use socket::NEWER_VERSION;
-
-fn bundle_in(named: &str) -> Option<tool::BundleHash> {
-    tool::BundleHash::from_link_name(named)
-}
 pub use open_tools::{OpenTools, ViewError, credentials_in};
+pub use read_only::{NEEDS_THE_APP, ReadOnlyAnswer, decide_for_viewer};
+pub use socket::{LINK_LEADS_NOWHERE, NEWER_VERSION};
 
 pub struct Config {
     /// Can be deleted at any time: all of it is fetched again.
@@ -41,6 +38,7 @@ pub struct Config {
     /// they came by. No trailing slash.
     pub app_sites: Vec<String>,
     pub relays: Relays,
+    pub invite_links: Arc<dyn InviteLinks>,
     pub iroh_relay: Option<RelayUrl>,
     pub well_known_dir: Option<PathBuf>,
     pub limits: Limits,
@@ -98,6 +96,8 @@ pub struct Limits {
     /// How long a tool's operations stay once nobody looks at it.
     pub delete_data_after: Duration,
     pub versions_timeout: Duration,
+    /// How long a page left open may go on after its link is reset.
+    pub check_link_every: Duration,
     pub max_open_tools: usize,
     pub topics_per_page: usize,
 }
@@ -108,6 +108,7 @@ impl Default for Limits {
             close_node_after: Duration::from_secs(10 * 60),
             delete_data_after: Duration::from_secs(7 * 24 * 60 * 60),
             versions_timeout: Duration::from_secs(30),
+            check_link_every: Duration::from_secs(10),
             max_open_tools: 64,
             topics_per_page: 64,
         }
@@ -130,7 +131,7 @@ pub async fn router(config: Config) -> anyhow::Result<(Router, OpenTools)> {
     };
     // Each socket may open a tool's node, the costly part.
     let sockets = Router::new()
-        .route("/__socket/{bundle}", get(socket::upgrade))
+        .route("/__socket/{invite_code}", get(socket::upgrade))
         .layer(sockets_limited());
     let router = Router::new()
         .merge(sockets)
@@ -140,8 +141,8 @@ pub async fn router(config: Config) -> anyhow::Result<(Router, OpenTools)> {
         .route("/__viewer/{file}", get(page::asset))
         .route("/__tool/{tool_id}/{*path}", get(tool_file))
         // Where inside the tool goes after a `#`, which browsers don't send.
-        .route("/{bundle}", get(page::host))
-        .route("/{bundle}/", get(page::host))
+        .route("/{invite_code}", get(page::host))
+        .route("/{invite_code}/", get(page::host))
         .layer(CatchPanicLayer::new())
         .layer(TraceLayer::new_for_http())
         .with_state(state);
@@ -169,6 +170,10 @@ fn sockets_limited()
         }
     });
     GovernorLayer::new(config)
+}
+
+fn invite_code_in(named: &str) -> Option<InviteCode> {
+    InviteCode::from_link_name(named)
 }
 
 async fn home(State(state): State<AppState>, headers: HeaderMap) -> Redirect {

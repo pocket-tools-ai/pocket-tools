@@ -4,7 +4,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 
-use crate::{AppState, bundle_in};
+use crate::{AppState, invite_code_in};
 
 const PAGE: &str = include_str!("../page/index.html");
 const HOST_JS: &str = include_str!("../page/host.js");
@@ -32,9 +32,9 @@ fn attribute(text: &str) -> String {
 pub(crate) async fn host(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path(bundle): Path<String>,
+    Path(invite_code): Path<String>,
 ) -> Response {
-    if bundle_in(&bundle).is_none() {
+    if invite_code_in(&invite_code).is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
     let download_page = format!("{}/download/", state.config.app_site_asked(&headers));

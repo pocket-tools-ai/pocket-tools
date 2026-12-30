@@ -2,7 +2,7 @@
 
 use std::{
     collections::BTreeMap,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, MutexGuard},
     time::Duration,
 };
 
@@ -256,6 +256,7 @@ impl BlobRelay for MemRelay {
 struct HeldInviteLinks {
     links: BTreeMap<(Author, ToolId), (InviteCode, BundleHash)>,
     codes_given: u128,
+    is_failing: bool,
 }
 
 impl HeldInviteLinks {
@@ -287,6 +288,18 @@ impl MemInviteLinks {
             held: self.held.clone(),
         }
     }
+
+    pub fn fail(&self, is_failing: bool) {
+        self.held.lock().unwrap().is_failing = is_failing;
+    }
+
+    fn reach(&self) -> Result<MutexGuard<'_, HeldInviteLinks>, anyhow::Error> {
+        let held = self.held.lock().unwrap();
+        if held.is_failing {
+            anyhow::bail!("the relay is down");
+        }
+        Ok(held)
+    }
 }
 
 #[async_trait::async_trait]
@@ -295,7 +308,7 @@ impl InviteLinks for MemInviteLinks {
         &self,
         code: &InviteCode,
     ) -> Result<Option<InvitedTool>, anyhow::Error> {
-        let held = self.held.lock().unwrap();
+        let held = self.reach()?;
         let mut links = held.links.iter();
         Ok(links.find_map(|((author, _), (held_code, bundle))| {
             (held_code == code).then_some(InvitedTool {
@@ -310,7 +323,7 @@ impl InviteLinks for MemInviteLinks {
         author: &Author,
         tool: &ToolId,
     ) -> Result<Option<InviteCode>, anyhow::Error> {
-        let held = self.held.lock().unwrap();
+        let held = self.reach()?;
         Ok(held.links.get(&(*author, *tool)).map(|(code, _)| *code))
     }
 
@@ -319,7 +332,7 @@ impl InviteLinks for MemInviteLinks {
         tool: &ToolId,
         bundle: &BundleHash,
     ) -> Result<InviteCode, anyhow::Error> {
-        let mut held = self.held.lock().unwrap();
+        let mut held = self.reach()?;
         let link = (self.device, *tool);
         let code = match held.links.get(&link) {
             Some((code, _)) => *code,
@@ -334,7 +347,7 @@ impl InviteLinks for MemInviteLinks {
         tool: &ToolId,
         bundle: &BundleHash,
     ) -> Result<InviteCode, anyhow::Error> {
-        let mut held = self.held.lock().unwrap();
+        let mut held = self.reach()?;
         let code = held.new_code();
         held.links.insert((self.device, *tool), (code, *bundle));
         Ok(code)

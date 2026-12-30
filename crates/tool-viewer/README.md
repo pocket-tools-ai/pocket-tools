@@ -1,9 +1,10 @@
 # tool-viewer
 
 What a shared tool's link opens without the app. A tool's link is
-`https://tool.pockettools.ai/<bundle>#<route inside the tool>`, its
-bundle's hash in base64url (43 characters), such
-as `…/<hash>#/item/abc/`. The path names the tool alone; where inside it
+`https://tool.pockettools.ai/<invite code>#<route inside the tool>`, the
+code in base64url (22 characters), such as `…/<code>#/item/abc/`. The relay
+knows which tool the code stands for, until the tool's author resets the link
+([Invite links](../../supabase/README.md#invite-links)). Where inside the tool
 goes after the `#`, which browsers never send to the server:
 
 - where the app is installed, the phone opens it in the app (App Links on
@@ -23,18 +24,24 @@ the one of the address they came by; it has its own subdomains, `tool.` and
 
 The same way the app does, with the same code:
 
-1. The first visit to a link fetches the tool's bundle from the relay, checks
+1. Every visit asks the relay what tool the link's code stands for, also when
+   the tool is open already or was fetched before. It must be a link the
+   tool's own author made. If the code leads nowhere, or the relay can't say,
+   nothing is shown. While someone looks, it is asked again every ten seconds,
+   and once the link was reset the page shows the tool no more; if the relay
+   doesn't answer then, they go on looking.
+2. The first visit to a tool fetches its bundle from the relay, checks
    that its author published that version (as installing it does), and opens
    a node of the tool's network (`tool-node`), on the author's newest version.
    A link to a version the author never published opens the newest one they
    did: anyone can make such a link, and the tool's other visitors wait while
    it opens.
-2. The page puts the tool's files in a sandboxed frame, each served with the
+3. The page puts the tool's files in a sandboxed frame, each served with the
    policy that keeps it to its own folder (`tool-frame`, as in the app).
-3. The tool calls its API as in the app; the page passes each call over a
+4. The tool calls its API as in the app; the page passes each call over a
    WebSocket to the node, which answers from its stores and tells the page
    what the tool hears (new operations, short-lived messages).
-4. Whatever would write (`createOperation`, `storeBlob`, `sendEphemeral`, the
+5. Whatever would write (`createOperation`, `storeBlob`, `sendEphemeral`, the
    private-topic calls, `myKeyBundle`) is refused: the page offers the app in
    Framework7's dialog, as the app's own dialogs look, and once it is
    closed, the tool's call rejects. `readOnly` from `./__api.js` is `true`
@@ -52,10 +59,6 @@ The same way the app does, with the same code:
    (`crates/tauri-plugin-install-referrer`) and offers the tool by itself, so
    the second step is only to open it. Private topics are never shown: the
    viewer's key joins none.
-
-A link to a tool shared empty names a bundle without an owner: there is no
-network to open. The page then shows the tool's name and icon, says that it
-starts empty, and gives the same two steps.
 
 The page around the tool has nothing of its own on screen: the tool takes
 all of it. Its Framework7 (core and the dialog) is bundled from the

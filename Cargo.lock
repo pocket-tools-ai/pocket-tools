@@ -10439,6 +10439,7 @@ dependencies = [
  "tool",
  "tool-frame",
  "tool-node",
+ "tool-relay",
  "tool-store",
  "tower-http",
  "tower_governor",

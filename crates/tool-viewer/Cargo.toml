@@ -21,6 +21,7 @@ tokio = { version = "1", features = ["full"] }
 tool = { workspace = true }
 tool-frame = { workspace = true }
 tool-node = { workspace = true }
+tool-relay = { workspace = true }
 tool-store = { workspace = true }
 tower-http = { version = "0.6", features = ["catch-panic", "trace"] }
 tower_governor = { version = "0.8", default-features = false, features = ["axum"] }
@@ -30,6 +31,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 [dev-dependencies]
 tool = { workspace = true, features = ["testing"] }
 tool-node = { workspace = true, features = ["testing"] }
+tool-relay = { workspace = true, features = ["testing"] }
 reqwest = { version = "0.12", default-features = false }
 tempfile = "3"
 tokio-tungstenite = "0.29"
