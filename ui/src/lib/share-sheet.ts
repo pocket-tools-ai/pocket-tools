@@ -1,17 +1,8 @@
-import { shareFile, shareText } from '@choochmeque/tauri-plugin-sharekit-api';
+import { shareText } from '@choochmeque/tauri-plugin-sharekit-api';
 
-export const openShareSheet = (text: string) =>
-	unlessDismissed(() => shareText(text));
-
-export const openFileShareSheet = (fileUrl: string, title: string) =>
-	unlessDismissed(() =>
-		// A kind of its own that no other app knows: any may take it as a file.
-		shareFile(fileUrl, { mimeType: 'application/octet-stream', title }),
-	);
-
-async function unlessDismissed(share: () => Promise<void>): Promise<void> {
+export async function openShareSheet(text: string) {
 	try {
-		await share();
+		await shareText(text);
 	} catch (error) {
 		// What the plugin rejects with when the sheet is dismissed.
 		const message = error instanceof Error ? error.message : String(error);

@@ -90,6 +90,13 @@ fn parse_tool_link_of_viewer(
     })
 }
 
+/// A phone shares it after the name of what it leads to.
+pub fn tool_link_in_text(text: &str) -> Option<String> {
+    text.split_whitespace()
+        .find(|word| parse_tool_link(word).is_ok())
+        .map(str::to_string)
+}
+
 /// `None` where the app was installed for no tool: the store makes up a referrer then.
 pub fn tool_link_in_referrer(referrer: &str) -> Option<Url> {
     // Whether the store hands it over still percent-encoded, it does not say.
@@ -154,6 +161,17 @@ mod tests {
             found.route.as_deref(),
             Some("/search/?q=pa%20amb%20tom%C3%A0quet")
         );
+    }
+
+    #[test]
+    fn a_link_is_found_in_the_text_it_was_shared_with() {
+        let link = invite_link(&code(), Some("/item/abc/"), Language::Catalan);
+        assert_eq!(
+            tool_link_in_text(&format!("Pa amb tomàquet\n{link}\n")),
+            Some(link)
+        );
+        assert_eq!(tool_link_in_text("https://example.com/ and more"), None);
+        assert_eq!(tool_link_in_text(""), None);
     }
 
     #[test]

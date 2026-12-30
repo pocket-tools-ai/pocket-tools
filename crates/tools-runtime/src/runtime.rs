@@ -217,11 +217,6 @@ impl ToolsRuntime {
         Ok(())
     }
 
-    pub async fn pack_as_tool_file(&self, tool_id: ToolId) -> Result<Vec<u8>, ToolsRuntimeError> {
-        let record = self.tool_record(tool_id)?;
-        Ok(self.read_bundle(record.bundle_hash).await?.to_zip()?)
-    }
-
     pub async fn installed_tools(&self) -> Vec<InstalledTool> {
         let mut installed = Vec::new();
         for record in self.tool_records() {

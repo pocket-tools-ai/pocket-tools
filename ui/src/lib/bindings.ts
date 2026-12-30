@@ -30,6 +30,8 @@ export const commands = {
 	deleteTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("delete_tool", { toolId }, options),
 	/**  False on a phone, which shows the tool in the one window it has. */
 	showToolWindow: (toolId: string, route: string | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("show_tool_window", { toolId, route }, options),
+	/**  So that what is pasted into the launcher and is none is left alone. */
+	toolLinkInText: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("tool_link_in_text", { text }, options),
 	checkToolLink: (link: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolToInstallCheck>("check_tool_link", { link }, options),
 	/**  `file` is a URL the system opened the app with, or the path of a file dropped on it. */
 	checkToolFile: (file: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolToInstallCheck>("check_tool_file", { file }, options),
@@ -39,9 +41,6 @@ export const commands = {
 	inviteLink: (toolId: string, route: string | null, language: Language, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("invite_link", { toolId, route, language }, options),
 	/**  The new link, once the one before lets nobody else in. */
 	resetInviteLink: (toolId: string, language: Language, options?: InvokeOptions) => __TAURI_INVOKE<string>("reset_invite_link", { toolId, language }, options),
-	/**  Where it can be handed to another app from, which a phone has no other place for. */
-	toolFileToShare: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("tool_file_to_share", { toolId }, options),
-	saveToolFile: (toolId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_tool_file", { toolId, path }, options),
 	catchUpOnChangeRequests: (options?: InvokeOptions) => __TAURI_INVOKE<null>("catch_up_on_change_requests", undefined, options),
 	cloneTool: (toolId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("clone_tool", { toolId, name }, options),
 	takeOpenRequests: (options?: InvokeOptions) => __TAURI_INVOKE<OpenRequest[]>("take_open_requests", undefined, options),

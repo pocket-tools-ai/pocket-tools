@@ -1,5 +1,5 @@
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 use tool::{OpHash, ToolId};
 
 use super::{CommandError, run_and_report_changed_tools};
@@ -166,6 +166,13 @@ pub async fn check_tool_link(
     })
 }
 
+/// So that what is pasted into the launcher and is none is left alone.
+#[tauri::command]
+#[specta::specta]
+pub fn tool_link_in_text(text: String) -> Option<String> {
+    links::tool_link_in_text(&text)
+}
+
 /// `file` is a URL the system opened the app with, or the path of a file dropped on it.
 #[tauri::command]
 #[specta::specta]
@@ -256,52 +263,6 @@ pub async fn reset_invite_link(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn save_tool_file(
-    tools: State<'_, ToolsRuntime>,
-    tool_id: ToolId,
-    path: std::path::PathBuf,
-) -> Result<(), CommandError> {
-    std::fs::write(path, tools.pack_as_tool_file(tool_id).await?)?;
-    Ok(())
-}
-
-/// Where it can be handed to another app from, which a phone has no other place for.
-#[tauri::command]
-#[specta::specta]
-pub async fn tool_file_to_share(
-    app: AppHandle,
-    tools: State<'_, ToolsRuntime>,
-    tool_id: ToolId,
-) -> Result<String, CommandError> {
-    let name = tools.compiled_tool(tool_id).await?.name().to_string();
-    let contents = tools.pack_as_tool_file(tool_id).await?;
-    let dir = app.path().app_cache_dir()?.join("tool-files-to-share");
-    // Those shared before: whichever app took one has read it by now.
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir)?;
-    let file = dir.join(tool_file_name(&name));
-    std::fs::write(&file, contents)?;
-    let url = tauri::Url::from_file_path(&file).map_err(|()| "the file has no address")?;
-    Ok(url.into())
-}
-
-/// The tool's name, but for what a file's name can't have.
-fn tool_file_name(tool_name: &str) -> String {
-    let name: String = tool_name
-        .chars()
-        .map(|c| {
-            if c.is_control() || r#"/\:*?"<>|"#.contains(c) {
-                '-'
-            } else {
-                c
-            }
-        })
-        .collect();
-    format!("{}.tool", name.trim_matches(['.', ' ']))
-}
-
-#[tauri::command]
-#[specta::specta]
 pub async fn clone_tool(
     tools: State<'_, ToolsRuntime>,
     tool_id: ToolId,
@@ -317,18 +278,4 @@ pub async fn catch_up_on_change_requests(
 ) -> Result<(), CommandError> {
     tools.fetch_change_requests_of_all_tools().await;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_tools_file_is_named_after_it() {
-        assert_eq!(
-            tool_file_name("Llista de la compra"),
-            "Llista de la compra.tool"
-        );
-        assert_eq!(tool_file_name("../qui sap?"), "-qui sap-.tool");
-    }
 }

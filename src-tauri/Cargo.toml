@@ -34,7 +34,6 @@ specta = { workspace = true }
 sys-locale = "0.3"
 tauri = { version = "2.12.4", features = ["devtools"] }
 tauri-plugin-deep-link = "2"
-tauri-plugin-dialog = "2"
 tauri-plugin-foreground-service = { workspace = true }
 tauri-plugin-fs = "2"
 tauri-plugin-http = "~2.9"

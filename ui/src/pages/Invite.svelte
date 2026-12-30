@@ -2,7 +2,6 @@
 	import {
 		mdiCheck,
 		mdiContentCopy,
-		mdiFileExportOutline,
 		mdiLinkVariantRemove,
 		mdiShareVariantOutline,
 	} from '@mdi/js';
@@ -28,7 +27,6 @@
 	import { qrCode } from '../lib/qr-code';
 	import { toolQueries } from '../lib/queries/tools';
 	import { openShareSheet } from '../lib/share-sheet';
-	import { exportTool } from '../lib/tool-actions';
 
 	let { f7route }: { f7route: { params: { toolId: string } } } = $props();
 
@@ -105,7 +103,6 @@
 						{/snippet}
 					</ListItem>
 				{/if}
-				{#if tool}{@render exportAsFile()}{/if}
 			</List>
 
 			{#if tool?.isAuthor}
@@ -136,30 +133,13 @@
 					{m.account_try_again()}
 				</Button>
 			</Block>
-			{#if tool}<List insetIos strongIos>{@render exportAsFile()}</List>{/if}
 		{:else if linkQuery.isPending}
 			<Block class="text-align-center"><Preloader /></Block>
 		{:else}
 			<Block data-testid="invite-none"><p>{m.tool_invite_none()}</p></Block>
-			{#if tool}<List insetIos strongIos>{@render exportAsFile()}</List>{/if}
 		{/if}
 	</div>
 </Page>
-
-{#snippet exportAsFile()}
-	<ListItem
-		link="#"
-		noChevron
-		title={m.tool_invite_export()}
-		footer={m.tool_invite_export_hint()}
-		data-testid="invite-export"
-		onClick={() => tool && exportTool(tool)}
-	>
-		{#snippet media()}
-			<MdiIcon path={mdiFileExportOutline} />
-		{/snippet}
-	</ListItem>
-{/snippet}
 
 <style>
 	/* On a wide screen, what is read is kept to a column. */

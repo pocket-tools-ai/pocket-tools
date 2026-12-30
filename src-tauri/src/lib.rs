@@ -247,7 +247,6 @@ pub fn run() {
         // The coding agent calls the agent gateway past what a webview may fetch.
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_store::Builder::default().build())
-        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_google_auth::init())
         .plugin(tauri_plugin_sharekit::init())

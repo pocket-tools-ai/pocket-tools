@@ -1,4 +1,3 @@
-import { save } from '@tauri-apps/plugin-dialog';
 import { f7 } from 'framework7-svelte';
 
 import { commands } from './bindings';
@@ -9,7 +8,7 @@ import { getLocale } from './paraglide/runtime.js';
 import { mutate, queryClient } from './queries/client';
 import { type Tool, toolQueries } from './queries/tools';
 import { showShareDialog } from './share-dialog';
-import { openFileShareSheet, openShareSheet } from './share-sheet';
+import { openShareSheet } from './share-sheet';
 import { showEditor } from './show-editor';
 
 export async function editTool(tool: Tool) {
@@ -49,26 +48,6 @@ export async function shareInTool(
 		title: title ?? m.tool_share_title({ name: tool.name }),
 		explanation: m.tool_share_item_explanation(),
 		link,
-	});
-}
-
-/** A computer saves it where the person says; a phone hands it to whichever app
- * they choose. */
-export async function exportTool(tool: Tool) {
-	if (!f7.device.desktop) {
-		await alertOnFailure(m.tool_save_failed(), async () =>
-			openFileShareSheet(await commands.toolFileToShare(tool.id), tool.name),
-		);
-		return;
-	}
-	const path = await save({
-		defaultPath: `${tool.name}.tool`,
-		filters: [{ name: m.tool_file_kind(), extensions: ['tool'] }],
-	});
-	if (!path) return;
-	await alertOnFailure(m.tool_save_failed(), async () => {
-		await commands.saveToolFile(tool.id, path);
-		toast(m.tool_saved_file());
 	});
 }
 

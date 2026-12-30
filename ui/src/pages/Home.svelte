@@ -29,6 +29,7 @@
 	} from '../lib/first-steps.svelte';
 	import { areOpenRequestsUnderWay } from '../lib/open-requests-under-way.svelte';
 	import { m } from '../lib/paraglide/messages.js';
+	import { openPastedToolLink } from '../lib/paste-tool-link';
 	import { showEditor } from '../lib/show-editor';
 	import { countUnseenAnswers } from '../lib/change-request-answers';
 	import {
@@ -86,6 +87,11 @@
 	});
 	$effect(() => {
 		if (stepToExplain) explainOnce(stepToExplain);
+	});
+	$effect(() => {
+		if (!isOnScreen) return;
+		document.addEventListener('paste', openPastedToolLink);
+		return () => document.removeEventListener('paste', openPastedToolLink);
 	});
 	const title = $derived(TABS.find(tab => tab.id === shown)!.title());
 

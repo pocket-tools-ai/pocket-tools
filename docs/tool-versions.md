@@ -456,9 +456,12 @@ be rules the tool had before, Accept is refused, as for any edit.
 Long-press a tool in the launcher → **Convida** opens a page with its link: as
 a QR code, as text, to copy and to share. Whoever opens the link joins the
 tool's network and sees all that is public in it. Private topics stay with
-their members. The page also exports the tool as a `.tool` file, which is the
-same tool, genesis included, and its author can reset the link there (see
+their members. Its author can reset the link there (see
 [Installing](#installing)).
+
+A link is opened from anywhere on the device, or pasted into the launcher:
+between two instances of `just dev`, copying it in one and pressing Ctrl+V in
+the other is enough.
 
 Sharing one thing from inside a tool shares the same link, with where that
 thing is after it.

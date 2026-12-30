@@ -169,6 +169,15 @@ export async function agreeToInstall(app: App, timeout = UI_TIMEOUT) {
 	await buttons()[1].click();
 }
 
+/** With nothing on the page to paste into. */
+export async function paste(app: App, text: string) {
+	await app.browser.execute(text => {
+		const clipboardData = new DataTransfer();
+		clipboardData.setData('text/plain', text);
+		document.dispatchEvent(new ClipboardEvent('paste', { clipboardData }));
+	}, text);
+}
+
 export async function webLink(app: App): Promise<string> {
 	return app.browser.execute(() => window.appForTests.shareLink());
 }

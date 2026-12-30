@@ -5,12 +5,15 @@ import { after, describe } from 'node:test';
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
+	agreeToInstall,
 	asAppLink,
 	dialog,
 	installToolFile,
 	leaveTool,
+	paste,
 	showInvite,
 	shownInviteLink,
+	untilToolShown,
 } from '../setup/gestures.ts';
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
 import { addItem, topicId, untilItemTexts } from '../setup/tool-api.ts';
@@ -76,17 +79,27 @@ describe('an invite link that its author resets', () => {
 		);
 	});
 
-	step('the old link lets nobody in, and the new one does', async () => {
-		let joan = await devices.launch('joan', [asAppLink(oldLink)]);
-		await joan.browser.waitUntil(
-			async () =>
-				(await dialog(joan).isExisting()) &&
-				/no funciona/.test(await dialog(joan).getText()),
-			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the old link still led somewhere' },
-		);
-		await joan.quit();
-		joan = await devices.launchToInstall('joan', asAppLink(newLink));
-		assert.equal(await topicId(joan, 'items'), items);
-		await untilItemTexts(joan, items, ['pomes']);
-	});
+	step(
+		'the old link lets nobody in, and the new one, pasted, does',
+		async () => {
+			const joan = await devices.launch('joan', [asAppLink(oldLink)]);
+			await joan.browser.waitUntil(
+				async () =>
+					(await dialog(joan).isExisting()) &&
+					/no funciona/.test(await dialog(joan).getText()),
+				{
+					timeout: SYNC_TIMEOUT,
+					timeoutMsg: 'the old link still led somewhere',
+				},
+			);
+			await dialog(joan).$('.dialog-button').click();
+			await dialog(joan).waitForExist({ reverse: true });
+			await joan.untilPage('launcher-page');
+			await paste(joan, newLink);
+			await agreeToInstall(joan, SYNC_TIMEOUT);
+			await untilToolShown(joan, SYNC_TIMEOUT);
+			assert.equal(await topicId(joan, 'items'), items);
+			await untilItemTexts(joan, items, ['pomes']);
+		},
+	);
 });
