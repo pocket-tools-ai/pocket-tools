@@ -73,12 +73,12 @@ describe('a tool shared again after the app was reopened', () => {
 		const offer = browser.$('[data-testid="needs-app-dialog"]');
 		await offer.waitForDisplayed();
 		await browser.$('[data-testid="needs-app-add-tool"]').click();
-		const bundle = new URL(link).pathname.split('/')[1];
+		const code = new URL(link).pathname.split('/')[1];
 		const navigatedTo = await browser
 			.$('html')
 			.getAttribute('data-navigated-to');
 		assert.ok(
-			navigatedTo?.startsWith(`einesdebutxaca://install?tool=${bundle}`),
+			navigatedTo?.startsWith(`einesdebutxaca://install?invite=${code}`),
 			`adding the tool led to ${navigatedTo}, not to the app`,
 		);
 		// As when the app opens over the browser.

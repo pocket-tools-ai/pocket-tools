@@ -3,9 +3,7 @@ use std::{
     sync::Arc,
 };
 
-use tool::{
-    MANIFEST_PATH, Problem, Tool, ToolBundle, ToolId, is_a_rule, is_written_only_by_the_app,
-};
+use tool::{MANIFEST_PATH, Problem, Tool, ToolBundle, ToolId, is_written_only_by_the_app};
 
 use crate::{
     blank,
@@ -25,7 +23,6 @@ const NAME_IT: &str = include_str!("requests/name_it.md").trim_ascii_end();
 const DESCRIBE: &str = include_str!("requests/describe.md").trim_ascii_end();
 const SUMMARIZE: &str = include_str!("requests/summarize.md").trim_ascii_end();
 const RESOLVE: &str = include_str!("requests/resolve.md").trim_ascii_end();
-const MERGE_CUSTOMIZATION: &str = include_str!("requests/merge_customization.md").trim_ascii_end();
 const CHECK_FAILS: &str = include_str!("requests/check_fails.md").trim_ascii_end();
 
 pub enum Request<'a> {
@@ -44,14 +41,6 @@ pub enum Request<'a> {
         authors_version: &'a ToolBundle,
     },
     Resolve(&'a [Conflict]),
-    /// The person's customization, made on `made_on`, onto the author's newer
-    /// version: what came over by itself is in the draft already.
-    MergeCustomization {
-        made_on: &'a ToolBundle,
-        authors_version: &'a ToolBundle,
-        conflicts: &'a [Conflict],
-        language: &'a str,
-    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,9 +126,7 @@ fn list_of_tools(tools: &[Arc<Tool>]) -> String {
 impl Request<'_> {
     fn mode(&self) -> Mode {
         match self {
-            Request::Change(_) | Request::Resolve(_) | Request::MergeCustomization { .. } => {
-                Mode::Change
-            }
+            Request::Change(_) | Request::Resolve(_) => Mode::Change,
             Request::Question(_) | Request::Describe { .. } | Request::Summarize { .. } => {
                 Mode::Question
             }
@@ -176,25 +163,6 @@ impl Request<'_> {
                 for conflict in *conflicts {
                     asked.push_str(&format!(
                         "\n\n## {}\n\nAs it was when they made their change:\n{}\n\nAs the tool has it now, which is the draft's:\n{}\n\nAs their change has it:\n{}",
-                        conflict.path,
-                        shown(conflict.base.as_ref()),
-                        shown(conflict.newest.as_ref()),
-                        shown(conflict.request.as_ref()),
-                    ));
-                }
-                asked
-            }
-            Request::MergeCustomization {
-                made_on,
-                authors_version,
-                conflicts,
-                language,
-            } => {
-                let mut asked = format!("{MERGE_CUSTOMIZATION} Answer in {language}.");
-                asked.push_str(&rules_changed_shown(made_on, authors_version));
-                for conflict in *conflicts {
-                    asked.push_str(&format!(
-                        "\n\n## {}\n\nAs it was when they changed it:\n{}\n\nAs the author has it now, which is the draft's:\n{}\n\nAs the person had it:\n{}",
                         conflict.path,
                         shown(conflict.base.as_ref()),
                         shown(conflict.newest.as_ref()),
@@ -242,8 +210,7 @@ impl Attempt {
             draft: draft.clone(),
             other_tools,
             name_at_start: draft.name(),
-            // What came over by itself was never checked together.
-            checked: !matches!(request, Request::MergeCustomization { .. }),
+            checked: true,
         };
         let files = format!(
             "\n\nThe tool's files now:\n{}",
@@ -366,14 +333,6 @@ impl Attempt {
         self.draft.next_version()
     }
 
-    /// For a draft not known to work as it is, such as a customization not merged
-    /// yet. A question changes nothing, so it is never checked.
-    pub fn require_check(&mut self) {
-        if matches!(self.mode, Mode::Change) {
-            self.checked = false;
-        }
-    }
-
     pub fn is_unchecked(&self) -> bool {
         !self.checked
     }
@@ -442,19 +401,6 @@ fn changed_files_shown(was: &ToolBundle, asks: &ToolBundle) -> String {
                 "\n\n## {path}\n\nAs it was:\n{}\n\nAs they would have it:\n{}",
                 shown(was),
                 shown(asks),
-            )
-        })
-        .collect()
-}
-
-fn rules_changed_shown(was: &ToolBundle, now: &ToolBundle) -> String {
-    differing_files(was, now)
-        .filter(|(path, ..)| is_a_rule(path))
-        .map(|(path, was, now)| {
-            format!(
-                "\n\n## {path}\n\nAs it was when they changed the tool:\n{}\n\nAs the author has it now:\n{}",
-                shown(was),
-                shown(now),
             )
         })
         .collect()

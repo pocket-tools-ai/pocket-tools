@@ -35,7 +35,7 @@ async fn decide(runtime: &ToolsRuntime, needed: DecisionNeeded) {
 async fn a_program_without_a_screen_creates_tools_and_carries_calls_between_them() {
     let folder = tempfile::tempdir().unwrap();
     let data_folder = DataFolder::new(folder.path().into()).unwrap();
-    let (runtime, _) = ToolsRuntime::open_in(data_folder, None, None)
+    let (runtime, _) = ToolsRuntime::open_in(data_folder, None, None, None)
         .await
         .unwrap();
     let greeting = definition("greeting", json!({ "readOnlyHint": true }));

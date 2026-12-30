@@ -50,7 +50,7 @@ They are asked **when a request goes to an undecided domain**, never before:
 not on installing the tool, and only about the domains it is really going to.
 It asks as for [the microphone](microphone.md) (**Permet sempre**, **Només
 aquesta vegada**, **No ho permetis**), and the request waits.
-What they change later in the manage page counts from the next request.
+What they change later in the **Permisos** page counts from the next request.
 
 **Each domain is one question**, and requests made at once are asked about one
 after another: a single question with several to choose from left unclear what
@@ -66,7 +66,7 @@ person decides and with nothing of the tool's: no other service learns what
 each person's tools connect to.
 
 A new version that lists one more domain gets nothing from it until then, since
-nobody has said anything of it. In the tool's manage page there is a switch for
+nobody has said anything of it. In the tool's **Permisos** page there is a switch for
 each domain it lists.
 
 It is kept in their personal space (`SetHttpRequestDomainPermission`), domain

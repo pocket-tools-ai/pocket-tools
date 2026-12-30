@@ -50,26 +50,44 @@ pub fn shopping_list() -> TestTool {
 }
 
 pub use tool_node::testing::MemRelay;
+pub use tool_relay::testing::MemInviteLinks;
 
 pub struct Device {
     _folder: tempfile::TempDir,
     data_folder: DataFolder,
+    pub invite_links: MemInviteLinks,
     pub tools: ToolsRuntime,
     tool_events: std::sync::Mutex<UnboundedReceiver<ToolEvent>>,
 }
 
 impl Device {
     pub async fn new(relay: &MemRelay) -> Device {
+        Device::reaching(relay, |author| MemInviteLinks::of_device(author)).await
+    }
+
+    /// Someone else's, that reaches the same invite links.
+    pub async fn another_device(&self, relay: &MemRelay) -> Device {
+        Device::reaching(relay, |author| self.invite_links.from_device(author)).await
+    }
+
+    async fn reaching(relay: &MemRelay, links_of: impl FnOnce(Author) -> MemInviteLinks) -> Device {
         let folder = tempfile::tempdir().unwrap();
         let data_folder = DataFolder::new(folder.path().into()).unwrap();
         // No iroh relay: devices in a test reach each other on this computer.
-        let (tools, tool_events) =
-            ToolsRuntime::open_in(data_folder.clone(), Some(relay.relays()), None)
-                .await
-                .unwrap();
+        let credentials = data_folder.credentials().unwrap();
+        let invite_links = links_of(tool_node::author(&credentials.verifying_key()));
+        let (tools, tool_events) = ToolsRuntime::open_in(
+            data_folder.clone(),
+            Some(relay.relays()),
+            Some(Arc::new(invite_links.clone())),
+            None,
+        )
+        .await
+        .unwrap();
         Device {
             _folder: folder,
             data_folder,
+            invite_links,
             tools,
             tool_events: std::sync::Mutex::new(tool_events),
         }
@@ -118,7 +136,7 @@ impl Device {
     }
 
     pub async fn share(&self, tool_id: ToolId) -> BundleHash {
-        self.tools.upload_authors_version(tool_id).await.unwrap()
+        self.tools.upload_installed_version(tool_id).await.unwrap()
     }
 
     pub fn network_dirs(&self) -> Vec<PathBuf> {

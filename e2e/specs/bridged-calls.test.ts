@@ -10,7 +10,7 @@ import {
 	inToolWindow,
 	installToolFile,
 	leaveTool,
-	openManagePage,
+	openPermissionsPage,
 	untilToolShown,
 	untilToolText,
 } from '../setup/gestures.ts';
@@ -99,10 +99,10 @@ describe('a tool that calls another', () => {
 	}
 
 	step('no longer reads it once the person takes that back', async () => {
-		await openManagePage(marta, 'Receptes');
-		await marta.untilPage('tool-manage-page');
+		await openPermissionsPage(marta, 'Receptes');
+		await marta.untilPage('tool-permissions-page');
 		await marta.browser
-			.$('[data-testid="tool-manage-bridged-call"] .item-link')
+			.$('[data-testid="tool-permissions-bridged-call"] .item-link')
 			.click();
 		await marta.untilPage('bridged-call-page');
 		await touchListSwitch();

@@ -32,23 +32,19 @@ export const commands = {
 	deleteTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("delete_tool", { toolId }, options),
 	/**  False on a phone, which shows the tool in the one window it has. */
 	showToolWindow: (toolId: string, route: string | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("show_tool_window", { toolId, route }, options),
+	/**  So that what is pasted into the launcher and is none is left alone. */
+	toolLinkInText: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("tool_link_in_text", { text }, options),
 	checkToolLink: (link: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolToInstallCheck>("check_tool_link", { link }, options),
 	/**  `file` is a URL the system opened the app with, or the path of a file dropped on it. */
 	checkToolFile: (file: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolToInstallCheck>("check_tool_file", { file }, options),
 	install: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("install", { pendingId }, options),
 	cancelInstall: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_install", { pendingId }, options),
-	shareTool: (toolId: string, route: string | null, language: Language, options?: InvokeOptions) => __TAURI_INVOKE<string>("share_tool", { toolId, route, language }, options),
-	shareToolEmpty: (toolId: string, language: Language, options?: InvokeOptions) => __TAURI_INVOKE<string>("share_tool_empty", { toolId, language }, options),
-	saveToolFile: (toolId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_tool_file", { toolId, path }, options),
+	/**  `None` while its author has invited nobody, for someone else's tool that came in a file. */
+	inviteLink: (toolId: string, route: string | null, language: Language, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("invite_link", { toolId, route, language }, options),
+	/**  The new link, once the one before lets nobody else in. */
+	resetInviteLink: (toolId: string, language: Language, options?: InvokeOptions) => __TAURI_INVOKE<string>("reset_invite_link", { toolId, language }, options),
 	catchUpOnChangeRequests: (options?: InvokeOptions) => __TAURI_INVOKE<null>("catch_up_on_change_requests", undefined, options),
 	cloneTool: (toolId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("clone_tool", { toolId, name }, options),
-	/**  Back to the author's version, without the person's changes. */
-	removeCustomization: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("remove_customization", { toolId }, options),
-	/**
-	 *  Another of the person's devices may have moved the tool on: what is told after
-	 *  is whether it still diverges once brought along here.
-	 */
-	bringCustomizationAlong: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<CustomizationState | null>>("bring_customization_along", { toolId }, options),
 	takeOpenRequests: (options?: InvokeOptions) => __TAURI_INVOKE<OpenRequest[]>("take_open_requests", undefined, options),
 	/**
 	 *  Once the person answered. Until then it is offered each time the app starts: they may close it
@@ -94,8 +90,6 @@ export const commands = {
 	createTool: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("create_tool", { editorId }, options),
 	publishNewVersion: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("publish_new_version", { editorId }, options),
 	createChangeRequest: (editorId: string, title: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("create_change_request", { editorId, title, summary }, options),
-	/**  Someone else's tool, changed for this person alone: nothing goes to its author. */
-	customizeTool: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("customize_tool", { editorId }, options),
 	acceptChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("accept_change_request", { editorId }, options),
 	discardEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("discard_editing", { editorId }, options),
 	/**  `None` in a build without an agent gateway. */
@@ -152,12 +146,7 @@ export type AgentRequest = { kind: "change"; request: string } | { kind: "questi
  *  Brings the change request's side of the conflicts into the draft. Only once: if this does
  *  not finish, they stay as the newest version has them.
  */
-{ kind: "resolution" } | 
-/**
- *  Merges the customization onto the author's newer version, told in `language` as
- *  `Description` is.
- */
-{ kind: "customizationMerge"; language: string };
+{ kind: "resolution" };
 
 /**  Until the tool that calls is closed. Nothing is kept. */
 export type AllowedForNow = {
@@ -232,13 +221,6 @@ export type CrashOutsideRust = {
 	stack: string,
 };
 
-export type CustomizationState = "applied" | 
-/**
- *  The author changed the same files since, or the rules: their version runs
- *  until the person merges the two.
- */
-"diverged";
-
 export type DecisionNeeded = 
 /**
  *  Answered with `set_bridged_call_permissions`, `AllowedForNow` or
@@ -254,15 +236,10 @@ export type EditorMode = "creating" |
 /**  The person's own tool. */
 "editing" | 
 /**
- *  Someone else's tool, whose author can get the customization as a change
- *  request too.
+ *  Someone else's tool: the author gets the changes as a change request, and they
+ *  run for nobody until they are accepted.
  */
-"customizing" | 
-/**
- *  The person's customization of someone else's tool, which diverged, being
- *  merged onto the author's newer version.
- */
-"mergingCustomization" | 
+"proposing" | 
 /**  A change request to the person's own tool. */
 "tryingRequest";
 
@@ -329,7 +306,6 @@ export type InstalledTool = {
 	manifest: Manifest | null,
 	runningBundle: string,
 	isIdentityTool: boolean,
-	customization: CustomizationState | null,
 };
 
 export type Language = "ca" | "en";
@@ -424,24 +400,10 @@ export type ShownDraft = {
 	/**  Changes whenever the draft must be shown anew. */
 	filesHash: string,
 	/**
-	 *  Files that both the change request, or the customization, and the newest
-	 *  version changed, not resolved yet.
+	 *  Files that both the change request and the newest version changed, not
+	 *  resolved yet.
 	 */
 	conflicts: string[],
-	/**  Those are everyone's, so on someone else's tool it can only be proposed. */
-	changesRules: boolean,
-	/**
-	 *  So the merge is not asked for again when the editor shows again, after
-	 *  saving it failed.
-	 */
-	customizationIsMerged: boolean,
-	/**  Saving the merge then proposes it too, in their place. */
-	mergedCustomizationHasWaitingProposals: boolean,
-	/**
-	 *  Another of the person's devices made the customization, whose files never
-	 *  came here: what this one saves takes its place.
-	 */
-	replacesCustomizationFromAnotherDevice: boolean,
 };
 
 export type Target = {
@@ -465,12 +427,13 @@ export type ToolInfo = {
 	microphonePermission: Permission | null,
 	/**  Those it lists in its manifest. */
 	httpRequestDomains: HttpRequestDomainPermission[],
-	customization: CustomizationState | null,
 };
 
 export type ToolToInstallCheck = { kind: "pending"; pendingId: string; name: string; icon: number[]; 
 /**  A new tool of the person's own, not one they join. */
-startsEmpty: boolean; route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null };
+startsEmpty: boolean; route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null } | 
+/**  The link was reset, or never was one. */
+{ kind: "linkLeadsNowhere" };
 
 export type TopicLog = {
 	logId: string,

@@ -1,7 +1,4 @@
-use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicBool, Ordering},
-};
+use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
@@ -11,8 +8,7 @@ use tool_editor::{
     SimulatedBackend,
 };
 use tools_runtime::{
-    ChangeRequestBundles, CustomizationToMerge, KeptBundle, RequestWording, ToolsRuntime,
-    ToolsRuntimeError, run_blocking,
+    ChangeRequestBundles, RequestWording, ToolsRuntime, ToolsRuntimeError, run_blocking,
 };
 
 use super::{
@@ -29,23 +25,7 @@ pub(super) enum EditTarget {
     New,
     Authored,
     SomeoneElses {
-        /// What a customization or a change request is made on, whether the draft
-        /// began from a customization or not.
         authors_version: Arc<Tool>,
-        /// What the draft began from. Only an edit of the customization has
-        /// what it proposed in it.
-        edited_from: BundleHash,
-        /// The tool may move to a newer version while the person edits.
-        _authors_version_kept: KeptBundle,
-        replaces_customization_from_another_device: bool,
-    },
-    MergingCustomization {
-        merging: Box<CustomizationToMerge>,
-        _authors_version_kept: KeptBundle,
-        /// The coding agent changed the draft, and it passed the check, so the
-        /// conflicts are resolved: by the merge asked for as the editor opened,
-        /// or by what the person asked for after it failed or was stopped.
-        is_merged: AtomicBool,
     },
     ChangeRequest {
         tried: TriedRequest,
@@ -58,27 +38,8 @@ impl EditTarget {
         match self {
             EditTarget::New => EditorMode::Creating,
             EditTarget::Authored => EditorMode::Editing,
-            EditTarget::SomeoneElses { .. } => EditorMode::Customizing,
-            EditTarget::MergingCustomization { .. } => EditorMode::MergingCustomization,
+            EditTarget::SomeoneElses { .. } => EditorMode::Proposing,
             EditTarget::ChangeRequest { .. } => EditorMode::TryingRequest,
-        }
-    }
-
-    fn authors_version(&self) -> Option<&Arc<Tool>> {
-        match self {
-            EditTarget::SomeoneElses {
-                authors_version, ..
-            } => Some(authors_version),
-            EditTarget::MergingCustomization { merging, .. } => Some(&merging.authors_version),
-            _ => None,
-        }
-    }
-
-    fn edited_from(&self) -> Option<BundleHash> {
-        match self {
-            EditTarget::SomeoneElses { edited_from, .. } => Some(*edited_from),
-            EditTarget::MergingCustomization { merging, .. } => Some(merging.customization_bundle),
-            _ => None,
         }
     }
 }
@@ -89,7 +50,6 @@ type RenderBackend = Option<(BundleHash, SimulatedBackend)>;
 struct RunningAttempt {
     attempt: tokio::sync::Mutex<Attempt>,
     dropped: CancellationToken,
-    commit_counts_as_merge: bool,
     /// Outlasts what the attempt calls the draft.
     renamed: Mutex<Option<String>>,
     render_backend: tokio::sync::Mutex<RenderBackend>,
@@ -136,9 +96,6 @@ impl Editor {
         };
         let conflicts = match &self.target {
             EditTarget::ChangeRequest { conflicts, .. } => paths(&locked(conflicts)),
-            EditTarget::MergingCustomization {
-                merging, is_merged, ..
-            } if !is_merged.load(Ordering::SeqCst) => paths(&merging.merged.conflicts),
             _ => Vec::new(),
         };
         ShownDraft {
@@ -147,19 +104,6 @@ impl Editor {
             blank: draft.is_blank(),
             files_hash: draft.files().hash(),
             conflicts,
-            changes_rules: draft.changes_rules(),
-            customization_is_merged: self.is_customization_merged(),
-            merged_customization_has_waiting_proposals: matches!(
-                &self.target,
-                EditTarget::MergingCustomization { merging, .. } if merging.has_waiting_proposals
-            ),
-            replaces_customization_from_another_device: matches!(
-                self.target,
-                EditTarget::SomeoneElses {
-                    replaces_customization_from_another_device: true,
-                    ..
-                }
-            ),
         }
     }
 
@@ -243,51 +187,25 @@ impl Editor {
                     language,
                 }
             }
-            (AgentRequest::Summary { language }, target) => match target.authors_version() {
-                Some(authors_version) => Request::Summarize {
+            (AgentRequest::Summary { language }, EditTarget::SomeoneElses { authors_version }) => {
+                Request::Summarize {
                     language,
                     authors_version: authors_version.bundle(),
-                },
-                None => return Err(not_of_someone_elses_tool()),
-            },
+                }
+            }
+            (AgentRequest::Summary { .. }, _) => return Err(not_of_someone_elses_tool()),
             (AgentRequest::Resolution, EditTarget::ChangeRequest { conflicts, .. }) => {
                 resolved = std::mem::take(&mut *locked(conflicts));
                 Request::Resolve(&resolved)
             }
-            (
-                AgentRequest::CustomizationMerge { language },
-                EditTarget::MergingCustomization { merging, .. },
-            ) => Request::MergeCustomization {
-                made_on: &merging.merge_base,
-                authors_version: merging.authors_version.bundle(),
-                conflicts: &merging.merged.conflicts,
-                language,
-            },
             (AgentRequest::Description { .. } | AgentRequest::Resolution, _) => {
                 return Err(not_trying_a_request());
             }
-            (AgentRequest::CustomizationMerge { .. }, _) => {
-                return Err(EditorsError::Refused(
-                    "this editor has no customization to merge".to_string(),
-                ));
-            }
         };
-        let commit_counts_as_merge = matches!(
-            asked,
-            AgentRequest::CustomizationMerge { .. } | AgentRequest::Change { .. }
-        );
-        let (mut attempt, opening) = Attempt::begin(&draft, other_tools, request);
-        // Until then the draft has the author's side of each conflict, and may not
-        // work with the rest.
-        if matches!(self.target, EditTarget::MergingCustomization { .. })
-            && !self.is_customization_merged()
-        {
-            attempt.require_check();
-        }
+        let (attempt, opening) = Attempt::begin(&draft, other_tools, request);
         let running_attempt = RunningAttempt {
             attempt: tokio::sync::Mutex::new(attempt),
             dropped: CancellationToken::new(),
-            commit_counts_as_merge,
             renamed: Mutex::default(),
             render_backend: tokio::sync::Mutex::default(),
         };
@@ -343,12 +261,6 @@ impl Editor {
             let draft = Arc::make_mut(&mut draft);
             let renamed = locked(&running_attempt.renamed).take();
             let changed = attempt.commit(draft, renamed.as_deref())?;
-            if let EditTarget::MergingCustomization { is_merged, .. } = &self.target
-                && running_attempt.commit_counts_as_merge
-                && !attempt.is_unchecked()
-            {
-                is_merged.store(true, Ordering::SeqCst);
-            }
             changed
         };
         if changed {
@@ -447,98 +359,27 @@ impl Editor {
         Ok(())
     }
 
-    /// A change request to the author, made on their version, that goes with
-    /// `title` and `summary`. Unless the rules change, it is the person's
-    /// customization at once too. With other rules nothing runs: a customization
-    /// being merged then gives way to the author's version.
+    /// Goes to the author with `title` and `summary`. The tool stays as it is on this device.
     pub async fn create_change_request(
         &self,
         tools: &ToolsRuntime,
         title: &str,
         summary: &str,
     ) -> Result<(), EditorsError> {
-        let (Some(authors_version), Some(edited_from)) =
-            (self.target.authors_version(), self.target.edited_from())
-        else {
+        let EditTarget::SomeoneElses { .. } = &self.target else {
             return Err(not_of_someone_elses_tool());
         };
         let draft = self.draft_to_hand_in()?;
-        let tool_id = self.tool_id();
-        if !draft.is_changed() {
-            return self
-                .drop_customization_merged_into_authors_version(tools)
-                .await;
-        }
-        // Merged onto what runs now, before the customization changes that.
-        let proposed = draft.merge_onto_current_version(&*tools.compiled_tool(tool_id).await?);
+        // The tool may have moved to a newer version while the person edited.
+        let files = draft.merge_onto_current_version(&*tools.compiled_tool(self.tool_id()).await?);
         let wording = RequestWording {
             title: title.to_string(),
             summary: summary.to_string(),
         };
-        let changes_rules = draft.changes_rules();
-        match &self.target {
-            EditTarget::MergingCustomization { .. } if changes_rules => {
-                let proposing =
-                    tools.propose_and_remove_customization(tool_id, proposed, wording, edited_from);
-                proposing.await?;
-            }
-            _ if changes_rules => {
-                tools
-                    .create_change_request(tool_id, proposed, wording, edited_from)
-                    .await?;
-            }
-            _ => {
-                let customized = draft.files().clone();
-                let made_on = authors_version.bundle().hash();
-                let proposing = tools.customize_and_propose(
-                    tool_id,
-                    customized,
-                    made_on,
-                    edited_from,
-                    proposed,
-                    wording,
-                );
-                proposing.await?;
-            }
-        }
+        tools
+            .create_change_request(self.tool_id(), files, wording)
+            .await?;
         Ok(())
-    }
-
-    /// Nothing goes to the author.
-    pub async fn customize(&self, tools: &ToolsRuntime) -> Result<(), EditorsError> {
-        let (Some(authors_version), Some(edited_from)) =
-            (self.target.authors_version(), self.target.edited_from())
-        else {
-            return Err(not_of_someone_elses_tool());
-        };
-        let draft = self.draft_to_hand_in()?;
-        if !draft.is_changed() {
-            return self
-                .drop_customization_merged_into_authors_version(tools)
-                .await;
-        }
-        let made_on = authors_version.bundle().hash();
-        let customizing =
-            tools.customize(self.tool_id(), draft.files().clone(), made_on, edited_from);
-        customizing.await?;
-        Ok(())
-    }
-
-    /// Only a customization being merged is handed in unchanged: merged into just
-    /// the author's version, which then has all of it, and all it proposed.
-    async fn drop_customization_merged_into_authors_version(
-        &self,
-        tools: &ToolsRuntime,
-    ) -> Result<(), EditorsError> {
-        let removing = tools.remove_customization_withdrawing_its_proposals(self.tool_id());
-        Ok(removing.await?)
-    }
-
-    fn is_customization_merged(&self) -> bool {
-        match &self.target {
-            EditTarget::MergingCustomization { is_merged, .. } => is_merged.load(Ordering::SeqCst),
-            _ => false,
-        }
     }
 
     /// As the draft has it, changed by the author or not.
@@ -563,20 +404,12 @@ impl Editor {
         Ok(())
     }
 
-    /// A customization being merged is handed in also when it merged into just the
-    /// author's version: then it is no customization any more.
     fn draft_to_hand_in(&self) -> Result<Arc<Draft>, EditorsError> {
         let draft = locked(&self.draft).clone();
-        match &self.target {
-            EditTarget::MergingCustomization { .. } if !self.is_customization_merged() => {
-                Err(EditorsError::Refused(
-                    "the coding agent has not merged the customization yet".to_string(),
-                ))
-            }
-            EditTarget::MergingCustomization { .. } => Ok(draft),
-            _ if !draft.is_changed() => Err(EditorsError::Refused("nothing changed".to_string())),
-            _ => Ok(draft),
+        if !draft.is_changed() {
+            return Err(EditorsError::Refused("nothing changed".to_string()));
         }
+        Ok(draft)
     }
 }
 

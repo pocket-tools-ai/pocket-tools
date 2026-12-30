@@ -68,12 +68,10 @@ is a tool, it does.
   the change away, and the talk goes on. Save waits, disabled.
 - **Save** asks first, saying who gets it ("Tothom qui té l'eina els
   rebrà"), and the editor closes with a toast: "Desat", "Enviat a l'autor"
-  or "Acceptat". For someone else's tool it asks who the changes are for:
-  **"Proposa el canvi"**, the default, keeps them as the person's
-  customization at once and sends them to the author, and **"Només per a
-  mi"** only keeps them ("Desat només per a tu"). A change to the rules can
-  only be proposed (see
-  [Customizations](tool-versions.md#customizations)). **Quit** asks first
+  or "Acceptat". For someone else's tool it asks whether to propose the
+  change to its author, who alone can make it everyone's: **"Envia la
+  proposta"** sends it, and nothing changes on the person's device until it is
+  accepted (see [Editing](tool-versions.md#editing)). **Quit** asks first
   only if something changed. A tool's name is given by voice ("call it
   Compra").
 - **Opening the editor** starts a live talk, the same for a new tool as
@@ -127,11 +125,9 @@ without `genesis.json` and `history/`, which are the app's to write.
 - The tool shown in the editor is the draft.
 - **Save** hands the draft to the app as one edit (see
   [Editing](tool-versions.md#editing)): the author's becomes the tool's
-  newest version. Anyone else's is their customization, and with "Proposa el
-  canvi" also a change request to the author, made on the author's version
-  with the title and summary their coding agent writes of it. One that
-  changes the rules is only the request: it changes nothing on their device
-  until the author accepts it.
+  newest version. Anyone else's is a change request to the author, made on the
+  author's version, with the title and summary their coding agent writes of
+  it. It changes nothing on their device until the author accepts it.
 - **The summary**: one answer of the coding agent, in the person's language,
   with the title on its first line, then a blank line, then the summary. A
   title dressed up as markdown or with a label is bared; with no title, or a
@@ -140,8 +136,6 @@ without `genesis.json` and `history/`, which are the app's to write.
   nothing is handed in and the editor stays. If it fails, or the model says
   nothing, the request goes without either. The editor knows which one it is from the tool: whether
   this device is its author.
-- **The draft of a customized tool** is the customization, so what is
-  proposed from it has the earlier changes in it too.
 - **Quit**, or leaving the editor, drops the draft.
 
 ### What the draft runs on
@@ -278,10 +272,10 @@ nothing of it was ever anywhere.
 
 ## A change request
 
-The author opens one by tapping it on the tool's manage page (see
+The author opens one from the **Propostes de canvis** tab (see
 [Change requests](tool-versions.md#change-requests)), and gets the same
 editor as for any edit, with three differences. Closing it, accepting or
-declining goes back to that page:
+declining goes back to that tab:
 
 - **The draft is the request brought onto the newest version** (see
   [Requests made on an older version](tool-versions.md#requests-made-on-an-older-version)),
@@ -297,43 +291,6 @@ declining goes back to that page:
   want anything different.
 - **The bar has Decline and Accept instead of Save.** Accept publishes the
   draft as it is then, changed by the author or not.
-
-## Merging a customization
-
-Opening a tool whose customization diverged (see
-[Customizations](tool-versions.md#customizations)) opens this editor first,
-instead of the tool:
-
-- **The draft is the author's version with all of the customization that
-  came over by itself**, on a copy of this device's data as for any draft.
-- **The coding agent merges the rest at once**, as the conversation's first
-  change: it is given each file both changed, as it was, as the author has it
-  and as the person had it, and the rules the author changed, and asked to
-  keep the rules as the author has them. What it makes is checked like any
-  change, also where nothing conflicted.
-- **It is merged** once a change of the agent passes the check: the merge
-  asked for as the editor opens, or, if that failed or was stopped, whatever
-  the person asks for next. Until then the draft has the author's side of
-  each conflict, and Save says to ask for it first. Shown again after a Save
-  that failed, the editor doesn't ask for the merge again once it is merged.
-- **Save keeps the result as the customization**, now made on the author's
-  version, and opens the tool, where a link or a notification asked.
-  If the customization has proposals still waiting, Save sends
-  the merged result as a new proposal, which withdraws them once it is sent,
-  and says so. Any other request of the person's, such as one sent from the
-  author's version, doesn't count, and stays (see
-  [Change requests](tool-versions.md#change-requests)).
-- **Merged into just the author's version**, Save removes the customization,
-  and withdraws the proposals of it still waiting: the author's version has
-  all of them.
-- **Merged into other rules**, Save only proposes it, which withdraws the
-  customization's proposals still waiting, and removes the customization: the
-  author's version runs while the author decides.
-- **Leaving without saving** goes back to Home, also when it was opened from
-  the tool's manage page: the tool doesn't open, its badge stays, and the
-  author's version runs.
-- If the agent can't run (signed out, or out of credits), the editor says so
-  and the tool opens on the author's version.
 
 ## The coding agent
 
@@ -373,8 +330,7 @@ Its tools:
   each kind of thing it holds, functions named after the general kind to
   list them (filtered by what people would ask by), get one, and add,
   change and remove one, reusing another tool's definition for that kind
-  when there is one. A merge of a customization adds those that fit too;
-  resolving a change request's conflicts adds nothing of its own.
+  when there is one. Resolving a change request's conflicts adds nothing of its own.
 - **It offers, unasked, to have one tool call another**, and never does it
   without a yes: when it makes a tool, or has one keep something new, it looks
   at the others once and ends with one offer if one clearly fits.

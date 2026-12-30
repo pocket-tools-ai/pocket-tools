@@ -1,10 +1,10 @@
 mod bridged_calls;
 mod change_requests;
 mod changes;
-mod customizations;
 mod data_copy;
 mod http_requests;
 mod identity;
+mod invites;
 mod microphone;
 mod networks;
 mod shared_bundles;
@@ -19,6 +19,7 @@ use std::{
 use serde::Serialize;
 use tool::{Author, BlobHash, BundleError, Manifest, Tool, ToolError, ToolId};
 use tool_node::{Blobs, KnownVersions, RelayUrl, Relays, ShownBlob, ToolNodeError, VersionRefusal};
+use tool_relay::InviteLinks;
 
 pub use bridged_calls::{
     AllowedForNow, BridgedCallError, BridgedCallPermissions, CallTargets, CallingTool,
@@ -26,13 +27,13 @@ pub use bridged_calls::{
 };
 pub use change_requests::{MyChangeRequest, RequestWording};
 pub use changes::{ToolsChange, ToolsSnapshot};
-pub use customizations::{CustomizationState, CustomizationToMerge, KeptBundle};
 pub use data_copy::DataCopy;
 pub use http_requests::{
     HttpRequestDomainIcon, HttpRequestDomainPermission, HttpRequestDomainToDecide,
     HttpRequestError, HttpResponse,
 };
 pub use identity::{AvatarChange, IdentityPermission};
+pub use invites::{InviteLinksError, OpenedInvite};
 pub use networks::{ToolEvent, ToolEventKind};
 pub use shared_bundles::FetchSharedBundleError;
 pub use versions::{CheckedTool, PublishedCheck};
@@ -65,6 +66,8 @@ pub enum ToolsRuntimeError {
     #[error(transparent)]
     Sharing(#[from] FetchSharedBundleError),
     #[error(transparent)]
+    InviteLinks(#[from] InviteLinksError),
+    #[error(transparent)]
     ToolNode(ToolNodeError),
     #[error(transparent)]
     Store(#[from] tool_store::StoreError),
@@ -87,6 +90,7 @@ pub struct ToolsRuntime {
     blobs: Blobs,
     personal_space: Arc<PersonalSpace>,
     relays: Option<Relays>,
+    invite_links: Option<Arc<dyn InviteLinks>>,
     iroh_relay: Option<RelayUrl>,
     networks: Arc<Networks>,
     http_request_sender: HttpRequestSender,
@@ -110,7 +114,6 @@ pub struct InstalledTool {
     pub manifest: Option<Manifest>,
     pub running_bundle: tool::BundleHash,
     pub is_identity_tool: bool,
-    pub customization: Option<CustomizationState>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -124,7 +127,6 @@ pub struct ToolInfo {
     pub microphone_permission: Option<Permission>,
     /// Those it lists in its manifest.
     pub http_request_domains: Vec<HttpRequestDomainPermission>,
-    pub customization: Option<CustomizationState>,
 }
 
 impl ToolsRuntime {
@@ -132,6 +134,7 @@ impl ToolsRuntime {
     pub async fn open_in(
         data_folder: DataFolder,
         relays: Option<Relays>,
+        invite_links: Option<Arc<dyn InviteLinks>>,
         iroh_relay: Option<RelayUrl>,
     ) -> Result<(Self, tokio::sync::mpsc::UnboundedReceiver<ToolEvent>), ToolsRuntimeError> {
         let personal_space = PersonalSpace::open(
@@ -147,6 +150,7 @@ impl ToolsRuntime {
             blobs,
             personal_space: Arc::new(personal_space),
             relays,
+            invite_links,
             iroh_relay,
             networks: Arc::default(),
             http_request_sender: HttpRequestSender::new(),
@@ -176,14 +180,9 @@ impl ToolsRuntime {
             return Ok(tool.clone());
         }
         let record = self.tool_record(tool_id)?;
-        let running = self.running_bundle(&record).await;
-        let tool = self.compiled_bundle(running).await?;
+        let tool = self.compiled_bundle(record.bundle_hash).await?;
         // A change recorded while it compiled would be undone.
-        let runs_now = match self.find_tool_record(tool_id) {
-            Some(record) => self.running_bundle(&record).await,
-            None => return Ok(tool),
-        };
-        if runs_now == running {
+        if self.find_tool_record(tool_id).as_ref() == Some(&record) {
             locked(&self.compiled).insert(tool_id, tool.clone());
         }
         Ok(tool)
@@ -219,23 +218,14 @@ impl ToolsRuntime {
         Ok(())
     }
 
-    /// The author's version: nobody could install a customization, which no
-    /// author published.
-    pub async fn pack_as_tool_file(&self, tool_id: ToolId) -> Result<Vec<u8>, ToolsRuntimeError> {
-        let record = self.tool_record(tool_id)?;
-        Ok(self.read_bundle(record.bundle_hash).await?.to_zip()?)
-    }
-
     pub async fn installed_tools(&self) -> Vec<InstalledTool> {
         let mut installed = Vec::new();
         for record in self.tool_records() {
-            let running_bundle = self.running_bundle(&record).await;
             installed.push(InstalledTool {
                 id: record.tool_id,
-                manifest: self.blobs.manifest(running_bundle).await,
-                running_bundle,
+                manifest: self.blobs.manifest(record.bundle_hash).await,
+                running_bundle: record.bundle_hash,
                 is_identity_tool: self.identity_tool_id() == Some(record.tool_id),
-                customization: self.customization_state(&record).await,
             });
         }
         installed
@@ -264,8 +254,7 @@ impl ToolsRuntime {
             // Its files no longer make a tool.
             Err(_) => false,
         };
-        let running = self.running_bundle(&record).await;
-        let manifest = self.blobs.manifest(running).await;
+        let manifest = self.blobs.manifest(record.bundle_hash).await;
         let domains = manifest
             .as_ref()
             .map(|manifest| self.http_request_domain_permissions(tool_id, manifest));
@@ -275,7 +264,6 @@ impl ToolsRuntime {
             is_author,
             microphone_permission: self.microphone_permission(tool_id),
             http_request_domains: domains.unwrap_or_default(),
-            customization: self.customization_state(&record).await,
         })
     }
 
@@ -319,13 +307,13 @@ impl ToolsRuntime {
 
     pub async fn tool_icon(&self, tool_id: ToolId) -> Option<Vec<u8>> {
         let record = self.tool_record(tool_id).ok()?;
-        self.blobs.icon(self.running_bundle(&record).await).await
+        self.blobs.icon(record.bundle_hash).await
     }
 
     /// Compiles nothing: showing a tool needs its files, not its rules.
     pub async fn tool_file(&self, tool_id: ToolId, path: &str) -> Option<Vec<u8>> {
         let record = self.tool_record(tool_id).ok()?;
-        let running = self.running_bundle(&record).await;
+        let running = record.bundle_hash;
         self.blobs.ui_file(running, path).await
     }
 }
@@ -370,7 +358,6 @@ mod tests {
             manifest: manifest.clone(),
             running_bundle: record(&marta, compra).bundle_hash,
             is_identity_tool: false,
-            customization: None,
         };
         assert_eq!(marta.tools.installed_tools().await, vec![listed]);
         let about = ToolInfo {
@@ -379,7 +366,6 @@ mod tests {
             is_author: true,
             microphone_permission: None,
             http_request_domains: Vec::new(),
-            customization: None,
         };
         assert_eq!(marta.tools.tool_info(compra).await.unwrap(), about);
         wait_for_changes(

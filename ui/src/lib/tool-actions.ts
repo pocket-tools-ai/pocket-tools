@@ -1,23 +1,15 @@
-import { save } from '@tauri-apps/plugin-dialog';
 import { f7 } from 'framework7-svelte';
 
 import { commands } from './bindings';
-import {
-	alertFailure,
-	alertOnFailure,
-	doneOrAlert,
-	toast,
-	withPreloader,
-} from './dialogs';
+import { alertOnFailure, doneOrAlert, toast, withPreloader } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { getLocale } from './paraglide/runtime.js';
 import { mutate, queryClient } from './queries/client';
 import { type Tool, toolQueries } from './queries/tools';
-import { askWhetherToShareData, showShareDialog } from './share-dialog';
+import { showShareDialog } from './share-dialog';
 import { openShareSheet } from './share-sheet';
 import { showEditor } from './show-editor';
-import { lastRoute } from './tool-routes';
 
 export async function editTool(tool: Tool) {
 	const opened = await alertOnFailure(m.editor_open_failed(), () =>
@@ -26,21 +18,8 @@ export async function editTool(tool: Tool) {
 	if (opened) showEditor(opened);
 }
 
-/** Android's WebView has no `navigator.share`: the app opens the sheet. */
-export async function shareTool(tool: Tool) {
-	const whatToShare = await askWhetherToShareData(tool.name);
-	if (!whatToShare) return;
-	const title = m.tool_share_title({ name: tool.name });
-	if (whatToShare === 'with-data')
-		await showLinkToShare(
-			() => commands.shareTool(tool.id, lastRoute(tool.id), getLocale()),
-			{ title, explanation: m.tool_share_explanation() },
-		);
-	else
-		await showLinkToShare(() => commands.shareToolEmpty(tool.id, getLocale()), {
-			title,
-			explanation: m.tool_share_empty_link_explanation(),
-		});
+export function showInvite(tool: Tool) {
+	f7.views.main.router.navigate(`/tool/${tool.id}/invite/`);
 }
 
 /** One thing in the tool, which the tool itself offers to share: on a phone
@@ -51,53 +30,24 @@ export async function shareInTool(
 	route: string | null,
 	title: string | null,
 ) {
-	if (!f7.device.desktop) {
-		const link = await withPreloader(
-			m.tool_sharing(),
-			m.tool_share_failed(),
-			() => commands.shareTool(tool.id, route, getLocale()),
-		);
-		// The sheet takes only text: the title goes with the link, as a message.
-		if (link) await openShareSheet(title ? `${title}\n${link}` : link);
-		return;
-	}
-	await showLinkToShare(() => commands.shareTool(tool.id, route, getLocale()), {
-		title: title ?? m.tool_share_title({ name: tool.name }),
-		explanation: m.tool_share_item_explanation(),
-	});
-}
-
-async function showLinkToShare(
-	uploadAndGetLink: () => Promise<string>,
-	{ title, explanation }: { title: string; explanation: string },
-) {
 	const link = await withPreloader(
 		m.tool_sharing(),
 		m.tool_share_failed(),
-		uploadAndGetLink,
+		async () => {
+			const link = await commands.inviteLink(tool.id, route, getLocale());
+			if (link === null) throw new Error(m.tool_invite_none());
+			return link;
+		},
 	);
 	if (!link) return;
+	// Android's WebView has no `navigator.share`: the app opens the sheet. It
+	// takes only text: the title goes with the link, as a message.
+	if (!f7.device.desktop)
+		return openShareSheet(title ? `${title}\n${link}` : link);
 	showShareDialog({
-		title,
-		explanation,
+		title: title ?? m.tool_share_title({ name: tool.name }),
+		explanation: m.tool_share_item_explanation(),
 		link,
-		openShareSheet: () => {
-			openShareSheet(link).catch(error =>
-				alertFailure(m.tool_share_failed(), error),
-			);
-		},
-	});
-}
-
-export async function exportTool(tool: Tool) {
-	const path = await save({
-		defaultPath: `${tool.name}.tool`,
-		filters: [{ name: m.tool_file_kind(), extensions: ['tool'] }],
-	});
-	if (!path) return;
-	await alertOnFailure(m.tool_save_failed(), async () => {
-		await commands.saveToolFile(tool.id, path);
-		toast(m.tool_saved_file());
 	});
 }
 
@@ -121,20 +71,6 @@ export function cloneTool(tool: Tool, cloned?: () => void) {
 	);
 }
 
-/** Asks first: the person's changes are gone then. */
-export function removeCustomization(tool: Tool) {
-	f7.dialog.confirm(
-		m.tool_customization_remove_confirm(),
-		escapeHtml(tool.name),
-		async () => {
-			await alertOnFailure(m.tool_customization_remove_failed(), async () => {
-				await mutate(commands.removeCustomization(tool.id));
-				toast(m.tool_customization_removed());
-			});
-		},
-	);
-}
-
 export function deleteTool(tool: Tool, deleted?: () => void) {
 	f7.dialog.confirm(
 		m.tool_delete_confirm({ name: escapeHtml(tool.name) }),
@@ -149,11 +85,10 @@ export function deleteTool(tool: Tool, deleted?: () => void) {
 }
 
 /** All of it is read first, so the page shows whole from the start. */
-export async function showToolManagement(tool: Tool) {
+export async function showToolPermissions(tool: Tool) {
 	await Promise.all([
 		queryClient.query(toolQueries.tool(tool.id)),
-		queryClient.query(toolQueries.changeRequestsToAnswer(tool.id)),
-		queryClient.query(toolQueries.myChangeRequests(tool.id)),
+		queryClient.query(toolQueries.bridgedCallPermissions(tool.id)),
 	]).catch(error => console.error(`Could not read about ${tool.id}`, error));
-	f7.views.main.router.navigate(`/tool/${tool.id}/manage/`);
+	f7.views.main.router.navigate(`/tool/${tool.id}/permissions/`);
 }

@@ -5,7 +5,7 @@ mod editor;
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex, MutexGuard, atomic::AtomicBool},
+    sync::{Arc, Mutex, MutexGuard},
 };
 
 use serde::{Deserialize, Serialize};
@@ -46,12 +46,9 @@ pub enum EditorMode {
     Creating,
     /// The person's own tool.
     Editing,
-    /// Someone else's tool, whose author can get the customization as a change
-    /// request too.
-    Customizing,
-    /// The person's customization of someone else's tool, which diverged, being
-    /// merged onto the author's newer version.
-    MergingCustomization,
+    /// Someone else's tool: the author gets the changes as a change request, and they
+    /// run for nobody until they are accepted.
+    Proposing,
     /// A change request to the person's own tool.
     TryingRequest,
 }
@@ -75,19 +72,9 @@ pub struct ShownDraft {
     pub blank: bool,
     /// Changes whenever the draft must be shown anew.
     pub files_hash: BundleHash,
-    /// Files that both the change request, or the customization, and the newest
-    /// version changed, not resolved yet.
+    /// Files that both the change request and the newest version changed, not
+    /// resolved yet.
     pub conflicts: Vec<String>,
-    /// Those are everyone's, so on someone else's tool it can only be proposed.
-    pub changes_rules: bool,
-    /// So the merge is not asked for again when the editor shows again, after
-    /// saving it failed.
-    pub customization_is_merged: bool,
-    /// Saving the merge then proposes it too, in their place.
-    pub merged_customization_has_waiting_proposals: bool,
-    /// Another of the person's devices made the customization, whose files never
-    /// came here: what this one saves takes its place.
-    pub replaces_customization_from_another_device: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, specta::Type)]
@@ -112,11 +99,6 @@ pub enum AgentRequest {
     /// Brings the change request's side of the conflicts into the draft. Only once: if this does
     /// not finish, they stay as the newest version has them.
     Resolution,
-    /// Merges the customization onto the author's newer version, told in `language` as
-    /// `Description` is.
-    CustomizationMerge {
-        language: String,
-    },
 }
 
 #[derive(Clone, Debug, Serialize, specta::Type)]
@@ -208,11 +190,6 @@ impl Editors {
         tool_id: ToolId,
         change_request: Option<TriedRequest>,
     ) -> Result<OpenedEditor, EditorsError> {
-        // Brought along first: the draft begins from what runs once it is.
-        let merging = match change_request {
-            Some(_) => None,
-            None => tools.customization_to_merge(tool_id).await?,
-        };
         let running = tools.compiled_tool(tool_id).await?;
         let me = tools.me()?;
         let data = tools.copy_tool_data(tool_id).await?;
@@ -248,36 +225,8 @@ impl Editors {
                 }
             }
             None if tools.is_author(&running)? => EditTarget::Authored,
-            None => match merging {
-                Some(merging) => {
-                    let authors_version = merging.authors_version.clone();
-                    draft = Draft::of(authors_version).with_files(&merging.merged.files);
-                    // Until it is merged it may not compile: meanwhile it runs on
-                    // the author's version.
-                    if let Ok(next) = compiled(draft.next_version()).await {
-                        backend.switch_to_version(next)?;
-                    }
-                    EditTarget::MergingCustomization {
-                        _authors_version_kept: tools
-                            .keep_bundle_while_held(&merging.authors_version)
-                            .await?,
-                        merging: Box::new(merging),
-                        is_merged: AtomicBool::new(false),
-                    }
-                }
-                None => {
-                    let authors_version = tools.compiled_authors_version(tool_id).await?;
-                    EditTarget::SomeoneElses {
-                        _authors_version_kept: tools
-                            .keep_bundle_while_held(&authors_version)
-                            .await?,
-                        authors_version,
-                        edited_from: running.bundle().hash(),
-                        replaces_customization_from_another_device: tools
-                            .has_customization_from_another_device(tool_id)
-                            .await,
-                    }
-                }
+            None => EditTarget::SomeoneElses {
+                authors_version: running,
             },
         };
         Ok(self.add(Editor::new(target, draft, backend)))

@@ -1,6 +1,6 @@
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tool::{OpHash, ToolBundle, ToolId};
+use tool::{OpHash, ToolId};
 
 use super::{CommandError, run_and_report_changed_tools};
 
@@ -9,7 +9,8 @@ use crate::{
     notifications::change_requests::Language, opened_tool_files, pending_installs::PendingInstalls,
 };
 use tools_runtime::{
-    ChangeRequestInfo, CustomizationState, MyChangeRequest, PublishedCheck, ToolInfo, ToolsRuntime,
+    ChangeRequestInfo, CheckedTool, MyChangeRequest, OpenedInvite, PublishedCheck, ToolInfo,
+    ToolsRuntime,
 };
 
 #[tauri::command]
@@ -143,6 +144,8 @@ pub enum ToolToInstallCheck {
         tool_id: ToolId,
         route: Option<String>,
     },
+    /// The link was reset, or never was one.
+    LinkLeadsNowhere,
 }
 
 #[tauri::command]
@@ -153,8 +156,21 @@ pub async fn check_tool_link(
     link: String,
 ) -> Result<ToolToInstallCheck, CommandError> {
     let link = links::parse_tool_link(&link)?;
-    let bundle = tools.fetch_shared_bundle(link.bundle).await?;
-    check_and_wait_for_agreement(&tools, &pending, bundle, link.route).await
+    let route = link.route;
+    Ok(match tools.open_invite(link.invite_code).await? {
+        OpenedInvite::ToJoin(checked) => wait_for_agreement(&pending, checked, false, route),
+        OpenedInvite::AlreadyInstalled(tool_id) => {
+            ToolToInstallCheck::AlreadyInstalled { tool_id, route }
+        }
+        OpenedInvite::LeadsNowhere => ToolToInstallCheck::LinkLeadsNowhere,
+    })
+}
+
+/// So that what is pasted into the launcher and is none is left alone.
+#[tauri::command]
+#[specta::specta]
+pub fn tool_link_in_text(text: String) -> Option<String> {
+    links::tool_link_in_text(&text)
 }
 
 /// `file` is a URL the system opened the app with, or the path of a file dropped on it.
@@ -167,39 +183,38 @@ pub async fn check_tool_file(
     file: String,
 ) -> Result<ToolToInstallCheck, CommandError> {
     let bundle = opened_tool_files::read(&app, &file)?;
-    check_and_wait_for_agreement(&tools, &pending, bundle, None).await
+    // With a genesis, its author must have published exactly this version; without one it is a
+    // new tool of this device's.
+    if !bundle.has_genesis() {
+        let first_version = tools.add_genesis_by_this_device(bundle)?;
+        let checked = tools.check_new_tool(first_version).await?;
+        return Ok(wait_for_agreement(&pending, checked, true, None));
+    }
+    Ok(match tools.check_published(bundle).await? {
+        PublishedCheck::Published(checked) => wait_for_agreement(&pending, checked, false, None),
+        PublishedCheck::AlreadyInstalled(tool_id) => ToolToInstallCheck::AlreadyInstalled {
+            tool_id,
+            route: None,
+        },
+    })
 }
 
-/// With a genesis, its author must have published exactly this version; without one it is a
-/// new tool of this device's.
-async fn check_and_wait_for_agreement(
-    tools: &ToolsRuntime,
+fn wait_for_agreement(
     pending: &PendingInstalls,
-    bundle: ToolBundle,
+    checked: CheckedTool,
+    starts_empty: bool,
     route: Option<String>,
-) -> Result<ToolToInstallCheck, CommandError> {
-    let starts_empty = !bundle.has_genesis();
-    let checked = if !starts_empty {
-        match tools.check_published(bundle).await? {
-            PublishedCheck::Published(published) => published,
-            PublishedCheck::AlreadyInstalled(tool_id) => {
-                return Ok(ToolToInstallCheck::AlreadyInstalled { tool_id, route });
-            }
-        }
-    } else {
-        let first_version = tools.add_genesis_by_this_device(bundle)?;
-        tools.check_new_tool(first_version).await?
-    };
+) -> ToolToInstallCheck {
     let tool = checked.tool();
     let name = tool.name().to_string();
     let icon = tool.icon().as_str().into();
-    Ok(ToolToInstallCheck::Pending {
+    ToolToInstallCheck::Pending {
         pending_id: pending.add(checked),
         name,
         icon,
         starts_empty,
         route,
-    })
+    }
 }
 
 #[tauri::command]
@@ -221,48 +236,29 @@ pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
     pending.take(&pending_id);
 }
 
+/// `None` while its author has invited nobody, for someone else's tool that came in a file.
 #[tauri::command]
 #[specta::specta]
-pub async fn share_tool(
+pub async fn invite_link(
     tools: State<'_, ToolsRuntime>,
     tool_id: ToolId,
     route: Option<String>,
     language: Language,
-) -> Result<String, CommandError> {
-    let hash = tools.upload_authors_version(tool_id).await?;
-    Ok(links::share_link(&hash, route.as_deref(), language))
+) -> Result<Option<String>, CommandError> {
+    let code = tools.invite_code(tool_id).await?;
+    Ok(code.map(|code| links::invite_link(&code, route.as_deref(), language)))
 }
 
+/// The new link, once the one before lets nobody else in.
 #[tauri::command]
 #[specta::specta]
-pub async fn share_tool_empty(
+pub async fn reset_invite_link(
     tools: State<'_, ToolsRuntime>,
     tool_id: ToolId,
     language: Language,
 ) -> Result<String, CommandError> {
-    let hash = tools.upload_without_owner(tool_id).await?;
-    Ok(links::share_link(&hash, None, language))
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn save_tool_file(
-    tools: State<'_, ToolsRuntime>,
-    tool_id: ToolId,
-    path: std::path::PathBuf,
-) -> Result<(), CommandError> {
-    std::fs::write(path, tools.pack_as_tool_file(tool_id).await?)?;
-    Ok(())
-}
-
-/// Back to the author's version, without the person's changes.
-#[tauri::command]
-#[specta::specta]
-pub async fn remove_customization(
-    tools: State<'_, ToolsRuntime>,
-    tool_id: ToolId,
-) -> Result<WithWhatChanged<()>, CommandError> {
-    run_and_report_changed_tools(&tools, Box::pin(tools.remove_customization(tool_id))).await
+    let code = tools.reset_invite_link(tool_id).await?;
+    Ok(links::invite_link(&code, None, language))
 }
 
 #[tauri::command]
@@ -282,15 +278,4 @@ pub async fn catch_up_on_change_requests(
 ) -> Result<(), CommandError> {
     tools.fetch_change_requests_of_all_tools().await;
     Ok(())
-}
-
-/// Another of the person's devices may have moved the tool on: what is told after
-/// is whether it still diverges once brought along here.
-#[tauri::command]
-#[specta::specta]
-pub async fn bring_customization_along(
-    tools: State<'_, ToolsRuntime>,
-    tool_id: ToolId,
-) -> Result<WithWhatChanged<Option<CustomizationState>>, CommandError> {
-    run_and_report_changed_tools(&tools, Box::pin(tools.bring_customization_along(tool_id))).await
 }

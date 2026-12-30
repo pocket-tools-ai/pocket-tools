@@ -1,4 +1,4 @@
-use std::{net::SocketAddr, path::PathBuf};
+use std::{net::SocketAddr, path::PathBuf, sync::Arc};
 
 use anyhow::{Context, bail};
 use clap::Parser;
@@ -99,6 +99,7 @@ async fn main() -> anyhow::Result<()> {
         public_urls: args.public_urls,
         app_sites: args.app_sites,
         relays: supabase.relays(),
+        invite_links: Arc::new(supabase),
         iroh_relay: Some(iroh_relay),
         well_known_dir: args.well_known_dir,
         limits: Limits::default(),

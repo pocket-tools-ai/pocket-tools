@@ -1,7 +1,12 @@
 // What the app explains the first time, and never again: once it has been on
 // screen, whatever the person did with it.
 
-const FIRST_STEPS = ['makeATool', 'meetEditor', 'openAToolsMenu'] as const;
+const FIRST_STEPS = [
+	'makeATool',
+	'meetEditor',
+	'proposeAChange',
+	'openAToolsMenu',
+] as const;
 export type FirstStep = (typeof FIRST_STEPS)[number];
 
 const storageKey = (step: FirstStep) => `first-step-${step}`;

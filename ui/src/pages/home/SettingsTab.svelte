@@ -107,7 +107,7 @@
 <List insetIos strongIos>
 	<ListItem
 		link="/permissions/"
-		title={m.bridged_calls_title()}
+		title={m.tool_permissions()}
 		footer={m.permissions_summary()}
 		data-testid="settings-permissions"
 	>

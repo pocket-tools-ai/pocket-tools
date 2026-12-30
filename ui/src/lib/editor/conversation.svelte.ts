@@ -412,23 +412,6 @@ export class Conversation {
 		});
 	}
 
-	/** `refused` if the gateway refused it and what was missing stays so. */
-	async mergeCustomization(): Promise<'merged' | 'failed' | 'refused'> {
-		return this.whileRunning('introduction', async () => {
-			const merged = await this.askRetryingOnceGranted({
-				kind: 'customizationMerge',
-				language: languageName(),
-			});
-			if (merged === 'refused') return 'refused';
-			if (merged === 'failed') {
-				this.removeLastRequest();
-				this.addLineOnlyForPerson('agent', m.editor_merge_failed());
-				return 'failed';
-			}
-			return 'merged';
-		});
-	}
-
 	/** What the person changed, named and told for the author it goes to as a
 	 * change request. Empty when it couldn't be written, or the model said
 	 * nothing: the request goes without. `stopped` if the person stopped it:

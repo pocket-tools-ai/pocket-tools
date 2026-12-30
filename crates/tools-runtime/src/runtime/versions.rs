@@ -1,9 +1,10 @@
 use std::{sync::Arc, time::Duration};
 
-use tool::{BundleHash, GenesisNonce, Tool, ToolBundle, ToolError, ToolId};
+use tool::{BundleHash, GenesisNonce, InviteCode, Tool, ToolBundle, ToolError, ToolId};
 use tool_node::{ToolNode, ToolNodeError};
 
-use super::{ToolsRuntime, ToolsRuntimeError, run_blocking};
+use super::{ToolsRuntime, ToolsRuntimeError, locked, run_blocking};
+use crate::personal_space::{PersonalOp, ToolRecord};
 
 pub(super) const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -13,6 +14,7 @@ pub(super) const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
 pub struct CheckedTool {
     tool: Tool,
     origin: Origin,
+    invite_code: Option<InviteCode>,
 }
 
 #[derive(Debug)]
@@ -24,6 +26,13 @@ enum Origin {
 impl CheckedTool {
     pub fn tool(&self) -> &Tool {
         &self.tool
+    }
+
+    pub(super) fn invited_with(self, code: InviteCode) -> Self {
+        CheckedTool {
+            invite_code: Some(code),
+            ..self
+        }
     }
 }
 
@@ -61,6 +70,7 @@ impl ToolsRuntime {
         Ok(CheckedTool {
             tool: compile_and_check_scenarios(first_version).await?,
             origin: Origin::NewByThisDevice,
+            invite_code: None,
         })
     }
 
@@ -94,6 +104,7 @@ impl ToolsRuntime {
         Ok(PublishedCheck::Published(CheckedTool {
             tool: Arc::unwrap_or_clone(tool),
             origin: Origin::PublishedByItsAuthor,
+            invite_code: None,
         }))
     }
 
@@ -112,7 +123,11 @@ impl ToolsRuntime {
 
     pub(super) async fn install_with_changing_locked(
         &self,
-        CheckedTool { tool, origin }: CheckedTool,
+        CheckedTool {
+            tool,
+            origin,
+            invite_code,
+        }: CheckedTool,
     ) -> Result<ToolId, ToolsRuntimeError> {
         let tool_id = tool.id();
         let tool = Arc::new(tool);
@@ -134,6 +149,9 @@ impl ToolsRuntime {
             }
         }
         self.set_installed_version(tool).await?;
+        if let Some(code) = invite_code {
+            self.remember_invite_code(tool_id, code).await?;
+        }
         Ok(tool_id)
     }
 
@@ -149,7 +167,9 @@ impl ToolsRuntime {
                 node.versions().publish_new_version(files).await
             })
             .await?;
-        self.set_installed_version(newest).await
+        self.set_installed_version(newest).await?;
+        self.start_leading_invite_link_to_newest_version(tool_id);
+        Ok(())
     }
 
     pub(super) async fn change_versions<T>(
@@ -165,27 +185,12 @@ impl ToolsRuntime {
         .await?
     }
 
-    /// Never the person's customization: nobody could install what no author
-    /// published.
-    pub async fn upload_authors_version(
+    pub async fn upload_installed_version(
         &self,
         tool_id: ToolId,
     ) -> Result<BundleHash, ToolsRuntimeError> {
         let bundle = self.tool_record(tool_id)?.bundle_hash;
         let tool = self.compiled_tool(tool_id).await?;
-        self.upload_bundle_through(tool, bundle).await?;
-        Ok(bundle)
-    }
-
-    /// As this device runs it, with the person's customization. It says nothing of
-    /// the tool it was made from: whoever had that could join it and read its data.
-    pub async fn upload_without_owner(
-        &self,
-        tool_id: ToolId,
-    ) -> Result<BundleHash, ToolsRuntimeError> {
-        let tool = self.compiled_tool(tool_id).await?;
-        let without_owner = tool.bundle().clone().without_owner();
-        let (bundle, _kept) = self.blobs.put_bundle(&without_owner).await?;
         self.upload_bundle_through(tool, bundle).await?;
         Ok(bundle)
     }
@@ -205,15 +210,92 @@ impl ToolsRuntime {
         Ok(())
     }
 
-    /// With the person's customization brought onto it. Its bundle must be on
-    /// this device already, and the caller hold `changing`.
+    /// Its bundle must be on this device already, and the caller hold `changing`.
     pub(super) async fn set_installed_version(
         &self,
-        authors_version: Arc<Tool>,
+        version: Arc<Tool>,
     ) -> Result<(), ToolsRuntimeError> {
-        let customization = self.customization(authors_version.id());
-        self.bring_onto_and_record(authors_version, customization)
-            .await
+        let tool_id = version.id();
+        let record = ToolRecord {
+            tool_id,
+            bundle_hash: version.bundle().hash(),
+        };
+        let before = self.find_tool_record(tool_id);
+        // The personal space must never name a bundle the device could lose: the
+        // new one is kept before it does, and the old let go after.
+        let bundles = [Some(&record), before.as_ref()];
+        let kept_while_publishing: Vec<BundleHash> = bundles
+            .into_iter()
+            .flatten()
+            .map(|record| record.bundle_hash)
+            .collect();
+        self.blobs
+            .keep_running_bundles(tool_id, &kept_while_publishing)
+            .await?;
+        self.blobs.flush_to_disk().await?;
+        if before.as_ref() != Some(&record) {
+            let installed = PersonalOp::ToolInstalled(record.clone());
+            self.personal_space.publish(installed).await?;
+        }
+        locked(&self.compiled).insert(tool_id, version);
+        self.blobs
+            .keep_running_bundles(tool_id, &[record.bundle_hash])
+            .await?;
+        Ok(())
+    }
+
+    /// Another of the person's devices may move a tool to another version: this one
+    /// follows.
+    pub(super) fn follow_personal_space(&self) -> tokio::task::JoinHandle<()> {
+        let tools = self.clone();
+        let mut personal = self.personal_space.contents();
+        tokio::spawn(async move {
+            let mut before = personal.borrow_and_update().tools.clone();
+            while personal.changed().await.is_ok() {
+                let now = personal.borrow_and_update().tools.clone();
+                let moved = now.iter().filter(|record| !before.contains(record));
+                let moved: Vec<ToolId> = moved.map(|record| record.tool_id).collect();
+                before = now;
+                for tool_id in moved {
+                    tools.run_recorded_version(tool_id).await;
+                }
+            }
+        })
+    }
+
+    async fn run_recorded_version(&self, tool_id: ToolId) {
+        let _changing = self.changing.lock().await;
+        // Removed meanwhile.
+        let Some(record) = self.find_tool_record(tool_id) else {
+            return;
+        };
+        let compiled = locked(&self.compiled)
+            .get(&tool_id)
+            .map(|tool| tool.bundle().hash());
+        if compiled.is_some_and(|compiled| compiled != record.bundle_hash) {
+            locked(&self.compiled).remove(&tool_id);
+            if let Err(error) = self.reopen_if_open(tool_id).await {
+                log::warn!("{tool_id} could not open again on what it runs now: {error}");
+            }
+        }
+    }
+
+    pub(super) async fn compiled_bundle(
+        &self,
+        bundle: BundleHash,
+    ) -> Result<Arc<Tool>, ToolsRuntimeError> {
+        let files = self.read_bundle(bundle).await?;
+        Ok(Arc::new(run_blocking(move || Ok(files.compile()?)).await?))
+    }
+
+    pub(super) async fn read_bundle(
+        &self,
+        bundle: BundleHash,
+    ) -> Result<ToolBundle, ToolsRuntimeError> {
+        self.blobs
+            .read_bundle(bundle)
+            .await?
+            .ok_or(ToolsRuntimeError::NoBundle)
     }
 }
 

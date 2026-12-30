@@ -18,7 +18,7 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_stream::StreamExt;
-use tool::{BundleHash, FunctionHash, HttpRequestDomain, OpHash, RulesHash, ToolId};
+use tool::{BundleHash, FunctionHash, HttpRequestDomain, InviteCode, OpHash, ToolId};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
@@ -41,27 +41,7 @@ pub struct ToolRecord {
     // As the records already in personal spaces have it.
     #[serde(rename = "networkId")]
     pub tool_id: ToolId,
-    /// The author's, also when the person runs it with a customization.
     pub bundle_hash: BundleHash,
-}
-
-/// What the person changed of someone else's tool, which only they see.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Customization {
-    /// All of its files, also those it has as the author made them.
-    pub bundle: BundleHash,
-    /// The author's version it was made on, from which it is brought onto the
-    /// next.
-    pub made_on: BundleHash,
-    /// Always those of `made_on`: the rules are everyone's.
-    pub rules: RulesHash,
-    /// The change requests proposed from it, oldest first. A newer proposal has
-    /// what they asked for in it, so it replaces those still waiting, which leave
-    /// the list as it is added. One the author accepted is what it is brought
-    /// onto their version from, so it stays until it is recorded on a newer
-    /// `made_on`: then only those still waiting stay.
-    pub proposals: Vec<OpHash>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -121,13 +101,6 @@ pub(crate) enum PersonalOp {
         domain: HttpRequestDomain,
         permission: Permission,
     },
-    Customized {
-        tool_id: ToolId,
-        customization: Customization,
-    },
-    CustomizationRemoved {
-        tool_id: ToolId,
-    },
     /// One of this person's, answered, that they no longer want listed.
     ChangeRequestDismissed {
         tool_id: ToolId,
@@ -137,6 +110,11 @@ pub(crate) enum PersonalOp {
     ChangeRequestAnswersSeen {
         tool_id: ToolId,
         change_requests: Vec<OpHash>,
+    },
+    /// The tool was joined with it, or others invited.
+    InviteCodeKnown {
+        tool_id: ToolId,
+        code: InviteCode,
     },
 }
 
@@ -149,9 +127,10 @@ pub(crate) struct PersonalSpaceContents {
     pub microphone_permissions: HashMap<ToolId, Permission>,
     /// A domain that is not here is undecided.
     pub http_request_domain_permissions: HashMap<ToolId, BTreeMap<HttpRequestDomain, Permission>>,
-    pub customizations: HashMap<ToolId, Customization>,
     pub dismissed_change_requests: HashMap<ToolId, HashSet<OpHash>>,
     pub seen_change_request_answers: HashMap<ToolId, HashSet<OpHash>>,
+    /// Also those that were reset.
+    pub tools_by_invite_code: HashMap<InviteCode, ToolId>,
     // What this device publishes is applied as it is published, and then
     // arrives like anyone's.
     applied: HashSet<Hash>,
@@ -190,7 +169,8 @@ impl PersonalSpaceContents {
                 self.http_request_domain_permissions.remove(&tool_id);
                 self.dismissed_change_requests.remove(&tool_id);
                 self.seen_change_request_answers.remove(&tool_id);
-                self.customizations.remove(&tool_id);
+                self.tools_by_invite_code
+                    .retain(|_, invited_to| *invited_to != tool_id);
             }
             PersonalOp::GrantBridgedCallPermission(call) => {
                 let decided = self.decided_permissions_mut(&call);
@@ -217,15 +197,6 @@ impl PersonalSpaceContents {
                 let decided = self.http_request_domain_permissions.entry(tool_id);
                 decided.or_default().insert(domain, permission);
             }
-            PersonalOp::Customized {
-                tool_id,
-                customization,
-            } => {
-                self.customizations.insert(tool_id, customization);
-            }
-            PersonalOp::CustomizationRemoved { tool_id } => {
-                self.customizations.remove(&tool_id);
-            }
             PersonalOp::ChangeRequestDismissed {
                 tool_id,
                 change_request,
@@ -243,6 +214,9 @@ impl PersonalSpaceContents {
                     .entry(tool_id)
                     .or_default()
                     .extend(change_requests);
+            }
+            PersonalOp::InviteCodeKnown { tool_id, code } => {
+                self.tools_by_invite_code.insert(code, tool_id);
             }
         }
         true
@@ -421,38 +395,6 @@ mod tests {
         let personal_space = PersonalSpace::open(credentials, dir.path()).await.unwrap();
         assert_eq!(personal_space.contents().borrow().tools, vec![record()]);
         personal_space.close().await;
-    }
-
-    #[test]
-    fn the_last_customization_counts_and_removing_the_tool_drops_it() {
-        let tool_id = record().tool_id;
-        let customization = |bundle: &str| Customization {
-            bundle: bundle.repeat(64).parse().unwrap(),
-            made_on: record().bundle_hash,
-            rules: "d".repeat(64).parse().unwrap(),
-            proposals: vec!["f".repeat(64).parse().unwrap()],
-        };
-        let mut personal = PersonalSpaceContents::default();
-        let mut then = |said: &str, op| {
-            personal.apply(Hash::digest(said), op);
-            personal.customizations.get(&tool_id).cloned()
-        };
-        then("installed", PersonalOp::ToolInstalled(record()));
-        for bundle in ["c", "e"] {
-            let customized = PersonalOp::Customized {
-                tool_id,
-                customization: customization(bundle),
-            };
-            assert_eq!(then(bundle, customized), Some(customization(bundle)));
-        }
-        let removed = PersonalOp::CustomizationRemoved { tool_id };
-        assert_eq!(then("removed", removed), None);
-        let customized = PersonalOp::Customized {
-            tool_id,
-            customization: customization("c"),
-        };
-        then("again", customized);
-        assert_eq!(then("gone", PersonalOp::ToolRemoved { tool_id }), None);
     }
 
     #[test]

@@ -16,8 +16,6 @@
 	import { toolFileUrl } from '../lib/tool-files';
 	import { shareInTool } from '../lib/tool-actions';
 	import { rememberRoute } from '../lib/tool-routes';
-	import { showCustomizationMerge } from '../lib/show-tool';
-	import { toolOfThisWindow } from '../lib/tool-window';
 
 	let {
 		f7route,
@@ -41,15 +39,12 @@
 	});
 	$effect(() => close);
 	let isUnloaded = $state(false);
-	// Another page may be on top of this one, or about to be.
-	let hasLeftPage = false;
 	function unloadTool() {
 		errorsSinceLoaded = [];
 		isUnloaded = true;
 	}
 	function enterPage() {
 		isUnloaded = false;
-		hasLeftPage = false;
 	}
 
 	// Opening the network moves the tool to its author's newest version. The tool
@@ -59,16 +54,10 @@
 	// Then every call fails, which nothing in the tool can fix.
 	let hasNetworkFailed = $state(false);
 	function openNetwork() {
-		const before = installed.data?.find(({ id }) => id === toolId);
 		const opening = commands.openTool(toolId);
 		networkOpen = opening;
 		opening.then(
-			() => {
-				hasNetworkFailed = false;
-				// Only when this open made it diverge: one that did before, or may
-				// have, opens from its badge.
-				if (before && before.customization !== 'diverged') mergeIfDiverged();
-			},
+			() => (hasNetworkFailed = false),
 			error => {
 				hasNetworkFailed = true;
 				console.error(`Could not open ${toolId}`, error);
@@ -85,25 +74,6 @@
 				.finally(() => commands.closeTool(opened));
 		};
 	});
-
-	// Moving to the newest version may have made the customization diverge just
-	// now. One that diverged before opens here only when the person chose so.
-	// A tool's own window leaves the editor to the app's. By the time it is
-	// known the person may have left, and the editor would take the place of
-	// whatever shows now.
-	$effect(() => () => (hasLeftPage = true));
-	async function mergeIfDiverged() {
-		if (toolOfThisWindow) return;
-		const about = await commands.tool(toolId).catch(error => {
-			console.warn(`Could not read ${toolId}`, error);
-			return undefined;
-		});
-		if (hasLeftPage || about?.customization !== 'diverged') return;
-		showCustomizationMerge(toolId, {
-			route: currentRoute,
-			replacing: 'toolPage',
-		});
-	}
 
 	const installed = createQuery(() => toolQueries.installed());
 	const runningBundle = $derived(
@@ -170,7 +140,6 @@
 	noToolbar
 	onPageBeforeIn={enterPage}
 	onPageAfterIn={enterPage}
-	onPageBeforeOut={() => (hasLeftPage = true)}
 >
 	<div class="full-screen" bind:this={shown}>
 		{#key reloads}

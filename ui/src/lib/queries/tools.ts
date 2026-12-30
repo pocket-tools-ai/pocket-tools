@@ -1,10 +1,6 @@
 import { queryOptions } from '@tanstack/svelte-query';
 
-import {
-	type CustomizationState,
-	type InstalledTool,
-	commands,
-} from '../bindings';
+import { type InstalledTool, commands } from '../bindings';
 import { m } from '../paraglide/messages.js';
 import { toolIconUrl } from '../tool-files';
 import { keys } from './keys';
@@ -32,7 +28,6 @@ function toolWithNameAndIcon({
 export type InstalledTools = (Tool & {
 	runningBundle: string;
 	isIdentityTool: boolean;
-	customization: CustomizationState | null;
 })[];
 
 export const toolQueries = {
@@ -45,7 +40,6 @@ export const toolQueries = {
 					...toolWithNameAndIcon(tool),
 					runningBundle: tool.runningBundle,
 					isIdentityTool: tool.isIdentityTool,
-					customization: tool.customization,
 				})),
 		}),
 	/** Those the launcher shows: who the person is is the settings'. */
@@ -64,7 +58,6 @@ export const toolQueries = {
 					isAuthor: tool.isAuthor,
 					microphonePermission: tool.microphonePermission,
 					httpRequestDomains: tool.httpRequestDomains,
-					customization: tool.customization,
 				};
 			},
 		}),

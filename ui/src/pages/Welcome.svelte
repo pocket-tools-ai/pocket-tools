@@ -1,7 +1,7 @@
 <script lang="ts">
 	import {
+		mdiAccountPlusOutline,
 		mdiPencilOutline,
-		mdiShareVariantOutline,
 		mdiToolboxOutline,
 	} from '@mdi/js';
 	import { Button, Page, f7 } from 'framework7-svelte';
@@ -17,9 +17,9 @@
 			text: m.welcome_create_text,
 		},
 		{
-			icon: mdiShareVariantOutline,
-			title: m.welcome_share_title,
-			text: m.welcome_share_text,
+			icon: mdiAccountPlusOutline,
+			title: m.welcome_invite_title,
+			text: m.welcome_invite_text,
 		},
 		{
 			icon: mdiPencilOutline,

@@ -1,6 +1,6 @@
 import { shareText } from '@choochmeque/tauri-plugin-sharekit-api';
 
-export async function openShareSheet(text: string): Promise<void> {
+export async function openShareSheet(text: string) {
 	try {
 		await shareText(text);
 	} catch (error) {

@@ -57,11 +57,7 @@ the person was asked on the way is no business of the caller's.
 What goes in must fit the input schema and what comes out the output schema.
 A function that is not in `external-functions/` can't be called.
 
-A tool answers with the version that runs. While a customization is diverged
-that is its author's version
-([tool-versions.md](tool-versions.md#customizations)), so a function only the
-customization added answers no call until the person merges it, from that
-tool's page or from another tool that copied the function.
+A tool answers with the version that runs.
 
 ## The code of a function
 
@@ -136,11 +132,11 @@ outside doesn't close it. Android's back button does, which decides nothing:
 the call goes only to those that can answer as things are, and it is not
 asked again until the tool is opened again.
 
-The manage page of the caller lists the functions it calls, each with a page
-of its own, where every tool is allowed or not, and one preferred. What is
-touched there is saved at once.
+The **Permisos** page of the caller, in its menu, lists the functions it calls,
+each with a page of its own, where every tool is allowed or not, and one
+preferred. What is touched there is saved at once.
 
-The manage page says that whoever has the caller could get to see what it reads:
+That page says that whoever has the caller could get to see what it reads:
 once data is inside a tool, nothing keeps its code from writing it where
 others see it. It says so for a function that writes too, which can also give
 something back.
@@ -183,7 +179,7 @@ files, and has this one call a function another already has by copying its
 definition into `external-functions/` word for word: `check` notes
 `no-tool-has-it` for one no tool has. A function no tool has yet is made by
 editing the tool that would have it, on its own. Every tool the agent builds
-or changes for the person, or merges with their customization, offers what
+or changes for the person offers what
 it keeps through its own `functions/`: for each kind of thing, ones to list
 them, get one, and add, change and remove one. Resolving a change request's
 conflicts adds none of these: only what the two sides have.

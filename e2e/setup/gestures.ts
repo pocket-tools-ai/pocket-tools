@@ -13,7 +13,7 @@ async function openMenuOf(app: App, tile: WebdriverIO.Element) {
 	);
 }
 
-type ToolAction = 'delete' | 'share' | 'edit' | 'manage';
+type ToolAction = 'invite' | 'edit' | 'clone' | 'permissions' | 'delete';
 
 // The WebDriver server clicks the element itself, so it has to be the link.
 export const toolMenuItem = (app: App, action: ToolAction) =>
@@ -24,11 +24,11 @@ export async function toolAction(app: App, action: ToolAction) {
 	await toolMenuItem(app, action).click();
 }
 
-export async function openManagePage(app: App, name: string) {
+export async function openPermissionsPage(app: App, name: string) {
 	for await (const tile of app.browser.$$('[data-testid="tool-tile"]')) {
 		if (!(await tile.getText()).includes(name)) continue;
 		await openMenuOf(app, tile);
-		return toolMenuItem(app, 'manage').click();
+		return toolMenuItem(app, 'permissions').click();
 	}
 	throw new Error(`there is no tool called ${name}`);
 }
@@ -169,6 +169,15 @@ export async function agreeToInstall(app: App, timeout = UI_TIMEOUT) {
 	await buttons()[1].click();
 }
 
+/** With nothing on the page to paste into. */
+export async function paste(app: App, text: string) {
+	await app.browser.execute(text => {
+		const clipboardData = new DataTransfer();
+		clipboardData.setData('text/plain', text);
+		document.dispatchEvent(new ClipboardEvent('paste', { clipboardData }));
+	}, text);
+}
+
 export async function webLink(app: App): Promise<string> {
 	return app.browser.execute(() => window.appForTests.shareLink());
 }
@@ -180,17 +189,22 @@ export async function sharedLink(app: App): Promise<string> {
 /** A desktop takes the app's own kind of link, not the web's. */
 export function asAppLink(webLink: string): string {
 	const link = new URL(webLink);
-	const hash = link.pathname.split('/')[1];
+	const code = link.pathname.split('/')[1];
 	const route = link.hash.slice(1);
 	const at = route ? `&route=${encodeURIComponent(route)}` : '';
-	return `einesdebutxaca://install?tool=${hash}${at}`;
+	return `einesdebutxaca://install?invite=${code}${at}`;
 }
 
-export async function chooseToShare(app: App, what: 'with-data' | 'empty') {
-	const choice = app.$(`share-${what}`);
-	await choice.waitForClickable();
-	await choice.click();
-	await app.$('copyable-text').waitForDisplayed();
+export async function showInvite(app: App): Promise<string> {
+	await toolAction(app, 'invite');
+	await app.untilPage('invite-page');
+	return shownInviteLink(app);
+}
+
+export async function shownInviteLink(app: App): Promise<string> {
+	const link = app.$('copyable-text');
+	await link.waitForDisplayed();
+	return link.getText();
 }
 
 /** The page of the app's only tool, as what it runs has it. */

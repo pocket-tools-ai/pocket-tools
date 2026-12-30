@@ -18,6 +18,7 @@ include_dir = "0.7"
 log = "0.4"
 tool-frame = { workspace = true }
 tool-node = { workspace = true }
+tool-relay = { workspace = true }
 tool-store = { workspace = true }
 supabase-relay = { workspace = true }
 # Draws a tool's icon for its notifications.
@@ -33,7 +34,6 @@ specta = { workspace = true }
 sys-locale = "0.3"
 tauri = { version = "2.12.4", features = ["devtools"] }
 tauri-plugin-deep-link = "2"
-tauri-plugin-dialog = "2"
 tauri-plugin-foreground-service = { workspace = true }
 tauri-plugin-fs = "2"
 tauri-plugin-http = "~2.9"

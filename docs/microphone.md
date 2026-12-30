@@ -8,7 +8,7 @@ vegada** (until the tool is closed) or **No ho permetis**. It says that
 whoever has the tool could get to hear what it records.
 
 What they say is kept in their personal space, one answer for each tool
-(`SetMicrophonePermission`), and is changed in the tool's manage page. Deleting
+(`SetMicrophonePermission`), and is changed in the tool's **Permisos** page. Deleting
 the tool forgets it.
 
 On a phone, the system then asks about the app itself, once.

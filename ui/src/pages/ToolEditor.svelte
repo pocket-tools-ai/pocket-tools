@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { mdiChevronDown, mdiChevronUp } from '@mdi/js';
-	import { Page, f7 } from 'framework7-svelte';
+	import { Page } from 'framework7-svelte';
 	import { onMount, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { fade } from 'svelte/transition';
@@ -27,17 +27,14 @@
 	import { ToolApi } from '../lib/tool-api';
 	import { draftIconUrl, toolFileUrl } from '../lib/tool-files';
 	import { m } from '../lib/paraglide/messages.js';
-	import { showToolAsItRuns } from '../lib/show-tool';
 
 	let {
 		opened,
 		firstRequest,
-		routeAfterMerge,
 		f7router,
 	}: {
 		opened: OpenedEditor;
 		firstRequest?: FirstRequest;
-		routeAfterMerge?: string;
 		f7router: { back(): void };
 	} = $props();
 
@@ -60,17 +57,21 @@
 		draft,
 		() => f7router.back(),
 		() => conversation.summarizeForAuthor(),
-		untrack(() => routeAfterMerge),
 	);
 
+	const isProposing = mode === 'proposing';
+	const hasMetEditor = isExplained('meetEditor');
 	// Not over a request or a change of someone's, which is what they came for.
 	let isOnTour = $state(
-		!isExplained('meetEditor') &&
-			untrack(() => !firstRequest) &&
-			['creating', 'editing', 'customizing'].includes(mode),
+		untrack(() => !firstRequest) &&
+			mode !== 'tryingRequest' &&
+			(!hasMetEditor || (isProposing && !isExplained('proposeAChange'))),
 	);
 
-	if (untrack(() => isOnTour)) markExplained('meetEditor');
+	if (untrack(() => isOnTour)) {
+		markExplained('meetEditor');
+		if (isProposing) markExplained('proposeAChange');
+	}
 
 	function endTour() {
 		isOnTour = false;
@@ -165,21 +166,8 @@
 		document.querySelector<HTMLElement>('#editor-typed')?.focus();
 	});
 
-	// It is what runs while the customization stays diverged.
-	function openAuthorsVersionInstead() {
-		f7.dialog.alert(m.editor_merge_not_run(), () => {
-			f7router.back();
-			if (draft.toolId)
-				showToolAsItRuns(
-					draft.toolId,
-					untrack(() => routeAfterMerge),
-				);
-		});
-	}
-
-	// A change request is described, and a diverged customization merged, before
-	// the first talk. An editor opened with a request of its own stays at the
-	// text box, where that can be stopped.
+	// A change request is described before the first talk. An editor opened with a
+	// request of its own stays at the text box, where that can be stopped.
 	onMount(() => {
 		let left = false;
 		const request = untrack(() => firstRequest);
@@ -190,14 +178,6 @@
 				!left && mode === 'tryingRequest'
 					? await conversation.describeChangeRequest()
 					: undefined;
-			// Shown again after saving it failed, it may be merged already.
-			if (
-				!left &&
-				mode === 'mergingCustomization' &&
-				!(await draft.readDraft()).customizationIsMerged &&
-				(await conversation.mergeCustomization()) === 'refused'
-			)
-				return openAuthorsVersionInstead();
 			if (isOnTour) return;
 			if (!request) talk.beginFirst(descriptionToReadAloud);
 			else if (!left && (await conversation.askFirstRequest(request.text)))
@@ -351,7 +331,9 @@
 		</div>
 	{/if}
 
-	{#if isOnTour}<EditorTour onend={endTour} />{/if}
+	{#if isOnTour}
+		<EditorTour {hasMetEditor} {isProposing} onend={endTour} />
+	{/if}
 </Page>
 
 <style>

@@ -10,9 +10,10 @@ use std::{
 };
 
 use tokio::sync::watch;
-use tool::{BlobHash, BundleHash, Tool, ToolError, ToolId};
+use tool::{Author, BlobHash, BundleHash, InviteCode, Tool, ToolError, ToolId};
 use tool_frame::{FolderFile, FolderRequest};
 use tool_node::{Blobs, Credentials, NewestVersionCheck, ToolNode, ToolNodeConfig, ToolNodeError};
+use tool_relay::{InviteLinks, InvitedTool};
 
 use crate::{Config, Limits};
 
@@ -31,10 +32,12 @@ const LOOK_FOR_FORGOTTEN_EVERY: Duration = Duration::from_secs(60 * 60);
 
 #[derive(thiserror::Error, Debug)]
 pub enum ViewError {
+    #[error("this link leads to no tool, or not any more")]
+    LinkLeadsNowhere,
+    #[error("whether this link still works could not be checked: {0}")]
+    LinkNotChecked(anyhow::Error),
     #[error("the tool could not be fetched: {0}")]
     Fetch(String),
-    #[error("this tool has no owner: whoever opens it in the app gets their own")]
-    WithoutOwner { name: String, icon: String },
     #[error("these files are not a tool that works: {0}")]
     NotATool(#[from] ToolError),
     #[error("its author has not published this version of the tool")]
@@ -85,6 +88,21 @@ impl OpenTool {
 // author's versions, holds up no other.
 type Slot = Arc<tokio::sync::Mutex<Option<OpenTool>>>;
 
+#[derive(Clone, Copy)]
+struct KnownBundle {
+    tool_id: ToolId,
+    author: Author,
+}
+
+impl KnownBundle {
+    fn of(tool: &Tool) -> Self {
+        KnownBundle {
+            tool_id: tool.id(),
+            author: tool.genesis().author,
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct OpenTools(Arc<Inner>);
 
@@ -92,12 +110,13 @@ struct Inner {
     blobs: Blobs,
     credentials: Credentials,
     relays: tool_node::Relays,
+    invite_links: Arc<dyn InviteLinks>,
     iroh_relay: Option<tool_node::RelayUrl>,
     networks_dir: PathBuf,
     limits: Limits,
     slots: Mutex<HashMap<ToolId, Slot>>,
-    /// Which network each bundle a link named is of, once fetched.
-    tool_id_by_bundle: Mutex<HashMap<BundleHash, ToolId>>,
+    /// Whose each bundle a link led to is, once fetched.
+    known_bundles: Mutex<HashMap<BundleHash, KnownBundle>>,
     open_count: AtomicUsize,
 }
 
@@ -157,11 +176,12 @@ impl OpenTools {
             blobs,
             credentials: credentials_in(&config.data_dir)?,
             relays: config.relays.clone(),
+            invite_links: config.invite_links.clone(),
             iroh_relay: config.iroh_relay.clone(),
             networks_dir: config.data_dir.join("networks"),
             limits: config.limits.clone(),
             slots: Mutex::default(),
-            tool_id_by_bundle: Mutex::default(),
+            known_bundles: Mutex::default(),
             open_count: AtomicUsize::new(0),
         })))
     }
@@ -181,17 +201,25 @@ impl OpenTools {
         self.0.networks_dir.join(tool_id.to_string())
     }
 
-    pub async fn open_tool_for_viewer(&self, bundle: BundleHash) -> Result<ViewerGuard, ViewError> {
-        let known = locked(&self.0.tool_id_by_bundle).get(&bundle).copied();
-        let (tool_id, tool) = match known {
-            Some(tool_id) => (tool_id, None),
+    /// Asks each time, also for a tool that is open or was fetched before: its author may have
+    /// reset the link since.
+    pub async fn open_tool_for_viewer(&self, code: &InviteCode) -> Result<ViewerGuard, ViewError> {
+        let InvitedTool { author, bundle } = self.check_link(code).await?;
+        let known = locked(&self.0.known_bundles).get(&bundle).copied();
+        let (known, tool) = match known {
+            Some(known) => (known, None),
             None => {
                 let tool = self.fetch(bundle).await?;
-                let tool_id = tool.id();
-                locked(&self.0.tool_id_by_bundle).insert(bundle, tool_id);
-                (tool_id, Some(tool))
+                let known = KnownBundle::of(&tool);
+                locked(&self.0.known_bundles).insert(bundle, known);
+                (known, Some(tool))
             }
         };
+        // Someone else's link to the tool, which its author could not reset.
+        if known.author != author {
+            return Err(ViewError::LinkLeadsNowhere);
+        }
+        let tool_id = known.tool_id;
         let slot = self.slot(tool_id);
         self.wait_for_newest_version(&slot, bundle).await;
         let mut open = slot.lock().await;
@@ -204,6 +232,13 @@ impl OpenTools {
             *open = Some(self.start(tool, bundle).await?);
         }
         Ok(open.as_ref().expect("opened").guard_for_viewer())
+    }
+
+    pub async fn check_link(&self, code: &InviteCode) -> Result<InvitedTool, ViewError> {
+        let opened = self.0.invite_links.open_invite_link(code).await;
+        opened
+            .map_err(ViewError::LinkNotChecked)?
+            .ok_or(ViewError::LinkLeadsNowhere)
     }
 
     /// A link just shared may get here before the version it names. The slot is
@@ -301,22 +336,8 @@ impl OpenTools {
                     .map_err(ViewError::Fetch)?
             }
         };
-        let has_owner = files.has_genesis();
-        let compiled = tokio::task::spawn_blocking(move || {
-            if has_owner {
-                files.compile()
-            } else {
-                files.made_by_fictional_author("nobody").compile()
-            }
-        });
-        let tool = compiled.await.map_err(io::Error::other)??;
-        if !has_owner {
-            return Err(ViewError::WithoutOwner {
-                name: tool.name().to_string(),
-                icon: tool.icon().as_str().to_string(),
-            });
-        }
-        Ok(tool)
+        let compiled = tokio::task::spawn_blocking(move || files.compile());
+        Ok(compiled.await.map_err(io::Error::other)??)
     }
 
     async fn start(&self, tool: Tool, bundle: BundleHash) -> Result<OpenTool, ViewError> {
@@ -421,11 +442,7 @@ impl OpenTools {
                 Err(error @ ViewError::Fetch(_)) if !self.is_missing(version.bundle).await => {
                     return Err(error);
                 }
-                Err(
-                    error @ (ViewError::Fetch(_)
-                    | ViewError::WithoutOwner { .. }
-                    | ViewError::NotATool(_)),
-                ) => {
+                Err(error @ (ViewError::Fetch(_) | ViewError::NotATool(_))) => {
                     tracing::warn!(bundle = %version.bundle, %error, "a version is passed over");
                     continue;
                 }
@@ -446,8 +463,9 @@ impl OpenTools {
     }
 
     fn opened(&self, node: ToolNode, bundle: BundleHash) -> OpenTool {
-        let tool_id = node.tool().id();
-        locked(&self.0.tool_id_by_bundle).insert(bundle, tool_id);
+        let known = KnownBundle::of(node.tool());
+        locked(&self.0.known_bundles).insert(bundle, known);
+        let tool_id = known.tool_id;
         tracing::info!(%tool_id, "opened");
         OpenTool {
             node: Arc::new(node),
@@ -593,7 +611,7 @@ impl OpenTools {
 
     /// The caller holds the network's slot, and its node is not open.
     async fn delete_tool_data(&self, tool_id: ToolId) {
-        locked(&self.0.tool_id_by_bundle).retain(|_, of| *of != tool_id);
+        locked(&self.0.known_bundles).retain(|_, known| known.tool_id != tool_id);
         if let Err(error) = self.0.blobs.forget_tool(tool_id).await {
             tracing::warn!(%tool_id, %error, "its blobs could not be let go");
         }

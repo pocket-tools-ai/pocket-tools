@@ -10,7 +10,6 @@
 		"core:default",
 		"core:app:allow-exit",
 		"core:window:allow-set-title",
-		"dialog:allow-save",
 		"google-auth:default",
 		"virtual-keyboard:default"
 	]

@@ -12,7 +12,6 @@ use crate::{
 };
 
 async fn ask_for(device: &Device, tool_id: ToolId, files: TestTool) -> OpHash {
-    let edited_from = device.tools.compiled_tool(tool_id).await.unwrap();
     let asking = device.tools.create_change_request(
         tool_id,
         files.bundle(),
@@ -20,7 +19,6 @@ async fn ask_for(device: &Device, tool_id: ToolId, files: TestTool) -> OpHash {
             title: "Llista".to_string(),
             summary: "Diu Llista.".to_string(),
         },
-        edited_from.bundle().hash(),
     );
     asking.await.unwrap();
     my_newest_request(device, tool_id).await.hash
@@ -497,6 +495,46 @@ async fn an_answer_that_arrives_after_the_app_starts_again_is_told() {
         matches!(&told[..], [ChangeRequestNews::MineAnswered { hash, .. }] if *hash == change_request),
         "{told:?}"
     );
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_edit_is_a_request_apart_and_the_author_takes_those_they_want() {
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
+    let compra = marta.create(shopping_list()).await;
+    joan.install_shared(marta.share(compra).await).await;
+    open_until_versions_arrive(&joan, compra).await;
+
+    let look = ask_for(&joan, compra, restyled()).await;
+    let name = ask_for(&joan, compra, shopping_list().name("Mercat")).await;
+    let colour = shopping_list().ui("style.css", "h1 { color: green }");
+    let colour = ask_for(&joan, compra, colour).await;
+    let mine = joan.tools.my_change_requests(compra).await.unwrap();
+    assert_eq!(mine.len(), 3);
+    assert!(
+        mine.iter()
+            .all(|request| request.state == RequestState::Waiting)
+    );
+    assert_eq!(page_of(&joan, compra).await, "<h1>Hola</h1>");
+
+    until_to_answer(&marta, compra, |to_answer| {
+        to_answer.len() == 3
+            && to_answer
+                .iter()
+                .all(|request| request.changed_files.is_some())
+    })
+    .await;
+    accept(&marta, compra, name).await;
+    accept(&marta, compra, look).await;
+    let tool = marta.tools.compiled_tool(compra).await.unwrap();
+    assert_eq!(tool.name(), "Mercat");
+    assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
+    let left = marta.tools.change_requests_to_answer(compra).await.unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].hash, colour);
     marta.close().await;
     joan.close().await;
 }
