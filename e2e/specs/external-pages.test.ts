@@ -57,6 +57,18 @@ describe('a tool that shows a page of another domain in an iframe', () => {
 		assert.deepEqual(pagesAsked, []);
 	});
 
+	step('shows none the tool took back while they decided', async () => {
+		await tap('abandon');
+		await untilAnswered(/^taken back$/);
+		await answerInToolWindow(marta, 'permission-allow-once');
+		// By the time this is answered, the page would have been asked for.
+		await tap('request');
+		await untilAnswered(/^from videos\.example\.org$/);
+		assert.deepEqual(pagesAsked, []);
+		await leaveTool(marta);
+		await openTool(marta);
+	});
+
 	step('loads it in the iframe once the person lets it', async () => {
 		await tap('song');
 		await inToolWindow(marta, async () => {
@@ -80,7 +92,7 @@ describe('a tool that shows a page of another domain in an iframe', () => {
 	step('sends requests to the same domain without asking again', async () => {
 		await tap('request');
 		await untilAnswered(/^from videos\.example\.org$/);
-		assert.equal(received.length, 1);
+		assert.equal(received.length, 2);
 	});
 
 	step('remembers what they said once the tool is closed', async () => {

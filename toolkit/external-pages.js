@@ -4,6 +4,9 @@
 // such frame load, so this gives the frame, in place of the page's address,
 // one of the app's that shows it, once the person lets the tool connect there.
 (() => {
+	// No address a tool would give: one that empties its frame meanwhile, with
+	// `about:blank`, wants no page any more.
+	const WAITING = 'about:blank#waiting';
 	// What this last gave each frame as its `src`: any other is the tool's.
 	const given = new WeakMap();
 	const newestOpening = new WeakMap();
@@ -27,7 +30,7 @@
 		newestOpening.set(frame, opening);
 		// The tool may have changed the frame's page while the person decided.
 		const isNewest = () => newestOpening.get(frame) === opening;
-		give(frame, 'about:blank');
+		give(frame, WAITING);
 		try {
 			const { openExternalPage } = await import('./__api.js');
 			const address = await openExternalPage(url);
@@ -44,9 +47,9 @@
 
 	function lookAt(frame) {
 		const src = frame.getAttribute('src');
-		if (src === null || src === given.get(frame)) return;
+		if (src === given.get(frame)) return;
 		newestOpening.delete(frame);
-		const url = externalUrl(src);
+		const url = src === null ? undefined : externalUrl(src);
 		if (url) openExternalPageIn(frame, url);
 	}
 

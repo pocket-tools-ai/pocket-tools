@@ -168,7 +168,7 @@ pub fn external_page_response(url: &str, source: &str) -> Response<Vec<u8>> {
 	html, body {{ height: 100%; margin: 0; }}
 	iframe {{ display: block; width: 100%; height: 100%; border: 0; }}
 </style>
-<iframe src="{url}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin"></iframe>
+<iframe src="{url}" allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="strict-origin"></iframe>
 "#
     );
     Response::builder()

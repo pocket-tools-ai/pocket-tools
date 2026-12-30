@@ -142,8 +142,9 @@ its own policy to change.
 - **It is no page of the app's**: Android's webview gives it the command bridge,
   as it does every frame, and Tauri refuses its calls, as those of a tool
   (see [the microphone](microphone.md)).
-- It can play by itself, fill the screen and show protected video, if the
-  tool's `<iframe>` lets it. It never gets the microphone.
+- It can play by itself and fill the screen, if the tool's `<iframe>` lets it.
+  It never gets the microphone, nor protected video, for which Android gives a
+  site what identifies the phone.
 - It opens no windows and leads the app nowhere: its frame is as sandboxed as
   the tool's.
 - **It learns the address of the tool**, its id, as a site learns which one shows
@@ -193,4 +194,6 @@ In the end-to-end tests a server of the test's stands for every domain
 - A tool and a page it shows can't send each other messages (`postMessage`), so
   a tool can't tell a player to pause. Nor can it load a script of another
   domain, such as YouTube's player API.
+- On Android nothing fills the screen: the webview Tauri makes (wry's
+  `RustWebChromeClient`) leaves full screen as soon as it is asked for.
 - A frame inside a shadow root is not seen.

@@ -79,7 +79,6 @@
 	// A frame has these only if every frame around it does.
 	const allowedInExternalPages = [
 		'autoplay',
-		'encrypted-media',
 		'fullscreen',
 		'picture-in-picture',
 	];

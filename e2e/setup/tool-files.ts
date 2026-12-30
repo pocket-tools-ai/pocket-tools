@@ -273,6 +273,7 @@ const FRAMING_PAGE = `<!doctype html>
 	</head>
 	<body>
 		<button id="song" type="button">Mostra la cançó</button>
+		<button id="abandon" type="button">Mostra-la i treu-la</button>
 		<button id="another" type="button">Mostra'n una altra</button>
 		<button id="unlisted" type="button">Mostra el que no toca</button>
 		<button id="request" type="button">Demana-hi la lletra</button>
@@ -292,6 +293,13 @@ player.addEventListener(
 );
 const actions = {
 	song: () => (player.innerHTML = '<iframe src="https://videos.example.org/pages/song?start=3&loop=1"></iframe>'),
+	abandon: () => {
+		actions.song();
+		setTimeout(() => {
+			player.querySelector('iframe').src = 'about:blank';
+			answer.textContent = 'taken back';
+		}, 500);
+	},
 	another: () => (player.querySelector('iframe').src = 'https://videos.example.org/pages/another'),
 	unlisted: () => (player.innerHTML = '<iframe src="https://elsewhere.example.net/pages/unlisted"></iframe>'),
 	request: async () => {
