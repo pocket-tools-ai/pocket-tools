@@ -1,6 +1,6 @@
 // What the app explains once, each until the person has done it.
 
-const FIRST_STEPS = ['meetEditor', 'openAToolsMenu'] as const;
+const FIRST_STEPS = ['makeATool', 'meetEditor', 'openAToolsMenu'] as const;
 export type FirstStep = (typeof FIRST_STEPS)[number];
 
 const storageKey = (step: FirstStep) => `first-step-${step}`;

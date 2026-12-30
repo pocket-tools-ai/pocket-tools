@@ -18,10 +18,14 @@
 		theme,
 	} from 'framework7-svelte';
 
+	import LiftedHint from '../lib/LiftedHint.svelte';
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import { commands } from '../lib/bindings';
 	import { alertOnFailure } from '../lib/dialogs';
-	import { isFirstStepDone } from '../lib/first-steps.svelte';
+	import {
+		isFirstStepDone,
+		markFirstStepDone,
+	} from '../lib/first-steps.svelte';
 	import { areOpenRequestsUnderWay } from '../lib/open-requests-under-way.svelte';
 	import { m } from '../lib/paraglide/messages.js';
 	import { showEditor } from '../lib/show-editor';
@@ -65,39 +69,29 @@
 		toAnswer.all.length + countUnseenAnswers(sent.all),
 	);
 	const tools = createQuery(() => toolQueries.inLauncher());
-	// Not to whoever came for a tool, which is about to be offered.
-	const isFirstToolToMake = $derived(
-		tools.data?.length === 0 && !areOpenRequestsUnderWay(),
-	);
-	// Until its menu has been opened: that is the part nobody finds alone.
-	// Closing it is only for this time.
-	let isFirstToolHintClosed = $state(false);
-	const isFirstToolHintShown = $derived(
-		shown === 'tools' &&
-			tools.data?.length === 1 &&
-			!areOpenRequestsUnderWay() &&
-			!isFirstToolHintClosed &&
-			!isFirstStepDone('openAToolsMenu'),
-	);
+	// Each until the person has done it. Closing one is only for this time.
+	// Neither to whoever came for a tool, which is about to be offered.
+	let closedHint = $state<'makeATool' | 'openAToolsMenu'>();
+	const hintShown = $derived.by(() => {
+		if (shown !== 'tools' || areOpenRequestsUnderWay()) return undefined;
+		const hint = ({ 0: 'makeATool', 1: 'openAToolsMenu' } as const)[
+			tools.data?.length ?? -1
+		];
+		if (!hint || hint === closedHint || isFirstStepDone(hint)) return undefined;
+		return hint;
+	});
 	const title = $derived(TABS.find(tab => tab.id === shown)!.title());
 
 	/** A tool is made in the tool editor, by talking: it begins there from
 	 * nothing, under a name that holds its place until it has one. */
 	async function openEditorForNewTool() {
+		markFirstStepDone('makeATool');
 		const opened = await alertOnFailure(m.editor_open_failed(), () =>
 			commands.createInEditor(m.editor_new_tool_name()),
 		);
 		if (opened) showEditor(opened);
 	}
 </script>
-
-<!-- Around +, until there is a first tool. -->
-{#snippet firstToolHint()}
-	<span class="next-step-halo first-tool-halo"></span>
-	<span class="hint first-tool-hint" data-testid="launcher-first-tool-hint">
-		{m.launcher_make_first()}
-	</span>
-{/snippet}
 
 <!-- The tool menu goes with the page: in Material it has no backdrop, and
      + could open the editor under it. -->
@@ -119,7 +113,6 @@
 				>
 					<MdiIcon path={mdiPlus} size={28} />
 				</Link>
-				{#if isFirstToolToMake}{@render firstToolHint()}{/if}
 			</NavRight>
 		{/if}
 	</Navbar>
@@ -161,7 +154,6 @@
 			>
 				<MdiIcon path={mdiPlus} />
 			</a>
-			{#if isFirstToolToMake}{@render firstToolHint()}{/if}
 		</div>
 	{/if}
 
@@ -175,7 +167,7 @@
 				onTabShow={() => (shown = tab.id)}
 			>
 				{#if tab.id === 'tools'}
-					<ToolsTab isFirstToolLifted={isFirstToolHintShown} />
+					<ToolsTab isFirstToolLifted={hintShown === 'openAToolsMenu'} />
 				{:else if tab.id === 'requests'}
 					<div class="column">
 						<RequestsTab isShown={shown === 'requests'} />
@@ -187,10 +179,19 @@
 		{/each}
 	</Tabs>
 
-	{#if isFirstToolHintShown}
+	{#if hintShown === 'makeATool'}
+		<LiftedHint
+			about="launcher-make"
+			corner={theme.ios ? undefined : 16}
+			cardTestId="launcher-first-tool-hint"
+			onclose={() => (closedHint = 'makeATool')}
+		>
+			{#snippet card()}<p><b>{m.launcher_make_first()}</b></p>{/snippet}
+		</LiftedHint>
+	{:else if hintShown === 'openAToolsMenu'}
 		<FirstToolHint
 			tool={tools.data![0]}
-			onclose={() => (isFirstToolHintClosed = true)}
+			onclose={() => (closedHint = 'openAToolsMenu')}
 		/>
 	{/if}
 </Page>
@@ -200,27 +201,6 @@
 	.column {
 		max-width: 640px;
 		margin-inline: auto;
-	}
-
-	.first-tool-halo {
-		inset: -8px;
-		border-radius: 50%;
-	}
-
-	.first-tool-hint {
-		position: absolute;
-		white-space: nowrap;
-	}
-
-	:global(.md) .first-tool-hint {
-		right: calc(100% + 24px);
-		top: 50%;
-		transform: translateY(-50%);
-	}
-
-	:global(.ios) .first-tool-hint {
-		right: 0;
-		top: calc(100% + 24px);
 	}
 
 	/* On a wide screen the tabs go down the left side. */
