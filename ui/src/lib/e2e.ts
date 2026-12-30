@@ -7,7 +7,10 @@ import {
 	commands,
 	events,
 } from './bindings';
-import { forgetFirstSteps, markAllFirstStepsDone } from './first-steps.svelte';
+import {
+	forgetFirstSteps,
+	markAllFirstStepsExplained,
+} from './first-steps.svelte';
 import { saveSession } from './gateway';
 import { installFromFile } from './links';
 import { getLocale } from './paraglide/runtime.js';
@@ -72,7 +75,7 @@ const appForTests = {
 		return response.text();
 	},
 	pressBack: goBack,
-	markAllFirstStepsDone,
+	markAllFirstStepsExplained,
 	forgetFirstSteps,
 	showToolAt: async (route: string) => showTool(await onlyToolId(), route),
 	setTheme,

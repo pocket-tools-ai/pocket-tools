@@ -20,7 +20,7 @@
 	import { createQuery } from '@tanstack/svelte-query';
 
 	import MdiIcon from '../../lib/MdiIcon.svelte';
-	import { markFirstStepDone } from '../../lib/first-steps.svelte';
+	import { closeExplanation } from '../../lib/first-steps.svelte';
 	import { installFromFile } from '../../lib/links';
 	import { m } from '../../lib/paraglide/messages.js';
 	import { type Tool, toolQueries } from '../../lib/queries/tools';
@@ -38,6 +38,12 @@
 
 	const installed = createQuery(() => toolQueries.inLauncher());
 
+	function openTool(tool: Tool) {
+		// On a computer it opens in a window of its own, and this one stays.
+		closeExplanation();
+		showTool(tool.id);
+	}
+
 	let toolOfTheMenu = $state<Tool>();
 	const menuRequests = createQuery(() => ({
 		...toolQueries.changeRequestsToAnswer(toolOfTheMenu?.id ?? ''),
@@ -47,7 +53,7 @@
 	let tileOfTheMenu: HTMLElement | undefined;
 
 	function offerToolActions(tool: Tool, tile: EventTarget | null) {
-		markFirstStepDone('openAToolsMenu');
+		closeExplanation();
 		toolOfTheMenu = tool;
 		tileOfTheMenu = tile as HTMLElement;
 		f7.popover.open('.tool-menu', tileOfTheMenu);
@@ -103,7 +109,7 @@
 			class="tile"
 			class:lifted={isFirstToolLifted}
 			data-testid="tool-tile"
-			onclick={() => showTool(tool.id)}
+			onclick={() => openTool(tool)}
 			use:tapHold={event => offerToolActions(tool, event.currentTarget)}
 			oncontextmenu={event => {
 				event.preventDefault();

@@ -23,8 +23,9 @@
 	import { commands } from '../lib/bindings';
 	import { alertOnFailure } from '../lib/dialogs';
 	import {
-		isFirstStepDone,
-		markFirstStepDone,
+		closeExplanation,
+		explainOnce,
+		isExplanationOnScreen,
 	} from '../lib/first-steps.svelte';
 	import { areOpenRequestsUnderWay } from '../lib/open-requests-under-way.svelte';
 	import { m } from '../lib/paraglide/messages.js';
@@ -69,23 +70,29 @@
 		toAnswer.all.length + countUnseenAnswers(sent.all),
 	);
 	const tools = createQuery(() => toolQueries.inLauncher());
-	// Each until the person has done it. Closing one is only for this time.
-	// Neither to whoever came for a tool, which is about to be offered.
-	let closedHint = $state<'makeATool' | 'openAToolsMenu'>();
-	const hintShown = $derived.by(() => {
-		if (shown !== 'tools' || areOpenRequestsUnderWay()) return undefined;
-		const hint = ({ 0: 'makeATool', 1: 'openAToolsMenu' } as const)[
-			tools.data?.length ?? -1
-		];
-		if (!hint || hint === closedHint || isFirstStepDone(hint)) return undefined;
-		return hint;
+	// Under another page, or before what the person came for has been offered,
+	// nobody would see it.
+	let isOnScreen = $state(true);
+	const stepToExplain = $derived.by(() => {
+		if (!isOnScreen || shown !== 'tools' || areOpenRequestsUnderWay())
+			return undefined;
+		if (tools.data?.length === 0) return 'makeATool';
+		if (tools.data?.length === 1) return 'openAToolsMenu';
+		return undefined;
+	});
+	// First, or it would close the next one.
+	$effect(() => {
+		if (stepToExplain) return closeExplanation;
+	});
+	$effect(() => {
+		if (stepToExplain) explainOnce(stepToExplain);
 	});
 	const title = $derived(TABS.find(tab => tab.id === shown)!.title());
 
 	/** A tool is made in the tool editor, by talking: it begins there from
 	 * nothing, under a name that holds its place until it has one. */
 	async function openEditorForNewTool() {
-		markFirstStepDone('makeATool');
+		closeExplanation();
 		const opened = await alertOnFailure(m.editor_open_failed(), () =>
 			commands.createInEditor(m.editor_new_tool_name()),
 		);
@@ -100,7 +107,11 @@
 	class="home"
 	pageContent={false}
 	data-testid="launcher-page"
-	onPageBeforeOut={() => f7.popover.close('.tool-menu')}
+	onPageAfterIn={() => (isOnScreen = true)}
+	onPageBeforeOut={() => {
+		isOnScreen = false;
+		f7.popover.close('.tool-menu');
+	}}
 >
 	<Navbar {title} transparent={!theme.ios}>
 		{#if theme.ios && shown === 'tools'}
@@ -167,7 +178,9 @@
 				onTabShow={() => (shown = tab.id)}
 			>
 				{#if tab.id === 'tools'}
-					<ToolsTab isFirstToolLifted={hintShown === 'openAToolsMenu'} />
+					<ToolsTab
+						isFirstToolLifted={isExplanationOnScreen('openAToolsMenu')}
+					/>
 				{:else if tab.id === 'requests'}
 					<div class="column">
 						<RequestsTab isShown={shown === 'requests'} />
@@ -179,20 +192,17 @@
 		{/each}
 	</Tabs>
 
-	{#if hintShown === 'makeATool'}
+	{#if isExplanationOnScreen('makeATool')}
 		<LiftedHint
 			about="launcher-make"
 			corner={theme.ios ? undefined : 16}
 			cardTestId="launcher-first-tool-hint"
-			onclose={() => (closedHint = 'makeATool')}
+			onclose={closeExplanation}
 		>
 			{#snippet card()}<p><b>{m.launcher_make_first()}</b></p>{/snippet}
 		</LiftedHint>
-	{:else if hintShown === 'openAToolsMenu'}
-		<FirstToolHint
-			tool={tools.data![0]}
-			onclose={() => (closedHint = 'openAToolsMenu')}
-		/>
+	{:else if isExplanationOnScreen('openAToolsMenu') && tools.data?.[0]}
+		<FirstToolHint tool={tools.data[0]} onclose={closeExplanation} />
 	{/if}
 </Page>
 

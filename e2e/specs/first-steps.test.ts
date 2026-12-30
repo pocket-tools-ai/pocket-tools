@@ -53,6 +53,7 @@ describe('what the app explains the first time', () => {
 		);
 		await marta.$('editor-quit').click();
 		await marta.untilPage('launcher-page');
+		assert.equal(await marta.$('launcher-first-tool-hint').isExisting(), false);
 	});
 
 	step(
@@ -68,16 +69,16 @@ describe('what the app explains the first time', () => {
 		},
 	);
 
-	step(
-		'the first tool says what it does, until its menu is opened',
-		async () => {
-			await marta.browser.execute(() => window.appForTests.forgetFirstSteps());
-			await marta.$('tool-hint').waitForDisplayed();
-			await openTool(marta);
-			await leaveTool(marta);
-			await marta.$('tool-hint').waitForDisplayed();
-			await openToolMenu(marta);
-			await marta.$('tool-hint').waitForExist({ reverse: true });
-		},
-	);
+	step('the first tool says what it does, just once', async () => {
+		await marta.browser.execute(() => window.appForTests.forgetFirstSteps());
+		await marta.$('tool-hint').waitForDisplayed();
+		await openTool(marta);
+		await leaveTool(marta);
+		await marta.$('tool-hint').waitForExist({ reverse: true });
+
+		await marta.browser.execute(() => window.appForTests.forgetFirstSteps());
+		await marta.$('tool-hint').waitForDisplayed();
+		await openToolMenu(marta);
+		await marta.$('tool-hint').waitForExist({ reverse: true });
+	});
 });

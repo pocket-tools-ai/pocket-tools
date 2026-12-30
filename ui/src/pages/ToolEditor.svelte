@@ -20,10 +20,7 @@
 	import { Draft } from '../lib/editor/draft';
 	import { EditorExit } from '../lib/editor/editor-exit';
 	import { LiveTalk } from '../lib/editor/live-talk.svelte';
-	import {
-		isFirstStepDone,
-		markFirstStepDone,
-	} from '../lib/first-steps.svelte';
+	import { isExplained, markExplained } from '../lib/first-steps.svelte';
 	import { mutate } from '../lib/queries/client';
 	import type { FirstRequest } from '../lib/show-editor';
 	import { ToolApi } from '../lib/tool-api';
@@ -60,13 +57,14 @@
 
 	// Not over a request or a change of someone's, which is what they came for.
 	let isOnTour = $state(
-		!isFirstStepDone('meetEditor') &&
+		!isExplained('meetEditor') &&
 			untrack(() => !firstRequest) &&
 			['creating', 'editing', 'customizing'].includes(mode),
 	);
 
+	if (untrack(() => isOnTour)) markExplained('meetEditor');
+
 	function endTour() {
-		markFirstStepDone('meetEditor');
 		isOnTour = false;
 		talk.beginFirst();
 	}
