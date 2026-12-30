@@ -76,17 +76,20 @@ fn mime_of_image(bytes: &[u8]) -> Option<String> {
 /// The one for a phone's home screen if there is one: the others may be tiny.
 fn icon_named_in(page: &HttpResponse) -> Option<String> {
     let html = String::from_utf8_lossy(&page.body.0);
-    // Of the same length, so that what is found in one is in the other.
-    let lowercase = html.to_ascii_lowercase();
-    let mut icons = lowercase
-        .match_indices("<link")
-        .filter_map(|(start, _)| {
-            let end = start + lowercase[start..].find('>')?;
-            let rel = attribute(&html[start..end], "rel")?.to_ascii_lowercase();
+    // Each part is read once: whoever made the page could have made it to be
+    // slow to read.
+    let mut icons = html
+        .split('<')
+        .filter_map(|part| {
+            let (tag, _) = part.split_once('>')?;
+            let is_link = tag.get(..4)?.eq_ignore_ascii_case("link");
+            let rel = is_link
+                .then(|| attribute(tag, "rel"))??
+                .to_ascii_lowercase();
             let is_icon = rel.split_whitespace().any(|word| {
                 ["icon", "apple-touch-icon", "apple-touch-icon-precomposed"].contains(&word)
             });
-            let href = is_icon.then(|| attribute(&html[start..end], "href"))??;
+            let href = is_icon.then(|| attribute(tag, "href"))??;
             Some((rel.contains("apple-touch-icon"), href.replace("&amp;", "&")))
         })
         .collect::<Vec<_>>();
@@ -149,6 +152,14 @@ mod tests {
         ] {
             assert_eq!(named_in(none), None, "{none}");
         }
+    }
+
+    #[test]
+    fn a_page_made_to_be_slow_to_read_is_not() {
+        let links = "<link ".repeat(1_000_000);
+        let started = std::time::Instant::now();
+        assert_eq!(named_in(&format!("{links}>")), None);
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 
     #[test]
