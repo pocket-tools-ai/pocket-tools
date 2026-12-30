@@ -181,8 +181,12 @@ definition into `external-functions/` word for word: `check` notes
 editing the tool that would have it, on its own. Every tool the agent builds
 or changes for the person offers what
 it keeps through its own `functions/`: for each kind of thing, ones to list
-them, get one, and add, change and remove one. Resolving a change request's
-conflicts adds none of these: only what the two sides have.
+them, get one, and add, change and remove one. It also has functions that
+export what is portable in it: what doesn't depend on who is in that tool, as
+the songs of a songbook. Their definitions are about that tool alone, so only
+it and its clones have them, and a clone finds the original by them.
+Resolving a change request's conflicts adds none of these: only what the two
+sides have.
 
 ## Limits
 
