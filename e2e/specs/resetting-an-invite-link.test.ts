@@ -6,6 +6,7 @@ import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
 	asAppLink,
+	dialog,
 	installToolFile,
 	leaveTool,
 	showInvite,
@@ -54,12 +55,9 @@ describe('an invite link that its author resets', () => {
 	});
 
 	step('they reset the link, and have another', async () => {
-		await marta.$('invite-reset').click();
-		const confirm = marta.browser.$(
-			'.dialog.modal-in .dialog-button:last-child',
-		);
-		await confirm.waitForClickable();
-		await confirm.click();
+		await marta.browser.$('[data-testid="invite-reset"] .item-link').click();
+		await dialog(marta).waitForDisplayed();
+		await dialog(marta).$$('.dialog-button')[1].click();
 		await marta.browser.waitUntil(
 			async () => (newLink = await shownInviteLink(marta)) !== oldLink,
 			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the link never changed' },
@@ -80,9 +78,12 @@ describe('an invite link that its author resets', () => {
 
 	step('the old link lets nobody in, and the new one does', async () => {
 		let joan = await devices.launch('joan', [asAppLink(oldLink)]);
-		await joan.browser
-			.$('.dialog.modal-in*=no funciona')
-			.waitForDisplayed({ timeout: SYNC_TIMEOUT });
+		await joan.browser.waitUntil(
+			async () =>
+				(await dialog(joan).isExisting()) &&
+				/no funciona/.test(await dialog(joan).getText()),
+			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the old link still led somewhere' },
+		);
 		await joan.quit();
 		joan = await devices.launchToInstall('joan', asAppLink(newLink));
 		assert.equal(await topicId(joan, 'items'), items);
