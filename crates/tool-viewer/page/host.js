@@ -16,17 +16,12 @@ const textsByLanguage = {
 			'Aquest enllaç ja no funciona. Demana’n un de nou a qui te’l va enviar.',
 		reconnecting: 'S’ha perdut la connexió. Tornant-hi…',
 		getApp: 'Descarrega l’app',
-		installApp: 'Instal·la l’app',
 		addTool: 'Ja tinc l’app: afegeix l’eina',
 		dialogTitle: 'Això és una eina d’Eines de Butxaca',
 		dialogText: 'Aquí només la pots mirar. Per fer-la servir:',
 		steps: [
 			'Descarrega’t l’aplicació Eines de Butxaca.',
 			'Torna a aquesta pàgina i afegeix l’eina a l’aplicació.',
-		],
-		stepsFromPlayStore: [
-			'Instal·la l’aplicació Eines de Butxaca des de la Play Store.',
-			'Obre-la. Aquesta eina ja t’hi esperarà.',
 		],
 		notNow: 'Ara no',
 		linkCopied: 'S’ha copiat l’enllaç',
@@ -39,17 +34,12 @@ const textsByLanguage = {
 			'This link doesn’t work any more. Ask whoever sent it to you for a new one.',
 		reconnecting: 'The connection was lost. Reconnecting…',
 		getApp: 'Download the app',
-		installApp: 'Install the app',
 		addTool: 'I have the app: add the tool',
 		dialogTitle: 'This is a tool from Pocket Tools',
 		dialogText: 'Here you can only look at it. To use it:',
 		steps: [
 			'Download the Pocket Tools app.',
 			'Come back to this page and add the tool to the app.',
-		],
-		stepsFromPlayStore: [
-			'Install the Pocket Tools app from the Play Store.',
-			'Open it. This tool will be waiting for you there.',
 		],
 		notNow: 'Not now',
 		linkCopied: 'Link copied',
@@ -71,7 +61,6 @@ function currentRoute() {
 	return route === '' || route === '/' ? null : route;
 }
 
-const PLAY_STORE_APP = 'ai.pockettools.pockettools';
 const downloadPage = document.querySelector(
 	'meta[name="download-page"]',
 ).content;
@@ -85,10 +74,7 @@ const app = new Framework7({
 	darkMode: 'auto',
 	colors: { primary: '#1f2869' },
 });
-// There the store tells the app, once installed, what tool it was for.
-const isPlayStoreHere = app.device.android;
-const stepsToUseIt = isPlayStoreHere ? words.stepsFromPlayStore : words.steps;
-const steps = `<ol class="steps">${stepsToUseIt.map(step => `<li>${step}</li>`).join('')}</ol>`;
+const steps = `<ol class="steps">${words.steps.map(step => `<li>${step}</li>`).join('')}</ol>`;
 // From the tap that tries the app's link until the dialog closes.
 let isTryingToOpenTheApp = false;
 const dialog = app.dialog.create({
@@ -100,7 +86,7 @@ const dialog = app.dialog.create({
 	// second step where they left it.
 	buttons: [
 		{
-			text: isPlayStoreHere ? words.installApp : words.getApp,
+			text: words.getApp,
 			strong: true,
 			close: false,
 		},
@@ -121,31 +107,19 @@ notNow.dataset.testid = 'needs-app-close';
 getAppButton.replaceWith(linkToGetApp(`${getAppButton.className} get-app`));
 
 // A link, not a button: opened where the browser opens links.
+// TODO: once the app is on the Play Store, lead there on Android again, with
+// thisToolForTheApp() as the store link's `referrer` so the app offers the
+// tool as it first opens (see `crates/tauri-plugin-install-referrer` and
+// git history of this file).
 function linkToGetApp(className) {
 	const link = document.createElement('a');
 	// Framework7 keeps a link without `external` from opening.
 	link.className = `external ${className}`;
 	link.rel = 'noopener';
-	if (isPlayStoreHere) {
-		link.textContent = words.installApp;
-		link.href = playStoreLink();
-		// Where the person is in the tool may have changed since.
-		link.addEventListener('click', () => (link.href = playStoreLink()));
-	} else {
-		link.textContent = words.getApp;
-		link.href = downloadPage;
-		link.target = '_blank';
-	}
+	link.textContent = words.getApp;
+	link.href = downloadPage;
+	link.target = '_blank';
 	return link;
-}
-
-// The app reads its referrer the first time it opens.
-function playStoreLink() {
-	const params = new URLSearchParams({
-		id: PLAY_STORE_APP,
-		referrer: String(thisToolForTheApp()),
-	});
-	return `https://play.google.com/store/apps/details?${params}`;
 }
 
 function showStatus(text) {
@@ -189,7 +163,7 @@ function stopShowingTool(why) {
 	showStatus(why);
 }
 
-/** What invites to this tool in the app, in its own link and in the store's. */
+/** What invites to this tool in the app, in its own link. */
 function thisToolForTheApp() {
 	const params = new URLSearchParams({ invite: inviteCode });
 	const route = currentRoute();
