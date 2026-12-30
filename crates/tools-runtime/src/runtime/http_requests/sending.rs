@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::{error::Error, sync::Arc, time::Duration};
 
 use reqwest::{
     Client, Method, Response, StatusCode, Url,
@@ -228,7 +228,16 @@ fn not_reached(domain: &HttpRequestDomain, error: reqwest::Error) -> String {
     if error.is_timeout() {
         return format!("{domain} took too long to answer");
     }
-    format!("{domain} can't be reached now: {}", error.without_url())
+    format!("{domain} can't be reached now: {}", root_cause(&error))
+}
+
+/// The error itself says only that it could not send the request.
+fn root_cause(error: &dyn Error) -> String {
+    let mut cause = error;
+    while let Some(source) = cause.source() {
+        cause = source;
+    }
+    cause.to_string()
 }
 
 fn redirect_location(from: &Url, response: &Response) -> Option<String> {

@@ -347,3 +347,20 @@ async fn a_draft_is_asked_about_whatever_was_said_of_the_tool() {
     assert_eq!(sending.await.unwrap().status, 200);
     marta.close().await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_domain_that_is_not_there_says_why() {
+    let mut marta = device_with_internet().await;
+    let nobody_listens = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    marta.tools.http_request_sender.test_server = Some(nobody_listens.local_addr().unwrap());
+    drop(nobody_listens);
+    let songs = marta.create(songbook()).await;
+    grant(&marta, songs, &[chords()]).await;
+    let refused = why_refused(&marta, songs, get("https://chords.example.net/")).await;
+    assert!(
+        refused.starts_with("chords.example.net can't be reached now: ")
+            && refused.contains("refused"),
+        "{refused}"
+    );
+    marta.close().await;
+}
