@@ -80,6 +80,10 @@ describe('what the app explains the first time', () => {
 		await marta.$('tool-hint').waitForDisplayed();
 		await openToolMenu(marta);
 		await marta.$('tool-hint').waitForExist({ reverse: true });
+		await marta.browser.execute(() => window.appForTests.pressBack());
+		await marta.browser
+			.$('.tool-menu.modal-in')
+			.waitForExist({ reverse: true });
 	});
 
 	step('back closes what is explained, and not the app', async () => {
