@@ -425,6 +425,7 @@ export type ToolInfo = {
 	id: string,
 	/**  None when its files no longer make a tool. */
 	manifest: Manifest | null,
+	runningBundle: string,
 	isAuthor: boolean,
 	/**  None until the person decides. */
 	microphonePermission: Permission | null,
