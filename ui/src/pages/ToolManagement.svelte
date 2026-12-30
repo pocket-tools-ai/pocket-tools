@@ -25,6 +25,7 @@
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import PermissionSwitch from '../lib/PermissionSwitch.svelte';
 	import { saveMicrophonePermission } from '../lib/microphone';
+	import { saveSitesPermission } from '../lib/site-dialogs';
 	import { bridgedCallTitle, namesOfGranted } from '../lib/bridged-call-title';
 	import ChangeRequestSheet from '../lib/ChangeRequestSheet.svelte';
 	import {
@@ -222,6 +223,28 @@
 					{/snippet}
 				</ListItem>
 			</List>
+		{/if}
+
+		{#if tool.sites.length > 0}
+			<BlockTitle>{m.sites_title()}</BlockTitle>
+			<List insetIos strongIos dividersIos>
+				{#each tool.sites as { site, permission } (site)}
+					<ListItem title={site} data-testid="tool-manage-site">
+						{#snippet after()}
+							<PermissionSwitch
+								isGranted={permission === 'granted'}
+								save={isLet =>
+									saveSitesPermission(
+										toolId,
+										[site],
+										isLet ? 'granted' : 'denied',
+									)}
+							/>
+						{/snippet}
+					</ListItem>
+				{/each}
+			</List>
+			<BlockFooter>{m.sites_hint()}</BlockFooter>
 		{/if}
 
 		<!-- Handlers go in as onClick: an onclick would also land on the list

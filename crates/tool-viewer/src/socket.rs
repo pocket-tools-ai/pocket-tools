@@ -173,14 +173,13 @@ async fn answer(node: &ToolNode, call: ToolCall, topics: &PageTopics) -> Value {
         Ok(ApiCall::ToNode(call)) => call,
         // Whoever looks has no other tools here.
         Ok(ApiCall::ToOtherTools(call)) => return result(call.result_when_no_tool_answers()),
+        Ok(ApiCall::ToSites(_)) => return needs_the_app(id),
         Err(refused) => return result(Err(refused)),
     };
     let call = match decide_for_viewer(call) {
         ReadOnlyAnswer::Ask(call) => call,
         ReadOnlyAnswer::Answer(value) => return result(Ok(value)),
-        ReadOnlyAnswer::NeedsApp => {
-            return json!({ "kind": "result", "id": id, "needsApp": true, "error": NEEDS_THE_APP });
-        }
+        ReadOnlyAnswer::NeedsApp => return needs_the_app(id),
     };
     if let NodeCall::Host(HostCall::Topic { topic_type, key }) = &call
         && let Err(refused) = topics.open(topic_type, key)
@@ -188,6 +187,10 @@ async fn answer(node: &ToolNode, call: ToolCall, topics: &PageTopics) -> Value {
         return result(Err(refused));
     }
     result(node.answer(call).await.map_err(|error| error.to_string()))
+}
+
+fn needs_the_app(id: impl serde::Serialize) -> Value {
+    json!({ "kind": "result", "id": id, "needsApp": true, "error": NEEDS_THE_APP })
 }
 
 /// Anyone may open a page: without `limit` it could have the viewer sync any

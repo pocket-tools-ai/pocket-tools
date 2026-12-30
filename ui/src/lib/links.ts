@@ -19,6 +19,7 @@ import { m } from './paraglide/messages.js';
 import { mutate } from './queries/client';
 import { openEditorToFix } from './show-editor';
 import { showTool } from './show-tool';
+import { sitesAsText } from './site-dialogs';
 
 export function installFromLink(link: string) {
 	return alertOnFailure(m.link_failed(), () => offerToolOfLink(link));
@@ -79,7 +80,11 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 		await showToolFromLink(checked.toolId, checked.route);
 		return;
 	}
-	const { pendingId, name, icon, startsEmpty, route } = checked;
+	const { pendingId, name, icon, sites, startsEmpty, route } = checked;
+	const readsFrom =
+		sites.length > 0
+			? `<p data-testid="install-sites">${escapeHtml(m.install_sites({ sites: sitesAsText(sites) }))}</p>`
+			: '';
 	const iconUrl = URL.createObjectURL(
 		new Blob([new Uint8Array(icon)], { type: 'image/svg+xml' }),
 	);
@@ -89,7 +94,7 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 			.create({
 				title: startsEmpty ? m.install_title() : m.join_title(),
 				cssClass: 'install-dialog',
-				content: `<div class="install-dialog-tool"><img src="${iconUrl}" alt="" /><strong>${escapeHtml(name)}</strong><p>${escapeHtml(startsEmpty ? m.install_explanation() : m.join_explanation())}</p></div>`,
+				content: `<div class="install-dialog-tool"><img src="${iconUrl}" alt="" /><strong>${escapeHtml(name)}</strong><p>${escapeHtml(startsEmpty ? m.install_explanation() : m.join_explanation())}</p>${readsFrom}</div>`,
 				buttons: [
 					{ text: m.cancel() },
 					{

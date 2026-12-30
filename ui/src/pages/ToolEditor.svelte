@@ -26,6 +26,7 @@
 	} from '../lib/first-steps.svelte';
 	import { mutate } from '../lib/queries/client';
 	import type { FirstRequest } from '../lib/show-editor';
+	import { siteDialogs } from '../lib/site-dialogs';
 	import { ToolApi } from '../lib/tool-api';
 	import { draftIconUrl, toolFileUrl } from '../lib/tool-files';
 	import { m } from '../lib/paraglide/messages.js';
@@ -46,7 +47,14 @@
 	// A page shows one editor for as long as it is there.
 	const draft = new Draft(untrack(() => opened));
 	const { editorId, mode } = draft;
-	const api = new ToolApi({ draftOfEditor: editorId });
+	const closing = new AbortController();
+	$effect(() => () => closing.abort());
+	const api = new ToolApi(
+		{ draftOfEditor: editorId },
+		undefined,
+		closing.signal,
+		siteDialogs(),
+	);
 
 	const access = new GatewayAccess();
 	const conversation = new Conversation(editorId, access);

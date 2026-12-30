@@ -5,7 +5,7 @@ use std::sync::{
 
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
-use tool::{BundleHash, OpHash, Tool, ToolId, api::ApiCall};
+use tool::{BundleHash, Manifest, OpHash, Tool, ToolId, api::ApiCall};
 use tool_editor::{
     AnswerWithEvents, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, Request,
     SimulatedBackend,
@@ -210,6 +210,10 @@ impl Editor {
         let next = locked(&self.draft).next_version();
         backend.switch_to_version(compiled(next).await?)?;
         Ok(())
+    }
+
+    pub async fn draft_manifest(&self) -> Manifest {
+        self.backend.lock().await.tool().manifest().clone()
     }
 
     pub async fn answer_draft(&self, call: ApiCall) -> Result<AnswerWithEvents, EditorsError> {

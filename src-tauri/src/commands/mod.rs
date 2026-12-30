@@ -8,6 +8,7 @@ pub mod gateway;
 pub mod identity;
 pub mod microphone;
 pub mod notifications;
+pub mod sites;
 pub mod tool_calls;
 pub mod tools;
 

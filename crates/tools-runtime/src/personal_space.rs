@@ -1,7 +1,7 @@
 //! What this person has, encrypted, in a network with only them in it.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     path::Path,
     time::Duration,
 };
@@ -18,7 +18,7 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_stream::StreamExt;
-use tool::{BundleHash, FunctionHash, OpHash, RulesHash, ToolId};
+use tool::{BundleHash, FunctionHash, OpHash, RulesHash, Site, ToolId};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
@@ -116,6 +116,11 @@ pub(crate) enum PersonalOp {
         tool_id: ToolId,
         permission: Permission,
     },
+    SetSitesPermission {
+        tool_id: ToolId,
+        sites: Vec<Site>,
+        permission: Permission,
+    },
     Customized {
         tool_id: ToolId,
         customization: Customization,
@@ -142,6 +147,8 @@ pub(crate) struct PersonalSpaceContents {
     /// By the tool that calls and the function.
     pub decided_permissions: HashMap<(ToolId, FunctionHash), DecidedPermissions>,
     pub microphone_permissions: HashMap<ToolId, Permission>,
+    /// A site that is not here is undecided.
+    pub site_permissions: HashMap<ToolId, BTreeMap<Site, Permission>>,
     pub customizations: HashMap<ToolId, Customization>,
     pub dismissed_change_requests: HashMap<ToolId, HashSet<OpHash>>,
     pub seen_change_request_answers: HashMap<ToolId, HashSet<OpHash>>,
@@ -180,6 +187,7 @@ impl PersonalSpaceContents {
                 self.decided_permissions
                     .retain(|(caller, _), _| *caller != tool_id);
                 self.microphone_permissions.remove(&tool_id);
+                self.site_permissions.remove(&tool_id);
                 self.dismissed_change_requests.remove(&tool_id);
                 self.seen_change_request_answers.remove(&tool_id);
                 self.customizations.remove(&tool_id);
@@ -200,6 +208,14 @@ impl PersonalSpaceContents {
                 permission,
             } => {
                 self.microphone_permissions.insert(tool_id, permission);
+            }
+            PersonalOp::SetSitesPermission {
+                tool_id,
+                sites,
+                permission,
+            } => {
+                let decided = self.site_permissions.entry(tool_id).or_default();
+                decided.extend(sites.into_iter().map(|site| (site, permission)));
             }
             PersonalOp::Customized {
                 tool_id,

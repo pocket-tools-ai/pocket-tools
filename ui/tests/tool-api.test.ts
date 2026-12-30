@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
 import { type DecisionNeeded, commands } from '../src/lib/bindings.ts';
-import { type BridgedCallDecisions, ToolApi } from '../src/lib/tool-api.ts';
+import {
+	type BridgedCallDecisions,
+	type SiteDecisions,
+	ToolApi,
+} from '../src/lib/tool-api.ts';
 
 const needsPermissions = (caller = 'recipes'): DecisionNeeded => ({
 	kind: 'permissions',
@@ -161,4 +165,59 @@ test('what is allowed only this time goes with every call, until the tool is ope
 	const reopened = new ToolApi({ tool: 'recipes' }, once);
 	await reopened.call('callAll', []);
 	assert.equal(asked, 2);
+});
+
+type SitesAnswer = Awaited<ReturnType<SiteDecisions['decideSites']>>;
+
+function toolReadingFrom(site: string, says: SitesAnswer) {
+	const sites = { granted: says === 'decided', asked: 0 };
+	let isDecided = false;
+	commands.toolCall = async (...call) => {
+		const allowedForNow = call[6];
+		if ((sites.granted && isDecided) || allowedForNow.includes(site))
+			return { value: 'a song' };
+		return { sitesToDecide: { toolName: 'Cançoner', sites: [site] } };
+	};
+	const person: SiteDecisions = {
+		async decideSites() {
+			sites.asked += 1;
+			isDecided = true;
+			return says;
+		},
+	};
+	const open = () =>
+		new ToolApi({ tool: 'songs' }, undefined, undefined, person);
+	return { sites, open };
+}
+
+test('two reads at once ask once about the sites', async () => {
+	const { sites, open } = toolReadingFrom('lrclib.net', 'decided');
+	const api = open();
+	const reads = [api.call('fetchText', []), api.call('fetchText', [])];
+	assert.deepEqual(await Promise.all(reads), ['a song', 'a song']);
+	assert.equal(sites.asked, 1);
+});
+
+test('a site allowed only this time is asked about once the tool is reopened', async () => {
+	const { sites, open } = toolReadingFrom('lrclib.net', 'allowedForNow');
+	const api = open();
+	await api.call('fetchText', []);
+	assert.equal(await api.call('fetchText', []), 'a song');
+	assert.equal(sites.asked, 1);
+	await open().call('fetchText', []);
+	assert.equal(sites.asked, 2);
+});
+
+test('a site left undecided is refused and not asked about again', async () => {
+	const { sites, open } = toolReadingFrom('lrclib.net', 'leftUndecided');
+	const api = open();
+	await assert.rejects(api.call('fetchText', []), /does not let/);
+	await assert.rejects(api.call('fetchText', []), /does not let/);
+	assert.equal(sites.asked, 1);
+});
+
+test('with nobody looking, no site is read', async () => {
+	toolReadingFrom('lrclib.net', 'decided');
+	const unseen = new ToolApi({ tool: 'songs' });
+	await assert.rejects(unseen.call('fetchText', []), /nobody is here/);
 });

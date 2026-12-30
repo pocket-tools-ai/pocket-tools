@@ -98,6 +98,12 @@ pub enum CallToOtherTools {
     CallAll { name: String, input: Value },
 }
 
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CallToSites {
+    FetchText { url: String },
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum NodeCall {
     Store(StoreCall),
@@ -108,12 +114,14 @@ pub enum NodeCall {
 pub enum ApiCall {
     ToNode(NodeCall),
     ToOtherTools(CallToOtherTools),
+    ToSites(CallToSites),
 }
 
 impl ApiCall {
     pub fn parse(method: &str, args: &[Value]) -> Result<ApiCall, String> {
         match method {
             "callOne" | "callAll" => read(method, args).map(ApiCall::ToOtherTools),
+            "fetchText" => read(method, args).map(ApiCall::ToSites),
             "listTopics" | "allLogsForTopic" | "getLog" | "getLogByTimestamp" => {
                 read(method, args).map(|call| ApiCall::ToNode(NodeCall::Store(call)))
             }

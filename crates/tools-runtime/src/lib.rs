@@ -11,9 +11,10 @@ pub use data_folder::DataFolder;
 pub use personal_space::{Permission, PersonalSpaceError};
 pub use runtime::{
     AllowedForNow, AvatarChange, BridgedCallError, BridgedCallPermissions, CallTargets,
-    CallingTool, CheckedTool, CustomizationState, CustomizationToMerge, DataCopy, DecisionNeeded,
-    FetchSharedBundleError, IdentityPermission, InstalledTool, KeptBundle, MyChangeRequest,
-    PublishedCheck, RequestWording, ToolEvent, ToolEventKind, ToolInfo, ToolsChange, ToolsRuntime,
-    ToolsRuntimeError, ToolsSnapshot, UndecidedCall, run_blocking,
+    CallToSitesError, CallingTool, CheckedTool, CustomizationState, CustomizationToMerge, DataCopy,
+    DecisionNeeded, FetchSharedBundleError, FetchedText, IdentityPermission, InstalledTool,
+    KeptBundle, MyChangeRequest, PublishedCheck, RequestWording, SitePermission, SitesToDecide,
+    ToolEvent, ToolEventKind, ToolInfo, ToolsChange, ToolsRuntime, ToolsRuntimeError,
+    ToolsSnapshot, UndecidedCall, run_blocking,
 };
 pub use tool_node::{ChangeRequestBundles, ChangeRequestInfo, ChangeRequestNews};

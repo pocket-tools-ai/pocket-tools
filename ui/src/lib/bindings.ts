@@ -17,6 +17,7 @@ export const commands = {
 	tool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolInfo>("tool", { toolId }, options),
 	setMicrophonePermission: (toolId: string, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_microphone_permission", { toolId, permission }, options),
 	expectMicrophoneRequest: (options?: InvokeOptions) => __TAURI_INVOKE<void>("expect_microphone_request", undefined, options),
+	setSitesPermission: (toolId: string, sites: Site[], permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_sites_permission", { toolId, sites, permission }, options),
 	/**  Empty for someone else's tool. */
 	changeRequestsToAnswer: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ChangeRequestInfo[]>("change_requests_to_answer", { toolId }, options),
 	/**  Newest first. */
@@ -109,10 +110,10 @@ export const commands = {
 	openTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("open_tool", { toolId }, options),
 	closeTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_tool", { toolId }, options),
 	/**
-	 *  The last three are what the person said of calls to other tools, which the interface keeps
-	 *  while the tool is open.
+	 *  The last four are what the person said of calls to other tools and to sites, which the
+	 *  interface keeps while the tool is open.
 	 */
-	toolCall: (origin: CallOrigin, method: string, args: Value[], leftUndecided: UndecidedCall[], allowedForNow: AllowedForNow[], confirmedTarget: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ToolCallAnswer>("tool_call", { origin, method, args, leftUndecided, allowedForNow, confirmedTarget }, options),
+	toolCall: (origin: CallOrigin, method: string, args: Value[], leftUndecided: UndecidedCall[], allowedForNow: AllowedForNow[], confirmedTarget: string | null, sitesAllowedForNow: Site[], options?: InvokeOptions) => __TAURI_INVOKE<ToolCallAnswer>("tool_call", { origin, method, args, leftUndecided, allowedForNow, confirmedTarget, sitesAllowedForNow }, options),
 	getBridgedCallPermissions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<BridgedCallPermissions[]>("get_bridged_call_permissions", { toolId }, options),
 	/**  Of a tool in neither list nothing is decided. */
 	setBridgedCallPermissions: (caller: string, functionHash: string, granted: string[], denied: string[], options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_bridged_call_permissions", { caller, functionHash, granted, denied }, options),
@@ -310,6 +311,8 @@ export type LoggedOp = {
 export type Manifest = {
 	name: string,
 	icon: string,
+	/**  The only ones it may read from, if the person lets it. */
+	sites?: Site[],
 };
 
 export type Member = {
@@ -407,15 +410,37 @@ export type ShownDraft = {
 	replacesCustomizationFromAnotherDevice: boolean,
 };
 
+/**
+ *  A host on the internet that a tool may read from, such as `lrclib.net`. It
+ *  stands for itself alone: `www.lrclib.net` is another.
+ */
+export type Site = string;
+
+export type SitePermission = {
+	site: Site,
+	/**  None until the person decides. */
+	permission: Permission | null,
+};
+
+/**
+ *  Answered with `set_sites_permission`, or by making the call again with them
+ *  as `sites_allowed_for_now`.
+ */
+export type SitesToDecide = {
+	toolName: string,
+	/**  All those the tool lists that are not decided yet, to ask only once. */
+	sites: Site[],
+};
+
 export type Target = {
 	toolId: string,
 	/**  None until the person decides. */
 	permission: Permission | null,
 };
 
-export type ToolCallAnswer = ({ value: Value }) & { decisionNeeded?: never } | 
+export type ToolCallAnswer = ({ value: Value }) & { decisionNeeded?: never; sitesToDecide?: never } | 
 /**  Nothing was done: once the person decides, the call is made again. */
-({ decisionNeeded: DecisionNeeded }) & { value?: never };
+({ decisionNeeded: DecisionNeeded }) & { sitesToDecide?: never; value?: never } | ({ sitesToDecide: SitesToDecide }) & { decisionNeeded?: never; value?: never };
 
 export type ToolClosed = string;
 
@@ -426,10 +451,14 @@ export type ToolInfo = {
 	isAuthor: boolean,
 	/**  None until the person decides. */
 	microphonePermission: Permission | null,
+	/**  Those it lists in its manifest. */
+	sites: SitePermission[],
 	customization: CustomizationState | null,
 };
 
 export type ToolToInstallCheck = { kind: "pending"; pendingId: string; name: string; icon: number[]; 
+/**  Installing it lets it read from them. */
+sites: Site[]; 
 /**  A new tool of the person's own, not one they join. */
 startsEmpty: boolean; route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null };
 

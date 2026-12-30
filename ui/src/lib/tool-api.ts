@@ -4,6 +4,7 @@ import {
 	type DecisionNeeded,
 	type EphemeralMessage,
 	type GrownLog,
+	type SitesToDecide,
 	type UndecidedCall,
 	type Value,
 	commands,
@@ -21,6 +22,15 @@ export interface BridgedCallDecisions {
 		needed: Extract<DecisionNeeded, { kind: 'confirmation' }>,
 		toolClosed: AbortSignal,
 	): Promise<boolean>;
+}
+
+export interface SiteDecisions {
+	/** Those left undecided are not asked about again until the tool is
+	 * reopened. */
+	decideSites(
+		needed: SitesToDecide,
+		toolClosed: AbortSignal,
+	): Promise<'decided' | 'allowedForNow' | 'leftUndecided'>;
 }
 
 // One call asks at a time: what the person says to one may settle the next.
@@ -44,13 +54,19 @@ export class ToolApi {
 	/** Closed without deciding: not asked again until the tool is reopened. */
 	private leftUndecided: UndecidedCall[] = [];
 	private allowedForNow: AllowedForNow[] = [];
+	private siteDialogs?: SiteDecisions;
+	private sitesAllowedForNow: string[] = [];
+	private sitesLeftUndecided: string[] = [];
+	private timesSitesWereDecided = 0;
 	private toolClosed: AbortSignal;
 
 	constructor(
 		origin: CallOrigin,
 		bridgedCallDialogs?: BridgedCallDecisions,
 		toolClosed: AbortSignal = new AbortController().signal,
+		siteDialogs?: SiteDecisions,
 	) {
+		this.siteDialogs = siteDialogs;
 		this.origin = origin;
 		this.bridgedCallDialogs = bridgedCallDialogs;
 		this.toolClosed = toolClosed;
@@ -58,7 +74,12 @@ export class ToolApi {
 
 	/** A call that needs a decision did nothing yet, so it can be made again. */
 	async call(method: string, args: unknown[]): Promise<unknown> {
+		const timesDecided = this.timesSitesWereDecided;
 		const answer = await this.callApp(method, args, null);
+		if (answer.sitesToDecide) {
+			await this.decideSites(answer.sitesToDecide, timesDecided);
+			return this.call(method, args);
+		}
 		if (!answer.decisionNeeded) return answer.value;
 		return inTurn(() => this.callDeciding(method, args));
 	}
@@ -76,7 +97,33 @@ export class ToolApi {
 			this.leftUndecided,
 			this.allowedForNow,
 			confirmedTarget,
+			this.sitesAllowedForNow,
 		);
+	}
+
+	/** Rejects if the tool may not read from them for now. A site may take long
+	 * to answer, so only the asking waits its turn, not the call. */
+	private decideSites(needed: SitesToDecide, timesDecidedBefore: number) {
+		return inTurn(async () => {
+			if (this.toolClosed.aborted) throw new Error('the tool was closed');
+			// What they said to another call may have settled this one.
+			if (this.timesSitesWereDecided !== timesDecidedBefore) return;
+			if (!this.siteDialogs)
+				throw new Error('nobody is here to decide which sites it may read');
+			const areLeft = needed.sites.every(site =>
+				this.sitesLeftUndecided.includes(site),
+			);
+			const decided = areLeft
+				? 'leftUndecided'
+				: await this.siteDialogs.decideSites(needed, this.toolClosed);
+			if (decided === 'leftUndecided') {
+				this.sitesLeftUndecided.push(...needed.sites);
+				throw new Error('the person does not let the tool read from there');
+			}
+			if (decided === 'allowedForNow')
+				this.sitesAllowedForNow.push(...needed.sites);
+			this.timesSitesWereDecided += 1;
+		});
 	}
 
 	private async callDeciding(method: string, args: unknown[]) {
