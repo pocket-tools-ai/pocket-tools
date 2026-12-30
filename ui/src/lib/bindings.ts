@@ -326,6 +326,26 @@ export type Manifest = {
 	 *  and why it needs each.
 	 */
 	httpRequestDomains?: { [key in HttpRequestDomain]: HttpRequestPurpose },
+	/**
+	 *  The one it was made in, which `name` and the purposes are in. None in
+	 *  a tool that can't be translated: its texts are in its code.
+	 */
+	language?: ToolLanguage | null,
+	/**  Every other language it has. */
+	translations?: { [key in ToolLanguage]: ManifestTranslation },
+};
+
+/**
+ *  What `manifest.json` says, in another language. It is in the manifest too
+ *  because that is all that is read of a tool to list it.
+ */
+export type ManifestTranslation = {
+	/**
+	 *  None once the person renames the tool, until somebody translates the
+	 *  new name: everyone reads that one meanwhile.
+	 */
+	name?: string | null,
+	httpRequestPurposes?: { [key in HttpRequestDomain]: HttpRequestPurpose },
 };
 
 export type Member = {
@@ -434,6 +454,9 @@ export type ToolInfo = {
 	/**  Those it lists in its manifest. */
 	httpRequestDomains: HttpRequestDomainPermission[],
 };
+
+/**  A language a tool has its texts in, such as `ca` or `pt-BR`. */
+export type ToolLanguage = string;
 
 export type ToolToInstallCheck = { kind: "pending"; pendingId: string; name: string; icon: number[]; 
 /**  A new tool of the person's own, not one they join. */

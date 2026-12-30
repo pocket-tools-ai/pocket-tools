@@ -1,8 +1,10 @@
 use std::{borrow::Borrow, collections::BTreeMap, fmt};
 
+use serde::Deserialize;
+
 use crate::{
     FunctionHash, Genesis, Icon, Manifest, ProblemKind, RulesHash, Schema, ToolBundle, ToolId,
-    TopicId,
+    ToolLanguage, TopicId, Translation,
     api::CallToOtherTools,
     functions::{FunctionDefinition, ToolFunction},
     sandbox::Script,
@@ -52,8 +54,17 @@ impl fmt::Display for GroupOp {
 }
 
 // Only characters that are the same in every file system and in an address.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+#[serde(try_from = "String")]
 pub struct Name(String);
+
+impl TryFrom<String> for Name {
+    type Error = ProblemKind;
+
+    fn try_from(name: String) -> Result<Self, ProblemKind> {
+        Name::parse(&name)
+    }
+}
 
 impl Name {
     pub(crate) fn parse(name: &str) -> Result<Self, ProblemKind> {
@@ -117,6 +128,7 @@ pub struct Tool {
     pub(crate) bundle: ToolBundle,
     pub(crate) functions: BTreeMap<Name, ToolFunction>,
     pub(crate) external_functions: BTreeMap<Name, FunctionDefinition>,
+    pub(crate) translations: BTreeMap<ToolLanguage, Translation>,
 }
 
 pub enum OpTypeLookup<'a> {
@@ -277,6 +289,25 @@ impl Tool {
             return Err("what writes is called on one tool, with callOne".into());
         }
         Ok(definition)
+    }
+
+    pub fn translation(&self, language: &ToolLanguage) -> Option<&Translation> {
+        self.translations.get(language)
+    }
+
+    /// `name` is that of its folder or file, as the tool calls it.
+    pub fn function_title_in(&self, language: &ToolLanguage, name: &str) -> Option<&str> {
+        let translated = self
+            .translation(language)
+            .and_then(|translation| translation.function_titles.get(name));
+        translated.map(String::as_str).or_else(|| {
+            let own = self
+                .functions
+                .get(name)
+                .map(|function| &function.definition);
+            let definition = own.or_else(|| self.external_functions.get(name))?;
+            Some(&definition.title)
+        })
     }
 
     pub fn ui_file(&self, path: &str) -> Option<&[u8]> {

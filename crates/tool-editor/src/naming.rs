@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use tool::{MANIFEST_PATH, Manifest, Problem, ToolBundle};
+use tool::{MANIFEST_PATH, Problem, ToolBundle};
 
 use crate::blank::letter_icon;
 
@@ -11,10 +11,7 @@ pub fn renamed(files: &ToolBundle, from: &str, to: &str) -> Result<ToolBundle, P
     if files.get(&manifest.icon).map(Vec::as_slice) == Some(letter_icon(from).as_bytes()) {
         files.insert(manifest.icon.clone(), letter_icon(to).into_bytes());
     }
-    let called = Manifest {
-        name: to.to_string(),
-        ..manifest
-    };
+    let called = manifest.renamed(to);
     let written = serde_json::to_string_pretty(&called).expect("a manifest is plain JSON");
     files.insert(
         MANIFEST_PATH.to_string(),

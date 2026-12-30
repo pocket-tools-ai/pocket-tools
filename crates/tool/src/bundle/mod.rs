@@ -8,7 +8,8 @@ use iroh_blobs::format::collection::Collection;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BundleHash, HttpRequestDomain, HttpRequestPurpose, Problem, RulesHash, Tool, ToolError, compile,
+    BundleHash, HttpRequestDomain, HttpRequestPurpose, ManifestTranslation, Problem, RulesHash,
+    Tool, ToolError, ToolLanguage, compile,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -29,6 +30,65 @@ pub struct Manifest {
         skip_serializing_if = "BTreeMap::is_empty"
     )]
     pub http_request_domains: BTreeMap<HttpRequestDomain, HttpRequestPurpose>,
+    /// The one it was made in, which `name` and the purposes are in. None in
+    /// a tool that can't be translated: its texts are in its code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<ToolLanguage>,
+    /// Every other language it has.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub translations: BTreeMap<ToolLanguage, ManifestTranslation>,
+}
+
+impl Manifest {
+    pub fn languages(&self) -> impl Iterator<Item = &ToolLanguage> {
+        self.language.iter().chain(self.translations.keys())
+    }
+
+    /// The first of those the person prefers that the tool has, or else the
+    /// one it was made in. They are as the device says them, such as `ca-ES`.
+    pub fn language_for(&self, preferred_languages: &[impl AsRef<str>]) -> Option<&ToolLanguage> {
+        preferred_languages
+            .iter()
+            .find_map(|preferred| {
+                let preferred = preferred.as_ref();
+                self.languages()
+                    .find(|language| language.is_exactly(preferred))
+                    .or_else(|| {
+                        self.languages()
+                            .find(|language| language.serves_who_reads(preferred))
+                    })
+            })
+            .or(self.language.as_ref())
+    }
+
+    pub fn name_in(&self, language: &ToolLanguage) -> &str {
+        self.translations
+            .get(language)
+            .and_then(|translation| translation.name.as_ref())
+            .unwrap_or(&self.name)
+    }
+
+    pub fn http_request_purpose_in(
+        &self,
+        language: &ToolLanguage,
+        domain: &HttpRequestDomain,
+    ) -> Option<&HttpRequestPurpose> {
+        self.translations
+            .get(language)
+            .and_then(|translation| translation.http_request_purposes.get(domain))
+            .or_else(|| self.http_request_domains.get(domain))
+    }
+
+    /// Its translations are of the old name, so they go with it.
+    pub fn renamed(mut self, name: &str) -> Self {
+        if self.name != name {
+            self.name = name.to_string();
+            for translation in self.translations.values_mut() {
+                translation.name = None;
+            }
+        }
+        self
+    }
 }
 
 #[derive(thiserror::Error, Debug)]
