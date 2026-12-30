@@ -38,20 +38,11 @@
 
 	const installed = createQuery(() => toolQueries.inLauncher());
 
-	// On the first tool, one after the other, each until it is done.
-	const hint = $derived.by(() => {
-		if (installed.data?.length !== 1) return undefined;
-		if (!isFirstStepDone('openATool'))
-			return { testId: 'tool-hint-open', text: m.tool_hint_open() };
-		if (!isFirstStepDone('openAToolsMenu'))
-			return { testId: 'tool-hint-hold', text: m.tool_hint_hold() };
-		return undefined;
-	});
-
-	function openTool(tool: Tool) {
-		markFirstStepDone('openATool');
-		showTool(tool.id);
-	}
+	// On the first tool, until its menu has been opened: that is the part
+	// nobody finds alone.
+	const isToolHintShown = $derived(
+		installed.data?.length === 1 && !isFirstStepDone('openAToolsMenu'),
+	);
 
 	let toolOfTheMenu = $state<Tool>();
 	const menuRequests = createQuery(() => ({
@@ -113,36 +104,43 @@
 
 <div class="grid">
 	{#each installed.data ?? [] as tool (tool.id)}
-		<button
-			type="button"
-			class="tile"
-			data-testid="tool-tile"
-			onclick={() => openTool(tool)}
-			use:tapHold={event => offerToolActions(tool, event.currentTarget)}
-			oncontextmenu={event => {
-				event.preventDefault();
-				offerToolActions(tool, event.currentTarget);
-			}}
-		>
-			<span class="icon">
-				<span class="face ripple">
-					{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
+		<div class="place">
+			<button
+				type="button"
+				class="tile"
+				data-testid="tool-tile"
+				onclick={() => showTool(tool.id)}
+				use:tapHold={event => offerToolActions(tool, event.currentTarget)}
+				oncontextmenu={event => {
+					event.preventDefault();
+					offerToolActions(tool, event.currentTarget);
+				}}
+			>
+				<span class="icon">
+					{#if isToolHintShown}<span class="next-step-halo tool-halo"
+						></span>{/if}
+					<span class="face ripple">
+						{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
+					</span>
+					{#if tool.customization === 'diverged'}
+						<span class="diverged" data-testid="tool-tile-diverged"
+							><MdiIcon path={mdiUpdate} size={14} /></span
+						>
+					{/if}
 				</span>
-				{#if tool.customization === 'diverged'}
-					<span class="diverged" data-testid="tool-tile-diverged"
-						><MdiIcon path={mdiUpdate} size={14} /></span
-					>
-				{/if}
-			</span>
-			<span class="name">{tool.name}</span>
-			{#if hint}<span class="next-step-halo tool-halo"></span>{/if}
-		</button>
+				<span class="name">{tool.name}</span>
+			</button>
+			{#if isToolHintShown}
+				<div class="tool-hint" data-testid="tool-hint">
+					<div class="bubble">
+						<p><b>{m.tool_hint_tap()}</b> {m.tool_hint_tap_opens()}</p>
+						<p><b>{m.tool_hint_hold()}</b> {m.tool_hint_hold_offers()}</p>
+					</div>
+				</div>
+			{/if}
+		</div>
 	{/each}
 </div>
-
-{#if hint}
-	<p class="hint tool-hint" data-testid={hint.testId}>{hint.text}</p>
-{/if}
 
 <!-- Handlers go in as onClick: an onclick would also land on the list
 	     item, and run twice. -->
@@ -247,7 +245,12 @@
 		padding: 20px var(--f7-block-padding-horizontal);
 	}
 
+	.place {
+		position: relative;
+	}
+
 	.tile {
+		width: 100%;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -260,19 +263,65 @@
 		font-size: 12px;
 	}
 
+	/* Only its glow, from under the icon: a ring would run into the name. */
 	.tool-halo {
-		/* Round the icon, which heads the tile. */
-		inset: -8px auto auto calc(50% - 40px);
-		width: 80px;
-		height: 80px;
-		box-sizing: border-box;
-		border-radius: 24px;
+		inset: 0;
+		border: 0;
+		border-radius: 16px;
 	}
 
+	/* Over the page, as the menu it tells of. As wide as the tool's place, for
+	   its arrow to point at the middle of the tool. */
 	.tool-hint {
-		margin: 4px var(--f7-block-padding-horizontal);
-		width: fit-content;
-		max-width: 260px;
+		--hint-color: #fff;
+		position: absolute;
+		top: calc(100% + 14px);
+		inset-inline: 0;
+		z-index: 1;
+		filter: drop-shadow(0 0 1px rgb(0 0 0 / 25%))
+			drop-shadow(0 4px 12px rgb(0 0 0 / 16%));
+		pointer-events: none;
+	}
+
+	:global(.dark) .tool-hint {
+		--hint-color: #2c2c2e;
+	}
+
+	:global(.md.dark) .tool-hint {
+		--hint-color: var(--f7-md-surface-5);
+	}
+
+	.tool-hint::before {
+		content: '';
+		position: absolute;
+		top: -6px;
+		left: calc(50% - 8px);
+		width: 16px;
+		height: 16px;
+		border-radius: 3px;
+		background: var(--hint-color);
+		transform: rotate(45deg);
+	}
+
+	.bubble {
+		position: relative;
+		box-sizing: border-box;
+		width: max-content;
+		max-width: calc(100vw - 2 * var(--f7-block-padding-horizontal));
+		padding: 14px 18px;
+		border-radius: 16px;
+		background: var(--hint-color);
+		color: var(--f7-text-color);
+		font-size: 16px;
+		line-height: 1.35;
+	}
+
+	.bubble p {
+		margin: 0;
+	}
+
+	.bubble p + p {
+		margin-top: 8px;
 	}
 
 	.tile .icon {
