@@ -55,7 +55,9 @@ export async function fillInIdentity(app: App, name: string) {
 	await app.$('identity-save').click();
 	await app.untilPage('launcher-page');
 	// What is explained the first time has a spec of its own.
-	await app.browser.execute(() => window.appForTests.markAllFirstStepsDone());
+	await app.browser.execute(() =>
+		window.appForTests.markAllFirstStepsExplained(),
+	);
 }
 
 export function dialog(app: App) {

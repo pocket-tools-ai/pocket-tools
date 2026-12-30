@@ -20,10 +20,7 @@
 	import { createQuery } from '@tanstack/svelte-query';
 
 	import MdiIcon from '../../lib/MdiIcon.svelte';
-	import {
-		isFirstStepDone,
-		markFirstStepDone,
-	} from '../../lib/first-steps.svelte';
+	import { closeExplanation } from '../../lib/first-steps.svelte';
 	import { installFromFile } from '../../lib/links';
 	import { m } from '../../lib/paraglide/messages.js';
 	import { type Tool, toolQueries } from '../../lib/queries/tools';
@@ -36,20 +33,14 @@
 		showToolManagement,
 	} from '../../lib/tool-actions';
 
+	/** While the first tool's hint shows it over the page instead. */
+	let { isFirstToolLifted }: { isFirstToolLifted: boolean } = $props();
+
 	const installed = createQuery(() => toolQueries.inLauncher());
 
-	// On the first tool, one after the other, each until it is done.
-	const hint = $derived.by(() => {
-		if (installed.data?.length !== 1) return undefined;
-		if (!isFirstStepDone('openATool'))
-			return { testId: 'tool-hint-open', text: m.tool_hint_open() };
-		if (!isFirstStepDone('openAToolsMenu'))
-			return { testId: 'tool-hint-hold', text: m.tool_hint_hold() };
-		return undefined;
-	});
-
 	function openTool(tool: Tool) {
-		markFirstStepDone('openATool');
+		// On a computer it opens in a window of its own, and this one stays.
+		closeExplanation();
 		showTool(tool.id);
 	}
 
@@ -62,7 +53,7 @@
 	let tileOfTheMenu: HTMLElement | undefined;
 
 	function offerToolActions(tool: Tool, tile: EventTarget | null) {
-		markFirstStepDone('openAToolsMenu');
+		closeExplanation();
 		toolOfTheMenu = tool;
 		tileOfTheMenu = tile as HTMLElement;
 		f7.popover.open('.tool-menu', tileOfTheMenu);
@@ -116,6 +107,7 @@
 		<button
 			type="button"
 			class="tile"
+			class:lifted={isFirstToolLifted}
 			data-testid="tool-tile"
 			onclick={() => openTool(tool)}
 			use:tapHold={event => offerToolActions(tool, event.currentTarget)}
@@ -135,14 +127,9 @@
 				{/if}
 			</span>
 			<span class="name">{tool.name}</span>
-			{#if hint}<span class="next-step-halo tool-halo"></span>{/if}
 		</button>
 	{/each}
 </div>
-
-{#if hint}
-	<p class="hint tool-hint" data-testid={hint.testId}>{hint.text}</p>
-{/if}
 
 <!-- Handlers go in as onClick: an onclick would also land on the list
 	     item, and run twice. -->
@@ -260,19 +247,9 @@
 		font-size: 12px;
 	}
 
-	.tool-halo {
-		/* Round the icon, which heads the tile. */
-		inset: -8px auto auto calc(50% - 40px);
-		width: 80px;
-		height: 80px;
-		box-sizing: border-box;
-		border-radius: 24px;
-	}
-
-	.tool-hint {
-		margin: 4px var(--f7-block-padding-horizontal);
-		width: fit-content;
-		max-width: 260px;
+	/* Not there to be seen twice, but there to be tapped. */
+	.tile.lifted {
+		opacity: 0;
 	}
 
 	.tile .icon {

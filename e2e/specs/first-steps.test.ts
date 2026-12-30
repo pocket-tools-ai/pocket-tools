@@ -53,14 +53,15 @@ describe('what the app explains the first time', () => {
 		);
 		await marta.$('editor-quit').click();
 		await marta.untilPage('launcher-page');
+		assert.equal(await marta.$('launcher-first-tool-hint').isExisting(), false);
 	});
 
 	step(
-		'a tool someone sent opens by itself, and says what more it has',
+		'a tool someone sent opens by itself, and then says what it does',
 		async () => {
 			await installToolFile(marta, toolFile('shopping-list', devices.dir));
 			await leaveTool(marta);
-			await marta.$('tool-hint-hold').waitForDisplayed();
+			await marta.$('tool-hint').waitForDisplayed();
 			assert.equal(
 				await marta.$('launcher-first-tool-hint').isExisting(),
 				false,
@@ -68,16 +69,28 @@ describe('what the app explains the first time', () => {
 		},
 	);
 
-	step(
-		'the first tool says how to open it, then what more it has',
-		async () => {
-			await marta.browser.execute(() => window.appForTests.forgetFirstSteps());
-			await marta.$('tool-hint-open').waitForDisplayed();
-			await openTool(marta);
-			await leaveTool(marta);
-			await marta.$('tool-hint-hold').waitForDisplayed();
-			await openToolMenu(marta);
-			await marta.$('tool-hint-hold').waitForExist({ reverse: true });
-		},
-	);
+	step('the first tool says what it does, just once', async () => {
+		await marta.browser.execute(() => window.appForTests.forgetFirstSteps());
+		await marta.$('tool-hint').waitForDisplayed();
+		await openTool(marta);
+		await leaveTool(marta);
+		await marta.$('tool-hint').waitForExist({ reverse: true });
+
+		await marta.browser.execute(() => window.appForTests.forgetFirstSteps());
+		await marta.$('tool-hint').waitForDisplayed();
+		await openToolMenu(marta);
+		await marta.$('tool-hint').waitForExist({ reverse: true });
+		await marta.browser.execute(() => window.appForTests.pressBack());
+		await marta.browser
+			.$('.tool-menu.modal-in')
+			.waitForExist({ reverse: true });
+	});
+
+	step('back closes what is explained, and not the app', async () => {
+		await marta.browser.execute(() => window.appForTests.forgetFirstSteps());
+		await marta.$('tool-hint').waitForDisplayed();
+		await marta.browser.execute(() => window.appForTests.pressBack());
+		await marta.$('tool-hint').waitForExist({ reverse: true });
+		await marta.untilPage('launcher-page');
+	});
 });

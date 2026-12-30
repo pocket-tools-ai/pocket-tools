@@ -9,7 +9,6 @@ import {
 import { showChangeRequest } from './change-request-to-show.svelte';
 import { alertOnFailure, whilePreloading } from './dialogs';
 import { messageOf } from './errors';
-import { markFirstStepDone } from './first-steps.svelte';
 import { escapeHtml } from './html';
 import {
 	openRequestsAreKnown,
@@ -76,7 +75,7 @@ function askWhetherToTryAgain(error: unknown) {
 async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 	const checked = await whilePreloading(m.link_opening(), check);
 	if (checked.kind === 'alreadyInstalled') {
-		await showToolFromLink(checked.toolId, checked.route);
+		await showTool(checked.toolId, checked.route ?? undefined);
 		return;
 	}
 	const { pendingId, name, icon, startsEmpty, route } = checked;
@@ -97,7 +96,7 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 						strong: true,
 						onClick: () => {
 							installing = mutate(commands.install(pendingId)).then(toolId =>
-								showToolFromLink(toolId, route),
+								showTool(toolId, route ?? undefined),
 							);
 							// Told once the dialog has closed, which may be later.
 							installing.catch(() => {});
@@ -115,13 +114,6 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 			})
 			.open();
 	});
-}
-
-// It opens by itself: how to open one needs no explaining any more, only what
-// else there is to do with it.
-function showToolFromLink(toolId: string, route: string | null) {
-	markFirstStepDone('openATool');
-	return showTool(toolId, route ?? undefined);
 }
 
 async function handleOpenRequest(opened: OpenRequest) {

@@ -1,6 +1,11 @@
 import { exit, onBackButtonPress } from '@tauri-apps/api/app';
 import { f7 } from 'framework7-svelte';
 
+import {
+	closeExplanation,
+	isAnExplanationOnScreen,
+} from './first-steps.svelte';
+
 // Toasts and notifications go by themselves: back is not for them.
 const OPEN_MODALS = [
 	'.dialog',
@@ -26,6 +31,7 @@ export function goBack() {
 		if (!working) topmost.f7Modal?.close();
 		return;
 	}
+	if (isAnExplanationOnScreen()) return closeExplanation();
 	// A page that asks before it is left, as the editor does.
 	const pagesOwnWayBack = document.querySelector<HTMLElement>(
 		'.page-current [data-back]',
