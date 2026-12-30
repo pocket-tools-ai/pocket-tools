@@ -289,6 +289,33 @@ async fn a_redirect_is_followed_as_a_browser_does_without_giving_secrets_away() 
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn one_led_to_an_undecided_domain_asks_about_it_unless_it_could_be_done_twice() {
+    let marta = device_with_internet().await;
+    let songs = marta.create(songbook()).await;
+    grant(&marta, songs, &[chords()]).await;
+
+    let led = get("https://chords.example.net/see-other");
+    let Err(HttpRequestError::DecisionNeeded(needed)) = send(&marta, songs, led.clone()).await
+    else {
+        panic!("it asks");
+    };
+    assert_eq!(needed.domain, lyrics());
+    let once_let = marta
+        .tools
+        .send_http_request(songs, led.clone(), &[lyrics()])
+        .await;
+    assert_eq!(once_let.unwrap().url, "https://lyrics.example.org/");
+
+    let post = request_with_everything("POST", "/see-other");
+    let refused = why_refused(&marta, songs, post).await;
+    assert!(refused.contains("has not let"), "{refused}");
+    decide(&marta, songs, &[lyrics()], Permission::Denied).await;
+    let refused = why_refused(&marta, songs, led).await;
+    assert!(refused.contains("does not let"), "{refused}");
+    marta.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_request_goes_nowhere_else_wherever_it_is_sent_or_led() {
     let marta = device_with_internet().await;
     let songs = marta.create(songbook()).await;

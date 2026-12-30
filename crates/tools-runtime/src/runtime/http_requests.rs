@@ -78,41 +78,29 @@ impl ToolsRuntime {
         allowed_for_now: &[HttpRequestDomain],
     ) -> Result<HttpResponse, HttpRequestError> {
         let request = CheckedHttpRequest::check(request).map_err(HttpRequestError::Failed)?;
-        let is_let = |listed: &HttpRequestDomainPermission| match listed.permission {
-            Some(permission) => permission == Permission::Granted,
-            None => allowed_for_now.contains(&listed.domain),
-        };
-        let Some(asked) = domains
-            .iter()
-            .find(|listed| listed.domain == request.domain)
-        else {
-            return Err(HttpRequestError::Failed(format!(
-                "{} is not among the httpRequestDomains of the tool's manifest.json",
-                request.domain
-            )));
-        };
-        if !is_let(asked) {
-            if asked.permission == Some(Permission::Denied) {
+        let check_is_let = |domain: &HttpRequestDomain| {
+            let Some(listed) = domains.iter().find(|listed| listed.domain == *domain) else {
                 return Err(HttpRequestError::Failed(format!(
-                    "the person does not let the tool send requests to {}",
-                    request.domain
+                    "{domain} is not among the httpRequestDomains of the tool's manifest.json"
                 )));
+            };
+            match listed.permission {
+                Some(Permission::Granted) => Ok(()),
+                Some(Permission::Denied) => Err(HttpRequestError::Failed(format!(
+                    "the person does not let the tool send requests to {domain}"
+                ))),
+                None if allowed_for_now.contains(domain) => Ok(()),
+                None => Err(HttpRequestError::DecisionNeeded(
+                    HttpRequestDomainToDecide {
+                        tool_name: tool_name.to_string(),
+                        domain: domain.clone(),
+                        purpose: listed.purpose.clone(),
+                    },
+                )),
             }
-            return Err(HttpRequestError::DecisionNeeded(
-                HttpRequestDomainToDecide {
-                    tool_name: tool_name.to_string(),
-                    domain: request.domain,
-                    purpose: asked.purpose.clone(),
-                },
-            ));
-        }
-        let allowed_domains: Vec<HttpRequestDomain> = domains
-            .iter()
-            .filter(|listed| is_let(listed))
-            .map(|listed| listed.domain.clone())
-            .collect();
-        let sending = self.http_request_sender.send(request, &allowed_domains);
-        sending.await.map_err(HttpRequestError::Failed)
+        };
+        check_is_let(&request.domain)?;
+        self.http_request_sender.send(request, check_is_let).await
     }
 
     /// Of those the version it runs lists: a domain a new version adds is

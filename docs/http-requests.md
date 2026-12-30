@@ -82,8 +82,10 @@ whole of a minute at most.
   such as `Host`.
 - **It keeps no cookies**: one tool's session never serves another.
 - **Where it is redirected** is looked at each time before following it: to a
-  domain the tool lists and the person lets, or not at all. `Authorization` and
-  `Cookie` don't go along to another domain.
+  domain the tool lists and the person lets, or not at all. If it leads to an
+  undecided one, a `GET` or `HEAD` asks about it and is sent again from the
+  start; any other is refused, since it could do twice what it does.
+  `Authorization` and `Cookie` don't go along to another domain.
 - **Only addresses on the internet** are connected to. Whoever has a domain
   says what address it is at, and could say the person's router.
 

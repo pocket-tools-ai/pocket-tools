@@ -24,7 +24,7 @@ export function httpRequestDialogs(toolId?: string): HttpRequestDecisions {
 			const answer = await askPermission(
 				{
 					title: m.http_requests_ask({ tool: escapeHtml(toolName) }),
-					text: `${m.http_requests_ask_purpose()}<div class="http-request-purpose"><strong>${escapeHtml(sentence(purpose))}</strong><small>${escapeHtml(domain)}</small></div>`,
+					text: `<div class="http-request-purpose"><strong>${escapeHtml(sentence(purpose))}</strong><small>${escapeHtml(domain)}</small></div>`,
 					canAllowAlways: toolId !== undefined,
 				},
 				toolClosed,
