@@ -42,12 +42,6 @@ impl ToolBundle {
         Some(genesis.author)
     }
 
-    pub fn without_owner(mut self) -> Self {
-        self.files
-            .retain(|path, _| !layout::is_written_only_by_the_app(path));
-        self
-    }
-
     /// Drops the history: a new tool has no data written under earlier rules.
     pub fn with_genesis_of(mut self, author: Author, nonce: GenesisNonce) -> Self {
         self.files.retain(|path, _| !path.starts_with(HISTORY_DIR));

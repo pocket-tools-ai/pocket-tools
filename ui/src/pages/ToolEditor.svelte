@@ -166,8 +166,8 @@
 		document.querySelector<HTMLElement>('#editor-typed')?.focus();
 	});
 
-	// A change request is described before the first talk. An editor opened with a request of its own stays at the
-	// text box, where that can be stopped.
+	// A change request is described before the first talk. An editor opened with a
+	// request of its own stays at the text box, where that can be stopped.
 	onMount(() => {
 		let left = false;
 		const request = untrack(() => firstRequest);

@@ -102,10 +102,6 @@ impl Draft {
         ToolBundle::new(files).expect("every path came from a bundle")
     }
 
-    pub fn changes_rules(&self) -> bool {
-        self.files.rules_hash() != self.base.tool().rules_hash()
-    }
-
     /// Also false when changes undid each other.
     pub fn is_changed(&self) -> bool {
         self.files != own_files(self.base.tool().bundle())

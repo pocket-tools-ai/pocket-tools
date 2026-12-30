@@ -129,14 +129,7 @@ impl VersionsTopic {
     }
 
     async fn next_version(&self, files: ToolBundle) -> Result<Arc<Tool>, ToolNodeError> {
-        self.version_after(self.store.tool(), files).await
-    }
-
-    async fn version_after(
-        &self,
-        previous: &Tool,
-        files: ToolBundle,
-    ) -> Result<Arc<Tool>, ToolNodeError> {
+        let previous = self.store.tool();
         let next = files.as_version_after(previous);
         let too_large = |contents: &Vec<u8>| contents.len() as u64 > MAX_BLOB_BYTES;
         if let Some((path, _)) = next
