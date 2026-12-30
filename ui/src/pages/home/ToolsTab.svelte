@@ -4,7 +4,7 @@
 		mdiDeleteOutline,
 		mdiPencilOutline,
 		mdiShieldLockOutline,
-		mdiSourceFork,
+		mdiPlusBoxMultipleOutline,
 		mdiViewGridPlusOutline,
 	} from '@mdi/js';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
@@ -160,7 +160,7 @@
 			onClick={() => toolOfTheMenu && cloneTool(toolOfTheMenu)}
 		>
 			{#snippet media()}
-				<MdiIcon path={mdiSourceFork} size={22} />
+				<MdiIcon path={mdiPlusBoxMultipleOutline} size={22} />
 			{/snippet}
 		</ListItem>
 		<ListItem

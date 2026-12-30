@@ -65,7 +65,6 @@
 					/>
 				{/each}
 			</List>
-			<BlockFooter>{m.bridged_calls_hint()}</BlockFooter>
 		{/if}
 
 		{#if tool.microphonePermission}
@@ -108,7 +107,6 @@
 					</ListItem>
 				{/each}
 			</List>
-			<BlockFooter>{m.http_requests_hint()}</BlockFooter>
 		{/if}
 	{/if}
 </Page>
