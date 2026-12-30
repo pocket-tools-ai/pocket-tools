@@ -52,7 +52,7 @@ async fn get(sender: &HttpRequestSender, url: &str) -> Option<HttpResponse> {
         body: None,
     });
     // It carries nothing of the tool's, so it may be led anywhere.
-    let response = sender.send(request.ok()?, |_| true).await.ok()?;
+    let response = sender.send(request.ok()?, |_| Ok(())).await.ok()?;
     (response.status == 200).then_some(response)
 }
 

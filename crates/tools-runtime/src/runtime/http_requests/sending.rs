@@ -11,7 +11,7 @@ use tool::{
     api::{Base64, HttpRequest},
 };
 
-use super::public_addresses::PublicAddressesOnly;
+use super::{HttpRequestError, public_addresses::PublicAddressesOnly};
 
 const MAX_BODY_BYTES: usize = 10 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 5;
@@ -163,25 +163,38 @@ impl HttpRequestSender {
         }
     }
 
+    /// If it leads to a domain the person has to decide about, it answers that:
+    /// once they do, it is sent again from the start.
     pub(super) async fn send(
         &self,
         mut request: CheckedHttpRequest,
-        may_go_to: impl Fn(&HttpRequestDomain) -> bool,
-    ) -> Result<HttpResponse, String> {
+        check_is_let: impl Fn(&HttpRequestDomain) -> Result<(), HttpRequestError>,
+    ) -> Result<HttpResponse, HttpRequestError> {
+        // Another could do twice what it does.
+        let can_be_sent_again = [Method::GET, Method::HEAD].contains(&request.method);
         for _ in 0..=MAX_REDIRECTS {
-            let response = self.send_once(&request).await?;
+            let response = self.send_once(&request).await;
+            let response = response.map_err(HttpRequestError::Failed)?;
             let Some(location) = redirect_location(&request.url, &response) else {
-                return read_response(&request, response).await;
+                let read = read_response(&request, response).await;
+                return read.map_err(HttpRequestError::Failed);
             };
-            request = request.redirected(response.status(), &location)?;
-            if !may_go_to(&request.domain) {
-                return Err(format!(
-                    "it redirects to {}, where the tool's requests may not go: list it in manifest.json too",
-                    request.domain
-                ));
-            }
+            let redirected = request.redirected(response.status(), &location);
+            request = redirected.map_err(HttpRequestError::Failed)?;
+            let domain = &request.domain;
+            check_is_let(domain).map_err(|refused| match refused {
+                HttpRequestError::DecisionNeeded(_) if can_be_sent_again => refused,
+                HttpRequestError::DecisionNeeded(_) => HttpRequestError::Failed(format!(
+                    "it redirects to {domain}, which the person has not let the tool connect to yet"
+                )),
+                HttpRequestError::Failed(why) => {
+                    HttpRequestError::Failed(format!("it redirects to {domain}: {why}"))
+                }
+            })?;
         }
-        Err("it redirects from one URL to another without end".to_string())
+        Err(HttpRequestError::Failed(
+            "it redirects from one URL to another without end".to_string(),
+        ))
     }
 
     async fn send_once(&self, request: &CheckedHttpRequest) -> Result<Response, String> {
