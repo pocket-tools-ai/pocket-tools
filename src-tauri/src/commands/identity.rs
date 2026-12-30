@@ -3,7 +3,9 @@ use tauri::State;
 use super::{CommandError, run_and_report_changed_tools};
 use crate::changed::WithWhatChanged;
 use tool::ToolId;
-use tools_runtime::{AvatarChange, IdentityPermission, InstalledTool, Permission, ToolsRuntime};
+use tools_runtime::{
+    AvatarChange, BrokenTool, IdentityPermission, InstalledTool, Permission, ToolsRuntime,
+};
 
 #[tauri::command]
 #[specta::specta]
@@ -11,6 +13,13 @@ pub async fn installed_tools(
     tools: State<'_, ToolsRuntime>,
 ) -> Result<Vec<InstalledTool>, CommandError> {
     Ok(tools.installed_tools().await)
+}
+
+/// Apart from the list, which shows at once: this compiles every tool.
+#[tauri::command]
+#[specta::specta]
+pub async fn broken_tools(tools: State<'_, ToolsRuntime>) -> Result<Vec<BrokenTool>, CommandError> {
+    Ok(tools.broken_tools().await)
 }
 
 /// Empty until the person says it; `None` where there never was an identity tool.

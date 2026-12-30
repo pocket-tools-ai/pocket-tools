@@ -11,7 +11,7 @@ use crate::{
         layout::{
             self, DEFINITION_FILE, EPHEMERAL_DIR, EXTERNAL_FUNCTIONS_DIR, FUNCTION_CODE_FILE,
             FUNCTIONS_DIR, OpTypeFiles, RULES_DIR, SCHEMA_FILE, TOPIC_CONFIG_FILE, TOPICS_DIR,
-            TopicTypeFiles, VALIDATE_FILE,
+            TopicTypeFiles, VALIDATE_FILE, is_a_rule, is_written_only_by_the_app,
         },
         lineage,
     },
@@ -19,8 +19,38 @@ use crate::{
     sandbox::Script,
 };
 
+/// What still works of files that no longer make a tool: enough to edit them, never to run
+/// them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ToolToRepair {
+    /// Its rules are whole. Its name and icon may be empty, and what doesn't work is left out.
+    pub tool: Tool,
+    pub problems: Vec<Problem>,
+}
+
 /// Plays no scenarios: that is for checking a tool, not for running it.
 pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
+    match compile_what_works(bundle) {
+        (Some(tool), problems) if problems.is_empty() => Ok(tool),
+        (_, problems) => Err(ToolError(problems)),
+    }
+}
+
+/// Every later version carries the genesis and the rules as they are, and the operations
+/// written are judged by them: what is wrong there, no edit repairs.
+pub(crate) fn compile_for_repair(bundle: ToolBundle) -> Result<ToolToRepair, ToolError> {
+    let is_beyond_repair =
+        |problem: &Problem| is_a_rule(&problem.file) || is_written_only_by_the_app(&problem.file);
+    match compile_what_works(bundle) {
+        (Some(tool), problems) if !problems.iter().any(is_beyond_repair) => {
+            Ok(ToolToRepair { tool, problems })
+        }
+        (_, problems) => Err(ToolError(problems)),
+    }
+}
+
+/// None without a genesis, which says which tool it is.
+fn compile_what_works(bundle: ToolBundle) -> (Option<Tool>, Vec<Problem>) {
     let files = bundle.files();
     let mut problems = Vec::new();
     let manifest = layout::manifest(files, &mut problems);
@@ -82,22 +112,20 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
             ProblemKind::GenesisRulesMissing,
         ));
     }
-    let (Some(genesis), Some(manifest), Some(icon), true) =
-        (genesis, manifest, icon, problems.is_empty())
-    else {
-        return Err(ToolError(problems));
-    };
-    Ok(Tool {
+    let tool = genesis.map(|genesis| Tool {
         topic_types,
         history,
         rules_hash,
         genesis,
-        manifest,
-        icon,
+        manifest: manifest
+            .or_else(|| bundle.name_and_icon())
+            .unwrap_or_default(),
+        icon: icon.unwrap_or_default(),
         bundle,
         functions,
         external_functions,
-    })
+    });
+    (tool, problems)
 }
 
 fn functions(

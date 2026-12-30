@@ -23,6 +23,7 @@
 	import { isExplained, markExplained } from '../lib/first-steps.svelte';
 	import { mutate } from '../lib/queries/client';
 	import type { FirstRequest } from '../lib/show-editor';
+	import type { ReadAloudStart } from '../lib/voice/agent';
 	import { httpRequestDialogs } from '../lib/http-request-dialogs';
 	import { ToolApi } from '../lib/tool-api';
 	import { draftIconUrl, toolFileUrl } from '../lib/tool-files';
@@ -61,9 +62,12 @@
 
 	const isProposing = mode === 'proposing';
 	const hasMetEditor = isExplained('meetEditor');
-	// Not over a request or a change of someone's, which is what they came for.
+	const wasBroken = draft.isBroken;
+	// Not over a request, a change of someone's or a broken tool, which is what
+	// they came for.
 	let isOnTour = $state(
 		untrack(() => !firstRequest) &&
+			!wasBroken &&
 			mode !== 'tryingRequest' &&
 			(!hasMetEditor || (isProposing && !isExplained('proposeAChange'))),
 	);
@@ -80,8 +84,12 @@
 
 	const isTextBoxShown = $derived(talk.talkState === 'off');
 
-	// A blank tool has nothing to show: it is talked into being first.
-	const hasPreview = $derived(!!draft.filesHash && !draft.isBlank);
+	// A blank tool has nothing to show: it is talked into being first. Nor has a
+	// broken one until it is repaired, which then comes up to be seen.
+	const hasPreview = $derived(
+		!!draft.filesHash && !draft.isBlank && !draft.isBroken,
+	);
+	let isRepairOffered = $state(false);
 	// Wide enough for both: the conversation a little wider than a phone, and
 	// the tool beside it, always shown, at least as wide as a phone.
 	const roomForBoth = new MediaQuery('min-width: 860px');
@@ -166,20 +174,30 @@
 		document.querySelector<HTMLElement>('#editor-typed')?.focus();
 	});
 
-	// A change request is described before the first talk. An editor opened with a
-	// request of its own stays at the text box, where that can be stopped.
+	/** What the editor says by itself of what they opened. */
+	async function introduce(): Promise<ReadAloudStart | undefined> {
+		if (mode === 'tryingRequest') {
+			const readAloud = await conversation.describeChangeRequest();
+			return readAloud && { readAloud };
+		}
+		if (!wasBroken) return;
+		const readDiagnosis = await conversation.diagnose();
+		isRepairOffered = true;
+		return readDiagnosis ? { readDiagnosis } : undefined;
+	}
+
+	// A change request or a broken tool is described before the first talk. An
+	// editor opened with a request of its own stays at the text box, where that
+	// can be stopped.
 	onMount(() => {
 		let left = false;
 		const request = untrack(() => firstRequest);
 		if (request) talk.end();
 		(async () => {
 			await access.handOverPlanFromStore();
-			const descriptionToReadAloud =
-				!left && mode === 'tryingRequest'
-					? await conversation.describeChangeRequest()
-					: undefined;
+			const toReadAloud = left ? undefined : await introduce();
 			if (isOnTour) return;
-			if (!request) talk.beginFirst(descriptionToReadAloud);
+			if (!request) talk.beginFirst(toReadAloud);
 			else if (!left && (await conversation.askFirstRequest(request.text)))
 				request.onAnswered?.();
 		})();
@@ -213,7 +231,13 @@
 	>
 		<div class="chat" inert={isPreviewOver}>
 			<div class="dock">
-				<ConversationLines {conversation} isBlank={draft.isBlank} />
+				<ConversationLines
+					{conversation}
+					isBlank={draft.isBlank}
+					onrepair={isRepairOffered && draft.isBroken && !conversation.isBusy
+						? () => conversation.repair()
+						: undefined}
+				/>
 			</div>
 		</div>
 

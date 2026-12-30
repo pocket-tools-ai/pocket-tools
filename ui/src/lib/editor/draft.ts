@@ -33,6 +33,10 @@ export class Draft {
 		return this.shown.data?.blank ?? this.mode === 'creating';
 	}
 
+	get isBroken() {
+		return this.shown.data?.broken ?? false;
+	}
+
 	/** Changes each time they do; undefined until the app has said. */
 	get filesHash() {
 		return this.shown.data?.filesHash;

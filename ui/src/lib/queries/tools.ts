@@ -1,14 +1,15 @@
 import { queryOptions } from '@tanstack/svelte-query';
 
-import { type InstalledTool, commands } from '../bindings';
+import { type BrokenTool, type InstalledTool, commands } from '../bindings';
 import { m } from '../paraglide/messages.js';
 import { toolIconUrl } from '../tool-files';
+import { queryClient } from './client';
 import { keys } from './keys';
 
 export interface Tool {
 	id: string;
 	name: string;
-	/** Missing when its files no longer make a tool. */
+	/** Missing when its files don't even say its name. */
 	iconUrl?: string;
 }
 
@@ -48,6 +49,12 @@ export const toolQueries = {
 		select: (tools: InstalledTools) =>
 			tools.filter(tool => !tool.isIdentityTool),
 	}),
+	/** Those that don't compile in this version of the app. */
+	broken: () =>
+		queryOptions({
+			queryKey: keys.brokenTools,
+			queryFn: () => commands.brokenTools(),
+		}),
 	tool: (toolId: string) =>
 		queryOptions({
 			queryKey: keys.tool(toolId),
@@ -80,3 +87,13 @@ export const toolQueries = {
 			staleTime: 0,
 		}),
 };
+
+export async function findBrokenTool(
+	toolId: string,
+): Promise<BrokenTool | undefined> {
+	const broken = await queryClient.query(toolQueries.broken()).catch(error => {
+		console.error('Could not tell which tools are broken', error);
+		return [];
+	});
+	return broken.find(tool => tool.toolId === toolId);
+}

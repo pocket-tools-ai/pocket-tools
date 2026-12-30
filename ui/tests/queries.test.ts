@@ -16,6 +16,7 @@ test('what a command changed is read again, where it is on screen, before the co
 		mode: 'creating',
 		changed: true,
 		blank: false,
+		broken: false,
 		filesHash: 'f',
 	});
 	const onScreen = new QueryObserver(queryClient, editorQueries.draft('e1'));

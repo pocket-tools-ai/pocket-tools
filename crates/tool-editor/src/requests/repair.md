@@ -1,0 +1,1 @@
+The tool doesn't compile, so the person can't open it until this is repaired: it was made for an older version of the app. Do it with this request, changing nothing else that they didn't ask for. The files under `rules/` are not what is wrong: leave them as they are.

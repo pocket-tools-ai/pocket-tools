@@ -15,7 +15,7 @@ impl ToolsRuntime {
     pub async fn copy_tool_data(&self, tool_id: ToolId) -> Result<DataCopy, ToolsRuntimeError> {
         // Not while the tool is removed or moves to another version.
         let _changing = self.changing.lock().await;
-        let tool = self.compiled_tool(tool_id).await?;
+        let tool = self.tool_to_edit(tool_id).await?.tool;
         let read = self.with_node(tool, async |node| {
             let mut members = Vec::new();
             for topic in node.list_topics()? {

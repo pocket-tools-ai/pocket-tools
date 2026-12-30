@@ -138,7 +138,7 @@ impl ToolsRuntime {
     pub async fn move_to_newest_version(&self, tool_id: ToolId) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         let record = self.tool_record(tool_id)?;
-        let running = self.compiled_tool(tool_id).await?;
+        let running = self.tool_to_edit(tool_id).await?.tool;
         let update = self.with_node(running, async |node| {
             let checked = node.versions().check_newest_version(record.bundle_hash);
             let checked = checked.await?;

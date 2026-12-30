@@ -201,6 +201,20 @@ test('what of a change request could not be brought over is read as that, after 
 	);
 });
 
+test('what is wrong with a broken tool is read aloud, and a yes to repairing it is passed on', () => {
+	const opening = talkOpening({
+		toolName: 'Compra',
+		isBlank: false,
+		before: [{ from: 'agent', text: 'Ha deixat de funcionar.' }],
+		start: { readDiagnosis: "L'arreglo?" },
+	});
+
+	assert.match(opening, /«L'arreglo\?»/);
+	assert.match(opening, /whole and word for word/);
+	assert.match(opening, /request_change, complete, also when it is only a yes/);
+	assert.doesNotMatch(opening, /Ha deixat de funcionar|proposed/);
+});
+
 test('a silence the person kept is not shown as their line', () => {
 	const silence = message('user', { type: 'audio', transcript: '...' });
 

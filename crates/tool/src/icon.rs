@@ -1,6 +1,6 @@
 use crate::ProblemKind;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Icon(String);
 
 impl Icon {

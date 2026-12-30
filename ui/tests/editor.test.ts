@@ -998,6 +998,7 @@ const setDraftConflicts = (conflicts: string[]) =>
 		mode: 'tryingRequest',
 		changed: true,
 		blank: false,
+		broken: false,
 		filesHash: 'hash',
 		conflicts,
 	});
@@ -1078,6 +1079,45 @@ test('a change request the model could not describe is not read aloud, even if s
 
 	assert.equal(await conversation.describeChangeRequest(), undefined);
 	assert.deepEqual(said(conversation).at(-1), ['agent', leftOut, false]);
+});
+
+test('a broken tool is diagnosed, and repaired once the person says so', async () => {
+	const { conversation } = anEditor();
+	const diagnosis = "L'app ara ho llegeix d'una altra manera. L'arreglo?";
+	gateway.answers = [{ says: diagnosis }, { says: 'Ja torna a funcionar.' }];
+
+	assert.equal(await conversation.diagnose(), diagnosis);
+	conversation.repair();
+	await until('it is repaired', () => !conversation.isBusy);
+
+	assert.deepEqual(
+		done.filter(step => step.startsWith('begin')),
+		['begin diagnosis', 'begin change'],
+	);
+	assert.deepEqual(said(conversation), [
+		['agent', m.editor_broken(), false],
+		['agent', diagnosis, false],
+		['person', m.tool_repair(), false],
+		['agent', 'Ja torna a funcionar.', false],
+	]);
+	// So that a mere yes says enough.
+	assert.match(JSON.stringify(gateway.calls[1].body.messages), /L'arreglo\?/);
+});
+
+test('a broken tool that nobody could diagnose can still be repaired', async () => {
+	const { conversation, access } = anEditor();
+	gateway.answers = [{ refuses: 401 }];
+
+	const diagnosing = conversation.diagnose();
+	await until('sign-in is offered', () => access.offering === 'sign-in');
+	await access.closeOffer(false);
+
+	assert.equal(await diagnosing, undefined);
+	assert.deepEqual(said(conversation), [
+		['agent', m.editor_broken(), false],
+		['agent', m.editor_not_diagnosed(), false],
+	]);
+	assert.equal(conversation.isBusy, false);
 });
 
 test('a summary the person stops hands nothing in', async () => {

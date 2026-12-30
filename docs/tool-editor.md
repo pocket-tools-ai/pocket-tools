@@ -292,6 +292,37 @@ declining goes back to that tab:
 - **The bar has Decline and Accept instead of Save.** Accept publishes the
   draft as it is then, changed by the author or not.
 
+## A broken tool
+
+A tool that worked when it was installed may not compile in a later version of
+the app, which now calls something another way or no longer takes it. It can't
+run, and shows so in the launcher: its icon greyed, with a red badge. Tapping it
+opens it in this editor, as **Edita** does.
+
+- **What it opens on is what still works of it** (`compile_for_repair` in
+  `crates/tool`): its rules, its genesis and its history, whole, and of the rest
+  whatever compiles. So the draft has the person's data and an author, and is
+  handed in as any other. That is only to edit it: a broken tool never runs.
+- **The conversation starts by saying that it stopped working**, and then with
+  the coding agent's diagnosis: read only, like a question, from what the
+  compiler found and the tool's files. It says in plain words what is wrong and
+  how it would repair it, and asks whether to. The voice reads it out and
+  waits.
+- **Nothing is changed until the person says so**, by voice, typing, or with
+  **Arregla-la** under the diagnosis, which is there until the tool is
+  repaired. It is there too if there was no diagnosis: any change asked of a
+  broken tool goes with what the compiler found.
+- **The tool is not shown until it is repaired**: it would be a page of a tool
+  that can't run. Then it comes up as after any change.
+- **Whoever isn't its author** proposes the repair, as any change. If the author
+  publishes theirs first, the device moves to it as it catches up on change
+  requests: nobody can open the tool, which is when others move.
+
+What is wrong in `rules/`, `history/` or `genesis.json` is **beyond repair**:
+every later version carries them as they are, and the data is judged by them.
+Such a tool shows as broken too, but tapping it says so instead of opening the
+editor, and all that can be done is delete it.
+
 ## The coding agent
 
 It runs on the phone. Its loop is TanStack AI's, in the interface
