@@ -26,9 +26,16 @@
 		}
 	}
 
-	// The sandbox blocks a new tab, so the browser does nothing with the link.
-	function keepFromLoadingInTheFrame(link) {
-		link.target = '_blank';
+	// The tool's code still sees, and says, whether it is prevented as if the
+	// browser were to follow the link. Answers what it said.
+	function keepFromLoadingInTheFrame(event) {
+		event.preventDefault();
+		let isPreventedByTool = false;
+		Object.defineProperties(event, {
+			preventDefault: { value: () => (isPreventedByTool = true) },
+			defaultPrevented: { get: () => isPreventedByTool },
+		});
+		return () => isPreventedByTool;
 	}
 
 	// Else Framework7 looks for a page of the tool at that address.
@@ -50,10 +57,10 @@
 				);
 			const url = link?.href ? outsideAddress(link.href) : null;
 			if (!url) return;
-			keepFromLoadingInTheFrame(link);
+			const isPreventedByTool = keepFromLoadingInTheFrame(event);
 			keepFromFramework7sRouter(link);
 			setTimeout(() => {
-				if (!event.defaultPrevented) askAppToOpen(url);
+				if (!isPreventedByTool()) askAppToOpen(url);
 			});
 		},
 		true,

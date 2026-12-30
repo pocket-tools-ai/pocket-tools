@@ -34,6 +34,9 @@ test('a tool always allowed opens the links the person taps', async t => {
 	const links = new OutsideLinks(new AbortController().signal);
 	await links.openFromTool('songs', SONG);
 	assert.deepEqual(opened, [SONG]);
+	// The same tap still counts.
+	await assert.rejects(links.openFromTool('songs', SONG));
+	assert.deepEqual(opened, [SONG]);
 });
 
 test('no tool opens one by itself, nor one that is not of the web', async t => {

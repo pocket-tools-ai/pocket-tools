@@ -27,10 +27,10 @@ pub async fn set_outside_links_permission(
 #[specta::specta]
 pub async fn open_outside_link(app: AppHandle, url: String) -> Result<(), CommandError> {
     let url = web_address(&url).ok_or("only links to the web open outside the tool")?;
+    // Not logged: it may say the address, and the log goes with an error report.
     app.opener()
         .open_url(url, None::<&str>)
-        .map_err(|error| error.to_string())?;
-    Ok(())
+        .map_err(|error| CommandError::Failed(error.to_string()))
 }
 
 /// The system would open anything else too, such as a file or a program.

@@ -27,16 +27,17 @@ The question shows a globe, not the site's icon. The app would have to ask the
 site for it before the person decides, and here the tool alone chose the
 address, which could carry its data.
 
-## Only what the person taps
+## Only as the person taps
 
 A tool allowed always could otherwise send its data out in an address at any
 time, or take the person away from it. The app does not take the tool's word:
 the browser marks the app's own page as tapped (`navigator.userActivation`) when
-the person taps in a frame of it. Where a webview doesn't have that (before
+the person taps in a frame of it, and one link a second opens at most. Where a webview doesn't have that (before
 Safari 16.4), no link opens.
 
-What they tap still goes where the tool says, with whatever it put in the
-address.
+The browser says that they tapped, not on what. So a tool allowed always can
+still open a link of its choice when they tap anything in it, with whatever it
+put in the address: they see where it took them.
 
 ## In the tool's page
 
@@ -45,8 +46,9 @@ tap first, and asks the app once the tool's own code has run, so:
 
 - a tool that handles the tap itself (`preventDefault`) opens nothing;
 - one that stops the event on its way doesn't lose the link;
-- the link gets `target="_blank"`, which the sandbox blocks, so the frame never
-  goes to it, and the class `external`, by which Framework7 leaves it alone.
+- the browser never follows the link itself, so the frame stays on the tool,
+  though to the tool's code its event looks as if it would;
+- the link gets the class `external`, by which Framework7 leaves it alone.
 
 `window.open` always returns `null`. A tool that sets `location` to an address
 of the web still loses its page.

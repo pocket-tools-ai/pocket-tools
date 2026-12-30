@@ -9,7 +9,6 @@ const OUTSIDE_LINKS = readFileSync(
 const TOOL_PAGE = 'http://tool.songs.localhost/index.html';
 
 class Link {
-	target = '';
 	classes: string[] = [];
 	classList = { add: (name: string) => this.classes.push(name) };
 	href: string;
@@ -47,10 +46,17 @@ function toolPage() {
 	return {
 		asked,
 		async tap(link: Link, isHandledByTool = false) {
-			const event = { composedPath: () => [{}, link], defaultPrevented: false };
+			let isFollowed = true;
+			const event = {
+				composedPath: () => [{}, link],
+				defaultPrevented: false,
+				preventDefault: () => (isFollowed = false),
+			};
 			onClick(event);
-			event.defaultPrevented = isHandledByTool;
+			assert.equal(event.defaultPrevented, false);
+			if (isHandledByTool) event.preventDefault();
 			await settled();
+			return { isFollowed };
 		},
 		async open(address?: string) {
 			assert.equal(window.open(address), null);
@@ -64,9 +70,9 @@ const SONG = 'https://www.youtube.com/watch?v=abc';
 test('the app opens a link to the web, and the frame stays where it is', async () => {
 	const page = toolPage();
 	const link = new Link(SONG);
-	await page.tap(link);
+	const { isFollowed } = await page.tap(link);
 	assert.deepEqual(page.asked, [SONG]);
-	assert.equal(link.target, '_blank');
+	assert.equal(isFollowed, false);
 	// Framework7 leaves these alone.
 	assert.deepEqual(link.classes, ['external']);
 });
@@ -79,9 +85,8 @@ test("the tool's own links stay its own", async () => {
 		'mailto:marta@example.com',
 		'',
 	]) {
-		const link = new Link(own);
-		await page.tap(link);
-		assert.equal(link.target, '', own);
+		const { isFollowed } = await page.tap(new Link(own));
+		assert.equal(isFollowed, true, own);
 	}
 	assert.deepEqual(page.asked, []);
 });

@@ -21,9 +21,13 @@ export function saveOutsideLinksPermission(
  * the person taps in the tool's frame. */
 const hasPersonJustTapped = () => navigator.userActivation?.isActive === true;
 
+// A tap counts for some seconds, in which a tool could open one after another.
+const ONE_LINK_EVERY_MS = 1000;
+
 export class OutsideLinks {
 	private toolClosed: AbortSignal;
 	private isAsking = false;
+	private lastOpenedAt = -Infinity;
 
 	constructor(toolClosed: AbortSignal) {
 		this.toolClosed = toolClosed;
@@ -34,7 +38,7 @@ export class OutsideLinks {
 			const tool = await queryClient.query(toolQueries.tool(toolId));
 			if (tool.outsideLinksPermission === 'granted') return true;
 			if (tool.outsideLinksPermission === 'denied') {
-				toast(m.outside_links_denied({ tool: tool.name }));
+				toast(m.outside_links_denied({ tool: escapeHtml(tool.name) }));
 				return false;
 			}
 			const answer = await this.ask(tool.name, domain, true);
@@ -69,6 +73,9 @@ export class OutsideLinks {
 		} finally {
 			this.isAsking = false;
 		}
+		if (performance.now() - this.lastOpenedAt < ONE_LINK_EVERY_MS)
+			throw new Error('a tap opens one link');
+		this.lastOpenedAt = performance.now();
 		const isOpened = await doneOrAlert(m.outside_link_open_failed(), () =>
 			commands.openOutsideLink(url.href),
 		);

@@ -53,6 +53,8 @@ describe('a tool with links to the web', () => {
 		await tap('lyrics');
 		await answerInToolWindow(marta, 'permission-allow');
 		await untilOpened([SONG, LYRICS]);
+		// One link a second opens at most.
+		await marta.browser.pause(1000);
 		await tap('song');
 		await untilOpened([SONG, LYRICS, SONG]);
 	});
