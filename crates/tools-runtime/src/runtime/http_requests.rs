@@ -25,7 +25,7 @@ pub struct HttpRequestDomainPermission {
     pub permission: Option<Permission>,
 }
 
-/// Answered with `set_http_request_domain_permissions`, or by making the call
+/// Answered with `set_http_request_domain_permission`, or by making the call
 /// again with it among those `allowed_for_now`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -128,17 +128,17 @@ impl ToolsRuntime {
         with_permissions(manifest, decided.unwrap_or(&BTreeMap::new()))
     }
 
-    pub async fn set_http_request_domain_permissions(
+    pub async fn set_http_request_domain_permission(
         &self,
         tool_id: ToolId,
-        granted: Vec<HttpRequestDomain>,
-        denied: Vec<HttpRequestDomain>,
+        domain: HttpRequestDomain,
+        permission: Permission,
     ) -> Result<(), ToolsRuntimeError> {
         self.tool_record(tool_id)?;
-        let decided = PersonalOp::SetHttpRequestDomainPermissions {
+        let decided = PersonalOp::SetHttpRequestDomainPermission {
             tool_id,
-            granted,
-            denied,
+            domain,
+            permission,
         };
         self.personal_space.publish(decided).await?;
         Ok(())

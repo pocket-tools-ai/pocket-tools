@@ -125,12 +125,23 @@ async fn send(
     marta.tools.send_http_request(tool_id, request, &[]).await
 }
 
+async fn decide(
+    marta: &Device,
+    tool_id: ToolId,
+    domains: &[HttpRequestDomain],
+    permission: Permission,
+) {
+    for domain in domains {
+        let deciding =
+            marta
+                .tools
+                .set_http_request_domain_permission(tool_id, domain.clone(), permission);
+        deciding.await.unwrap();
+    }
+}
+
 async fn grant(marta: &Device, tool_id: ToolId, domains: &[HttpRequestDomain]) {
-    let granting =
-        marta
-            .tools
-            .set_http_request_domain_permissions(tool_id, domains.to_vec(), Vec::new());
-    granting.await.unwrap();
+    decide(marta, tool_id, domains, Permission::Granted).await;
 }
 
 async fn why_refused(marta: &Device, tool_id: ToolId, request: HttpRequest) -> String {
@@ -167,11 +178,8 @@ async fn a_request_waits_for_what_the_person_says_of_its_domain() {
     assert_eq!(send(&marta, songs, request.clone()).await, Err(needed));
 
     let before = marta.tools.snapshot();
-    let deciding =
-        marta
-            .tools
-            .set_http_request_domain_permissions(songs, vec![chords()], vec![lyrics()]);
-    deciding.await.unwrap();
+    grant(&marta, songs, &[chords()]).await;
+    decide(&marta, songs, &[lyrics()], Permission::Denied).await;
     assert_eq!(
         marta.tools.snapshot().changed_since(&before),
         [ToolsChange::Tool { tool_id: songs }]

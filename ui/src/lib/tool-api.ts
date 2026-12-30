@@ -24,24 +24,13 @@ export interface BridgedCallDecisions {
 	): Promise<boolean>;
 }
 
-/** As whoever made the tool says it. */
-export interface DomainWithPurpose {
-	domain: string;
-	purpose: string;
-}
-
 export interface HttpRequestDecisions {
-	/** Those in neither are left undecided: they are not asked about again until
-	 * the tool is reopened. */
-	decideHttpRequestDomains(
-		toolName: string,
-		domains: DomainWithPurpose[],
+	/** One left undecided is not asked about again until the tool is reopened. */
+	decideHttpRequestDomain(
+		needed: HttpRequestDomainToDecide,
 		toolClosed: AbortSignal,
-	): Promise<{ kept: string[]; allowedForNow: string[] }>;
+	): Promise<'decided' | 'allowedForNow' | 'leftUndecided'>;
 }
-
-/** Requests with no longer than this between them are asked about at once. */
-const HTTP_REQUESTS_AT_ONCE_MS = 100;
 
 // One call asks at a time: what the person says to one may settle the next.
 let lastTurn: Promise<unknown> = Promise.resolve();
@@ -69,11 +58,8 @@ export class ToolApi {
 	/** Since the tool was opened. */
 	private answeredHttpRequestDomains = new Map<
 		string,
-		'decided' | 'leftUndecided'
+		'decided' | 'allowedForNow' | 'leftUndecided'
 	>();
-	private httpRequestDomainsToAskAbout = new Map<string, DomainWithPurpose>();
-	private lastHttpRequestToAskAbout = 0;
-	private nextHttpRequestQuestion?: Promise<void>;
 	private toolClosed: AbortSignal;
 
 	constructor(
@@ -122,60 +108,27 @@ export class ToolApi {
 		);
 	}
 
-	/** Rejects if it is left undecided. */
-	private async decideHttpRequestDomain({
-		toolName,
-		domain,
-		purpose,
-	}: HttpRequestDomainToDecide) {
-		// Else they said it while the app was still answering this call.
-		if (!this.answeredHttpRequestDomains.has(domain)) {
-			this.httpRequestDomainsToAskAbout.set(domain, { domain, purpose });
-			this.lastHttpRequestToAskAbout = Date.now();
-			this.nextHttpRequestQuestion ??= inTurn(() =>
-				this.askAboutHttpRequestDomains(toolName),
-			);
-			await this.nextHttpRequestQuestion;
-		}
-		if (this.answeredHttpRequestDomains.get(domain) !== 'decided')
-			throw new Error(`the person did not let the tool connect to ${domain}`);
-	}
-
-	private async untilNoMoreHttpRequestsCome() {
-		for (;;) {
-			const waited = Date.now() - this.lastHttpRequestToAskAbout;
-			if (waited >= HTTP_REQUESTS_AT_ONCE_MS) return;
-			await new Promise(resolve =>
-				setTimeout(resolve, HTTP_REQUESTS_AT_ONCE_MS - waited),
-			);
-		}
-	}
-
-	private async askAboutHttpRequestDomains(toolName: string) {
-		await this.untilNoMoreHttpRequestsCome();
-		// What is asked for from here on waits for the next question.
-		this.nextHttpRequestQuestion = undefined;
-		const domains = [...this.httpRequestDomainsToAskAbout.values()].filter(
-			({ domain }) => !this.answeredHttpRequestDomains.has(domain),
-		);
-		this.httpRequestDomainsToAskAbout.clear();
-		if (domains.length === 0) return;
-		if (this.toolClosed.aborted) throw new Error('the tool was closed');
-		if (!this.httpRequestDialogs)
-			throw new Error('nobody is here to decide where it may connect');
-		const { kept, allowedForNow } =
-			await this.httpRequestDialogs.decideHttpRequestDomains(
-				toolName,
-				domains,
-				this.toolClosed,
-			);
-		this.httpRequestDomainsAllowedForNow.push(...allowedForNow);
-		const decided = [...kept, ...allowedForNow];
-		for (const { domain } of domains)
-			this.answeredHttpRequestDomains.set(
-				domain,
-				decided.includes(domain) ? 'decided' : 'leftUndecided',
-			);
+	/** Rejects if it is left undecided. Only the asking waits its turn: the
+	 * request may take long. */
+	private decideHttpRequestDomain(needed: HttpRequestDomainToDecide) {
+		return inTurn(async () => {
+			const { domain } = needed;
+			// Else what they said to another request settles this one.
+			if (!this.answeredHttpRequestDomains.has(domain)) {
+				if (this.toolClosed.aborted) throw new Error('the tool was closed');
+				if (!this.httpRequestDialogs)
+					throw new Error('nobody is here to decide where it may connect');
+				const answer = await this.httpRequestDialogs.decideHttpRequestDomain(
+					needed,
+					this.toolClosed,
+				);
+				this.answeredHttpRequestDomains.set(domain, answer);
+				if (answer === 'allowedForNow')
+					this.httpRequestDomainsAllowedForNow.push(domain);
+			}
+			if (this.answeredHttpRequestDomains.get(domain) === 'leftUndecided')
+				throw new Error(`the person did not let the tool connect to ${domain}`);
+		});
 	}
 
 	private async callDeciding(method: string, args: unknown[]) {

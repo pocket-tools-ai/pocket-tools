@@ -1,55 +1,42 @@
-import { mount, unmount } from 'svelte';
-
-import HttpRequestDomains from './HttpRequestDomains.svelte';
-import { commands } from './bindings';
+import { type Permission, commands } from './bindings';
 import { doneOrAlert } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { askPermission } from './permission-dialog';
 import { mutate } from './queries/client';
-import type { DomainWithPurpose, HttpRequestDecisions } from './tool-api';
+import { sentence } from './sentence';
+import type { HttpRequestDecisions } from './tool-api';
 
-export function saveHttpRequestDomainPermissions(
+export function saveHttpRequestDomainPermission(
 	toolId: string,
-	{ granted = [], denied = [] }: { granted?: string[]; denied?: string[] },
+	domain: string,
+	permission: Permission,
 ) {
 	return doneOrAlert(m.permission_save_failed(), () =>
-		mutate(commands.setHttpRequestDomainPermissions(toolId, granted, denied)),
+		mutate(commands.setHttpRequestDomainPermission(toolId, domain, permission)),
 	);
 }
 
 /** Without a `toolId`, as in the editor, nothing they say is kept. */
 export function httpRequestDialogs(toolId?: string): HttpRequestDecisions {
 	return {
-		async decideHttpRequestDomains(toolName, domainsWithPurpose, toolClosed) {
-			const domains = domainsWithPurpose.map(({ domain }) => domain);
+		async decideHttpRequestDomain({ toolName, domain, purpose }, toolClosed) {
 			const answer = await askPermission(
 				{
-					...question(escapeHtml(toolName), domainsWithPurpose),
+					title: m.http_requests_ask({ tool: escapeHtml(toolName) }),
+					text: `${m.http_requests_ask_purpose()}<div class="http-request-purpose"><strong>${escapeHtml(sentence(purpose))}</strong><small>${escapeHtml(domain)}</small></div>`,
 					canAllowAlways: toolId !== undefined,
 				},
 				toolClosed,
 			);
-			if (answer === 'once') return { kept: [], allowedForNow: domains };
-			const nothing = { kept: [], allowedForNow: [] };
-			if (answer === null || toolId === undefined) return nothing;
-			const isSaved = await saveHttpRequestDomainPermissions(
+			if (answer === 'once') return 'allowedForNow';
+			if (answer === null || toolId === undefined) return 'leftUndecided';
+			const isSaved = await saveHttpRequestDomainPermission(
 				toolId,
-				answer === 'always' ? { granted: domains } : { denied: domains },
+				domain,
+				answer === 'always' ? 'granted' : 'denied',
 			);
-			return isSaved ? { kept: domains, allowedForNow: [] } : nothing;
-		},
-	};
-}
-
-function question(tool: string, domains: DomainWithPurpose[]) {
-	return {
-		title: m.http_requests_ask({ tool }),
-		text: m.http_requests_ask_purpose(),
-		cssClass: 'http-requests-dialog',
-		mountContent(target: HTMLElement) {
-			const list = mount(HttpRequestDomains, { target, props: { domains } });
-			return () => void unmount(list);
+			return isSaved ? 'decided' : 'leftUndecided';
 		},
 	};
 }

@@ -52,10 +52,9 @@ It asks as for [the microphone](microphone.md) (**Permet sempre**, **Només
 aquesta vegada**, **No ho permetis**), and the request waits.
 What they change later in the manage page counts from the next request.
 
-**Requests made at once are one question.** The window of the tool waits until
-none has come for 100 ms and asks about all their domains, each with its purpose. The answer is for
-all of them: to let some and not others there is the manage page. Requests that come while it
-asks wait for the next question.
+**Each domain is one question**, and requests made at once are asked about one
+after another: a single question with several to choose from left unclear what
+"only this time" was said of. Two requests to the same domain ask once.
 
 The question is what each is for and little more. A name such as `lrclib.net`,
 or "get and send things", only frightens whoever doesn't know what a domain is;
@@ -65,7 +64,7 @@ A new version that lists one more domain gets nothing from it until then, since
 nobody has said anything of it. In the tool's manage page there is a switch for
 each domain it lists.
 
-It is kept in their personal space (`SetHttpRequestDomainPermissions`), domain
+It is kept in their personal space (`SetHttpRequestDomainPermission`), domain
 by domain, and deleting the tool forgets it. Closing the question without an
 answer refuses those requests, and it is not asked again until the tool is
 reopened.
@@ -116,7 +115,7 @@ say is kept.
 | `toolkit/fetch.js` | `fetch`, in the tool's page |
 | `crates/tool`, `http_request_domain` | What a domain is |
 | `crates/tools-runtime`, `http_requests` | Which may be sent, and sending it |
-| `ui/src/lib/tool-api.ts` | Gathering those to ask about, and making the call again |
+| `ui/src/lib/tool-api.ts` | Asking one at a time, and making the call again |
 | `ui/src/lib/http-request-dialogs.ts` | Asking the person |
 
 In the end-to-end tests a server of the test's stands for every domain

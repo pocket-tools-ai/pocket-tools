@@ -15,24 +15,39 @@ body,
 	overflow-wrap: anywhere;
 }
 
+.http-request-purpose {
+	margin-block-start: 12px;
+	padding: 10px 14px;
+	border-radius: 12px;
+	background: color-mix(in srgb, currentColor 7%, transparent);
+	text-align: start;
+}
+
+.http-request-purpose strong {
+	display: block;
+	font-weight: 600;
+}
+
+.http-request-purpose small {
+	font-size: 13px;
+	opacity: 0.7;
+}
+
 .copyable-dialog {
 	--f7-dialog-width: min(400px, calc(100vw - 32px));
 }
 
-.bridged-call-dialog,
-.http-requests-dialog {
+.bridged-call-dialog {
 	--f7-dialog-width: min(340px, calc(100vw - 32px));
 }
 
-.bridged-call-dialog .dialog-inner,
-.http-requests-dialog .dialog-inner {
+.bridged-call-dialog .dialog-inner {
 	max-height: calc(100vh - 200px);
 	overflow-y: auto;
 	padding-block-end: 12px;
 }
 
-.bridged-call-dialog .list,
-.http-requests-dialog .list {
+.bridged-call-dialog .list {
 	margin: 12px calc(-1 * var(--f7-list-item-padding-horizontal));
 }
 

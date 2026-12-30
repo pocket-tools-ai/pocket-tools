@@ -168,17 +168,14 @@ test('what is allowed only this time goes with every call, until the tool is ope
 });
 
 type HttpRequestAnswer = Awaited<
-	ReturnType<HttpRequestDecisions['decideHttpRequestDomains']>
+	ReturnType<HttpRequestDecisions['decideHttpRequestDomain']>
 >;
 
-const KEPT = (domains: string[]) => ({ kept: domains, allowedForNow: [] });
-const FOR_NOW = (domains: string[]) => ({ kept: [], allowedForNow: domains });
-const LEFT = () => ({ kept: [], allowedForNow: [] });
-
 /** A tool whose requests name their domain and nothing more. */
-function connectingTool(says: (domains: string[]) => HttpRequestAnswer) {
+function connectingTool(says: (domain: string) => HttpRequestAnswer) {
 	const granted = new Set<string>();
-	const questions: string[][] = [];
+	const asked: string[] = [];
+	let dialogsOpen = 0;
 	commands.toolCall = async (...call) => {
 		const [domain] = call[2] as string[];
 		const allowedForNow = call[6];
@@ -193,12 +190,14 @@ function connectingTool(says: (domains: string[]) => HttpRequestAnswer) {
 		};
 	};
 	const person: HttpRequestDecisions = {
-		async decideHttpRequestDomains(_toolName, asked) {
-			const domains = asked.map(({ domain }) => domain);
-			assert.ok(asked.every(({ purpose }) => purpose === 'trobar cançons'));
-			questions.push(domains);
-			const answer = says(domains);
-			for (const domain of answer.kept) granted.add(domain);
+		async decideHttpRequestDomain({ domain }) {
+			asked.push(domain);
+			dialogsOpen += 1;
+			assert.equal(dialogsOpen, 1, 'one dialog at a time');
+			await new Promise(resolve => setTimeout(resolve));
+			dialogsOpen -= 1;
+			const answer = says(domain);
+			if (answer === 'decided') granted.add(domain);
 			return answer;
 		},
 	};
@@ -207,11 +206,11 @@ function connectingTool(says: (domains: string[]) => HttpRequestAnswer) {
 		return (domain: string, abandoned?: AbortSignal) =>
 			api.call('httpRequest', [domain], abandoned);
 	};
-	return { questions, open };
+	return { asked, open };
 }
 
-test('requests made at once are asked about in one question', async () => {
-	const { questions, open } = connectingTool(KEPT);
+test('requests made at once ask once for each domain, one after another', async () => {
+	const { asked, open } = connectingTool(() => 'decided');
 	const request = open();
 	const answers = await Promise.all(
 		['lrclib.net', 'lacuerda.net', 'lrclib.net'].map(domain => request(domain)),
@@ -221,62 +220,55 @@ test('requests made at once are asked about in one question', async () => {
 		'from lacuerda.net',
 		'from lrclib.net',
 	]);
-	assert.deepEqual(questions, [['lrclib.net', 'lacuerda.net']]);
+	assert.deepEqual(asked, ['lrclib.net', 'lacuerda.net']);
 });
 
-test('a domain is asked about only once a request goes to it', async () => {
-	const { questions, open } = connectingTool(KEPT);
+test('one domain can be let and not another', async () => {
+	const { open } = connectingTool(domain =>
+		domain === 'lrclib.net' ? 'allowedForNow' : 'leftUndecided',
+	);
 	const request = open();
-	await request('lrclib.net');
-	await request('lrclib.net');
-	await request('lacuerda.net');
-	assert.deepEqual(questions, [['lrclib.net'], ['lacuerda.net']]);
-});
-
-test('of several domains, only those chosen are connected to', async () => {
-	const { open } = connectingTool(() => FOR_NOW(['lrclib.net']));
-	const request = open();
-	const [chosen, other] = await Promise.allSettled(
+	const [allowed, other] = await Promise.allSettled(
 		['lrclib.net', 'lacuerda.net'].map(domain => request(domain)),
 	);
-	assert.equal(chosen.status, 'fulfilled');
+	assert.equal(allowed.status, 'fulfilled');
 	assert.equal(other.status, 'rejected');
 });
 
 test('a domain allowed only this time is asked about once the tool is reopened', async () => {
-	const { questions, open } = connectingTool(FOR_NOW);
+	const { asked, open } = connectingTool(() => 'allowedForNow');
 	const request = open();
 	await request('lrclib.net');
 	await request('lrclib.net');
-	assert.equal(questions.length, 1);
+	assert.equal(asked.length, 1);
 	await open()('lrclib.net');
-	assert.equal(questions.length, 2);
+	assert.equal(asked.length, 2);
 });
 
 test('a domain left undecided is refused and not asked about again', async () => {
-	const { questions, open } = connectingTool(LEFT);
+	const { asked, open } = connectingTool(() => 'leftUndecided');
 	const request = open();
 	await assert.rejects(request('lrclib.net'), /did not let/);
 	await assert.rejects(request('lrclib.net'), /did not let/);
-	assert.equal(questions.length, 1);
+	assert.equal(asked.length, 1);
 });
 
 test('a request abandoned while the person decides is never sent', async () => {
-	const { questions, open } = connectingTool(domains => {
-		abandoning.abort();
-		return KEPT(domains);
-	});
 	const abandoning = new AbortController();
+	const { asked, open } = connectingTool(() => {
+		abandoning.abort();
+		return 'decided';
+	});
 	const request = open();
 	await assert.rejects(request('lrclib.net', abandoning.signal), {
 		name: 'AbortError',
 	});
 	assert.equal(await request('lrclib.net'), 'from lrclib.net');
-	assert.equal(questions.length, 1);
+	assert.equal(asked.length, 1);
 });
 
 test('with nobody looking, no request is sent', async () => {
-	connectingTool(KEPT);
+	connectingTool(() => 'decided');
 	const unseen = new ToolApi({ tool: 'songs' });
 	await assert.rejects(
 		unseen.call('httpRequest', ['lrclib.net']),

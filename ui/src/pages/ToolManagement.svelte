@@ -26,7 +26,7 @@
 	import PermissionSwitch from '../lib/PermissionSwitch.svelte';
 	import { saveMicrophonePermission } from '../lib/microphone';
 	import { sentence } from '../lib/sentence';
-	import { saveHttpRequestDomainPermissions } from '../lib/http-request-dialogs';
+	import { saveHttpRequestDomainPermission } from '../lib/http-request-dialogs';
 	import { bridgedCallTitle, namesOfGranted } from '../lib/bridged-call-title';
 	import ChangeRequestSheet from '../lib/ChangeRequestSheet.svelte';
 	import {
@@ -238,9 +238,10 @@
 							<PermissionSwitch
 								isGranted={permission === 'granted'}
 								save={isLet =>
-									saveHttpRequestDomainPermissions(
+									saveHttpRequestDomainPermission(
 										toolId,
-										isLet ? { granted: [domain] } : { denied: [domain] },
+										domain,
+										isLet ? 'granted' : 'denied',
 									)}
 							/>
 						{/snippet}

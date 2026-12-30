@@ -84,21 +84,38 @@ describe('a tool that sends HTTP requests', () => {
 		},
 	);
 
-	step(
-		'asks once about requests made at once, saying what each is for',
-		async () => {
-			await tap('search');
-			await inToolWindow(marta, async () => {
+	step('asks for each domain, one after another, saying what for', async () => {
+		await tap('search');
+		// Either may be asked about first, and the next question comes at once.
+		const questions: string[] = [];
+		await inToolWindow(marta, async () => {
+			const isNew = async () => {
 				const question = marta.browser.$('.dialog.modal-in');
-				await question.waitForDisplayed();
+				if (!(await question.isExisting())) return false;
 				const text = await question.getText();
-				assert.match(text, /Trobar els acords\s+chords\.example\.org/);
-				assert.match(text, /Trobar la lletra\s+lyrics\.example\.com/);
-			});
-			await answerInToolWindow(marta, 'permission-refuse');
-			await untilAnswered(/^refused \| refused$/);
-		},
-	);
+				if (!text.includes('example') || questions.includes(text)) return false;
+				questions.push(text);
+				return true;
+			};
+			while (questions.length < 2) {
+				await marta.browser.waitUntil(isNew, {
+					timeoutMsg: `it only asked ${questions.length} times`,
+				});
+				const button = questions.at(-1)!.includes('lyrics')
+					? 'permission-refuse'
+					: 'permission-allow';
+				const answer = marta.browser.$(
+					`.dialog.modal-in [data-testid="${button}"]`,
+				);
+				await answer.waitForClickable();
+				await answer.click();
+			}
+		});
+		const [chords, lyrics] = questions.toSorted();
+		assert.match(chords, /Trobar els acords\s+chords\.example\.org/);
+		assert.match(lyrics, /Trobar la lletra\s+lyrics\.example\.com/);
+		await untilAnswered(/^200 from chords\.example\.org \| refused$/);
+	});
 
 	step('remembers what they said once the tool is closed', async () => {
 		await leaveTool(marta);
@@ -106,8 +123,8 @@ describe('a tool that sends HTTP requests', () => {
 		await tap('publish');
 		await untilAnswered(/^201 from songs\.example\.net$/);
 		await tap('search');
-		await untilAnswered(/^refused \| refused$/);
-		assert.ok(received.every(({ domain }) => domain === 'songs.example.net'));
+		await untilAnswered(/^200 from chords\.example\.org \| refused$/);
+		assert.ok(received.every(({ domain }) => domain !== 'lyrics.example.com'));
 	});
 
 	step('connects where they let it later, in its manage page', async () => {
@@ -124,6 +141,8 @@ describe('a tool that sends HTTP requests', () => {
 		await marta.untilPage('launcher-page');
 		await openTool(marta);
 		await tap('search');
-		await untilAnswered(/^refused \| 200 from lyrics\.example\.com$/);
+		await untilAnswered(
+			/^200 from chords\.example\.org \| 200 from lyrics\.example\.com$/,
+		);
 	});
 });

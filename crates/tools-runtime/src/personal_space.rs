@@ -116,10 +116,10 @@ pub(crate) enum PersonalOp {
         tool_id: ToolId,
         permission: Permission,
     },
-    SetHttpRequestDomainPermissions {
+    SetHttpRequestDomainPermission {
         tool_id: ToolId,
-        granted: Vec<HttpRequestDomain>,
-        denied: Vec<HttpRequestDomain>,
+        domain: HttpRequestDomain,
+        permission: Permission,
     },
     Customized {
         tool_id: ToolId,
@@ -209,25 +209,13 @@ impl PersonalSpaceContents {
             } => {
                 self.microphone_permissions.insert(tool_id, permission);
             }
-            PersonalOp::SetHttpRequestDomainPermissions {
+            PersonalOp::SetHttpRequestDomainPermission {
                 tool_id,
-                granted,
-                denied,
+                domain,
+                permission,
             } => {
-                let decided = self
-                    .http_request_domain_permissions
-                    .entry(tool_id)
-                    .or_default();
-                decided.extend(
-                    granted
-                        .into_iter()
-                        .map(|domain| (domain, Permission::Granted)),
-                );
-                decided.extend(
-                    denied
-                        .into_iter()
-                        .map(|domain| (domain, Permission::Denied)),
-                );
+                let decided = self.http_request_domain_permissions.entry(tool_id);
+                decided.or_default().insert(domain, permission);
             }
             PersonalOp::Customized {
                 tool_id,
