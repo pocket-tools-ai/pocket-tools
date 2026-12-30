@@ -114,6 +114,22 @@ describe('a shared tool, opened from its link without the app', () => {
 		await leaveTool(marta);
 	});
 
+	step('a link to the web opens in a tab of its own', async () => {
+		const [viewerTab] = await browser.getWindowHandles();
+		await inViewedTool(browser, () => browser.$('#recipe').click());
+		await browser.waitUntil(
+			async () => (await browser.getWindowHandles()).length === 2,
+			{ timeoutMsg: 'the link never opened' },
+		);
+		const tabs = await browser.getWindowHandles();
+		await browser.switchToWindow(tabs.find(tab => tab !== viewerTab)!);
+		await browser.closeWindow();
+		await browser.switchToWindow(viewerTab);
+		await inViewedTool(browser, () =>
+			untilListed(browser, ['pomes', 'peres', 'llet']),
+		);
+	});
+
 	step('writing offers the app, and then fails', async () => {
 		await inViewedTool(browser, () => browser.$('#add').click());
 		const dialog = browser.$('[data-testid="needs-app-dialog"]');

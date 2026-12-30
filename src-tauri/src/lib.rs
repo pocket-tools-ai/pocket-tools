@@ -246,6 +246,12 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         // The coding agent calls the agent gateway past what a webview may fetch.
         .plugin(tauri_plugin_http::init())
+        // The tool's page takes the taps on its links, not the plugin's script.
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_google_auth::init())

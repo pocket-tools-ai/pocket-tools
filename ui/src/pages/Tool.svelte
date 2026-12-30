@@ -9,6 +9,7 @@
 	import { commands, events } from '../lib/bindings';
 	import { bridgedCallDialogs } from '../lib/bridged-call-dialogs';
 	import { ToolMicrophone, toolsCanHaveMicrophone } from '../lib/microphone';
+	import { OutsideLinks } from '../lib/outside-links';
 	import { type PageError, withPageErrorAdded } from '../lib/page-errors';
 	import { toolQueries } from '../lib/queries/tools';
 	import { httpRequestDialogs } from '../lib/http-request-dialogs';
@@ -23,7 +24,7 @@
 		$props();
 
 	const toolId = $derived(f7route.params.toolId);
-	const { api, microphone, close } = $derived.by(() => {
+	const { api, microphone, outsideLinks, close } = $derived.by(() => {
 		const closing = new AbortController();
 		const page = { isOutOfSight, unloadTool };
 		return {
@@ -34,6 +35,7 @@
 				httpRequestDialogs(toolId),
 			),
 			microphone: new ToolMicrophone(toolId, page, closing.signal),
+			outsideLinks: new OutsideLinks(closing.signal),
 			close: () => closing.abort(),
 		};
 	});
@@ -161,6 +163,7 @@
 						if (!tool) throw new Error('the tool is not installed');
 						await shareInTool(tool, route ?? currentRoute ?? null, title);
 					}}
+					onOutsideLink={address => outsideLinks.openFromTool(toolId, address)}
 					onPageError={error =>
 						(errorsSinceLoaded = withPageErrorAdded(errorsSinceLoaded, error))}
 				/>
