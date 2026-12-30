@@ -14,6 +14,7 @@ mod schema;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod tool_name;
+mod translations;
 
 pub use bundle::{
     BundleError, Manifest, ToolBundle,
@@ -45,3 +46,6 @@ pub use sandbox::{
 };
 pub use schema::{Schema, SchemaMismatch};
 pub use tool_name::tool_name;
+pub use translations::{
+    ManifestTranslation, Message, NotAToolLanguage, PluralForms, ToolLanguage, Translation,
+};

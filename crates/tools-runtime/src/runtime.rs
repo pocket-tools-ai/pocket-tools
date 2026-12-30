@@ -352,6 +352,8 @@ mod tests {
             name: "Compra".to_string(),
             icon: "icon.svg".to_string(),
             http_request_domains: BTreeMap::new(),
+            language: None,
+            translations: BTreeMap::new(),
         });
         let listed = InstalledTool {
             id: compra,

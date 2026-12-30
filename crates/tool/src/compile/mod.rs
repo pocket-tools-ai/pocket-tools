@@ -17,6 +17,7 @@ use crate::{
     },
     functions::{FunctionDefinition, ToolFunction},
     sandbox::Script,
+    translations::translations,
 };
 
 /// Plays no scenarios: that is for checking a tool, not for running it.
@@ -28,6 +29,10 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
         problems.extend(layout::misplaced(files, manifest));
         layout::icon(files, manifest, &mut problems)
     });
+    let translations = manifest
+        .as_ref()
+        .map(|manifest| translations(files, manifest, &mut problems))
+        .unwrap_or_default();
     let rules_files = layout::rules_files(files);
     let topic_types_files = layout::sort_topics(&rules_files, RULES_DIR, &mut problems);
     let mut topic_types = topic_types(topic_types_files, RULES_DIR, &mut problems);
@@ -97,6 +102,7 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
         bundle,
         functions,
         external_functions,
+        translations,
     })
 }
 
