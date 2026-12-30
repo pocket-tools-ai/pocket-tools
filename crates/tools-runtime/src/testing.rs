@@ -136,7 +136,7 @@ impl Device {
     }
 
     pub async fn share(&self, tool_id: ToolId) -> BundleHash {
-        self.tools.upload_authors_version(tool_id).await.unwrap()
+        self.tools.upload_installed_version(tool_id).await.unwrap()
     }
 
     pub fn network_dirs(&self) -> Vec<PathBuf> {

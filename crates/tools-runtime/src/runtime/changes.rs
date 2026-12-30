@@ -4,7 +4,7 @@ use tool::{FunctionHash, HttpRequestDomain, OpHash, ToolId};
 use tool_node::KnownVersions;
 
 use super::ToolsRuntime;
-use crate::personal_space::{Customization, DecidedPermissions, Permission, ToolRecord};
+use crate::personal_space::{DecidedPermissions, Permission, ToolRecord};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ToolsChange {
@@ -26,7 +26,6 @@ pub struct ToolsSnapshot {
     decided_permissions: HashMap<(ToolId, FunctionHash), DecidedPermissions>,
     microphone_permissions: HashMap<ToolId, Permission>,
     http_request_domain_permissions: HashMap<ToolId, BTreeMap<HttpRequestDomain, Permission>>,
-    customizations: HashMap<ToolId, Customization>,
     dismissed_change_requests: HashMap<ToolId, HashSet<OpHash>>,
     seen_change_request_answers: HashMap<ToolId, HashSet<OpHash>>,
     known_versions: HashMap<ToolId, KnownVersions>,
@@ -41,14 +40,8 @@ impl ToolsSnapshot {
             }
         };
         // The list shows each tool's name, from the files of the version it runs.
-        if self.records != before.records || self.customizations != before.customizations {
+        if self.records != before.records {
             tell(ToolsChange::InstalledTools);
-        }
-        let (now, then) = (&self.customizations, &before.customizations);
-        for tool_id in now.keys().chain(then.keys()) {
-            if now.get(tool_id) != then.get(tool_id) {
-                tell(ToolsChange::Tool { tool_id: *tool_id });
-            }
         }
         let record = |of: &ToolsSnapshot, tool_id: ToolId| {
             of.records
@@ -128,7 +121,6 @@ impl ToolsRuntime {
             decided_permissions: personal.decided_permissions.clone(),
             microphone_permissions: personal.microphone_permissions.clone(),
             http_request_domain_permissions: personal.http_request_domain_permissions.clone(),
-            customizations: personal.customizations.clone(),
             dismissed_change_requests: personal.dismissed_change_requests.clone(),
             seen_change_request_answers: personal.seen_change_request_answers.clone(),
             known_versions: self.known_versions.borrow().clone(),

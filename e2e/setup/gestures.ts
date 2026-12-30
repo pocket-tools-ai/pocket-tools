@@ -13,7 +13,7 @@ async function openMenuOf(app: App, tile: WebdriverIO.Element) {
 	);
 }
 
-type ToolAction = 'delete' | 'invite' | 'edit' | 'manage';
+type ToolAction = 'invite' | 'edit' | 'clone' | 'permissions' | 'delete';
 
 // The WebDriver server clicks the element itself, so it has to be the link.
 export const toolMenuItem = (app: App, action: ToolAction) =>
@@ -24,11 +24,11 @@ export async function toolAction(app: App, action: ToolAction) {
 	await toolMenuItem(app, action).click();
 }
 
-export async function openManagePage(app: App, name: string) {
+export async function openPermissionsPage(app: App, name: string) {
 	for await (const tile of app.browser.$$('[data-testid="tool-tile"]')) {
 		if (!(await tile.getText()).includes(name)) continue;
 		await openMenuOf(app, tile);
-		return toolMenuItem(app, 'manage').click();
+		return toolMenuItem(app, 'permissions').click();
 	}
 	throw new Error(`there is no tool called ${name}`);
 }

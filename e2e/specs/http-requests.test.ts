@@ -127,12 +127,12 @@ describe('a tool that sends HTTP requests', () => {
 		assert.ok(received.every(({ domain }) => domain !== 'lyrics.example.com'));
 	});
 
-	step('connects where they let it later, in its manage page', async () => {
+	step('connects where they let it later, in its permissions', async () => {
 		await leaveTool(marta);
-		await toolAction(marta, 'manage');
-		await marta.untilPage('tool-manage-page');
+		await toolAction(marta, 'permissions');
+		await marta.untilPage('tool-permissions-page');
 		const lyrics = marta.browser.$(
-			'//*[@data-testid="tool-manage-http-request-domain"][contains(., "lyrics.example.com")]//*[contains(@class, "toggle")][.//input]',
+			'//*[@data-testid="tool-permissions-http-request-domain"][contains(., "lyrics.example.com")]//*[contains(@class, "toggle")][.//input]',
 		);
 		assert.equal(await lyrics.$('input').isSelected(), false);
 		await lyrics.click();

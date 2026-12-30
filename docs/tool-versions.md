@@ -2,9 +2,8 @@
 
 A tool keeps being the same tool, with the same data, while its author changes
 how it looks and what its rules are. Anyone who has it can edit it: the
-author's edit is a new version. Anyone else's is their customization, on
-their devices alone, and can also go to the author, who accepts it or not.
-Or they clone it, and the clone is theirs.
+author's edit is a new version. Anyone else's is a proposal to the author,
+who accepts it or not. Or they clone it, and the clone is theirs.
 
 ## What a tool is
 
@@ -269,8 +268,7 @@ device has:
 2. Check it: it lists its files as the app does, same genesis, its rules are
    the ones the version states, and it carries every set of rules there has
    been before it.
-3. Swap it in, with the person's customization brought onto it (see
-   [Customizations](#customizations)), and start the tool's network on it.
+3. Swap it in, and start the tool's network on it.
 
 A version that arrives while the tool is open is taken the next time it is
 opened. One that fails the check is refused and logged; the device stays on
@@ -282,122 +280,17 @@ Long-press a tool in the launcher → **Edit** opens it in the tool editor.
 
 - **The author's edit** is published as the tool's newest version. Everyone
   who has the tool moves to it the next time they open it.
-- **Anyone else** says who their edit is for as they save it:
-  - **Només per a mi**: it is their [customization](#customizations), and
-    runs at once. Nothing goes to the author.
-  - **Proposa el canvi**: it is their customization at once too, and goes to
-    the author as a change request. Once the author accepts it, it is a
-    version like any other, and everyone has it. The customization is
-    recorded first, then the request sent; if it can't be sent, the
-    customization before is recorded again, or none if there was none,
-    unless another of the person's devices recorded one meanwhile, which
-    stays. Once the request is sent, the save counts, whatever fails after:
-    the earlier proposals it replaces are withdrawn then, and if that fails,
-    they stay waiting.
-- **An edit that changes the rules can only be proposed.** The rules are
-  everyone's: nothing of it runs until the author accepts it, on anybody's
-  device, theirs included.
-- **Edited on a device that lacks the customization's files**, made on
-  another of the person's devices, the editor begins from the author's
-  version, and saving replaces that customization. The editor says so as it
-  asks who the edit is for. What that customization proposed stays with the
-  author: an edit that never had it replaces none of it.
+- **Anyone else's edit** is proposed to the author as a
+  [change request](#change-requests), and nothing changes on anybody's device,
+  theirs included, until the author accepts it. Then it is a version like any
+  other, and everyone has it.
+- **Every edit begins from the author's version**, never from what the person
+  proposed before. They can propose as many as they want: each is a request
+  apart, and the author takes those they want, bringing each onto what the
+  tool is by then
+  ([requests made on an older version](#requests-made-on-an-older-version)).
 - The app puts the tool's genesis and `history/` into every edit, whatever the
   edited files said.
-
-### Customizations
-
-Anyone who has a tool they didn't make can change it for themselves: its
-look, its name and icon, its `functions/` and `external-functions/`,
-everything outside `rules/`. Its rules are always the author's, so they go on
-reading and writing the same data as everyone else.
-
-**What runs is then not a version its author published.** The device keeps
-the two apart:
-
-- The **author's version**, which the tool's record in the personal space
-  names. It is what updates are compared with, what a change request is made
-  on, and what a link or a `.tool` file carries: nobody could install anything
-  else.
-- The **customization**, a whole bundle like any other, which runs in its
-  place. It has the same genesis, so the tool is in the same network, and the
-  files it didn't change are the same blobs. Nobody else is told of it: a
-  tool's node hands other devices only what the operations of its network
-  name.
-
-The personal space says so, and the last operation counts. Removing the tool
-removes its customization too:
-
-```
-customized { toolId, customization: { bundle, madeOn, rules, proposals } }
-customizationRemoved { toolId }
-```
-
-`madeOn` is the author's version it was made on, and `rules` that version's.
-`proposals` are the change requests proposed from it with "Proposa el canvi".
-A new proposal from it is added to them, and those it withdraws leave them;
-the others stay. Only when it is recorded on a newer `madeOn` (customized,
-merged in the editor or brought along by itself) do the answered ones leave:
-until then, one accepted is what it is brought onto the next version from,
-also once this device knows it was accepted while the tool is still on the
-version before. A customization saved from an edit that didn't begin from
-it, as on a device without its bundle, begins with none. A customization
-brought along while its editor is open is no longer what that edit began
-from, so saving it neither replaces nor keeps its proposals, and the author
-may get both the old proposal and the new one. A proposal that changes the
-rules, made from a customized tool, has the customization in it, so it
-withdraws its proposals still waiting too; it runs for nobody, so it isn't
-added to them.
-The device keeps both bundles, and the author's version, for as long as the
-personal space names them. Another of the person's devices gets the
-operation but not the bundle, which nobody shares: there the author's version
-runs, as if there were no customization. Customized on two devices at once,
-the operation that arrives last counts, and until both have it the two may
-run different ones: nothing syncs them further.
-
-**When the author publishes a version**, the customization is brought onto
-it as the tool moves to it, with the same merge as
-[requests made on an older version](#requests-made-on-an-older-version):
-`madeOn` is the base, the author's new version the newest, and the
-customization the request. Once the author has accepted one of its
-proposals, maybe changing it, the newest of those is the base instead: only
-what the person changed since proposing it is still theirs, and if nothing
-is, there is no customization any more.
-
-| The new version | What happens |
-| --- | --- |
-| Has what the customization changed already (a proposal of it was accepted, or the author made the same) | There is no customization any more |
-| Changed other files | Merged by itself: the customization has both, made on the new version |
-| Changed the same files, or the rules, or the two don't compile together | **Diverged**: the author's version runs |
-
-Another of the person's devices may have moved the tool to a newer version
-first, leaving the customization behind its record. This one brings it
-along the same way, by itself: when the personal space says so, during the
-catch-up that opens each tool's network, and before a tool opens, in the
-editor too. Only what
-can't be merged by itself is diverged. The record is always written before
-the customization, so a customization is never ahead of its record.
-
-What another device changes of a tool's record or customization, such as
-**Torna a l'original**, runs here at once too, also in a tool that is open.
-
-**A diverged customization** has a badge on the tool's icon on Home.
-Opening the tool opens the tool editor first, and the coding agent merges the
-two (see [Merging a customization](tool-editor.md#merging-a-customization)).
-Leaving it without saving goes back to Home, and the author's version runs
-until the person merges it. Meanwhile a call to a function only the
-customization added fails, from its own page and from any other tool that
-copied that function ([bridged-calls.md](bridged-calls.md)). A version that
-arrives while the person edits is not undone by what they save: that is
-brought onto it the same way.
-
-**Torna a l'original**, on the manage page, removes the customization, after
-asking. The data stays: it was always the same. Its proposals still waiting
-stay with the author.
-
-The author has no customization of a tool they made: what they change is a
-version for everyone. If the author declines a proposal, the customization
-stays.
 
 ### Change requests
 
@@ -427,17 +320,9 @@ They live in `$versions`, next to the versions:
 - The author moves `main` and declines, and doesn't ask. Nobody else does
   either of those.
 
-A request's version is made on the author's version the device has, also when
-it runs a customization of it: its files are the customized tool with the
-edit, so a new proposal has the earlier ones in it. **A proposal made from a
-customization withdraws the earlier proposals of that customization still
-waiting**, once it is sent: those it records (`proposals`), and no other. It
-is made from it when the edit began from the customization as it is now, or
-merges it in the editor. So a request sent from the author's version, from
-an edit of another of the tool's customizations, or before going back to the
-original, stays. A title or a summary longer than a request can say (80 and
-2000 characters) is cut to fit, and a `change-request` that carries a longer
-one is refused.
+A request's version is made on the author's version the device has. A title or
+a summary longer than a request can say (80 and 2000 characters) is cut to
+fit, and a `change-request` that carries a longer one is refused.
 If the author's version hasn't arrived from the author
 yet, the edit is refused straight away, and the person tries again in a moment.
 
@@ -455,8 +340,7 @@ What it hears this way, and whatever an open tool's network hears, goes
 into one live list per tool, which the launcher subscribes to:
 
 - **For the author, the open requests.** The **Propostes de canvis** tab has
-  a badge with how many there are, and so does the **Manage** entry of a
-  tool's menu, which opens the tool's **manage page**. The tab lists them
+  a badge with how many there are. The tab lists them
   under **Rebudes**, for every tool at once: one item per open request,
   newest first, each with the tool's name and icon, when it was sent, and
   its title or, without one, which files it changes. The list is live: a
@@ -466,12 +350,9 @@ into one live list per tool, which the launcher subscribes to:
   made on an older version. Its **Revisa** opens it in the editor (see
   [Looking at one](#looking-at-one)). The sheet follows the request as it
   changes, and closes once it is answered or withdrawn.
-- **For anyone else, their own requests.** The tool's manage page shows the
-  newest, whether it is waiting, accepted or declined, and its title or
-  files. The **Propostes de canvis** tab lists all of them that aren't
+- **For anyone else, their own requests.** The **Propostes de canvis** tab lists all of them that aren't
   withdrawn under **Enviades**, for every tool, newest first, each with its
-  state, when it was sent and its title or files. Tapping one, there or on
-  the manage page, opens the same sheet as the author's, with its state as
+  state, when it was sent and its title or files. Tapping one opens the same sheet as the author's, with its state as
   it changes. While it waits, its **Retira la proposta** withdraws it, after asking; an
   answered one has nothing to do.
   An accepted one reaches them as any version does, the next time they open
@@ -570,28 +451,27 @@ author can ask for them by typing or talking, or decline.
 The merged rules are new rules, judged like any version's: if they happen to
 be rules the tool had before, Accept is refused, as for any edit.
 
-## Sharing
+## Inviting
 
-**Share** asks whether to share the tool with its data:
+Long-press a tool in the launcher → **Convida** opens a page with its link: as
+a QR code, as text, to copy and to share. Whoever opens the link joins the
+tool's network and sees all that is public in it. Private topics stay with
+their members. The page also exports the tool as a `.tool` file, which is the
+same tool, genesis included, and its author can reset the link there (see
+[Installing](#installing)).
 
-- **With its data**: the link is the hash of the author's version.
-  Whoever opens it joins the tool's network and sees all that is public in it.
-  Private topics stay with their members.
-- **Just the tool, empty**: the link is the hash of the same files without
-  `genesis.json` and `history/`, as this device runs them, with the person's
-  customization. Each device that opens it makes a new tool of it, as of a
-  file without a genesis. The link is not a mark on the first one, which
-  anybody could take off to join the tool and read its data.
+Sharing one thing from inside a tool shares the same link, with where that
+thing is after it.
 
-Sharing one thing from inside a tool doesn't ask: it is always with its data.
+A tool isn't shared empty: whoever wants one of their own clones it.
 
 ## Cloning
 
-Long-press a tool in the launcher → **Manage** → **Clone**, and give it a
+Long-press a tool in the launcher → **Clona**, and give it a
 name. Once it is cloned the app goes back to the launcher, where the clone is.
 
 - The clone is made from what this device runs: the author's version, or the
-  one kept after an update was refused, with the person's customization.
+  one kept after an update was refused.
 - It gets a new genesis: this device as its author, a new nonce, and the
   rules it has now as the ones it begins with. So it is a tool of its own, in
   a network of its own, with its own versions. Nothing points back at the
@@ -599,18 +479,16 @@ name. Once it is cloned the app goes back to the launcher, where the clone is.
 - Nothing goes back to the original, and there are no change requests from a
   clone to the tool it came from.
 - **Its data starts empty.** Nothing the original had comes with it.
-- It is not shared until this person shares it.
-
-Sharing a tool empty is the same for somebody else: they make the clone.
+- Nobody else has it until this person invites them.
 
 ## Left out on purpose
 
 - **Who asked for a change.** The app has no names for people yet, so a
   request shows what it changes, not who asked.
 - **Why a request was declined.** A decline carries no words.
-- **A customization on the person's other devices.** The personal space
-  names it everywhere, but its bundle stays on the device that made it, and
-  the others run the author's version.
+- **Changing someone else's tool for oneself alone.** It would run something
+  its author never published, to be merged with every version they publish
+  after. Whoever wants the tool another way proposes it, or clones it.
 - **Hearing of requests while the app is closed.** The author hears of them
   when the app starts or comes back to the foreground. Anything sooner
   needs a push service.

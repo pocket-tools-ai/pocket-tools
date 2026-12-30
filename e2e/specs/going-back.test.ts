@@ -54,26 +54,20 @@ describe("Android's back, from wherever the person is", () => {
 		await marta.untilPage('launcher-page');
 	});
 
-	step("leaves the tool's manage page for the launcher", async () => {
-		await toolAction(marta, 'manage');
-		await marta.untilPage('tool-manage-page');
+	step("leaves the tool's permissions for the launcher", async () => {
+		await toolAction(marta, 'permissions');
+		await marta.untilPage('tool-permissions-page');
 		await pressBack();
 		await marta.untilPage('launcher-page');
 	});
 
 	step(
-		'closes a question asked on the manage page, which then stays',
+		'closes a question asked over the launcher, which then stays',
 		async () => {
-			await toolAction(marta, 'manage');
-			await marta.untilPage('tool-manage-page');
-			await marta.browser
-				.$('[data-testid="tool-manage-delete"] .item-link')
-				.click();
+			await toolAction(marta, 'delete');
 			await dialog(marta).waitForDisplayed();
 			await pressBack();
 			await untilNoModal();
-			await marta.untilPage('tool-manage-page');
-			await pressBack();
 			await marta.untilPage('launcher-page');
 			assert.equal(
 				(await marta.browser.$$('[data-testid="tool-tile"]')).length,
@@ -82,10 +76,8 @@ describe("Android's back, from wherever the person is", () => {
 		},
 	);
 
-	step('goes to the launcher by itself once a tool is cloned', async () => {
-		await toolAction(marta, 'manage');
-		await marta.untilPage('tool-manage-page');
-		await marta.$('tool-manage-clone').click();
+	step('stays in the launcher once a tool is cloned', async () => {
+		await toolAction(marta, 'clone');
 		await dialog(marta).waitForDisplayed();
 		await dialog(marta).$$('.dialog-button')[1].click();
 		await marta.untilPage('launcher-page');

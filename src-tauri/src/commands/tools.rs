@@ -9,8 +9,8 @@ use crate::{
     notifications::change_requests::Language, opened_tool_files, pending_installs::PendingInstalls,
 };
 use tools_runtime::{
-    ChangeRequestInfo, CheckedTool, CustomizationState, MyChangeRequest, OpenedInvite,
-    PublishedCheck, ToolInfo, ToolsRuntime,
+    ChangeRequestInfo, CheckedTool, MyChangeRequest, OpenedInvite, PublishedCheck, ToolInfo,
+    ToolsRuntime,
 };
 
 #[tauri::command]
@@ -300,16 +300,6 @@ fn tool_file_name(tool_name: &str) -> String {
     format!("{}.tool", name.trim_matches(['.', ' ']))
 }
 
-/// Back to the author's version, without the person's changes.
-#[tauri::command]
-#[specta::specta]
-pub async fn remove_customization(
-    tools: State<'_, ToolsRuntime>,
-    tool_id: ToolId,
-) -> Result<WithWhatChanged<()>, CommandError> {
-    run_and_report_changed_tools(&tools, Box::pin(tools.remove_customization(tool_id))).await
-}
-
 #[tauri::command]
 #[specta::specta]
 pub async fn clone_tool(
@@ -327,17 +317,6 @@ pub async fn catch_up_on_change_requests(
 ) -> Result<(), CommandError> {
     tools.fetch_change_requests_of_all_tools().await;
     Ok(())
-}
-
-/// Another of the person's devices may have moved the tool on: what is told after
-/// is whether it still diverges once brought along here.
-#[tauri::command]
-#[specta::specta]
-pub async fn bring_customization_along(
-    tools: State<'_, ToolsRuntime>,
-    tool_id: ToolId,
-) -> Result<WithWhatChanged<Option<CustomizationState>>, CommandError> {
-    run_and_report_changed_tools(&tools, Box::pin(tools.bring_customization_along(tool_id))).await
 }
 
 #[cfg(test)]

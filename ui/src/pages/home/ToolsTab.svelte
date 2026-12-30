@@ -2,9 +2,9 @@
 	import {
 		mdiAccountPlusOutline,
 		mdiDeleteOutline,
-		mdiCogOutline,
 		mdiPencilOutline,
-		mdiUpdate,
+		mdiShieldLockOutline,
+		mdiSourceFork,
 		mdiViewGridPlusOutline,
 	} from '@mdi/js';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
@@ -27,10 +27,11 @@
 	import { showTool } from '../../lib/show-tool';
 	import { tapHold } from '../../lib/tap-hold';
 	import {
+		cloneTool,
 		deleteTool,
 		editTool,
 		showInvite,
-		showToolManagement,
+		showToolPermissions,
 	} from '../../lib/tool-actions';
 
 	/** While the first tool's hint shows it over the page instead. */
@@ -45,10 +46,6 @@
 	}
 
 	let toolOfTheMenu = $state<Tool>();
-	const menuRequests = createQuery(() => ({
-		...toolQueries.changeRequestsToAnswer(toolOfTheMenu?.id ?? ''),
-		enabled: toolOfTheMenu !== undefined,
-	}));
 
 	let tileOfTheMenu: HTMLElement | undefined;
 
@@ -120,11 +117,6 @@
 				<span class="face ripple">
 					{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
 				</span>
-				{#if tool.customization === 'diverged'}
-					<span class="diverged" data-testid="tool-tile-diverged"
-						><MdiIcon path={mdiUpdate} size={14} /></span
-					>
-				{/if}
 			</span>
 			<span class="name">{tool.name}</span>
 		</button>
@@ -159,20 +151,28 @@
 				<MdiIcon path={mdiPencilOutline} size={22} />
 			{/snippet}
 		</ListItem>
-		<!-- Everything else, and the changes suggested, are on its page. -->
 		<ListItem
 			link="#"
 			noChevron
 			popoverClose
-			title={m.tool_manage()}
-			after={menuRequests.data?.length
-				? String(menuRequests.data.length)
-				: undefined}
-			data-testid="tool-menu-manage"
-			onClick={() => toolOfTheMenu && showToolManagement(toolOfTheMenu)}
+			title={m.tool_clone()}
+			data-testid="tool-menu-clone"
+			onClick={() => toolOfTheMenu && cloneTool(toolOfTheMenu)}
 		>
 			{#snippet media()}
-				<MdiIcon path={mdiCogOutline} size={22} />
+				<MdiIcon path={mdiSourceFork} size={22} />
+			{/snippet}
+		</ListItem>
+		<ListItem
+			link="#"
+			noChevron
+			popoverClose
+			title={m.tool_permissions()}
+			data-testid="tool-menu-permissions"
+			onClick={() => toolOfTheMenu && showToolPermissions(toolOfTheMenu)}
+		>
+			{#snippet media()}
+				<MdiIcon path={mdiShieldLockOutline} size={22} />
 			{/snippet}
 		</ListItem>
 		<ListItem
@@ -273,21 +273,6 @@
 		display: block;
 		width: 64px;
 		height: 64px;
-	}
-
-	.tile .diverged {
-		position: absolute;
-		top: -6px;
-		right: -6px;
-		display: grid;
-		place-items: center;
-		width: 22px;
-		height: 22px;
-		border-radius: 50%;
-		background: var(--f7-theme-color);
-		color: var(--f7-md-on-primary, #fff);
-		/* Apart from the icon under it, whatever its colours. */
-		box-shadow: 0 0 0 2px var(--f7-page-bg-color);
 	}
 
 	.tile .name {

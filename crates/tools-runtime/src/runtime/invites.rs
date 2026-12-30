@@ -64,7 +64,7 @@ impl ToolsRuntime {
         let tool = self.compiled_tool(tool_id).await?;
         let links = self.invite_links()?;
         let code = if self.is_author(&tool)? {
-            let bundle = self.upload_authors_version(tool_id).await?;
+            let bundle = self.upload_installed_version(tool_id).await?;
             let published = links.publish_invite_link(&tool_id, &bundle).await;
             Some(published.map_err(InviteLinksError::NotReached)?)
         } else {
@@ -88,7 +88,7 @@ impl ToolsRuntime {
                 "only the tool's author resets its invite link".to_string(),
             ));
         }
-        let bundle = self.upload_authors_version(tool_id).await?;
+        let bundle = self.upload_installed_version(tool_id).await?;
         let reset = self.invite_links()?.reset_invite_link(&tool_id, &bundle);
         let code = reset.await.map_err(InviteLinksError::NotReached)?;
         self.remember_invite_code(tool_id, code).await?;

@@ -142,24 +142,18 @@ impl ToolsRuntime {
         let update = self.with_node(running, async |node| {
             let checked = node.versions().check_newest_version(record.bundle_hash);
             let checked = checked.await?;
-            // Which of its proposals the author accepted says what the
-            // customization is brought onto the newest from.
             self.refresh_known_versions(node).await?;
             Ok::<_, ToolsRuntimeError>(checked)
         });
-        let authors_version = match update.await?? {
+        let newest = match update.await?? {
             NewestVersionCheck::Ready { tool, .. } => tool,
             NewestVersionCheck::Refused(reason) => {
                 log::warn!("The newest version of {tool_id} is refused: {reason}");
                 return Ok(());
             }
-            NewestVersionCheck::UpToDate | NewestVersionCheck::BundleNotArrivedYet => {
-                return self
-                    .bring_customization_along_with_changing_locked(tool_id)
-                    .await;
-            }
+            NewestVersionCheck::UpToDate | NewestVersionCheck::BundleNotArrivedYet => return Ok(()),
         };
-        self.set_installed_version(authors_version).await?;
+        self.set_installed_version(newest).await?;
         self.reopen_if_open(tool_id).await
     }
 

@@ -16,7 +16,6 @@ import {
 	untilIdle,
 } from '../setup/editor.ts';
 import {
-	goBack,
 	leaveTool,
 	sharedLink,
 	toolAction,
@@ -113,7 +112,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 	async function suggest(edit: (app: App) => Promise<void>) {
 		await openEditorAtHome(joan, () => toolAction(joan, 'edit'));
 		await edit(joan);
-		await finishEditing(joan, 'editor-hand-in', 'Proposa el canvi');
+		await finishEditing(joan, 'editor-hand-in', 'Envia la proposta');
 		await joan.untilPage('launcher-page');
 	}
 
@@ -133,26 +132,16 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await marta.untilPage('requests-tab');
 	}
 
-	async function joansRequestState() {
+	/** Of all that Joan proposed, waiting or answered. */
+	async function joansRequestStates() {
 		await comeBack(joan);
-		await toolAction(joan, 'manage');
-		await joan.untilPage('tool-manage-page');
-		const state = await joan
-			.$('tool-manage-my-request')
-			.getAttribute('data-state');
-		await goBack(joan);
-		await joan.untilPage('launcher-page');
-		return state;
-	}
-
-	// What he proposes runs for him at once, as his customization.
-	async function joanHasCustomization() {
-		await toolAction(joan, 'manage');
-		await joan.untilPage('tool-manage-page');
-		const has = await joan.$('tool-manage-customization').isExisting();
-		await goBack(joan);
-		await joan.untilPage('launcher-page');
-		return has;
+		await joan.$('home-tab-requests').click();
+		await joan.untilPage('requests-tab');
+		const states = await joan.browser
+			.$$('[data-testid="requests-sent"], [data-testid="requests-answered"]')
+			.map(request => request.getAttribute('data-state'));
+		await showTools(joan);
+		return states;
 	}
 
 	step('the author installs a tool, which makes it theirs', async () => {
@@ -171,19 +160,20 @@ describe('a change someone asks the author for, from editing to everyone having 
 	});
 
 	step(
-		'his edit runs for him at once, and is proposed to the author',
+		'his edit is proposed to the author, and changes nothing for him',
 		async () => {
+			const before = await tileName(joan);
 			await suggest(async app => {
 				await rename(app, 'Compra de la setmana');
 				await ask(app, 'Saluda en català', 'Ara saluda en català.');
 			});
-			// It is handed in once the editor is gone, the request first.
+			// It is handed in once the editor is gone.
 			await joan.browser.waitUntil(
-				async () => (await tileName(joan)) === 'Compra de la setmana',
-				{ timeoutMsg: 'his edit never ran for him' },
+				async () => (await joansRequestStates()).includes('waiting'),
+				{ timeoutMsg: 'his edit was never proposed' },
 			);
-			assert.equal(await joansRequestState(), 'waiting');
-			assert.ok(await joanHasCustomization());
+			assert.equal(await tileName(joan), before);
+			assert.doesNotMatch(await toolText(joan), /Una llista de la compra/);
 		},
 	);
 
@@ -237,19 +227,14 @@ describe('a change someone asks the author for, from editing to everyone having 
 	step('the person who asked gets it', async () => {
 		joan = await relaunch('joan');
 		await joan.browser.waitUntil(
-			async () => (await joansRequestState()) === 'accepted',
+			async () => (await joansRequestStates()).includes('accepted'),
 			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the acceptance never came' },
 		);
-		// Opening the tool takes the new version, which has all of his
-		// customization: then there is none.
+		// Opening the tool takes the new version.
 		await joan.browser.waitUntil(
-			async () => {
-				await toolText(joan);
-				return !(await joanHasCustomization());
-			},
+			async () => /Una llista de la compra/.test(await toolText(joan)),
 			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the new version never came' },
 		);
-		assert.match(await toolText(joan), /Una llista de la compra/);
 		assert.equal(await tileName(joan), 'Compra de la setmana');
 	});
 
@@ -283,23 +268,20 @@ describe('a change someone asks the author for, from editing to everyone having 
 		},
 	);
 
-	step(
-		'declining closes it, and the person who asked sees so and keeps it',
-		async () => {
-			await suggest(app => rename(app, 'Res'));
-			await martaOpensChangeRequests();
-			await openEditorAtHome(marta, () => reviewRequest(marta));
-			await untilIdle(marta);
-			await finishEditing(marta, 'editor-decline');
-			await marta.untilPage('requests-tab');
-			await marta.$('requests-empty').waitForDisplayed();
+	step('declining closes it, and the person who asked sees so', async () => {
+		await suggest(app => rename(app, 'Res'));
+		await martaOpensChangeRequests();
+		await openEditorAtHome(marta, () => reviewRequest(marta));
+		await untilIdle(marta);
+		await finishEditing(marta, 'editor-decline');
+		await marta.untilPage('requests-tab');
+		await marta.$('requests-empty').waitForDisplayed();
 
-			joan = await relaunch('joan');
-			await joan.browser.waitUntil(
-				async () => (await joansRequestState()) === 'declined',
-				{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the decline never came' },
-			);
-			assert.equal(await tileName(joan), 'Res');
-		},
-	);
+		joan = await relaunch('joan');
+		await joan.browser.waitUntil(
+			async () => (await joansRequestStates()).includes('declined'),
+			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the decline never came' },
+		);
+		assert.notEqual(await tileName(joan), 'Res');
+	});
 });

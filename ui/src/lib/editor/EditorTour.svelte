@@ -4,7 +4,17 @@
 	import LiftedHint from '../LiftedHint.svelte';
 	import { m } from '../paraglide/messages.js';
 
-	let { onend }: { onend(): void } = $props();
+	let {
+		hasMetEditor,
+		isProposing,
+		onend,
+	}: {
+		/** Then only what is different in someone else's tool is told. */
+		hasMetEditor: boolean;
+		/** The tool is someone else's. */
+		isProposing: boolean;
+		onend(): void;
+	} = $props();
 
 	interface Stop {
 		/** The button it is about. The greeting is about none. */
@@ -12,17 +22,23 @@
 		text: () => string;
 	}
 
-	const STOPS: Stop[] = [
+	const EDITOR_STOPS: Stop[] = [
 		{ text: m.editor_tour_greeting },
 		{ button: 'editor-quit', text: m.editor_tour_quit },
 		{ button: 'editor-pause', text: m.editor_tour_pause },
 		{ button: 'editor-end-talk', text: m.editor_tour_type },
-		{ button: 'editor-hand-in', text: m.editor_tour_save },
 	];
+	const stops = $derived<Stop[]>([
+		...(hasMetEditor ? [] : EDITOR_STOPS),
+		{
+			button: 'editor-hand-in',
+			text: isProposing ? m.editor_tour_propose : m.editor_tour_save,
+		},
+	]);
 
 	let at = $state(0);
-	const stop = $derived(STOPS[at]);
-	const isLast = $derived(at === STOPS.length - 1);
+	const stop = $derived(stops[at]);
+	const isLast = $derived(at === stops.length - 1);
 
 	function goOn() {
 		if (isLast) onend();
@@ -44,9 +60,15 @@
 			<div class="stop">
 				<p id="editor-tour-text" aria-live="polite">{stop.text()}</p>
 				<div class="row">
-					<span class="count">{at + 1}/{STOPS.length}</span>
+					<span class="count">
+						{#if stops.length > 1}{at + 1}/{stops.length}{/if}
+					</span>
 					<Button fill round onClick={goOn} data-testid="editor-tour-next">
-						{isLast ? m.editor_tour_start() : m.welcome_next()}
+						{isLast
+							? hasMetEditor
+								? m.ok()
+								: m.editor_tour_start()
+							: m.welcome_next()}
 					</Button>
 				</div>
 			</div>

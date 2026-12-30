@@ -57,10 +57,10 @@ describe('a tool that wants the microphone', () => {
 		await listen();
 		await untilHeard(REFUSED);
 		await leaveTool(marta);
-		await toolAction(marta, 'manage');
-		await marta.untilPage('tool-manage-page');
+		await toolAction(marta, 'permissions');
+		await marta.untilPage('tool-permissions-page');
 		const letIt = marta.browser.$(
-			'[data-testid="tool-manage-microphone"] .toggle',
+			'[data-testid="tool-permissions-microphone"] .toggle',
 		);
 		assert.equal(await letIt.$('input').isSelected(), false);
 		await letIt.click();

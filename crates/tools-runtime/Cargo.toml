@@ -21,8 +21,6 @@ tokio = { version = "1", features = ["sync", "time", "macros", "net", "rt-multi-
 tokio-stream = "0.1"
 tokio-util = "0.7"
 tool = { workspace = true }
-# A customization is brought onto a newer version with the merge change requests use.
-tool-editor = { workspace = true }
 tool-node = { workspace = true }
 tool-relay = { workspace = true }
 tool-store = { workspace = true }
@@ -35,6 +33,7 @@ test-server = []
 testing = ["dep:tempfile", "tool/testing", "tool-node/testing", "tool-relay/testing"]
 
 [dev-dependencies]
+tool-editor = { workspace = true }
 tokio = { version = "1", features = ["io-util"] }
 tools-runtime = { path = ".", features = ["testing"] }
 

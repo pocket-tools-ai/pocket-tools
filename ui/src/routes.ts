@@ -8,14 +8,14 @@ import Permissions from './pages/Permissions.svelte';
 import ProfileName from './pages/ProfileName.svelte';
 import Tool from './pages/Tool.svelte';
 import ToolEditor from './pages/ToolEditor.svelte';
-import ToolManagement from './pages/ToolManagement.svelte';
+import ToolPermissions from './pages/ToolPermissions.svelte';
 import Usage from './pages/Usage.svelte';
 import Welcome from './pages/Welcome.svelte';
 
 export default [
 	{ path: '/', component: Home },
 	{ path: '/tool/:toolId/', component: Tool },
-	{ path: '/tool/:toolId/manage/', component: ToolManagement },
+	{ path: '/tool/:toolId/permissions/', component: ToolPermissions },
 	{ path: '/tool/:toolId/invite/', component: Invite },
 	{ path: '/tool/:toolId/calls/:functionHash/', component: BridgedCall },
 	{ path: '/editor/:editorId/', component: ToolEditor },

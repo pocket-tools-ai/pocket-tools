@@ -368,19 +368,6 @@ pub async fn create_change_request(
     run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, Box::pin(done)).await
 }
 
-/// Someone else's tool, changed for this person alone: nothing goes to its author.
-#[tauri::command]
-#[specta::specta]
-pub async fn customize_tool(
-    editors: State<'_, Editors>,
-    tools: State<'_, ToolsRuntime>,
-    editor_id: String,
-) -> Result<WithWhatChanged<()>, CommandError> {
-    let done =
-        editors.close_once_handed_in(&editor_id, async |editor| editor.customize(&tools).await);
-    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, Box::pin(done)).await
-}
-
 #[tauri::command]
 #[specta::specta]
 pub async fn accept_change_request(
