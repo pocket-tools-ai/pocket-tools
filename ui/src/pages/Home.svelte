@@ -18,9 +18,15 @@
 		theme,
 	} from 'framework7-svelte';
 
+	import LiftedHint from '../lib/LiftedHint.svelte';
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import { commands } from '../lib/bindings';
 	import { alertOnFailure } from '../lib/dialogs';
+	import {
+		closeExplanation,
+		explainOnce,
+		isExplanationOnScreen,
+	} from '../lib/first-steps.svelte';
 	import { areOpenRequestsUnderWay } from '../lib/open-requests-under-way.svelte';
 	import { m } from '../lib/paraglide/messages.js';
 	import { showEditor } from '../lib/show-editor';
@@ -30,6 +36,7 @@
 		requestsToAnswer,
 	} from '../lib/requests-of-all-tools.svelte';
 	import { toolQueries } from '../lib/queries/tools';
+	import FirstToolHint from './home/FirstToolHint.svelte';
 	import RequestsTab from './home/RequestsTab.svelte';
 	import SettingsTab from './home/SettingsTab.svelte';
 	import ToolsTab from './home/ToolsTab.svelte';
@@ -63,29 +70,35 @@
 		toAnswer.all.length + countUnseenAnswers(sent.all),
 	);
 	const tools = createQuery(() => toolQueries.inLauncher());
-	// Not to whoever came for a tool, which is about to be offered.
-	const isFirstToolToMake = $derived(
-		tools.data?.length === 0 && !areOpenRequestsUnderWay(),
-	);
+	// Under another page, or before what the person came for has been offered,
+	// nobody would see it.
+	let isOnScreen = $state(true);
+	const stepToExplain = $derived.by(() => {
+		if (!isOnScreen || shown !== 'tools' || areOpenRequestsUnderWay())
+			return undefined;
+		if (tools.data?.length === 0) return 'makeATool';
+		if (tools.data?.length === 1) return 'openAToolsMenu';
+		return undefined;
+	});
+	// First, or it would close the next one.
+	$effect(() => {
+		if (stepToExplain) return closeExplanation;
+	});
+	$effect(() => {
+		if (stepToExplain) explainOnce(stepToExplain);
+	});
 	const title = $derived(TABS.find(tab => tab.id === shown)!.title());
 
 	/** A tool is made in the tool editor, by talking: it begins there from
 	 * nothing, under a name that holds its place until it has one. */
 	async function openEditorForNewTool() {
+		closeExplanation();
 		const opened = await alertOnFailure(m.editor_open_failed(), () =>
 			commands.createInEditor(m.editor_new_tool_name()),
 		);
 		if (opened) showEditor(opened);
 	}
 </script>
-
-<!-- Around +, until there is a first tool. -->
-{#snippet firstToolHint()}
-	<span class="next-step-halo first-tool-halo"></span>
-	<span class="hint first-tool-hint" data-testid="launcher-first-tool-hint">
-		{m.launcher_make_first()}
-	</span>
-{/snippet}
 
 <!-- The tool menu goes with the page: in Material it has no backdrop, and
      + could open the editor under it. -->
@@ -94,7 +107,11 @@
 	class="home"
 	pageContent={false}
 	data-testid="launcher-page"
-	onPageBeforeOut={() => f7.popover.close('.tool-menu')}
+	onPageAfterIn={() => (isOnScreen = true)}
+	onPageBeforeOut={() => {
+		isOnScreen = false;
+		f7.popover.close('.tool-menu');
+	}}
 >
 	<Navbar {title} transparent={!theme.ios}>
 		{#if theme.ios && shown === 'tools'}
@@ -107,7 +124,6 @@
 				>
 					<MdiIcon path={mdiPlus} size={28} />
 				</Link>
-				{#if isFirstToolToMake}{@render firstToolHint()}{/if}
 			</NavRight>
 		{/if}
 	</Navbar>
@@ -149,7 +165,6 @@
 			>
 				<MdiIcon path={mdiPlus} />
 			</a>
-			{#if isFirstToolToMake}{@render firstToolHint()}{/if}
 		</div>
 	{/if}
 
@@ -163,7 +178,9 @@
 				onTabShow={() => (shown = tab.id)}
 			>
 				{#if tab.id === 'tools'}
-					<ToolsTab />
+					<ToolsTab
+						isFirstToolLifted={isExplanationOnScreen('openAToolsMenu')}
+					/>
 				{:else if tab.id === 'requests'}
 					<div class="column">
 						<RequestsTab isShown={shown === 'requests'} />
@@ -174,6 +191,19 @@
 			</Tab>
 		{/each}
 	</Tabs>
+
+	{#if isExplanationOnScreen('makeATool')}
+		<LiftedHint
+			about="launcher-make"
+			corner={theme.ios ? undefined : 16}
+			cardTestId="launcher-first-tool-hint"
+			onclose={closeExplanation}
+		>
+			{#snippet card()}<p><b>{m.launcher_make_first()}</b></p>{/snippet}
+		</LiftedHint>
+	{:else if isExplanationOnScreen('openAToolsMenu') && tools.data?.[0]}
+		<FirstToolHint tool={tools.data[0]} onclose={closeExplanation} />
+	{/if}
 </Page>
 
 <style>
@@ -181,27 +211,6 @@
 	.column {
 		max-width: 640px;
 		margin-inline: auto;
-	}
-
-	.first-tool-halo {
-		inset: -8px;
-		border-radius: 50%;
-	}
-
-	.first-tool-hint {
-		position: absolute;
-		white-space: nowrap;
-	}
-
-	:global(.md) .first-tool-hint {
-		right: calc(100% + 24px);
-		top: 50%;
-		transform: translateY(-50%);
-	}
-
-	:global(.ios) .first-tool-hint {
-		right: 0;
-		top: calc(100% + 24px);
 	}
 
 	/* On a wide screen the tabs go down the left side. */

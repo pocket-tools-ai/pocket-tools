@@ -1,31 +1,46 @@
-// What the app explains once, each until the person has done it.
+// What the app explains the first time, and never again: once it has been on
+// screen, whatever the person did with it.
 
-const FIRST_STEPS = ['meetEditor', 'openATool', 'openAToolsMenu'] as const;
+const FIRST_STEPS = ['makeATool', 'meetEditor', 'openAToolsMenu'] as const;
 export type FirstStep = (typeof FIRST_STEPS)[number];
 
 const storageKey = (step: FirstStep) => `first-step-${step}`;
 
-function wasDone(step: FirstStep): boolean {
+function wasExplainedBefore(step: FirstStep): boolean {
 	try {
 		return localStorage.getItem(storageKey(step)) !== null;
 	} catch {
-		// Nothing could be kept: it is explained again each time.
+		// Nothing could be kept: it is explained again each time it opens.
 		return false;
 	}
 }
 
-const done = $state(
-	Object.fromEntries(FIRST_STEPS.map(step => [step, wasDone(step)])) as Record<
-		FirstStep,
-		boolean
-	>,
+const explained = $state(
+	Object.fromEntries(
+		FIRST_STEPS.map(step => [step, wasExplainedBefore(step)]),
+	) as Record<FirstStep, boolean>,
 );
+let onScreen = $state<FirstStep>();
 
-export const isFirstStepDone = (step: FirstStep) => done[step];
+export const isAnExplanationOnScreen = () => onScreen !== undefined;
 
-export function markFirstStepDone(step: FirstStep) {
-	if (done[step]) return;
-	done[step] = true;
+export const isExplanationOnScreen = (step: FirstStep) => onScreen === step;
+
+export const isExplained = (step: FirstStep) => explained[step];
+
+/** Only as it comes on screen: it counts as explained from then on. */
+export function explainOnce(step: FirstStep) {
+	if (explained[step]) return;
+	markExplained(step);
+	onScreen = step;
+}
+
+export function closeExplanation() {
+	onScreen = undefined;
+}
+
+export function markExplained(step: FirstStep) {
+	explained[step] = true;
 	try {
 		localStorage.setItem(storageKey(step), 'done');
 	} catch {
@@ -33,14 +48,16 @@ export function markFirstStepDone(step: FirstStep) {
 	}
 }
 
-export function markAllFirstStepsDone() {
-	FIRST_STEPS.forEach(markFirstStepDone);
+export function markAllFirstStepsExplained() {
+	closeExplanation();
+	FIRST_STEPS.forEach(markExplained);
 }
 
 /** As on a phone where the app was never opened. */
 export function forgetFirstSteps() {
+	closeExplanation();
 	for (const step of FIRST_STEPS) {
-		done[step] = false;
+		explained[step] = false;
 		localStorage.removeItem(storageKey(step));
 	}
 }
