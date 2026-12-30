@@ -21,6 +21,7 @@
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import { commands } from '../lib/bindings';
 	import { alertOnFailure } from '../lib/dialogs';
+	import { isFirstStepDone } from '../lib/first-steps.svelte';
 	import { areOpenRequestsUnderWay } from '../lib/open-requests-under-way.svelte';
 	import { m } from '../lib/paraglide/messages.js';
 	import { showEditor } from '../lib/show-editor';
@@ -30,6 +31,7 @@
 		requestsToAnswer,
 	} from '../lib/requests-of-all-tools.svelte';
 	import { toolQueries } from '../lib/queries/tools';
+	import FirstToolHint from './home/FirstToolHint.svelte';
 	import RequestsTab from './home/RequestsTab.svelte';
 	import SettingsTab from './home/SettingsTab.svelte';
 	import ToolsTab from './home/ToolsTab.svelte';
@@ -66,6 +68,16 @@
 	// Not to whoever came for a tool, which is about to be offered.
 	const isFirstToolToMake = $derived(
 		tools.data?.length === 0 && !areOpenRequestsUnderWay(),
+	);
+	// Until its menu has been opened: that is the part nobody finds alone.
+	// Closing it is only for this time.
+	let isFirstToolHintClosed = $state(false);
+	const isFirstToolHintShown = $derived(
+		shown === 'tools' &&
+			tools.data?.length === 1 &&
+			!areOpenRequestsUnderWay() &&
+			!isFirstToolHintClosed &&
+			!isFirstStepDone('openAToolsMenu'),
 	);
 	const title = $derived(TABS.find(tab => tab.id === shown)!.title());
 
@@ -174,6 +186,10 @@
 			</Tab>
 		{/each}
 	</Tabs>
+
+	{#if isFirstToolHintShown}
+		<FirstToolHint onclose={() => (isFirstToolHintClosed = true)} />
+	{/if}
 </Page>
 
 <style>

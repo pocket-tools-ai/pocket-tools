@@ -20,10 +20,7 @@
 	import { createQuery } from '@tanstack/svelte-query';
 
 	import MdiIcon from '../../lib/MdiIcon.svelte';
-	import {
-		isFirstStepDone,
-		markFirstStepDone,
-	} from '../../lib/first-steps.svelte';
+	import { markFirstStepDone } from '../../lib/first-steps.svelte';
 	import { installFromFile } from '../../lib/links';
 	import { m } from '../../lib/paraglide/messages.js';
 	import { type Tool, toolQueries } from '../../lib/queries/tools';
@@ -37,12 +34,6 @@
 	} from '../../lib/tool-actions';
 
 	const installed = createQuery(() => toolQueries.inLauncher());
-
-	// On the first tool, until its menu has been opened: that is the part
-	// nobody finds alone.
-	const isToolHintShown = $derived(
-		installed.data?.length === 1 && !isFirstStepDone('openAToolsMenu'),
-	);
 
 	let toolOfTheMenu = $state<Tool>();
 	const menuRequests = createQuery(() => ({
@@ -104,41 +95,29 @@
 
 <div class="grid">
 	{#each installed.data ?? [] as tool (tool.id)}
-		<div class="place">
-			<button
-				type="button"
-				class="tile"
-				data-testid="tool-tile"
-				onclick={() => showTool(tool.id)}
-				use:tapHold={event => offerToolActions(tool, event.currentTarget)}
-				oncontextmenu={event => {
-					event.preventDefault();
-					offerToolActions(tool, event.currentTarget);
-				}}
-			>
-				<span class="icon">
-					{#if isToolHintShown}<span class="next-step-halo tool-halo"
-						></span>{/if}
-					<span class="face ripple">
-						{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
-					</span>
-					{#if tool.customization === 'diverged'}
-						<span class="diverged" data-testid="tool-tile-diverged"
-							><MdiIcon path={mdiUpdate} size={14} /></span
-						>
-					{/if}
+		<button
+			type="button"
+			class="tile"
+			data-testid="tool-tile"
+			onclick={() => showTool(tool.id)}
+			use:tapHold={event => offerToolActions(tool, event.currentTarget)}
+			oncontextmenu={event => {
+				event.preventDefault();
+				offerToolActions(tool, event.currentTarget);
+			}}
+		>
+			<span class="icon">
+				<span class="face ripple">
+					{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
 				</span>
-				<span class="name">{tool.name}</span>
-			</button>
-			{#if isToolHintShown}
-				<div class="tool-hint" data-testid="tool-hint">
-					<div class="bubble">
-						<p><b>{m.tool_hint_tap()}</b> {m.tool_hint_tap_opens()}</p>
-						<p><b>{m.tool_hint_hold()}</b> {m.tool_hint_hold_offers()}</p>
-					</div>
-				</div>
-			{/if}
-		</div>
+				{#if tool.customization === 'diverged'}
+					<span class="diverged" data-testid="tool-tile-diverged"
+						><MdiIcon path={mdiUpdate} size={14} /></span
+					>
+				{/if}
+			</span>
+			<span class="name">{tool.name}</span>
+		</button>
 	{/each}
 </div>
 
@@ -245,12 +224,7 @@
 		padding: 20px var(--f7-block-padding-horizontal);
 	}
 
-	.place {
-		position: relative;
-	}
-
 	.tile {
-		width: 100%;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -261,67 +235,6 @@
 		color: inherit;
 		font: inherit;
 		font-size: 12px;
-	}
-
-	/* Only its glow, from under the icon: a ring would run into the name. */
-	.tool-halo {
-		inset: 0;
-		border: 0;
-		border-radius: 16px;
-	}
-
-	/* Over the page, as the menu it tells of. As wide as the tool's place, for
-	   its arrow to point at the middle of the tool. */
-	.tool-hint {
-		--hint-color: #fff;
-		position: absolute;
-		top: calc(100% + 14px);
-		inset-inline: 0;
-		z-index: 1;
-		filter: drop-shadow(0 0 1px rgb(0 0 0 / 25%))
-			drop-shadow(0 4px 12px rgb(0 0 0 / 16%));
-		pointer-events: none;
-	}
-
-	:global(.dark) .tool-hint {
-		--hint-color: #2c2c2e;
-	}
-
-	:global(.md.dark) .tool-hint {
-		--hint-color: var(--f7-md-surface-5);
-	}
-
-	.tool-hint::before {
-		content: '';
-		position: absolute;
-		top: -6px;
-		left: calc(50% - 8px);
-		width: 16px;
-		height: 16px;
-		border-radius: 3px;
-		background: var(--hint-color);
-		transform: rotate(45deg);
-	}
-
-	.bubble {
-		position: relative;
-		box-sizing: border-box;
-		width: max-content;
-		max-width: calc(100vw - 2 * var(--f7-block-padding-horizontal));
-		padding: 14px 18px;
-		border-radius: 16px;
-		background: var(--hint-color);
-		color: var(--f7-text-color);
-		font-size: 16px;
-		line-height: 1.35;
-	}
-
-	.bubble p {
-		margin: 0;
-	}
-
-	.bubble p + p {
-		margin-top: 8px;
 	}
 
 	.tile .icon {
