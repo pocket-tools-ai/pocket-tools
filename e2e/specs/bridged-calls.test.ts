@@ -7,9 +7,11 @@ import {
 	answerInToolWindow,
 	dialog,
 	inToolFrame,
+	inToolWindow,
 	installToolFile,
 	leaveTool,
 	openManagePage,
+	untilToolShown,
 	untilToolText,
 } from '../setup/gestures.ts';
 import { type FixtureTool, toolFile } from '../setup/tool-files.ts';
@@ -63,8 +65,29 @@ describe('a tool that calls another', () => {
 		await untilAnswered('pa, pa');
 	});
 
+	step('asks about a new tool alone, with its name and icon', async () => {
+		await leaveTool(marta);
+		await install('answering-pantry');
+		await leaveTool(marta);
+		await marta.browser
+			.$('//*[@data-testid="tool-tile"][contains(., "Receptes")]')
+			.click();
+		await untilToolShown(marta);
+		await tap('#read');
+		await inToolWindow(marta, async () => {
+			const reason = marta.$('permission-reason');
+			await reason.waitForDisplayed();
+			assert.match(await reason.getText(), /Què hi ha a la llista\s*Rebost/);
+			assert.equal(await reason.$('img').isExisting(), true);
+		});
+		await answerInToolWindow(marta, 'permission-refuse');
+		await untilAnswered('pa, pa');
+	});
+
 	const listSwitch = () =>
-		marta.browser.$('[data-testid="bridged-call-target"] .toggle');
+		marta.browser.$(
+			'//*[@data-testid="bridged-call-target"][contains(., "Compra")]//*[contains(@class, "toggle")][.//input]',
+		);
 
 	async function touchListSwitch() {
 		await listSwitch().click();

@@ -1,9 +1,11 @@
 //! A tool's page has no network: the app sends its HTTP requests, to the
 //! domains its manifest lists and the person lets. See `docs/http-requests.md`.
 
+mod icons;
 mod public_addresses;
 mod sending;
 
+pub use icons::HttpRequestDomainIcon;
 pub(super) use sending::HttpRequestSender;
 pub use sending::HttpResponse;
 
@@ -101,6 +103,15 @@ impl ToolsRuntime {
         };
         check_is_let(&request.domain)?;
         self.http_request_sender.send(request, check_is_let).await
+    }
+
+    /// Told nothing but that the app asks: it is for the question of whether to
+    /// let a tool connect to it.
+    pub async fn http_request_domain_icon(
+        &self,
+        domain: &HttpRequestDomain,
+    ) -> Option<HttpRequestDomainIcon> {
+        icons::icon_of(&self.http_request_sender, domain).await
     }
 
     /// Of those the version it runs lists: a domain a new version adds is

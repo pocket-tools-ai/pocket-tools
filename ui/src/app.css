@@ -15,7 +15,10 @@ body,
 	overflow-wrap: anywhere;
 }
 
-.http-request-purpose {
+.permission-reason {
+	display: flex;
+	align-items: center;
+	gap: 12px;
 	margin-block-start: 12px;
 	padding: 10px 14px;
 	border-radius: 12px;
@@ -23,32 +26,25 @@ body,
 	text-align: start;
 }
 
-.http-request-purpose strong {
+.permission-reason img {
+	width: 36px;
+	height: 36px;
+	border-radius: 9px;
+	object-fit: contain;
+}
+
+.permission-reason strong {
 	display: block;
 	font-weight: 600;
 }
 
-.http-request-purpose small {
+.permission-reason small {
 	font-size: 13px;
 	opacity: 0.7;
 }
 
 .copyable-dialog {
 	--f7-dialog-width: min(400px, calc(100vw - 32px));
-}
-
-.bridged-call-dialog {
-	--f7-dialog-width: min(340px, calc(100vw - 32px));
-}
-
-.bridged-call-dialog .dialog-inner {
-	max-height: calc(100vh - 200px);
-	overflow-y: auto;
-	padding-block-end: 12px;
-}
-
-.bridged-call-dialog .list {
-	margin: 12px calc(-1 * var(--f7-list-item-padding-horizontal));
 }
 
 /* Its ground stays white in the dark theme: some scanners can't read an

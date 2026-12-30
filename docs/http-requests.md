@@ -60,6 +60,11 @@ The question is what each is for and little more. A name such as `lrclib.net`,
 or "get and send things", only frightens whoever doesn't know what a domain is;
 "go to these websites" sounds as if it took them there.
 
+It shows the domain's own icon, as a browser's tab does, and a globe until it
+arrives or if it has none. The app asks the domain itself for it, before the
+person decides and with nothing of the tool's: no other service learns what
+each person's tools connect to.
+
 A new version that lists one more domain gets nothing from it until then, since
 nobody has said anything of it. In the tool's manage page there is a switch for
 each domain it lists.

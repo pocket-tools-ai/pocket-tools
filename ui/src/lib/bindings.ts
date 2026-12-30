@@ -17,6 +17,8 @@ export const commands = {
 	tool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolInfo>("tool", { toolId }, options),
 	setMicrophonePermission: (toolId: string, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_microphone_permission", { toolId, permission }, options),
 	expectMicrophoneRequest: (options?: InvokeOptions) => __TAURI_INVOKE<void>("expect_microphone_request", undefined, options),
+	/**  As a data URL. */
+	httpRequestDomainIcon: (domain: HttpRequestDomain, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("http_request_domain_icon", { domain }, options),
 	setHttpRequestDomainPermission: (toolId: string, domain: HttpRequestDomain, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_http_request_domain_permission", { toolId, domain, permission }, options),
 	/**  Empty for someone else's tool. */
 	changeRequestsToAnswer: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ChangeRequestInfo[]>("change_requests_to_answer", { toolId }, options),

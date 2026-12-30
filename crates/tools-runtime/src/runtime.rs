@@ -29,7 +29,8 @@ pub use changes::{ToolsChange, ToolsSnapshot};
 pub use customizations::{CustomizationState, CustomizationToMerge, KeptBundle};
 pub use data_copy::DataCopy;
 pub use http_requests::{
-    HttpRequestDomainPermission, HttpRequestDomainToDecide, HttpRequestError, HttpResponse,
+    HttpRequestDomainIcon, HttpRequestDomainPermission, HttpRequestDomainToDecide,
+    HttpRequestError, HttpResponse,
 };
 pub use identity::{AvatarChange, IdentityPermission};
 pub use networks::{ToolEvent, ToolEventKind};
