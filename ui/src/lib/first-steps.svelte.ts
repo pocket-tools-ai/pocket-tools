@@ -22,6 +22,8 @@ const explained = $state(
 );
 let onScreen = $state<FirstStep>();
 
+export const isAnExplanationOnScreen = () => onScreen !== undefined;
+
 export const isExplanationOnScreen = (step: FirstStep) => onScreen === step;
 
 export const isExplained = (step: FirstStep) => explained[step];

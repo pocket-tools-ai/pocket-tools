@@ -81,4 +81,12 @@ describe('what the app explains the first time', () => {
 		await openToolMenu(marta);
 		await marta.$('tool-hint').waitForExist({ reverse: true });
 	});
+
+	step('back closes what is explained, and not the app', async () => {
+		await marta.browser.execute(() => window.appForTests.forgetFirstSteps());
+		await marta.$('tool-hint').waitForDisplayed();
+		await marta.browser.execute(() => window.appForTests.pressBack());
+		await marta.$('tool-hint').waitForExist({ reverse: true });
+		await marta.untilPage('launcher-page');
+	});
 });
