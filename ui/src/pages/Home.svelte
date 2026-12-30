@@ -81,7 +81,7 @@
 
 <!-- Around +, until there is a first tool. -->
 {#snippet firstToolHint()}
-	<span class="halo first-tool-halo"></span>
+	<span class="next-step-halo first-tool-halo"></span>
 	<span class="hint first-tool-hint" data-testid="launcher-first-tool-hint">
 		{m.launcher_make_first()}
 	</span>

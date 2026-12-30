@@ -210,14 +210,14 @@ textarea,
 
 /* Round what the person can do next, and a few words on it. Taps go through
  * to what is under them. */
-.halo {
+.next-step-halo {
 	position: absolute;
 	border: 3px solid var(--f7-theme-color);
 	pointer-events: none;
-	animation: halo 1.6s ease-out infinite;
+	animation: next-step-halo 1.6s ease-out infinite;
 }
 
-@keyframes halo {
+@keyframes next-step-halo {
 	from {
 		box-shadow: 0 0 0 0 rgb(from var(--f7-theme-color) r g b / 55%);
 	}
@@ -227,7 +227,7 @@ textarea,
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.halo {
+	.next-step-halo {
 		animation: none;
 	}
 }

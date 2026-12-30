@@ -135,7 +135,7 @@
 				{/if}
 			</span>
 			<span class="name">{tool.name}</span>
-			{#if hint}<span class="halo tool-halo"></span>{/if}
+			{#if hint}<span class="next-step-halo tool-halo"></span>{/if}
 		</button>
 	{/each}
 </div>

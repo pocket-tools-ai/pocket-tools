@@ -103,7 +103,7 @@
 		style:width="{lit?.width ?? 0}px"
 		style:height="{lit?.height ?? 0}px"
 	>
-		{#if lit}<span class="halo button-halo"></span>{/if}
+		{#if lit}<span class="next-step-halo button-halo"></span>{/if}
 	</div>
 
 	<div
