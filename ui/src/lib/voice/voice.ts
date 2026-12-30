@@ -16,7 +16,11 @@ export interface VoiceCalls {
 export interface VoiceOptions {
 	/** What the editor tells the agent as the talk begins: `talkOpening`. */
 	opening: string;
+	/** Otherwise the agent knows the opening, and says nothing to it. */
+	answersOpening: boolean;
 	hidesAnswerToOpening?: boolean;
+	/** Not even how a request ended is said before the person has talked. */
+	silentUntilPersonTalks?: boolean;
 	/** One an earlier talk began: this one tells the person how it ends. */
 	requestUnderWay?: Promise<string>;
 	/** What the editor had to tell an earlier talk that dropped first. */
@@ -32,7 +36,8 @@ export interface VoiceOptions {
 
 export interface Voice {
 	/** Paused, it is silent at once and hears nothing, and what it was saying is
-	 * not taken up again. It starts unpaused. */
+	 * not taken up again. Unpaused, it says nothing of what the editor tells it
+	 * until the person has talked. It starts unpaused. */
 	setPaused(paused: boolean): void;
 	/** From 0 to 1. Both are 0 while paused. */
 	levels(): { person: number; model: number };

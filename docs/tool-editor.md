@@ -54,6 +54,7 @@ is a tool, it does.
     nothing, so that the person can talk to someone beside them. What is
     being done goes on, and how it ends shows without being said, then or
     later. Asking for it by voice ("espera", "un moment") pauses too.
+    When the person goes on, the voice says nothing until they have talked.
   - **Text**: the text box between Quit and Save, with a waveform inside
     it at its end, which starts a talk. Once something is typed, the
     waveform goes and Save makes room for a round **Send**; Enter sends
@@ -524,8 +525,11 @@ a talk that broke had still to tell goes to the one begun again.
 A pause turns the volume down to nothing, since ElevenLabs has no way to be
 interrupted by us. The turn it cuts goes on unheard, and is not taken up
 again: the volume comes back with the next one. What the editor has to tell
-meanwhile goes as a contextual update, which the agent knows of and does not
-speak about.
+meanwhile, and from then until the person has talked, goes as a contextual
+update, which the agent knows of and does not speak about. So does the opening
+of a talk that only waits: sent as a message, the voice answers it, even one
+that asks it to say nothing. A talk that the person starts again, also after
+the silence that ended the last one, is as quiet as one gone on with.
 
 The voice is told to speak the person's language, Catalan unless they speak
 another, to say a few words before it calls, and never to describe a tool it

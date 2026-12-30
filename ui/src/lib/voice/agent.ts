@@ -152,7 +152,7 @@ export function talkOpening({
 /** Something that happened in the editor, for the agent to know. */
 export interface EditorNews {
 	whatHappened: string;
-	/** Left out while the talk is paused. */
+	/** Left out while the talk is paused, and then until the person talks. */
 	whatToSay: string;
 }
 
@@ -180,13 +180,13 @@ export function newsToSay(news: EditorNews[]): string {
 		.join('\n\n');
 }
 
-/** What the person saw while the talk was paused: the agent knows it, so that
- * they can answer it, and never brings it up. */
+/** What the person saw while the talk was paused, or before they talked: the
+ * agent knows it, so that they can answer it, and never brings it up. */
 export function newsToKnow(news: EditorNews[]): string {
 	return news
 		.map(
 			({ whatHappened }) =>
-				`${FROM_THE_EDITOR} ${whatHappened} The talk was paused then, and they saw it. Say nothing of it unless they do.)`,
+				`${FROM_THE_EDITOR} ${whatHappened} They saw it. Say nothing of it unless they do.)`,
 		)
 		.join('\n\n');
 }

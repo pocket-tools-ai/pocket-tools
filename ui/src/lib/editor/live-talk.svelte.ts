@@ -107,7 +107,9 @@ export class LiveTalk {
 					before: conversation.lines.map(({ from, text }) => ({ from, text })),
 					start,
 				}),
+				answersOpening: start !== 'wait',
 				hidesAnswerToOpening: typeof start === 'object',
+				silentUntilPersonTalks: asked && start === 'wait',
 				requestUnderWay: this.requestUnderWay,
 				untoldByEarlierTalk: this.untoldByDroppedTalk,
 				calls: {

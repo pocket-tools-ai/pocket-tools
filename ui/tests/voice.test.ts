@@ -372,8 +372,30 @@ test('while the talk is paused the agent is let know what happened, and says not
 	assert.equal(letKnow.length, 2);
 	assert.match(letKnow[0], /plan.*Say nothing of it/);
 	assert.doesNotMatch(letKnow.join(), /Say it\./);
+});
+
+test('once the talk goes on nothing is said until the person has talked', () => {
+	const { messages, said, letKnow } = editorMessages();
+
+	messages.setPaused(true);
+	messages.setPaused(false);
+	messages.tell(news('canvi'));
+	assert.deepEqual(said, []);
+	assert.equal(letKnow.length, 1);
+
+	messages.personTalked();
 	messages.tell(news('ara'));
 	assert.deepEqual(said, [say('ara')]);
+});
+
+test('a talk that the person starts again says nothing of what an earlier one had to tell', () => {
+	const { messages, said, letKnow } = editorMessages();
+
+	messages.staySilentUntilPersonTalks();
+	messages.tell(news('plan'));
+
+	assert.deepEqual(said, []);
+	assert.match(letKnow[0], /plan.*Say nothing of it/);
 });
 
 test('a voice paused mid-turn is silent at once, and that turn is not taken up again', () => {

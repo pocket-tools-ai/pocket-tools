@@ -149,12 +149,14 @@ export class AgentTurns {
 /** What the editor tells the agent waits until both the agent and the person
  * have been quiet for a moment: told while the agent speaks, ElevenLabs cuts
  * it off mid-sentence; told as the person begins to speak, it answers the
- * editor over them. While the talk is paused the agent is only let know. */
+ * editor over them. While the talk is paused, and from then until the person
+ * talks, the agent is only let know. */
 export class EditorMessages {
 	private say: (text: string) => void;
 	private letKnow: (text: string) => void;
 	private waiting: EditorNews[] = [];
 	private isPaused = false;
+	private isSilentUntilPersonTalks = false;
 	private isAgentSpeaking = false;
 	private isPersonSpeaking = false;
 	private quietTimer?: ReturnType<typeof setTimeout>;
@@ -166,13 +168,23 @@ export class EditorMessages {
 
 	tell(...news: EditorNews[]) {
 		this.waiting.push(...news);
-		if (this.isPaused) this.letKnowWaiting();
+		if (this.isPaused || this.isSilentUntilPersonTalks) this.letKnowWaiting();
 		else if (!this.isAnyoneSpeaking && !this.quietTimer) this.sendWaiting();
 	}
 
 	setPaused(paused: boolean) {
 		this.isPaused = paused;
 		if (paused) this.letKnowWaiting();
+		else this.staySilentUntilPersonTalks();
+	}
+
+	staySilentUntilPersonTalks() {
+		this.isSilentUntilPersonTalks = true;
+		this.letKnowWaiting();
+	}
+
+	personTalked() {
+		this.isSilentUntilPersonTalks = false;
 	}
 
 	agentSpeaks(speaking: boolean) {
@@ -418,6 +430,7 @@ export async function startRealtimeVoice(
 			if (line.from === 'person') {
 				// What it says next answers them.
 				agentTurns.hidesNextTurn = false;
+				editorMessages.personTalked();
 				options.onHeard(line.text);
 			} else agentTurns.written(line.text);
 		},
@@ -443,7 +456,12 @@ export async function startRealtimeVoice(
 	}
 	checkingSound = setInterval(checkSound, SOUND_CHECK_INTERVAL_MS);
 	agentTurns.hidesNextTurn = options.hidesAnswerToOpening ?? false;
-	client.sendText(options.opening);
+	// ElevenLabs has the agent answer any text sent, also one that asks it to
+	// say nothing.
+	if (options.answersOpening) client.sendText(options.opening);
+	else elevenLabsTalk?.sendContextualUpdate(options.opening);
+	if (options.silentUntilPersonTalks)
+		editorMessages.staySilentUntilPersonTalks();
 	const untold = options.untoldByEarlierTalk ?? [];
 	if (untold.length > 0) editorMessages.tell(...untold);
 	if (options.requestUnderWay)
