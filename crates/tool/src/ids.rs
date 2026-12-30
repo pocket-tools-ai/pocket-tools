@@ -133,6 +133,10 @@ impl Author {
 
 hex_type!(GenesisNonce, 16);
 
+// What an invite link carries: it stands for a tool only at the relay, and
+// only until the tool's author resets the link.
+hex_type!(InviteCode, 16);
+
 // Not to be taken for the author: one may come to have several logs in a topic.
 hex_type!(LogId, 32);
 
@@ -152,21 +156,28 @@ impl From<BundleHash> for BlobHash {
     }
 }
 
-impl BundleHash {
-    /// Shorter than hex: 43 characters, not 64.
-    pub fn link_name(&self) -> String {
-        use base64::Engine;
-        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(self.0)
-    }
+macro_rules! link_name {
+    ($name:ident) => {
+        impl $name {
+            /// In base64url, shorter than hex.
+            pub fn link_name(&self) -> String {
+                use base64::Engine;
+                base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(self.0)
+            }
 
-    pub fn from_link_name(name: &str) -> Option<Self> {
-        use base64::Engine;
-        let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
-            .decode(name)
-            .ok()?;
-        Some(Self(bytes.try_into().ok()?))
-    }
+            pub fn from_link_name(name: &str) -> Option<Self> {
+                use base64::Engine;
+                let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+                    .decode(name)
+                    .ok()?;
+                Some(Self(bytes.try_into().ok()?))
+            }
+        }
+    };
 }
+
+link_name!(BundleHash);
+link_name!(InviteCode);
 
 #[cfg(test)]
 mod tests {
@@ -180,6 +191,18 @@ mod tests {
         assert_eq!(BundleHash::from_link_name(&name), Some(hash));
         assert_eq!(BundleHash::from_link_name(&name[1..]), None);
         assert_eq!(BundleHash::from_link_name(&hash.to_string()), None);
+    }
+
+    #[test]
+    fn a_link_names_an_invite_code_in_22_characters_and_only_as_written() {
+        let code = InviteCode::from([0xfb; 16]);
+        let name = code.link_name();
+        assert_eq!(name.len(), 22);
+        assert_eq!(InviteCode::from_link_name(&name), Some(code));
+        assert_eq!(InviteCode::from_link_name(&name[1..]), None);
+        assert_eq!(InviteCode::from_link_name(&code.to_string()), None);
+        let bundle = BundleHash::of(b"a zip").link_name();
+        assert_eq!(InviteCode::from_link_name(&bundle), None);
     }
 
     #[test]

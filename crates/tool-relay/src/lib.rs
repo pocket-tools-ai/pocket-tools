@@ -13,7 +13,7 @@ use p2panda::{
 };
 pub use p2panda_core::SeqNum;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use tool::{BlobHash, ToolId};
+use tool::{Author, BlobHash, BundleHash, InviteCode, ToolId};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AuthorLog {
@@ -172,6 +172,45 @@ pub fn blob_size_from_encoding(encoded: &[u8]) -> Option<u64> {
     encoded
         .first_chunk::<8>()
         .map(|size| u64::from_le_bytes(*size))
+}
+
+/// Whoever opens a link checks that `author` is the one the genesis of `bundle` names: anyone can
+/// make a link of their own to a tool they have, which its author could not reset.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub struct InvitedTool {
+    pub author: Author,
+    pub bundle: BundleHash,
+}
+
+/// A tool has one invite link at a time, with the code the relay keeps for it.
+#[async_trait::async_trait]
+pub trait InviteLinks: Send + Sync + 'static {
+    /// `None` for a code that is no tool's, or not any more since its link was reset.
+    async fn open_invite_link(
+        &self,
+        code: &InviteCode,
+    ) -> Result<Option<InvitedTool>, anyhow::Error>;
+
+    /// `None` while the tool's author has published no link.
+    async fn invite_code_of(
+        &self,
+        author: &Author,
+        tool: &ToolId,
+    ) -> Result<Option<InviteCode>, anyhow::Error>;
+
+    /// Of a tool of this device's own. Its code stays the same whatever `bundle` it had before.
+    async fn publish_invite_link(
+        &self,
+        tool: &ToolId,
+        bundle: &BundleHash,
+    ) -> Result<InviteCode, anyhow::Error>;
+
+    /// Of a tool of this device's own. The code it had before leads nowhere from now on.
+    async fn reset_invite_link(
+        &self,
+        tool: &ToolId,
+        bundle: &BundleHash,
+    ) -> Result<InviteCode, anyhow::Error>;
 }
 
 #[derive(Clone)]

@@ -8,7 +8,8 @@ models ([its page](../docs/agent-gateway.md)).
 
 ```
 config.toml          # Sign in with Solana on, rate limits, the functions
-migrations/          # the relay's tables, the push tables, their functions;
+migrations/          # the relay's tables, the push tables, the invite links,
+                     # their functions;
                      # the agent gateway's, in a migration of its own
 functions/
   _shared/           # the verifier (built to verify.wasm), service calls, FCM
@@ -37,6 +38,22 @@ gateway checks the session for store-operations (`verify_jwt`), and the
 function that it is a Web3 sign-in's. One session per device, signed in for
 again when it runs out or Auth turns it down. See
 `crates/supabase-relay/src/sign_in.rs`.
+
+## Invite links
+
+An invite link carries a code, and `invite_links` says which tool it stands
+for: its author's key and the bundle whoever opens it installs. Resetting the
+link gives the tool another code, and the one before leads nowhere. Nobody
+reads the table itself, only through its functions:
+
+- `open_invite_link(code)`, for anyone: the author and the bundle, or null.
+- `invite_code_of(author, tool_id)`, for whoever has the tool, to invite others.
+- `publish_invite_link(tool_id, bundle)` and `reset_invite_link(tool_id,
+  bundle)`, for a device signed in with its key, on the tools under that key.
+
+The database does not check that the key made the tool. Whoever opens a code
+must check that `author` is the one the bundle's genesis names: otherwise
+anybody who has a tool could make a link to it that its author can't reset.
 
 ## Push notifications
 

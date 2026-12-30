@@ -19,14 +19,17 @@ use p2panda_core::Body;
 use reqwest::StatusCode;
 use serde_json::json;
 use supabase_relay::{BlobRefusal, Supabase, SupabaseError};
-use tool::{Author, BlobHash, GenesisNonce, Tool, ToolId, TopicId, testing::TestTool};
+use tool::{
+    Author, BlobHash, BundleHash, GenesisNonce, InviteCode, Tool, ToolId, TopicId,
+    testing::TestTool,
+};
 use tool_node::{
     Blobs, Credentials, ToolNode,
     testing::{open_node_of_installed_tool, ops_in, until},
 };
 use tool_relay::{
-    AuthorLog, BlobRelay, ChangeNumber, Changes, OperationRelay, Refusal, RefusedLog, RelayBlob,
-    SeqNum, Wanted, testing::log_of,
+    AuthorLog, BlobRelay, ChangeNumber, Changes, InviteLinks, InvitedTool, OperationRelay, Refusal,
+    RefusedLog, RelayBlob, SeqNum, Wanted, testing::log_of,
 };
 
 fn supabase_as(credentials: Credentials) -> Supabase {
@@ -665,4 +668,145 @@ async fn an_operation_is_pushed_to_every_follower_but_its_author_and_its_uploade
         .map(|target| target["fcm_token"].as_str().unwrap())
         .collect();
     assert_eq!(tokens, ["follower's"]);
+}
+
+struct AuthorsDevice {
+    author: Author,
+    supabase: Supabase,
+}
+
+fn new_authors_device() -> AuthorsDevice {
+    let credentials = Credentials::generate();
+    AuthorsDevice {
+        author: tool_node::author(&credentials.verifying_key()),
+        supabase: supabase_as(credentials),
+    }
+}
+
+const TOOL: [u8; 32] = [11; 32];
+
+#[tokio::test]
+#[ignore = "needs a local Supabase"]
+async fn an_invite_link_stays_the_same_from_one_version_to_the_next() {
+    let marta = new_authors_device();
+    let tool = ToolId::from(TOOL);
+    let (first, second) = (BundleHash::of(b"first"), BundleHash::of(b"second"));
+    let anyone = supabase();
+    assert_eq!(
+        anyone.invite_code_of(&marta.author, &tool).await.unwrap(),
+        None
+    );
+
+    let code = marta
+        .supabase
+        .publish_invite_link(&tool, &first)
+        .await
+        .unwrap();
+    let again = marta
+        .supabase
+        .publish_invite_link(&tool, &second)
+        .await
+        .unwrap();
+
+    assert_eq!(again, code);
+    assert_eq!(
+        anyone.invite_code_of(&marta.author, &tool).await.unwrap(),
+        Some(code)
+    );
+    assert_eq!(
+        anyone.open_invite_link(&code).await.unwrap(),
+        Some(InvitedTool {
+            author: marta.author,
+            bundle: second
+        })
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs a local Supabase"]
+async fn a_link_that_was_reset_leads_nowhere() {
+    let marta = new_authors_device();
+    let tool = ToolId::from(TOOL);
+    let bundle = BundleHash::of(b"first");
+    let old = marta
+        .supabase
+        .publish_invite_link(&tool, &bundle)
+        .await
+        .unwrap();
+
+    let new = marta
+        .supabase
+        .reset_invite_link(&tool, &bundle)
+        .await
+        .unwrap();
+
+    let anyone = supabase();
+    assert_eq!(anyone.open_invite_link(&old).await.unwrap(), None);
+    let opened = anyone.open_invite_link(&new).await.unwrap();
+    assert_eq!(opened.map(|invited| invited.bundle), Some(bundle));
+    assert_eq!(
+        anyone.invite_code_of(&marta.author, &tool).await.unwrap(),
+        Some(new)
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs a local Supabase"]
+async fn only_its_author_resets_a_tools_link() {
+    let marta = new_authors_device();
+    let joan = new_authors_device();
+    let tool = ToolId::from(TOOL);
+    let bundle = BundleHash::of(b"first");
+    let martas = marta
+        .supabase
+        .publish_invite_link(&tool, &bundle)
+        .await
+        .unwrap();
+
+    let joans = joan
+        .supabase
+        .reset_invite_link(&tool, &bundle)
+        .await
+        .unwrap();
+
+    let anyone = supabase();
+    let author_behind = async |code: InviteCode| {
+        let opened = anyone.open_invite_link(&code).await.unwrap();
+        opened.map(|invited| invited.author)
+    };
+    assert_eq!(author_behind(martas).await, Some(marta.author));
+    assert_eq!(author_behind(joans).await, Some(joan.author));
+}
+
+#[tokio::test]
+#[ignore = "needs a local Supabase"]
+async fn nobody_lists_the_invite_links_or_makes_one_without_signing_in() {
+    let tool = ToolId::from(TOOL);
+    let bundle = BundleHash::of(b"first");
+    supabase()
+        .publish_invite_link(&tool, &bundle)
+        .await
+        .unwrap();
+    let url = std::env::var("SUPABASE_URL").unwrap();
+    let key = std::env::var("SUPABASE_KEY").unwrap();
+    let http = reqwest::Client::new();
+
+    let listed = http
+        .get(format!("{url}/rest/v1/invite_links"))
+        .header("apikey", &key)
+        .bearer_auth(supabase().access_token().await.unwrap())
+        .send()
+        .await
+        .unwrap();
+    assert!(!listed.status().is_success(), "{listed:?}");
+    for function in ["publish_invite_link", "reset_invite_link"] {
+        let made = http
+            .post(format!("{url}/rest/v1/rpc/{function}"))
+            .header("apikey", &key)
+            .json(&json!({ "tool_id": tool, "bundle": bundle }))
+            .send()
+            .await
+            .unwrap();
+        assert!(!made.status().is_success(), "{made:?}");
+    }
 }

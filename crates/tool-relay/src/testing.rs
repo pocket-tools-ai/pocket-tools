@@ -12,11 +12,12 @@ use p2panda::{
     operation::{Extensions, Header, Operation},
 };
 use p2panda_core::Body;
-use tool::{Author, BlobHash, ToolId};
+use tool::{Author, BlobHash, BundleHash, InviteCode, ToolId};
 
 use crate::{
-    AuthorLog, BlobRelay, ChangeNumber, Changes, OperationRelay, Refusal, RefusedLog, RelayBlob,
-    Relays, SeqNum, Wanted, author_log_of, blob_size_from_encoding, encoded_length, seq_num_of,
+    AuthorLog, BlobRelay, ChangeNumber, Changes, InviteLinks, InvitedTool, OperationRelay, Refusal,
+    RefusedLog, RelayBlob, Relays, SeqNum, Wanted, author_log_of, blob_size_from_encoding,
+    encoded_length, seq_num_of,
 };
 
 #[derive(Default)]
@@ -248,6 +249,95 @@ impl BlobRelay for MemRelay {
     async fn put(&self, blob: &BlobHash, encoded: Bytes) -> Result<(), anyhow::Error> {
         self.blobs.lock().unwrap().entry(*blob).or_insert(encoded);
         Ok(())
+    }
+}
+
+#[derive(Default)]
+struct HeldInviteLinks {
+    links: BTreeMap<(Author, ToolId), (InviteCode, BundleHash)>,
+    codes_given: u128,
+}
+
+impl HeldInviteLinks {
+    fn new_code(&mut self) -> InviteCode {
+        self.codes_given += 1;
+        InviteCode::from(self.codes_given.to_be_bytes())
+    }
+}
+
+/// The links as one device reaches them. Unlike the real relay's, their codes can be guessed.
+#[derive(Clone)]
+pub struct MemInviteLinks {
+    device: Author,
+    held: Arc<Mutex<HeldInviteLinks>>,
+}
+
+impl MemInviteLinks {
+    pub fn of_device(device: Author) -> Self {
+        MemInviteLinks {
+            device,
+            held: Arc::default(),
+        }
+    }
+
+    /// The same links, as another device reaches them.
+    pub fn from_device(&self, device: Author) -> Self {
+        MemInviteLinks {
+            device,
+            held: self.held.clone(),
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl InviteLinks for MemInviteLinks {
+    async fn open_invite_link(
+        &self,
+        code: &InviteCode,
+    ) -> Result<Option<InvitedTool>, anyhow::Error> {
+        let held = self.held.lock().unwrap();
+        let mut links = held.links.iter();
+        Ok(links.find_map(|((author, _), (held_code, bundle))| {
+            (held_code == code).then_some(InvitedTool {
+                author: *author,
+                bundle: *bundle,
+            })
+        }))
+    }
+
+    async fn invite_code_of(
+        &self,
+        author: &Author,
+        tool: &ToolId,
+    ) -> Result<Option<InviteCode>, anyhow::Error> {
+        let held = self.held.lock().unwrap();
+        Ok(held.links.get(&(*author, *tool)).map(|(code, _)| *code))
+    }
+
+    async fn publish_invite_link(
+        &self,
+        tool: &ToolId,
+        bundle: &BundleHash,
+    ) -> Result<InviteCode, anyhow::Error> {
+        let mut held = self.held.lock().unwrap();
+        let link = (self.device, *tool);
+        let code = match held.links.get(&link) {
+            Some((code, _)) => *code,
+            None => held.new_code(),
+        };
+        held.links.insert(link, (code, *bundle));
+        Ok(code)
+    }
+
+    async fn reset_invite_link(
+        &self,
+        tool: &ToolId,
+        bundle: &BundleHash,
+    ) -> Result<InviteCode, anyhow::Error> {
+        let mut held = self.held.lock().unwrap();
+        let code = held.new_code();
+        held.links.insert((self.device, *tool), (code, *bundle));
+        Ok(code)
     }
 }
 
