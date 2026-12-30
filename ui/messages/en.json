@@ -212,7 +212,7 @@
 	"microphone_ask": "{tool} wants to use the microphone",
 	"microphone_ask_hint": "If you allow it, {tool} can listen and record while you have it open. Everyone who has {tool} could get to hear what it records.",
 	"microphone_title": "Microphone",
-	"microphone_may_use": "May listen and record",
+	"system_permissions_title": "System",
 	"http_requests_ask": "{tool} wants to access a web page",
 	"http_requests_title": "Websites it can connect to",
 	"bridged_calls_from_others": "What it can do with other tools",

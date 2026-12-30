@@ -67,24 +67,6 @@
 			</List>
 		{/if}
 
-		{#if tool.microphonePermission}
-			<BlockTitle>{m.microphone_title()}</BlockTitle>
-			<List insetIos strongIos dividersIos>
-				<ListItem
-					title={m.microphone_may_use()}
-					data-testid="tool-permissions-microphone"
-				>
-					{#snippet after()}
-						<PermissionSwitch
-							isGranted={tool.microphonePermission === 'granted'}
-							save={isLet =>
-								saveMicrophonePermission(toolId, isLet ? 'granted' : 'denied')}
-						/>
-					{/snippet}
-				</ListItem>
-			</List>
-		{/if}
-
 		{#if tool.httpRequestDomains.length > 0}
 			<BlockTitle>{m.http_requests_title()}</BlockTitle>
 			<List insetIos strongIos dividersIos>
@@ -106,6 +88,24 @@
 						{/snippet}
 					</ListItem>
 				{/each}
+			</List>
+		{/if}
+
+		{#if tool.microphonePermission}
+			<BlockTitle>{m.system_permissions_title()}</BlockTitle>
+			<List insetIos strongIos dividersIos>
+				<ListItem
+					title={m.microphone_title()}
+					data-testid="tool-permissions-microphone"
+				>
+					{#snippet after()}
+						<PermissionSwitch
+							isGranted={tool.microphonePermission === 'granted'}
+							save={isLet =>
+								saveMicrophonePermission(toolId, isLet ? 'granted' : 'denied')}
+						/>
+					{/snippet}
+				</ListItem>
 			</List>
 		{/if}
 	{/if}
