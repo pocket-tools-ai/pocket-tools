@@ -29,7 +29,8 @@ pub use change_requests::{MyChangeRequest, RequestWording};
 pub use changes::{ToolsChange, ToolsSnapshot};
 pub use data_copy::DataCopy;
 pub use http_requests::{
-    HttpRequestDomainPermission, HttpRequestDomainToDecide, HttpRequestError, HttpResponse,
+    HttpRequestDomainIcon, HttpRequestDomainPermission, HttpRequestDomainToDecide,
+    HttpRequestError, HttpResponse,
 };
 pub use identity::{AvatarChange, IdentityPermission};
 pub use invites::{InviteLinksError, OpenedInvite};

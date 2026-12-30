@@ -67,6 +67,14 @@ describe('a tool that sends HTTP requests', () => {
 				const question = marta.browser.$('.dialog.modal-in');
 				await question.waitForDisplayed();
 				assert.match(await question.getText(), /songs\.example\.net/);
+				const icon = question.$('img');
+				await marta.browser.waitUntil(
+					async () =>
+						(await icon.getAttribute('src'))?.startsWith(
+							'data:image/svg+xml;base64,',
+						),
+					{ timeoutMsg: "it never showed the domain's own icon" },
+				);
 			});
 			assert.deepEqual(received, [], 'it was sent before they said anything');
 			await answerInToolWindow(marta, 'permission-allow');

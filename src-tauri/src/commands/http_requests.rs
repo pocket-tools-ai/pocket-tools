@@ -21,3 +21,14 @@ pub async fn set_http_request_domain_permission(
     )
     .await
 }
+
+/// As a data URL.
+#[tauri::command]
+#[specta::specta]
+pub async fn http_request_domain_icon(
+    tools: State<'_, ToolsRuntime>,
+    domain: HttpRequestDomain,
+) -> Result<Option<String>, CommandError> {
+    let icon = Box::pin(tools.http_request_domain_icon(&domain)).await;
+    Ok(icon.map(|icon| icon.data_url()))
+}

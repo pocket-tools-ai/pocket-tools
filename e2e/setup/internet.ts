@@ -11,6 +11,10 @@ export interface ReceivedHttpRequest {
 	body: string;
 }
 
+const HOME_PAGE = '<link rel="icon" href="/icon.svg" />';
+const ICON =
+	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="tomato" /></svg>';
+
 /** A server of this test's stands for every domain that the tools of the apps
  * it launches send HTTP requests to: the apps inherit its environment. */
 export function simulateInternet() {
@@ -21,6 +25,9 @@ export function simulateInternet() {
 			const chunks: Buffer[] = [];
 			for await (const chunk of request) chunks.push(chunk);
 			const domain = String(request.headers['x-domain']);
+			// What the app asks for by itself, for the question.
+			if (request.url === '/') return response.end(HOME_PAGE);
+			if (request.url === '/icon.svg') return response.end(ICON);
 			received.push({
 				domain,
 				method: request.method!,

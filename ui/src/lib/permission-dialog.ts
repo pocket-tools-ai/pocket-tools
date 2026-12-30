@@ -8,36 +8,21 @@ export type PermissionAnswer = 'always' | 'once' | 'refused';
 interface PermissionQuestion {
 	title: string;
 	text?: string;
-	refuseText?: string;
-	cssClass?: string;
+	/** In place of the one in `text`, once it is known. */
+	laterIconUrl?: Promise<string | null>;
 	/** False where nothing they say is kept. */
 	canAllowAlways?: boolean;
-	/** Gives what takes the content away. `setCanAllow` is for both ways of
-	 * allowing. */
-	mountContent?: (
-		target: HTMLElement,
-		setCanAllow: (canAllow: boolean) => void,
-	) => () => void;
 }
 
 /** Null if they leave without deciding, or the tool closes. */
 export function askPermission(
-	{
-		title,
-		text,
-		refuseText,
-		cssClass,
-		canAllowAlways = true,
-		mountContent,
-	}: PermissionQuestion,
+	{ title, text, laterIconUrl, canAllowAlways = true }: PermissionQuestion,
 	toolClosed: AbortSignal,
 ): Promise<PermissionAnswer | null> {
 	return new Promise(resolve => {
 		const dialog = f7.dialog.create({
 			title,
 			text,
-			content: mountContent && '<div class="permission-content"></div>',
-			cssClass,
 			// What a tool asks for is answered, not tapped away.
 			closeByBackdropClick: false,
 			destroyOnClose: true,
@@ -58,30 +43,23 @@ export function askPermission(
 					onClick: () => resolve('once'),
 				},
 				{
-					text: refuseText ?? m.permission_refuse(),
+					text: m.permission_refuse(),
 					onClick: () => resolve('refused'),
 				},
 			],
 		});
 		const buttons = [...dialog.el.querySelectorAll('button')];
 		const [once, refuse] = buttons.slice(-2);
-		const allowing = buttons.slice(0, -1);
 		if (canAllowAlways) buttons[0].dataset.testid = 'permission-allow';
 		once.dataset.testid = 'permission-allow-once';
 		refuse.dataset.testid = 'permission-refuse';
-		const unmountContent = mountContent?.(
-			dialog.el.querySelector('.permission-content')!,
-			canAllow => {
-				for (const button of allowing) {
-					button.disabled = !canAllow;
-					button.classList.toggle('disabled', !canAllow);
-				}
-			},
-		);
-		closedWith(dialog, toolClosed, () => {
-			resolve(null);
-			unmountContent?.();
-		});
+		laterIconUrl
+			?.then(iconUrl => {
+				const icon = dialog.el.querySelector('img');
+				if (icon && iconUrl) icon.src = iconUrl;
+			})
+			.catch(error => console.warn('there is no icon to show:', error));
+		closedWith(dialog, toolClosed, () => resolve(null));
 		dialog.open();
 	});
 }

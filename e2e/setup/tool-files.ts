@@ -230,7 +230,7 @@ const publish = () =>
 const search = async () => {
 	const domains = ['chords.example.org', 'lyrics.example.com'];
 	const found = await Promise.allSettled(
-		domains.map(domain => fetch('https://' + domain + '/').then(said)),
+		domains.map(domain => fetch('https://' + domain + '/song').then(said)),
 	);
 	return found.map(({ value }) => value ?? 'refused').join(' | ');
 };
@@ -347,6 +347,11 @@ const CHANGES = {
 		write(tool, 'functions/listed-items/index.js', LIST_ITEMS_SCRIPT);
 		write(tool, 'functions/new-item/definition.json', NEW_ITEM);
 		write(tool, 'functions/new-item/index.js', ADD_ITEM_SCRIPT);
+	},
+	'answering-pantry': tool => {
+		rename(tool, 'Rebost');
+		write(tool, 'functions/listed-items/definition.json', LISTED_ITEMS);
+		write(tool, 'functions/listed-items/index.js', LIST_ITEMS_SCRIPT);
 	},
 	'asking-recipes': tool => {
 		rename(tool, 'Receptes');
