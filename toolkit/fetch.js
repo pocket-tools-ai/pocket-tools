@@ -1,7 +1,7 @@
 /* global window, location, URL, Request, Response, Headers */
 // Runs in a tool's page before the tool's own code, so that any library finds
 // it: `fetch` works as everywhere, but what goes to the internet is sent by
-// the app, to the domains in the tool's manifest.json that the person lets.
+// the app, to the external domains in the tool's manifest.json that the person lets.
 // The tool's own files are fetched as always.
 (() => {
 	const fetchFile = window.fetch.bind(window);

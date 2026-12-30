@@ -17,7 +17,7 @@ import { simulateInternet } from '../setup/internet.ts';
 import { toolFile } from '../setup/tool-files.ts';
 
 describe('a tool that sends HTTP requests', () => {
-	const received = simulateInternet();
+	const { received } = simulateInternet();
 	const devices = temporaryDevices();
 	const { step } = devices;
 	let marta: App;

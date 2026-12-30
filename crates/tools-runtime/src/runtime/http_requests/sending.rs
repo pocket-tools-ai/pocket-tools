@@ -186,7 +186,7 @@ impl HttpRequestSender {
     async fn send_once(&self, request: &CheckedHttpRequest) -> Result<Response, String> {
         let mut sending = self
             .client
-            .request(request.method.clone(), self.url_to_connect_to(request))
+            .request(request.method.clone(), self.url_to_connect_to(&request.url))
             .headers(request.headers.clone());
         if let Some(body) = &request.body {
             sending = sending.body(body.clone());
@@ -200,13 +200,13 @@ impl HttpRequestSender {
     }
 
     #[cfg(not(any(test, feature = "test-server")))]
-    fn url_to_connect_to(&self, request: &CheckedHttpRequest) -> Url {
-        request.url.clone()
+    pub(in crate::runtime) fn url_to_connect_to(&self, url: &Url) -> Url {
+        url.clone()
     }
 
     #[cfg(any(test, feature = "test-server"))]
-    fn url_to_connect_to(&self, request: &CheckedHttpRequest) -> Url {
-        let mut url = request.url.clone();
+    pub(in crate::runtime) fn url_to_connect_to(&self, url: &Url) -> Url {
+        let mut url = url.clone();
         if let Some(server) = self.test_server {
             url.set_scheme("http").unwrap();
             url.set_ip_host(server.ip()).unwrap();

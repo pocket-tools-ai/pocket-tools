@@ -3,6 +3,7 @@ mod change_requests;
 mod changes;
 mod data_copy;
 mod external_domains;
+mod external_pages;
 mod http_requests;
 mod identity;
 mod invites;
@@ -32,6 +33,7 @@ pub use data_copy::DataCopy;
 pub use external_domains::{
     ExternalDomainError, ExternalDomainIcon, ExternalDomainPermission, ExternalDomainToDecide,
 };
+pub use external_pages::{ExternalPage, ExternalPageId};
 pub use http_requests::HttpResponse;
 pub use identity::{AvatarChange, IdentityPermission};
 pub use invites::{InviteLinksError, OpenedInvite};
@@ -43,6 +45,7 @@ use crate::{
     data_folder::DataFolder,
     personal_space::{Permission, PersonalOp, PersonalSpace, PersonalSpaceError, ToolRecord},
 };
+use external_pages::OpenExternalPages;
 use http_requests::HttpRequestSender;
 use networks::Networks;
 
@@ -95,6 +98,7 @@ pub struct ToolsRuntime {
     iroh_relay: Option<RelayUrl>,
     networks: Arc<Networks>,
     http_request_sender: HttpRequestSender,
+    external_pages: Arc<Mutex<OpenExternalPages>>,
     tool_events: tokio::sync::mpsc::UnboundedSender<ToolEvent>,
     compiled: Arc<Mutex<HashMap<ToolId, Arc<Tool>>>>,
     /// Held during each change to a tool's files or record.
@@ -155,6 +159,7 @@ impl ToolsRuntime {
             iroh_relay,
             networks: Arc::default(),
             http_request_sender: HttpRequestSender::new(),
+            external_pages: Arc::default(),
             tool_events: sending,
             compiled: Arc::default(),
             changing: Arc::default(),

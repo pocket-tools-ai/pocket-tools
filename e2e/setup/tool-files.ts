@@ -262,6 +262,50 @@ for (const [id, act] of Object.entries(actions))
 	});
 `;
 
+const FRAMING_PAGE = `<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<script type="module" src="app.js"></script>
+		<style>
+			iframe { display: block; width: 320px; height: 180px; border: 0; }
+		</style>
+	</head>
+	<body>
+		<button id="song" type="button">Mostra la cançó</button>
+		<button id="another" type="button">Mostra'n una altra</button>
+		<button id="unlisted" type="button">Mostra el que no toca</button>
+		<button id="request" type="button">Demana-hi la lletra</button>
+		<p id="answer"></p>
+		<div id="player"></div>
+	</body>
+</html>
+`;
+
+// The frame is put as any page does, from HTML and then by changing its `src`.
+const FRAMING_SCRIPT = `const player = document.getElementById('player');
+const answer = document.getElementById('answer');
+player.addEventListener(
+	'externalpagerefused',
+	({ detail }) => (answer.textContent = 'refused: ' + detail.message),
+	true,
+);
+const actions = {
+	song: () => (player.innerHTML = '<iframe src="https://videos.example.org/pages/song?start=3&loop=1"></iframe>'),
+	another: () => (player.querySelector('iframe').src = 'https://videos.example.org/pages/another'),
+	unlisted: () => (player.innerHTML = '<iframe src="https://elsewhere.example.net/pages/unlisted"></iframe>'),
+	request: async () => {
+		const response = await fetch('https://videos.example.org/lyrics');
+		answer.textContent = await response.text();
+	},
+};
+for (const [id, act] of Object.entries(actions))
+	document.getElementById(id).addEventListener('click', () => {
+		answer.textContent = '';
+		act();
+	});
+`;
+
 const IDENTITY = readFileSync(
 	path.join(
 		import.meta.dirname,
@@ -379,6 +423,18 @@ const CHANGES = {
 		write(tool, ui('index.html'), CONNECTING_PAGE);
 		write(tool, ui('app.js'), CONNECTING_SCRIPT);
 		write(tool, ui('own-file.json'), '"meu"');
+	},
+	framing: tool => {
+		rename(tool, 'Karaoke');
+		const manifest = JSON.parse(
+			readFileSync(path.join(tool, 'manifest.json'), 'utf8'),
+		);
+		manifest.externalDomains = {
+			'videos.example.org': 'veure els vídeos de les cançons',
+		};
+		write(tool, 'manifest.json', JSON.stringify(manifest));
+		write(tool, ui('index.html'), FRAMING_PAGE);
+		write(tool, ui('app.js'), FRAMING_SCRIPT);
 	},
 	failing: tool => {
 		rename(tool, 'Espatllada');

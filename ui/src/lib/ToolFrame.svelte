@@ -76,6 +76,14 @@
 		| { kind: 'pageError'; error: unknown }
 	);
 
+	// A frame has these only if every frame around it does.
+	const allowedInExternalPages = [
+		'autoplay',
+		'encrypted-media',
+		'fullscreen',
+		'picture-in-picture',
+	];
+
 	function sendToTool(message: object) {
 		frame?.contentWindow?.postMessage(message, '*');
 	}
@@ -155,7 +163,10 @@
 	title="tool"
 	data-testid="tool-frame"
 	sandbox="allow-scripts allow-forms allow-same-origin"
-	allow={askForMicrophone ? 'microphone' : undefined}
+	allow={[
+		...allowedInExternalPages,
+		...(askForMicrophone ? ['microphone'] : []),
+	].join('; ')}
 	src={themedSrc}
 ></iframe>
 

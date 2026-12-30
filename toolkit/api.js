@@ -233,6 +233,11 @@ export async function sendHttpRequest({ body, ...request }, abandoned) {
 	return { ...answer, body: fromBase64(answer.body) };
 }
 
+/** For `external-pages.js` alone: a tool writes an `<iframe>`. Resolves with
+ * the address, in the tool's folder, that shows the page. */
+export const openExternalPage = async url =>
+	`./__external-pages/${await call('openExternalPage', url)}`;
+
 function fromBase64(base64) {
 	const binary = atob(base64);
 	const bytes = new Uint8Array(binary.length);

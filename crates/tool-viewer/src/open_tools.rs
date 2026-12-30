@@ -507,7 +507,12 @@ impl OpenTools {
         let slot = locked(&self.0.slots).get(&tool_id).cloned()?;
         let node = slot.lock().await.as_ref()?.node.clone();
         match request {
-            FolderRequest::ToolApi | FolderRequest::ErrorReporter | FolderRequest::Fetch => None,
+            FolderRequest::ToolApi
+            | FolderRequest::ErrorReporter
+            | FolderRequest::Fetch
+            | FolderRequest::ExternalPagesScript
+            // Only the app opens them.
+            | FolderRequest::ExternalPage(_) => None,
             FolderRequest::File(path) => node.tool().ui_file(path).map(|bytes| FolderFile {
                 bytes: bytes.to_vec(),
                 mime: None,

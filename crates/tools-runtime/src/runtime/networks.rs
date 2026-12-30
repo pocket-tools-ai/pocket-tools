@@ -294,6 +294,7 @@ impl ToolsRuntime {
         // Not while it opens, which would hold it again.
         let _changing = self.changing.lock().await;
         self.networks.slot(tool_id).lock().await.is_open_by_person = false;
+        self.close_external_pages(tool_id);
         self.close_if_unused(tool_id).await;
     }
 

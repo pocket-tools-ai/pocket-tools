@@ -6,7 +6,7 @@ use tauri_specta::Event;
 use super::CommandError;
 use tool::{
     ExternalDomain, ToolId,
-    api::{ApiCall, GrownLog},
+    api::{ApiCall, ExternalPageCall, GrownLog},
 };
 use tool_editor::AnswerWithEvents;
 use tool_node::{EphemeralMessage, NodeEvent, TopicId};
@@ -15,7 +15,7 @@ use tool_store::StoreEvent;
 use crate::editors::Editors;
 use tools_runtime::{
     AllowedForNow, BridgedCallError, CallingTool, DecisionNeeded, ExternalDomainError,
-    ExternalDomainToDecide, HttpResponse, ToolsRuntime, UndecidedCall,
+    ExternalDomainToDecide, ToolsRuntime, UndecidedCall,
 };
 
 #[derive(Clone, Serialize, Deserialize, specta::Type)]
@@ -60,11 +60,11 @@ pub enum ToolCallAnswer {
     ExternalDomainToDecide(ExternalDomainToDecide),
 }
 
-fn answer_about_external_domain(
-    response: Result<HttpResponse, ExternalDomainError>,
+fn answer_from_external_domain(
+    answer: Result<Value, ExternalDomainError>,
 ) -> Result<ToolCallAnswer, CommandError> {
-    match response {
-        Ok(response) => Ok(ToolCallAnswer::Value(json!(response))),
+    match answer {
+        Ok(value) => Ok(ToolCallAnswer::Value(value)),
         Err(ExternalDomainError::Failed(why)) => Err(why.as_str().into()),
         Err(ExternalDomainError::DecisionNeeded(needed)) => {
             Ok(ToolCallAnswer::ExternalDomainToDecide(needed))
@@ -104,7 +104,14 @@ pub async fn tool_call(
                         request,
                         &external_domains_allowed_for_now,
                     );
-                    return answer_about_external_domain(Box::pin(sending).await);
+                    let response = Box::pin(sending).await;
+                    return answer_from_external_domain(response.map(|response| json!(response)));
+                }
+                ApiCall::ExternalPage(ExternalPageCall::OpenExternalPage { url }) => {
+                    let page = tools
+                        .open_external_page(*tool_id, &url, &external_domains_allowed_for_now)
+                        .await;
+                    return answer_from_external_domain(page.map(|id| json!(id.as_str())));
                 }
                 ApiCall::ToOtherTools(call) => call,
             };
@@ -134,7 +141,17 @@ pub async fn tool_call(
                         request,
                         &external_domains_allowed_for_now,
                     );
-                    return answer_about_external_domain(Box::pin(sending).await);
+                    let response = Box::pin(sending).await;
+                    return answer_from_external_domain(response.map(|response| json!(response)));
+                }
+                ApiCall::ExternalPage(ExternalPageCall::OpenExternalPage { url }) => {
+                    let draft = editor.draft_manifest().await;
+                    let page = tools.open_external_page_of_draft(
+                        &draft,
+                        &url,
+                        &external_domains_allowed_for_now,
+                    );
+                    return answer_from_external_domain(page.map(|id| json!(id.as_str())));
                 }
                 call => editor.answer_draft(call).await?,
             }
