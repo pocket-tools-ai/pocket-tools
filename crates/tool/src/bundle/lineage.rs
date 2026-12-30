@@ -35,6 +35,13 @@ impl ToolBundle {
         self.files.contains_key(layout::GENESIS_PATH)
     }
 
+    /// `None` without a genesis, or one that can't be read.
+    pub fn author(&self) -> Option<Author> {
+        let genesis = self.files.get(layout::GENESIS_PATH)?;
+        let genesis: Genesis = serde_json::from_slice(genesis).ok()?;
+        Some(genesis.author)
+    }
+
     pub fn without_owner(mut self) -> Self {
         self.files
             .retain(|path, _| !layout::is_written_only_by_the_app(path));

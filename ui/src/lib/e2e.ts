@@ -110,7 +110,7 @@ const appForTests = {
 	signInAs: saveSession,
 	shareLink: async () => {
 		const toolId = await onlyToolId();
-		return commands.shareTool(toolId, lastRoute(toolId), getLocale());
+		return commands.inviteLink(toolId, lastRoute(toolId), getLocale());
 	},
 	/** Only the next time. */
 	failToSavePermissions: () => {

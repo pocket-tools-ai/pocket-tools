@@ -73,7 +73,7 @@ describe('a shared tool, opened from its link without the app', () => {
 		);
 		const shared = new URL(link);
 		assert.equal(shared.host, 'eina.einesdebutxaca.cat');
-		assert.match(shared.pathname, /^\/[A-Za-z0-9_-]{43}$/);
+		assert.match(shared.pathname, /^\/[A-Za-z0-9_-]{22}$/);
 		assert.equal(shared.hash, '#/item/pomes/');
 	});
 
@@ -101,7 +101,7 @@ describe('a shared tool, opened from its link without the app', () => {
 			await untilListed(browser, ['pomes', 'peres']);
 		});
 		const address = new URL(await browser.getUrl());
-		assert.match(address.pathname, /^\/[A-Za-z0-9_-]{43}$/);
+		assert.match(address.pathname, /^\/[A-Za-z0-9_-]{22}$/);
 		assert.equal(address.hash, '');
 	});
 
@@ -166,7 +166,10 @@ describe('a shared tool, opened from its link without the app', () => {
 			assert.equal(store.host, 'play.google.com');
 			assert.equal(store.searchParams.get('id'), 'ai.pockettools.pockettools');
 			const referrer = new URLSearchParams(store.searchParams.get('referrer')!);
-			assert.equal(referrer.get('tool'), new URL(link).pathname.split('/')[1]);
+			assert.equal(
+				referrer.get('invite'),
+				new URL(link).pathname.split('/')[1],
+			);
 			assert.equal(referrer.get('route'), null);
 		} finally {
 			await android.deleteSession().catch(() => {});
@@ -178,7 +181,7 @@ describe('a shared tool, opened from its link without the app', () => {
 		async () => {
 			joan = await devices.launchToInstall(
 				'joan',
-				`einesdebutxaca://install?tool=${new URL(link).pathname.split('/')[1]}&route=${encodeURIComponent('/item/pomes/')}`,
+				`einesdebutxaca://install?invite=${new URL(link).pathname.split('/')[1]}&route=${encodeURIComponent('/item/pomes/')}`,
 			);
 			await inToolFrame(joan, () =>
 				joan.browser

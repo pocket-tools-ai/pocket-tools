@@ -417,6 +417,7 @@ impl ToolsRuntime {
             .await?;
         let bundle_hash = accepted.bundle().hash();
         self.set_installed_version(accepted).await?;
+        self.start_leading_invite_link_to_newest_version(tool_id);
         Ok(bundle_hash)
     }
 

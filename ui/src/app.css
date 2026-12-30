@@ -87,34 +87,6 @@ body,
 	-webkit-user-select: text;
 }
 
-.copyable-sheet {
-	--f7-sheet-height: auto;
-	height: auto;
-	border-radius: 16px 16px 0 0;
-}
-
-.copyable-sheet .block {
-	margin: 0;
-	padding-block: 20px calc(16px + var(--f7-safe-area-bottom));
-}
-
-.copyable-title {
-	margin: 0;
-	font-size: 20px;
-	text-align: center;
-}
-
-.copyable-explanation {
-	margin: 8px 0 0;
-	text-align: center;
-	color: var(--f7-block-footer-text-color);
-}
-
-/* Its rows reach the edges of what holds them, as a list in a sheet does. */
-.share-actions {
-	margin: 12px calc(-1 * var(--f7-block-padding-horizontal)) 0;
-}
-
 /* Beside its button, level with it. */
 .copyable .copyable-text {
 	flex: 1;

@@ -2157,6 +2157,7 @@ dependencies = [
  "tool-frame",
  "tool-fuzzer",
  "tool-node",
+ "tool-relay",
  "tool-store",
  "tools-runtime",
  "uuid",
@@ -10451,6 +10452,7 @@ dependencies = [
 name = "tools-runtime"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-stream",
  "blake3",
  "futures",
@@ -10469,6 +10471,7 @@ dependencies = [
  "tool",
  "tool-editor",
  "tool-node",
+ "tool-relay",
  "tool-store",
  "tools-runtime",
  "uuid",

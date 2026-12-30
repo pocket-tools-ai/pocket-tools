@@ -9,7 +9,6 @@ import { Desktop } from './setup/desktop.ts';
 import { endTalk, simulateVoice, typedBox } from './setup/editor.ts';
 import {
 	agreeToInstall,
-	chooseToShare,
 	fillInIdentity,
 	openToolMenu,
 	toolAction,
@@ -90,12 +89,9 @@ async function screensIn(theme: 'md' | 'ios') {
 		await shot('7-launcher');
 		await openToolMenu(app);
 		await shot('8-tool-actions');
-		await toolMenuItem(app, 'share').click();
-		await app.$('share-empty').waitForClickable();
-		await shot('9-share-question');
-		await chooseToShare(app, 'with-data');
+		await toolMenuItem(app, 'invite').click();
 		await app.$('copyable-qr').waitForDisplayed();
-		await shot('9-share-dialog');
+		await shot('9-invite');
 		await app.quit();
 
 		app = await App.launch(device, relay, desktop);

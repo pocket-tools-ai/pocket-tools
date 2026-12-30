@@ -78,6 +78,10 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 		await showTool(checked.toolId, checked.route ?? undefined);
 		return;
 	}
+	if (checked.kind === 'linkLeadsNowhere') {
+		f7.dialog.alert(m.link_leads_nowhere(), m.link_failed());
+		return;
+	}
 	const { pendingId, name, icon, startsEmpty, route } = checked;
 	const iconUrl = URL.createObjectURL(
 		new Blob([new Uint8Array(icon)], { type: 'image/svg+xml' }),

@@ -60,7 +60,7 @@ topic that names a blob not stored for that topic is refused.
   bundle, and publishing it is moving the tool's `main` branch to it. Moving to a newer
   version is its bundle arriving like any blob, and since files that did not
   change keep their hash, only the changed ones travel.
-- A link names a bundle. Installing from one fetches it like any blob, with
+- An invite link leads to a bundle. Installing from one fetches it like any blob, with
   the relay as the provider.
 - A `.tool` zip is only a way to carry a bundle outside the app: opening one
   stores its files as blobs.

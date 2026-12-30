@@ -62,7 +62,7 @@ history/<rules hash>/topics/<type>/...   each earlier set of rules
 ```
 
 - **They are one flat list**: the bundle is an iroh-blobs collection of
-  every file by its path, whose hash is what a link carries. Folders only
+  every file by its path, whose hash is what a version names. Folders only
   say what each file is for.
 - **The rules hash** is worked out from the files under `rules/`, and nothing
   else counts in it: changing how the tool looks or notifies, or saying more
@@ -221,21 +221,35 @@ they neither travel nor take room again.
 
 ## Installing
 
-The link is the hash of a bundle, which reached the relay with the version
-that names it.
+The link carries an invite code, and the relay says whose tool it stands for
+and which bundle to install ([Invite links](../supabase/README.md#invite-links)).
 
-1. Fetch the bundle from the relay, file by file, and compile it.
-2. Join its network and sync `$versions`.
-3. Install only if a version from the author the genesis names pins exactly
+1. Ask the relay for the code. One whose link was reset leads nowhere, and so
+   does a link that anybody but the author the genesis names made.
+2. Fetch the bundle from the relay, file by file, and compile it.
+3. Join its network and sync `$versions`.
+4. Install only if a version from the author the genesis names pins exactly
    this bundle. Otherwise it is refused: anybody can put any look around
    someone's genesis, and only the author can publish the version that makes
    it theirs. This is the one place that waits for the author's versions, a
    few seconds at most: they come from the relay into a network that was
    only just joined.
 
+A tool has one link, the same from one version to the next, and everybody who
+has the tool invites with it. Its author's device makes it the first time
+they invite someone, and has it lead to each version they publish after.
+**Resetting it** gives the tool another code: the one before lets nobody else
+in, and whoever is in the tool stays, and invites with the new one. The device
+keeps the codes it joined or invited with (`InviteCodeKnown` in the personal
+space), so a link to something in a tool it has opens it without asking the
+relay, also after a reset.
+
+This is kept by the app and the relay, not by the network: whoever once had
+the bundle, or has the tool in a `.tool` file, needs no code.
+
 Looking at a tool and not installing it leaves nothing behind.
 
-A tool without a genesis, from a file or a link, is nobody's: before it is
+A tool without a genesis, from a file, is nobody's: before it is
 checked, this device makes a tool of it, with itself as the author and a new
 nonce. Installing it publishes its first version; if the person does not, the
 tool is dropped, and nothing of it was ever anywhere. While the person decides, either kind

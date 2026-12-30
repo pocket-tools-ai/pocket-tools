@@ -7,7 +7,7 @@ use crate::{
     opened_tool_files::OpenedFileError,
 };
 use tool_node::ToolNodeError;
-use tools_runtime::{FetchSharedBundleError, ToolsRuntimeError};
+use tools_runtime::ToolsRuntimeError;
 
 #[derive(Debug, Serialize, specta::Type)]
 #[serde(tag = "kind", content = "message", rename_all = "camelCase")]
@@ -38,7 +38,9 @@ impl From<ToolsRuntimeError> for CommandError {
             | ToolsRuntimeError::Io(_)
             | ToolsRuntimeError::PersonalSpace(_)
             | ToolsRuntimeError::Store(_) => CommandError::Failed,
-            ToolsRuntimeError::Sharing(_) => CommandError::NotReached,
+            ToolsRuntimeError::Sharing(_) | ToolsRuntimeError::InviteLinks(_) => {
+                CommandError::NotReached
+            }
             ToolsRuntimeError::ToolNode(error) => kind_of(error),
         };
         log_and_convert(kind, error)
@@ -55,12 +57,6 @@ fn kind_of(error: &ToolNodeError) -> fn(String) -> CommandError {
 impl From<ToolNodeError> for CommandError {
     fn from(error: ToolNodeError) -> Self {
         log_and_convert(kind_of(&error), error)
-    }
-}
-
-impl From<FetchSharedBundleError> for CommandError {
-    fn from(error: FetchSharedBundleError) -> Self {
-        log_and_convert(CommandError::NotReached, error)
     }
 }
 

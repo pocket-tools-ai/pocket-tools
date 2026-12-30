@@ -18,7 +18,7 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_stream::StreamExt;
-use tool::{BundleHash, FunctionHash, HttpRequestDomain, OpHash, RulesHash, ToolId};
+use tool::{BundleHash, FunctionHash, HttpRequestDomain, InviteCode, OpHash, RulesHash, ToolId};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
@@ -138,6 +138,11 @@ pub(crate) enum PersonalOp {
         tool_id: ToolId,
         change_requests: Vec<OpHash>,
     },
+    /// The tool was joined with it, or others invited.
+    InviteCodeKnown {
+        tool_id: ToolId,
+        code: InviteCode,
+    },
 }
 
 #[derive(Clone, Debug, Default)]
@@ -152,6 +157,8 @@ pub(crate) struct PersonalSpaceContents {
     pub customizations: HashMap<ToolId, Customization>,
     pub dismissed_change_requests: HashMap<ToolId, HashSet<OpHash>>,
     pub seen_change_request_answers: HashMap<ToolId, HashSet<OpHash>>,
+    /// Also those that were reset.
+    pub tools_by_invite_code: HashMap<InviteCode, ToolId>,
     // What this device publishes is applied as it is published, and then
     // arrives like anyone's.
     applied: HashSet<Hash>,
@@ -191,6 +198,8 @@ impl PersonalSpaceContents {
                 self.dismissed_change_requests.remove(&tool_id);
                 self.seen_change_request_answers.remove(&tool_id);
                 self.customizations.remove(&tool_id);
+                self.tools_by_invite_code
+                    .retain(|_, invited_to| *invited_to != tool_id);
             }
             PersonalOp::GrantBridgedCallPermission(call) => {
                 let decided = self.decided_permissions_mut(&call);
@@ -243,6 +252,9 @@ impl PersonalSpaceContents {
                     .entry(tool_id)
                     .or_default()
                     .extend(change_requests);
+            }
+            PersonalOp::InviteCodeKnown { tool_id, code } => {
+                self.tools_by_invite_code.insert(code, tool_id);
             }
         }
         true

@@ -35,8 +35,12 @@ export const commands = {
 	checkToolFile: (file: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolToInstallCheck>("check_tool_file", { file }, options),
 	install: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("install", { pendingId }, options),
 	cancelInstall: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_install", { pendingId }, options),
-	shareTool: (toolId: string, route: string | null, language: Language, options?: InvokeOptions) => __TAURI_INVOKE<string>("share_tool", { toolId, route, language }, options),
-	shareToolEmpty: (toolId: string, language: Language, options?: InvokeOptions) => __TAURI_INVOKE<string>("share_tool_empty", { toolId, language }, options),
+	/**  `None` while its author has invited nobody, for someone else's tool that came in a file. */
+	inviteLink: (toolId: string, route: string | null, language: Language, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("invite_link", { toolId, route, language }, options),
+	/**  The new link, once the one before lets nobody else in. */
+	resetInviteLink: (toolId: string, language: Language, options?: InvokeOptions) => __TAURI_INVOKE<string>("reset_invite_link", { toolId, language }, options),
+	/**  Where it can be handed to another app from, which a phone has no other place for. */
+	toolFileToShare: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("tool_file_to_share", { toolId }, options),
 	saveToolFile: (toolId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_tool_file", { toolId, path }, options),
 	catchUpOnChangeRequests: (options?: InvokeOptions) => __TAURI_INVOKE<null>("catch_up_on_change_requests", undefined, options),
 	cloneTool: (toolId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<string>>("clone_tool", { toolId, name }, options),
@@ -468,7 +472,9 @@ export type ToolInfo = {
 
 export type ToolToInstallCheck = { kind: "pending"; pendingId: string; name: string; icon: number[]; 
 /**  A new tool of the person's own, not one they join. */
-startsEmpty: boolean; route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null };
+startsEmpty: boolean; route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null } | 
+/**  The link was reset, or never was one. */
+{ kind: "linkLeadsNowhere" };
 
 export type TopicLog = {
 	logId: string,

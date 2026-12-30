@@ -17,6 +17,7 @@ export const keys = {
 		[...toolChangeRequests(toolId), 'mine'] as const,
 	bridgedCallPermissions: (toolId: string) =>
 		['tool', toolId, 'bridged-call-permissions'] as const,
+	inviteLink: (toolId: string) => ['tool', toolId, 'invite-link'] as const,
 	draft: (editorId: string) => ['draft', editorId] as const,
 };
 

@@ -1,9 +1,9 @@
 <script lang="ts">
 	import {
+		mdiAccountPlusOutline,
 		mdiDeleteOutline,
 		mdiCogOutline,
 		mdiPencilOutline,
-		mdiShareVariantOutline,
 		mdiUpdate,
 		mdiViewGridPlusOutline,
 	} from '@mdi/js';
@@ -29,7 +29,7 @@
 	import {
 		deleteTool,
 		editTool,
-		shareTool,
+		showInvite,
 		showToolManagement,
 	} from '../../lib/tool-actions';
 
@@ -139,24 +139,24 @@
 			link="#"
 			noChevron
 			popoverClose
-			title={m.tool_edit()}
-			data-testid="tool-menu-edit"
-			onClick={() => toolOfTheMenu && editTool(toolOfTheMenu)}
+			title={m.tool_invite()}
+			data-testid="tool-menu-invite"
+			onClick={() => toolOfTheMenu && showInvite(toolOfTheMenu)}
 		>
 			{#snippet media()}
-				<MdiIcon path={mdiPencilOutline} size={22} />
+				<MdiIcon path={mdiAccountPlusOutline} size={22} />
 			{/snippet}
 		</ListItem>
 		<ListItem
 			link="#"
 			noChevron
 			popoverClose
-			title={m.tool_share()}
-			data-testid="tool-menu-share"
-			onClick={() => toolOfTheMenu && shareTool(toolOfTheMenu)}
+			title={m.tool_edit()}
+			data-testid="tool-menu-edit"
+			onClick={() => toolOfTheMenu && editTool(toolOfTheMenu)}
 		>
 			{#snippet media()}
-				<MdiIcon path={mdiShareVariantOutline} size={22} />
+				<MdiIcon path={mdiPencilOutline} size={22} />
 			{/snippet}
 		</ListItem>
 		<!-- Everything else, and the changes suggested, are on its page. -->

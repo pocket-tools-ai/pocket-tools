@@ -2,7 +2,7 @@
 //! whoever comes first opens the tools and the other shares them, since two on the same
 //! databases would trip over each other.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use tokio::sync::{OnceCell, mpsc::UnboundedReceiver};
 
@@ -39,8 +39,11 @@ impl AppState {
         let data_folder = files.tools_data_folder()?;
         let supabase = crate::supabase(data_folder.credentials()?);
         let relays = supabase.as_ref().map(supabase_relay::Supabase::relays);
+        let invite_links = supabase
+            .clone()
+            .map(|supabase| Arc::new(supabase) as Arc<dyn tool_relay::InviteLinks>);
         let (tools, tool_events) =
-            ToolsRuntime::open_in(data_folder, relays, crate::iroh_relay()).await?;
+            ToolsRuntime::open_in(data_folder, relays, invite_links, crate::iroh_relay()).await?;
         // The rest works without it.
         if let Err(error) = crate::identity_tool::create_identity_tool_once(&tools).await {
             log::error!("The identity tool could not be made: {error}");

@@ -1,6 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use tool::{BundleHash, GenesisNonce, Tool, ToolBundle, ToolError, ToolId};
+use tool::{BundleHash, GenesisNonce, InviteCode, Tool, ToolBundle, ToolError, ToolId};
 use tool_node::{ToolNode, ToolNodeError};
 
 use super::{ToolsRuntime, ToolsRuntimeError, run_blocking};
@@ -13,6 +13,7 @@ pub(super) const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
 pub struct CheckedTool {
     tool: Tool,
     origin: Origin,
+    invite_code: Option<InviteCode>,
 }
 
 #[derive(Debug)]
@@ -24,6 +25,13 @@ enum Origin {
 impl CheckedTool {
     pub fn tool(&self) -> &Tool {
         &self.tool
+    }
+
+    pub(super) fn invited_with(self, code: InviteCode) -> Self {
+        CheckedTool {
+            invite_code: Some(code),
+            ..self
+        }
     }
 }
 
@@ -61,6 +69,7 @@ impl ToolsRuntime {
         Ok(CheckedTool {
             tool: compile_and_check_scenarios(first_version).await?,
             origin: Origin::NewByThisDevice,
+            invite_code: None,
         })
     }
 
@@ -94,6 +103,7 @@ impl ToolsRuntime {
         Ok(PublishedCheck::Published(CheckedTool {
             tool: Arc::unwrap_or_clone(tool),
             origin: Origin::PublishedByItsAuthor,
+            invite_code: None,
         }))
     }
 
@@ -112,7 +122,11 @@ impl ToolsRuntime {
 
     pub(super) async fn install_with_changing_locked(
         &self,
-        CheckedTool { tool, origin }: CheckedTool,
+        CheckedTool {
+            tool,
+            origin,
+            invite_code,
+        }: CheckedTool,
     ) -> Result<ToolId, ToolsRuntimeError> {
         let tool_id = tool.id();
         let tool = Arc::new(tool);
@@ -134,6 +148,9 @@ impl ToolsRuntime {
             }
         }
         self.set_installed_version(tool).await?;
+        if let Some(code) = invite_code {
+            self.remember_invite_code(tool_id, code).await?;
+        }
         Ok(tool_id)
     }
 
@@ -149,7 +166,9 @@ impl ToolsRuntime {
                 node.versions().publish_new_version(files).await
             })
             .await?;
-        self.set_installed_version(newest).await
+        self.set_installed_version(newest).await?;
+        self.start_leading_invite_link_to_newest_version(tool_id);
+        Ok(())
     }
 
     pub(super) async fn change_versions<T>(
@@ -173,19 +192,6 @@ impl ToolsRuntime {
     ) -> Result<BundleHash, ToolsRuntimeError> {
         let bundle = self.tool_record(tool_id)?.bundle_hash;
         let tool = self.compiled_tool(tool_id).await?;
-        self.upload_bundle_through(tool, bundle).await?;
-        Ok(bundle)
-    }
-
-    /// As this device runs it, with the person's customization. It says nothing of
-    /// the tool it was made from: whoever had that could join it and read its data.
-    pub async fn upload_without_owner(
-        &self,
-        tool_id: ToolId,
-    ) -> Result<BundleHash, ToolsRuntimeError> {
-        let tool = self.compiled_tool(tool_id).await?;
-        let without_owner = tool.bundle().clone().without_owner();
-        let (bundle, _kept) = self.blobs.put_bundle(&without_owner).await?;
         self.upload_bundle_through(tool, bundle).await?;
         Ok(bundle)
     }

@@ -1,12 +1,11 @@
 <script lang="ts">
 	import {
 		mdiAccountEditOutline,
+		mdiAccountPlusOutline,
 		mdiSourceFork,
-		mdiContentSaveOutline,
 		mdiDeleteOutline,
 		mdiPencilOutline,
 		mdiSendClockOutline,
-		mdiShareVariantOutline,
 		mdiUndoVariant,
 		mdiUpdate,
 	} from '@mdi/js';
@@ -18,7 +17,6 @@
 		ListItem,
 		Navbar,
 		Page,
-		f7,
 		theme,
 	} from 'framework7-svelte';
 
@@ -38,9 +36,8 @@
 		cloneTool,
 		deleteTool,
 		editTool,
-		exportTool,
 		removeCustomization,
-		shareTool,
+		showInvite,
 	} from '../lib/tool-actions';
 	import { toolQueries } from '../lib/queries/tools';
 	import { showCustomizationMerge } from '../lib/show-tool';
@@ -71,7 +68,6 @@
 		if (isStillHere) f7router.back();
 	}
 
-	// Only a desktop has where to put the file.
 	const actions = $derived(
 		tool
 			? [
@@ -82,10 +78,10 @@
 						act: () => editTool(tool),
 					},
 					{
-						id: 'share',
-						icon: mdiShareVariantOutline,
-						label: m.tool_share(),
-						act: () => shareTool(tool),
+						id: 'invite',
+						icon: mdiAccountPlusOutline,
+						label: m.tool_invite(),
+						act: () => showInvite(tool),
 					},
 					{
 						id: 'clone',
@@ -93,16 +89,6 @@
 						label: m.tool_clone(),
 						act: () => cloneTool(tool, goBackToHome),
 					},
-					...(f7.device.desktop
-						? [
-								{
-									id: 'export',
-									icon: mdiContentSaveOutline,
-									label: m.tool_save_file(),
-									act: () => exportTool(tool),
-								},
-							]
-						: []),
 				]
 			: [],
 	);

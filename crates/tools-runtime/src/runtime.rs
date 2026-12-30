@@ -5,6 +5,7 @@ mod customizations;
 mod data_copy;
 mod http_requests;
 mod identity;
+mod invites;
 mod microphone;
 mod networks;
 mod shared_bundles;
@@ -19,6 +20,7 @@ use std::{
 use serde::Serialize;
 use tool::{Author, BlobHash, BundleError, Manifest, Tool, ToolError, ToolId};
 use tool_node::{Blobs, KnownVersions, RelayUrl, Relays, ShownBlob, ToolNodeError, VersionRefusal};
+use tool_relay::InviteLinks;
 
 pub use bridged_calls::{
     AllowedForNow, BridgedCallError, BridgedCallPermissions, CallTargets, CallingTool,
@@ -32,6 +34,7 @@ pub use http_requests::{
     HttpRequestDomainPermission, HttpRequestDomainToDecide, HttpRequestError, HttpResponse,
 };
 pub use identity::{AvatarChange, IdentityPermission};
+pub use invites::{InviteLinksError, OpenedInvite};
 pub use networks::{ToolEvent, ToolEventKind};
 pub use shared_bundles::FetchSharedBundleError;
 pub use versions::{CheckedTool, PublishedCheck};
@@ -64,6 +67,8 @@ pub enum ToolsRuntimeError {
     #[error(transparent)]
     Sharing(#[from] FetchSharedBundleError),
     #[error(transparent)]
+    InviteLinks(#[from] InviteLinksError),
+    #[error(transparent)]
     ToolNode(ToolNodeError),
     #[error(transparent)]
     Store(#[from] tool_store::StoreError),
@@ -86,6 +91,7 @@ pub struct ToolsRuntime {
     blobs: Blobs,
     personal_space: Arc<PersonalSpace>,
     relays: Option<Relays>,
+    invite_links: Option<Arc<dyn InviteLinks>>,
     iroh_relay: Option<RelayUrl>,
     networks: Arc<Networks>,
     http_request_sender: HttpRequestSender,
@@ -131,6 +137,7 @@ impl ToolsRuntime {
     pub async fn open_in(
         data_folder: DataFolder,
         relays: Option<Relays>,
+        invite_links: Option<Arc<dyn InviteLinks>>,
         iroh_relay: Option<RelayUrl>,
     ) -> Result<(Self, tokio::sync::mpsc::UnboundedReceiver<ToolEvent>), ToolsRuntimeError> {
         let personal_space = PersonalSpace::open(
@@ -146,6 +153,7 @@ impl ToolsRuntime {
             blobs,
             personal_space: Arc::new(personal_space),
             relays,
+            invite_links,
             iroh_relay,
             networks: Arc::default(),
             http_request_sender: HttpRequestSender::new(),

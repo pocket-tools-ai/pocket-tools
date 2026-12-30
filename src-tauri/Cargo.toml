@@ -18,6 +18,7 @@ include_dir = "0.7"
 log = "0.4"
 tool-frame = { workspace = true }
 tool-node = { workspace = true }
+tool-relay = { workspace = true }
 tool-store = { workspace = true }
 supabase-relay = { workspace = true }
 # Draws a tool's icon for its notifications.
