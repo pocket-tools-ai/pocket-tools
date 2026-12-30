@@ -481,9 +481,14 @@ name. Once it is cloned the app goes back to the launcher, where the clone is.
   original, and it carries none of its `history/`.
 - Nothing goes back to the original, and there are no change requests from a
   clone to the tool it came from.
-- **Its data starts empty.** Nothing the original had comes with it. What is
-  portable can be brought in later with a bridged call, through the functions
-  that export it (see [bridged-calls.md](bridged-calls.md)).
+- **Its data starts empty.** Nothing the original had comes with it. But a tool
+  can export what is portable in it with a function of its own, and call it
+  too: the clone, the first time whoever cloned it opens it, asks the original
+  for it with a [bridged call](bridged-calls.md), whose dialog is what asks the
+  person. That is the tool's code, not the app's. It knows it is theirs because
+  `author()` is `me()`: whoever is invited later is never asked, or their own
+  copy of the tool would end up in this one. In the tool editor `author()` is
+  `null`, so a draft doesn't fill with made-up data.
 - Nobody else has it until this person invites them.
 
 ## Left out on purpose
