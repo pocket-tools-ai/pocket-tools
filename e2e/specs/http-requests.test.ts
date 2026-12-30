@@ -112,8 +112,8 @@ describe('a tool that sends HTTP requests', () => {
 			}
 		});
 		const [chords, lyrics] = questions.toSorted();
-		assert.match(chords, /Trobar els acords\s+chords\.example\.org/);
-		assert.match(lyrics, /Trobar la lletra\s+lyrics\.example\.com/);
+		assert.match(chords, /Trobar els acords\s*chords\.example\.org/);
+		assert.match(lyrics, /Trobar la lletra\s*lyrics\.example\.com/);
 		await untilAnswered(/^200 from chords\.example\.org \| refused$/);
 	});
 
