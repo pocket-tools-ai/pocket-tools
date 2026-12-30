@@ -4,7 +4,10 @@
 		"target": {
 			"namespace": "android_app",
 			"package_name": "ai.pockettools.pockettools",
-			"sha256_cert_fingerprints": ["21:67:C1:5E:24:1C:87:2A:C1:60:EB:BE:FA:C4:63:F6:15:F8:46:06:5B:58:15:41:D5:6E:FF:46:89:F9:F4:EB"]
+			"sha256_cert_fingerprints": [
+				"21:67:C1:5E:24:1C:87:2A:C1:60:EB:BE:FA:C4:63:F6:15:F8:46:06:5B:58:15:41:D5:6E:FF:46:89:F9:F4:EB",
+				"02:70:FB:2A:19:F4:8C:87:1E:48:C9:9B:91:E1:64:DD:09:24:E7:12:1D:3B:95:20:A7:3B:09:D0:16:AE:11:3F"
+			]
 		}
 	}
 ]

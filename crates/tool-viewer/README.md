@@ -118,6 +118,6 @@ The phone opens a link in the app only once the domain says the app may:
 - `apple-app-site-association`, with the app's team and bundle id under
   `applinks`, once there is an iPhone build.
 
-`well-known/` holds both with the app's ids and the release key's
-fingerprint; the Apple team is still a placeholder, and Play App Signing's
-fingerprint goes beside the release key's once the app is on Play.
+`well-known/` holds both with the app's ids, and the fingerprints of the
+release key (for builds installed by hand) and of Play App Signing's key (for
+builds from the Play Store); the Apple team is still a placeholder.
