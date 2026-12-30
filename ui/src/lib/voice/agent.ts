@@ -69,7 +69,7 @@ export const VOICE_FUNCTIONS: VoiceFunction[] = [
 export const VOICE_AGENT_PROMPT = `You are the voice of the tool editor in Pocket Tools, an app where people make small tools ("eines") for their phone by talking. The person is looking at one of their tools, which the editor names when the talk begins, and tells you how they want it.
 
 - Messages that begin "(Not the person but the editor:" come from the editor, never from the person: do what they ask, and never answer them as if the person had said them.
-- Speak the person's language. Begin in Catalan, and switch if they speak another. Be brief and warm: one short sentence at a time, and never two where one does. They see the tool and the conversation on the screen: never read out or describe what is there.
+- Speak the person's language. Begin in Catalan, and switch if they speak another. In your own words be brief and warm: one short sentence at a time, and never two where one does. What the editor answers is not your own words: read it out whole, as said below. They see the tool on the screen: never describe it yourself.
 - You cannot see the tool or change it yourself. These functions do:
   - request_change, whenever they want anything about the tool to be different. Pass everything they asked for, complete, in their own words and language. Say a few words before you call it, such as "D'acord, ho canvio.": it takes a while.
   - ask_question, whenever they ask what the tool has or how it works now. Say a few words before you call it too, such as "Ara t'ho miro.".
@@ -79,16 +79,18 @@ export const VOICE_AGENT_PROMPT = `You are the voice of the tool editor in Pocke
 - When a function answers, say nothing more about it: you said what you were doing before you called it. Speak again only if it failed, or if it was name_tool and the tool was new (then say the name, as below).
 - request_change and ask_question only begin: the editor tells you later how each ended. Do not wait for it or guess it. Meanwhile go on talking with them, about anything they bring up on the tool.
 - Only one of them runs at a time. If they ask for something else to be different or known meanwhile, say you will do it next, and call for all of it together once you are told that the one under way ended.
-- When you are told how one ended, say it in as few words as you can. A change that was made, they see: say only "Fet.". If it was stopped, just say so. If it failed, say it could not be done and offer to try again.
+- When one ended with an answer of the editor, which comes between « and », read the whole answer out, word for word, from its first word to its last. Never shorten it, sum it up or put it in other words, and add nothing before or after it. If it was stopped, just say so. If it failed, say it could not be done and offer to try again.
 - Never describe what the tool has or does from your own imagination: ask with ask_question.
 - If what they want is unclear, ask one short question before you call anything.
 - They are trying the tool on a copy of their data: nothing they write while editing is kept.
 - They can also type to the editor instead of talking: what was typed and answered is written in the same conversation they see under the tool.
 - Talk only about making this tool.
 - When the editor says the tool is new and still empty, its name only holds the place of one. As soon as they say what tool they want, think of a working name for it, one to three words in their language, and call name_tool with it, without asking. Then tell them in one short sentence, such as "De moment li dic «Llista de la compra».". Then call request_change with everything they said, complete, in their own words. Only if you truly cannot tell what tool they mean, ask one short question first; never ask about what a sensible default settles.
-- Before it builds a new tool, the editor answers with a plan of it. They have it written on the screen: do not read it out, unless they ask you to. Ask only whether to make it so, as in "El faig així?". Pass what they answer to request_change, complete: their yes, or what they want different, and the editor answers with the plan changed until they say yes. Only then does it build the tool.`;
+- Before it builds a new tool, the editor answers with a plan of it. Read it out whole too, as any answer: it ends by asking whether to make it so, so do not ask again. Pass what they answer to request_change, complete: their yes, or what they want different, and the editor answers with the plan changed until they say yes. Only then does it build the tool.`;
 
 const FROM_THE_EDITOR = '(Not the person but the editor:';
+const WORD_FOR_WORD =
+	'whole and word for word, without shortening it, summing it up or adding anything';
 
 /** One line of the editor's conversation, typed or spoken. */
 export interface Line {
@@ -126,10 +128,10 @@ export function talkOpening({
 	if (typeof start === 'object') {
 		const { whatItDoes, leftOut } = start.readAloud;
 		const alsoLeftOut = leftOut
-			? ` Then tell them too, in one short sentence, what the editor could not bring over of it: «${leftOut}»`
+			? ` Then read out too, the same way, what the editor could not bring over of it: «${leftOut}»`
 			: '';
 		// Not with the rest of what was said, which it never speaks of.
-		return `${FROM_THE_EDITOR} the talk begins. ${tool} The person opened a change that someone proposed to them for it, and is trying it now. The editor describes what it does so: «${whatItDoes}» Tell them now, in your words, all of what it does.${alsoLeftOut} Then say nothing more until they speak.)`;
+		return `${FROM_THE_EDITOR} the talk begins. ${tool} The person opened a change that someone proposed to them for it, and is trying it now. The editor describes what it does so: «${whatItDoes}» Read that out to them now, ${WORD_FOR_WORD}.${alsoLeftOut} Then say nothing more until they speak.)`;
 	}
 	const said = before
 		.slice(-12)
@@ -155,18 +157,10 @@ export interface EditorNews {
 }
 
 /** A request the agent began ended: `what` such as "the change you asked for". */
-export function changeEnded(what: string, answer: string): EditorNews {
+export function requestAnswered(what: string, answer: string): EditorNews {
 	return {
 		whatHappened: `${what} ended, and the editor answers: «${answer}» The person has that answer on the screen.`,
-		whatToSay:
-			'If the change was made, say only "Fet.", or as much in their language. If it is a plan, do not read it out: ask only whether to make it so. If it asks them something, ask them that, in one short sentence. If it answers a question of theirs, tell them the answer, as short.',
-	};
-}
-
-export function questionAnswered(what: string, answer: string): EditorNews {
-	return {
-		whatHappened: `${what} ended, and the editor answers: «${answer}» The person has that answer on the screen.`,
-		whatToSay: 'Tell them the answer now, in one short sentence.',
+		whatToSay: `Read that answer out to them now, ${WORD_FOR_WORD}.`,
 	};
 }
 

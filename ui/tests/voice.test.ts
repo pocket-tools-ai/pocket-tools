@@ -86,6 +86,28 @@ test('a change starts at once, and the agent hears how it ended', async () => {
 	assert.match(told[0], /El títol ara és verd\./);
 });
 
+test('the whole answer to a change or a question is read out word for word', async () => {
+	const answer =
+		'Faré una llista. Hi podràs marcar el que ja tens. El faig així?';
+	for (const [name, input] of [
+		['request_change', { request: 'una llista' }],
+		['ask_question', { question: 'què fa?' }],
+	] as const) {
+		const told: string[] = [];
+		const { calls } = editorCalls(Promise.resolve(answer));
+		calls.askQuestion = async () => answer;
+
+		await answerToolCall(name, input, calls, news =>
+			told.push(newsToSay([news])),
+		);
+		await waitForPromises();
+
+		assert.ok(told[0].includes(`«${answer}»`));
+		assert.match(told[0], /whole and word for word/);
+		assert.doesNotMatch(told[0], /short sentence|say only/);
+	}
+});
+
 test('a change that fails is told as not done', async () => {
 	const told: string[] = [];
 	const { calls } = editorCalls(Promise.reject(new Error('no ha compilat')));
@@ -154,7 +176,7 @@ test('a change request opened is read to them, and then the voice waits', () => 
 	});
 
 	assert.match(opening, /«Hi posa una paperera a cada planta\.»/);
-	assert.match(opening, /Tell them now/);
+	assert.match(opening, /Read that out to them now, whole and word for word/);
 	assert.match(opening, /say nothing more until they speak/);
 	assert.doesNotMatch(opening, /Fes-ho verd|Greet|Never speak of it/);
 	assert.doesNotMatch(opening, /could not bring over/);
@@ -175,7 +197,7 @@ test('what of a change request could not be brought over is read as that, after 
 
 	assert.match(
 		opening,
-		/what it does\..*could not bring over of it: «No s'ha pogut portar index\.html\.»/,
+		/word for word.*could not bring over of it: «No s'ha pogut portar index\.html\.»/,
 	);
 });
 

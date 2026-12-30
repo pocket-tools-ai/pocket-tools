@@ -15,10 +15,9 @@ import {
 	type EditorNews,
 	type Line,
 	VOICE_FUNCTIONS,
-	changeEnded,
 	newsToKnow,
 	newsToSay,
-	questionAnswered,
+	requestAnswered,
 	requestFailed,
 } from './agent';
 import type { Voice, VoiceCalls, VoiceOptions } from './voice';
@@ -54,11 +53,10 @@ export function lineToShow(message: RealtimeMessage): Line | undefined {
 export function startRequest(
 	what: string,
 	request: Promise<string>,
-	newsOfAnswer: (what: string, answer: string) => EditorNews,
 	tellAgent: (news: EditorNews) => void,
 ): string {
 	request.then(
-		answer => tellAgent(newsOfAnswer(what, answer)),
+		answer => tellAgent(requestAnswered(what, answer)),
 		error => tellAgent(requestFailed(what, messageOf(error))),
 	);
 	return 'It has begun. You told them already: say nothing more now. The editor will tell you how it ended.';
@@ -77,14 +75,12 @@ export async function answerToolCall(
 			return startRequest(
 				'the change you asked for',
 				calls.requestChange(text('request')),
-				changeEnded,
 				tellAgent,
 			);
 		case 'ask_question':
 			return startRequest(
 				'the question you asked',
 				calls.askQuestion(text('question')),
-				questionAnswered,
 				tellAgent,
 			);
 		case 'name_tool':
@@ -454,7 +450,6 @@ export async function startRealtimeVoice(
 		startRequest(
 			'what was under way before this talk',
 			options.requestUnderWay,
-			changeEnded,
 			tellHowItEnded,
 		);
 

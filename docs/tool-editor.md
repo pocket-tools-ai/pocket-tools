@@ -507,9 +507,9 @@ which only the first talk of an editor does. Opened on a change request, the
 first talk instead reads them what the editor said the change does, and
 what it couldn't bring over of it, and then waits; if the editor couldn't
 say what it does, the talk only waits. How a change or a question ended
-goes the same way, with how little to say of it: "Fet." for a change, which
-the person sees, and only the question for a plan, which they have on the
-screen. Told less plainly, the model
+goes the same way, and the voice reads the coding model's answer out whole and
+word for word, a plan too: it never sums it up. Whoever wants it quiet pauses
+it or talks over it. Told less plainly, the model
 answered the editor as if the person had said it.
 
 What the editor tells the voice waits until both the voice and the person
@@ -531,7 +531,7 @@ another, to say a few words before it calls, and never to describe a tool it
 cannot see. Each of its turns, and each of the person's, is a line of the
 conversation, which grows as the voice is heard; what the editor tells it is
 not. Nor is the turn that answers it, nor the one that reads a change
-request aloud: they retell what the conversation shows already. The tags it
+request aloud: they read out what the conversation shows already. The tags it
 directs its voice with, such as `[cheerful]`, are left out of what is shown.
 
 The slow calls are answered as they begin, and the agent is told later how
