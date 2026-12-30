@@ -206,7 +206,7 @@
 	"microphone_ask_hint": "Si ho permets, {tool} podrà escoltar i gravar mentre la tinguis oberta. Tothom que tingui {tool} podria arribar a sentir el que gravi.",
 	"microphone_title": "Micròfon",
 	"microphone_may_use": "Pot fer servir el micròfon",
-	"http_requests_ask": "{tool} et demana permís per fer servir internet",
+	"http_requests_ask": "{tool} et demana permís per accedir a una pàgina web",
 	"http_requests_ask_purpose": "Ho necessita per:",
 	"http_requests_title": "Connexions a internet",
 	"http_requests_hint": "L'eina no es pot connectar enlloc més.",

@@ -206,7 +206,7 @@
 	"microphone_ask_hint": "If you allow it, {tool} can listen and record while you have it open. Everyone who has {tool} could get to hear what it records.",
 	"microphone_title": "Microphone",
 	"microphone_may_use": "May use the microphone",
-	"http_requests_ask": "{tool} asks to use the internet",
+	"http_requests_ask": "{tool} asks to access a web page",
 	"http_requests_ask_purpose": "It needs this to:",
 	"http_requests_title": "Internet connections",
 	"http_requests_hint": "The tool can connect nowhere else.",
