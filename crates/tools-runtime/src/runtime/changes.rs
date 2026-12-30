@@ -25,6 +25,7 @@ pub struct ToolsSnapshot {
     records: Vec<ToolRecord>,
     decided_permissions: HashMap<(ToolId, FunctionHash), DecidedPermissions>,
     microphone_permissions: HashMap<ToolId, Permission>,
+    outside_links_permissions: HashMap<ToolId, Permission>,
     external_domain_permissions: HashMap<ToolId, BTreeMap<ExternalDomain, Permission>>,
     dismissed_change_requests: HashMap<ToolId, HashSet<OpHash>>,
     seen_change_request_answers: HashMap<ToolId, HashSet<OpHash>>,
@@ -62,10 +63,17 @@ impl ToolsSnapshot {
                 tell(ToolsChange::Tool { tool_id: caller });
             }
         }
-        let (now, then) = (&self.microphone_permissions, &before.microphone_permissions);
-        for tool_id in now.keys().chain(then.keys()) {
-            if now.get(tool_id) != then.get(tool_id) {
-                tell(ToolsChange::Tool { tool_id: *tool_id });
+        for (now, then) in [
+            (&self.microphone_permissions, &before.microphone_permissions),
+            (
+                &self.outside_links_permissions,
+                &before.outside_links_permissions,
+            ),
+        ] {
+            for tool_id in now.keys().chain(then.keys()) {
+                if now.get(tool_id) != then.get(tool_id) {
+                    tell(ToolsChange::Tool { tool_id: *tool_id });
+                }
             }
         }
         let (now, then) = (
@@ -120,6 +128,7 @@ impl ToolsRuntime {
             records: personal.tools.clone(),
             decided_permissions: personal.decided_permissions.clone(),
             microphone_permissions: personal.microphone_permissions.clone(),
+            outside_links_permissions: personal.outside_links_permissions.clone(),
             external_domain_permissions: personal.external_domain_permissions.clone(),
             dismissed_change_requests: personal.dismissed_change_requests.clone(),
             seen_change_request_answers: personal.seen_change_request_answers.clone(),

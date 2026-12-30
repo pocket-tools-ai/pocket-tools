@@ -96,6 +96,10 @@ pub(crate) enum PersonalOp {
         tool_id: ToolId,
         permission: Permission,
     },
+    SetOutsideLinksPermission {
+        tool_id: ToolId,
+        permission: Permission,
+    },
     SetExternalDomainPermission {
         tool_id: ToolId,
         domain: ExternalDomain,
@@ -125,6 +129,7 @@ pub(crate) struct PersonalSpaceContents {
     /// By the tool that calls and the function.
     pub decided_permissions: HashMap<(ToolId, FunctionHash), DecidedPermissions>,
     pub microphone_permissions: HashMap<ToolId, Permission>,
+    pub outside_links_permissions: HashMap<ToolId, Permission>,
     /// A domain that is not here is undecided.
     pub external_domain_permissions: HashMap<ToolId, BTreeMap<ExternalDomain, Permission>>,
     pub dismissed_change_requests: HashMap<ToolId, HashSet<OpHash>>,
@@ -166,6 +171,7 @@ impl PersonalSpaceContents {
                 self.decided_permissions
                     .retain(|(caller, _), _| *caller != tool_id);
                 self.microphone_permissions.remove(&tool_id);
+                self.outside_links_permissions.remove(&tool_id);
                 self.external_domain_permissions.remove(&tool_id);
                 self.dismissed_change_requests.remove(&tool_id);
                 self.seen_change_request_answers.remove(&tool_id);
@@ -188,6 +194,12 @@ impl PersonalSpaceContents {
                 permission,
             } => {
                 self.microphone_permissions.insert(tool_id, permission);
+            }
+            PersonalOp::SetOutsideLinksPermission {
+                tool_id,
+                permission,
+            } => {
+                self.outside_links_permissions.insert(tool_id, permission);
             }
             PersonalOp::SetExternalDomainPermission {
                 tool_id,

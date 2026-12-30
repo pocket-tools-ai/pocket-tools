@@ -147,10 +147,11 @@ its own policy to change.
   site what identifies the phone.
 - It opens no windows and leads the app nowhere: its frame is as sandboxed as
   the tool's.
-- **It learns the address of the tool**, its id, as a site learns which one shows
-  its page, and nothing more of it. Some show nothing without: YouTube says
+- **It learns the address of the tool**, from the `Referer` and from
+  `location.ancestorOrigins`. Some show nothing without a `Referer`: YouTube says
   "error 153". Only Android and Windows serve tools from an address that a
-  browser tells, so there it is told, and on the other systems it isn't.
+  browser sends as one. That address must not have the tool's id in it, which is
+  its network's; today it does (see "Not done").
 - What the page itself loads and keeps (cookies too) is the browser's business,
   as on any web.
 
@@ -189,6 +190,10 @@ In the end-to-end tests a server of the test's stands for every domain
 
 ## Not done
 
+A [link](outside-links.md) to another domain opens outside the tool.
+
+- **A tool's address gives its id away** to the pages it shows. Whoever has the
+  id can join the tool's network and work out its public topics.
 - A page can't load pictures or sound of another domain by their URL: it fetches
   them.
 - A tool and a page it shows can't send each other messages (`postMessage`), so

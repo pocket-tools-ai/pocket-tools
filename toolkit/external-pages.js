@@ -4,6 +4,9 @@
 // such frame load, so this gives the frame, in place of the page's address,
 // one of the app's that shows it, once the person lets the tool connect there.
 (() => {
+	// Whole: where the frame has no origin, as on the web, a script has no
+	// address of its own to import from.
+	const toolApi = new URL('./__api.js', location.href).href;
 	// No address a tool would give: one that empties its frame meanwhile, with
 	// `about:blank`, wants no page any more.
 	const WAITING = 'about:blank#waiting';
@@ -32,7 +35,7 @@
 		const isNewest = () => newestOpening.get(frame) === opening;
 		give(frame, WAITING);
 		try {
-			const { openExternalPage } = await import('./__api.js');
+			const { openExternalPage } = await import(toolApi);
 			const address = await openExternalPage(url);
 			if (isNewest()) give(frame, address);
 		} catch (error) {

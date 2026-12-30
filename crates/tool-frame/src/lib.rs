@@ -17,6 +17,8 @@ pub const EXTERNAL_PAGES_SCRIPT_PATH: &str = "__external-pages.js";
 const EXTERNAL_PAGES_SCRIPT: &str = include_str!("../../../toolkit/external-pages.js");
 /// In the tool's own folder too: its frames can show nothing else.
 pub const EXTERNAL_PAGES_PREFIX: &str = "__external-pages/";
+pub const OUTSIDE_LINKS_PATH: &str = "__outside-links.js";
+const OUTSIDE_LINKS: &str = include_str!("../../../toolkit/outside-links.js");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FolderRequest<'a> {
@@ -26,6 +28,7 @@ pub enum FolderRequest<'a> {
     ExternalPagesScript,
     /// By its id, which whoever opened it for the tool knows.
     ExternalPage(&'a str),
+    OutsideLinks,
     Blob(BlobHash),
     File(&'a str),
 }
@@ -46,6 +49,9 @@ impl<'a> FolderRequest<'a> {
         }
         if let Some(id) = file_path.strip_prefix(EXTERNAL_PAGES_PREFIX) {
             return Some(FolderRequest::ExternalPage(id));
+        }
+        if file_path == OUTSIDE_LINKS_PATH {
+            return Some(FolderRequest::OutsideLinks);
         }
         if let Some(hash) = file_path.strip_prefix(TOOL_BLOBS_PREFIX) {
             return Some(FolderRequest::Blob(hash.parse().ok()?));
@@ -125,6 +131,10 @@ pub fn serve(
             bytes: EXTERNAL_PAGES_SCRIPT.as_bytes().to_vec(),
             mime: Some("text/javascript".to_string()),
         },
+        (FolderRequest::OutsideLinks, _) => FolderFile {
+            bytes: OUTSIDE_LINKS.as_bytes().to_vec(),
+            mime: Some("text/javascript".to_string()),
+        },
         (_, Some(found)) => found,
         (_, None) => return empty_response(StatusCode::NOT_FOUND),
     };
@@ -190,7 +200,7 @@ pub fn with_first_scripts(page: &[u8]) -> Vec<u8> {
     with_tag_after_doctype(
         page,
         &format!(
-            "<script src=\"./{ERROR_REPORTER_PATH}\"></script><script src=\"./{FETCH_PATH}\"></script><script src=\"./{EXTERNAL_PAGES_SCRIPT_PATH}\"></script>"
+            "<script src=\"./{ERROR_REPORTER_PATH}\"></script><script src=\"./{FETCH_PATH}\"></script><script src=\"./{EXTERNAL_PAGES_SCRIPT_PATH}\"></script><script src=\"./{OUTSIDE_LINKS_PATH}\"></script>"
         ),
     )
 }
@@ -268,13 +278,17 @@ mod tests {
     }
 
     #[test]
-    fn the_tools_page_has_the_apps_fetch_before_any_code_of_its_own() {
+    fn the_tools_page_has_the_apps_fetch_and_links_before_any_code_of_its_own() {
         let page = served(TOOL_PAGE_PATH, Some(b"<script>go()</script>"), None);
         let page = String::from_utf8(page.into_body()).unwrap();
         assert!(page.find(FETCH_PATH) < page.find("go()"));
         let fetch = served(FETCH_PATH, None, None);
         assert_eq!(fetch.body().as_slice(), FETCH.as_bytes());
         assert_eq!(fetch.headers()[header::CONTENT_TYPE], "text/javascript");
+        assert!(page.find(OUTSIDE_LINKS_PATH) < page.find("go()"));
+        let links = served(OUTSIDE_LINKS_PATH, None, None);
+        assert_eq!(links.body().as_slice(), OUTSIDE_LINKS.as_bytes());
+        assert_eq!(links.headers()[header::CONTENT_TYPE], "text/javascript");
     }
 
     #[test]

@@ -23,8 +23,9 @@
 	}
 
 	/** Calls wait for `ready`, so the tool loads before what answers it is there.
-	 * Without `askForMicrophone`, the tool gets no microphone, and without
-	 * `onShare` it can't share. */
+	 * Without `askForMicrophone`, the tool gets no microphone, without
+	 * `onShare` it can't share, and without `onOutsideLink` its links to the web
+	 * open nothing. */
 	let {
 		api,
 		ready = Promise.resolve(),
@@ -34,6 +35,7 @@
 		onPageError,
 		askForMicrophone,
 		onShare,
+		onOutsideLink,
 		frame = $bindable(),
 	}: {
 		api: ToolAnswerer;
@@ -44,6 +46,7 @@
 		onPageError?: (error: PageError) => void;
 		askForMicrophone?: () => Promise<void>;
 		onShare?: (shared: SharedFromTool) => Promise<void>;
+		onOutsideLink?: (address: string) => Promise<void>;
 		frame?: HTMLIFrameElement;
 	} = $props();
 
@@ -72,6 +75,7 @@
 		| { kind: 'abandon'; id: number }
 		| { kind: 'microphone'; id: number }
 		| ({ kind: 'share'; id: number } & SharedFromTool)
+		| { kind: 'outsideLink'; id: number; url: unknown }
 		| { kind: 'route'; route: unknown }
 		| { kind: 'pageError'; error: unknown }
 	);
@@ -123,6 +127,12 @@
 		});
 	}
 
+	async function answerOutsideLink(address: unknown) {
+		if (!onOutsideLink)
+			throw new Error('no link opens where the tool is shown now');
+		await onOutsideLink(String(address));
+	}
+
 	function onMessage(event: MessageEvent<ToolMessage>) {
 		if (event.source !== frame?.contentWindow || event.data.toolApi !== true) {
 			return;
@@ -135,6 +145,8 @@
 			answerWith(message.id, answerAboutMicrophone);
 		if (message.kind === 'share')
 			answerWith(message.id, () => answerShare(message));
+		if (message.kind === 'outsideLink')
+			answerWith(message.id, () => answerOutsideLink(message.url));
 		if (message.kind === 'route' && typeof message.route === 'string') {
 			onRoute?.(message.route);
 		}

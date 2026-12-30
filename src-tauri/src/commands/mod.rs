@@ -9,6 +9,7 @@ pub mod gateway;
 pub mod identity;
 pub mod microphone;
 pub mod notifications;
+pub mod outside_links;
 pub mod tool_calls;
 pub mod tools;
 

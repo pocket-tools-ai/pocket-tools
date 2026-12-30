@@ -39,6 +39,7 @@ async fn find(
             FolderRequest::ToolApi
             | FolderRequest::ErrorReporter
             | FolderRequest::Fetch
+            | FolderRequest::OutsideLinks
             | FolderRequest::ExternalPagesScript
             | FolderRequest::ExternalPage(_),
             _,

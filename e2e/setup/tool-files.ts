@@ -54,6 +54,7 @@ const VIEWABLE_PAGE = `<!doctype html>
 			<ul id="items"></ul>
 			<button id="add" type="button">Afegeix pa</button>
 			<p id="error"></p>
+			<a id="recipe" href="http://localhost:9/recepta">Recepta</a>
 		</main>
 		<main id="detail" hidden>
 			<button id="back" type="button">Enrere</button>
@@ -199,6 +200,18 @@ async function show(listening) {
 }
 document.getElementById('listen').addEventListener('click', () => show(microphones.getUserMedia({ audio: true })));
 document.getElementById('sneak').addEventListener('click', () => show(unwrapped({ audio: true })));
+`;
+
+const LINKING_PAGE = `<!doctype html>
+<meta charset="utf-8" />
+<a id="song" href="https://www.youtube.com/watch?v=abc">Escolta-la</a>
+<button id="lyrics" type="button">Lletra</button>
+<script type="module" src="app.js"></script>
+`;
+
+const LINKING_SCRIPT = `document.getElementById('lyrics').addEventListener('click', () => {
+	window.open('https://lyrics.example.com/song');
+});
 `;
 
 const CONNECTING_PAGE = `<!doctype html>
@@ -416,6 +429,11 @@ const CHANGES = {
 		rename(tool, 'Escolta');
 		write(tool, ui('index.html'), LISTENING_PAGE);
 		write(tool, ui('app.js'), LISTENING_SCRIPT);
+	},
+	linking: tool => {
+		rename(tool, 'Cançoner');
+		write(tool, ui('index.html'), LINKING_PAGE);
+		write(tool, ui('app.js'), LINKING_SCRIPT);
 	},
 	connecting: tool => {
 		rename(tool, 'Cançoner');

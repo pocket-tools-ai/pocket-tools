@@ -24,6 +24,7 @@
 	import { mutate } from '../lib/queries/client';
 	import type { FirstRequest } from '../lib/show-editor';
 	import { externalDomainDialogs } from '../lib/external-domain-dialogs';
+	import { OutsideLinks } from '../lib/outside-links';
 	import { ToolApi } from '../lib/tool-api';
 	import { draftIconUrl, toolFileUrl } from '../lib/tool-files';
 	import { m } from '../lib/paraglide/messages.js';
@@ -49,6 +50,8 @@
 		closing.signal,
 		externalDomainDialogs(),
 	);
+
+	const outsideLinks = new OutsideLinks(closing.signal);
 
 	const access = new GatewayAccess();
 	const conversation = new Conversation(editorId, access);
@@ -234,6 +237,8 @@
 								<ToolFrame
 									{api}
 									src={toolFileUrl(`${editorId}.draft`, 'index.html')}
+									onOutsideLink={address =>
+										outsideLinks.openFromDraft(draft.name, address)}
 								/>
 							{/key}
 						{/if}

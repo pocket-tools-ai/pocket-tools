@@ -510,6 +510,7 @@ impl OpenTools {
             FolderRequest::ToolApi
             | FolderRequest::ErrorReporter
             | FolderRequest::Fetch
+            | FolderRequest::OutsideLinks
             | FolderRequest::ExternalPagesScript
             // Only the app opens them.
             | FolderRequest::ExternalPage(_) => None,

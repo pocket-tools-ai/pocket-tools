@@ -14,6 +14,7 @@
 	import { bridgedCallTitle, namesOfGranted } from '../lib/bridged-call-title';
 	import { saveExternalDomainPermission } from '../lib/external-domain-dialogs';
 	import { saveMicrophonePermission } from '../lib/microphone';
+	import { saveOutsideLinksPermission } from '../lib/outside-links';
 	import { m } from '../lib/paraglide/messages.js';
 	import { toolQueries } from '../lib/queries/tools';
 
@@ -29,6 +30,7 @@
 	const asksNothing = $derived(
 		callPermissions.data?.length === 0 &&
 			!tool?.microphonePermission &&
+			!tool?.outsideLinksPermission &&
 			tool?.externalDomains.length === 0,
 	);
 </script>
@@ -91,21 +93,43 @@
 			</List>
 		{/if}
 
-		{#if tool.microphonePermission}
+		{#if tool.microphonePermission || tool.outsideLinksPermission}
 			<BlockTitle>{m.system_permissions_title()}</BlockTitle>
 			<List insetIos strongIos dividersIos>
-				<ListItem
-					title={m.microphone_title()}
-					data-testid="tool-permissions-microphone"
-				>
-					{#snippet after()}
-						<PermissionSwitch
-							isGranted={tool.microphonePermission === 'granted'}
-							save={isLet =>
-								saveMicrophonePermission(toolId, isLet ? 'granted' : 'denied')}
-						/>
-					{/snippet}
-				</ListItem>
+				{#if tool.microphonePermission}
+					<ListItem
+						title={m.microphone_title()}
+						data-testid="tool-permissions-microphone"
+					>
+						{#snippet after()}
+							<PermissionSwitch
+								isGranted={tool.microphonePermission === 'granted'}
+								save={isLet =>
+									saveMicrophonePermission(
+										toolId,
+										isLet ? 'granted' : 'denied',
+									)}
+							/>
+						{/snippet}
+					</ListItem>
+				{/if}
+				{#if tool.outsideLinksPermission}
+					<ListItem
+						title={m.outside_links_title()}
+						data-testid="tool-permissions-outside-links"
+					>
+						{#snippet after()}
+							<PermissionSwitch
+								isGranted={tool.outsideLinksPermission === 'granted'}
+								save={isLet =>
+									saveOutsideLinksPermission(
+										toolId,
+										isLet ? 'granted' : 'denied',
+									)}
+							/>
+						{/snippet}
+					</ListItem>
+				{/if}
 			</List>
 		{/if}
 	{/if}
