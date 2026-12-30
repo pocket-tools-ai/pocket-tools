@@ -59,7 +59,7 @@
 <style>
 	.orb {
 		--level: 0;
-		--size: 44px;
+		--size: 48px;
 		position: relative;
 		display: grid;
 		flex: none;

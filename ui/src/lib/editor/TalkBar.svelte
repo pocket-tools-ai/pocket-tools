@@ -109,7 +109,7 @@
 		height: 48px;
 		border: 0;
 		border-radius: 24px;
-		padding: 0 8px 0 4px;
+		padding: 0 8px 0 0;
 		background: none;
 		color: var(--f7-text-color);
 		font: inherit;
