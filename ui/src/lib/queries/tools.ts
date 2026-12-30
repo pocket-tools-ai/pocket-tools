@@ -15,14 +15,16 @@ export interface Tool {
 function toolWithNameAndIcon({
 	id,
 	manifest,
+	runningBundle,
 	isIdentityTool,
-}: Pick<InstalledTool, 'id' | 'manifest'> & {
+}: Pick<InstalledTool, 'id' | 'manifest' | 'runningBundle'> & {
 	isIdentityTool?: boolean;
 }): Tool {
 	if (!manifest) return { id, name: m.tool_broken() };
 	// The app made it: its files are the same in every language.
 	const name = isIdentityTool ? m.identity_title() : manifest.name;
-	return { id, name, iconUrl: toolIconUrl(id, manifest.icon) };
+	const iconUrl = toolIconUrl(id, manifest.icon, runningBundle);
+	return { id, name, iconUrl };
 }
 
 export type InstalledTools = (Tool & {

@@ -20,13 +20,27 @@ export function toolFileUrl(folder: string, path: string) {
 }
 
 /** At its own address: it is not among the page's files. */
-export function toolIconUrl(toolId: string, icon: string) {
-	return toolFileUrl(`${toolId}.icon`, icon);
+export function toolIconUrl(
+	toolId: string,
+	icon: string,
+	runningBundle: string,
+) {
+	return toolFileUrl(
+		`${toolId}.icon`,
+		withVersionToFetchAnew(icon, runningBundle),
+	);
 }
 
-/** `version` only so a changed icon is fetched anew. */
 export function draftIconUrl(editorId: string, version: string) {
-	return toolFileUrl(`${editorId}.draft-icon`, `icon?v=${version}`);
+	return toolFileUrl(
+		`${editorId}.draft-icon`,
+		withVersionToFetchAnew('icon', version),
+	);
+}
+
+/** An image is not loaded again while its address stays the same. */
+function withVersionToFetchAnew(path: string, version: string) {
+	return `${path}?v=${version}`;
 }
 
 function folderUrl(labels: string) {
