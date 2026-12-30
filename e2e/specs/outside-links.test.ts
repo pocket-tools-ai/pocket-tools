@@ -11,6 +11,7 @@ import {
 	inToolWindow,
 	leaveTool,
 	openTool,
+	tapInToolAsAPerson,
 	toolAction,
 } from '../setup/gestures.ts';
 import { toolFile } from '../setup/tool-files.ts';
@@ -24,8 +25,11 @@ describe('a tool with links to the web', () => {
 	const SONG = 'https://www.youtube.com/watch?v=abc';
 	const LYRICS = 'https://lyrics.example.com/song';
 
-	const tap = (link: 'song' | 'lyrics') =>
-		inToolFrame(marta, () => marta.browser.$(`#${link}`).click());
+	const tap = async (link: 'song' | 'lyrics') => {
+		// One link a second opens at most, and a dialog may still be fading out.
+		await marta.browser.pause(1000);
+		await tapInToolAsAPerson(marta, 'Cançoner', `#${link}`);
+	};
 
 	const untilOpened = (expected: string[]) =>
 		marta.browser.waitUntil(
@@ -33,11 +37,20 @@ describe('a tool with links to the web', () => {
 			{ timeoutMsg: `the system was never given ${expected.join(', ')}` },
 		);
 
-	step('asks about each until the person says always', async () => {
+	step('opens none that the tool taps by itself', async () => {
 		marta = await devices.launchToInstall(
 			'marta',
 			toolFile('linking', devices.dir),
 		);
+		await inToolFrame(marta, () => marta.browser.$('#song').click());
+		await marta.browser.pause(1000);
+		await inToolWindow(marta, async () => {
+			assert.equal(await marta.$('permission-reason').isExisting(), false);
+		});
+		assert.deepEqual(opened(), []);
+	});
+
+	step('asks about each until the person says always', async () => {
 		await tap('song');
 		await inToolWindow(marta, async () => {
 			await marta.$('permission-reason').waitForDisplayed();
@@ -53,8 +66,6 @@ describe('a tool with links to the web', () => {
 		await tap('lyrics');
 		await answerInToolWindow(marta, 'permission-allow');
 		await untilOpened([SONG, LYRICS]);
-		// One link a second opens at most.
-		await marta.browser.pause(1000);
 		await tap('song');
 		await untilOpened([SONG, LYRICS, SONG]);
 	});

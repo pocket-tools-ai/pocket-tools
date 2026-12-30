@@ -4,6 +4,9 @@
 // it. The frame itself can go nowhere else.
 (() => {
 	const toolFolder = new URL('./', location.href).href;
+	// Whole: where the frame has no origin, as on the web, a script has no
+	// address of its own to import from.
+	const toolApi = new URL('./__api.js', location.href).href;
 
 	function outsideAddress(address) {
 		let url;
@@ -19,7 +22,7 @@
 
 	async function askAppToOpen(url) {
 		try {
-			const { openOutsideLink } = await import('./__api.js');
+			const { openOutsideLink } = await import(toolApi);
 			await openOutsideLink(url);
 		} catch (error) {
 			console.warn(`${url} was not opened:`, error);

@@ -39,8 +39,11 @@ function toolFetch(answer: (sent: Sent) => object | Promise<object>) {
 		'window',
 		'location',
 		'loadToolApi',
-		FETCH.replace("import('./__api.js')", 'loadToolApi()'),
-	)(window, { origin: 'http://tool.songs.localhost' }, loadToolApi);
+		FETCH.replace("import(toolApi)", 'loadToolApi()'),
+	)(window, {
+		origin: 'http://tool.songs.localhost',
+		href: 'http://tool.songs.localhost/index.html',
+	}, loadToolApi);
 	return { fetch: window.fetch as unknown as typeof fetch, filesFetched };
 }
 

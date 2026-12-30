@@ -122,6 +122,30 @@ export async function inToolFrame<T>(
 	});
 }
 
+/** For what a tool may do only as the person taps. */
+export async function tapInToolAsAPerson(
+	app: App,
+	toolName: string,
+	selector: string,
+) {
+	const boxOf = (selector: string) =>
+		app.browser.execute(selector => {
+			const { x, y, width, height } = document
+				.querySelector(selector)!
+				.getBoundingClientRect();
+			return { x, y, width, height };
+		}, selector);
+	const frame = await inToolWindow(app, () =>
+		boxOf('[data-testid="tool-frame"]'),
+	);
+	const target = await inToolFrame(app, () => boxOf(selector));
+	await app.tapInWindow(
+		toolName,
+		frame.x + target.x + target.width / 2,
+		frame.y + target.y + target.height / 2,
+	);
+}
+
 export async function answerInToolWindow(app: App, button: string) {
 	await inToolWindow(app, async () => {
 		await app.$(button).waitForClickable();
