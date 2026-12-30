@@ -22,6 +22,16 @@ pub async fn broken_tools(tools: State<'_, ToolsRuntime>) -> Result<Vec<BrokenTo
     Ok(tools.broken_tools().await)
 }
 
+/// For opening one, which must not wait for the others. `None` if it works.
+#[tauri::command]
+#[specta::specta]
+pub async fn broken_tool(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+) -> Result<Option<BrokenTool>, CommandError> {
+    Ok(tools.broken_tool(tool_id).await)
+}
+
 /// Empty until the person says it; `None` where there never was an identity tool.
 #[tauri::command]
 #[specta::specta]

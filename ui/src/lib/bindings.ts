@@ -9,6 +9,8 @@ export const commands = {
 	installedTools: (options?: InvokeOptions) => __TAURI_INVOKE<InstalledTool[]>("installed_tools", undefined, options),
 	/**  Apart from the list, which shows at once: this compiles every tool. */
 	brokenTools: (options?: InvokeOptions) => __TAURI_INVOKE<BrokenTool[]>("broken_tools", undefined, options),
+	/**  For opening one, which must not wait for the others. `None` if it works. */
+	brokenTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<BrokenTool | null>("broken_tool", { toolId }, options),
 	/**  Empty until the person says it; `None` where there never was an identity tool. */
 	identityName: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("identity_name", undefined, options),
 	/**  In base64. */

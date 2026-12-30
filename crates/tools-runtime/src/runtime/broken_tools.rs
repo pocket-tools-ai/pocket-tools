@@ -31,16 +31,21 @@ impl ToolsRuntime {
     pub async fn broken_tools(&self) -> Vec<BrokenTool> {
         let mut broken = Vec::new();
         for record in self.tool_records() {
-            let tool_id = record.tool_id;
-            if let Err(ToolsRuntimeError::Tool(problems)) = self.compiled_tool(tool_id).await {
-                log::warn!("{tool_id} no longer works: {problems}");
-                broken.push(BrokenTool {
-                    tool_id,
-                    can_be_repaired: self.tool_to_edit(tool_id).await.is_ok(),
-                });
-            }
+            broken.extend(self.broken_tool(record.tool_id).await);
         }
         broken
+    }
+
+    /// None if it works.
+    pub async fn broken_tool(&self, tool_id: ToolId) -> Option<BrokenTool> {
+        let Err(ToolsRuntimeError::Tool(problems)) = self.compiled_tool(tool_id).await else {
+            return None;
+        };
+        log::warn!("{tool_id} no longer works: {problems}");
+        Some(BrokenTool {
+            tool_id,
+            can_be_repaired: self.tool_to_edit(tool_id).await.is_ok(),
+        })
     }
 
     pub async fn tool_to_edit(&self, tool_id: ToolId) -> Result<ToolToEdit, ToolsRuntimeError> {

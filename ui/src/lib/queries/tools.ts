@@ -3,7 +3,6 @@ import { queryOptions } from '@tanstack/svelte-query';
 import { type BrokenTool, type InstalledTool, commands } from '../bindings';
 import { m } from '../paraglide/messages.js';
 import { toolIconUrl } from '../tool-files';
-import { queryClient } from './client';
 import { keys } from './keys';
 
 export interface Tool {
@@ -91,9 +90,9 @@ export const toolQueries = {
 export async function findBrokenTool(
 	toolId: string,
 ): Promise<BrokenTool | undefined> {
-	const broken = await queryClient.query(toolQueries.broken()).catch(error => {
-		console.error('Could not tell which tools are broken', error);
-		return [];
+	const broken = await commands.brokenTool(toolId).catch(error => {
+		console.error(`Could not tell whether ${toolId} is broken`, error);
+		return null;
 	});
-	return broken.find(tool => tool.toolId === toolId);
+	return broken ?? undefined;
 }

@@ -54,6 +54,8 @@ fn compile_what_works(bundle: ToolBundle) -> (Option<Tool>, Vec<Problem>) {
     let files = bundle.files();
     let mut problems = Vec::new();
     let manifest = layout::manifest(files, &mut problems);
+    // One that can't be read whole must not hide what else is wrong.
+    let manifest = manifest.or_else(|| bundle.name_and_icon());
     let icon = manifest.as_ref().and_then(|manifest| {
         problems.extend(layout::misplaced(files, manifest));
         layout::icon(files, manifest, &mut problems)
@@ -117,9 +119,7 @@ fn compile_what_works(bundle: ToolBundle) -> (Option<Tool>, Vec<Problem>) {
         history,
         rules_hash,
         genesis,
-        manifest: manifest
-            .or_else(|| bundle.name_and_icon())
-            .unwrap_or_default(),
+        manifest: manifest.unwrap_or_default(),
         icon: icon.unwrap_or_default(),
         bundle,
         functions,

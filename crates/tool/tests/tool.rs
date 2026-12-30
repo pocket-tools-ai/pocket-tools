@@ -445,6 +445,22 @@ fn what_every_later_version_carries_is_beyond_repair() {
 }
 
 #[test]
+fn a_manifest_that_cant_be_read_hides_nothing_else_that_is_wrong() {
+    let works = word_list().bundle().made_by_fictional_author("Marta");
+    let with = |path: &str| {
+        let mut files = works.files().clone();
+        let manifest = r#"{ "name": "Paraules", "icon": "icon.svg", "saidByAnOlderApp": true }"#;
+        files.insert("manifest.json".to_string(), manifest.into());
+        files.insert(path.to_string(), "".into());
+        ToolBundle::new(files).unwrap().compile_for_repair()
+    };
+    let problems = with("notes.txt").unwrap().problems;
+    let files: Vec<&str> = problems.iter().map(|it| it.file.as_str()).collect();
+    assert_eq!(files, ["manifest.json", "notes.txt"]);
+    assert!(with("rules/notes.txt").is_err());
+}
+
+#[test]
 fn a_tool_that_doesnt_even_say_its_name_can_be_repaired_too() {
     let works = word_list().bundle().made_by_fictional_author("Marta");
     let mut files = works.files().clone();
