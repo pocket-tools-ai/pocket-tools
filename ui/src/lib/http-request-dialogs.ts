@@ -26,7 +26,6 @@ export function httpRequestDialogs(toolId?: string): HttpRequestDecisions {
 				{
 					title: m.http_requests_ask({ tool: escapeHtml(toolName) }),
 					text: permissionReason({
-						intro: m.http_requests_ask_purpose(),
 						reason: purpose,
 						withWhom: domain,
 						iconUrl: globeUrl,
