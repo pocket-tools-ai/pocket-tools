@@ -43,19 +43,12 @@ export function httpRequestDialogs(toolId?: string): HttpRequestDecisions {
 }
 
 function question(tool: string, domains: DomainWithPurpose[]) {
-	const isOne = domains.length === 1;
 	return {
-		title: isOne
-			? m.http_requests_ask_one({ tool })
-			: m.http_requests_ask_several({ tool }),
+		title: m.http_requests_ask({ tool }),
 		text: m.http_requests_ask_purpose(),
 		cssClass: 'http-requests-dialog',
 		mountContent(target: HTMLElement) {
 			const list = mount(HttpRequestDomains, { target, props: { domains } });
-			const reassurance = document.createElement('div');
-			reassurance.className = 'dialog-text';
-			reassurance.innerHTML = m.http_requests_ask_hint({ tool });
-			target.append(reassurance);
 			return () => void unmount(list);
 		},
 	};

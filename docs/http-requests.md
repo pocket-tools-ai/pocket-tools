@@ -57,9 +57,9 @@ none has come for 100 ms and asks about all their domains, each with its purpose
 all of them: to let some and not others there is the manage page. Requests that come while it
 asks wait for the next question.
 
-The question leads with what each is for, and says what the tool can and can't
-send there. A name such as `lrclib.net`, or "get and send things", only
-frightens whoever doesn't know what a domain is.
+The question is what each is for and little more. A name such as `lrclib.net`,
+or "get and send things", only frightens whoever doesn't know what a domain is;
+"go to these websites" sounds as if it took them there.
 
 A new version that lists one more domain gets nothing from it until then, since
 nobody has said anything of it. In the tool's manage page there is a switch for
