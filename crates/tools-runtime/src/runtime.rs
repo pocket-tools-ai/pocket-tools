@@ -345,6 +345,8 @@ pub async fn run_blocking<T: Send + 'static>(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
     use crate::testing::{Device, MemRelay, record, shopping_list, wait_for_changes};
 
@@ -360,7 +362,7 @@ mod tests {
         let manifest = Some(Manifest {
             name: "Compra".to_string(),
             icon: "icon.svg".to_string(),
-            http_request_domains: Vec::new(),
+            http_request_domains: BTreeMap::new(),
         });
         let listed = InstalledTool {
             id: compra,

@@ -184,10 +184,18 @@ function connectingTool(says: (domains: string[]) => HttpRequestAnswer) {
 		const allowedForNow = call[6];
 		if (granted.has(domain) || allowedForNow.includes(domain))
 			return { value: `from ${domain}` };
-		return { httpRequestDomainToDecide: { toolName: 'Cançoner', domain } };
+		return {
+			httpRequestDomainToDecide: {
+				toolName: 'Cançoner',
+				domain,
+				purpose: 'trobar cançons',
+			},
+		};
 	};
 	const person: HttpRequestDecisions = {
-		async decideHttpRequestDomains(_toolName, domains) {
+		async decideHttpRequestDomains(_toolName, asked) {
+			const domains = asked.map(({ domain }) => domain);
+			assert.ok(asked.every(({ purpose }) => purpose === 'trobar cançons'));
 			questions.push(domains);
 			const answer = says(domains);
 			for (const domain of answer.kept) granted.add(domain);
@@ -196,7 +204,8 @@ function connectingTool(says: (domains: string[]) => HttpRequestAnswer) {
 	};
 	const open = () => {
 		const api = new ToolApi({ tool: 'songs' }, undefined, undefined, person);
-		return (domain: string) => api.call('httpRequest', [domain]);
+		return (domain: string, abandoned?: AbortSignal) =>
+			api.call('httpRequest', [domain], abandoned);
 	};
 	return { questions, open };
 }
@@ -205,7 +214,7 @@ test('requests made at once are asked about in one question', async () => {
 	const { questions, open } = connectingTool(KEPT);
 	const request = open();
 	const answers = await Promise.all(
-		['lrclib.net', 'lacuerda.net', 'lrclib.net'].map(request),
+		['lrclib.net', 'lacuerda.net', 'lrclib.net'].map(domain => request(domain)),
 	);
 	assert.deepEqual(answers, [
 		'from lrclib.net',
@@ -228,7 +237,7 @@ test('of several domains, only those chosen are connected to', async () => {
 	const { open } = connectingTool(() => FOR_NOW(['lrclib.net']));
 	const request = open();
 	const [chosen, other] = await Promise.allSettled(
-		['lrclib.net', 'lacuerda.net'].map(request),
+		['lrclib.net', 'lacuerda.net'].map(domain => request(domain)),
 	);
 	assert.equal(chosen.status, 'fulfilled');
 	assert.equal(other.status, 'rejected');
@@ -249,6 +258,20 @@ test('a domain left undecided is refused and not asked about again', async () =>
 	const request = open();
 	await assert.rejects(request('lrclib.net'), /did not let/);
 	await assert.rejects(request('lrclib.net'), /did not let/);
+	assert.equal(questions.length, 1);
+});
+
+test('a request abandoned while the person decides is never sent', async () => {
+	const { questions, open } = connectingTool(domains => {
+		abandoning.abort();
+		return KEPT(domains);
+	});
+	const abandoning = new AbortController();
+	const request = open();
+	await assert.rejects(request('lrclib.net', abandoning.signal), {
+		name: 'AbortError',
+	});
+	assert.equal(await request('lrclib.net'), 'from lrclib.net');
 	assert.equal(questions.length, 1);
 });
 

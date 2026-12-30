@@ -1,34 +1,45 @@
 <script lang="ts">
-	import { List, ListItem } from 'framework7-svelte';
+	import { sentence } from './sentence';
+	import type { DomainWithPurpose } from './tool-api';
 
-	let {
-		domains,
-		onChoose,
-	}: {
-		domains: string[];
-		onChoose: (domains: string[]) => void;
-	} = $props();
-
-	// svelte-ignore state_referenced_locally
-	let chosen = $state([...domains]);
-
-	function toggle(domain: string) {
-		chosen = chosen.includes(domain)
-			? chosen.filter(other => other !== domain)
-			: [...chosen, domain];
-		onChoose($state.snapshot(chosen));
-	}
+	let { domains }: { domains: DomainWithPurpose[] } = $props();
 </script>
 
-<List dividersIos>
-	{#each domains as domain (domain)}
-		<ListItem
-			checkbox
-			name="domain"
-			title={domain}
-			checked={chosen.includes(domain)}
-			onChange={() => toggle(domain)}
-			data-testid="http-request-domain"
-		/>
+<ul>
+	{#each domains as { domain, purpose } (domain)}
+		<li data-testid="http-request-domain">
+			<strong>{sentence(purpose)}</strong>
+			<span>{domain}</span>
+		</li>
 	{/each}
-</List>
+</ul>
+
+<style>
+	ul {
+		margin: 12px 0;
+		padding: 0;
+		list-style: none;
+		text-align: start;
+	}
+
+	li {
+		padding: 10px 14px;
+		border-radius: 12px;
+		background: color-mix(in srgb, currentColor 7%, transparent);
+		overflow-wrap: anywhere;
+	}
+
+	li + li {
+		margin-block-start: 8px;
+	}
+
+	strong {
+		display: block;
+		font-weight: 600;
+	}
+
+	span {
+		font-size: 13px;
+		opacity: 0.7;
+	}
+</style>

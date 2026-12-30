@@ -48,7 +48,8 @@
 		return response;
 	}
 
-	// The app is not told: a request already on its way still arrives.
+	// One already on its way still arrives; one that waits for the person is
+	// never sent.
 	function untilAborted(signal, work) {
 		if (!signal) return work;
 		return new Promise((resolve, reject) => {
@@ -60,24 +61,49 @@
 		});
 	}
 
-	async function fetchFromInternet(url, input, init) {
+	// Where in the tool it was called, not where its answer arrived.
+	function failure(error, calledFrom) {
+		// What `fetch` rejects with, which libraries look for.
+		const failed = new TypeError(error.message, { cause: error });
+		const toolStackLines = String(calledFrom.stack ?? '')
+			.split('\n')
+			.filter(
+				line =>
+					line.trim() &&
+					line.trim() !== 'Error' &&
+					!line.includes('__fetch.js'),
+			);
+		failed.stack = [`TypeError: ${error.message}`, ...toolStackLines].join(
+			'\n',
+		);
+		return failed;
+	}
+
+	async function fetchFromInternet(url, input, init, signal, calledFrom) {
 		const request = await describeRequest(input, init);
 		const { sendHttpRequest } = await import('./__api.js');
 		try {
-			const answer = await sendHttpRequest({ url: url.href, ...request });
+			signal?.throwIfAborted();
+			const answer = await sendHttpRequest(
+				{ url: url.href, ...request },
+				signal,
+			);
 			return toResponse(answer, url.href);
 		} catch (error) {
-			// What `fetch` rejects with, which libraries look for.
-			throw new TypeError(error.message, { cause: error });
+			throw failure(error, calledFrom);
 		}
 	}
 
-	window.fetch = async (input, init = {}) => {
+	window.fetch = async (input, options) => {
+		const init = options ?? {};
 		const address = input instanceof window.Request ? input.url : input;
 		const url = new URL(address, window.document.baseURI);
 		if (!goesToTheInternet(url)) return fetchFile(input, init);
 		const signal = init.signal ?? input.signal;
 		signal?.throwIfAborted();
-		return untilAborted(signal, fetchFromInternet(url, input, init));
+		return untilAborted(
+			signal,
+			fetchFromInternet(url, input, init, signal, new Error()),
+		);
 	};
 })();

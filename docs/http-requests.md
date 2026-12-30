@@ -9,7 +9,14 @@ It could not be the page itself even if it were let: a browser gives a page
 what another domain answers only if that domain says so (CORS), and many don't.
 
 ```json
-{ "name": "Cançoner", "icon": "icon.svg", "httpRequestDomains": ["acordes.lacuerda.net", "lrclib.net"] }
+{
+	"name": "Cançoner",
+	"icon": "icon.svg",
+	"httpRequestDomains": {
+		"acordes.lacuerda.net": "trobar els acords",
+		"lrclib.net": "trobar la lletra de les cançons"
+	}
+}
 ```
 
 ```js
@@ -30,6 +37,10 @@ const [chords, lyrics] = await Promise.all([
 - A tool **lists** them in `manifest.json`. Its requests can never go to any
   other, whatever the person says. The manifest is no rule: changing the list
   leaves the tool's data and its rules as they are.
+- It says the **purpose** of each, for the person: a domain alone tells most
+  people nothing. It is one line, and a tool without it has a problem to fix.
+  Nobody checks that it is true: the question says that it is the tool that
+  asks.
 - The person **grants** or **denies** each its permission. One they have said
   nothing of is undecided.
 
@@ -39,11 +50,16 @@ They are asked **when a request goes to an undecided domain**, never before:
 not on installing the tool, and only about the domains it is really going to.
 It asks as for [the microphone](microphone.md) (**Permet sempre**, **Només
 aquesta vegada**, **No ho permetis**), and the request waits.
+What they change later in the manage page counts from the next request.
 
 **Requests made at once are one question.** The window of the tool waits until
-none has come for 100 ms and asks about all their domains, with a box for each
-if there are several: those left out are denied. Requests that come while it
+none has come for 100 ms and asks about all their domains, each with its purpose. The answer is for
+all of them: to let some and not others there is the manage page. Requests that come while it
 asks wait for the next question.
+
+The question leads with what each is for, and says what the tool can and can't
+send there. A name such as `lrclib.net`, or "get and send things", only
+frightens whoever doesn't know what a domain is.
 
 A new version that lists one more domain gets nothing from it until then, since
 nobody has said anything of it. In the tool's manage page there is a switch for
@@ -79,8 +95,9 @@ why the list is short and exact.
 
 `toolkit/fetch.js` is loaded before any code of the tool's, so that a library
 finds it whatever way it takes `fetch`. The tool's own files are fetched as
-always. `redirect`, `credentials`, `mode` and `cache` do nothing, and aborting
-one stops waiting for it, not the request. `XMLHttpRequest` and `WebSocket`
+always. `redirect`, `credentials`, `mode` and `cache` do nothing. One aborted
+while the person decides is never sent; one already on its way arrives all the
+same. `XMLHttpRequest` and `WebSocket`
 stay blocked.
 
 ## Where there is none

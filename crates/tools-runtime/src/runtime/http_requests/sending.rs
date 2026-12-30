@@ -122,9 +122,15 @@ fn parse_headers(said: &[(String, String)]) -> Result<HeaderMap, String> {
         if HEADERS_OF_THE_CONNECTION.contains(&parsed) {
             return Err(format!("the app itself sets the header \"{name}\""));
         }
-        headers.append(parsed, HeaderValue::from_str(value).map_err(|_| wrong())?);
+        headers.append(parsed, header_value(value).ok_or_else(wrong)?);
     }
     Ok(headers)
+}
+
+/// A page has each byte of a header as a character, and takes no other.
+fn header_value(said: &str) -> Option<HeaderValue> {
+    let bytes: Result<Vec<u8>, _> = said.chars().map(u8::try_from).collect();
+    HeaderValue::from_bytes(&bytes.ok()?).ok()
 }
 
 #[derive(Clone)]
@@ -240,8 +246,8 @@ async fn read_response(
 ) -> Result<HttpResponse, String> {
     let status = response.status();
     let headers = response.headers().iter().map(|(name, value)| {
-        let value = String::from_utf8_lossy(value.as_bytes());
-        (name.to_string(), value.into_owned())
+        let value = value.as_bytes().iter().map(|byte| char::from(*byte));
+        (name.to_string(), value.collect())
     });
     let headers = headers.collect();
     let mut body = Vec::new();

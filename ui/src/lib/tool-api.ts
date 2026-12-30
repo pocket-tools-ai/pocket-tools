@@ -24,12 +24,18 @@ export interface BridgedCallDecisions {
 	): Promise<boolean>;
 }
 
+/** As whoever made the tool says it. */
+export interface DomainWithPurpose {
+	domain: string;
+	purpose: string;
+}
+
 export interface HttpRequestDecisions {
 	/** Those in neither are left undecided: they are not asked about again until
 	 * the tool is reopened. */
 	decideHttpRequestDomains(
 		toolName: string,
-		domains: string[],
+		domains: DomainWithPurpose[],
 		toolClosed: AbortSignal,
 	): Promise<{ kept: string[]; allowedForNow: string[] }>;
 }
@@ -65,7 +71,7 @@ export class ToolApi {
 		string,
 		'decided' | 'leftUndecided'
 	>();
-	private httpRequestDomainsToAskAbout = new Set<string>();
+	private httpRequestDomainsToAskAbout = new Map<string, DomainWithPurpose>();
 	private lastHttpRequestToAskAbout = 0;
 	private nextHttpRequestQuestion?: Promise<void>;
 	private toolClosed: AbortSignal;
@@ -82,12 +88,18 @@ export class ToolApi {
 		this.toolClosed = toolClosed;
 	}
 
-	/** A call that needs a decision did nothing yet, so it can be made again. */
-	async call(method: string, args: unknown[]): Promise<unknown> {
+	/** A call that needs a decision did nothing yet, so it can be made again,
+	 * unless the tool abandoned it while the person decided. */
+	async call(
+		method: string,
+		args: unknown[],
+		abandoned?: AbortSignal,
+	): Promise<unknown> {
 		const answer = await this.callApp(method, args, null);
 		if (answer.httpRequestDomainToDecide) {
 			await this.decideHttpRequestDomain(answer.httpRequestDomainToDecide);
-			return this.call(method, args);
+			abandoned?.throwIfAborted();
+			return this.call(method, args, abandoned);
 		}
 		if (!answer.decisionNeeded) return answer.value;
 		return inTurn(() => this.callDeciding(method, args));
@@ -114,10 +126,11 @@ export class ToolApi {
 	private async decideHttpRequestDomain({
 		toolName,
 		domain,
+		purpose,
 	}: HttpRequestDomainToDecide) {
 		// Else they said it while the app was still answering this call.
 		if (!this.answeredHttpRequestDomains.has(domain)) {
-			this.httpRequestDomainsToAskAbout.add(domain);
+			this.httpRequestDomainsToAskAbout.set(domain, { domain, purpose });
 			this.lastHttpRequestToAskAbout = Date.now();
 			this.nextHttpRequestQuestion ??= inTurn(() =>
 				this.askAboutHttpRequestDomains(toolName),
@@ -142,8 +155,8 @@ export class ToolApi {
 		await this.untilNoMoreHttpRequestsCome();
 		// What is asked for from here on waits for the next question.
 		this.nextHttpRequestQuestion = undefined;
-		const domains = [...this.httpRequestDomainsToAskAbout].filter(
-			domain => !this.answeredHttpRequestDomains.has(domain),
+		const domains = [...this.httpRequestDomainsToAskAbout.values()].filter(
+			({ domain }) => !this.answeredHttpRequestDomains.has(domain),
 		);
 		this.httpRequestDomainsToAskAbout.clear();
 		if (domains.length === 0) return;
@@ -158,7 +171,7 @@ export class ToolApi {
 			);
 		this.httpRequestDomainsAllowedForNow.push(...allowedForNow);
 		const decided = [...kept, ...allowedForNow];
-		for (const domain of domains)
+		for (const { domain } of domains)
 			this.answeredHttpRequestDomains.set(
 				domain,
 				decided.includes(domain) ? 'decided' : 'leftUndecided',

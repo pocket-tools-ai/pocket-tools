@@ -209,6 +209,7 @@ const CONNECTING_PAGE = `<!doctype html>
 	</head>
 	<body>
 		<button id="publish" type="button">Publica</button>
+		<button id="abandon" type="button">Publica si no triga</button>
 		<button id="search" type="button">Busca a tot arreu</button>
 		<button id="unlisted" type="button">Vés on no toca</button>
 		<button id="ownFile" type="button">Llegeix un fitxer seu</button>
@@ -233,8 +234,14 @@ const search = async () => {
 	);
 	return found.map(({ value }) => value ?? 'refused').join(' | ');
 };
+const abandon = () =>
+	fetch('https://songs.example.net/abandoned', {
+		method: 'POST',
+		signal: AbortSignal.timeout(500),
+	}).then(said);
 const actions = {
 	publish,
+	abandon,
 	search,
 	unlisted: () => fetch('https://elsewhere.example.net/').then(said),
 	ownFile: () => fetch('./own-file.json').then(said),
@@ -358,11 +365,11 @@ const CHANGES = {
 		const manifest = JSON.parse(
 			readFileSync(path.join(tool, 'manifest.json'), 'utf8'),
 		);
-		manifest.httpRequestDomains = [
-			'songs.example.net',
-			'chords.example.org',
-			'lyrics.example.com',
-		];
+		manifest.httpRequestDomains = {
+			'songs.example.net': 'publicar les teves cançons',
+			'chords.example.org': 'trobar els acords',
+			'lyrics.example.com': 'trobar la lletra',
+		};
 		write(tool, 'manifest.json', JSON.stringify(manifest));
 		write(tool, ui('index.html'), CONNECTING_PAGE);
 		write(tool, ui('app.js'), CONNECTING_SCRIPT);

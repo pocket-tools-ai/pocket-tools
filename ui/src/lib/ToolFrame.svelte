@@ -14,7 +14,11 @@
 	import type { ToolEvent } from './tool-api';
 
 	interface ToolAnswerer {
-		call(method: string, args: unknown[]): Promise<unknown>;
+		call(
+			method: string,
+			args: unknown[],
+			abandoned: AbortSignal,
+		): Promise<unknown>;
 		onEvent(tell: (event: ToolEvent) => void): () => void;
 	}
 
@@ -65,6 +69,7 @@
 
 	type ToolMessage = { toolApi?: true } & (
 		| ({ kind: 'call' } & ToolCall)
+		| { kind: 'abandon'; id: number }
 		| { kind: 'microphone'; id: number }
 		| ({ kind: 'share'; id: number } & SharedFromTool)
 		| { kind: 'route'; route: unknown }
@@ -83,9 +88,17 @@
 		}
 	}
 
-	async function answerCall({ method, args }: ToolCall) {
-		await ready;
-		return api.call(method, args);
+	const abandoning = new Map<number, AbortController>();
+
+	async function answerCall({ id, method, args }: ToolCall) {
+		const abandoned = new AbortController();
+		abandoning.set(id, abandoned);
+		try {
+			await ready;
+			return await api.call(method, args, abandoned.signal);
+		} finally {
+			abandoning.delete(id);
+		}
 	}
 
 	async function answerAboutMicrophone() {
@@ -110,6 +123,7 @@
 		const message = event.data;
 		if (message.kind === 'call')
 			answerWith(message.id, () => answerCall(message));
+		if (message.kind === 'abandon') abandoning.get(message.id)?.abort();
 		if (message.kind === 'microphone')
 			answerWith(message.id, answerAboutMicrophone);
 		if (message.kind === 'share')

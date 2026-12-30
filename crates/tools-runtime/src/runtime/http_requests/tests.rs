@@ -72,7 +72,7 @@ async fn answer(mut connection: TcpStream) {
     while !head.ends_with(b"\r\n\r\n") {
         head.push(connection.read_u8().await.unwrap());
     }
-    let head = String::from_utf8(head).unwrap();
+    let head = String::from_utf8_lossy(&head).into_owned();
     let mut lines = head.trim_end().lines();
     let asked: Vec<&str> = lines.next().unwrap().split(' ').collect();
     let headers: BTreeMap<&str, &str> = lines.filter_map(|line| line.split_once(": ")).collect();
@@ -89,7 +89,10 @@ async fn answer(mut connection: TcpStream) {
         "/stolen" => redirect("302 Found", "https://elsewhere.example.com/"),
         "/insecure" => redirect("302 Found", "http://lyrics.example.org/"),
         "/around" => redirect("302 Found", "/around"),
-        "/missing" => ("404 Not Found".to_string(), "x-why: gone\r\n".to_string()),
+        "/missing" => (
+            "404 Not Found".to_string(),
+            "x-why: gone\r\nx-title: Cançó…\r\n".to_string(),
+        ),
         _ => ("200 OK".to_string(), String::new()),
     };
     let answered = match asked[1] {
@@ -149,6 +152,7 @@ async fn a_request_waits_for_what_the_person_says_of_its_domain() {
     let needed = HttpRequestError::DecisionNeeded(HttpRequestDomainToDecide {
         tool_name: "Cançoner".to_string(),
         domain: chords(),
+        purpose: "trobar cançons".to_string().try_into().unwrap(),
     });
     assert_eq!(
         send(&marta, songs, request.clone()).await,
@@ -173,7 +177,15 @@ async fn a_request_waits_for_what_the_person_says_of_its_domain() {
         [ToolsChange::Tool { tool_id: songs }]
     );
     assert_eq!(send(&marta, songs, request).await.unwrap().status, 200);
-    let refused = why_refused(&marta, songs, get("https://lyrics.example.org/")).await;
+    // Even if it was let for now before they changed it.
+    let for_now = [lyrics()];
+    let sending =
+        marta
+            .tools
+            .send_http_request(songs, get("https://lyrics.example.org/"), &for_now);
+    let Err(HttpRequestError::Failed(refused)) = sending.await else {
+        panic!("it went where the person denied it");
+    };
     assert!(refused.contains("does not let"));
     let about = marta.tools.tool_info(songs).await.unwrap();
     let permissions = about
@@ -230,6 +242,17 @@ async fn any_method_headers_and_bytes_go_and_come_back_as_they_are() {
     assert_eq!((missing.status, &*missing.status_text), (404, "Not Found"));
     let why = ("x-why".to_string(), "gone".to_string());
     assert!(missing.headers.contains(&why));
+    let title = missing.headers.iter().find(|(name, _)| name == "x-title");
+    let title: Vec<u8> = title
+        .unwrap()
+        .1
+        .chars()
+        .map(|c| u8::try_from(c).unwrap())
+        .collect();
+    assert_eq!(title, "Cançó…".as_bytes());
+    let mut accented = get("https://chords.example.net/");
+    accented.headers = vec![("x-title".to_string(), "Can\u{e7}\u{f3}".to_string())];
+    assert_eq!(send(&marta, songs, accented).await.unwrap().status, 200);
     marta.close().await;
 }
 

@@ -10,7 +10,7 @@ pub use sending::HttpResponse;
 use std::collections::BTreeMap;
 
 use serde::Serialize;
-use tool::{HttpRequestDomain, Manifest, ToolId, api::HttpRequest};
+use tool::{HttpRequestDomain, HttpRequestPurpose, Manifest, ToolId, api::HttpRequest};
 
 use super::{ToolsRuntime, ToolsRuntimeError};
 use crate::personal_space::{Permission, PersonalOp};
@@ -20,6 +20,7 @@ use sending::CheckedHttpRequest;
 #[serde(rename_all = "camelCase")]
 pub struct HttpRequestDomainPermission {
     pub domain: HttpRequestDomain,
+    pub purpose: HttpRequestPurpose,
     /// None until the person decides.
     pub permission: Option<Permission>,
 }
@@ -31,6 +32,7 @@ pub struct HttpRequestDomainPermission {
 pub struct HttpRequestDomainToDecide {
     pub tool_name: String,
     pub domain: HttpRequestDomain,
+    pub purpose: HttpRequestPurpose,
 }
 
 #[derive(thiserror::Error, Clone, Debug, PartialEq, Eq)]
@@ -76,9 +78,9 @@ impl ToolsRuntime {
         allowed_for_now: &[HttpRequestDomain],
     ) -> Result<HttpResponse, HttpRequestError> {
         let request = CheckedHttpRequest::check(request).map_err(HttpRequestError::Failed)?;
-        let is_let = |domain: &HttpRequestDomainPermission| {
-            domain.permission == Some(Permission::Granted)
-                || allowed_for_now.contains(&domain.domain)
+        let is_let = |listed: &HttpRequestDomainPermission| match listed.permission {
+            Some(permission) => permission == Permission::Granted,
+            None => allowed_for_now.contains(&listed.domain),
         };
         let Some(asked) = domains
             .iter()
@@ -100,6 +102,7 @@ impl ToolsRuntime {
                 HttpRequestDomainToDecide {
                     tool_name: tool_name.to_string(),
                     domain: request.domain,
+                    purpose: asked.purpose.clone(),
                 },
             ));
         }
@@ -149,8 +152,9 @@ fn with_permissions(
     let listed = manifest
         .http_request_domains
         .iter()
-        .map(|domain| HttpRequestDomainPermission {
+        .map(|(domain, purpose)| HttpRequestDomainPermission {
             domain: domain.clone(),
+            purpose: purpose.clone(),
             permission: decided.get(domain).copied(),
         });
     listed.collect()

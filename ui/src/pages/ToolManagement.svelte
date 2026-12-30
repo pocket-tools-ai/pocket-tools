@@ -25,6 +25,7 @@
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import PermissionSwitch from '../lib/PermissionSwitch.svelte';
 	import { saveMicrophonePermission } from '../lib/microphone';
+	import { sentence } from '../lib/sentence';
 	import { saveHttpRequestDomainPermissions } from '../lib/http-request-dialogs';
 	import { bridgedCallTitle, namesOfGranted } from '../lib/bridged-call-title';
 	import ChangeRequestSheet from '../lib/ChangeRequestSheet.svelte';
@@ -228,7 +229,7 @@
 		{#if tool.httpRequestDomains.length > 0}
 			<BlockTitle>{m.http_requests_title()}</BlockTitle>
 			<List insetIos strongIos dividersIos>
-				{#each tool.httpRequestDomains as { domain, permission } (domain)}
+				{#each tool.httpRequestDomains as { domain, purpose, permission } (domain)}
 					<ListItem
 						title={domain}
 						data-testid="tool-manage-http-request-domain"

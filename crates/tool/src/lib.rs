@@ -4,6 +4,7 @@ mod checks;
 mod compile;
 pub mod functions;
 mod http_request_domain;
+mod http_request_purpose;
 mod icon;
 mod ids;
 mod operations;
@@ -25,6 +26,7 @@ pub use bundle::{
 pub use checks::in_memory_topic::InMemoryTopic;
 pub use compile::problems::{Problem, ProblemKind, ToolError};
 pub use http_request_domain::{HttpRequestDomain, NotAnHttpRequestDomain};
+pub use http_request_purpose::{HttpRequestPurpose, NotAnHttpRequestPurpose};
 pub use icon::Icon;
 pub use ids::{
     Author, BlobHash, BundleHash, FunctionHash, GenesisNonce, LogId, OpHash, RulesHash, ToolId,
