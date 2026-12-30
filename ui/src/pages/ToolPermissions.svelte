@@ -12,7 +12,7 @@
 
 	import PermissionSwitch from '../lib/PermissionSwitch.svelte';
 	import { bridgedCallTitle, namesOfGranted } from '../lib/bridged-call-title';
-	import { saveHttpRequestDomainPermission } from '../lib/http-request-dialogs';
+	import { saveExternalDomainPermission } from '../lib/external-domain-dialogs';
 	import { saveMicrophonePermission } from '../lib/microphone';
 	import { m } from '../lib/paraglide/messages.js';
 	import { toolQueries } from '../lib/queries/tools';
@@ -29,7 +29,7 @@
 	const asksNothing = $derived(
 		callPermissions.data?.length === 0 &&
 			!tool?.microphonePermission &&
-			tool?.httpRequestDomains.length === 0,
+			tool?.externalDomains.length === 0,
 	);
 </script>
 
@@ -67,19 +67,19 @@
 			</List>
 		{/if}
 
-		{#if tool.httpRequestDomains.length > 0}
-			<BlockTitle>{m.http_requests_title()}</BlockTitle>
+		{#if tool.externalDomains.length > 0}
+			<BlockTitle>{m.external_domains_title()}</BlockTitle>
 			<List insetIos strongIos dividersIos>
-				{#each tool.httpRequestDomains as { domain, purpose, permission } (domain)}
+				{#each tool.externalDomains as { domain, purpose, permission } (domain)}
 					<ListItem
 						title={domain}
-						data-testid="tool-permissions-http-request-domain"
+						data-testid="tool-permissions-external-domain"
 					>
 						{#snippet after()}
 							<PermissionSwitch
 								isGranted={permission === 'granted'}
 								save={isLet =>
-									saveHttpRequestDomainPermission(
+									saveExternalDomainPermission(
 										toolId,
 										domain,
 										isLet ? 'granted' : 'denied',

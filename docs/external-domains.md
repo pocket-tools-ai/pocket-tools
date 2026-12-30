@@ -1,4 +1,4 @@
-# A tool's HTTP requests
+# A tool's external domains
 
 A tool uses `fetch` as any page does, and so does any library it carries. But
 its page has no network: its policy lets it load its own files and nothing
@@ -12,7 +12,7 @@ what another domain answers only if that domain says so (CORS), and many don't.
 {
 	"name": "Cançoner",
 	"icon": "icon.svg",
-	"httpRequestDomains": {
+	"externalDomains": {
 		"acordes.lacuerda.net": "trobar els acords",
 		"lrclib.net": "trobar la lletra de les cançons"
 	}
@@ -30,7 +30,7 @@ const [chords, lyrics] = await Promise.all([
 
 - An **HTTP request** has any method, headers and body, and its response any
   bytes.
-- An **HTTP request domain** is a host on the internet, such as `lrclib.net`.
+- An **external domain** is a host on the internet, such as `lrclib.net`.
   It stands for itself alone: `www.lrclib.net` is another, and there are no
   wildcards. An IP address or a name of the person's own network (`localhost`,
   `.local`, …) is none.
@@ -69,14 +69,14 @@ A new version that lists one more domain gets nothing from it until then, since
 nobody has said anything of it. In the tool's **Permisos** page there is a switch for
 each domain it lists.
 
-It is kept in their personal space (`SetHttpRequestDomainPermission`), domain
+It is kept in their personal space (`SetExternalDomainPermission`), domain
 by domain, and deleting the tool forgets it. Closing the question without an
 answer refuses those requests, and it is not asked again until the tool is
 reopened.
 
 As with bridged calls, nothing in the runtime waits for the person: a request
 that needs them was not sent, and answers which domain is to decide
-(`HttpRequestDomainToDecide`). The interface asks and makes the call again.
+(`ExternalDomainToDecide`). The interface asks and makes the call again.
 
 ## What the app sends
 
@@ -120,10 +120,11 @@ say is kept.
 | Where | Its part |
 | --- | --- |
 | `toolkit/fetch.js` | `fetch`, in the tool's page |
-| `crates/tool`, `http_request_domain` | What a domain is |
-| `crates/tools-runtime`, `http_requests` | Which may be sent, and sending it |
+| `crates/tool`, `external_domain` | What a domain is |
+| `crates/tools-runtime`, `external_domains` | Which it may connect to now |
+| `crates/tools-runtime`, `http_requests` | Sending requests there |
 | `ui/src/lib/tool-api.ts` | Asking one at a time, and making the call again |
-| `ui/src/lib/http-request-dialogs.ts` | Asking the person |
+| `ui/src/lib/external-domain-dialogs.ts` | Asking the person |
 
 In the end-to-end tests a server of the test's stands for every domain
 (`HTTP_REQUESTS_TEST_SERVER`, which only an `e2e-tests` build looks at).

@@ -8,7 +8,7 @@ use iroh_blobs::format::collection::Collection;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BundleHash, HttpRequestDomain, HttpRequestPurpose, Problem, RulesHash, Tool, ToolError, compile,
+    BundleHash, ExternalDomain, ExternalDomainPurpose, Problem, RulesHash, Tool, ToolError, compile,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -21,14 +21,14 @@ pub struct ToolBundle {
 pub struct Manifest {
     pub name: String,
     pub icon: String,
-    /// The only ones its HTTP requests may go to, if the person lets them,
-    /// and why it needs each.
+    /// The only ones it may connect to, if the person lets them, and why it
+    /// needs each.
     #[serde(
-        rename = "httpRequestDomains",
+        rename = "externalDomains",
         default,
         skip_serializing_if = "BTreeMap::is_empty"
     )]
-    pub http_request_domains: BTreeMap<HttpRequestDomain, HttpRequestPurpose>,
+    pub external_domains: BTreeMap<ExternalDomain, ExternalDomainPurpose>,
 }
 
 #[derive(thiserror::Error, Debug)]

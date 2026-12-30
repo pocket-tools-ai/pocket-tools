@@ -18,8 +18,8 @@ export const commands = {
 	setMicrophonePermission: (toolId: string, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_microphone_permission", { toolId, permission }, options),
 	expectMicrophoneRequest: (options?: InvokeOptions) => __TAURI_INVOKE<void>("expect_microphone_request", undefined, options),
 	/**  As a data URL. */
-	httpRequestDomainIcon: (domain: HttpRequestDomain, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("http_request_domain_icon", { domain }, options),
-	setHttpRequestDomainPermission: (toolId: string, domain: HttpRequestDomain, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_http_request_domain_permission", { toolId, domain, permission }, options),
+	externalDomainIcon: (domain: ExternalDomain, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("external_domain_icon", { domain }, options),
+	setExternalDomainPermission: (toolId: string, domain: ExternalDomain, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_external_domain_permission", { toolId, domain, permission }, options),
 	/**  Empty for someone else's tool. */
 	changeRequestsToAnswer: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ChangeRequestInfo[]>("change_requests_to_answer", { toolId }, options),
 	/**  Newest first. */
@@ -106,10 +106,10 @@ export const commands = {
 	openTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("open_tool", { toolId }, options),
 	closeTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_tool", { toolId }, options),
 	/**
-	 *  The last four are what the person said of calls to other tools and of HTTP requests, which the
-	 *  interface keeps while the tool is open.
+	 *  The last four are what the person said of calls to other tools and of external domains, which
+	 *  the interface keeps while the tool is open.
 	 */
-	toolCall: (origin: CallOrigin, method: string, args: Value[], leftUndecided: UndecidedCall[], allowedForNow: AllowedForNow[], confirmedTarget: string | null, httpRequestDomainsAllowedForNow: HttpRequestDomain[], options?: InvokeOptions) => __TAURI_INVOKE<ToolCallAnswer>("tool_call", { origin, method, args, leftUndecided, allowedForNow, confirmedTarget, httpRequestDomainsAllowedForNow }, options),
+	toolCall: (origin: CallOrigin, method: string, args: Value[], leftUndecided: UndecidedCall[], allowedForNow: AllowedForNow[], confirmedTarget: string | null, externalDomainsAllowedForNow: ExternalDomain[], options?: InvokeOptions) => __TAURI_INVOKE<ToolCallAnswer>("tool_call", { origin, method, args, leftUndecided, allowedForNow, confirmedTarget, externalDomainsAllowedForNow }, options),
 	getBridgedCallPermissions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<BridgedCallPermissions[]>("get_bridged_call_permissions", { toolId }, options),
 	/**  Of a tool in neither list nothing is decided. */
 	setBridgedCallPermissions: (caller: string, functionHash: string, granted: string[], denied: string[], options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_bridged_call_permissions", { caller, functionHash, granted, denied }, options),
@@ -257,6 +257,35 @@ export type EphemeralMessage = {
 	payload: Value,
 };
 
+/**
+ *  A host on the internet that a tool may connect to, such as `lrclib.net`. It stands for
+ *  itself alone: `www.lrclib.net` is another.
+ */
+export type ExternalDomain = string;
+
+export type ExternalDomainPermission = {
+	domain: ExternalDomain,
+	purpose: ExternalDomainPurpose,
+	/**  None until the person decides. */
+	permission: Permission | null,
+};
+
+/**
+ *  Why a tool needs a domain, as whoever made it tells the person who has to
+ *  let it: "trobar la lletra de les cançons". Nobody checks that it is true.
+ */
+export type ExternalDomainPurpose = string;
+
+/**
+ *  Answered with `set_external_domain_permission`, or by making the call
+ *  again with it among those `allowed_for_now`.
+ */
+export type ExternalDomainToDecide = {
+	toolName: string,
+	domain: ExternalDomain,
+	purpose: ExternalDomainPurpose,
+};
+
 export type GoogleClient = {
 	id: string,
 	secret: string | null,
@@ -265,35 +294,6 @@ export type GoogleClient = {
 export type GrownLog = {
 	topicId: string,
 } & TopicLog;
-
-/**
- *  A host on the internet that a tool's HTTP requests may go to, such as `lrclib.net`. It
- *  stands for itself alone: `www.lrclib.net` is another.
- */
-export type HttpRequestDomain = string;
-
-export type HttpRequestDomainPermission = {
-	domain: HttpRequestDomain,
-	purpose: HttpRequestPurpose,
-	/**  None until the person decides. */
-	permission: Permission | null,
-};
-
-/**
- *  Answered with `set_http_request_domain_permission`, or by making the call
- *  again with it among those `allowed_for_now`.
- */
-export type HttpRequestDomainToDecide = {
-	toolName: string,
-	domain: HttpRequestDomain,
-	purpose: HttpRequestPurpose,
-};
-
-/**
- *  Why a tool needs a domain, as whoever made it tells the person who has to
- *  let it: "trobar la lletra de les cançons". Nobody checks that it is true.
- */
-export type HttpRequestPurpose = string;
 
 export type IdentityPermission = {
 	toolId: string,
@@ -319,10 +319,10 @@ export type Manifest = {
 	name: string,
 	icon: string,
 	/**
-	 *  The only ones its HTTP requests may go to, if the person lets them,
-	 *  and why it needs each.
+	 *  The only ones it may connect to, if the person lets them, and why it
+	 *  needs each.
 	 */
-	httpRequestDomains?: { [key in HttpRequestDomain]: HttpRequestPurpose },
+	externalDomains?: { [key in ExternalDomain]: ExternalDomainPurpose },
 };
 
 export type Member = {
@@ -412,9 +412,9 @@ export type Target = {
 	permission: Permission | null,
 };
 
-export type ToolCallAnswer = ({ value: Value }) & { decisionNeeded?: never; httpRequestDomainToDecide?: never } | 
+export type ToolCallAnswer = ({ value: Value }) & { decisionNeeded?: never; externalDomainToDecide?: never } | 
 /**  Nothing was done: once the person decides, the call is made again. */
-({ decisionNeeded: DecisionNeeded }) & { httpRequestDomainToDecide?: never; value?: never } | ({ httpRequestDomainToDecide: HttpRequestDomainToDecide }) & { decisionNeeded?: never; value?: never };
+({ decisionNeeded: DecisionNeeded }) & { externalDomainToDecide?: never; value?: never } | ({ externalDomainToDecide: ExternalDomainToDecide }) & { decisionNeeded?: never; value?: never };
 
 export type ToolClosed = string;
 
@@ -426,7 +426,7 @@ export type ToolInfo = {
 	/**  None until the person decides. */
 	microphonePermission: Permission | null,
 	/**  Those it lists in its manifest. */
-	httpRequestDomains: HttpRequestDomainPermission[],
+	externalDomains: ExternalDomainPermission[],
 };
 
 export type ToolToInstallCheck = { kind: "pending"; pendingId: string; name: string; icon: number[]; 

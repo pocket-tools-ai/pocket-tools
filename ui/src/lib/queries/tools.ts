@@ -57,7 +57,7 @@ export const toolQueries = {
 					...toolWithNameAndIcon(tool),
 					isAuthor: tool.isAuthor,
 					microphonePermission: tool.microphonePermission,
-					httpRequestDomains: tool.httpRequestDomains,
+					externalDomains: tool.externalDomains,
 				};
 			},
 		}),

@@ -370,7 +370,7 @@ const CHANGES = {
 		const manifest = JSON.parse(
 			readFileSync(path.join(tool, 'manifest.json'), 'utf8'),
 		);
-		manifest.httpRequestDomains = {
+		manifest.externalDomains = {
 			'songs.example.net': 'publicar les teves cançons',
 			'chords.example.org': 'trobar els acords',
 			'lyrics.example.com': 'trobar la lletra',

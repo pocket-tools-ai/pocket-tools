@@ -1,7 +1,7 @@
-//! See `docs/http-requests.md`.
+//! See `docs/external-domains.md`.
 
 use tauri::State;
-use tool::{HttpRequestDomain, ToolId};
+use tool::{ExternalDomain, ToolId};
 use tools_runtime::{Permission, ToolsRuntime};
 
 use super::{CommandError, run_and_report_changed_tools};
@@ -9,15 +9,15 @@ use crate::changed::WithWhatChanged;
 
 #[tauri::command]
 #[specta::specta]
-pub async fn set_http_request_domain_permission(
+pub async fn set_external_domain_permission(
     tools: State<'_, ToolsRuntime>,
     tool_id: ToolId,
-    domain: HttpRequestDomain,
+    domain: ExternalDomain,
     permission: Permission,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     run_and_report_changed_tools(
         &tools,
-        Box::pin(tools.set_http_request_domain_permission(tool_id, domain, permission)),
+        Box::pin(tools.set_external_domain_permission(tool_id, domain, permission)),
     )
     .await
 }
@@ -25,10 +25,10 @@ pub async fn set_http_request_domain_permission(
 /// As a data URL.
 #[tauri::command]
 #[specta::specta]
-pub async fn http_request_domain_icon(
+pub async fn external_domain_icon(
     tools: State<'_, ToolsRuntime>,
-    domain: HttpRequestDomain,
+    domain: ExternalDomain,
 ) -> Result<Option<String>, CommandError> {
-    let icon = Box::pin(tools.http_request_domain_icon(&domain)).await;
+    let icon = Box::pin(tools.external_domain_icon(&domain)).await;
     Ok(icon.map(|icon| icon.data_url()))
 }

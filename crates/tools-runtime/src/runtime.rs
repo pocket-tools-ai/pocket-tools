@@ -2,6 +2,7 @@ mod bridged_calls;
 mod change_requests;
 mod changes;
 mod data_copy;
+mod external_domains;
 mod http_requests;
 mod identity;
 mod invites;
@@ -28,10 +29,10 @@ pub use bridged_calls::{
 pub use change_requests::{MyChangeRequest, RequestWording};
 pub use changes::{ToolsChange, ToolsSnapshot};
 pub use data_copy::DataCopy;
-pub use http_requests::{
-    HttpRequestDomainIcon, HttpRequestDomainPermission, HttpRequestDomainToDecide,
-    HttpRequestError, HttpResponse,
+pub use external_domains::{
+    ExternalDomainError, ExternalDomainIcon, ExternalDomainPermission, ExternalDomainToDecide,
 };
+pub use http_requests::HttpResponse;
 pub use identity::{AvatarChange, IdentityPermission};
 pub use invites::{InviteLinksError, OpenedInvite};
 pub use networks::{ToolEvent, ToolEventKind};
@@ -126,7 +127,7 @@ pub struct ToolInfo {
     /// None until the person decides.
     pub microphone_permission: Option<Permission>,
     /// Those it lists in its manifest.
-    pub http_request_domains: Vec<HttpRequestDomainPermission>,
+    pub external_domains: Vec<ExternalDomainPermission>,
 }
 
 impl ToolsRuntime {
@@ -257,13 +258,13 @@ impl ToolsRuntime {
         let manifest = self.blobs.manifest(record.bundle_hash).await;
         let domains = manifest
             .as_ref()
-            .map(|manifest| self.http_request_domain_permissions(tool_id, manifest));
+            .map(|manifest| self.external_domain_permissions(tool_id, manifest));
         Ok(ToolInfo {
             id: tool_id,
             manifest,
             is_author,
             microphone_permission: self.microphone_permission(tool_id),
-            http_request_domains: domains.unwrap_or_default(),
+            external_domains: domains.unwrap_or_default(),
         })
     }
 
@@ -351,7 +352,7 @@ mod tests {
         let manifest = Some(Manifest {
             name: "Compra".to_string(),
             icon: "icon.svg".to_string(),
-            http_request_domains: BTreeMap::new(),
+            external_domains: BTreeMap::new(),
         });
         let listed = InstalledTool {
             id: compra,
@@ -365,7 +366,7 @@ mod tests {
             manifest,
             is_author: true,
             microphone_permission: None,
-            http_request_domains: Vec::new(),
+            external_domains: Vec::new(),
         };
         assert_eq!(marta.tools.tool_info(compra).await.unwrap(), about);
         wait_for_changes(

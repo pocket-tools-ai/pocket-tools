@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde_json::Value;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -8,25 +10,27 @@ use tool::{api::Base64, testing::TestTool};
 use super::*;
 use crate::{
     ToolsChange,
+    personal_space::Permission,
+    runtime::external_domains::ExternalDomainToDecide,
     testing::{Device, MemRelay, shopping_list},
 };
 
-fn domain(host: &str) -> HttpRequestDomain {
+fn domain(host: &str) -> ExternalDomain {
     host.parse().unwrap()
 }
 
-fn chords() -> HttpRequestDomain {
+fn chords() -> ExternalDomain {
     domain("chords.example.net")
 }
 
-fn lyrics() -> HttpRequestDomain {
+fn lyrics() -> ExternalDomain {
     domain("lyrics.example.org")
 }
 
 fn songbook() -> TestTool {
     shopping_list()
         .name("Cançoner")
-        .http_request_domains(&["chords.example.net", "lyrics.example.org"])
+        .external_domains(&["chords.example.net", "lyrics.example.org"])
 }
 
 fn get(url: &str) -> HttpRequest {
@@ -125,32 +129,32 @@ async fn send(
     marta: &Device,
     tool_id: ToolId,
     request: HttpRequest,
-) -> Result<HttpResponse, HttpRequestError> {
+) -> Result<HttpResponse, ExternalDomainError> {
     marta.tools.send_http_request(tool_id, request, &[]).await
 }
 
 async fn decide(
     marta: &Device,
     tool_id: ToolId,
-    domains: &[HttpRequestDomain],
+    domains: &[ExternalDomain],
     permission: Permission,
 ) {
     for domain in domains {
         let deciding =
             marta
                 .tools
-                .set_http_request_domain_permission(tool_id, domain.clone(), permission);
+                .set_external_domain_permission(tool_id, domain.clone(), permission);
         deciding.await.unwrap();
     }
 }
 
-async fn grant(marta: &Device, tool_id: ToolId, domains: &[HttpRequestDomain]) {
+async fn grant(marta: &Device, tool_id: ToolId, domains: &[ExternalDomain]) {
     decide(marta, tool_id, domains, Permission::Granted).await;
 }
 
 async fn why_refused(marta: &Device, tool_id: ToolId, request: HttpRequest) -> String {
     match send(marta, tool_id, request.clone()).await {
-        Err(HttpRequestError::Failed(why)) => why,
+        Err(ExternalDomainError::Failed(why)) => why,
         other => panic!("{request:?} was not refused: {other:?}"),
     }
 }
@@ -164,7 +168,7 @@ async fn a_request_waits_for_what_the_person_says_of_its_domain() {
     let marta = device_with_internet().await;
     let songs = marta.create(songbook()).await;
     let request = get("https://chords.example.net/song");
-    let needed = HttpRequestError::DecisionNeeded(HttpRequestDomainToDecide {
+    let needed = ExternalDomainError::DecisionNeeded(ExternalDomainToDecide {
         tool_name: "Cançoner".to_string(),
         domain: chords(),
         purpose: "trobar cançons".to_string().try_into().unwrap(),
@@ -195,13 +199,13 @@ async fn a_request_waits_for_what_the_person_says_of_its_domain() {
         marta
             .tools
             .send_http_request(songs, get("https://lyrics.example.org/"), &for_now);
-    let Err(HttpRequestError::Failed(refused)) = sending.await else {
+    let Err(ExternalDomainError::Failed(refused)) = sending.await else {
         panic!("it went where the person denied it");
     };
     assert!(refused.contains("does not let"));
     let about = marta.tools.tool_info(songs).await.unwrap();
     let permissions = about
-        .http_request_domains
+        .external_domains
         .iter()
         .map(|listed| listed.permission);
     assert_eq!(
@@ -211,25 +215,25 @@ async fn a_request_waits_for_what_the_person_says_of_its_domain() {
 
     marta.tools.uninstall(songs).await.unwrap();
     let personal = marta.tools.personal_space.contents();
-    assert!(personal.borrow().http_request_domain_permissions.is_empty());
+    assert!(personal.borrow().external_domain_permissions.is_empty());
     marta.close().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_version_is_asked_about_what_it_adds_and_loses_what_it_drops() {
     let marta = device_with_internet().await;
-    let old = shopping_list().http_request_domains(&["chords.example.net"]);
+    let old = shopping_list().external_domains(&["chords.example.net"]);
     let songs = marta.create(old).await;
     grant(&marta, songs, &[chords()]).await;
 
-    let new_version = shopping_list().http_request_domains(&["lyrics.example.org"]);
+    let new_version = shopping_list().external_domains(&["lyrics.example.org"]);
     let publishing = marta.tools.publish_new_version(songs, new_version.bundle());
     publishing.await.unwrap();
 
     let dropped = why_refused(&marta, songs, get("https://chords.example.net/")).await;
-    assert!(dropped.contains("httpRequestDomains"));
+    assert!(dropped.contains("externalDomains"));
     let added = send(&marta, songs, get("https://lyrics.example.org/")).await;
-    assert!(matches!(added, Err(HttpRequestError::DecisionNeeded(_))));
+    assert!(matches!(added, Err(ExternalDomainError::DecisionNeeded(_))));
     marta.close().await;
 }
 
@@ -299,7 +303,7 @@ async fn one_led_to_an_undecided_domain_asks_about_it_unless_it_could_be_done_tw
     grant(&marta, songs, &[chords()]).await;
 
     let led = get("https://chords.example.net/see-other");
-    let Err(HttpRequestError::DecisionNeeded(needed)) = send(&marta, songs, led.clone()).await
+    let Err(ExternalDomainError::DecisionNeeded(needed)) = send(&marta, songs, led.clone()).await
     else {
         panic!("it asks");
     };
@@ -333,7 +337,7 @@ async fn a_request_goes_nowhere_else_wherever_it_is_sent_or_led() {
         ("https://chords.example.net/insecure", "https://"),
         ("https://chords.example.net/around", "without end"),
         ("https://chords.example.net/heavy", "10 MB"),
-        ("https://elsewhere.example.com/", "httpRequestDomains"),
+        ("https://elsewhere.example.com/", "externalDomains"),
         ("http://chords.example.net/", "https://"),
         ("https://chords.example.net:8443/", "port"),
         ("https://me:pass@chords.example.net/", "user"),
@@ -369,7 +373,7 @@ async fn a_draft_is_asked_about_whatever_was_said_of_the_tool() {
         .send_http_request_of_draft(&draft, request.clone(), &[]);
     assert!(matches!(
         sending.await,
-        Err(HttpRequestError::DecisionNeeded(_))
+        Err(ExternalDomainError::DecisionNeeded(_))
     ));
     let for_now = [chords()];
     let sending = marta
@@ -384,13 +388,13 @@ async fn the_icon_of_a_domain_is_its_own_if_it_has_one() {
     let marta = device_with_internet().await;
     let icon = marta
         .tools
-        .http_request_domain_icon(&domain("with-icon.example.net"))
+        .external_domain_icon(&domain("with-icon.example.net"))
         .await;
     assert_eq!(
         icon.unwrap().data_url(),
         "data:image/svg+xml;base64,PHN2Zy8+"
     );
-    assert_eq!(marta.tools.http_request_domain_icon(&chords()).await, None);
+    assert_eq!(marta.tools.external_domain_icon(&chords()).await, None);
     marta.close().await;
 }
 

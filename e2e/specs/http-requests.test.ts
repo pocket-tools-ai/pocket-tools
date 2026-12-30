@@ -45,7 +45,7 @@ describe('a tool that sends HTTP requests', () => {
 			await tap('sneak');
 			await untilAnswered(/^failed: blocked/);
 			await tap('unlisted');
-			await untilAnswered(/^failed: .*httpRequestDomains/);
+			await untilAnswered(/^failed: .*externalDomains/);
 			assert.deepEqual(received, []);
 		},
 	);
@@ -140,7 +140,7 @@ describe('a tool that sends HTTP requests', () => {
 		await toolAction(marta, 'permissions');
 		await marta.untilPage('tool-permissions-page');
 		const lyrics = marta.browser.$(
-			'//*[@data-testid="tool-permissions-http-request-domain"][contains(., "lyrics.example.com")]//*[contains(@class, "toggle")][.//input]',
+			'//*[@data-testid="tool-permissions-external-domain"][contains(., "lyrics.example.com")]//*[contains(@class, "toggle")][.//input]',
 		);
 		assert.equal(await lyrics.$('input').isSelected(), false);
 		await lyrics.click();
