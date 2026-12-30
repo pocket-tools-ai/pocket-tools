@@ -11,7 +11,7 @@
 	import { ToolMicrophone, toolsCanHaveMicrophone } from '../lib/microphone';
 	import { type PageError, withPageErrorAdded } from '../lib/page-errors';
 	import { toolQueries } from '../lib/queries/tools';
-	import { siteDialogs } from '../lib/site-dialogs';
+	import { httpRequestDialogs } from '../lib/http-request-dialogs';
 	import { ToolApi } from '../lib/tool-api';
 	import { toolFileUrl } from '../lib/tool-files';
 	import { shareInTool } from '../lib/tool-actions';
@@ -33,7 +33,7 @@
 				{ tool: toolId },
 				bridgedCallDialogs,
 				closing.signal,
-				siteDialogs(toolId),
+				httpRequestDialogs(toolId),
 			),
 			microphone: new ToolMicrophone(toolId, page, closing.signal),
 			close: () => closing.abort(),

@@ -28,7 +28,7 @@ async fn find(
     request: &FolderRequest<'_>,
 ) -> Option<ShownBlob> {
     match (request, folder) {
-        (FolderRequest::ToolApi | FolderRequest::ErrorReporter, _)
+        (FolderRequest::ToolApi | FolderRequest::ErrorReporter | FolderRequest::Fetch, _)
         | (FolderRequest::Blob(_), Folder::Icon(_) | Folder::IconOfDraft(_)) => None,
         (FolderRequest::File(_), Folder::Icon(tool_id)) => {
             tools.tool_icon(*tool_id).await.map(file)
@@ -110,7 +110,7 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(
             response.body(),
-            &tool_frame::with_error_reporter(b"<h1>Hola</h1>")
+            &tool_frame::with_first_scripts(b"<h1>Hola</h1>")
         );
         for path in ["rules/topics/items/topic.json", "genesis.json", "icon.svg"] {
             let elsewhere = respond(&device, Folder::Tool(compra), path).await;

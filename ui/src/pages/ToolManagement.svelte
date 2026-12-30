@@ -25,7 +25,7 @@
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import PermissionSwitch from '../lib/PermissionSwitch.svelte';
 	import { saveMicrophonePermission } from '../lib/microphone';
-	import { saveSitesPermission } from '../lib/site-dialogs';
+	import { saveHttpRequestDomainPermissions } from '../lib/http-request-dialogs';
 	import { bridgedCallTitle, namesOfGranted } from '../lib/bridged-call-title';
 	import ChangeRequestSheet from '../lib/ChangeRequestSheet.svelte';
 	import {
@@ -225,26 +225,28 @@
 			</List>
 		{/if}
 
-		{#if tool.sites.length > 0}
-			<BlockTitle>{m.sites_title()}</BlockTitle>
+		{#if tool.httpRequestDomains.length > 0}
+			<BlockTitle>{m.http_requests_title()}</BlockTitle>
 			<List insetIos strongIos dividersIos>
-				{#each tool.sites as { site, permission } (site)}
-					<ListItem title={site} data-testid="tool-manage-site">
+				{#each tool.httpRequestDomains as { domain, permission } (domain)}
+					<ListItem
+						title={domain}
+						data-testid="tool-manage-http-request-domain"
+					>
 						{#snippet after()}
 							<PermissionSwitch
 								isGranted={permission === 'granted'}
 								save={isLet =>
-									saveSitesPermission(
+									saveHttpRequestDomainPermissions(
 										toolId,
-										[site],
-										isLet ? 'granted' : 'denied',
+										isLet ? { granted: [domain] } : { denied: [domain] },
 									)}
 							/>
 						{/snippet}
 					</ListItem>
 				{/each}
 			</List>
-			<BlockFooter>{m.sites_hint()}</BlockFooter>
+			<BlockFooter>{m.http_requests_hint()}</BlockFooter>
 		{/if}
 
 		<!-- Handlers go in as onClick: an onclick would also land on the list

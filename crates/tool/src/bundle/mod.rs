@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use iroh_blobs::format::collection::Collection;
 use serde::{Deserialize, Serialize};
 
-use crate::{BundleHash, Problem, RulesHash, Site, Tool, ToolError, compile};
+use crate::{BundleHash, HttpRequestDomain, Problem, RulesHash, Tool, ToolError, compile};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ToolBundle {
@@ -19,9 +19,13 @@ pub struct ToolBundle {
 pub struct Manifest {
     pub name: String,
     pub icon: String,
-    /// The only ones it may read from, if the person lets it.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub sites: Vec<Site>,
+    /// The only ones its HTTP requests may go to, if the person lets them.
+    #[serde(
+        rename = "httpRequestDomains",
+        default,
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub http_request_domains: Vec<HttpRequestDomain>,
 }
 
 #[derive(thiserror::Error, Debug)]

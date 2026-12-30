@@ -1,23 +1,23 @@
-//! See `docs/sites.md`.
+//! See `docs/http-requests.md`.
 
 use tauri::State;
-use tool::{Site, ToolId};
-use tools_runtime::{Permission, ToolsRuntime};
+use tool::{HttpRequestDomain, ToolId};
+use tools_runtime::ToolsRuntime;
 
 use super::{CommandError, run_and_report_changed_tools};
 use crate::changed::WithWhatChanged;
 
 #[tauri::command]
 #[specta::specta]
-pub async fn set_sites_permission(
+pub async fn set_http_request_domain_permissions(
     tools: State<'_, ToolsRuntime>,
     tool_id: ToolId,
-    sites: Vec<Site>,
-    permission: Permission,
+    granted: Vec<HttpRequestDomain>,
+    denied: Vec<HttpRequestDomain>,
 ) -> Result<WithWhatChanged<()>, CommandError> {
     run_and_report_changed_tools(
         &tools,
-        Box::pin(tools.set_sites_permission(tool_id, sites, permission)),
+        Box::pin(tools.set_http_request_domain_permissions(tool_id, granted, denied)),
     )
     .await
 }

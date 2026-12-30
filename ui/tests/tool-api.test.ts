@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 import { type DecisionNeeded, commands } from '../src/lib/bindings.ts';
 import {
 	type BridgedCallDecisions,
-	type SiteDecisions,
+	type HttpRequestDecisions,
 	ToolApi,
 } from '../src/lib/tool-api.ts';
 
@@ -167,57 +167,96 @@ test('what is allowed only this time goes with every call, until the tool is ope
 	assert.equal(asked, 2);
 });
 
-type SitesAnswer = Awaited<ReturnType<SiteDecisions['decideSites']>>;
+type HttpRequestAnswer = Awaited<
+	ReturnType<HttpRequestDecisions['decideHttpRequestDomains']>
+>;
 
-function toolReadingFrom(site: string, says: SitesAnswer) {
-	const sites = { granted: says === 'decided', asked: 0 };
-	let isDecided = false;
+const KEPT = (domains: string[]) => ({ kept: domains, allowedForNow: [] });
+const FOR_NOW = (domains: string[]) => ({ kept: [], allowedForNow: domains });
+const LEFT = () => ({ kept: [], allowedForNow: [] });
+
+/** A tool whose requests name their domain and nothing more. */
+function connectingTool(says: (domains: string[]) => HttpRequestAnswer) {
+	const granted = new Set<string>();
+	const questions: string[][] = [];
 	commands.toolCall = async (...call) => {
+		const [domain] = call[2] as string[];
 		const allowedForNow = call[6];
-		if ((sites.granted && isDecided) || allowedForNow.includes(site))
-			return { value: 'a song' };
-		return { sitesToDecide: { toolName: 'Cançoner', sites: [site] } };
+		if (granted.has(domain) || allowedForNow.includes(domain))
+			return { value: `from ${domain}` };
+		return { httpRequestDomainToDecide: { toolName: 'Cançoner', domain } };
 	};
-	const person: SiteDecisions = {
-		async decideSites() {
-			sites.asked += 1;
-			isDecided = true;
-			return says;
+	const person: HttpRequestDecisions = {
+		async decideHttpRequestDomains(_toolName, domains) {
+			questions.push(domains);
+			const answer = says(domains);
+			for (const domain of answer.kept) granted.add(domain);
+			return answer;
 		},
 	};
-	const open = () =>
-		new ToolApi({ tool: 'songs' }, undefined, undefined, person);
-	return { sites, open };
+	const open = () => {
+		const api = new ToolApi({ tool: 'songs' }, undefined, undefined, person);
+		return (domain: string) => api.call('httpRequest', [domain]);
+	};
+	return { questions, open };
 }
 
-test('two reads at once ask once about the sites', async () => {
-	const { sites, open } = toolReadingFrom('lrclib.net', 'decided');
-	const api = open();
-	const reads = [api.call('fetchText', []), api.call('fetchText', [])];
-	assert.deepEqual(await Promise.all(reads), ['a song', 'a song']);
-	assert.equal(sites.asked, 1);
+test('requests made at once are asked about in one question', async () => {
+	const { questions, open } = connectingTool(KEPT);
+	const request = open();
+	const answers = await Promise.all(
+		['lrclib.net', 'lacuerda.net', 'lrclib.net'].map(request),
+	);
+	assert.deepEqual(answers, [
+		'from lrclib.net',
+		'from lacuerda.net',
+		'from lrclib.net',
+	]);
+	assert.deepEqual(questions, [['lrclib.net', 'lacuerda.net']]);
 });
 
-test('a site allowed only this time is asked about once the tool is reopened', async () => {
-	const { sites, open } = toolReadingFrom('lrclib.net', 'allowedForNow');
-	const api = open();
-	await api.call('fetchText', []);
-	assert.equal(await api.call('fetchText', []), 'a song');
-	assert.equal(sites.asked, 1);
-	await open().call('fetchText', []);
-	assert.equal(sites.asked, 2);
+test('a domain is asked about only once a request goes to it', async () => {
+	const { questions, open } = connectingTool(KEPT);
+	const request = open();
+	await request('lrclib.net');
+	await request('lrclib.net');
+	await request('lacuerda.net');
+	assert.deepEqual(questions, [['lrclib.net'], ['lacuerda.net']]);
 });
 
-test('a site left undecided is refused and not asked about again', async () => {
-	const { sites, open } = toolReadingFrom('lrclib.net', 'leftUndecided');
-	const api = open();
-	await assert.rejects(api.call('fetchText', []), /does not let/);
-	await assert.rejects(api.call('fetchText', []), /does not let/);
-	assert.equal(sites.asked, 1);
+test('of several domains, only those chosen are connected to', async () => {
+	const { open } = connectingTool(() => FOR_NOW(['lrclib.net']));
+	const request = open();
+	const [chosen, other] = await Promise.allSettled(
+		['lrclib.net', 'lacuerda.net'].map(request),
+	);
+	assert.equal(chosen.status, 'fulfilled');
+	assert.equal(other.status, 'rejected');
 });
 
-test('with nobody looking, no site is read', async () => {
-	toolReadingFrom('lrclib.net', 'decided');
+test('a domain allowed only this time is asked about once the tool is reopened', async () => {
+	const { questions, open } = connectingTool(FOR_NOW);
+	const request = open();
+	await request('lrclib.net');
+	await request('lrclib.net');
+	assert.equal(questions.length, 1);
+	await open()('lrclib.net');
+	assert.equal(questions.length, 2);
+});
+
+test('a domain left undecided is refused and not asked about again', async () => {
+	const { questions, open } = connectingTool(LEFT);
+	const request = open();
+	await assert.rejects(request('lrclib.net'), /did not let/);
+	await assert.rejects(request('lrclib.net'), /did not let/);
+	assert.equal(questions.length, 1);
+});
+
+test('with nobody looking, no request is sent', async () => {
+	connectingTool(KEPT);
 	const unseen = new ToolApi({ tool: 'songs' });
-	await assert.rejects(unseen.call('fetchText', []), /nobody is here/);
+	await assert.rejects(
+		unseen.call('httpRequest', ['lrclib.net']),
+		/nobody is here/,
+	);
 });

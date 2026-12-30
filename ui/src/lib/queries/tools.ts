@@ -63,7 +63,7 @@ export const toolQueries = {
 					...toolWithNameAndIcon(tool),
 					isAuthor: tool.isAuthor,
 					microphonePermission: tool.microphonePermission,
-					sites: tool.sites,
+					httpRequestDomains: tool.httpRequestDomains,
 					customization: tool.customization,
 				};
 			},

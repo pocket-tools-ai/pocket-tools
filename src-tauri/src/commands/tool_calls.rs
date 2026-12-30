@@ -5,7 +5,7 @@ use tauri_specta::Event;
 
 use super::CommandError;
 use tool::{
-    Site, ToolId,
+    HttpRequestDomain, ToolId,
     api::{ApiCall, GrownLog},
 };
 use tool_editor::AnswerWithEvents;
@@ -14,8 +14,8 @@ use tool_store::StoreEvent;
 
 use crate::editors::Editors;
 use tools_runtime::{
-    AllowedForNow, BridgedCallError, CallToSitesError, CallingTool, DecisionNeeded, FetchedText,
-    SitesToDecide, ToolsRuntime, UndecidedCall,
+    AllowedForNow, BridgedCallError, CallingTool, DecisionNeeded, HttpRequestDomainToDecide,
+    HttpRequestError, HttpResponse, ToolsRuntime, UndecidedCall,
 };
 
 #[derive(Clone, Serialize, Deserialize, specta::Type)]
@@ -57,20 +57,22 @@ pub enum ToolCallAnswer {
     Value(Value),
     /// Nothing was done: once the person decides, the call is made again.
     DecisionNeeded(Box<DecisionNeeded>),
-    SitesToDecide(SitesToDecide),
+    HttpRequestDomainToDecide(HttpRequestDomainToDecide),
 }
 
-fn answer_of_sites(
-    fetched: Result<FetchedText, CallToSitesError>,
+fn answer_of_http_request(
+    response: Result<HttpResponse, HttpRequestError>,
 ) -> Result<ToolCallAnswer, CommandError> {
-    match fetched {
-        Ok(fetched) => Ok(ToolCallAnswer::Value(json!(fetched))),
-        Err(CallToSitesError::Failed(why)) => Err(why.as_str().into()),
-        Err(CallToSitesError::DecisionNeeded(needed)) => Ok(ToolCallAnswer::SitesToDecide(needed)),
+    match response {
+        Ok(response) => Ok(ToolCallAnswer::Value(json!(response))),
+        Err(HttpRequestError::Failed(why)) => Err(why.as_str().into()),
+        Err(HttpRequestError::DecisionNeeded(needed)) => {
+            Ok(ToolCallAnswer::HttpRequestDomainToDecide(needed))
+        }
     }
 }
 
-/// The last four are what the person said of calls to other tools and to sites, which the
+/// The last four are what the person said of calls to other tools and of HTTP requests, which the
 /// interface keeps while the tool is open.
 #[tauri::command]
 #[specta::specta]
@@ -85,7 +87,7 @@ pub async fn tool_call(
     left_undecided: Vec<UndecidedCall>,
     allowed_for_now: Vec<AllowedForNow>,
     confirmed_target: Option<ToolId>,
-    sites_allowed_for_now: Vec<Site>,
+    http_request_domains_allowed_for_now: Vec<HttpRequestDomain>,
 ) -> Result<ToolCallAnswer, CommandError> {
     let call = ApiCall::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
     let AnswerWithEvents { value, events } = match &origin {
@@ -96,9 +98,13 @@ pub async fn tool_call(
                 ApiCall::ToNode(call) => {
                     return Ok(ToolCallAnswer::Value(node.answer(call).await?));
                 }
-                ApiCall::ToSites(call) => {
-                    let fetching = tools.call_to_sites(*tool_id, call, &sites_allowed_for_now);
-                    return answer_of_sites(Box::pin(fetching).await);
+                ApiCall::HttpRequest(request) => {
+                    let sending = tools.send_http_request(
+                        *tool_id,
+                        request,
+                        &http_request_domains_allowed_for_now,
+                    );
+                    return answer_of_http_request(Box::pin(sending).await);
                 }
                 ApiCall::ToOtherTools(call) => call,
             };
@@ -121,11 +127,14 @@ pub async fn tool_call(
         CallOrigin::DraftOfEditor(editor_id) => {
             let editor = editors.get(editor_id)?;
             match call {
-                ApiCall::ToSites(call) => {
+                ApiCall::HttpRequest(request) => {
                     let draft = editor.draft_manifest().await;
-                    let fetching =
-                        tools.call_to_sites_of_draft(&draft, call, &sites_allowed_for_now);
-                    return answer_of_sites(Box::pin(fetching).await);
+                    let sending = tools.send_http_request_of_draft(
+                        &draft,
+                        request,
+                        &http_request_domains_allowed_for_now,
+                    );
+                    return answer_of_http_request(Box::pin(sending).await);
                 }
                 call => editor.answer_draft(call).await?,
             }

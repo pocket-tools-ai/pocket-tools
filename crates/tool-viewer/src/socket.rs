@@ -173,7 +173,7 @@ async fn answer(node: &ToolNode, call: ToolCall, topics: &PageTopics) -> Value {
         Ok(ApiCall::ToNode(call)) => call,
         // Whoever looks has no other tools here.
         Ok(ApiCall::ToOtherTools(call)) => return result(call.result_when_no_tool_answers()),
-        Ok(ApiCall::ToSites(_)) => return needs_the_app(id),
+        Ok(ApiCall::HttpRequest(_)) => return needs_the_app(id),
         Err(refused) => return result(Err(refused)),
     };
     let call = match decide_for_viewer(call) {

@@ -3,11 +3,11 @@ mod change_requests;
 mod changes;
 mod customizations;
 mod data_copy;
+mod http_requests;
 mod identity;
 mod microphone;
 mod networks;
 mod shared_bundles;
-mod sites;
 mod versions;
 
 use std::{
@@ -28,18 +28,20 @@ pub use change_requests::{MyChangeRequest, RequestWording};
 pub use changes::{ToolsChange, ToolsSnapshot};
 pub use customizations::{CustomizationState, CustomizationToMerge, KeptBundle};
 pub use data_copy::DataCopy;
+pub use http_requests::{
+    HttpRequestDomainPermission, HttpRequestDomainToDecide, HttpRequestError, HttpResponse,
+};
 pub use identity::{AvatarChange, IdentityPermission};
 pub use networks::{ToolEvent, ToolEventKind};
 pub use shared_bundles::FetchSharedBundleError;
-pub use sites::{CallToSitesError, FetchedText, SitePermission, SitesToDecide};
 pub use versions::{CheckedTool, PublishedCheck};
 
 use crate::{
     data_folder::DataFolder,
     personal_space::{Permission, PersonalOp, PersonalSpace, PersonalSpaceError, ToolRecord},
 };
+use http_requests::HttpRequestSender;
 use networks::Networks;
-use sites::SiteFetcher;
 
 #[derive(thiserror::Error, Debug)]
 pub enum ToolsRuntimeError {
@@ -86,7 +88,7 @@ pub struct ToolsRuntime {
     relays: Option<Relays>,
     iroh_relay: Option<RelayUrl>,
     networks: Arc<Networks>,
-    site_fetcher: SiteFetcher,
+    http_request_sender: HttpRequestSender,
     tool_events: tokio::sync::mpsc::UnboundedSender<ToolEvent>,
     compiled: Arc<Mutex<HashMap<ToolId, Arc<Tool>>>>,
     /// Held during each change to a tool's files or record.
@@ -120,7 +122,7 @@ pub struct ToolInfo {
     /// None until the person decides.
     pub microphone_permission: Option<Permission>,
     /// Those it lists in its manifest.
-    pub sites: Vec<SitePermission>,
+    pub http_request_domains: Vec<HttpRequestDomainPermission>,
     pub customization: Option<CustomizationState>,
 }
 
@@ -146,7 +148,7 @@ impl ToolsRuntime {
             relays,
             iroh_relay,
             networks: Arc::default(),
-            site_fetcher: SiteFetcher::new(),
+            http_request_sender: HttpRequestSender::new(),
             tool_events: sending,
             compiled: Arc::default(),
             changing: Arc::default(),
@@ -263,15 +265,15 @@ impl ToolsRuntime {
         };
         let running = self.running_bundle(&record).await;
         let manifest = self.blobs.manifest(running).await;
-        let sites = manifest
+        let domains = manifest
             .as_ref()
-            .map(|manifest| self.site_permissions(tool_id, manifest));
+            .map(|manifest| self.http_request_domain_permissions(tool_id, manifest));
         Ok(ToolInfo {
             id: tool_id,
             manifest,
             is_author,
             microphone_permission: self.microphone_permission(tool_id),
-            sites: sites.unwrap_or_default(),
+            http_request_domains: domains.unwrap_or_default(),
             customization: self.customization_state(&record).await,
         })
     }
@@ -358,7 +360,7 @@ mod tests {
         let manifest = Some(Manifest {
             name: "Compra".to_string(),
             icon: "icon.svg".to_string(),
-            sites: Vec::new(),
+            http_request_domains: Vec::new(),
         });
         let listed = InstalledTool {
             id: compra,
@@ -373,7 +375,7 @@ mod tests {
             manifest,
             is_author: true,
             microphone_permission: None,
-            sites: Vec::new(),
+            http_request_domains: Vec::new(),
             customization: None,
         };
         assert_eq!(marta.tools.tool_info(compra).await.unwrap(), about);

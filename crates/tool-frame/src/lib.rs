@@ -11,11 +11,14 @@ pub const TOOL_BLOBS_PREFIX: &str = "__blobs/";
 pub const TOOL_PAGE_PATH: &str = "index.html";
 pub const ERROR_REPORTER_PATH: &str = "__error-reporter.js";
 const ERROR_REPORTER: &str = include_str!("../../../toolkit/error-reporter.js");
+pub const FETCH_PATH: &str = "__fetch.js";
+const FETCH: &str = include_str!("../../../toolkit/fetch.js");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FolderRequest<'a> {
     ToolApi,
     ErrorReporter,
+    Fetch,
     Blob(BlobHash),
     File(&'a str),
 }
@@ -27,6 +30,9 @@ impl<'a> FolderRequest<'a> {
         }
         if file_path == ERROR_REPORTER_PATH {
             return Some(FolderRequest::ErrorReporter);
+        }
+        if file_path == FETCH_PATH {
+            return Some(FolderRequest::Fetch);
         }
         if let Some(hash) = file_path.strip_prefix(TOOL_BLOBS_PREFIX) {
             return Some(FolderRequest::Blob(hash.parse().ok()?));
@@ -98,6 +104,10 @@ pub fn serve(
             bytes: ERROR_REPORTER.as_bytes().to_vec(),
             mime: Some("text/javascript".to_string()),
         },
+        (FolderRequest::Fetch, _) => FolderFile {
+            bytes: FETCH.as_bytes().to_vec(),
+            mime: Some("text/javascript".to_string()),
+        },
         (_, Some(found)) => found,
         (_, None) => return empty_response(StatusCode::NOT_FOUND),
     };
@@ -105,7 +115,7 @@ pub fn serve(
     // Only the page the frame loads: the tool may fetch its other files as
     // data.
     let body = if *request == FolderRequest::File(TOOL_PAGE_PATH) {
-        with_error_reporter(&found.bytes)
+        with_first_scripts(&found.bytes)
     } else {
         found.bytes
     };
@@ -123,12 +133,14 @@ pub fn serve(
         .expect("static headers and a body make a response")
 }
 
-// Loaded, not written into the page: its few bytes leave the page's own
+// Loaded, not written into the page: their few bytes leave the page's own
 // `<meta charset>` within the first 1024, where a browser looks for it.
-pub fn with_error_reporter(page: &[u8]) -> Vec<u8> {
+pub fn with_first_scripts(page: &[u8]) -> Vec<u8> {
     with_tag_after_doctype(
         page,
-        &format!("<script src=\"./{ERROR_REPORTER_PATH}\"></script>"),
+        &format!(
+            "<script src=\"./{ERROR_REPORTER_PATH}\"></script><script src=\"./{FETCH_PATH}\"></script>"
+        ),
     )
 }
 
@@ -202,6 +214,16 @@ mod tests {
         assert_eq!(script.body().as_slice(), b"go()");
         let fragment = served("help.html", Some(b"<p>Ajuda</p>"), None);
         assert_eq!(fragment.body().as_slice(), b"<p>Ajuda</p>");
+    }
+
+    #[test]
+    fn the_tools_page_has_the_apps_fetch_before_any_code_of_its_own() {
+        let page = served(TOOL_PAGE_PATH, Some(b"<script>go()</script>"), None);
+        let page = String::from_utf8(page.into_body()).unwrap();
+        assert!(page.find(FETCH_PATH) < page.find("go()"));
+        let fetch = served(FETCH_PATH, None, None);
+        assert_eq!(fetch.body().as_slice(), FETCH.as_bytes());
+        assert_eq!(fetch.headers()[header::CONTENT_TYPE], "text/javascript");
     }
 
     #[test]

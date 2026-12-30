@@ -17,7 +17,7 @@ export const commands = {
 	tool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolInfo>("tool", { toolId }, options),
 	setMicrophonePermission: (toolId: string, permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_microphone_permission", { toolId, permission }, options),
 	expectMicrophoneRequest: (options?: InvokeOptions) => __TAURI_INVOKE<void>("expect_microphone_request", undefined, options),
-	setSitesPermission: (toolId: string, sites: Site[], permission: Permission, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_sites_permission", { toolId, sites, permission }, options),
+	setHttpRequestDomainPermissions: (toolId: string, granted: HttpRequestDomain[], denied: HttpRequestDomain[], options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_http_request_domain_permissions", { toolId, granted, denied }, options),
 	/**  Empty for someone else's tool. */
 	changeRequestsToAnswer: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ChangeRequestInfo[]>("change_requests_to_answer", { toolId }, options),
 	/**  Newest first. */
@@ -110,10 +110,10 @@ export const commands = {
 	openTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("open_tool", { toolId }, options),
 	closeTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_tool", { toolId }, options),
 	/**
-	 *  The last four are what the person said of calls to other tools and to sites, which the
+	 *  The last four are what the person said of calls to other tools and of HTTP requests, which the
 	 *  interface keeps while the tool is open.
 	 */
-	toolCall: (origin: CallOrigin, method: string, args: Value[], leftUndecided: UndecidedCall[], allowedForNow: AllowedForNow[], confirmedTarget: string | null, sitesAllowedForNow: Site[], options?: InvokeOptions) => __TAURI_INVOKE<ToolCallAnswer>("tool_call", { origin, method, args, leftUndecided, allowedForNow, confirmedTarget, sitesAllowedForNow }, options),
+	toolCall: (origin: CallOrigin, method: string, args: Value[], leftUndecided: UndecidedCall[], allowedForNow: AllowedForNow[], confirmedTarget: string | null, httpRequestDomainsAllowedForNow: HttpRequestDomain[], options?: InvokeOptions) => __TAURI_INVOKE<ToolCallAnswer>("tool_call", { origin, method, args, leftUndecided, allowedForNow, confirmedTarget, httpRequestDomainsAllowedForNow }, options),
 	getBridgedCallPermissions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<BridgedCallPermissions[]>("get_bridged_call_permissions", { toolId }, options),
 	/**  Of a tool in neither list nothing is decided. */
 	setBridgedCallPermissions: (caller: string, functionHash: string, granted: string[], denied: string[], options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_bridged_call_permissions", { caller, functionHash, granted, denied }, options),
@@ -287,6 +287,27 @@ export type GrownLog = {
 	topicId: string,
 } & TopicLog;
 
+/**
+ *  A host on the internet that a tool's HTTP requests may go to, such as `lrclib.net`. It
+ *  stands for itself alone: `www.lrclib.net` is another.
+ */
+export type HttpRequestDomain = string;
+
+export type HttpRequestDomainPermission = {
+	domain: HttpRequestDomain,
+	/**  None until the person decides. */
+	permission: Permission | null,
+};
+
+/**
+ *  Answered with `set_http_request_domain_permissions`, or by making the call
+ *  again with it among those `allowed_for_now`.
+ */
+export type HttpRequestDomainToDecide = {
+	toolName: string,
+	domain: HttpRequestDomain,
+};
+
 export type IdentityPermission = {
 	toolId: string,
 	permission: Permission,
@@ -311,8 +332,8 @@ export type LoggedOp = {
 export type Manifest = {
 	name: string,
 	icon: string,
-	/**  The only ones it may read from, if the person lets it. */
-	sites?: Site[],
+	/**  The only ones its HTTP requests may go to, if the person lets them. */
+	httpRequestDomains?: HttpRequestDomain[],
 };
 
 export type Member = {
@@ -410,37 +431,15 @@ export type ShownDraft = {
 	replacesCustomizationFromAnotherDevice: boolean,
 };
 
-/**
- *  A host on the internet that a tool may read from, such as `lrclib.net`. It
- *  stands for itself alone: `www.lrclib.net` is another.
- */
-export type Site = string;
-
-export type SitePermission = {
-	site: Site,
-	/**  None until the person decides. */
-	permission: Permission | null,
-};
-
-/**
- *  Answered with `set_sites_permission`, or by making the call again with them
- *  as `sites_allowed_for_now`.
- */
-export type SitesToDecide = {
-	toolName: string,
-	/**  All those the tool lists that are not decided yet, to ask only once. */
-	sites: Site[],
-};
-
 export type Target = {
 	toolId: string,
 	/**  None until the person decides. */
 	permission: Permission | null,
 };
 
-export type ToolCallAnswer = ({ value: Value }) & { decisionNeeded?: never; sitesToDecide?: never } | 
+export type ToolCallAnswer = ({ value: Value }) & { decisionNeeded?: never; httpRequestDomainToDecide?: never } | 
 /**  Nothing was done: once the person decides, the call is made again. */
-({ decisionNeeded: DecisionNeeded }) & { sitesToDecide?: never; value?: never } | ({ sitesToDecide: SitesToDecide }) & { decisionNeeded?: never; value?: never };
+({ decisionNeeded: DecisionNeeded }) & { httpRequestDomainToDecide?: never; value?: never } | ({ httpRequestDomainToDecide: HttpRequestDomainToDecide }) & { decisionNeeded?: never; value?: never };
 
 export type ToolClosed = string;
 
@@ -452,13 +451,11 @@ export type ToolInfo = {
 	/**  None until the person decides. */
 	microphonePermission: Permission | null,
 	/**  Those it lists in its manifest. */
-	sites: SitePermission[],
+	httpRequestDomains: HttpRequestDomainPermission[],
 	customization: CustomizationState | null,
 };
 
 export type ToolToInstallCheck = { kind: "pending"; pendingId: string; name: string; icon: number[]; 
-/**  Installing it lets it read from them. */
-sites: Site[]; 
 /**  A new tool of the person's own, not one they join. */
 startsEmpty: boolean; route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null };
 

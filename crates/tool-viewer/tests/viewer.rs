@@ -257,7 +257,7 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     );
     assert_eq!(
         index.bytes().await.unwrap(),
-        tool_frame::with_error_reporter(b"<h1>Compra</h1>")
+        tool_frame::with_first_scripts(b"<h1>Compra</h1>")
     );
     let api = get(&format!("{folder}__api.js"))
         .await

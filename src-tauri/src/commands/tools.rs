@@ -1,6 +1,6 @@
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tool::{OpHash, Site, ToolBundle, ToolId};
+use tool::{OpHash, ToolBundle, ToolId};
 
 use super::{CommandError, run_and_report_changed_tools};
 
@@ -9,8 +9,7 @@ use crate::{
     notifications::change_requests::Language, opened_tool_files, pending_installs::PendingInstalls,
 };
 use tools_runtime::{
-    ChangeRequestInfo, CustomizationState, MyChangeRequest, Permission, PublishedCheck, ToolInfo,
-    ToolsRuntime, ToolsRuntimeError,
+    ChangeRequestInfo, CustomizationState, MyChangeRequest, PublishedCheck, ToolInfo, ToolsRuntime,
 };
 
 #[tauri::command]
@@ -136,8 +135,6 @@ pub enum ToolToInstallCheck {
         pending_id: String,
         name: String,
         icon: Vec<u8>,
-        /// Installing it lets it read from them.
-        sites: Vec<Site>,
         /// A new tool of the person's own, not one they join.
         starts_empty: bool,
         route: Option<String>,
@@ -196,12 +193,10 @@ async fn check_and_wait_for_agreement(
     let tool = checked.tool();
     let name = tool.name().to_string();
     let icon = tool.icon().as_str().into();
-    let sites = tool.manifest().sites.clone();
     Ok(ToolToInstallCheck::Pending {
         pending_id: pending.add(checked),
         name,
         icon,
-        sites,
         starts_empty,
         route,
     })
@@ -217,19 +212,7 @@ pub async fn install(
     let checked = pending
         .take(&pending_id)
         .ok_or("that install is no longer pending")?;
-    let sites = checked.tool().manifest().sites.clone();
-    let installing = async {
-        let tool_id = tools.install(checked).await?;
-        if !sites.is_empty() {
-            let letting = tools.set_sites_permission(tool_id, sites, Permission::Granted);
-            // It is installed all the same, and asks when it needs them.
-            if let Err(error) = letting.await {
-                log::error!("could not keep the sites {tool_id} may read from: {error}");
-            }
-        }
-        Ok::<_, ToolsRuntimeError>(tool_id)
-    };
-    run_and_report_changed_tools(&tools, Box::pin(installing)).await
+    run_and_report_changed_tools(&tools, Box::pin(tools.install(checked))).await
 }
 
 #[tauri::command]

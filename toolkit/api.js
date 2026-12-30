@@ -1,4 +1,4 @@
-/* global window, Blob, btoa, console, DOMException, URLSearchParams */
+/* global window, Blob, atob, btoa, console, DOMException, URLSearchParams */
 // The only way out of a tool's sandbox: every call is a message to the app
 // that hosts the tool, and every answer is a message back.
 const pendingCalls = new Map();
@@ -219,19 +219,18 @@ export const callOne = (name, input = {}) => call('callOne', name, input);
  */
 export const callAll = (name, input = {}) => call('callAll', name, input);
 
-/**
- * Reads what is at an address of one of the sites the tool lists in its
- * `manifest.json` (`"sites": ["lrclib.net"]`), and resolves with
- * `{ url, status, contentType, text }`: a page as its HTML, which a
- * `DOMParser` reads, or JSON for `JSON.parse`. The tool has no `fetch` of its
- * own for this: the app reads it, once the person lets it, so the first time
- * this can take as long as they do. A `status` such as 404 resolves too;
- * `url` is where it was at last, if the site led elsewhere. Rejects if the
- * person says no, the site is not listed or can't be reached, takes over 30
- * seconds or answers over 5 MB. On the web (`readOnly`) it offers the app and
- * rejects.
- */
-export const fetchText = url => call('fetchText', String(url));
+/** For `fetch.js` alone: a tool calls `fetch`. */
+export async function sendHttpRequest({ body, ...request }) {
+	const answer = await call('httpRequest', {
+		...request,
+		body: body && toBase64(body),
+	});
+	return { ...answer, body: fromBase64(answer.body) };
+}
+
+function fromBase64(base64) {
+	return Uint8Array.from(atob(base64), character => character.charCodeAt(0));
+}
 
 /**
  * Resolves with the id of the person using the tool: the `author` of the

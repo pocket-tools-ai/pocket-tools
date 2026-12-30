@@ -4,7 +4,7 @@ import {
 	type DecisionNeeded,
 	type EphemeralMessage,
 	type GrownLog,
-	type SitesToDecide,
+	type HttpRequestDomainToDecide,
 	type UndecidedCall,
 	type Value,
 	commands,
@@ -24,14 +24,18 @@ export interface BridgedCallDecisions {
 	): Promise<boolean>;
 }
 
-export interface SiteDecisions {
-	/** Those left undecided are not asked about again until the tool is
-	 * reopened. */
-	decideSites(
-		needed: SitesToDecide,
+export interface HttpRequestDecisions {
+	/** Those in neither are left undecided: they are not asked about again until
+	 * the tool is reopened. */
+	decideHttpRequestDomains(
+		toolName: string,
+		domains: string[],
 		toolClosed: AbortSignal,
-	): Promise<'decided' | 'allowedForNow' | 'leftUndecided'>;
+	): Promise<{ kept: string[]; allowedForNow: string[] }>;
 }
+
+/** Requests with no longer than this between them are asked about at once. */
+const HTTP_REQUESTS_AT_ONCE_MS = 100;
 
 // One call asks at a time: what the person says to one may settle the next.
 let lastTurn: Promise<unknown> = Promise.resolve();
@@ -54,19 +58,25 @@ export class ToolApi {
 	/** Closed without deciding: not asked again until the tool is reopened. */
 	private leftUndecided: UndecidedCall[] = [];
 	private allowedForNow: AllowedForNow[] = [];
-	private siteDialogs?: SiteDecisions;
-	private sitesAllowedForNow: string[] = [];
-	private sitesLeftUndecided: string[] = [];
-	private timesSitesWereDecided = 0;
+	private httpRequestDialogs?: HttpRequestDecisions;
+	private httpRequestDomainsAllowedForNow: string[] = [];
+	/** Since the tool was opened. */
+	private answeredHttpRequestDomains = new Map<
+		string,
+		'decided' | 'leftUndecided'
+	>();
+	private httpRequestDomainsToAskAbout = new Set<string>();
+	private lastHttpRequestToAskAbout = 0;
+	private nextHttpRequestQuestion?: Promise<void>;
 	private toolClosed: AbortSignal;
 
 	constructor(
 		origin: CallOrigin,
 		bridgedCallDialogs?: BridgedCallDecisions,
 		toolClosed: AbortSignal = new AbortController().signal,
-		siteDialogs?: SiteDecisions,
+		httpRequestDialogs?: HttpRequestDecisions,
 	) {
-		this.siteDialogs = siteDialogs;
+		this.httpRequestDialogs = httpRequestDialogs;
 		this.origin = origin;
 		this.bridgedCallDialogs = bridgedCallDialogs;
 		this.toolClosed = toolClosed;
@@ -74,10 +84,9 @@ export class ToolApi {
 
 	/** A call that needs a decision did nothing yet, so it can be made again. */
 	async call(method: string, args: unknown[]): Promise<unknown> {
-		const timesDecided = this.timesSitesWereDecided;
 		const answer = await this.callApp(method, args, null);
-		if (answer.sitesToDecide) {
-			await this.decideSites(answer.sitesToDecide, timesDecided);
+		if (answer.httpRequestDomainToDecide) {
+			await this.decideHttpRequestDomain(answer.httpRequestDomainToDecide);
 			return this.call(method, args);
 		}
 		if (!answer.decisionNeeded) return answer.value;
@@ -97,33 +106,63 @@ export class ToolApi {
 			this.leftUndecided,
 			this.allowedForNow,
 			confirmedTarget,
-			this.sitesAllowedForNow,
+			this.httpRequestDomainsAllowedForNow,
 		);
 	}
 
-	/** Rejects if the tool may not read from them for now. A site may take long
-	 * to answer, so only the asking waits its turn, not the call. */
-	private decideSites(needed: SitesToDecide, timesDecidedBefore: number) {
-		return inTurn(async () => {
-			if (this.toolClosed.aborted) throw new Error('the tool was closed');
-			// What they said to another call may have settled this one.
-			if (this.timesSitesWereDecided !== timesDecidedBefore) return;
-			if (!this.siteDialogs)
-				throw new Error('nobody is here to decide which sites it may read');
-			const areLeft = needed.sites.every(site =>
-				this.sitesLeftUndecided.includes(site),
+	/** Rejects if it is left undecided. */
+	private async decideHttpRequestDomain({
+		toolName,
+		domain,
+	}: HttpRequestDomainToDecide) {
+		// Else they said it while the app was still answering this call.
+		if (!this.answeredHttpRequestDomains.has(domain)) {
+			this.httpRequestDomainsToAskAbout.add(domain);
+			this.lastHttpRequestToAskAbout = Date.now();
+			this.nextHttpRequestQuestion ??= inTurn(() =>
+				this.askAboutHttpRequestDomains(toolName),
 			);
-			const decided = areLeft
-				? 'leftUndecided'
-				: await this.siteDialogs.decideSites(needed, this.toolClosed);
-			if (decided === 'leftUndecided') {
-				this.sitesLeftUndecided.push(...needed.sites);
-				throw new Error('the person does not let the tool read from there');
-			}
-			if (decided === 'allowedForNow')
-				this.sitesAllowedForNow.push(...needed.sites);
-			this.timesSitesWereDecided += 1;
-		});
+			await this.nextHttpRequestQuestion;
+		}
+		if (this.answeredHttpRequestDomains.get(domain) !== 'decided')
+			throw new Error(`the person did not let the tool connect to ${domain}`);
+	}
+
+	private async untilNoMoreHttpRequestsCome() {
+		for (;;) {
+			const waited = Date.now() - this.lastHttpRequestToAskAbout;
+			if (waited >= HTTP_REQUESTS_AT_ONCE_MS) return;
+			await new Promise(resolve =>
+				setTimeout(resolve, HTTP_REQUESTS_AT_ONCE_MS - waited),
+			);
+		}
+	}
+
+	private async askAboutHttpRequestDomains(toolName: string) {
+		await this.untilNoMoreHttpRequestsCome();
+		// What is asked for from here on waits for the next question.
+		this.nextHttpRequestQuestion = undefined;
+		const domains = [...this.httpRequestDomainsToAskAbout].filter(
+			domain => !this.answeredHttpRequestDomains.has(domain),
+		);
+		this.httpRequestDomainsToAskAbout.clear();
+		if (domains.length === 0) return;
+		if (this.toolClosed.aborted) throw new Error('the tool was closed');
+		if (!this.httpRequestDialogs)
+			throw new Error('nobody is here to decide where it may connect');
+		const { kept, allowedForNow } =
+			await this.httpRequestDialogs.decideHttpRequestDomains(
+				toolName,
+				domains,
+				this.toolClosed,
+			);
+		this.httpRequestDomainsAllowedForNow.push(...allowedForNow);
+		const decided = [...kept, ...allowedForNow];
+		for (const domain of domains)
+			this.answeredHttpRequestDomains.set(
+				domain,
+				decided.includes(domain) ? 'decided' : 'leftUndecided',
+			);
 	}
 
 	private async callDeciding(method: string, args: unknown[]) {

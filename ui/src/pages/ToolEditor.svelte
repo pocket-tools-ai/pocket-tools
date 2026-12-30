@@ -26,7 +26,7 @@
 	} from '../lib/first-steps.svelte';
 	import { mutate } from '../lib/queries/client';
 	import type { FirstRequest } from '../lib/show-editor';
-	import { siteDialogs } from '../lib/site-dialogs';
+	import { httpRequestDialogs } from '../lib/http-request-dialogs';
 	import { ToolApi } from '../lib/tool-api';
 	import { draftIconUrl, toolFileUrl } from '../lib/tool-files';
 	import { m } from '../lib/paraglide/messages.js';
@@ -53,7 +53,7 @@
 		{ draftOfEditor: editorId },
 		undefined,
 		closing.signal,
-		siteDialogs(),
+		httpRequestDialogs(),
 	);
 
 	const access = new GatewayAccess();

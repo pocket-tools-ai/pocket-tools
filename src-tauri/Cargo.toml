@@ -89,8 +89,8 @@ android_logger = "0.15"
 webdriver = ["dep:tauri-plugin-wdio-webdriver"]
 # Also serves tools from the app's own origin, where the driver can enter
 # their frames, lets several instances run side by side, gives pages a
-# made-up microphone.
-e2e-tests = ["webdriver", "dep:webkit2gtk"]
+# made-up microphone, and lets a server of the test's stand for the internet.
+e2e-tests = ["webdriver", "dep:webkit2gtk", "tools-runtime/test-server"]
 
 [dev-dependencies]
 tool = { workspace = true, features = ["testing"] }

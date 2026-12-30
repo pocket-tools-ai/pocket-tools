@@ -1,0 +1,83 @@
+/* global window, location, URL, Request, Response, Headers */
+// Runs in a tool's page before the tool's own code, so that any library finds
+// it: `fetch` works as everywhere, but what goes to the internet is sent by
+// the app, to the domains in the tool's manifest.json that the person lets.
+// The tool's own files are fetched as always.
+(() => {
+	const fetchFile = window.fetch.bind(window);
+	const STATUSES_WITH_NO_BODY = [204, 205, 304];
+
+	const goesToTheInternet = url =>
+		/^https?:$/.test(url.protocol) && url.origin !== location.origin;
+
+	// A `Request` drops headers that a page can't usually send, such as
+	// `Cookie`: those given on their own are kept as they are.
+	async function describeRequest(input, init) {
+		const request = input instanceof window.Request ? input : undefined;
+		const headers = new Headers(init.headers ?? request?.headers);
+		const body = init.body ?? request?.body;
+		let bytes = null;
+		if (body !== undefined && body !== null) {
+			const encoded =
+				init.body === undefined || init.body === null
+					? request.clone()
+					: new Response(init.body);
+			const type = encoded.headers.get('content-type');
+			if (type && !headers.has('content-type'))
+				headers.set('content-type', type);
+			bytes = new Uint8Array(await encoded.arrayBuffer());
+		}
+		return {
+			method: init.method ?? request?.method ?? 'GET',
+			headers: [...headers],
+			body: bytes,
+		};
+	}
+
+	function toResponse({ url, status, statusText, headers, body }, askedUrl) {
+		const hasNoBody = STATUSES_WITH_NO_BODY.includes(status);
+		const response = new Response(hasNoBody ? null : body, {
+			status,
+			statusText,
+			headers,
+		});
+		Object.defineProperties(response, {
+			url: { value: url },
+			redirected: { value: url !== askedUrl },
+		});
+		return response;
+	}
+
+	// The app is not told: a request already on its way still arrives.
+	function untilAborted(signal, work) {
+		if (!signal) return work;
+		return new Promise((resolve, reject) => {
+			const abort = () => reject(signal.reason);
+			signal.addEventListener('abort', abort, { once: true });
+			work
+				.then(resolve, reject)
+				.finally(() => signal.removeEventListener('abort', abort));
+		});
+	}
+
+	async function fetchFromInternet(url, input, init) {
+		const request = await describeRequest(input, init);
+		const { sendHttpRequest } = await import('./__api.js');
+		try {
+			const answer = await sendHttpRequest({ url: url.href, ...request });
+			return toResponse(answer, url.href);
+		} catch (error) {
+			// What `fetch` rejects with, which libraries look for.
+			throw new TypeError(error.message, { cause: error });
+		}
+	}
+
+	window.fetch = async (input, init = {}) => {
+		const address = input instanceof window.Request ? input.url : input;
+		const url = new URL(address, window.document.baseURI);
+		if (!goesToTheInternet(url)) return fetchFile(input, init);
+		const signal = init.signal ?? input.signal;
+		signal?.throwIfAborted();
+		return untilAborted(signal, fetchFromInternet(url, input, init));
+	};
+})();

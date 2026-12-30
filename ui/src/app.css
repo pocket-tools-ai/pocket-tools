@@ -19,17 +19,20 @@ body,
 	--f7-dialog-width: min(400px, calc(100vw - 32px));
 }
 
-.bridged-call-dialog {
+.bridged-call-dialog,
+.http-requests-dialog {
 	--f7-dialog-width: min(340px, calc(100vw - 32px));
 }
 
-.bridged-call-dialog .dialog-inner {
+.bridged-call-dialog .dialog-inner,
+.http-requests-dialog .dialog-inner {
 	max-height: calc(100vh - 200px);
 	overflow-y: auto;
 	padding-block-end: 12px;
 }
 
-.bridged-call-dialog .list {
+.bridged-call-dialog .list,
+.http-requests-dialog .list {
 	margin: 12px calc(-1 * var(--f7-list-item-padding-horizontal));
 }
 

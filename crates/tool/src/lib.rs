@@ -3,13 +3,13 @@ mod bundle;
 mod checks;
 mod compile;
 pub mod functions;
+mod http_request_domain;
 mod icon;
 mod ids;
 mod operations;
 mod rules;
 mod sandbox;
 mod schema;
-mod site;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod tool_name;
@@ -24,6 +24,7 @@ pub use bundle::{
 };
 pub use checks::in_memory_topic::InMemoryTopic;
 pub use compile::problems::{Problem, ProblemKind, ToolError};
+pub use http_request_domain::{HttpRequestDomain, NotAnHttpRequestDomain};
 pub use icon::Icon;
 pub use ids::{
     Author, BlobHash, BundleHash, FunctionHash, GenesisNonce, LogId, OpHash, RulesHash, ToolId,
@@ -41,5 +42,4 @@ pub use sandbox::{
     EmptyTopic, InvalidReference, LookupError, MissingOp, OperationLookup, SandboxError,
 };
 pub use schema::{Schema, SchemaMismatch};
-pub use site::{NotASite, Site};
 pub use tool_name::tool_name;

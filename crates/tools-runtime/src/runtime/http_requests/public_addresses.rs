@@ -1,4 +1,4 @@
-//! Whoever has a site says what address it is at, and could say the person's
+//! Whoever has a domain says what address it is at, and could say the person's
 //! own router: only addresses on the internet are connected to.
 
 use std::{

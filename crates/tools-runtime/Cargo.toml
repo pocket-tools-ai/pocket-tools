@@ -6,12 +6,11 @@ edition = "2024"
 [dependencies]
 async-stream = "0.3.6"
 blake3 = "1"
-encoding_rs = "0.8"
 futures = "0.3"
 log = "0.4"
 p2panda = { workspace = true }
 p2panda-core = { workspace = true }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "gzip"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 specta = { workspace = true }
@@ -28,6 +27,8 @@ tool-store = { workspace = true }
 uuid = { version = "1", features = ["v4"] }
 
 [features]
+# Every HTTP request of a tool goes to HTTP_REQUESTS_TEST_SERVER, if it is set.
+test-server = []
 # Devices for tests, and what tests do with them.
 testing = ["dep:tempfile", "tool/testing", "tool-node/testing"]
 

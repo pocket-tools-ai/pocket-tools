@@ -2,7 +2,7 @@ use std::{fmt, str::FromStr};
 
 use serde::{Deserialize, Serialize};
 
-const MAX_SITE_CHARS: usize = 253;
+const MAX_DOMAIN_CHARS: usize = 253;
 const MAX_LABEL_CHARS: usize = 63;
 /// Names that a home or office network gives its own devices.
 const NOT_ON_THE_INTERNET: [&str; 7] = [
@@ -15,36 +15,36 @@ const NOT_ON_THE_INTERNET: [&str; 7] = [
     "arpa",
 ];
 
-/// A host on the internet that a tool may read from, such as `lrclib.net`. It
+/// A host on the internet that a tool's HTTP requests may go to, such as `lrclib.net`. It
 /// stands for itself alone: `www.lrclib.net` is another.
 #[derive(
     Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, specta::Type,
 )]
 #[serde(try_from = "String", into = "String")]
 #[specta(type = String)]
-pub struct Site(String);
+pub struct HttpRequestDomain(String);
 
 #[derive(thiserror::Error, Clone, Debug, PartialEq, Eq)]
 #[error(
-    "\"{0}\" is not a site: write only its host, in lowercase, such as \"lrclib.net\", without https:// or a path"
+    "\"{0}\" is not a domain: write only its host, in lowercase, such as \"lrclib.net\", without https:// or a path"
 )]
-pub struct NotASite(String);
+pub struct NotAnHttpRequestDomain(String);
 
-impl FromStr for Site {
-    type Err = NotASite;
+impl FromStr for HttpRequestDomain {
+    type Err = NotAnHttpRequestDomain;
 
-    fn from_str(text: &str) -> Result<Self, NotASite> {
+    fn from_str(text: &str) -> Result<Self, NotAnHttpRequestDomain> {
         let labels: Vec<&str> = text.split('.').collect();
         let last = labels.last().copied().unwrap_or_default();
-        let is_site = text.len() <= MAX_SITE_CHARS
+        let is_domain = text.len() <= MAX_DOMAIN_CHARS
             && labels.len() >= 2
             && labels.iter().all(|label| is_label(label))
             // An IP address ends in a number.
             && !last.starts_with(|c: char| c.is_ascii_digit())
             && !NOT_ON_THE_INTERNET.contains(&last);
-        is_site
-            .then(|| Site(text.to_string()))
-            .ok_or_else(|| NotASite(text.to_string()))
+        is_domain
+            .then(|| HttpRequestDomain(text.to_string()))
+            .ok_or_else(|| NotAnHttpRequestDomain(text.to_string()))
     }
 }
 
@@ -58,21 +58,21 @@ fn is_label(label: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-impl TryFrom<String> for Site {
-    type Error = NotASite;
+impl TryFrom<String> for HttpRequestDomain {
+    type Error = NotAnHttpRequestDomain;
 
-    fn try_from(text: String) -> Result<Self, NotASite> {
+    fn try_from(text: String) -> Result<Self, NotAnHttpRequestDomain> {
         text.parse()
     }
 }
 
-impl From<Site> for String {
-    fn from(site: Site) -> String {
-        site.0
+impl From<HttpRequestDomain> for String {
+    fn from(domain: HttpRequestDomain) -> String {
+        domain.0
     }
 }
 
-impl fmt::Display for Site {
+impl fmt::Display for HttpRequestDomain {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
@@ -83,9 +83,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_site_is_a_host_on_the_internet_and_nothing_more() {
-        for site in ["lrclib.net", "acordes.lacuerda.net", "xn--acords-0ta.cat"] {
-            assert_eq!(site.parse::<Site>().unwrap().to_string(), site);
+    fn a_domain_is_a_host_on_the_internet_and_nothing_more() {
+        for domain in ["lrclib.net", "acordes.lacuerda.net", "xn--acords-0ta.cat"] {
+            assert_eq!(
+                domain.parse::<HttpRequestDomain>().unwrap().to_string(),
+                domain
+            );
         }
         for other in [
             "",
@@ -101,12 +104,12 @@ mod tests {
             "-lrclib.net",
             "acords català.cat",
         ] {
-            assert!(other.parse::<Site>().is_err(), "{other}");
+            assert!(other.parse::<HttpRequestDomain>().is_err(), "{other}");
         }
     }
 
     #[test]
-    fn what_is_on_the_persons_own_network_is_no_site() {
+    fn what_is_on_the_persons_own_network_is_no_domain() {
         for own in [
             "localhost",
             "tool.localhost",
@@ -116,7 +119,7 @@ mod tests {
             "127.1",
             "metadata.google.internal",
         ] {
-            assert!(own.parse::<Site>().is_err(), "{own}");
+            assert!(own.parse::<HttpRequestDomain>().is_err(), "{own}");
         }
     }
 }

@@ -66,10 +66,10 @@ impl TestTool {
         self.file(layout::MANIFEST_PATH, manifest)
     }
 
-    pub fn sites(self, sites: &[&str]) -> Self {
+    pub fn http_request_domains(self, domains: &[&str]) -> Self {
         let manifest = self.files[layout::MANIFEST_PATH].clone();
         let mut manifest: Value = serde_json::from_slice(&manifest).expect("a manifest is JSON");
-        manifest["sites"] = json!(sites);
+        manifest["httpRequestDomains"] = json!(domains);
         self.file(layout::MANIFEST_PATH, manifest.to_string())
     }
 

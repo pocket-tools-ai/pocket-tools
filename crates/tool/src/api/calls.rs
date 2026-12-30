@@ -98,10 +98,20 @@ pub enum CallToOtherTools {
     CallAll { name: String, input: Value },
 }
 
+/// Any at all: whether it may go where it says is not looked at here.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum CallToSites {
-    FetchText { url: String },
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HttpRequest {
+    pub url: String,
+    pub method: String,
+    /// In order, and a name may come more than once.
+    pub headers: Vec<(String, String)>,
+    pub body: Option<Base64>,
+}
+
+fn read_http_request(args: &[Value]) -> Result<HttpRequest, String> {
+    let request = args.first().cloned().unwrap_or_default();
+    serde_json::from_value(request).map_err(|error| format!("httpRequest: {error}"))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -114,14 +124,14 @@ pub enum NodeCall {
 pub enum ApiCall {
     ToNode(NodeCall),
     ToOtherTools(CallToOtherTools),
-    ToSites(CallToSites),
+    HttpRequest(HttpRequest),
 }
 
 impl ApiCall {
     pub fn parse(method: &str, args: &[Value]) -> Result<ApiCall, String> {
         match method {
             "callOne" | "callAll" => read(method, args).map(ApiCall::ToOtherTools),
-            "fetchText" => read(method, args).map(ApiCall::ToSites),
+            "httpRequest" => read_http_request(args).map(ApiCall::HttpRequest),
             "listTopics" | "allLogsForTopic" | "getLog" | "getLogByTimestamp" => {
                 read(method, args).map(|call| ApiCall::ToNode(NodeCall::Store(call)))
             }
