@@ -77,6 +77,9 @@ describe('a change someone asks the author for, from editing to everyone having 
 	const tileName = async (app: App) =>
 		(await app.$('tool-tile').$('.name').getText()).trim();
 
+	const tileIconUrl = (app: App) =>
+		app.$('tool-tile').$('.icon img').getAttribute('src');
+
 	// The requests are a tab of Home, beside the tools.
 	async function showTools(app: App) {
 		await app.$('home-tab-tools').click();
@@ -242,6 +245,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		'a request made before the author changed the tool keeps their change',
 		async () => {
 			await suggest(app => ask(app, 'Afegeix un peu', 'Hi he posat un peu.'));
+			const iconUrlBefore = await tileIconUrl(marta);
 			await openEditorAtHome(marta, () => toolAction(marta, 'edit'));
 			await rename(marta, 'Compra i sopar');
 			await finishEditing(marta, 'editor-hand-in');
@@ -251,6 +255,8 @@ describe('a change someone asks the author for, from editing to everyone having 
 				async () => (await tileName(marta)) === 'Compra i sopar',
 				{ timeoutMsg: 'her edit was never published' },
 			);
+			// The webview loads an icon again only from another address.
+			assert.notEqual(await tileIconUrl(marta), iconUrlBefore);
 
 			await martaOpensChangeRequests();
 			const request = marta.$('requests-request');

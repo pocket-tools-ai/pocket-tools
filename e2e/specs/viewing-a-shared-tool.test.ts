@@ -114,6 +114,22 @@ describe('a shared tool, opened from its link without the app', () => {
 		await leaveTool(marta);
 	});
 
+	step('a link to the web opens in a tab of its own', async () => {
+		const [viewerTab] = await browser.getWindowHandles();
+		await inViewedTool(browser, () => browser.$('#recipe').click());
+		await browser.waitUntil(
+			async () => (await browser.getWindowHandles()).length === 2,
+			{ timeoutMsg: 'the link never opened' },
+		);
+		const tabs = await browser.getWindowHandles();
+		await browser.switchToWindow(tabs.find(tab => tab !== viewerTab)!);
+		await browser.closeWindow();
+		await browser.switchToWindow(viewerTab);
+		await inViewedTool(browser, () =>
+			untilListed(browser, ['pomes', 'peres', 'llet']),
+		);
+	});
+
 	step('writing offers the app, and then fails', async () => {
 		await inViewedTool(browser, () => browser.$('#add').click());
 		const dialog = browser.$('[data-testid="needs-app-dialog"]');
@@ -141,7 +157,7 @@ describe('a shared tool, opened from its link without the app', () => {
 		});
 	});
 
-	step('on Android, the store is told which tool the app is for', async () => {
+	step('on Android too, the app comes from its download page', async () => {
 		const android = await phoneBrowser({ saysItIsAndroid: true });
 		try {
 			await android.url(viewer.urlFor(link));
@@ -157,20 +173,10 @@ describe('a shared tool, opened from its link without the app', () => {
 			});
 			const getApp = android.$('[data-testid="needs-app-dialog"] a.get-app');
 			await getApp.waitForDisplayed();
-			// Where it leads is settled as it is tapped: here it goes nowhere.
-			await android.execute(() =>
-				document.addEventListener('click', event => event.preventDefault()),
-			);
-			await getApp.click();
-			const store = new URL((await getApp.getAttribute('href'))!);
-			assert.equal(store.host, 'play.google.com');
-			assert.equal(store.searchParams.get('id'), 'ai.pockettools.pockettools');
-			const referrer = new URLSearchParams(store.searchParams.get('referrer')!);
 			assert.equal(
-				referrer.get('invite'),
-				new URL(link).pathname.split('/')[1],
+				await getApp.getAttribute('href'),
+				'https://pockettools.ai/download/',
 			);
-			assert.equal(referrer.get('route'), null);
 		} finally {
 			await android.deleteSession().catch(() => {});
 		}

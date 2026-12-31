@@ -12,11 +12,11 @@
 		ListItem,
 		Navbar,
 		Page,
-		Preloader,
 		theme,
 	} from 'framework7-svelte';
 
 	import AccessStep from '../lib/AccessStep.svelte';
+	import PageLoading from '../lib/PageLoading.svelte';
 	import { AccountAction } from '../lib/account-action.svelte';
 	import { messageOf } from '../lib/errors';
 	import {
@@ -41,7 +41,7 @@
 	<Navbar title={m.usage_title()} backLink transparent={!theme.ios} />
 	<div class="column">
 		{#if credits.isPending}
-			<Block class="text-align-center"><Preloader /></Block>
+			<PageLoading />
 		{:else if refusalReasonOf(credits.error) === 'signedOut'}
 			<Block data-testid="account-signed-out">
 				<p>{m.account_signed_out()}</p>

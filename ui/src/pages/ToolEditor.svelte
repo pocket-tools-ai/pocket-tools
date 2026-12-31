@@ -25,6 +25,7 @@
 	import type { FirstRequest } from '../lib/show-editor';
 	import type { ReadAloudStart } from '../lib/voice/agent';
 	import { httpRequestDialogs } from '../lib/http-request-dialogs';
+	import { OutsideLinks } from '../lib/outside-links';
 	import { ToolApi } from '../lib/tool-api';
 	import { draftIconUrl, toolFileUrl } from '../lib/tool-files';
 	import { m } from '../lib/paraglide/messages.js';
@@ -50,6 +51,8 @@
 		closing.signal,
 		httpRequestDialogs(),
 	);
+
+	const outsideLinks = new OutsideLinks(closing.signal);
 
 	const access = new GatewayAccess();
 	const conversation = new Conversation(editorId, access);
@@ -250,6 +253,8 @@
 								<ToolFrame
 									{api}
 									src={toolFileUrl(`${editorId}.draft`, 'index.html')}
+									onOutsideLink={address =>
+										outsideLinks.openFromDraft(draft.name, address)}
 								/>
 							{/key}
 						{/if}

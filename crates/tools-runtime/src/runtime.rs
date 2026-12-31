@@ -8,6 +8,7 @@ mod identity;
 mod invites;
 mod microphone;
 mod networks;
+mod outside_links;
 mod shared_bundles;
 mod versions;
 
@@ -124,9 +125,12 @@ pub struct ToolInfo {
     pub id: ToolId,
     /// None when its files don't even say its name.
     pub manifest: Option<Manifest>,
+    pub running_bundle: tool::BundleHash,
     pub is_author: bool,
     /// None until the person decides.
     pub microphone_permission: Option<Permission>,
+    /// None until the person decides.
+    pub outside_links_permission: Option<Permission>,
     /// Those it lists in its manifest.
     pub http_request_domains: Vec<HttpRequestDomainPermission>,
 }
@@ -263,8 +267,10 @@ impl ToolsRuntime {
         Ok(ToolInfo {
             id: tool_id,
             manifest,
+            running_bundle: record.bundle_hash,
             is_author,
             microphone_permission: self.microphone_permission(tool_id),
+            outside_links_permission: self.outside_links_permission(tool_id),
             http_request_domains: domains.unwrap_or_default(),
         })
     }
@@ -365,8 +371,10 @@ mod tests {
         let about = ToolInfo {
             id: compra,
             manifest,
+            running_bundle: record(&marta, compra).bundle_hash,
             is_author: true,
             microphone_permission: None,
+            outside_links_permission: None,
             http_request_domains: Vec::new(),
         };
         assert_eq!(marta.tools.tool_info(compra).await.unwrap(), about);

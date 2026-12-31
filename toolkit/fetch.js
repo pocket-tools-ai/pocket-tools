@@ -5,6 +5,9 @@
 // The tool's own files are fetched as always.
 (() => {
 	const fetchFile = window.fetch.bind(window);
+	// Whole: where the frame has no origin, as on the web, a script has no
+	// address of its own to import from.
+	const toolApi = new URL('./__api.js', location.href).href;
 	const STATUSES_WITH_NO_BODY = [204, 205, 304];
 
 	const goesToTheInternet = url =>
@@ -81,7 +84,7 @@
 
 	async function fetchFromInternet(url, input, init, signal, calledFrom) {
 		const request = await describeRequest(input, init);
-		const { sendHttpRequest } = await import('./__api.js');
+		const { sendHttpRequest } = await import(toolApi);
 		try {
 			signal?.throwIfAborted();
 			const answer = await sendHttpRequest(

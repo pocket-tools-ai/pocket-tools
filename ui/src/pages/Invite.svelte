@@ -14,12 +14,12 @@
 		ListItem,
 		Navbar,
 		Page,
-		Preloader,
 		f7,
 		theme,
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
+	import PageLoading from '../lib/PageLoading.svelte';
 	import { alertFailure, toast } from '../lib/dialogs';
 	import { messageOf } from '../lib/errors';
 	import { m } from '../lib/paraglide/messages.js';
@@ -134,7 +134,7 @@
 				</Button>
 			</Block>
 		{:else if linkQuery.isPending}
-			<Block class="text-align-center"><Preloader /></Block>
+			<PageLoading />
 		{:else}
 			<Block data-testid="invite-none"><p>{m.tool_invite_none()}</p></Block>
 		{/if}

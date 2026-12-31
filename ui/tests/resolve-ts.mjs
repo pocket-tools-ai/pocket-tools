@@ -1,5 +1,6 @@
 // As the bundler does: relative imports need no extension, here and in TanStack
-// AI's Svelte package, and Svelte compiles what has runes in it.
+// AI's Svelte package, Svelte compiles what has runes in it, and a picture is
+// its address.
 import { readFileSync } from 'node:fs';
 import { registerHooks, stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +20,10 @@ registerHooks({
 		}
 	},
 	load(url, context, nextLoad) {
+		if (url.endsWith('.svg')) {
+			const source = `export default ${JSON.stringify(url)}`;
+			return { format: 'module', source, shortCircuit: true };
+		}
 		const isModule = /\.svelte\.[jt]s$/.test(url);
 		if (!isModule && !url.endsWith('.svelte')) return nextLoad(url, context);
 		const filename = fileURLToPath(url);

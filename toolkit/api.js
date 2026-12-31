@@ -222,6 +222,10 @@ export const callOne = (name, input = {}) => call('callOne', name, input);
  */
 export const callAll = (name, input = {}) => call('callAll', name, input);
 
+/** For `outside-links.js` alone: a tool has links, or calls `window.open`. */
+export const openOutsideLink = url =>
+	sendAndAwaitResult('openOutsideLink', { kind: 'outsideLink', url });
+
 /** For `fetch.js` alone: a tool calls `fetch`. */
 export async function sendHttpRequest({ body, ...request }, abandoned) {
 	const args = [{ ...request, body: body && toBase64(body) }];
@@ -250,6 +254,13 @@ function fromBase64(base64) {
  * offers the app, then rejects.
  */
 export const me = () => call('me');
+
+/**
+ * Resolves with the id of whoever made the tool, which is `me()` for them
+ * alone: in a clone, whoever cloned it. `null` in the tool editor, where a
+ * draft has nothing to bring in from the tool it was cloned from.
+ */
+export const author = () => call('author');
 
 /** The tool's `manifest.json`, `{ name, icon }`, which is not among the files
  * a page can load: what it is called, for wherever it shows its own name. */

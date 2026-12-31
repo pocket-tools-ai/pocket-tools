@@ -1,0 +1,13 @@
+diff --git a/components/navbar.svelte b/components/navbar.svelte
+index 16ba42a13663e0c0ae89b3852fd11424cdc0ddc3..d308c1a97b73bef443ab260ddd0f777c0c54fa85 100644
+--- a/components/navbar.svelte
++++ b/components/navbar.svelte
+@@ -165,6 +165,8 @@
+     });
+   });
+   $effect(() => {
++    // Read here so that the title is centered again when any of them changes.
++    void [title, subtitle, backLink, hasLeftSlots, hasRightSlots];
+     if (!app.f7) return;
+     app.f7.navbar.size(el);
+   });

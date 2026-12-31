@@ -288,6 +288,8 @@ impl SimulatedBackend {
         };
         Ok(match call {
             HostCall::Me {} => json!(self.me),
+            // A draft is not a clone just opened: it would fill itself with made-up data.
+            HostCall::Author {} => Value::Null,
             HostCall::Manifest {} => json!(self.store.tool().manifest()),
             HostCall::Topic { topic_type, key } => {
                 json!(

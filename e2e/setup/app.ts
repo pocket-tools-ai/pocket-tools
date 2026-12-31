@@ -15,6 +15,8 @@ declare global {
 	}
 }
 
+const run = promisify(execFile);
+
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const TARGET = process.env.CARGO_TARGET_DIR ?? path.join(ROOT, 'target');
 const BINARY = path.join(TARGET, 'debug', 'einesdebutxaca');
@@ -121,8 +123,22 @@ export class App {
 		}
 	}
 
+	/** With the mouse, as a person: the driver's clicks are made up in the page,
+	 * and the browser doesn't take them for the person's. */
+	async tapInWindow(title: string, x: number, y: number) {
+		const window = await this.systemWindow(title);
+		await run('xdotool', ['windowraise', window]);
+		const at = [x, y].map(value => String(Math.round(value)));
+		await run('xdotool', ['mousemove', '--sync', '--window', window, ...at]);
+		await run('xdotool', ['click', '1']);
+	}
+
 	private async focusWindow(title: string) {
-		const run = promisify(execFile);
+		const window = await this.systemWindow(title);
+		await run('xdotool', ['windowfocus', '--sync', window]);
+	}
+
+	private async systemWindow(title: string): Promise<string> {
 		// Without `--all`, xdotool takes a window that meets either.
 		const { stdout } = await run('xdotool', [
 			'search',
@@ -135,7 +151,7 @@ export class App {
 		]);
 		const [window] = stdout.trim().split('\n');
 		if (!window) throw new Error(`the window "${title}" was not found`);
-		await run('xdotool', ['windowfocus', '--sync', window]);
+		return window;
 	}
 
 	$(testId: string) {

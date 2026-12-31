@@ -6,6 +6,7 @@ settings:
 
 patchedDependencies:
   '@tanstack/ai-elevenlabs@1.2.1': 74ddf856aa50d1fafd8e0b61757fc98f6fca906d4c8bd6d2d6a354a98d4285a0
+  framework7-svelte@9.4.0: fb1a0aad3d580b21a21d971a95fab6759548168d135f47580fdf29ba6a31d3f6
 
 importers:
 
@@ -112,7 +113,7 @@ importers:
         version: 9.4.0
       framework7-svelte:
         specifier: ^9.4.0
-        version: 9.4.0
+        version: 9.4.0(patch_hash=fb1a0aad3d580b21a21d971a95fab6759548168d135f47580fdf29ba6a31d3f6)
       signalium:
         specifier: ^3.0.3
         version: 3.0.3
@@ -4679,7 +4680,7 @@ snapshots:
       mime-types: 2.1.35
     optional: true
 
-  framework7-svelte@9.4.0: {}
+  framework7-svelte@9.4.0(patch_hash=fb1a0aad3d580b21a21d971a95fab6759548168d135f47580fdf29ba6a31d3f6): {}
 
   framework7@9.4.0:
     dependencies:
