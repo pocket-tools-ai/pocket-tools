@@ -148,12 +148,33 @@ impl Device {
         dirs
     }
 
+    /// As if an earlier version of the app had taken it, which it still made a tool for.
+    pub async fn run_unchecked(&self, tool_id: ToolId, version: &ToolBundle) {
+        self.tools.run_unchecked(tool_id, version).await;
+    }
+
     pub async fn close(&self) {
         for record in self.tools.tool_records() {
             self.tools.close(record.tool_id).await;
         }
         self.tools.shut_down().await;
     }
+}
+
+/// Publishes and runs `files`, which don't compile, as an earlier version of the app may have.
+pub async fn break_installed(device: &Device, tool_id: ToolId, files: TestTool) -> ToolBundle {
+    let running = device.tools.compiled_tool(tool_id).await.unwrap();
+    let broken = files.bundle().as_version_after(&running);
+    assert!(broken.clone().compile().is_err(), "it is not broken");
+    device.run_unchecked(tool_id, &broken).await;
+    let publishing = device.tools.with_node(running, async |node| {
+        node.versions()
+            .publish_version_with_bundle(broken.hash(), broken.rules_hash())
+            .await
+            .unwrap();
+    });
+    publishing.await.unwrap();
+    broken
 }
 
 pub fn record(device: &Device, tool_id: ToolId) -> ToolRecord {

@@ -35,7 +35,10 @@ export interface RequestInfo {
 }
 
 export const readsOnly = (asked: AgentRequest['kind']) =>
-	asked === 'question' || asked === 'description' || asked === 'summary';
+	asked === 'question' ||
+	asked === 'description' ||
+	asked === 'summary' ||
+	asked === 'diagnosis';
 
 export const requestInfoOf = (message: UIMessage): RequestInfo | undefined =>
 	message.role === 'user' ? message.metadata?.opening : undefined;

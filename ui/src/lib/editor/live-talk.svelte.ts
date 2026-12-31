@@ -3,8 +3,8 @@ import { toast } from '../dialogs';
 import { type GatewayRefusalReason, refusalReasonOf } from '../gateway';
 import { m } from '../paraglide/messages.js';
 import {
-	type ChangeRequestDescription,
 	type EditorNews,
+	type ReadAloudStart,
 	type TalkStart,
 	talkOpening,
 } from '../voice/agent';
@@ -33,7 +33,7 @@ export class LiveTalk {
 	/** The ids of the lines still being said. */
 	private growingLineIds: Partial<Record<Line['from'], string>> = {};
 	private requestUnderWay?: Promise<string>;
-	private descriptionToReadAloud?: ChangeRequestDescription;
+	private firstToReadAloud?: ReadAloudStart;
 	private untoldByDroppedTalk: EditorNews[] = [];
 	private draft: Draft;
 	private conversation: Conversation;
@@ -75,15 +75,14 @@ export class LiveTalk {
 		return talkState === 'paused' ? 'paused' : 'connecting';
 	}
 
-	beginFirst(descriptionToReadAloud?: ChangeRequestDescription) {
-		this.descriptionToReadAloud = descriptionToReadAloud;
+	beginFirst(toReadAloud?: ReadAloudStart) {
+		this.firstToReadAloud = toReadAloud;
 		if (!this.left && this.firstTalkPending) this.begin();
 	}
 
 	private talkStart(): TalkStart {
 		if (this.talkedBefore) return 'wait';
-		if (this.descriptionToReadAloud)
-			return { readAloud: this.descriptionToReadAloud };
+		if (this.firstToReadAloud) return this.firstToReadAloud;
 		// Not over what is already shown, such as what they typed.
 		return this.conversation.lines.length === 0 ? 'greet' : 'wait';
 	}
