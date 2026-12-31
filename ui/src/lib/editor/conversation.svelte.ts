@@ -436,13 +436,6 @@ export class Conversation {
 		});
 	}
 
-	acceptRepairPlan() {
-		if (this.running) return;
-		const accepted = m.repair_plan_accepted();
-		// How it ended is a line of the conversation.
-		this.ask('change', accepted, accepted).catch(() => {});
-	}
-
 	/** What the person changed, named and told for the author it goes to as a
 	 * change request. Empty when it couldn't be written, or the model said
 	 * nothing: the request goes without. `stopped` if the person stopped it:
