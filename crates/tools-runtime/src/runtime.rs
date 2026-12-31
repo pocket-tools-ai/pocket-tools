@@ -295,6 +295,12 @@ impl ToolsRuntime {
         record
     }
 
+    /// None if this device did not clone it, or no longer has the original.
+    pub fn cloned_from(&self, tool_id: ToolId) -> Option<ToolId> {
+        let original = self.find_tool_record(tool_id)?.cloned_from?;
+        self.find_tool_record(original).map(|record| record.tool_id)
+    }
+
     pub fn me(&self) -> Result<Author, ToolsRuntimeError> {
         Ok(tool_node::author(
             &self.data_folder.credentials()?.verifying_key(),

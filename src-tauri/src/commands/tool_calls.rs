@@ -106,6 +106,9 @@ pub async fn tool_call(
                     );
                     return answer_of_http_request(Box::pin(sending).await);
                 }
+                ApiCall::ClonedFrom => {
+                    return Ok(ToolCallAnswer::Value(json!(tools.cloned_from(*tool_id))));
+                }
                 ApiCall::ToOtherTools(call) => call,
             };
             let tool = tools.compiled_tool(*tool_id).await?;

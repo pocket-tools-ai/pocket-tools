@@ -62,7 +62,6 @@ impl ToolNode {
         };
         Ok(match call {
             HostCall::Me {} => json!(self.author()),
-            HostCall::Author {} => json!(self.tool().genesis().author),
             HostCall::Manifest {} => json!(self.tool().manifest()),
             HostCall::Topic { topic_type, key } => json!(
                 self.subscribe_to_public_topic(&topic_type, &key)

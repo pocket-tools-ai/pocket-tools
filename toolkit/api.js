@@ -210,9 +210,11 @@ function toBase64(bytes) {
  * asks the person which may answer the first time, over the tool, so this can
  * take as long as they do. What answers is what that tool has on this device
  * now: call again for what changes. Rejects if the tool that answers fails,
- * and if none does: no tool can, or the person lets none.
+ * and if none does: no tool can, or the person lets none. With the id of a
+ * tool in `tool`, only that one is asked about and may answer.
  */
-export const callOne = (name, input = {}) => call('callOne', name, input);
+export const callOne = (name, input = {}, { tool } = {}) =>
+	call('callOne', name, input, { tool });
 
 /**
  * Calls it on every one of the person's other tools that can answer and that
@@ -256,11 +258,12 @@ function fromBase64(base64) {
 export const me = () => call('me');
 
 /**
- * Resolves with the id of whoever made the tool, which is `me()` for them
- * alone: in a clone, whoever cloned it. `null` in the tool editor, where a
- * draft has nothing to bring in from the tool it was cloned from.
+ * Resolves with the id of the tool this one was cloned from, for `callOne` to
+ * ask it for what it has. Only on the device of whoever cloned it, while it
+ * has the original: for anyone else, a tool that is no clone and one in the
+ * tool editor, `null`.
  */
-export const author = () => call('author');
+export const clonedFrom = () => call('clonedFrom');
 
 /** The tool's `manifest.json`, `{ name, icon }`, which is not among the files
  * a page can load: what it is called, for wherever it shows its own name. */

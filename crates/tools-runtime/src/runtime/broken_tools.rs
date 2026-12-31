@@ -82,6 +82,7 @@ impl ToolsRuntime {
         let installed = PersonalOp::ToolInstalled(ToolRecord {
             tool_id,
             bundle_hash,
+            cloned_from: None,
         });
         self.personal_space.publish(installed).await.unwrap();
         locked(&self.compiled).remove(&tool_id);

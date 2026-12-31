@@ -481,18 +481,20 @@ name. Once it is cloned the app goes back to the launcher, where the clone is.
   one kept after an update was refused.
 - It gets a new genesis: this device as its author, a new nonce, and the
   rules it has now as the ones it begins with. So it is a tool of its own, in
-  a network of its own, with its own versions. Nothing points back at the
+  a network of its own, with its own versions. Nothing in it points at the
   original, and it carries none of its `history/`.
 - Nothing goes back to the original, and there are no change requests from a
   clone to the tool it came from.
 - **Its data starts empty.** Nothing the original had comes with it. But a tool
-  can export what is portable in it with a function of its own, and call it
-  too: the clone, the first time whoever cloned it opens it, asks the original
-  for it with a [bridged call](bridged-calls.md), whose dialog is what asks the
-  person. That is the tool's code, not the app's. It knows it is theirs because
-  `author()` is `me()`: whoever is invited later is never asked, or their own
-  copy of the tool would end up in this one. In the tool editor `author()` is
-  `null`, so a draft doesn't fill with made-up data.
+  whose data someone would miss, as a recipe book, can export it with a
+  function of its own, and offer to import it while it is empty. Whether to,
+  and what, is for the person to say and for each tool to ask in its own way:
+  the app only tells its page which tool it came from (`clonedFrom()`), which it
+  asks with a [bridged call](bridged-calls.md).
+- The app keeps the original in the clone's record in the personal space of
+  whoever cloned it (`cloned_from` in `ToolInstalled`), and nowhere in the
+  clone, where everyone in it would learn of a tool they may not be in. For
+  anyone else, or once the original is deleted, `clonedFrom()` is `null`.
 - Nobody else has it until this person invites them.
 
 ## Left out on purpose
@@ -513,7 +515,7 @@ name. Once it is cloned the app goes back to the launcher, where the clone is.
   operations again loses who wrote them and breaks the hashes payloads refer
   to each other by; keeping them as they were means a network accepting another's
   operations. What a tool exports is written in the clone as new operations,
-  by whoever brings it in.
+  by whoever cloned it.
 - **An author who signs two conflicting versions.** Two operations at one
   place in an author's log, in `$versions` or in any of the tool's topics,
   are both refused, with everything after them in that log: which one

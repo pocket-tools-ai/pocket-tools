@@ -224,6 +224,13 @@ impl SimulatedBackend {
     pub fn answer(&mut self, call: ApiCall) -> Result<AnswerWithEvents, SimulatedBackendError> {
         let call = match call {
             ApiCall::ToNode(call) => call,
+            // A draft would fill itself with made-up data.
+            ApiCall::ClonedFrom => {
+                return Ok(AnswerWithEvents {
+                    value: Value::Null,
+                    events: Vec::new(),
+                });
+            }
             ApiCall::HttpRequest(_) => {
                 return Err(SimulatedBackendError::Refused(
                     "there is no network while the tool is checked".to_string(),
@@ -288,8 +295,6 @@ impl SimulatedBackend {
         };
         Ok(match call {
             HostCall::Me {} => json!(self.me),
-            // A draft is not a clone just opened: it would fill itself with made-up data.
-            HostCall::Author {} => Value::Null,
             HostCall::Manifest {} => json!(self.store.tool().manifest()),
             HostCall::Topic { topic_type, key } => {
                 json!(

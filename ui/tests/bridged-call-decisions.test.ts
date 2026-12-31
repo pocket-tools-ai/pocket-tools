@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import type { CallTargets } from '../src/lib/bindings.ts';
 import {
 	type PermissionsNeeded,
 	decideOneByOne,
@@ -10,7 +11,7 @@ import type { PermissionAnswer } from '../src/lib/permission-dialog.ts';
 type Decided = 'granted' | 'denied' | null;
 
 async function decide(
-	callTargets: 'one' | 'all',
+	callTargets: CallTargets,
 	tools: Record<string, Decided>,
 	says: Record<string, PermissionAnswer | null>,
 	targetsToCall: string[] = [],
@@ -109,4 +110,18 @@ test('leaving keeps what was said before', async () => {
 	assert.deepEqual(asked, ['a', 'b']);
 	assert.deepEqual(kept?.granted, ['a']);
 	assert.equal(isLeft, true);
+});
+
+test('a call to one tool alone asks about it and leaves the others', async () => {
+	const tools: Record<string, Decided> = { a: 'granted', b: null, c: null };
+	assert.deepEqual(await decide({ only: 'c' }, tools, { c: 'refused' }), {
+		asked: ['c'],
+		kept: { granted: ['a'], denied: ['c'], preferred: undefined },
+		targetsForNow: null,
+		isLeft: false,
+	});
+	const { asked, targetsForNow } = await decide({ only: 'c' }, tools, {
+		c: 'once',
+	});
+	assert.deepEqual([asked, targetsForNow], [['c'], ['c']]);
 });

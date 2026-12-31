@@ -18,7 +18,8 @@ interface BridgedCallAnswers {
 }
 
 /** Asks about one tool after another. When only one is to answer, the first
- * allowed is that one, and the rest are not asked about. */
+ * allowed is that one, and the rest are not asked about. A call to one tool
+ * alone asks about it, and leaves the others as they are. */
 export async function decideOneByOne(
 	{ permissions, callTargets, targetsToCall }: PermissionsNeeded,
 	ask: (toolId: string) => Promise<PermissionAnswer | null>,
@@ -32,8 +33,10 @@ export async function decideOneByOne(
 	const granted = idsWith('granted');
 	// With none undecided, those granted are too many to choose from, or gone.
 	const toAsk =
-		[undecided, granted].find(ids => ids.length > 0) ??
-		targets.map(({ toolId }) => toolId);
+		typeof callTargets === 'object'
+			? [callTargets.only]
+			: ([undecided, granted].find(ids => ids.length > 0) ??
+				targets.map(({ toolId }) => toolId));
 
 	const answers = new Map<string, PermissionAnswer>();
 	let isLeft = false;
@@ -72,7 +75,7 @@ export async function decideOneByOne(
 		targetsForNow:
 			once.length === 0
 				? null
-				: callTargets === 'one'
+				: callTargets !== 'all'
 					? once
 					: [...stillLet(targetsToCall), ...always, ...once],
 		isLeft,

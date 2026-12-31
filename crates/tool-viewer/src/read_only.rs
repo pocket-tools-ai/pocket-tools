@@ -18,9 +18,7 @@ pub fn decide_for_viewer(call: NodeCall) -> ReadOnlyAnswer {
     match host {
         // Subscribing to a topic in the open only reads it: a private type
         // is refused by the store.
-        HostCall::Topic { .. } | HostCall::Author {} | HostCall::Manifest {} => {
-            ReadOnlyAnswer::Ask(NodeCall::Host(host))
-        }
+        HostCall::Topic { .. } | HostCall::Manifest {} => ReadOnlyAnswer::Ask(NodeCall::Host(host)),
         // Whoever looks is nobody the tool knows, and in no private topic.
         HostCall::Me {} => ReadOnlyAnswer::Answer(Value::Null),
         HostCall::GetMembers { .. } => ReadOnlyAnswer::Answer(json!([])),
@@ -65,7 +63,6 @@ mod tests {
             ),
             ("getLogByTimestamp", vec![json!(TOPIC), json!(MEMBER)]),
             ("topic", vec![json!("items"), json!("")]),
-            ("author", vec![]),
         ] {
             assert!(
                 matches!(taken(method, &args), ReadOnlyAnswer::Ask(_)),

@@ -42,6 +42,10 @@ pub struct ToolRecord {
     #[serde(rename = "networkId")]
     pub tool_id: ToolId,
     pub bundle_hash: BundleHash,
+    /// Said only as it is installed. Nothing in the tool itself says it: everyone in it would
+    /// learn of a tool they may not be in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloned_from: Option<ToolId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -161,7 +165,8 @@ impl PersonalSpaceContents {
                     .iter_mut()
                     .find(|installed| installed.tool_id == record.tool_id)
                 {
-                    Some(installed) => *installed = record,
+                    // Moved to another version, it still comes from where it did.
+                    Some(installed) => installed.bundle_hash = record.bundle_hash,
                     None => self.tools.push(record),
                 }
             }
@@ -371,6 +376,7 @@ mod tests {
         ToolRecord {
             tool_id: "b".repeat(64).parse().unwrap(),
             bundle_hash: "a".repeat(64).parse().unwrap(),
+            cloned_from: None,
         }
     }
 
