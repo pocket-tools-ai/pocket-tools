@@ -31,9 +31,7 @@
           ../src-tauri/Cargo.toml
           ../src-tauri/build.rs
           ../src-tauri/src
-          ../toolkit/api.js
-          ../toolkit/error-reporter.js
-          ../toolkit/fetch.js
+          ../toolkit
         ];
       };
       buildServer =
