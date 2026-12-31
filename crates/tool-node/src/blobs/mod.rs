@@ -268,8 +268,12 @@ impl Blobs {
         self.bundle_file(bundle, &ui_path(path)).await
     }
 
+    /// Only its name and icon, if this app can't read the rest.
     pub async fn manifest(&self, bundle: BundleHash) -> Option<Manifest> {
-        serde_json::from_slice(&self.bundle_file(bundle, MANIFEST_PATH).await?).ok()
+        let manifest = self.bundle_file(bundle, MANIFEST_PATH).await?;
+        serde_json::from_slice(&manifest)
+            .ok()
+            .or_else(|| Manifest::name_and_icon_in(&manifest))
     }
 
     pub async fn texts_for(

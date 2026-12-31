@@ -1,7 +1,7 @@
 import { f7 } from 'framework7-svelte';
 
 import { commands } from './bindings';
-import { alertOnFailure, doneOrAlert, toast, withPreloader } from './dialogs';
+import { doneOrAlert, toast, withPreloader } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { getLocale } from './paraglide/runtime.js';
@@ -9,14 +9,9 @@ import { mutate, queryClient } from './queries/client';
 import { type Tool, toolQueries } from './queries/tools';
 import { showShareDialog } from './share-dialog';
 import { openShareSheet } from './share-sheet';
-import { showEditor } from './show-editor';
+import { openEditor } from './show-editor';
 
-export async function editTool(tool: Tool) {
-	const opened = await alertOnFailure(m.editor_open_failed(), () =>
-		commands.openEditor(tool.id),
-	);
-	if (opened) showEditor(opened);
-}
+export const editTool = (tool: Tool) => openEditor(tool.id);
 
 export function showInvite(tool: Tool) {
 	f7.views.main.router.navigate(`/tool/${tool.id}/invite/`);

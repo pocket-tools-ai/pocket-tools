@@ -9,7 +9,10 @@ use tool_editor::{Attempt, AttemptError, RenderOutcome, RenderReport};
 use super::{AgentRequest, CommitOutcome, Editor, EditorMode, Editors, EditorsError};
 use tools_runtime::{
     ToolsRuntime,
-    testing::{Device, MemRelay, add_item, page_of, read_items, shopping_list, until, until_items},
+    testing::{
+        Device, MemRelay, add_item, break_installed, page_of, read_items, shopping_list, until,
+        until_items,
+    },
 };
 
 #[derive(Clone, Copy)]
@@ -794,5 +797,56 @@ async fn a_draft_keeps_what_its_tool_got_since() {
     let list = marta.tools.compiled_tool(compra).await.unwrap();
     assert_eq!(list.functions().len(), 1);
     assert_eq!(list.ui_file("index.html").unwrap(), b"<h1>Llista</h1>");
+    marta.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_broken_tool_opens_on_what_is_wrong_and_works_again_once_repaired() {
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let compra = marta.create(shopping_list()).await;
+    add_item(&marta, compra, "pomes").await;
+    marta.tools.close(compra).await;
+    let manifest = r#"{ "name": "Compra", "icon": "icon.svg", "saidByAnOlderApp": true }"#;
+    let broken = shopping_list().file("manifest.json", manifest);
+    break_installed(&marta, compra, broken).await;
+    let editors = Editors::default();
+
+    let opened = editors.open(&marta.tools, compra).await.unwrap();
+    let editor = editors.get(&opened.editor_id).unwrap();
+    assert_eq!(opened.mode, EditorMode::Editing);
+    let shown = editor.shown_draft();
+    assert!(shown.broken);
+    assert_eq!(shown.name, "Compra");
+    assert!(editor.draft_icon().is_some());
+    let language = "Catalan".to_string();
+    let diagnosing = editor.begin_attempt(&marta.tools, AgentRequest::Diagnosis { language });
+    let begun = diagnosing.await.unwrap();
+    assert!(begun.opening.contains("saidByAnOlderApp"));
+    assert!(!editor.commit().await.unwrap().changed);
+
+    editor
+        .change(&marta.tools, async |attempt| {
+            attempt.edit_file("manifest.json", r#", "saidByAnOlderApp": true"#, "")
+        })
+        .await;
+
+    assert!(!editor.shown_draft().broken);
+    assert_eq!(shown_items(&editor).await, ["pomes"]);
+    let publish = async |editor: &Editor| editor.publish_new_version(&marta.tools).await;
+    editors
+        .close_once_handed_in(&opened.editor_id, publish)
+        .await
+        .unwrap();
+    assert!(marta.tools.broken_tools().await.is_empty());
+    until_items(&marta, compra, &[(marta.author(), "pomes")]).await;
+    let again = editors.open(&marta.tools, compra).await.unwrap();
+    let language = "Catalan".to_string();
+    let not_broken = editors
+        .get(&again.editor_id)
+        .unwrap()
+        .begin_attempt(&marta.tools, AgentRequest::Diagnosis { language })
+        .await;
+    assert!(matches!(not_broken, Err(EditorsError::Refused(_))));
     marta.close().await;
 }

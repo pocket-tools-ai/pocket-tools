@@ -111,6 +111,7 @@ impl Editor {
             name: draft.name_for(&self.preferred_languages),
             changed: draft.is_changed(),
             blank: draft.is_blank(),
+            broken: draft.is_broken(),
             files_hash: draft.files().hash(),
             conflicts,
         }
@@ -120,7 +121,7 @@ impl Editor {
     pub fn draft_icon(&self) -> Option<tool_node::ShownBlob> {
         let draft = locked(&self.draft).clone();
         let files = draft.files();
-        let icon = files.manifest().ok()?.icon;
+        let icon = files.name_and_icon()?.icon;
         Some(tool_node::ShownBlob {
             bytes: files.files().get(&icon)?.clone(),
             mime: Some(tool_frame::content_type_of(&icon)),
@@ -213,6 +214,12 @@ impl Editor {
                 }
             }
             (AgentRequest::Summary { .. }, _) => return Err(not_of_someone_elses_tool()),
+            (AgentRequest::Diagnosis { language }, _) if draft.is_broken() => {
+                Request::Diagnose { language }
+            }
+            (AgentRequest::Diagnosis { .. }, _) => {
+                return Err(EditorsError::Refused("this tool is not broken".to_string()));
+            }
             (AgentRequest::Resolution, EditTarget::ChangeRequest { conflicts, .. }) => {
                 resolved = std::mem::take(&mut *locked(conflicts));
                 Request::Resolve(&resolved)
@@ -380,7 +387,8 @@ impl Editor {
             return Err(not_of_an_authored_tool());
         };
         let draft = self.draft_to_hand_in()?;
-        let files = draft.merge_onto_current_version(&*tools.compiled_tool(self.tool_id()).await?);
+        let current = tools.tool_to_edit(self.tool_id()).await?.tool;
+        let files = draft.merge_onto_current_version(&current);
         tools.publish_new_version(self.tool_id(), files).await?;
         Ok(())
     }
@@ -397,7 +405,8 @@ impl Editor {
         };
         let draft = self.draft_to_hand_in()?;
         // The tool may have moved to a newer version while the person edited.
-        let files = draft.merge_onto_current_version(&*tools.compiled_tool(self.tool_id()).await?);
+        let current = tools.tool_to_edit(self.tool_id()).await?.tool;
+        let files = draft.merge_onto_current_version(&current);
         let wording = RequestWording {
             title: title.to_string(),
             summary: summary.to_string(),

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     BundleHash, HttpRequestDomain, HttpRequestPurpose, ManifestTranslation, PreferredLanguages,
-    Problem, RulesHash, Tool, ToolError, ToolLanguage, ToolTexts, compile,
+    Problem, RulesHash, Tool, ToolError, ToolLanguage, ToolTexts, ToolToRepair, compile, tool_name,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -17,7 +17,7 @@ pub struct ToolBundle {
     files: BTreeMap<String, Vec<u8>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Manifest {
     pub name: String,
@@ -95,6 +95,25 @@ impl Manifest {
         }
         self
     }
+
+    /// Of a manifest that may say things this app doesn't know, or say them wrong: the person
+    /// still has to tell which tool it is.
+    pub fn name_and_icon_in(manifest: &[u8]) -> Option<Manifest> {
+        #[derive(Deserialize)]
+        struct NameAndIcon {
+            name: String,
+            #[serde(default)]
+            icon: serde_json::Value,
+        }
+        let NameAndIcon { name, icon } = serde_json::from_slice(manifest).ok()?;
+        Some(Manifest {
+            name: tool_name(&name)?,
+            icon: icon.as_str().unwrap_or_default().to_string(),
+            http_request_domains: BTreeMap::new(),
+            language: None,
+            translations: BTreeMap::new(),
+        })
+    }
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -130,8 +149,12 @@ impl ToolBundle {
 
     /// Unchecked, unlike a compiled tool's.
     pub fn manifest(&self) -> Result<Manifest, Problem> {
-        layout::parse_json(&self.files, layout::MANIFEST_PATH)
-            .map_err(|kind| Problem::new(layout::MANIFEST_PATH, kind))
+        layout::read_manifest(&self.files).map_err(|kind| Problem::new(layout::MANIFEST_PATH, kind))
+    }
+
+    /// Also of a manifest that `manifest` can't read.
+    pub fn name_and_icon(&self) -> Option<Manifest> {
+        Manifest::name_and_icon_in(self.files.get(layout::MANIFEST_PATH)?)
     }
 
     /// Unchecked too, and without them if they can't be read.
@@ -149,6 +172,11 @@ impl ToolBundle {
 
     pub fn compile(self) -> Result<Tool, ToolError> {
         compile::compile(self)
+    }
+
+    /// Fails when no edit could make it work again.
+    pub fn compile_for_repair(self) -> Result<ToolToRepair, ToolError> {
+        compile::compile_for_repair(self)
     }
 
     /// The hash of the iroh-blobs collection these files make.

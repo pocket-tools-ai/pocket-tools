@@ -1,4 +1,5 @@
 mod bridged_calls;
+mod broken_tools;
 mod change_requests;
 mod changes;
 mod data_copy;
@@ -28,6 +29,7 @@ pub use bridged_calls::{
     AllowedForNow, BridgedCallError, BridgedCallPermissions, CallTargets, CallingTool,
     DecisionNeeded, UndecidedCall,
 };
+pub use broken_tools::{BrokenTool, ToolToEdit};
 pub use change_requests::{MyChangeRequest, RequestWording};
 pub use changes::{ToolsChange, ToolsSnapshot};
 pub use data_copy::DataCopy;
@@ -114,8 +116,8 @@ pub struct ToolsRuntime {
 #[serde(rename_all = "camelCase")]
 pub struct InstalledTool {
     pub id: ToolId,
-    /// In the language it has for the person. None when its files no longer
-    /// make a tool: still listed, to be deleted.
+    /// In the language it has for the person. None when its files don't even say
+    /// its name: still listed, to be deleted.
     pub manifest: Option<Manifest>,
     pub running_bundle: tool::BundleHash,
     pub is_identity_tool: bool,
@@ -125,8 +127,8 @@ pub struct InstalledTool {
 #[serde(rename_all = "camelCase")]
 pub struct ToolInfo {
     pub id: ToolId,
-    /// In the language it has for the person. None when its files no longer
-    /// make a tool.
+    /// In the language it has for the person. None when its files don't even say
+    /// its name.
     pub manifest: Option<Manifest>,
     pub running_bundle: tool::BundleHash,
     pub is_author: bool,
@@ -275,9 +277,9 @@ impl ToolsRuntime {
 
     pub async fn tool_info(&self, tool_id: ToolId) -> Result<ToolInfo, ToolsRuntimeError> {
         let record = self.tool_record(tool_id)?;
-        let is_author = match self.compiled_tool(tool_id).await {
-            Ok(tool) => self.is_author(&tool)?,
-            // Its files no longer make a tool.
+        let is_author = match self.tool_to_edit(tool_id).await {
+            Ok(ToolToEdit { tool, .. }) => self.is_author(&tool)?,
+            // Nothing can be done with it but delete it.
             Err(_) => false,
         };
         let manifest = self.manifest_for_person(record.bundle_hash).await;

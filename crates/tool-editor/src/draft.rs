@@ -48,6 +48,8 @@ pub struct Draft {
     pub(crate) files: ToolBundle,
     /// The model names it with the first change, unless the person does before.
     pub(crate) has_placeholder_name: bool,
+    /// What keeps its files from compiling, until a change repairs them.
+    pub(crate) problems: Vec<Problem>,
 }
 
 impl Draft {
@@ -64,7 +66,18 @@ impl Draft {
             files: own_files(base.tool().bundle()),
             base,
             has_placeholder_name: false,
+            problems: Vec::new(),
         }
+    }
+
+    /// `running` is only what still works of the tool, or all of it without `problems`.
+    pub fn with_problems(mut self, problems: Vec<Problem>) -> Self {
+        self.problems = problems;
+        self
+    }
+
+    pub fn is_broken(&self) -> bool {
+        !self.problems.is_empty()
     }
 
     pub fn with_files(mut self, files: &ToolBundle) -> Self {
@@ -117,11 +130,13 @@ impl Draft {
         if changed {
             self.files = files;
             self.has_placeholder_name = false;
+            // Only what passed the check gets here.
+            self.problems.clear();
         }
         changed
     }
 
-    /// If a merge left the manifest unreadable, the name it had when the editor opened.
+    /// If the manifest can't be read, the name the tool had when the editor opened.
     pub fn name(&self) -> String {
         let manifest = self.files.manifest();
         manifest.map_or_else(

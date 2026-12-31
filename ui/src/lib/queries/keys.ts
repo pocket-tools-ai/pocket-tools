@@ -6,6 +6,7 @@ const toolChangeRequests = (toolId: string) =>
 
 export const keys = {
 	installedTools: ['installedTools'] as const,
+	brokenTools: ['installedTools', 'broken'] as const,
 	identity: ['identity'] as const,
 	identityName: ['identity', 'name'] as const,
 	identityAvatarUrl: ['identity', 'avatarUrl'] as const,

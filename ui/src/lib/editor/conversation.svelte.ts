@@ -412,6 +412,24 @@ export class Conversation {
 		});
 	}
 
+	/** None if the model couldn't tell what is wrong with the broken tool, which
+	 * the person is told. Nothing changes until they accept the plan. */
+	async proposeRepairPlan(): Promise<string | undefined> {
+		// What they typed first is answered with a plan too.
+		if (this.running) return;
+		this.addLineOnlyForPerson('agent', m.editor_broken());
+		return this.whileRunning('introduction', async () => {
+			const proposed = await this.askRetryingOnceGranted({
+				kind: 'diagnosis',
+				language: languageName(),
+			});
+			if (typeof proposed === 'object' && proposed.answered !== NOTHING_SAID)
+				return proposed.answered;
+			this.addLineOnlyForPerson('agent', m.editor_not_diagnosed());
+			return undefined;
+		});
+	}
+
 	/** What the person changed, named and told for the author it goes to as a
 	 * change request. Empty when it couldn't be written, or the model said
 	 * nothing: the request goes without. `stopped` if the person stopped it:

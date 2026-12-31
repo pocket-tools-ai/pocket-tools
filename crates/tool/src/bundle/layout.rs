@@ -61,11 +61,25 @@ pub(crate) struct TopicTypeFiles {
     pub(crate) ephemeral_schemas: BTreeMap<Name, Value>,
 }
 
+pub(crate) fn read_manifest(files: &BTreeMap<String, Vec<u8>>) -> Result<Manifest, ProblemKind> {
+    #[cfg(feature = "later-app")]
+    if let Ok(refused) = std::env::var("FIELD_A_LATER_APP_REFUSES")
+        && parse_json::<Value>(files, MANIFEST_PATH)?
+            .get(&refused)
+            .is_some()
+    {
+        return Err(ProblemKind::InvalidJson(format!(
+            "unknown field `{refused}`"
+        )));
+    }
+    parse_json(files, MANIFEST_PATH)
+}
+
 pub(crate) fn manifest(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
 ) -> Option<Manifest> {
-    let read = parse_json::<Manifest>(files, MANIFEST_PATH);
+    let read = read_manifest(files);
     let named = read.and_then(|manifest| {
         let is_a_name = tool_name(&manifest.name).as_ref() == Some(&manifest.name);
         is_a_name.then_some(manifest).ok_or(ProblemKind::NotAName)

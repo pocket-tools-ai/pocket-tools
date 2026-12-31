@@ -25,7 +25,10 @@ pub use bundle::{
     lineage::Genesis,
 };
 pub use checks::in_memory_topic::InMemoryTopic;
-pub use compile::problems::{Problem, ProblemKind, ToolError};
+pub use compile::{
+    ToolToRepair,
+    problems::{Problem, ProblemKind, ToolError},
+};
 pub use http_request_domain::{HttpRequestDomain, NotAnHttpRequestDomain};
 pub use http_request_purpose::{HttpRequestPurpose, NotAnHttpRequestPurpose};
 pub use icon::Icon;
