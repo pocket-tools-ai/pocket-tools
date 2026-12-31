@@ -58,7 +58,7 @@
 		</Button>
 	{/each}
 {:else if price === undefined}
-	<Preloader />
+	<div class="text-align-center"><Preloader /></div>
 {:else if price === null}
 	<p>{m.plan_no_store()}</p>
 {:else}

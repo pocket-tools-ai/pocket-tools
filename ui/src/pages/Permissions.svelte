@@ -1,16 +1,15 @@
 <script lang="ts">
 	import { createQueries, createQuery } from '@tanstack/svelte-query';
 	import {
-		Block,
 		BlockFooter,
 		List,
 		ListItem,
 		Navbar,
 		Page,
-		Preloader,
 		theme,
 	} from 'framework7-svelte';
 
+	import PageLoading from '../lib/PageLoading.svelte';
 	import PermissionSwitch from '../lib/PermissionSwitch.svelte';
 	import type { BridgedCallPermissions } from '../lib/bindings';
 	import { commands } from '../lib/bindings';
@@ -87,7 +86,7 @@
 	/>
 	<div class="column">
 		{#if isPending}
-			<Block class="text-align-center"><Preloader /></Block>
+			<PageLoading />
 		{:else if askers.length === 0}
 			<BlockFooter data-testid="permissions-none">
 				{m.profile_permissions_none()}
