@@ -185,10 +185,10 @@ definition into `external-functions/` word for word: `check` notes
 editing the tool that would have it, on its own. Every tool the agent builds
 or changes for the person offers what
 it keeps through its own `functions/`: for each kind of thing, ones to list
-them, get one, and add, change and remove one. It also has one that exports
-what is portable in it: what doesn't depend on who is in that tool, as the
-songs of a songbook. A clone calls it on the
-original (see [Cloning](tool-versions.md#cloning)).
+them, get one, and add, change and remove one. If someone who clones the
+tool would miss what it keeps, as the songs of a songbook, one more exports it,
+which a clone calls on the original (see
+[Cloning](tool-versions.md#cloning)).
 Resolving a change request's conflicts adds none of these: only what the two
 sides have.
 

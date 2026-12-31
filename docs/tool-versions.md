@@ -486,11 +486,11 @@ name. Once it is cloned the app goes back to the launcher, where the clone is.
 - Nothing goes back to the original, and there are no change requests from a
   clone to the tool it came from.
 - **Its data starts empty.** Nothing the original had comes with it. But a tool
-  can export what is portable in it with a function of its own, and offer to
-  import it while it is empty. Whether to, and what, is for the person to say
-  and for each tool to ask in its own way: the app only tells its page which
-  tool it came from (`clonedFrom()`), which it asks with a
-  [bridged call](bridged-calls.md).
+  whose data someone would miss, as a recipe book, can export it with a
+  function of its own, and offer to import it while it is empty. Whether to,
+  and what, is for the person to say and for each tool to ask in its own way:
+  the app only tells its page which tool it came from (`clonedFrom()`), which it
+  asks with a [bridged call](bridged-calls.md).
 - The app keeps the original in the clone's record in the personal space of
   whoever cloned it (`cloned_from` in `ToolInstalled`), and nowhere in the
   clone, where everyone in it would learn of a tool they may not be in. For
