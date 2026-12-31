@@ -415,6 +415,8 @@ export class Conversation {
 	/** None if the model couldn't tell what is wrong with the broken tool, which
 	 * the person is told. Nothing changes until they accept the plan. */
 	async proposeRepairPlan(): Promise<string | undefined> {
+		// What they typed first is answered with a plan too.
+		if (this.running) return;
 		this.addLineOnlyForPerson('agent', m.editor_broken());
 		return this.whileRunning('introduction', async () => {
 			const proposed = await this.askRetryingOnceGranted({

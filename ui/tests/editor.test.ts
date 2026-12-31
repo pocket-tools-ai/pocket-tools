@@ -1115,6 +1115,24 @@ test('of a broken tool a plan is proposed, which changes as asked and is carried
 	);
 });
 
+test('what is typed before a broken tool is looked at is not dropped for it', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [{ says: 'Un pla.' }];
+
+	const asked = conversation.ask('change', 'Arregla-la', 'Arregla-la');
+	assert.equal(await conversation.proposeRepairPlan(), undefined);
+	assert.equal(await asked, 'Un pla.');
+
+	assert.deepEqual(
+		done.filter(step => step.startsWith('begin')),
+		['begin change'],
+	);
+	assert.deepEqual(said(conversation), [
+		['person', 'Arregla-la', false],
+		['agent', 'Un pla.', false],
+	]);
+});
+
 test('a broken tool that nobody could look at is looked at again when asked', async () => {
 	const { conversation, access } = anEditor();
 	gateway.answers = [{ refuses: 401 }, { says: 'Un pla.' }];
