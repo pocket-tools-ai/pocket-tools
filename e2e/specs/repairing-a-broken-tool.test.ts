@@ -10,12 +10,12 @@ import {
 import { temporaryDevices } from '../setup/devices.ts';
 import { ask, endTalk, finishEditing, simulateVoice } from '../setup/editor.ts';
 import {
-	inToolFrame,
 	leaveTool,
 	openTool,
 	toolWindow,
 	untilToolText,
 } from '../setup/gestures.ts';
+import { addItem, topicId } from '../setup/tool-api.ts';
 import { OLD_FIELD, toolFile } from '../setup/tool-files.ts';
 
 const PLAN = 'Trec una cosa que ja no fa falta. Acceptes el pla?';
@@ -57,7 +57,7 @@ describe('a tool that a later version of the app no longer takes', () => {
 			'marta',
 			toolFile('list-with-an-old-field', devices.dir),
 		);
-		await inToolFrame(marta, () => marta.browser.$('#add').click());
+		await addItem(marta, await topicId(marta, 'items'), 'pa');
 		await untilToolText(
 			marta,
 			'#items',
