@@ -7,6 +7,10 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	installedTools: (options?: InvokeOptions) => __TAURI_INVOKE<InstalledTool[]>("installed_tools", undefined, options),
+	/**  Apart from the list, which shows at once: this compiles every tool. */
+	brokenTools: (options?: InvokeOptions) => __TAURI_INVOKE<BrokenTool[]>("broken_tools", undefined, options),
+	/**  For opening one, which must not wait for the others. `None` if it works. */
+	brokenTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<BrokenTool | null>("broken_tool", { toolId }, options),
 	/**  Empty until the person says it; `None` where there never was an identity tool. */
 	identityName: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("identity_name", undefined, options),
 	/**  In base64. */
@@ -146,6 +150,11 @@ export type AgentRequest = { kind: "change"; request: string } | { kind: "questi
  */
 { kind: "summary"; language: string } | 
 /**
+ *  What is wrong with a broken tool and how it would be repaired, told in `language` as
+ *  `Description` is.
+ */
+{ kind: "diagnosis"; language: string } | 
+/**
  *  Brings the change request's side of the conflicts into the draft. Only once: if this does
  *  not finish, they stay as the newest version has them.
  */
@@ -177,6 +186,12 @@ export type BridgedCallPermissions = {
 	targets: Target[],
 	/**  It may be one that can't answer any more. */
 	preferred: string | null,
+};
+
+export type BrokenTool = {
+	toolId: string,
+	/**  False when what is wrong is in its rules, which its data depends on. */
+	canBeRepaired: boolean,
 };
 
 export type CallOrigin = ({ tool: string }) & { draftOfEditor?: never; renderOfEditor?: never } | ({ draftOfEditor: string }) & { renderOfEditor?: never; tool?: never } | ({ renderOfEditor: string }) & { draftOfEditor?: never; tool?: never };
@@ -305,7 +320,7 @@ export type IdentityPermission = {
 
 export type InstalledTool = {
 	id: string,
-	/**  None when its files no longer make a tool: still listed, to be deleted. */
+	/**  None when its files don't even say its name: still listed, to be deleted. */
 	manifest: Manifest | null,
 	runningBundle: string,
 	isIdentityTool: boolean,
@@ -400,6 +415,8 @@ export type ShownDraft = {
 	changed: boolean,
 	/**  Being created, and nothing made of it yet. */
 	blank: boolean,
+	/**  It doesn't compile in this version of the app, and no change repaired it yet. */
+	broken: boolean,
 	/**  Changes whenever the draft must be shown anew. */
 	filesHash: string,
 	/**
@@ -423,7 +440,7 @@ export type ToolClosed = string;
 
 export type ToolInfo = {
 	id: string,
-	/**  None when its files no longer make a tool. */
+	/**  None when its files don't even say its name. */
 	manifest: Manifest | null,
 	runningBundle: string,
 	isAuthor: boolean,

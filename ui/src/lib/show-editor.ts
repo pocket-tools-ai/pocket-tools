@@ -5,6 +5,7 @@ import { alertOnFailure } from './dialogs';
 import { m } from './paraglide/messages.js';
 import { mutate, queryClient } from './queries/client';
 import { editorQueries } from './queries/editor';
+import { findBrokenTool } from './queries/tools';
 
 export interface FirstRequest {
 	text: string;
@@ -22,6 +23,27 @@ export async function showEditor(
 	f7.views.main.router.navigate(`/editor/${opened.editorId}/`, {
 		props: { opened, firstRequest },
 	});
+}
+
+let isOpening = false;
+
+/** A broken tool opens here too, on what is wrong with it. */
+export async function openEditor(toolId: string) {
+	// A broken tool takes a moment to open, and may be tapped again meanwhile.
+	if (isOpening) return;
+	isOpening = true;
+	try {
+		if ((await findBrokenTool(toolId))?.canBeRepaired === false) {
+			f7.dialog.alert(m.tool_beyond_repair(), m.tool_beyond_repair_title());
+			return;
+		}
+		const opened = await alertOnFailure(m.editor_open_failed(), () =>
+			commands.openEditor(toolId),
+		);
+		if (opened) await showEditor(opened);
+	} finally {
+		isOpening = false;
+	}
 }
 
 export async function openEditorToFix(

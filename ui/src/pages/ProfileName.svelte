@@ -102,11 +102,10 @@
 		min-height: 100%;
 		display: flex;
 		flex-direction: column;
-		box-sizing: border-box;
-		padding-bottom: var(--keyboard-safe-bottom, 0px);
 	}
 
 	.actions {
+		--f7-block-margin-vertical: 24px;
 		margin-top: auto;
 	}
 

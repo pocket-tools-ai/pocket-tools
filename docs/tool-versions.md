@@ -270,6 +270,10 @@ device has:
    been before it.
 3. Swap it in, and start the tool's network on it.
 
+A tool that no longer compiles in this version of the app can't be opened: it
+moves to a newer version while the app catches up on change requests (see
+[A broken tool](tool-editor.md#a-broken-tool)).
+
 A version that arrives while the tool is open is taken the next time it is
 opened. One that fails the check is refused and logged; the device stays on
 what it has, and looks again the next time.

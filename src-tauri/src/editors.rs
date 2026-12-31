@@ -18,7 +18,9 @@ use tool_store::Database;
 
 pub use editor::Editor;
 use editor::{EditTarget, TriedRequest};
-use tools_runtime::{ChangeRequestBundles, ToolsRuntime, ToolsRuntimeError, run_blocking};
+use tools_runtime::{
+    ChangeRequestBundles, ToolToEdit, ToolsRuntime, ToolsRuntimeError, run_blocking,
+};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -70,6 +72,8 @@ pub struct ShownDraft {
     pub changed: bool,
     /// Being created, and nothing made of it yet.
     pub blank: bool,
+    /// It doesn't compile in this version of the app, and no change repaired it yet.
+    pub broken: bool,
     /// Changes whenever the draft must be shown anew.
     pub files_hash: BundleHash,
     /// Files that both the change request and the newest version changed, not
@@ -94,6 +98,11 @@ pub enum AgentRequest {
     /// What the person changed in someone else's tool, for its author, who will get it as a
     /// change request, told in `language` as `Description` is.
     Summary {
+        language: String,
+    },
+    /// What is wrong with a broken tool and how it would be repaired, told in `language` as
+    /// `Description` is.
+    Diagnosis {
         language: String,
     },
     /// Brings the change request's side of the conflicts into the draft. Only once: if this does
@@ -190,7 +199,10 @@ impl Editors {
         tool_id: ToolId,
         change_request: Option<TriedRequest>,
     ) -> Result<OpenedEditor, EditorsError> {
-        let running = tools.compiled_tool(tool_id).await?;
+        let ToolToEdit {
+            tool: running,
+            problems,
+        } = tools.tool_to_edit(tool_id).await?;
         let me = tools.me()?;
         let data = tools.copy_tool_data(tool_id).await?;
         let mut backend = SimulatedBackend::new(me, running.clone(), data.store)?;
@@ -205,7 +217,7 @@ impl Editors {
             }
             backend.set_members(topic_id, members);
         }
-        let mut draft = Draft::of(running.clone());
+        let mut draft = Draft::of(running.clone()).with_problems(problems);
         let target = match change_request {
             Some(tried) => {
                 let ChangeRequestBundles {
@@ -218,6 +230,7 @@ impl Editors {
                 // rules.
                 if let Ok(next) = compiled(draft.next_version()).await {
                     backend.switch_to_version(next)?;
+                    draft = draft.with_problems(Vec::new());
                 }
                 EditTarget::ChangeRequest {
                     tried,

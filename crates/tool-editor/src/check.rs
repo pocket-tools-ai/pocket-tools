@@ -128,7 +128,7 @@ fn external_functions_no_tool_has(next: ToolBundle, other_tools: &[Arc<Tool>]) -
         .collect()
 }
 
-fn cut(text: &str, max_chars: usize) -> String {
+pub(crate) fn cut(text: &str, max_chars: usize) -> String {
     match text.char_indices().nth(max_chars) {
         Some((end, _)) => format!("{}…", &text[..end]),
         None => text.to_string(),
