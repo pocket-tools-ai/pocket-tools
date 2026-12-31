@@ -33,6 +33,7 @@
           ../src-tauri/src
           ../toolkit/api.js
           ../toolkit/error-reporter.js
+          ../toolkit/fetch.js
         ];
       };
       buildServer =
