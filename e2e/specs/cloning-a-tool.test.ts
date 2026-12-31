@@ -39,12 +39,12 @@ describe('a clone', () => {
 		marta = await devices.launch('marta');
 		await marta.untilPage('launcher-empty');
 		await installToolFile(marta, toolFile('importing-list', devices.dir));
-		await untilText('#items', 'Hi ha:');
+		await untilText('#items', 'Buida');
 		await inToolFrame(marta, async () =>
 			assert.equal(await marta.browser.$('#import').isDisplayed(), false),
 		);
 		await inToolFrame(marta, () => marta.browser.$('#add').click());
-		await untilText('#items', 'Hi ha: pa');
+		await untilText('#items', 'pa');
 		await leaveTool(marta);
 		await toolAction(marta, 'clone');
 		await dialog(marta).waitForDisplayed();
@@ -59,6 +59,6 @@ describe('a clone', () => {
 			await marta.browser.$('#import').click();
 		});
 		await answerInToolWindow(marta, 'permission-allow');
-		await untilText('#items', 'Hi ha: pa');
+		await untilText('#items', 'pa');
 	});
 });

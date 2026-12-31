@@ -188,7 +188,7 @@ const IMPORTING_SCRIPT = `import { callOne, clonedFrom, createOperation, topic, 
 
 const items = await topic('items');
 topicLogs(items, (logs, ops) => {
-	document.getElementById('items').textContent = 'Hi ha: ' + ops.map(op => op.payload.text).join(', ');
+	document.getElementById('items').textContent = ops.map(op => op.payload.text).join(', ') || 'Buida';
 });
 document.getElementById('add').addEventListener('click', () => createOperation(items, 'add-item', { text: 'pa' }));
 
