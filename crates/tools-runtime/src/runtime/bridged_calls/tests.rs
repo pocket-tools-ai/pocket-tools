@@ -3,6 +3,7 @@ use std::{collections::VecDeque, sync::Mutex};
 use serde_json::{Value, json};
 use tool::{
     ToolId,
+    api::CallOneOptions,
     testing::{TestTool, definition},
 };
 
@@ -165,7 +166,22 @@ impl Page {
 
     async fn call_one_named(&self, name: &str, input: &Value) -> Result<Value, String> {
         let (name, input) = (name.to_string(), input.clone());
-        self.call(CallToOtherTools::CallOne { name, input }).await
+        let options = CallOneOptions::default();
+        let call = CallToOtherTools::CallOne {
+            name,
+            input,
+            options,
+        };
+        self.call(call).await
+    }
+
+    async fn call_only(&self, tool: ToolId, name: &str) -> Result<Value, String> {
+        let call = CallToOtherTools::CallOne {
+            name: name.to_string(),
+            input: json!({}),
+            options: CallOneOptions { tool: Some(tool) },
+        };
+        self.call(call).await
     }
 
     async fn call_all_named(&self, name: &str, input: &Value) -> Result<Value, String> {
@@ -323,6 +339,39 @@ async fn of_several_granted_the_preferred_answers_when_only_one_should() {
     marta.will_say(Says::Only(vec![compra]));
     let from_compra = Ok(json!({ "items": ["pa"] }));
     assert_eq!(page.call_one_named("items", &json!({})).await, from_compra);
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_to_one_tool_alone_asks_about_it_and_leaves_the_others_as_they_were() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let summary = device.create(summary_of_items()).await;
+    let compra = list_with(&device, "Compra", "pa").await;
+    let page = page(&device, summary, &marta).await;
+    marta.will_say(Says::Only(vec![compra]));
+    let from_compra = Ok(json!({ "items": ["pa"] }));
+    assert_eq!(page.call_one_named("items", &json!({})).await, from_compra);
+    marta.take_permissions_asked();
+
+    let viatge = list_with(&device, "Viatge", "mapa").await;
+    marta.will_say(Says::Only(vec![compra, viatge]));
+    let from_viatge = Ok(json!({ "items": ["mapa"] }));
+    assert_eq!(page.call_only(viatge, "items").await, from_viatge);
+    assert_eq!(page.call_only(viatge, "items").await, from_viatge);
+    assert_eq!(marta.take_permissions_asked().len(), 1);
+    assert_eq!(
+        page.call_one_named("items", &json!({})).await,
+        from_compra,
+        "still the preferred one"
+    );
+
+    let rebost = list_with(&device, "Rebost", "oli").await;
+    marta.will_say(Says::Only(vec![compra, viatge]));
+    assert_eq!(page.call_only(rebost, "items").await, nobody());
+    assert_eq!(page.call_only(rebost, "items").await, nobody());
+    assert_eq!(marta.take_permissions_asked().len(), 1);
+    assert_eq!(page.call_only(summary, "items").await, nobody());
     device.close().await;
 }
 

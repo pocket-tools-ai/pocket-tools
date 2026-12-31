@@ -34,6 +34,9 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     assert_ne!(its_record.tool_id, original.tool_id);
 
     assert!(read_items(&joan, clone).await.is_empty());
+    assert_eq!(joan.tools.tell_original(joans).await.unwrap(), None);
+    assert_eq!(joan.tools.tell_original(clone).await.unwrap(), Some(joans));
+    assert_eq!(joan.tools.tell_original(clone).await.unwrap(), None);
 
     assert_eq!(record(&joan, joans), original);
     until_items(&joan, joans, &both).await;
@@ -46,6 +49,7 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
         .await
         .unwrap();
     let peres = pere.install_shared(joan.share(clone).await).await;
+    assert_eq!(pere.tools.tell_original(peres).await.unwrap(), None);
     assert_eq!(page_of(&pere, peres).await, "<h1>Llista</h1>");
     until_items(&pere, peres, &[(joans_key, "sal")]).await;
 

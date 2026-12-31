@@ -84,6 +84,14 @@ pub(crate) enum PersonalOp {
         tool_id: ToolId,
     },
     ToolInstalled(ToolRecord),
+    ToolCloned {
+        clone: ToolId,
+        original: ToolId,
+    },
+    /// It is told only once.
+    CloneToldItsOriginal {
+        clone: ToolId,
+    },
     ToolRemoved {
         #[serde(rename = "network_id")]
         tool_id: ToolId,
@@ -126,6 +134,8 @@ pub(crate) enum PersonalOp {
 pub(crate) struct PersonalSpaceContents {
     pub tools: Vec<ToolRecord>,
     pub identity_tool_id: Option<ToolId>,
+    /// By clone, until it is told.
+    pub originals_to_tell: HashMap<ToolId, ToolId>,
     /// By the tool that calls and the function.
     pub decided_permissions: HashMap<(ToolId, FunctionHash), DecidedPermissions>,
     pub microphone_permissions: HashMap<ToolId, Permission>,
@@ -165,7 +175,15 @@ impl PersonalSpaceContents {
                     None => self.tools.push(record),
                 }
             }
+            PersonalOp::ToolCloned { clone, original } => {
+                self.originals_to_tell.insert(clone, original);
+            }
+            PersonalOp::CloneToldItsOriginal { clone } => {
+                self.originals_to_tell.remove(&clone);
+            }
             PersonalOp::ToolRemoved { tool_id } => {
+                self.originals_to_tell
+                    .retain(|clone, original| *clone != tool_id && *original != tool_id);
                 self.tools.retain(|installed| installed.tool_id != tool_id);
                 // Installed again, it asks again.
                 self.decided_permissions

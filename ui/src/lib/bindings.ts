@@ -181,7 +181,7 @@ export type BridgedCallPermissions = {
 
 export type CallOrigin = ({ tool: string }) & { draftOfEditor?: never; renderOfEditor?: never } | ({ draftOfEditor: string }) & { renderOfEditor?: never; tool?: never } | ({ renderOfEditor: string }) & { draftOfEditor?: never; tool?: never };
 
-export type CallTargets = "one" | "all";
+export type CallTargets = "one" | "all" | { only: string };
 
 export type ChangeRequestInfo = {
 	hash: string,
