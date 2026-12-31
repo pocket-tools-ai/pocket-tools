@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
@@ -38,7 +39,10 @@ describe('a clone', () => {
 		marta = await devices.launch('marta');
 		await marta.untilPage('launcher-empty');
 		await installToolFile(marta, toolFile('importing-list', devices.dir));
-		await untilText('#cloned-from', 'cap');
+		await untilText('#items', 'Hi ha:');
+		await inToolFrame(marta, async () =>
+			assert.equal(await marta.browser.$('#import').isDisplayed(), false),
+		);
 		await inToolFrame(marta, () => marta.browser.$('#add').click());
 		await untilText('#items', 'Hi ha: pa');
 		await leaveTool(marta);
@@ -48,17 +52,13 @@ describe('a clone', () => {
 		await dialog(marta).$$('.dialog-button')[1].click();
 	});
 
-	step('imports it from the original once the person lets it', async () => {
+	step('imports it from the original when the person asks', async () => {
 		await openClone();
-		await untilText('#cloned-from', 'una altra');
+		await inToolFrame(marta, async () => {
+			await marta.browser.$('#import').waitForDisplayed();
+			await marta.browser.$('#import').click();
+		});
 		await answerInToolWindow(marta, 'permission-allow');
-		await untilText('#items', 'Hi ha: pa');
-	});
-
-	step('imports nothing the next time it opens', async () => {
-		await leaveTool(marta);
-		await openClone();
-		await untilText('#cloned-from', 'cap');
 		await untilText('#items', 'Hi ha: pa');
 	});
 });

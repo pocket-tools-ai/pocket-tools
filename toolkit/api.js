@@ -259,9 +259,9 @@ export const me = () => call('me');
 
 /**
  * Resolves with the id of the tool this one was cloned from, for `callOne` to
- * ask it for what it has. Only once, the first time it is asked on the device
- * of whoever cloned it: after that, and for anyone else, a tool that is no
- * clone and one in the tool editor, with `null`.
+ * ask it for what it has. Only on the device of whoever cloned it, while it
+ * has the original: for anyone else, a tool that is no clone and one in the
+ * tool editor, `null`.
  */
 export const clonedFrom = () => call('clonedFrom');
 

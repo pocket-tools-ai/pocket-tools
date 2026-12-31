@@ -42,6 +42,10 @@ pub struct ToolRecord {
     #[serde(rename = "networkId")]
     pub tool_id: ToolId,
     pub bundle_hash: BundleHash,
+    /// Said only as it is installed. Nothing in the tool itself says it: everyone in it would
+    /// learn of a tool they may not be in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloned_from: Option<ToolId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -84,14 +88,6 @@ pub(crate) enum PersonalOp {
         tool_id: ToolId,
     },
     ToolInstalled(ToolRecord),
-    ToolCloned {
-        clone: ToolId,
-        original: ToolId,
-    },
-    /// It is told only once.
-    CloneToldItsOriginal {
-        clone: ToolId,
-    },
     ToolRemoved {
         #[serde(rename = "network_id")]
         tool_id: ToolId,
@@ -134,8 +130,6 @@ pub(crate) enum PersonalOp {
 pub(crate) struct PersonalSpaceContents {
     pub tools: Vec<ToolRecord>,
     pub identity_tool_id: Option<ToolId>,
-    /// By clone, until it is told.
-    pub originals_to_tell: HashMap<ToolId, ToolId>,
     /// By the tool that calls and the function.
     pub decided_permissions: HashMap<(ToolId, FunctionHash), DecidedPermissions>,
     pub microphone_permissions: HashMap<ToolId, Permission>,
@@ -171,19 +165,12 @@ impl PersonalSpaceContents {
                     .iter_mut()
                     .find(|installed| installed.tool_id == record.tool_id)
                 {
-                    Some(installed) => *installed = record,
+                    // Moved to another version, it still comes from where it did.
+                    Some(installed) => installed.bundle_hash = record.bundle_hash,
                     None => self.tools.push(record),
                 }
             }
-            PersonalOp::ToolCloned { clone, original } => {
-                self.originals_to_tell.insert(clone, original);
-            }
-            PersonalOp::CloneToldItsOriginal { clone } => {
-                self.originals_to_tell.remove(&clone);
-            }
             PersonalOp::ToolRemoved { tool_id } => {
-                self.originals_to_tell
-                    .retain(|clone, original| *clone != tool_id && *original != tool_id);
                 self.tools.retain(|installed| installed.tool_id != tool_id);
                 // Installed again, it asks again.
                 self.decided_permissions
@@ -389,6 +376,7 @@ mod tests {
         ToolRecord {
             tool_id: "b".repeat(64).parse().unwrap(),
             bundle_hash: "a".repeat(64).parse().unwrap(),
+            cloned_from: None,
         }
     }
 

@@ -179,8 +179,8 @@ const IMPORTING_PAGE = `<!doctype html>
 <meta charset="utf-8" />
 <title>Compra</title>
 <button id="add" type="button">Afegeix pa</button>
+<button id="import" type="button" hidden>Importa</button>
 <p id="items"></p>
-<p id="cloned-from"></p>
 <script type="module" src="app.js"></script>
 `;
 
@@ -193,11 +193,12 @@ topicLogs(items, (logs, ops) => {
 document.getElementById('add').addEventListener('click', () => createOperation(items, 'add-item', { text: 'pa' }));
 
 const original = await clonedFrom();
-document.getElementById('cloned-from').textContent = original ? 'una altra' : 'cap';
-if (original) {
+const importing = document.getElementById('import');
+importing.hidden = !original;
+importing.addEventListener('click', async () => {
 	const exported = await callOne('export-items', {}, { tool: original });
 	for (const text of exported.items) await createOperation(items, 'add-item', { text });
-}
+});
 `;
 
 const LISTENING_PAGE = `<!doctype html>

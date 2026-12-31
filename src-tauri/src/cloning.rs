@@ -14,11 +14,9 @@ pub async fn clone_tool(
     let original = tools.compiled_tool(tool_id).await?;
     let renamed = tool_editor::renamed(original.bundle(), original.name(), &name)
         .map_err(|problem| ToolError(vec![problem]))?;
-    let clone = tools
-        .create_tool(tools.add_genesis_by_this_device(renamed)?)
-        .await?;
-    tools.remember_original(clone, tool_id).await?;
-    Ok(clone)
+    tools
+        .create_clone(tools.add_genesis_by_this_device(renamed)?, tool_id)
+        .await
 }
 
 #[cfg(test)]
