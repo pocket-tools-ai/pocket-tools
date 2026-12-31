@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use tool::{MANIFEST_PATH, Problem, ToolBundle};
+use tool::{MANIFEST_PATH, Manifest, Problem, ToolBundle};
 
 use crate::blank::letter_icon;
 
@@ -11,13 +11,20 @@ pub fn renamed(files: &ToolBundle, from: &str, to: &str) -> Result<ToolBundle, P
     if files.get(&manifest.icon).map(Vec::as_slice) == Some(letter_icon(from).as_bytes()) {
         files.insert(manifest.icon.clone(), letter_icon(to).into_bytes());
     }
-    let called = manifest.renamed(to);
-    let written = serde_json::to_string_pretty(&called).expect("a manifest is plain JSON");
+    Ok(with_manifest(files, &manifest.renamed(to)))
+}
+
+/// `files` are a bundle's.
+pub(crate) fn with_manifest(
+    mut files: BTreeMap<String, Vec<u8>>,
+    manifest: &Manifest,
+) -> ToolBundle {
+    let written = serde_json::to_string_pretty(manifest).expect("a manifest is plain JSON");
     files.insert(
         MANIFEST_PATH.to_string(),
         format!("{written}\n").into_bytes(),
     );
-    Ok(ToolBundle::new(files).expect("every path came from a bundle"))
+    ToolBundle::new(files).expect("every path came from a bundle")
 }
 
 pub(crate) struct SplitFiles {

@@ -32,7 +32,10 @@ use iroh_blobs::{
         fs::{FsStore, options::Options},
     },
 };
-use tool::{BlobHash, BundleHash, MANIFEST_PATH, Manifest, ToolBundle, ToolId, ui_path};
+use tool::{
+    BlobHash, BundleHash, MANIFEST_PATH, Manifest, PreferredLanguages, ToolBundle, ToolId,
+    ToolTexts, translation_path, ui_path,
+};
 
 use crate::ToolNodeError;
 
@@ -267,6 +270,20 @@ impl Blobs {
 
     pub async fn manifest(&self, bundle: BundleHash) -> Option<Manifest> {
         serde_json::from_slice(&self.bundle_file(bundle, MANIFEST_PATH).await?).ok()
+    }
+
+    pub async fn texts_for(
+        &self,
+        bundle: BundleHash,
+        preferred: &PreferredLanguages,
+    ) -> Option<ToolTexts> {
+        let manifest = self.manifest(bundle).await?;
+        let translation = match manifest.language_for(preferred) {
+            Some(language) => self.bundle_file(bundle, &translation_path(language)).await,
+            None => None,
+        };
+        let translation = translation.and_then(|json| serde_json::from_slice(&json).ok());
+        Some(ToolTexts::new(&manifest, preferred, translation))
     }
 
     pub async fn icon(&self, bundle: BundleHash) -> Option<Vec<u8>> {

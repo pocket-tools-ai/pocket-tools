@@ -10,7 +10,7 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use axum::{
     Router,
-    extract::{Path, State},
+    extract::{Path, RawQuery, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Redirect, Response},
     routing::get,
@@ -199,6 +199,7 @@ async fn well_known(State(state): State<AppState>, Path(file): Path<String>) -> 
 async fn tool_file(
     State(state): State<AppState>,
     headers: HeaderMap,
+    RawQuery(query): RawQuery,
     Path((tool_id, path)): Path<(String, String)>,
 ) -> Response {
     let Ok(tool_id) = tool_id.parse::<ToolId>() else {
@@ -207,12 +208,16 @@ async fn tool_file(
     let Some(request) = tool_frame::FolderRequest::parse(&path) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let found = state.open_tools.read_folder_file(tool_id, &request).await;
+    let preferred = tool_frame::preferred_languages(query.as_deref());
+    let open_tools = &state.open_tools;
+    let found = open_tools
+        .read_folder_file(tool_id, &request, &preferred)
+        .await;
     let folder_url = format!(
         "{}/__tool/{tool_id}/",
         state.config.public_url_asked(&headers)
     );
-    tool_frame::serve(&folder_url, "", &request, found)
+    tool_frame::serve(&folder_url, "", &request, &preferred, found)
         .map(axum::body::Body::from)
         .into_response()
 }

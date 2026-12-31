@@ -3,10 +3,6 @@
 A tool can have its texts in several languages, and each person reads it in
 theirs.
 
-**Built so far:** the files, their checks and choosing the language
-(`crates/tool`, `translations`). The page, the notifications, the dialogs, the
-launcher and the tool editor don't use them yet.
-
 ## The languages
 
 - The **original language** is the one the tool was made in: `language` in
@@ -14,8 +10,9 @@ launcher and the tool editor don't use them yet.
 - A **translation** is all of a tool's texts in one other language.
 - The **language for a person** is the first of those they prefer that the tool
   has, whatever the region (`pt-BR` serves who reads `pt-PT`), or else the
-  original (`Manifest::language_for`). Everything of a tool is shown in that
-  one, its dates and numbers too, so that no screen has two.
+  original (`Manifest::language_for`, the one place that chooses). Everything of
+  a tool is shown in that one, its dates and numbers too, so that no screen has
+  two.
 
 A tool whose manifest has no `language` can't be translated: its texts are in
 its code.
@@ -58,11 +55,37 @@ its code.
   language, by the names of Unicode's CLDR, and always `other`.
 - **The titles of functions**, its own and those it calls, are apart from their
   definitions: two tools meet only on a definition that is word for word the
-  same, so that one stays as it is in every language.
+  same, so that one stays as it is in every language. One copied from a tool in
+  another language has its title here in the original language too.
 
 Every language has all the texts of the original and no others, with the same
-placeholders. Anything else is a problem that `check` reports. Whether a text
-still says what the original does, nobody checks.
+placeholders. Anything else is a problem that `check` reports, as is code that
+asks for a message there is not. Whether a text still says what the original
+does, nobody checks.
+
+## Who says what the person reads
+
+- **A tool's page.** Whoever frames it, the app or the web viewer, puts the
+  languages of the browser in its address (`?languages=ca-ES,en`).
+  `crates/tool-frame` puts `__texts.js` before any code of the page, with the
+  messages in the language for them, and `toolkit/api.js` gives them as
+  `translate`, `language` and the name in `manifest()`. So they are there from
+  the first line of the tool's code.
+- **Everything else** of a tool: its name in the launcher, what a permission is
+  for, its notifications, what its functions answer. The runtime keeps the
+  person's languages (`ToolsRuntime::set_preferred_languages`), and gives all of
+  it in the language for them already. The launcher's page says which they are as
+  it opens; until then, as when a push wakes a closed app, they are the
+  system's.
+- **A notification or a function** has `ctx.translate` and `ctx.language`. A
+  rule has neither: its verdict has to be everyone's.
+
+## In the tool editor
+
+A tool has one language until the person asks for another: each one makes every
+later edit longer. The example tools are in several, and one started from them is
+left with the person's alone (`one_language.rs`). From the second on, each edit
+keeps them all.
 
 ## Renaming
 

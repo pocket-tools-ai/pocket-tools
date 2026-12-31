@@ -275,7 +275,18 @@ pub(crate) fn names_of_functions(files: &BTreeMap<String, Vec<u8>>) -> BTreeSet<
         .collect()
 }
 
-pub(crate) fn translation_path(language: &ToolLanguage) -> String {
+pub(crate) fn is_code(path: &str) -> bool {
+    path.ends_with(".js")
+        && [UI_DIR, NOTIFICATIONS_DIR, FUNCTIONS_DIR]
+            .iter()
+            .any(|dir| path.starts_with(dir))
+}
+
+pub fn is_a_translation(path: &str) -> bool {
+    path.starts_with(TRANSLATIONS_DIR)
+}
+
+pub fn translation_path(language: &ToolLanguage) -> String {
     format!("{TRANSLATIONS_DIR}{language}.json")
 }
 

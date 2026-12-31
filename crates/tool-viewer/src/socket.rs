@@ -22,7 +22,7 @@ use std::{
 
 use axum::{
     extract::{
-        Path, State,
+        Path, RawQuery, State,
         ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
     },
     http::StatusCode,
@@ -32,8 +32,8 @@ use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::{broadcast::error::RecvError, mpsc, oneshot};
-use tool::InviteCode;
 use tool::api::{ApiCall, HostCall, NodeCall};
+use tool::{InviteCode, PreferredLanguages};
 use tool_node::{NodeEvent, NodeEvents, ToolNode};
 use tool_store::StoreEvent;
 
@@ -62,12 +62,14 @@ pub(crate) async fn upgrade(
     ws: WebSocketUpgrade,
     State(state): State<AppState>,
     Path(invite_code): Path<String>,
+    RawQuery(query): RawQuery,
 ) -> Response {
     let Some(invite_code) = invite_code_in(&invite_code) else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    let preferred = tool_frame::preferred_languages(query.as_deref());
     ws.max_message_size(MAX_MESSAGE_BYTES)
-        .on_upgrade(move |socket| serve_page_socket(socket, state, invite_code))
+        .on_upgrade(move |socket| serve_page_socket(socket, state, invite_code, preferred))
 }
 
 /// Why the viewer closes a page's socket, which the page acts upon.
@@ -106,7 +108,12 @@ async fn wait_until_link_leads_nowhere(
     }
 }
 
-async fn serve_page_socket(socket: WebSocket, state: AppState, invite_code: InviteCode) {
+async fn serve_page_socket(
+    socket: WebSocket,
+    state: AppState,
+    invite_code: InviteCode,
+    preferred: PreferredLanguages,
+) {
     let (mut to_page, mut from_page) = socket.split();
     let watching = match state.open_tools.open_tool_for_viewer(&invite_code).await {
         Ok(watching) => watching,
@@ -128,7 +135,7 @@ async fn serve_page_socket(socket: WebSocket, state: AppState, invite_code: Invi
     let ready = json!({
         "kind": "ready",
         "tool": node.tool().id(),
-        "name": node.tool().name(),
+        "name": node.tool().name_for(&preferred),
     });
     if to_page
         .send(Message::text(ready.to_string()))

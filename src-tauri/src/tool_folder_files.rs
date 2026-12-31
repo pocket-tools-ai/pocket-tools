@@ -1,4 +1,5 @@
 use tauri::http::{Response, StatusCode, Uri};
+use tool::{PreferredLanguages, ToolTexts};
 use tool_node::ShownBlob;
 
 use crate::{
@@ -13,12 +14,18 @@ pub async fn respond(tools: &ToolsRuntime, editors: &Editors, uri: &Uri) -> Resp
     else {
         return empty_response(StatusCode::NOT_FOUND);
     };
-    let found = find(tools, editors, &folder, &request).await;
-    serve(&folder, &request, found)
+    let preferred = tool_frame::preferred_languages(uri.query());
+    let found = find(tools, editors, &folder, &request, &preferred).await;
+    serve(&folder, &request, &preferred, found)
 }
 
 fn file(bytes: Vec<u8>) -> ShownBlob {
     ShownBlob { bytes, mime: None }
+}
+
+fn texts_file(texts: ToolTexts) -> ShownBlob {
+    let tool_frame::FolderFile { bytes, mime } = tool_frame::texts_file(&texts);
+    ShownBlob { bytes, mime }
 }
 
 async fn find(
@@ -26,6 +33,7 @@ async fn find(
     editors: &Editors,
     folder: &Folder<'_>,
     request: &FolderRequest<'_>,
+    preferred: &PreferredLanguages,
 ) -> Option<ShownBlob> {
     match (request, folder) {
         (
@@ -35,7 +43,19 @@ async fn find(
             | FolderRequest::OutsideLinks,
             _,
         )
+        | (FolderRequest::Texts, Folder::Icon(_) | Folder::IconOfDraft(_))
         | (FolderRequest::Blob(_), Folder::Icon(_) | Folder::IconOfDraft(_)) => None,
+        (FolderRequest::Texts, Folder::Tool(tool_id)) => {
+            tools.tool_texts(*tool_id, preferred).await.map(texts_file)
+        }
+        (FolderRequest::Texts, Folder::DraftOfEditor(editor_id)) => {
+            let texts = editors.get(editor_id).ok()?.draft_texts(preferred)?;
+            Some(texts_file(texts))
+        }
+        (FolderRequest::Texts, Folder::RenderOfEditor(editor_id)) => {
+            let editor = editors.get(editor_id).ok()?;
+            editor.rendered_texts(preferred).await.map(texts_file)
+        }
         (FolderRequest::File(_), Folder::Icon(tool_id)) => {
             tools.tool_icon(*tool_id).await.map(file)
         }
@@ -116,7 +136,7 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(
             response.body(),
-            &tool_frame::with_first_scripts(b"<h1>Hola</h1>")
+            &tool_frame::with_first_scripts(b"<h1>Hola</h1>", &PreferredLanguages::default())
         );
         for path in ["rules/topics/items/topic.json", "genesis.json", "icon.svg"] {
             let elsewhere = respond(&device, Folder::Tool(compra), path).await;

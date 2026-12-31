@@ -3,14 +3,18 @@ use std::{
     sync::Arc,
 };
 
-use tool::{MANIFEST_PATH, Problem, Tool, ToolBundle, ToolId, is_written_only_by_the_app};
+use tool::{
+    MANIFEST_PATH, Manifest, PreferredLanguages, Problem, Tool, ToolBundle, ToolId,
+    is_written_only_by_the_app,
+};
 
 use crate::{
     blank,
     check::check,
     draft::{Draft, own_files},
     merge::Conflict,
-    naming::{SplitFiles, renamed},
+    naming::{SplitFiles, renamed, with_manifest},
+    one_language::in_one_language,
     render::RenderOutcome,
     text::{self, OwnPath, TextError},
 };
@@ -73,6 +77,7 @@ pub struct Attempt {
     mode: Mode,
     draft: Draft,
     other_tools: Vec<Arc<Tool>>,
+    preferred_languages: PreferredLanguages,
     name_at_start: String,
     /// Nothing changed since it last passed the check, or since the request began.
     checked: bool,
@@ -104,10 +109,10 @@ fn list_of_files(files: &ToolBundle) -> String {
     lines.join("\n")
 }
 
-fn list_of_tools(tools: &[Arc<Tool>]) -> String {
+fn list_of_tools(tools: &[Arc<Tool>], preferred: &PreferredLanguages) -> String {
     let mut lines = Vec::new();
     for tool in tools {
-        let (tool_id, name) = (tool.id(), tool.name());
+        let (tool_id, name) = (tool.id(), tool.name_for(preferred));
         lines.push(format!("- {tool_id} \"{name}\""));
         for (name, function) in tool.functions() {
             let description = &function.definition.description;
@@ -193,22 +198,36 @@ fn bundle_of(files: BTreeMap<String, Vec<u8>>) -> Result<ToolBundle, AttemptErro
     Ok(ToolBundle::new(files).expect("every path is plain"))
 }
 
-/// `copied` called as `blank` is.
+/// `copied` called as `blank` is, in the language it has for the person.
 fn copy_with_manifest_and_icon_of(
     blank: &ToolBundle,
     copied: &ToolBundle,
+    preferred: &PreferredLanguages,
 ) -> Result<ToolBundle, AttemptError> {
-    let mut files = SplitFiles::split_off_manifest_and_icon(copied)?.other_files;
+    let copied = in_one_language(copied, preferred)?;
+    let Manifest { name, icon, .. } = blank.manifest()?;
+    let manifest = Manifest {
+        name,
+        icon,
+        ..copied.manifest()?
+    };
+    let mut files = SplitFiles::split_off_manifest_and_icon(&copied)?.other_files;
     files.extend(SplitFiles::split_off_manifest_and_icon(blank)?.manifest_and_icon);
-    Ok(ToolBundle::new(files).expect("every path came from a bundle"))
+    Ok(with_manifest(files, &manifest))
 }
 
 impl Attempt {
-    pub fn begin(draft: &Draft, other_tools: Vec<Arc<Tool>>, request: Request) -> (Self, String) {
+    pub fn begin(
+        draft: &Draft,
+        other_tools: Vec<Arc<Tool>>,
+        request: Request,
+        preferred_languages: PreferredLanguages,
+    ) -> (Self, String) {
         let attempt = Attempt {
             mode: request.mode(),
             draft: draft.clone(),
             other_tools,
+            preferred_languages,
             name_at_start: draft.name(),
             checked: true,
         };
@@ -230,7 +249,7 @@ impl Attempt {
         if self.other_tools.is_empty() {
             return "The person has no other tools.".to_string();
         }
-        list_of_tools(&self.other_tools)
+        list_of_tools(&self.other_tools, &self.preferred_languages)
     }
 
     /// `None` is the tool being edited.
@@ -269,7 +288,7 @@ impl Attempt {
         let copied = own_files(&bundle_of(copied)?);
         let is_blank = blank::is_blank(&self.draft.files);
         let files = if is_blank && copied.files().contains_key(MANIFEST_PATH) {
-            copy_with_manifest_and_icon_of(&self.draft.files, &copied)?
+            copy_with_manifest_and_icon_of(&self.draft.files, &copied, &self.preferred_languages)?
         } else {
             let mut files = self.draft.files.files().clone();
             for (path, contents) in copied.files() {

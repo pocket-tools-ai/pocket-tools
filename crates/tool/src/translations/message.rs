@@ -55,6 +55,27 @@ impl PluralForms {
     }
 }
 
+/// A placeholder of which nothing is said stays as it is written.
+pub(super) fn filled(text: &str, value_of: impl Fn(&str) -> Option<String>) -> String {
+    let mut filled = String::new();
+    let mut rest = text;
+    while let Some((before, after_brace)) = rest.split_once('{') {
+        filled.push_str(before);
+        let value = after_brace.split_once('}').and_then(|(name, after)| {
+            let value = is_placeholder_name(name).then(|| value_of(name)).flatten();
+            value.map(|value| (value, after))
+        });
+        if let Some((value, after)) = value {
+            filled.push_str(&value);
+            rest = after;
+        } else {
+            filled.push('{');
+            rest = after_brace;
+        }
+    }
+    filled + rest
+}
+
 fn placeholders_in(text: &str) -> impl Iterator<Item = &str> {
     text.split('{')
         .skip(1)

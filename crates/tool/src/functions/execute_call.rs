@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use super::ToolFunction;
 use crate::{
-    SandboxError, SchemaMismatch, TopicId,
+    SandboxError, SchemaMismatch, ToolTexts, TopicId,
     api::{ApiCall, CallToOtherTools, CreateOperationOptions, HostCall, NodeCall},
     sandbox::Limits,
 };
@@ -18,7 +18,9 @@ const MEMORY_BYTES: usize = 64 * 1024 * 1024;
 
 const MAX_OPERATIONS: usize = 100;
 
-const CTX_METHODS_THAT_READ: [&str; 9] = [
+const TRANSLATE: &str = "translate";
+const CTX_METHODS_THAT_READ: [&str; 10] = [
+    TRANSLATE,
     "me",
     "topic",
     "listTopics",
@@ -83,6 +85,7 @@ impl ToolFunction {
         input: &Value,
         node: &dyn Fn(NodeCall) -> Result<Value, String>,
         other_tools: &dyn Fn(CallToOtherTools) -> Result<Value, OtherToolsError>,
+        texts: &ToolTexts,
         deadline: Instant,
     ) -> Result<ExecutedCall, CallError> {
         let ToolFunction { definition, script } = self;
@@ -100,6 +103,9 @@ impl ToolFunction {
             // The sandbox looks at the clock only once in a while.
             if deadline <= Instant::now() {
                 return Err(SandboxError::OutOfTime.to_string());
+            }
+            if method == TRANSLATE {
+                return texts.answer_translate(&args);
             }
             match ApiCall::parse(method, &args)? {
                 ApiCall::ToOtherTools(call) => other_tools(call).map_err(|error| match error {
@@ -196,7 +202,13 @@ mod tests {
 
     fn execute(function: &ToolFunction, input: Value) -> Result<ExecutedCall, CallError> {
         let deadline = Instant::now() + Duration::from_secs(2);
-        function.execute(&input, &answer, &answer_other_tools, deadline)
+        function.execute(
+            &input,
+            &answer,
+            &answer_other_tools,
+            &ToolTexts::default(),
+            deadline,
+        )
     }
 
     fn function_of(annotations: Value, source: &str) -> ToolFunction {
@@ -317,8 +329,39 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
             Ok(json!("joan"))
         };
-        let late = function.execute(&json!({ "from": 3 }), &me, &answer_other_tools, deadline);
+        let late = function.execute(
+            &json!({ "from": 3 }),
+            &me,
+            &answer_other_tools,
+            &ToolTexts::default(),
+            deadline,
+        );
         assert_eq!(late, Err(CallError::Code(SandboxError::OutOfTime)));
         assert!(deadline.elapsed() < Duration::from_secs(1));
+    }
+
+    #[test]
+    fn a_function_says_things_in_the_language_of_the_person() {
+        let source =
+            "export function call(input, ctx) { return { said: ctx.translate('someone') }; }";
+        let tool = TestTool::new()
+            .file(
+                "manifest.json",
+                r#"{ "name": "Despeses", "icon": "icon.svg", "language": "ca", "translations": { "en": {} } }"#,
+            )
+            .file("translations/ca.json", r#"{ "messages": { "someone": "algú" } }"#)
+            .file(
+                "translations/en.json",
+                r#"{ "messages": { "someone": "someone" }, "functionTitles": { "who": "Who" } }"#,
+            )
+            .function("who", &definition("who", json!({ "readOnlyHint": true })), source)
+            .compile();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        for (language, said) in [("ca", "algú"), ("en", "someone")] {
+            let texts = tool.texts_for(&[language].into_iter().collect());
+            let who = &tool.functions()["who"];
+            let executed = who.execute(&json!({}), &answer, &answer_other_tools, &texts, deadline);
+            assert_eq!(executed.unwrap().output, json!({ "said": said }));
+        }
     }
 }

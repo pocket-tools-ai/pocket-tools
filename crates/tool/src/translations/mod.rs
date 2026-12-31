@@ -1,14 +1,19 @@
 mod message;
+mod messages_in_code;
+mod preferred_languages;
 mod read;
 mod tool_language;
+mod tool_texts;
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
 pub use message::{Message, PluralForms};
+pub use preferred_languages::PreferredLanguages;
 pub(crate) use read::translations;
 pub use tool_language::{NotAToolLanguage, ToolLanguage};
+pub use tool_texts::ToolTexts;
 
 use crate::{HttpRequestDomain, HttpRequestPurpose, Name};
 
@@ -33,7 +38,8 @@ pub struct Translation {
     pub messages: BTreeMap<String, Message>,
     /// By the name of the function, of the tool's own and of those it calls.
     /// Their definitions stay as they are in every language: two tools meet
-    /// only on one that is word for word the same.
+    /// only on one that is word for word the same. So one copied from a tool
+    /// in another language is titled here in the original one too.
     #[serde(default)]
     pub function_titles: BTreeMap<Name, String>,
 }

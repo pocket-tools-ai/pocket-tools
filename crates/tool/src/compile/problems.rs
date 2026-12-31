@@ -85,7 +85,7 @@ pub enum ProblemKind {
     #[error("is in a language that manifest.json does not have under \"translations\"")]
     LanguageNotInManifest,
     #[error(
-        "translates into the language the tool was made in: its name, its purposes and the titles of its functions are already in it"
+        "has the language the tool was made in under \"translations\" too: its name and purposes are already in it"
     )]
     OriginalTranslated,
     #[error("lacks {0}, which the language the tool was made in has")]
@@ -98,6 +98,8 @@ pub enum ProblemKind {
         "has the message {0} with plural forms where the language the tool was made in has a single text, or the other way round"
     )]
     PluralDiffers(String),
+    #[error("calls translate with {0}, which translations/ does not have")]
+    UnknownMessage(String),
     #[error("{0}")]
     InvalidScenarios(String),
     #[error("{0}")]

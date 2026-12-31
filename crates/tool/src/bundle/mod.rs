@@ -8,8 +8,8 @@ use iroh_blobs::format::collection::Collection;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BundleHash, HttpRequestDomain, HttpRequestPurpose, ManifestTranslation, Problem, RulesHash,
-    Tool, ToolError, ToolLanguage, compile,
+    BundleHash, HttpRequestDomain, HttpRequestPurpose, ManifestTranslation, PreferredLanguages,
+    Problem, RulesHash, Tool, ToolError, ToolLanguage, ToolTexts, compile,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -45,12 +45,11 @@ impl Manifest {
     }
 
     /// The first of those the person prefers that the tool has, or else the
-    /// one it was made in. They are as the device says them, such as `ca-ES`.
-    pub fn language_for(&self, preferred_languages: &[impl AsRef<str>]) -> Option<&ToolLanguage> {
-        preferred_languages
+    /// one it was made in.
+    pub fn language_for(&self, preferred: &PreferredLanguages) -> Option<&ToolLanguage> {
+        preferred
             .iter()
             .find_map(|preferred| {
-                let preferred = preferred.as_ref();
                 self.languages()
                     .find(|language| language.is_exactly(preferred))
                     .or_else(|| {
@@ -61,22 +60,29 @@ impl Manifest {
             .or(self.language.as_ref())
     }
 
-    pub fn name_in(&self, language: &ToolLanguage) -> &str {
-        self.translations
-            .get(language)
+    fn translation_for(&self, preferred: &PreferredLanguages) -> Option<&ManifestTranslation> {
+        self.translations.get(self.language_for(preferred)?)
+    }
+
+    pub fn name_for(&self, preferred: &PreferredLanguages) -> &str {
+        self.translation_for(preferred)
             .and_then(|translation| translation.name.as_ref())
             .unwrap_or(&self.name)
     }
 
-    pub fn http_request_purpose_in(
-        &self,
-        language: &ToolLanguage,
-        domain: &HttpRequestDomain,
-    ) -> Option<&HttpRequestPurpose> {
-        self.translations
-            .get(language)
-            .and_then(|translation| translation.http_request_purposes.get(domain))
-            .or_else(|| self.http_request_domains.get(domain))
+    /// As if it had been made in the language it has for them, and no other.
+    pub fn in_language_for(&self, preferred: &PreferredLanguages) -> Manifest {
+        let mut http_request_domains = self.http_request_domains.clone();
+        if let Some(translation) = self.translation_for(preferred) {
+            http_request_domains.extend(translation.http_request_purposes.clone());
+        }
+        Manifest {
+            name: self.name_for(preferred).to_string(),
+            icon: self.icon.clone(),
+            http_request_domains,
+            language: self.language_for(preferred).cloned(),
+            translations: BTreeMap::new(),
+        }
     }
 
     /// Its translations are of the old name, so they go with it.
@@ -126,6 +132,15 @@ impl ToolBundle {
     pub fn manifest(&self) -> Result<Manifest, Problem> {
         layout::parse_json(&self.files, layout::MANIFEST_PATH)
             .map_err(|kind| Problem::new(layout::MANIFEST_PATH, kind))
+    }
+
+    /// Unchecked too, and without them if they can't be read.
+    pub fn texts_for(&self, preferred: &PreferredLanguages) -> Result<ToolTexts, Problem> {
+        let manifest = self.manifest()?;
+        let translation = manifest.language_for(preferred).and_then(|language| {
+            layout::parse_json(&self.files, &layout::translation_path(language)).ok()
+        });
+        Ok(ToolTexts::new(&manifest, preferred, translation))
     }
 
     pub fn scenarios(&self) -> Option<&Vec<u8>> {

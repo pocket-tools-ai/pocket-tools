@@ -45,7 +45,12 @@ fn list_of(credentials: &Credentials) -> Arc<Tool> {
 fn list_showing(credentials: &Credentials, page: &str) -> Arc<Tool> {
     let author = tool_node::author(&credentials.verifying_key());
     let tool = TestTool::new()
-        .name("Compra")
+        .file(
+            "manifest.json",
+            r#"{ "name": "Compra", "icon": "icon.svg", "language": "ca", "translations": { "en": { "name": "Shopping" } } }"#,
+        )
+        .file("translations/ca.json", r#"{ "messages": { "add": "Afegeix" } }"#)
+        .file("translations/en.json", r#"{ "messages": { "add": "Add" } }"#)
         .ui("index.html", page)
         .public_topic("items")
         .op(
@@ -283,7 +288,7 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     );
     assert_eq!(
         index.bytes().await.unwrap(),
-        tool_frame::with_first_scripts(b"<h1>Compra</h1>")
+        tool_frame::with_first_scripts(b"<h1>Compra</h1>", &tool::PreferredLanguages::default())
     );
     let api = get(&format!("{folder}__api.js"))
         .await
@@ -293,6 +298,15 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     assert!(api.contains("export function showingRoute"));
     assert!(api.contains("export const readOnly"));
     assert!(api.contains("export function offerApp"));
+
+    for (languages, name, add) in [("en-GB,ca", "Shopping", "Add"), ("fr", "Compra", "Afegeix")] {
+        let texts = get(&format!("{folder}__texts.js?languages={languages}")).await;
+        let texts = texts.text().await.unwrap();
+        assert!(texts.contains(name) && texts.contains(add), "{texts}");
+        let index = get(&format!("{folder}index.html?languages={languages}")).await;
+        let asks = format!("__texts.js?languages={languages}\"");
+        assert!(index.text().await.unwrap().contains(&asks));
+    }
 
     let items = page.value("topic", json!(["items", ""])).await;
     assert_eq!(items, json!(marta.items));

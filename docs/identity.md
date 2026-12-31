@@ -27,8 +27,8 @@ the last one: the name by itself, since the first screen waits for it, and the
 picture apart, since it takes being in the private topic again. Saving says what
 becomes of the picture (`AvatarChange`), so one that could not be read stays.
 
-The tool's files are the same in every language, as what other tools ask for has
-to match word for word. The interface shows its own name for the tool and for
+The tool has one language (see [translations.md](translations.md)), since the app
+never changes its files again. The interface shows its own name for the tool and for
 what it gives (`bridged-call-title.ts`).
 
 Which tool it is, `SetIdentityTool` says in the personal space.

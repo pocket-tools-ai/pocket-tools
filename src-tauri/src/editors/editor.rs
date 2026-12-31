@@ -2,7 +2,9 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
-use tool::{BundleHash, Manifest, OpHash, Tool, ToolId, api::ApiCall};
+use tool::{
+    BundleHash, Manifest, OpHash, PreferredLanguages, Tool, ToolId, ToolTexts, api::ApiCall,
+};
 use tool_editor::{
     AnswerWithEvents, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, Request,
     SimulatedBackend,
@@ -62,16 +64,23 @@ pub struct Editor {
     /// The interface's to say what it holds.
     conversation: Mutex<Option<Value>>,
     backend: tokio::sync::Mutex<SimulatedBackend>,
+    preferred_languages: PreferredLanguages,
 }
 
 impl Editor {
-    pub(super) fn new(target: EditTarget, draft: Draft, backend: SimulatedBackend) -> Self {
+    pub(super) fn new(
+        target: EditTarget,
+        draft: Draft,
+        backend: SimulatedBackend,
+        preferred_languages: PreferredLanguages,
+    ) -> Self {
         Editor {
             target,
             draft: Mutex::new(Arc::new(draft)),
             running_attempt: Mutex::default(),
             conversation: Mutex::default(),
             backend: tokio::sync::Mutex::new(backend),
+            preferred_languages,
         }
     }
 
@@ -99,7 +108,7 @@ impl Editor {
             _ => Vec::new(),
         };
         ShownDraft {
-            name: draft.name(),
+            name: draft.name_for(&self.preferred_languages),
             changed: draft.is_changed(),
             blank: draft.is_blank(),
             files_hash: draft.files().hash(),
@@ -123,6 +132,11 @@ impl Editor {
         draft.files().ui_file(path).cloned()
     }
 
+    pub fn draft_texts(&self, preferred: &PreferredLanguages) -> Option<ToolTexts> {
+        let draft = locked(&self.draft).clone();
+        draft.files().texts_for(preferred).ok()
+    }
+
     pub async fn draft_blob(&self, blob: &tool::BlobHash) -> Option<tool_node::ShownBlob> {
         let (bytes, mime) = self.backend.lock().await.blob(blob)?;
         let mime = Some(mime);
@@ -134,6 +148,11 @@ impl Editor {
         let name = tool_name(name)?;
         {
             let mut draft = locked(&self.draft);
+            // Left as they see it, which may be a translation of its name.
+            let shown = draft.name_for(&self.preferred_languages);
+            if name == shown && shown != draft.name() {
+                return Ok(name);
+            }
             Arc::make_mut(&mut draft).rename(&name)?;
             if let Some(running_attempt) = locked(&self.running_attempt).as_ref() {
                 *locked(&running_attempt.renamed) = Some(name.clone());
@@ -202,7 +221,8 @@ impl Editor {
                 return Err(not_trying_a_request());
             }
         };
-        let (attempt, opening) = Attempt::begin(&draft, other_tools, request);
+        let (attempt, opening) =
+            Attempt::begin(&draft, other_tools, request, tools.preferred_languages());
         let running_attempt = RunningAttempt {
             attempt: tokio::sync::Mutex::new(attempt),
             dropped: CancellationToken::new(),
@@ -284,6 +304,12 @@ impl Editor {
         let running_attempt = self.running_attempt().ok()?;
         let attempt = running_attempt.attempt.lock().await;
         attempt.files().ui_file(path).cloned()
+    }
+
+    pub async fn rendered_texts(&self, preferred: &PreferredLanguages) -> Option<ToolTexts> {
+        let running_attempt = self.running_attempt().ok()?;
+        let attempt = running_attempt.attempt.lock().await;
+        attempt.files().texts_for(preferred).ok()
     }
 
     /// The coding model sees what is rendered, so it has only what the tool's scenarios write,

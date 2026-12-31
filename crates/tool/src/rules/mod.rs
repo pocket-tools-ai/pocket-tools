@@ -3,8 +3,8 @@ use std::{borrow::Borrow, collections::BTreeMap, fmt};
 use serde::Deserialize;
 
 use crate::{
-    FunctionHash, Genesis, Icon, Manifest, ProblemKind, RulesHash, Schema, ToolBundle, ToolId,
-    ToolLanguage, TopicId, Translation,
+    FunctionHash, Genesis, Icon, Manifest, PreferredLanguages, ProblemKind, RulesHash, Schema,
+    ToolBundle, ToolId, ToolLanguage, ToolTexts, TopicId, Translation,
     api::CallToOtherTools,
     functions::{FunctionDefinition, ToolFunction},
     sandbox::Script,
@@ -295,19 +295,32 @@ impl Tool {
         self.translations.get(language)
     }
 
-    /// `name` is that of its folder or file, as the tool calls it.
-    pub fn function_title_in(&self, language: &ToolLanguage, name: &str) -> Option<&str> {
-        let translated = self
-            .translation(language)
-            .and_then(|translation| translation.function_titles.get(name));
-        translated.map(String::as_str).or_else(|| {
-            let own = self
-                .functions
-                .get(name)
-                .map(|function| &function.definition);
-            let definition = own.or_else(|| self.external_functions.get(name))?;
-            Some(&definition.title)
-        })
+    pub fn name_for(&self, preferred: &PreferredLanguages) -> &str {
+        self.manifest.name_for(preferred)
+    }
+
+    pub fn texts_for(&self, preferred: &PreferredLanguages) -> ToolTexts {
+        let language = self.manifest.language_for(preferred);
+        let translation = language.and_then(|language| self.translation(language));
+        ToolTexts::new(&self.manifest, preferred, translation.cloned())
+    }
+
+    /// Of a function this tool has or calls.
+    pub fn function_title_for<'a>(
+        &'a self,
+        preferred: &PreferredLanguages,
+        definition: &'a FunctionDefinition,
+    ) -> &'a str {
+        let own = self.functions.iter();
+        let own = own.map(|(name, function)| (name, &function.definition));
+        let is_it = |(name, one): (&'a Name, &FunctionDefinition)| {
+            (one.hash == definition.hash).then_some(name)
+        };
+        let name = own.chain(&self.external_functions).find_map(is_it);
+        let title_in = |language: Option<&ToolLanguage>| {
+            self.translation(language?)?.function_titles.get(name?)
+        };
+        title_in(self.manifest.language_for(preferred)).unwrap_or(&definition.title)
     }
 
     pub fn ui_file(&self, path: &str) -> Option<&[u8]> {

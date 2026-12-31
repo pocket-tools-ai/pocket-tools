@@ -11,7 +11,7 @@ use std::{
 
 use serde_json::{Value, json};
 use tool::{
-    Author, BlobHash, Op, OpHash, Tool, ToolId, TopicId,
+    Author, BlobHash, Op, OpHash, PreferredLanguages, Tool, ToolId, TopicId,
     api::{
         Access, ApiCall, Base64, CallToOtherTools, CalledTool, CalledToolResult, HostCall, Member,
         NodeCall, NotStoredForPrivateTopic,
@@ -259,6 +259,7 @@ impl SimulatedBackend {
         function: &ToolFunction,
         input: &Value,
     ) -> Result<Value, SimulatedBackendError> {
+        let texts = self.store.tool().texts_for(&PreferredLanguages::default());
         let backend = RefCell::new(self);
         let node = |call: NodeCall| {
             let answered = backend.borrow_mut().answer_without_events(call);
@@ -270,7 +271,7 @@ impl SimulatedBackend {
         };
         let deadline = Instant::now() + TRIED_FUNCTION_LIMIT;
         let executed = function
-            .execute(input, &node, &other_tools, deadline)
+            .execute(input, &node, &other_tools, &texts, deadline)
             .map_err(|error| SimulatedBackendError::Refused(error.to_string()))?;
         for operation in executed.operations_to_create {
             let create_operation = NodeCall::Host(operation.into());

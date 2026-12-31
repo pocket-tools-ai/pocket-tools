@@ -51,6 +51,9 @@ const words = navigator.language?.toLowerCase().startsWith('ca')
 document.documentElement.lang = words === textsByLanguage.ca ? 'ca' : 'en';
 document.title = words.appName;
 
+// The tool is shown in the first of these it has.
+const languages = navigator.languages.join(',');
+
 // The link is `/<invite code>`, in base64url, and then, after a `#`, where
 // inside the tool it points.
 const inviteCode = location.pathname.split('/')[1];
@@ -145,7 +148,7 @@ function showTool() {
 	// waited for is nobody's now.
 	unanswered.clear();
 	waitingForDialog.length = 0;
-	const params = new URLSearchParams({ readOnly: '1' });
+	const params = new URLSearchParams({ readOnly: '1', languages });
 	const route = currentRoute();
 	if (route) params.set('route', route);
 	frame.src = `/__tool/${toolFolder}/index.html?${params}`;
@@ -235,7 +238,10 @@ const LINK_LEADS_NOWHERE = 4001;
 
 function connect() {
 	const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-	socket = new WebSocket(`${scheme}://${location.host}/__socket/${inviteCode}`);
+	const asked = new URLSearchParams({ languages });
+	socket = new WebSocket(
+		`${scheme}://${location.host}/__socket/${inviteCode}?${asked}`,
+	);
 	socket.addEventListener('open', () => (reconnectIn = 1000));
 	socket.addEventListener('message', event =>
 		handleViewerMessage(JSON.parse(event.data)),

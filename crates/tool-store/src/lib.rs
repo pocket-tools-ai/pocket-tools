@@ -38,7 +38,9 @@ use std::sync::Arc;
 use database::SharedDatabase;
 use operations::ToolTopicsValidator;
 use tokio::sync::broadcast;
-use tool::{Author, Notification, NotifyError, Op, OpHash, RulesHash, Tool, TopicId};
+use tool::{
+    Author, Notification, NotifyError, Op, OpHash, PreferredLanguages, RulesHash, Tool, TopicId,
+};
 
 #[derive(Clone)]
 pub struct ToolStore {
@@ -128,18 +130,20 @@ impl ToolStore {
         topic: &TopicId,
         op: &Op,
         me: &Author,
+        preferred: &PreferredLanguages,
     ) -> Result<Result<Option<Notification>, NotifyError>, StoreError> {
         let database = self.database.lock();
         let connection = &database.connection;
         let topic_type = topics::topic_type(connection, topic)?
             .ok_or_else(|| StoreError::UnknownTopic(topic.to_string()))?;
         let rules = versions::store::published_rules_oldest_first(connection, self.tool.genesis())?;
+        let texts = self.tool.texts_for(preferred);
         Ok(operations::ReadableOps::with_readable_ops(
             connection,
             topic,
             &rules,
             &op.written.rules,
-            |readable| self.tool.notify(&topic_type, op, readable, me),
+            |readable| self.tool.notify(&topic_type, op, readable, me, &texts),
         )?)
     }
 

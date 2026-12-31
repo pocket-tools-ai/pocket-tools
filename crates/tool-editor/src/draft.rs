@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use tool::{Problem, Tool, ToolBundle, ToolId, is_written_only_by_the_app};
+use tool::{PreferredLanguages, Problem, Tool, ToolBundle, ToolId, is_written_only_by_the_app};
 
 use crate::{blank, merge::merge, naming::renamed};
 
@@ -127,6 +127,14 @@ impl Draft {
         manifest.map_or_else(
             |_| self.base.tool().name().to_string(),
             |manifest| manifest.name,
+        )
+    }
+
+    pub fn name_for(&self, preferred: &PreferredLanguages) -> String {
+        let manifest = self.files.manifest();
+        manifest.map_or_else(
+            |_| self.name(),
+            |manifest| manifest.name_for(preferred).to_string(),
         )
     }
 

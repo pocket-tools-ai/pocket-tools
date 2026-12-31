@@ -4,7 +4,7 @@ use std::{path::Path, time::Duration};
 
 use fixtures::{open_list, open_list_through, until_writable};
 use serde_json::json;
-use tool::{Author, Op, TopicId};
+use tool::{Author, Op, PreferredLanguages, TopicId};
 use tool_node::{
     Access, Credentials, NodeEvent, ToolNode, ToolNodeError, ToolTopic,
     testing::{MemRelay, ops_in},
@@ -487,14 +487,16 @@ async fn a_pushed_operation_is_brought_and_notified_with_its_topic_closed() {
     let joan = open_list_through(joans_dir.path(), &joans, &martas, Some(relay.relays())).await;
     let notification = tokio::time::timeout(
         Duration::from_secs(30),
-        joan.notification_once_valid(&followed, &removed),
+        joan.notification_once_valid(&followed, &removed, &PreferredLanguages::default()),
     )
     .await
     .expect("the operation arrived in time")
     .unwrap()
     .expect("the notification tells of a removal");
     assert_eq!(notification.body, "Fora: pomes");
-    let own = marta.notification_once_valid(&items.id(), &removed).await;
+    let own = marta
+        .notification_once_valid(&items.id(), &removed, &PreferredLanguages::default())
+        .await;
     assert!(own.unwrap().is_none());
 
     marta.close().await;

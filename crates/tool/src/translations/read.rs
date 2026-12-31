@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{ToolLanguage, Translation};
+use super::{ToolLanguage, Translation, messages_in_code::unknown_messages};
 use crate::{
     Manifest, Name, Problem, ProblemKind,
     bundle::layout::{self, MANIFEST_PATH, translation_path},
@@ -42,20 +42,16 @@ pub(crate) fn translations(
     let Some(original) = translations.get(original_language) else {
         return translations;
     };
-    if !original.function_titles.is_empty() {
-        problems.push(Problem::new(
-            translation_path(original_language),
-            ProblemKind::OriginalTranslated,
-        ));
-    }
+    problems.extend(unknown_messages(files, original));
     let functions = layout::names_of_functions(files);
     for (language, translation) in &translations {
-        if language != original_language {
-            let kinds = message_problems(original, translation)
-                .chain(function_title_problems(&functions, translation));
-            let path = translation_path(language);
-            problems.extend(kinds.map(|kind| Problem::new(&path, kind)));
-        }
+        let titles = function_title_problems(&functions, translation).filter(|kind| {
+            // There the definition may have the title already.
+            language != original_language || !matches!(kind, ProblemKind::NotTranslated(_))
+        });
+        let kinds = message_problems(original, translation).chain(titles);
+        let path = translation_path(language);
+        problems.extend(kinds.map(|kind| Problem::new(&path, kind)));
     }
     translations
 }

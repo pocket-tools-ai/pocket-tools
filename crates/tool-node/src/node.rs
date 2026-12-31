@@ -11,7 +11,7 @@ use p2panda::{Credentials, RelayUrl, network::MdnsDiscoveryMode, node::AckPolicy
 use p2panda_store::SqliteStore;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tokio::sync::{broadcast, watch};
-use tool::{Author, Notification, Op, OpHash, Tool, TopicId, api::GrownLog};
+use tool::{Author, Notification, Op, OpHash, PreferredLanguages, Tool, TopicId, api::GrownLog};
 use tool_store::{Database, StoreError, StoreEvent, ToolStore, Topic};
 
 use crate::{
@@ -216,6 +216,7 @@ impl ToolNode {
         &self,
         topic_id: &TopicId,
         hash: &OpHash,
+        preferred: &PreferredLanguages,
     ) -> Result<Option<Notification>, ToolNodeError> {
         // Listening before following the topic, so nothing in between is missed.
         let mut events = self.store.events();
@@ -230,13 +231,15 @@ impl ToolNode {
                 if op.written.author == me {
                     return Ok(None);
                 }
-                return Ok(match self.store.notification(topic_id, &op, &me)? {
-                    Ok(notification) => notification,
-                    Err(failed) => {
-                        log::warn!("{} {failed}", self.tool().name());
-                        None
-                    }
-                });
+                return Ok(
+                    match self.store.notification(topic_id, &op, &me, preferred)? {
+                        Ok(notification) => notification,
+                        Err(failed) => {
+                            log::warn!("{} {failed}", self.tool().name());
+                            None
+                        }
+                    },
+                );
             }
             if let Err(broadcast::error::RecvError::Closed) = events.recv().await {
                 std::future::pending::<()>().await;
@@ -321,6 +324,7 @@ impl ToolNode {
         &self,
         grown: &GrownLog,
         known: u64,
+        preferred: &PreferredLanguages,
     ) -> Result<Vec<(OpHash, Notification)>, StoreError> {
         let me = self.author();
         if grown.log.author == me || grown.log.length <= known {
@@ -332,7 +336,10 @@ impl ToolNode {
                 .get_log(&grown.topic_id, &grown.log.log_id, known, grown.log.length)?;
         let mut shown = Vec::new();
         for logged in new {
-            match self.store.notification(&grown.topic_id, &logged.op, &me)? {
+            match self
+                .store
+                .notification(&grown.topic_id, &logged.op, &me, preferred)?
+            {
                 Ok(notification) => {
                     shown.extend(notification.map(|notification| (logged.op.hash, notification)))
                 }

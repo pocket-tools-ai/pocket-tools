@@ -80,6 +80,7 @@ pub fn typed_commands_and_events() -> Builder<Wry> {
             commands::bridged_calls::set_bridged_call_permissions,
             commands::bridged_calls::set_preferred_bridged_call_target,
             commands::notifications::answer_route_on_screen,
+            commands::notifications::set_preferred_languages,
         ])
         .events(collect_events![
             changed::Changed,

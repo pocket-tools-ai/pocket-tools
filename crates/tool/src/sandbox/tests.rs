@@ -1,6 +1,6 @@
 use super::{
-    EmptyTopic, InvalidReference, Limits, LookupError, MAX_LOG_OPS, MissingOp, OperationLookup,
-    SandboxError, quickjs,
+    CtxOfOperation, EmptyTopic, InvalidReference, Limits, LookupError, MAX_LOG_OPS, MissingOp,
+    OperationLookup, SandboxError, quickjs,
 };
 use serde_json::{Map, Value, json};
 
@@ -37,7 +37,17 @@ fn call_missing(
         Ok(bytecode) => bytecode,
         Err(error) => return Ok(Err(error)),
     };
-    quickjs::call(&bytecode, function, &args, &Map::new(), host, limits)
+    quickjs::call(
+        &bytecode,
+        function,
+        &args,
+        CtxOfOperation {
+            values: &Map::new(),
+            operations: host,
+            translate: None,
+        },
+        limits,
+    )
 }
 
 fn the_one_op() -> OpHash {
@@ -407,8 +417,11 @@ fn ctx_carries_the_values_it_is_given() {
         &bytecode,
         "notify",
         &json!({ "author": "marta" }),
-        &ctx_values,
-        &EmptyTopic,
+        CtxOfOperation {
+            values: &ctx_values,
+            operations: &EmptyTopic,
+            translate: None,
+        },
         LIMITS,
     );
     assert_eq!(returned, Ok(Ok(json!(true))));

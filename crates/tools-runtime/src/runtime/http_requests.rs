@@ -54,8 +54,9 @@ impl ToolsRuntime {
     ) -> Result<HttpResponse, HttpRequestError> {
         let tool = self.compiled_tool(tool_id).await;
         let tool = tool.map_err(|error| HttpRequestError::Failed(error.to_string()))?;
-        let domains = self.http_request_domain_permissions(tool_id, tool.manifest());
-        self.send_if_let(tool.name(), &domains, request, allowed_for_now)
+        let manifest = tool.manifest().in_language_for(&self.preferred_languages());
+        let domains = self.http_request_domain_permissions(tool_id, &manifest);
+        self.send_if_let(&manifest.name, &domains, request, allowed_for_now)
             .await
     }
 
@@ -67,7 +68,8 @@ impl ToolsRuntime {
         request: HttpRequest,
         allowed_for_now: &[HttpRequestDomain],
     ) -> Result<HttpResponse, HttpRequestError> {
-        let undecided = with_permissions(draft, &BTreeMap::new());
+        let draft = draft.in_language_for(&self.preferred_languages());
+        let undecided = with_permissions(&draft, &BTreeMap::new());
         self.send_if_let(&draft.name, &undecided, request, allowed_for_now)
             .await
     }

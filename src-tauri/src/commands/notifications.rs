@@ -1,4 +1,6 @@
 use tauri::State;
+use tool::PreferredLanguages;
+use tools_runtime::ToolsRuntime;
 
 use crate::notifications::{
     RouteOnScreenRequests,
@@ -13,6 +15,13 @@ pub fn use_notification_language(
     language: Language,
 ) {
     notification_language.set(language);
+}
+
+/// Tools say things in the first of these that each has.
+#[tauri::command]
+#[specta::specta]
+pub fn set_preferred_languages(tools: State<'_, ToolsRuntime>, languages: PreferredLanguages) {
+    tools.set_preferred_languages(languages);
 }
 
 #[tauri::command]

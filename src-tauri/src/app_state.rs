@@ -44,6 +44,8 @@ impl AppState {
             .map(|supabase| Arc::new(supabase) as Arc<dyn tool_relay::InviteLinks>);
         let (tools, tool_events) =
             ToolsRuntime::open_in(data_folder, relays, invite_links, crate::iroh_relay()).await?;
+        // Until the page says those it sees, which a push alone never brings.
+        tools.set_preferred_languages(sys_locale::get_locales().collect());
         // The rest works without it.
         if let Err(error) = crate::identity_tool::create_identity_tool_once(&tools).await {
             log::error!("The identity tool could not be made: {error}");

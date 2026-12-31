@@ -1,12 +1,8 @@
 use serde_json::{Value, json};
 use tool::{
-    Manifest, Message, Problem, ProblemKind, Tool, ToolError, ToolLanguage,
+    Manifest, PreferredLanguages, Problem, ProblemKind, Tool, ToolError,
     testing::{TestTool, definition},
 };
-
-fn language(code: &str) -> ToolLanguage {
-    code.parse().unwrap()
-}
 
 fn songbook_manifest() -> Value {
     json!({
@@ -94,31 +90,87 @@ fn compiled_songbook() -> Tool {
     songbook(&songbook_manifest(), &catalan(), &english()).compile()
 }
 
+fn reads(languages: &[&str]) -> PreferredLanguages {
+    languages.iter().copied().collect()
+}
+
 #[test]
 fn a_tool_has_its_texts_in_each_of_its_languages() {
     let tool = compiled_songbook();
-    let (catalan, english) = (language("ca"), language("en"));
-    let domain = "lrclib.net".parse().unwrap();
-    let text = |language, key: &str| tool.translation(language).unwrap().messages[key].clone();
+    let (catalan, english) = (reads(&["ca-ES"]), reads(&["en-GB"]));
 
-    assert_eq!(tool.manifest().name_in(&catalan), "Cançoner");
-    assert_eq!(tool.manifest().name_in(&english), "Songbook");
-    let purpose = |language| {
-        let purpose = tool.manifest().http_request_purpose_in(language, &domain);
-        purpose.unwrap().to_string()
+    assert_eq!(tool.name_for(&catalan), "Cançoner");
+    assert_eq!(tool.name_for(&english), "Songbook");
+
+    let purpose = |preferred| {
+        let manifest = tool.manifest().in_language_for(preferred);
+        manifest.http_request_domains[&"lrclib.net".parse().unwrap()].to_string()
     };
     assert_eq!(purpose(&catalan), "trobar la lletra de les cançons");
     assert_eq!(purpose(&english), "find the lyrics of the songs");
+
+    let songs = &tool.functions()["songs"].definition;
+    let events = &tool.external_functions()["events"];
+    let title = |preferred, definition| tool.function_title_for(preferred, definition);
+    assert_eq!(title(&catalan, songs), "Veure les cançons");
+    assert_eq!(title(&english, songs), "See the songs");
+    assert_eq!(title(&catalan, events), "Veure què hi ha cada dia");
+    assert_eq!(title(&english, events), "See what is on each day");
+}
+
+#[test]
+fn a_message_is_said_with_its_values_and_in_the_plural_form_of_its_count() {
+    let tool = compiled_songbook();
+    let said = |language, key, values: Value| {
+        let texts = tool.texts_for(&reads(&[language]));
+        texts.translate(key, values.as_object().unwrap())
+    };
+    let songs =
+        |language, count: Value| said(language, "songs", json!({ "count": count })).unwrap();
+
+    assert_eq!(said("en", "add_song", json!({})).unwrap(), "Add a song");
+    let by_marta = said("ca", "added_by", json!({ "name": "Marta {name}" }));
+    assert_eq!(by_marta.unwrap(), "Afegida per Marta {name}");
     assert_eq!(
-        text(&english, "add_song"),
-        Message::Text("Add a song".to_string())
+        said("en", "added_by", json!({})).unwrap(),
+        "Added by {name}"
     );
-    let title = |language, name| tool.function_title_in(language, name);
-    assert_eq!(title(&catalan, "songs"), Some("Veure les cançons"));
-    assert_eq!(title(&english, "songs"), Some("See the songs"));
-    assert_eq!(title(&catalan, "events"), Some("Veure què hi ha cada dia"));
-    assert_eq!(title(&english, "events"), Some("See what is on each day"));
-    assert_eq!(title(&english, "none"), None);
+    assert_eq!(songs("ca", json!(1)), "1 cançó");
+    assert_eq!(songs("ca", json!(0)), "0 cançons");
+    assert_eq!(songs("en", json!(1)), "One song");
+    assert_eq!(songs("en", json!(1.5)), "1.5 songs");
+    assert!(said("en", "songs", json!({})).is_err());
+    assert!(said("en", "sing", json!({})).is_err());
+}
+
+#[test]
+fn each_language_has_plural_forms_of_its_own() {
+    let forms = r#"{ "one": "{count} plik", "few": "{count} pliki", "many": "{count} plików", "other": "{count} pliku" }"#;
+    let tool = TestTool::new()
+        .file(
+            "manifest.json",
+            r#"{ "name": "Pliki", "icon": "icon.svg", "language": "pl" }"#,
+        )
+        .file(
+            "translations/pl.json",
+            format!(r#"{{ "messages": {{ "files": {forms} }} }}"#),
+        )
+        .compile();
+    let texts = tool.texts_for(&reads(&[]));
+    for (count, said) in [
+        (1, "1 plik"),
+        (3, "3 pliki"),
+        (5, "5 plików"),
+        (22, "22 pliki"),
+    ] {
+        let values = json!({ "count": count });
+        assert_eq!(
+            texts
+                .translate("files", values.as_object().unwrap())
+                .unwrap(),
+            said
+        );
+    }
 }
 
 #[test]
@@ -141,7 +193,7 @@ fn each_person_reads_the_first_of_their_languages_the_tool_has() {
         (vec!["fr"], "ca"),
         (vec![], "ca"),
     ] {
-        let language = manifest.language_for(&preferred).unwrap().as_str();
+        let language = manifest.language_for(&reads(&preferred)).unwrap().as_str();
         assert_eq!(language, read, "{preferred:?}");
     }
 }
@@ -149,22 +201,19 @@ fn each_person_reads_the_first_of_their_languages_the_tool_has() {
 #[test]
 fn a_tool_without_a_language_is_as_its_code_says() {
     let tool = TestTool::new().name("Compra").compile();
-    assert_eq!(tool.manifest().language_for(&["en"]), None);
-    assert_eq!(tool.manifest().name_in(&language("en")), "Compra");
+    let texts = tool.texts_for(&reads(&["en"]));
+    assert_eq!((texts.language, texts.name.as_str()), (None, "Compra"));
 }
 
 #[test]
 fn a_renamed_tool_is_called_the_same_in_every_language() {
     let manifest = compiled_songbook().manifest().clone();
-    let english = language("en");
+    let english = reads(&["en"]);
 
     assert_eq!(manifest.clone().renamed("Cançoner"), manifest);
 
     let renamed = manifest.renamed("Cantem");
-    assert_eq!(renamed.name_in(&english), "Cantem");
-    let domain = "lrclib.net".parse().unwrap();
-    let purpose = renamed.http_request_purpose_in(&english, &domain).unwrap();
-    assert_eq!(purpose.to_string(), "find the lyrics of the songs");
+    assert_eq!(renamed.name_for(&english), "Cantem");
     let written = serde_json::to_value(&renamed).unwrap();
     assert_eq!(
         problems(songbook(&written, &catalan(), &self::english())),
@@ -291,16 +340,31 @@ fn the_manifest_and_the_files_have_the_same_languages() {
 }
 
 #[test]
-fn the_original_language_is_written_once() {
-    let mut catalan = catalan();
-    catalan["functionTitles"] = json!({ "songs": "Les cançons" });
-    let found = problems(songbook(&songbook_manifest(), &catalan, &english()));
-    let expected = problem("translations/ca.json", ProblemKind::OriginalTranslated);
-    assert_eq!(found, [expected]);
-
+fn the_manifest_says_the_original_language_once() {
     let found = problems_with_manifest(|manifest| {
         manifest["translations"]["ca"] = manifest["translations"]["en"].clone();
     });
     let expected = problem("manifest.json", ProblemKind::OriginalTranslated);
     assert_eq!(found, [expected]);
+}
+
+#[test]
+fn a_definition_in_another_language_is_titled_in_the_original_too() {
+    let mut catalan = catalan();
+    catalan["functionTitles"] = json!({ "events": "El que hi ha cada dia" });
+    let tool = songbook(&songbook_manifest(), &catalan, &english()).compile();
+    let events = &tool.external_functions()["events"];
+    let title = tool.function_title_for(&reads(&["ca"]), events);
+    assert_eq!(title, "El que hi ha cada dia");
+}
+
+#[test]
+fn code_only_asks_for_messages_the_tool_has() {
+    let page = "title(translate('add_song')); title(translate('sing'));";
+    let found = problems(songbook(&songbook_manifest(), &catalan(), &english()).ui("app.js", page));
+    let expected = problem("ui/app.js", ProblemKind::UnknownMessage("sing".into()));
+    assert_eq!(found, [expected]);
+
+    let untranslated = TestTool::new().ui("app.js", page);
+    assert_eq!(problems(untranslated), []);
 }

@@ -399,7 +399,7 @@ impl ToolsRuntime {
                     if let NodeEvent::Store(StoreEvent::LogGrew(grown)) = &event {
                         let log = (grown.topic_id, grown.log.log_id);
                         let known = lengths.insert(log, grown.log.length).unwrap_or(0);
-                        match node.notifications(grown, known) {
+                        match node.notifications(grown, known, &tools.preferred_languages()) {
                             Ok(shown) => {
                                 for (hash, notification) in shown {
                                     let kind = ToolEventKind::Notification { hash, notification };

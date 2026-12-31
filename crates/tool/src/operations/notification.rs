@@ -1,8 +1,8 @@
 use crate::sandbox::{LookupError, OperationLookup, SandboxError, VALIDATE_LIMITS};
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, json};
+use serde_json::{Map, Value, json};
 
-use crate::{Author, BlobHash, Op, OpTypeLookup, Tool};
+use crate::{Author, BlobHash, Op, OpTypeLookup, Tool, ToolTexts};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -72,6 +72,7 @@ impl Tool {
         op: &Op,
         context: &dyn OperationLookup,
         me: &Author,
+        texts: &ToolTexts,
     ) -> Result<Option<Notification>, NotifyError> {
         let notify = match self.op_type(&self.rules_hash(), topic_type, &op.written.op_type) {
             Ok(OpTypeLookup::DefinedByTool(declared)) => declared.notify.as_ref(),
@@ -83,8 +84,17 @@ impl Tool {
         };
         let mut ctx_values = Map::new();
         ctx_values.insert("me".to_string(), json!(me));
+        ctx_values.insert("language".to_string(), json!(texts.language));
+        let translate = |_: &str, args: Vec<Value>| texts.answer_translate(&args);
         let returned = notify
-            .call("notify", &json!(op), &ctx_values, context, VALIDATE_LIMITS)?
+            .call_with_translate(
+                "notify",
+                &json!(op),
+                &ctx_values,
+                context,
+                &translate,
+                VALIDATE_LIMITS,
+            )?
             .map_err(NotifyError::Failed)?;
         serde_json::from_value(returned)
             .map_err(|error| NotifyError::NotANotification(error.to_string()))

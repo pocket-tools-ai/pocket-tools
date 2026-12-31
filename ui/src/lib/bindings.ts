@@ -118,6 +118,8 @@ export const commands = {
 	setBridgedCallPermissions: (caller: string, functionHash: string, granted: string[], denied: string[], options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_bridged_call_permissions", { caller, functionHash, granted, denied }, options),
 	setPreferredBridgedCallTarget: (caller: string, functionHash: string, target: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_preferred_bridged_call_target", { caller, functionHash, target }, options),
 	answerRouteOnScreen: (requestId: number, route: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("answer_route_on_screen", { requestId, route }, options),
+	/**  Tools say things in the first of these that each has. */
+	setPreferredLanguages: (languages: PreferredLanguages, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_preferred_languages", { languages }, options),
 };
 
 /** Events */
@@ -305,7 +307,10 @@ export type IdentityPermission = {
 
 export type InstalledTool = {
 	id: string,
-	/**  None when its files no longer make a tool: still listed, to be deleted. */
+	/**
+	 *  In the language it has for the person. None when its files no longer
+	 *  make a tool: still listed, to be deleted.
+	 */
 	manifest: Manifest | null,
 	runningBundle: string,
 	isIdentityTool: boolean,
@@ -394,6 +399,12 @@ export type PageFinding = {
 
 export type Permission = "granted" | "denied";
 
+/**
+ *  What the person reads, the one they prefer first, as their device says it:
+ *  `["ca-ES", "en"]`.
+ */
+export type PreferredLanguages = string[];
+
 /**  Not finishing is the tool's to fix; having nothing to render it with is not. */
 export type RenderOutcome = ({ rendered: RenderReport }) & { couldNotRender?: never; didNotFinishWithin?: never } | ({ didNotFinishWithin: number }) & { couldNotRender?: never; rendered?: never } | ({ couldNotRender: string }) & { didNotFinishWithin?: never; rendered?: never };
 
@@ -443,7 +454,10 @@ export type ToolClosed = string;
 
 export type ToolInfo = {
 	id: string,
-	/**  None when its files no longer make a tool. */
+	/**
+	 *  In the language it has for the person. None when its files no longer
+	 *  make a tool.
+	 */
 	manifest: Manifest | null,
 	runningBundle: string,
 	isAuthor: boolean,
