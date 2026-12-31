@@ -1092,13 +1092,9 @@ test('of a broken tool a plan is proposed, which changes as asked and is carried
 	];
 
 	const proposing = conversation.proposeRepairPlan();
-	assert.equal(conversation.repairPlan, undefined);
 	assert.equal(await proposing, plan);
-	assert.equal(conversation.repairPlan, 'proposed');
 	await conversation.ask('change', 'Treu-ho', 'Treu-ho');
-	assert.equal(conversation.repairPlan, 'proposed');
-	conversation.acceptRepairPlan();
-	await until('it is repaired', () => !conversation.isBusy);
+	await conversation.ask('change', 'Sí', 'Sí');
 
 	assert.deepEqual(
 		done.filter(step => step.startsWith('begin')),
@@ -1109,7 +1105,7 @@ test('of a broken tool a plan is proposed, which changes as asked and is carried
 		['agent', plan, false],
 		['person', 'Treu-ho', false],
 		['agent', changedPlan, false],
-		['person', m.repair_plan_accepted(), false],
+		['person', 'Sí', false],
 		['agent', 'Ja torna a funcionar.', false],
 	]);
 	// So that a mere yes says enough.
@@ -1119,7 +1115,7 @@ test('of a broken tool a plan is proposed, which changes as asked and is carried
 	);
 });
 
-test('a broken tool that nobody could look at is looked at again', async () => {
+test('a broken tool that nobody could look at is looked at again when asked', async () => {
 	const { conversation, access } = anEditor();
 	gateway.answers = [{ refuses: 401 }, { says: 'Un pla.' }];
 
@@ -1127,13 +1123,12 @@ test('a broken tool that nobody could look at is looked at again', async () => {
 	await until('sign-in is offered', () => access.offering === 'sign-in');
 	await access.closeOffer(false);
 	assert.equal(await proposing, undefined);
-	assert.equal(conversation.repairPlan, 'missing');
 
-	assert.equal(await conversation.proposeRepairPlan(), 'Un pla.');
-	assert.equal(conversation.repairPlan, 'proposed');
+	await conversation.ask('change', 'Torna-hi', 'Torna-hi');
 	assert.deepEqual(said(conversation), [
 		['agent', m.editor_broken(), false],
 		['agent', m.editor_not_diagnosed(), false],
+		['person', 'Torna-hi', false],
 		['agent', 'Un pla.', false],
 	]);
 });

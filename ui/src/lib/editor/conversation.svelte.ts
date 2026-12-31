@@ -114,8 +114,6 @@ export class Conversation {
 	isBusy = $derived(this.running !== undefined);
 	isChanging = $derived(this.running === 'change');
 	typed = $state('');
-	/** Of a broken tool, once it was looked at. */
-	repairPlan = $state<'proposed' | 'missing'>();
 	readonly chat: ReturnType<typeof createChat>;
 	lines = $derived(this.currentLines());
 	private asking = $state<Asking>();
@@ -360,8 +358,6 @@ export class Conversation {
 					: { kind: 'question', question: text },
 				typed,
 			);
-			// To whatever is asked before a plan is accepted, it answers with one.
-			if (kind === 'change' && this.repairPlan) this.repairPlan = 'proposed';
 			return answered;
 		});
 	}
@@ -419,18 +415,14 @@ export class Conversation {
 	/** None if the model couldn't tell what is wrong with the broken tool, which
 	 * the person is told. Nothing changes until they accept the plan. */
 	async proposeRepairPlan(): Promise<string | undefined> {
-		if (this.running) return;
-		if (!this.repairPlan) this.addLineOnlyForPerson('agent', m.editor_broken());
+		this.addLineOnlyForPerson('agent', m.editor_broken());
 		return this.whileRunning('introduction', async () => {
 			const proposed = await this.askRetryingOnceGranted({
 				kind: 'diagnosis',
 				language: languageName(),
 			});
-			if (typeof proposed === 'object' && proposed.answered !== NOTHING_SAID) {
-				this.repairPlan = 'proposed';
+			if (typeof proposed === 'object' && proposed.answered !== NOTHING_SAID)
 				return proposed.answered;
-			}
-			this.repairPlan = 'missing';
 			this.addLineOnlyForPerson('agent', m.editor_not_diagnosed());
 			return undefined;
 		});

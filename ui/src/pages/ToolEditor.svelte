@@ -11,7 +11,6 @@
 	import { type OpenedEditor, commands } from '../lib/bindings';
 	import EditorTour from '../lib/editor/EditorTour.svelte';
 	import ConversationLines from '../lib/editor/ConversationLines.svelte';
-	import RepairPlanAnswer from '../lib/editor/RepairPlanAnswer.svelte';
 	import WorkingLine from '../lib/editor/WorkingLine.svelte';
 	import StopButton from '../lib/editor/StopButton.svelte';
 	import TalkBar from '../lib/editor/TalkBar.svelte';
@@ -89,9 +88,6 @@
 	// broken one until it is repaired, which then comes up to be seen.
 	const hasPreview = $derived(
 		!!draft.filesHash && !draft.isBlank && !draft.isBroken,
-	);
-	const isRepairPlanToAnswer = $derived(
-		draft.isBroken && !!conversation.repairPlan && !conversation.isBusy,
 	);
 	// Wide enough for both: the conversation a little wider than a phone, and
 	// the tool beside it, always shown, at least as wide as a phone.
@@ -233,14 +229,7 @@
 	>
 		<div class="chat" inert={isPreviewOver}>
 			<div class="dock">
-				<ConversationLines {conversation} isBlank={draft.isBlank}>
-					{#if isRepairPlanToAnswer}
-						<RepairPlanAnswer
-							{conversation}
-							ondecline={() => editorExit.quit()}
-						/>
-					{/if}
-				</ConversationLines>
+				<ConversationLines {conversation} isBlank={draft.isBlank} />
 			</div>
 		</div>
 

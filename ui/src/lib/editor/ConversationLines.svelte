@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { Message, Messages } from 'framework7-svelte';
-	import type { Snippet } from 'svelte';
 	import Markdown from 'svelte-exmarkdown';
 
 	import { m } from '../paraglide/messages.js';
@@ -9,12 +8,9 @@
 	let {
 		conversation,
 		isBlank,
-		children,
 	}: {
 		conversation: Conversation;
 		isBlank: boolean;
-		/** After what was said. */
-		children?: Snippet;
 	} = $props();
 
 	const lines = $derived(conversation.lines);
@@ -88,7 +84,6 @@
 			</Message>
 		{/each}
 	</Messages>
-	{@render children?.()}
 </div>
 
 <style>

@@ -8,7 +8,13 @@ import {
 	simulateCodingModel,
 } from '../setup/coding-model.ts';
 import { temporaryDevices } from '../setup/devices.ts';
-import { ask, endTalk, finishEditing, simulateVoice } from '../setup/editor.ts';
+import {
+	ask,
+	endTalk,
+	finishEditing,
+	simulateVoice,
+	untilIdle,
+} from '../setup/editor.ts';
 import {
 	leaveTool,
 	openTool,
@@ -48,8 +54,11 @@ describe('a tool that a later version of the app no longer takes', () => {
 		await simulateVoice(marta, {});
 		await marta.$('tool-tile').click();
 		await marta.untilPage('tool-editor-page');
-		await marta.$('repair-plan-accept').waitForClickable();
-		assert.ok((await conversation()).includes(PLAN));
+		await marta.browser.waitUntil(
+			async () => (await conversation()).includes(PLAN),
+			{ timeoutMsg: 'no plan was ever proposed' },
+		);
+		await untilIdle(marta);
 	}
 
 	step('works, and has something in it', async () => {
@@ -85,7 +94,7 @@ describe('a tool that a later version of the app no longer takes', () => {
 	});
 
 	step('stays broken if the plan is not accepted', async () => {
-		await marta.$('repair-plan-decline').click();
+		await marta.$('editor-quit').click();
 		await marta.untilPage('launcher-page');
 		assert.ok(await isBroken());
 	});
@@ -94,15 +103,12 @@ describe('a tool that a later version of the app no longer takes', () => {
 		await openOnThePlan();
 		await endTalk(marta);
 		await ask(marta, 'Sense canviar res més', CHANGED_PLAN);
-		await marta.$('repair-plan-accept').waitForClickable();
 		assert.equal(await marta.$('editor-preview').isExisting(), false);
 	});
 
 	step('is repaired once the plan is accepted', async () => {
-		await marta.$('repair-plan-accept').click();
-		await marta.$('editor-preview').waitForExist({ timeout: 60_000 });
-		assert.ok((await conversation()).includes(REPAIRED));
-		assert.equal(await marta.$('repair-plan-accept').isExisting(), false);
+		await ask(marta, 'Sí, endavant amb el pla', REPAIRED);
+		await marta.$('editor-preview').waitForExist();
 		await marta.$('editor-hand-in').waitForClickable();
 		await finishEditing(marta, 'editor-hand-in');
 		await marta.untilPage('launcher-page');

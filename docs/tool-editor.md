@@ -309,11 +309,11 @@ opens it in this editor, as **Edita** does.
   says in plain words what is wrong, the few steps that would repair it and what
   stays as it is, and asks whether they accept it. The voice reads it out and
   waits.
-- **Nothing is changed until the person accepts the plan**, with **Accepta el
-  pla** under it, by voice or by typing. What they want different changes the
-  plan, which is proposed again. **Ara no** leaves the editor, and the tool as it
-  was. If no plan came (no connection, not signed in), **Torna-ho a mirar** is
-  there instead.
+- **Nothing is changed until the person accepts the plan**, answering in the
+  conversation, by voice or by typing, as with the plan of a new tool. What they
+  want different changes the plan, which is proposed again. Leaving the editor
+  leaves the tool as it was. If no plan came (no connection, not signed in), the
+  editor says so, and proposes one when they ask it to look again.
 - **The tool is not shown until it is repaired**: it would be a page of a tool
   that can't run. Then it comes up as after any change.
 - **Whoever isn't its author** proposes the repair, as any change. If the author
