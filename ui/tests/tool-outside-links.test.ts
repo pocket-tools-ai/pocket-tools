@@ -33,7 +33,7 @@ function toolPage() {
 		'HTMLAnchorElement',
 		'HTMLAreaElement',
 		'loadToolApi',
-		OUTSIDE_LINKS.replace("import(toolApi)", 'loadToolApi()'),
+		OUTSIDE_LINKS.replace('import(toolApi)', 'loadToolApi()'),
 	)(
 		window,
 		{ baseURI: TOOL_PAGE },
