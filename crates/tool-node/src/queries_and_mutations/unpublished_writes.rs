@@ -6,6 +6,7 @@ use std::{
     },
 };
 
+use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use tool::{
     Author, BlobHash, OpHash, TopicId,
@@ -481,9 +482,15 @@ impl WhatToWrite {
     ) -> Result<(), ToolNodeError> {
         match self {
             WhatToWrite::Subscription(Topic::Public {
-                topic_type, key, ..
+                id,
+                topic_type,
+                key,
             }) => {
-                node.subscribe_to_public_topic(&topic_type, &key).await?;
+                // Its key may be the hash of something just written, and its id
+                // comes from it.
+                let key: String = final_hashes.put_in_one(&key);
+                let topic = node.subscribe_to_public_topic(&topic_type, &key).await?;
+                final_hashes.add(id, topic.id());
             }
             WhatToWrite::Subscription(Topic::Private { id, topic_type }) => {
                 node.join_private_topic(&topic_type, id).await?;
@@ -505,6 +512,7 @@ impl WhatToWrite {
                     .await?;
             }
             WhatToWrite::Blob { hash, blob, topic } => {
+                let topic = final_hashes.put_in_one(&topic);
                 let stored = node.store_blob(blob.bytes.0, &blob.mime, topic).await?;
                 final_hashes.add(hash, stored);
             }
@@ -516,8 +524,8 @@ impl WhatToWrite {
                 blobs,
             } => {
                 let payload = final_hashes.put_in(payload);
-                let blobs = final_hashes.put_in(json!(blobs));
-                let blobs = serde_json::from_value(blobs).expect("each is a hash still");
+                let blobs = final_hashes.put_in_one(&blobs);
+                let topic_id = final_hashes.put_in_one(&topic_id);
                 let topic = node.get_open_topic(&topic_id)?;
                 let signed = topic.publish(&op_type, payload, blobs).await?;
                 final_hashes.add(stand_in_hash, signed);
@@ -527,7 +535,7 @@ impl WhatToWrite {
     }
 }
 
-/// Each with the stand-in it had before.
+/// Each with the stand-in it had before. Of a topic too, when it comes from one.
 #[derive(Default)]
 struct FinalHashes(Vec<(String, String)>);
 
@@ -536,6 +544,11 @@ impl FinalHashes {
         if stand_in != hash {
             self.0.push((stand_in.to_string(), hash.to_string()));
         }
+    }
+
+    fn put_in_one<T: Serialize + DeserializeOwned>(&self, value: &T) -> T {
+        let put_in = self.put_in(json!(value));
+        serde_json::from_value(put_in).expect("a hash in place of another changes nothing else")
     }
 
     fn put_in(&self, value: Value) -> Value {

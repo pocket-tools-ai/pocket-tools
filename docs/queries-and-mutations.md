@@ -119,8 +119,9 @@ throws, or its rules refuse one operation and it does not catch that, nothing is
 
 An operation has its final hash only once it is signed, and a blob of a private
 topic once it is encrypted. The one the code gets stands for it: wherever it was
-put, in the payload of a later operation or in the output, it is replaced with
-the final one. It must be put there whole, not cut or hashed.
+put, in the payload of a later operation, in the key of a topic or in the
+output, it is replaced with the final one. It must be put there whole, not cut or
+hashed.
 
 ## One at a time
 
