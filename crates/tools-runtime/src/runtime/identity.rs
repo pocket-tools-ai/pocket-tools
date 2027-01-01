@@ -114,10 +114,13 @@ impl ToolsRuntime {
         let Some(tool_id) = self.identity_tool_id() else {
             return Ok(None);
         };
+        // It is named before it is installed.
+        let Some(record) = self.find_tool_record(tool_id) else {
+            return Ok(None);
+        };
         // Without opening its node: were that too slow, the first start would go
         // on without asking them.
-        let network_id = self.tool_record(tool_id)?.network_id;
-        let dir = self.data_folder.network_dir(network_id)?;
+        let dir = self.data_folder.network_dir(record.network_id)?;
         if tool_node::subscribed_topics_in(&dir).is_ok_and(|topics| topics.is_empty()) {
             return Ok(Some(String::new()));
         }
