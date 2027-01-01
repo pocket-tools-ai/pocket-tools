@@ -224,6 +224,7 @@ function handleViewerMessage(message) {
 			else tellFrame(message);
 			return;
 		case 'newOperations':
+		case 'membersChanged':
 		case 'ephemeral':
 			tellFrame(message);
 			return;

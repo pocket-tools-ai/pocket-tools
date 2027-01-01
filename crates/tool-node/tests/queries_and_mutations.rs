@@ -356,6 +356,35 @@ async fn a_private_group_its_members_and_its_blobs_wait_for_the_end() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_public_group_has_its_final_id_once_published() {
+    let source = "export function mutate({ friend }, ctx) {
+        const matches = ctx.createGroup('secrets', { private: false });
+        ctx.addMember(matches, friend, 'write');
+        const picture = ctx.storeBlob('Zm90bw==', { topic: matches, mime: 'image/png' });
+        ctx.createOperation(matches, 'add-secret', { picture }, { blobs: [picture] });
+        ctx.createOperation(ctx.topic('items'), 'add-item', { text: matches });
+        return matches;
+    }";
+    let (_dir, node) = open(TestTool::new().mutation("change", source)).await;
+    let friend = tool_node::author(&Credentials::generate().verifying_key());
+
+    let matches = mutate(&node, json!({ "friend": friend })).await.unwrap();
+
+    let id = matches.as_str().unwrap().parse().unwrap();
+    let group = node.get_open_topic(&id).unwrap();
+    let members = group.members().unwrap().borrow().clone();
+    let mut expected = [node.author(), friend];
+    expected.sort();
+    assert!(members.iter().map(|member| member.member).eq(expected));
+    assert_eq!(ops_in(&node, id).len(), 1);
+    assert_eq!(
+        all_of(&node, "items").await,
+        json!([["add-item", { "text": matches }]])
+    );
+    node.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn members_are_judged_by_what_the_mutation_did_before() {
     let source = "export function mutate({ friend, then }, ctx) {
         const secrets = ctx.createGroup('secrets', { private: true });

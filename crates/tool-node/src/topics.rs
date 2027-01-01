@@ -16,7 +16,7 @@ use crate::{
     ephemeral::receive_ephemeral_messages,
     ingest::{ingest_arriving_operations, publish_and_ingest},
     open_topic::{
-        EphemeralPublisher, EphemeralSubscription, KnownGroup, Membership, OpenTopic, OpenTopics,
+        EphemeralPublisher, EphemeralSubscription, Group, Membership, OpenTopic, OpenTopics,
         SyncingGroup, SyncingOpenTopic, SyncingTopic, Task, access_level, ephemeral_stream, spawn,
     },
     p2panda_ids::{author, verifying_key},
@@ -41,15 +41,15 @@ impl ToolTopics {
         }
         let opening = Box::pin(async {
             match topic {
-                Topic::Open { .. } => self.open_open_topic(topic).await,
-                Topic::Group { .. } => self.open_group(topic).await,
+                Topic::Open { .. } => self.sync_open_topic(topic).await,
+                Topic::Group { .. } => self.sync_group(topic).await,
             }
         });
         let open = self.open_topics.get_or_open(id, opening).await?;
         Ok(self.tool_topic_of(open))
     }
 
-    async fn open_open_topic(&self, topic: &Topic) -> Result<OpenTopic, ToolNodeError> {
+    async fn sync_open_topic(&self, topic: &Topic) -> Result<OpenTopic, ToolNodeError> {
         let id = topic.id();
         let (open, operations) = SyncingOpenTopic::open(&self.p2panda, id).await?;
         let ingesting =
@@ -70,7 +70,7 @@ impl ToolTopics {
         })
     }
 
-    async fn open_group(&self, topic: &Topic) -> Result<OpenTopic, ToolNodeError> {
+    async fn sync_group(&self, topic: &Topic) -> Result<OpenTopic, ToolNodeError> {
         let id = topic.id();
         let ephemeral = ephemeral_stream(&self.p2panda, &id).await?;
         let opening = SyncingGroup::open(&self.p2panda, id, self.signed_logs.clone());
@@ -191,17 +191,17 @@ impl ToolTopic {
         let Some(membership) = self.open.membership() else {
             return Ok(false);
         };
-        let known = membership.wait_until_known().await?;
-        Ok(matches!(known, KnownGroup::Private(_)))
+        let known = membership.wait_for_group().await?;
+        Ok(matches!(known, Group::Private(_)))
     }
 
     /// None while it has not said yet.
-    pub(crate) fn is_known_private(&self) -> Option<bool> {
+    pub fn is_private_if_known(&self) -> Option<bool> {
         let Some(membership) = self.open.membership() else {
             return Some(false);
         };
-        let known = membership.known().ok()?;
-        Some(matches!(known, KnownGroup::Private(_)))
+        let known = membership.group().ok()?;
+        Some(matches!(known, Group::Private(_)))
     }
 
     pub async fn publish(
@@ -264,7 +264,7 @@ impl ToolTopic {
         let Some(membership) = self.open.membership() else {
             return Ok(());
         };
-        membership.known()?;
+        membership.group()?;
         if !membership.may_write(&self.topics.me) {
             return Err(ToolNodeError::MayNotWrite);
         }
@@ -296,7 +296,7 @@ impl ToolTopic {
     /// Even a private group this device was in before is joined again only a
     /// moment after the node opens, and until then publishing is refused.
     pub async fn wait_until_joined(&self) -> Result<(), ToolNodeError> {
-        self.membership()?.wait_until_known().await?;
+        self.membership()?.wait_for_group().await?;
         Ok(())
     }
 
@@ -310,12 +310,12 @@ impl ToolTopic {
         let membership = self.membership()?;
         let member: MemberToAdd = member.parse()?;
         let added = member.author();
-        match (membership.known()?, member) {
-            (KnownGroup::Public(group), _) => {
+        match (membership.group()?, member) {
+            (Group::Public(group), _) => {
                 let member = verifying_key(&added).ok_or(ToolNodeError::NobodysKey(added))?;
                 Box::pin(group.add(member, access_level(access))).await?;
             }
-            (KnownGroup::Private(space), MemberToAdd::KeyBundle(member)) => {
+            (Group::Private(space), MemberToAdd::KeyBundle(member)) => {
                 let member_id = member.id();
                 let registered = self.topics.p2panda.register_member(*member).await;
                 registered.map_err(ToolNodeError::group)?;
@@ -323,7 +323,7 @@ impl ToolTopic {
                     .await
                     .map_err(ToolNodeError::group)?;
             }
-            (KnownGroup::Private(_), MemberToAdd::Id(_)) => {
+            (Group::Private(_), MemberToAdd::Id(_)) => {
                 return Err(ToolNodeError::NeedsKeyBundle);
             }
         }
@@ -335,9 +335,9 @@ impl ToolTopic {
     pub async fn remove_member(&self, member: &Author) -> Result<(), ToolNodeError> {
         let membership = self.membership()?;
         let member = verifying_key(member).ok_or(ToolNodeError::NobodysKey(*member))?;
-        match membership.known()? {
-            KnownGroup::Public(group) => Box::pin(group.remove(member)).await?,
-            KnownGroup::Private(space) => {
+        match membership.group()? {
+            Group::Public(group) => Box::pin(group.remove(member)).await?,
+            Group::Private(space) => {
                 let removed = Box::pin(space.remove(member)).await;
                 removed.map_err(ToolNodeError::group)?;
             }

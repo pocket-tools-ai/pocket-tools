@@ -273,7 +273,7 @@ impl UnpublishedWrites {
         }
         let open = node.topics.get(id);
         Ok(open
-            .and_then(|open| open.is_known_private())
+            .and_then(|open| open.is_private_if_known())
             .unwrap_or(true))
     }
 

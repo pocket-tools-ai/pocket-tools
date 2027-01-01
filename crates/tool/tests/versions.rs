@@ -253,7 +253,7 @@ fn the_past_is_not_an_edits_to_write() {
     let edited = list(SHORT_TEXT)
         .file(
             &format!("history/{}/topics/items/topic.json", "11".repeat(32)),
-            r#"{ "private": true }"#,
+            r#"{ "group": true }"#,
         )
         .file(
             "genesis.json",
@@ -294,12 +294,12 @@ fn earlier_rules_must_hash_to_their_folders_name() {
 }
 
 #[test]
-fn a_topic_type_stays_public_or_private() {
+fn a_topic_type_stays_open_or_a_group() {
     let first = authored(list(ANY_TEXT));
     let made_private = TestTool::new().group_topic("items");
     let refused = made_private.bundle().as_version_after(&first).compile();
     assert!(
-        matches!(&refused, Err(ToolError(problems)) if problems[0].kind == ProblemKind::GroupChanged("public")),
+        matches!(&refused, Err(ToolError(problems)) if problems[0].kind == ProblemKind::GroupChanged("open")),
         "{refused:?}"
     );
     let next = TestTool::new()

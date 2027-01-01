@@ -474,7 +474,7 @@ fn what_every_later_version_carries_is_beyond_repair() {
     for (path, contents) in [
         (rules.as_str(), "export function validate(op {"),
         ("genesis.json", "{}"),
-        (history.as_str(), r#"{ "private": false }"#),
+        (history.as_str(), r#"{ "group": false }"#),
     ] {
         let mut files = works.files().clone();
         files.insert(path.to_string(), contents.into());

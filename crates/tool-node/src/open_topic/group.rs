@@ -18,9 +18,9 @@ use tool_store::ToolStore;
 
 use super::{
     Membership, Published, Task,
-    membership::KnownGroup,
+    membership::Group,
     open::publish_unencrypted,
-    public_group::{MayHaveWritten, PublicGroup, import_one, sign_group_creation},
+    public_group::{CouldWrite, PublicGroup, import_one, sign_group_creation},
     spawn,
 };
 use crate::{
@@ -49,8 +49,8 @@ struct PublicGroupFinder {
 
 impl PublicGroupFinder {
     /// Also tells `membership` who is in it now.
-    async fn look(&self) -> Result<(), ToolNodeError> {
-        if !self.membership.is_known_public() {
+    async fn find_and_refresh_members(&self) -> Result<(), ToolNodeError> {
+        if !self.membership.is_public() {
             let found = PublicGroup::find(
                 &self.p2panda,
                 &self.signed_logs,
@@ -60,8 +60,7 @@ impl PublicGroupFinder {
             let Some(group) = found.await? else {
                 return Ok(());
             };
-            self.membership
-                .set_known(KnownGroup::Public(Arc::new(group)));
+            self.membership.set_group(Group::Public(Arc::new(group)));
         }
         self.membership.refresh_members().await;
         Ok(())
@@ -80,9 +79,9 @@ impl SyncingGroup {
             .map_err(ToolNodeError::group)?;
         let importer = created.publisher().clone();
         let membership = Arc::new(Membership::default());
-        membership.set_known(KnownGroup::Private(Arc::new(created)));
+        membership.set_group(Group::Private(Arc::new(created)));
         membership.refresh_members().await;
-        let syncing = Self::with(p2panda, topic_id, signed_logs, importer, membership, None);
+        let syncing = Self::new(p2panda, topic_id, signed_logs, importer, membership, None);
         Ok((syncing, operations))
     }
 
@@ -94,7 +93,7 @@ impl SyncingGroup {
         let topic_id = TopicId::from(*creation.hash.as_bytes());
         let (syncing, operations) = Self::open(p2panda, topic_id, signed_logs).await?;
         import_one(&syncing.importer, creation).await?;
-        syncing.finder.look().await?;
+        syncing.finder.find_and_refresh_members().await?;
         Ok((topic_id, syncing, operations))
     }
 
@@ -116,7 +115,7 @@ impl SyncingGroup {
         let joining = spawn(async move {
             match pending.joined().await {
                 Ok(space) => {
-                    joining.set_known(KnownGroup::Private(Arc::new(space)));
+                    joining.set_group(Group::Private(Arc::new(space)));
                     joining.refresh_members().await;
                 }
                 Err(error) => {
@@ -125,7 +124,7 @@ impl SyncingGroup {
                 }
             }
         });
-        let syncing = Self::with(
+        let syncing = Self::new(
             p2panda,
             topic_id,
             signed_logs,
@@ -133,11 +132,11 @@ impl SyncingGroup {
             membership,
             Some(joining),
         );
-        syncing.finder.look().await?;
+        syncing.finder.find_and_refresh_members().await?;
         Ok((syncing, operations))
     }
 
-    fn with(
+    fn new(
         p2panda: &Arc<p2panda::Node>,
         topic_id: TopicId,
         signed_logs: SqliteStore,
@@ -171,8 +170,8 @@ impl SyncingGroup {
         me: &Author,
     ) -> Result<Published<'_>, ToolNodeError> {
         let publishing_lock = self.publishing.lock().await;
-        let header = match self.membership.known()? {
-            KnownGroup::Public(group) => {
+        let header = match self.membership.group()? {
+            Group::Public(group) => {
                 if !self.membership.may_write(me) {
                     return Err(ToolNodeError::MayNotWrite);
                 }
@@ -182,7 +181,7 @@ impl SyncingGroup {
                 };
                 publish_unencrypted(&self.importer, message).await?
             }
-            KnownGroup::Private(space) => {
+            Group::Private(space) => {
                 let published = space.publish(message).await;
                 let published = published.map_err(ToolNodeError::publish)?;
                 let hash = published.hash();
@@ -209,7 +208,7 @@ impl SyncingGroup {
         &self,
         message: Envelope,
     ) -> Result<(), ToolNodeError> {
-        let KnownGroup::Public(group) = self.membership.known()? else {
+        let Group::Public(group) = self.membership.group()? else {
             return Err(ToolNodeError::NotInTopicYet);
         };
         let message = Envelope {
@@ -274,7 +273,7 @@ impl UndecidedOperations {
     }
 
     async fn group_changed(&mut self) {
-        if let Err(error) = self.finder.look().await {
+        if let Err(error) = self.finder.find_and_refresh_members().await {
             log::warn!("Could not read who is in a group: {error}");
         }
         let waiting = std::mem::take(&mut self.waiting);
@@ -322,7 +321,7 @@ impl UndecidedOperations {
         if !was_written_in(header, &self.finder.topic_id) {
             return Verdict::Refuse("it was written in another topic");
         }
-        let known = self.finder.membership.known().ok();
+        let known = self.finder.membership.group().ok();
         let is_encrypted = match &header.extensions.variant {
             ExtensionsVariantV1::Basic(_) => false,
             ExtensionsVariantV1::Space(space) => {
@@ -331,19 +330,19 @@ impl UndecidedOperations {
         };
         match known {
             // p2panda gives only what its members wrote.
-            Some(KnownGroup::Private(_)) if is_encrypted => Verdict::Accept,
-            Some(KnownGroup::Private(_)) => Verdict::Refuse("it is not encrypted"),
-            Some(KnownGroup::Public(_)) if is_encrypted => {
+            Some(Group::Private(_)) if is_encrypted => Verdict::Accept,
+            Some(Group::Private(_)) => Verdict::Refuse("it is not encrypted"),
+            Some(Group::Public(_)) if is_encrypted => {
                 Verdict::Refuse("it is encrypted in a public group")
             }
-            Some(KnownGroup::Public(group)) => {
+            Some(Group::Public(group)) => {
                 let seen: &[Hash] = &operation.message().seen_member_changes;
-                match group.may_have_written(operation.author(), seen).await {
-                    Ok(MayHaveWritten::Yes) => Verdict::Accept,
-                    Ok(MayHaveWritten::No) => {
+                match group.could_write(operation.author(), seen).await {
+                    Ok(CouldWrite::Yes) => Verdict::Accept,
+                    Ok(CouldWrite::No) => {
                         Verdict::Refuse("its author was not let write in the group")
                     }
-                    Ok(MayHaveWritten::NotKnownYet) => Verdict::Wait,
+                    Ok(CouldWrite::NotKnownYet) => Verdict::Wait,
                     Err(error) => {
                         log::warn!("Could not tell who may write in a group: {error}");
                         Verdict::Wait

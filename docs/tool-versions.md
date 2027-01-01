@@ -182,7 +182,7 @@ A device judges a received operation in this order:
    may have been written after more rule changes than itself. Otherwise
    anybody could get around tightened rules by writing under the old ones.
 4. Schema and `validate.js`, **of the rules it was written under**. One
-   named like a change of who is in a private group (`create-group`,
+   named like a change of who is in a group (`create-group`,
    `add-member`, `remove-member`, `promote`, `demote`) is refused, written
    here or received: those changes are p2panda's spaces' alone, and reach
    a tool as who is in the space, never as its operations. A tool may still
@@ -221,8 +221,8 @@ they neither travel nor take room again.
   writing a tool's code ever touches it.
 - A folder under `history/` must hash to its name, or the bundle doesn't
   compile.
-- A version can add and remove topic types. It can't turn a public one
-  private or the other way round.
+- A version can add and remove topic types. It can't turn an open one
+  into a group or the other way round.
 - Only today's rules name topics. A topic of a type the newest rules
   removed can't be opened any more, as if the type never was, and is not
   listed among the tool's; what was written in it is still judged by the

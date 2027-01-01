@@ -34,7 +34,7 @@ type Groups = GroupCrdt<ActorId, Hash, AuthMessage<()>, (), StrongRemoveResolver
 type MembersWithLevel = Vec<(ActorId, AccessLevel)>;
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum MayHaveWritten {
+pub(crate) enum CouldWrite {
     Yes,
     No,
     /// What the author had seen of the group has not arrived.
@@ -49,7 +49,7 @@ pub(crate) struct PublicGroup {
     importer: StreamPublisher<Envelope>,
     /// Worked out again from the start otherwise. What they were at a point of
     /// the past never changes.
-    members_by_seen_changes: Mutex<HashMap<BTreeSet<Hash>, Arc<MembersWithLevel>>>,
+    remembered_members: Mutex<HashMap<BTreeSet<Hash>, Arc<MembersWithLevel>>>,
 }
 
 /// Signed, and not in any topic yet: its hash will be the topic's id.
@@ -99,7 +99,7 @@ impl PublicGroup {
             creation,
             group_id,
             importer: importer.clone(),
-            members_by_seen_changes: Mutex::default(),
+            remembered_members: Mutex::default(),
         }))
     }
 
@@ -110,13 +110,13 @@ impl PublicGroup {
 
     pub(crate) async fn members(&self) -> Result<MembersWithLevel, ToolNodeError> {
         let state = self.state().await?;
-        members_after(&state, self.group_id, self.own_changes(&state))
+        members_after(&state, self.group_id, self.genuine_changes(&state))
     }
 
     /// Those that nothing else in the group came after.
     pub(crate) async fn newest_changes(&self) -> Result<Vec<Hash>, ToolNodeError> {
         let state = self.state().await?;
-        let changes = self.own_changes(&state);
+        let changes = self.genuine_changes(&state);
         let followed: HashSet<Hash> = changes
             .iter()
             .flat_map(|change| state.inner.operations[change].dependencies())
@@ -131,14 +131,14 @@ impl PublicGroup {
     // TODO: someone removed can still write as if they had not seen it, with an
     // app other than ours. Saying in the removal which was their last operation
     // would close it.
-    pub(crate) async fn may_have_written(
+    pub(crate) async fn could_write(
         &self,
         author: ActorId,
         seen_changes: &[Hash],
-    ) -> Result<MayHaveWritten, ToolNodeError> {
+    ) -> Result<CouldWrite, ToolNodeError> {
         let seen: BTreeSet<Hash> = seen_changes.iter().copied().collect();
         if seen.is_empty() {
-            return Ok(MayHaveWritten::No);
+            return Ok(CouldWrite::No);
         }
         let known = self.remembered(&seen);
         let members = match known {
@@ -149,35 +149,35 @@ impl PublicGroup {
                     .iter()
                     .any(|change| !state.inner.operations.contains_key(change))
                 {
-                    return Ok(MayHaveWritten::NotKnownYet);
+                    return Ok(CouldWrite::NotKnownYet);
                 }
                 if !seen
                     .iter()
-                    .all(|seen| self.own_changes(&state).contains(seen))
+                    .all(|seen| self.genuine_changes(&state).contains(seen))
                 {
-                    return Ok(MayHaveWritten::No);
+                    return Ok(CouldWrite::No);
                 }
                 let members = members_after(&state, self.group_id, seen.iter().copied().collect())?;
                 let members = Arc::new(members);
-                self.members_by_seen_changes
+                self.remembered_members
                     .lock()
                     .unwrap_or_else(|poisoned| poisoned.into_inner())
                     .insert(seen, members.clone());
                 members
             }
         };
-        let could_write = members
+        let was_let_write = members
             .iter()
             .any(|(member, level)| *member == author && *level >= AccessLevel::Write);
-        Ok(if could_write {
-            MayHaveWritten::Yes
+        Ok(if was_let_write {
+            CouldWrite::Yes
         } else {
-            MayHaveWritten::No
+            CouldWrite::No
         })
     }
 
     fn remembered(&self, seen: &BTreeSet<Hash>) -> Option<Arc<MembersWithLevel>> {
-        self.members_by_seen_changes
+        self.remembered_members
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .get(seen)
@@ -186,7 +186,7 @@ impl PublicGroup {
 
     /// All that came from the operation that created it, leaving out what somebody
     /// built on another creation with the same id.
-    fn own_changes(&self, state: &GroupsState) -> HashSet<Hash> {
+    fn genuine_changes(&self, state: &GroupsState) -> HashSet<Hash> {
         let mut own = HashSet::new();
         if state.inner.operations.contains_key(&self.creation) {
             own.insert(self.creation);

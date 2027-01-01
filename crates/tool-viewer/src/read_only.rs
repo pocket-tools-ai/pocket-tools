@@ -1,4 +1,4 @@
-use serde_json::{Value, json};
+use serde_json::Value;
 use tool::api::{HostCall, NodeCall};
 
 pub const NEEDS_THE_APP: &str = "This needs the Pocket Tools app";
@@ -16,12 +16,14 @@ pub fn decide_for_viewer(call: NodeCall) -> ReadOnlyAnswer {
         NodeCall::Host(host) => host,
     };
     match host {
-        // Subscribing to a topic in the open only reads it: a private type
-        // is refused by the store.
-        HostCall::Topic { .. } | HostCall::Manifest {} => ReadOnlyAnswer::Ask(NodeCall::Host(host)),
+        // Following a topic only reads it. In a private group there is nothing to
+        // read: nobody can add the viewer, whose key bundle is not told.
+        HostCall::Topic { .. }
+        | HostCall::JoinGroup { .. }
+        | HostCall::GetMembers { .. }
+        | HostCall::Manifest {} => ReadOnlyAnswer::Ask(NodeCall::Host(host)),
         // Whoever looks is nobody the tool knows, and in no private group.
         HostCall::Me {} => ReadOnlyAnswer::Answer(Value::Null),
-        HostCall::GetMembers { .. } => ReadOnlyAnswer::Answer(json!([])),
         // Its key bundle would let someone add the viewer to a private
         // topic, whose data it would then show to anyone.
         HostCall::MyKeyBundle {}
@@ -30,7 +32,6 @@ pub fn decide_for_viewer(call: NodeCall) -> ReadOnlyAnswer {
         | HostCall::CreateOperation { .. }
         | HostCall::SendEphemeral { .. }
         | HostCall::CreateGroup { .. }
-        | HostCall::JoinGroup { .. }
         | HostCall::AddMember { .. }
         | HostCall::RemoveMember { .. } => ReadOnlyAnswer::NeedsApp,
     }
@@ -38,6 +39,7 @@ pub fn decide_for_viewer(call: NodeCall) -> ReadOnlyAnswer {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
     use tool::api::ApiCall;
 
     use super::*;
@@ -63,6 +65,8 @@ mod tests {
             ),
             ("getLogByTimestamp", vec![json!(TOPIC), json!(MEMBER)]),
             ("topic", vec![json!("items"), json!("")]),
+            ("joinGroup", vec![json!("chat"), json!(TOPIC)]),
+            ("getMembers", vec![json!(TOPIC)]),
         ] {
             assert!(
                 matches!(taken(method, &args), ReadOnlyAnswer::Ask(_)),
@@ -70,10 +74,6 @@ mod tests {
             );
         }
         assert_eq!(taken("me", &[]), ReadOnlyAnswer::Answer(Value::Null));
-        assert_eq!(
-            taken("getMembers", &[json!(TOPIC)]),
-            ReadOnlyAnswer::Answer(json!([]))
-        );
     }
 
     #[test]
@@ -88,8 +88,10 @@ mod tests {
                 vec![json!(TOPIC), json!("typing"), json!({})],
             ),
             ("storeBlob", vec![json!(""), json!(""), json!({})]),
-            ("createGroup", vec![json!("chat")]),
-            ("joinGroup", vec![json!("chat"), json!(TOPIC)]),
+            (
+                "createGroup",
+                vec![json!("chat"), json!({ "private": false })],
+            ),
             ("myKeyBundle", vec![]),
             (
                 "addMember",

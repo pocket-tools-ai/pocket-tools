@@ -53,12 +53,19 @@ struct SimulatedBlob {
     private_group: Option<TopicId>,
 }
 
+/// Whoever joins one here finds nobody who says it is public.
+#[derive(Clone)]
+pub struct SimulatedGroup {
+    pub is_private: bool,
+    pub members: Vec<Member>,
+}
+
 pub struct SimulatedBackend {
     me: Author,
     copied: Database,
     store: ToolStore,
     blobs: HashMap<BlobHash, SimulatedBlob>,
-    members: HashMap<TopicId, Vec<Member>>,
+    groups: HashMap<TopicId, SimulatedGroup>,
     created_groups_count: u64,
 }
 
@@ -124,13 +131,13 @@ impl SimulatedBackend {
             store: open_store_with_draft_rules(tool, copied.copy_in_memory()?)?,
             copied,
             blobs: HashMap::new(),
-            members: HashMap::new(),
+            groups: HashMap::new(),
             created_groups_count: 0,
         })
     }
 
-    pub fn set_members(&mut self, topic_id: TopicId, members: Vec<Member>) {
-        self.members.insert(topic_id, members);
+    pub fn set_group(&mut self, topic_id: TopicId, group: SimulatedGroup) {
+        self.groups.insert(topic_id, group);
     }
 
     /// With other rules, what was written here under the ones before is gone; the
@@ -162,7 +169,7 @@ impl SimulatedBackend {
         let me = Author::fictional("someone");
         let backend = SimulatedBackend::new(me, tool.clone(), Database::open_in_memory()?)?;
         for (topic_type, operations) in tool.scenario_operations() {
-            // Those of a private group would take members and a space.
+            // Those of a group would take members.
             if tool.is_group(&topic_type) != Some(false) {
                 continue;
             }
@@ -197,24 +204,39 @@ impl SimulatedBackend {
         Some((blob.bytes.clone(), blob.mime.clone()))
     }
 
-    fn is_private(&self, topic_id: &TopicId) -> Result<bool, SimulatedBackendError> {
+    fn is_group(&self, topic_id: &TopicId) -> Result<bool, SimulatedBackendError> {
         let topic_type = self.store.topics.topic_type(topic_id)?;
         let topic_type =
             topic_type.ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()))?;
         Ok(self.store.tool().is_group(&topic_type) == Some(true))
     }
 
+    fn is_private(&self, topic_id: &TopicId) -> Result<bool, SimulatedBackendError> {
+        let group = self.groups.get(topic_id);
+        Ok(self.is_group(topic_id)? && group.is_none_or(|group| group.is_private))
+    }
+
     fn access(&self, topic_id: &TopicId) -> Option<Access> {
-        let members = self.members.get(topic_id)?;
-        let me = members.iter().find(|member| member.member == self.me)?;
+        let group = self.groups.get(topic_id)?;
+        let me = group
+            .members
+            .iter()
+            .find(|member| member.member == self.me)?;
         Some(me.access)
     }
 
     fn check_may_write(&self, topic_id: &TopicId) -> Result<(), SimulatedBackendError> {
-        if self.is_private(topic_id)? && !self.access(topic_id).is_some_and(Access::may_write) {
-            return refused("this device may not write in this private group");
+        if self.is_group(topic_id)? && !self.access(topic_id).is_some_and(Access::may_write) {
+            return refused("this device may not write in this group");
         }
         Ok(())
+    }
+
+    fn members(&mut self, topic_id: &TopicId) -> Result<&mut Vec<Member>, SimulatedBackendError> {
+        match self.groups.get_mut(topic_id) {
+            Some(group) => Ok(&mut group.members),
+            None => refused(format!("{topic_id} is not a group: it has no members")),
+        }
     }
 
     fn members_if_manager(
@@ -222,9 +244,9 @@ impl SimulatedBackend {
         topic_id: &TopicId,
     ) -> Result<&mut Vec<Member>, SimulatedBackendError> {
         if self.access(topic_id) != Some(Access::Manage) {
-            return refused("this device may not manage this private group");
+            return refused("this device may not manage this group");
         }
-        Ok(self.members.entry(*topic_id).or_default())
+        self.members(topic_id)
     }
 
     pub fn answer(&mut self, call: ApiCall) -> Result<AnswerWithEvents, SimulatedBackendError> {
@@ -349,7 +371,7 @@ impl SimulatedBackend {
             copied: self.copied.copy_in_memory()?,
             store: ToolStore::new(self.tool().clone(), self.store.copy_in_memory()?)?,
             blobs: self.blobs.clone(),
-            members: self.members.clone(),
+            groups: self.groups.clone(),
             created_groups_count: self.created_groups_count,
         })
     }
@@ -463,7 +485,10 @@ impl SimulatedBackend {
                     .outgoing_ephemeral(&topic_id, &message_type, payload)?;
                 Value::Null
             }
-            HostCall::CreateGroup { topic_type } => json!(self.create_space(&topic_type)?),
+            HostCall::CreateGroup {
+                topic_type,
+                options,
+            } => json!(self.create_group(&topic_type, options.private)?),
             // Here nobody is in it to add this device, so it stays empty.
             HostCall::JoinGroup {
                 topic_type,
@@ -472,30 +497,37 @@ impl SimulatedBackend {
                 self.store
                     .topics
                     .subscribe_to_group(&topic_type, topic_id)?;
-                self.members.entry(topic_id).or_default();
+                self.groups.entry(topic_id).or_insert(SimulatedGroup {
+                    is_private: true,
+                    members: Vec::new(),
+                });
                 json!(topic_id)
             }
             HostCall::GetMembers { topic_id } => {
-                self.is_private(&topic_id)?;
-                json!(self.members.get(&topic_id).cloned().unwrap_or_default())
+                // Without its members at hand, it shows as nobody's.
+                if !self.is_group(&topic_id)? {
+                    return refused(format!("{topic_id} is not a group: it has no members"));
+                }
+                let group = self.groups.get(&topic_id);
+                json!(group.map(|group| &group.members[..]).unwrap_or_default())
             }
             HostCall::MyKeyBundle {} => json!(format!("{KEY_BUNDLE_PREFIX}{}", self.me)),
             HostCall::AddMember {
                 topic_id,
-                key_bundle,
+                member,
                 access,
-            } => json!(self.add_member(&topic_id, &key_bundle, access)?),
+            } => json!(self.add_member(&topic_id, &member, access)?),
             HostCall::RemoveMember { topic_id, member } => {
                 // Anyone may leave.
                 let members = if member == self.me {
-                    self.members.entry(topic_id).or_default()
+                    self.members(&topic_id)?
                 } else {
                     self.members_if_manager(&topic_id)?
                 };
                 let members_count = members.len();
                 members.retain(|other| other.member != member);
                 if members.len() == members_count {
-                    return refused(format!("{member} is not in this private group"));
+                    return refused(format!("{member} is not in this group"));
                 }
                 Value::Null
             }
@@ -547,36 +579,53 @@ impl SimulatedBackend {
         Ok(written)
     }
 
-    fn create_space(&mut self, topic_type: &str) -> Result<TopicId, SimulatedBackendError> {
+    fn create_group(
+        &mut self,
+        topic_type: &str,
+        is_private: bool,
+    ) -> Result<TopicId, SimulatedBackendError> {
         self.created_groups_count += 1;
-        let started = format!("simulated-space:{}:{}", self.me, self.created_groups_count);
+        let started = format!("simulated-group:{}:{}", self.me, self.created_groups_count);
         let topic_id = TopicId::of(started.as_bytes());
         self.store.topics.subscribe_to_group(topic_type, topic_id)?;
         let first = Member {
             member: self.me,
             access: Access::Manage,
         };
-        self.members.insert(topic_id, vec![first]);
+        let group = SimulatedGroup {
+            is_private,
+            members: vec![first],
+        };
+        self.groups.insert(topic_id, group);
         Ok(topic_id)
     }
 
-    /// Any text stands for a key bundle.
+    /// Any text that is nobody's id stands for a key bundle.
     fn add_member(
         &mut self,
         topic_id: &TopicId,
-        key_bundle: &str,
+        new_member: &str,
         access: Access,
     ) -> Result<Author, SimulatedBackendError> {
+        let is_private = self.is_private(topic_id)?;
         let members = self.members_if_manager(topic_id)?;
-        let member = match key_bundle.strip_prefix(KEY_BUNDLE_PREFIX) {
+        let member = match new_member.strip_prefix(KEY_BUNDLE_PREFIX) {
             Some(member) => match member.parse() {
                 Ok(member) => member,
                 Err(_) => return refused("that is not a key bundle"),
             },
-            None => Author::fictional(key_bundle),
+            None => match new_member.parse() {
+                Ok(_) if is_private => {
+                    return refused(
+                        "a private group needs the key bundle of whoever is added, not only their id",
+                    );
+                }
+                Ok(member) => member,
+                Err(_) => Author::fictional(new_member),
+            },
         };
         if members.iter().any(|other| other.member == member) {
-            return refused(format!("{member} is in this private group already"));
+            return refused(format!("{member} is in this group already"));
         }
         members.push(Member { member, access });
         Ok(member)

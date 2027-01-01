@@ -38,7 +38,7 @@ queries/<name>/index.js, definition.json                 code of the tool that r
 mutations/<name>/index.js, definition.json               code of the tool that writes
   external-queries/<name>.json                           optional, beside either: what it reads in another tool
   external-mutations/<name>.json                         optional, beside a mutation: what it changes in another tool
-rules/topics/<topic-type>/topic.json                     { "private": false }
+rules/topics/<topic-type>/topic.json                     { "group": false }
 rules/topics/<topic-type>/ops/<op-type>/schema.json      JSON Schema of the payload
 rules/topics/<topic-type>/ops/<op-type>/validate.js      the rule that accepts or refuses it
 rules/topics/<topic-type>/ephemeral/<type>/schema.json   optional: short-lived messages
@@ -125,7 +125,7 @@ Everyone who has the tool runs the same rules on every operation, so that nobody
 - `schema.json` says what the payload looks like.
 - `validate.js` is `export function validate(op, ctx) { return true or false; }`. `op` is `{ author, type, payload, blobs, rules }`, `blobs` the hashes of the blobs it names (rules can require or limit them, as with `op.blobs.length <= 4`). It has no `hash` and no `timestamp`: rules are asked before the operation is signed, which is what gives it both. `ctx.get(hash)` always answers a valid operation of the same topic, never `null`; `ctx.getLog(hash, n)` answers that operation and up to `n - 1` before it by the same author, oldest first, `n` a whole number from 1 to 1000; those have no `hash` or `timestamp` either. What else can happen is under **When an operation is refused**, below. A rule checks what it gets is of the right type and author. It must give the same answer everywhere: no `Math.random`, no dates, and it answers synchronously, never `async`. A rule that needs a time takes it from the payload, as the author says it.
 - A notification, in `notifications/<topic-type>/<op-type>.js`, is `export function notify(op, ctx) { return null or { title, body }; }`, with `ctx.me` the id of whoever would be notified, and `ctx.translate` and `ctx.language` to say it in theirs. It runs once the operation is signed, so its `op` has a `hash` and a `timestamp` too. It is not part of the rules: changing it changes nothing for anyone's data.
-- `topic.json` says whether topics of the type are private (only their members read and write). It can never change between public and private.
+- `topic.json` says whether each topic of the type is a group, with members who write in it, or open, where anyone who has the tool writes. It can never change from one to the other. Use a group when only some people may write, such as the board of a club, or when only they may read. Otherwise leave it open: a rule in `validate.js` is enough for "only who wrote it may change it".
 - An operation type needs both `schema.json` and `validate.js`.
 
 **Changing anything under `rules/` changes the rules for everyone**, and what was written before stays as it was written, valid by the rules of its day. So:
@@ -136,7 +136,7 @@ Everyone who has the tool runs the same rules on every operation, so that nobody
 
 **When an operation is refused.** Every device refuses an operation alike, written there or received, when:
 
-- its type is not one its topic type has under the rules it was written under, or it is named like a change of who is in a private group (`create-group`, `add-member`, `remove-member`, `promote`, `demote`), which only the app makes;
+- its type is not one its topic type has under the rules it was written under, or it is named like a change of who is in a group (`create-group`, `add-member`, `remove-member`, `promote`, `demote`), which only the app makes;
 - its payload does not fit `schema.json`;
 - `validate` returns anything but exactly `true` (a promise too), throws, or runs past its limits: about twenty million loop turns or function calls, and 32 MB;
 - its rule names, with `ctx.get` or `ctx.getLog`, text that is no operation's hash, an operation that was refused, or one written under later rules than its own. The rule is stopped where it asked and never sees an answer;
@@ -189,15 +189,16 @@ In `ctx` both have:
 
 - `operationsInOrder(topicId)`: every operation of the topic, in an order that is the same on every device, each after those its payload names. So in one pass an item is always there before what edits it, unless it was removed.
 - Each operation is `{ hash, author, timestamp, type, payload, blobs, rules, logId, position }`. `timestamp` is in microseconds, and is what its author's device said. `rules` is the hash of the rules it was written under, which are in `history/` once they change: what was written before keeps its shape, so read it with what it may lack in mind (`payload.quantity ?? 1`).
-- `topic(type, key)`: the id of a open topic, and follows it from then on. The empty key is the one everybody shares; `topic('comments', itemHash)` makes one per item.
-- `me()`, the id of this person, the `author` of what they write; `listTopics()`, `{ kind: 'open', id, topicType, key }` or `{ kind: 'space', id, topicType }` for each one followed; `getMembers(topicId)`, `{ member, access }[]` of a private group; `readBlob(hash)`, its bytes in base64; `translate(key, values)` and `language`.
+- `topic(type, key)`: the id of an open topic, and follows it from then on. The empty key is the one everybody shares; `topic('comments', itemHash)` makes one per item.
+- `joinGroup(topicType, topicId)`: follows a group that someone else created, whose id reaches this device as the tool sees fit, for example in an operation of an open topic. It gives the same id. A public group can be read from then on, also on the web, so call it in the query that reads it; a private one is empty until someone in it adds this device.
+- `me()`, the id of this person, the `author` of what they write; `listTopics()`, `{ kind: 'open', id, topicType, key }` or `{ kind: 'group', id, topicType }` for each one followed; `getMembers(topicId)`, `{ member, access }[]` of a group, empty for a private one this device is not in; `readBlob(hash)`, its bytes in base64; `translate(key, values)` and `language`.
 - Only for a topic too long to read whole, such as a chat's history: `allLogsForTopic(topicId)` gives `{ logId, author, length }[]`, a log being the operations of one author, oldest first; `getLog(topicId, logId, start, end)` those at these positions; `getLogByTimestamp(topicId, logId, start, end)` those in that time, `null` for no limit.
 
 Only a mutation has:
 
 - `createOperation(topicId, type, payload, { blobs })`, which gives the operation, with its `hash` for another to name.
 - `storeBlob(file, { topic })`, or `storeBlob(base64, { topic, mime })`, which gives its hash. Name it in the `blobs` of an operation of that topic, which is what keeps it and makes it travel.
-- `createGroup(topicType)`, which starts a private group and gives its id, to write in at once; `addMember(topicId, keyBundle, access)`, with `'read'`, `'write'` or `'manage'`, which gives the member's id; `removeMember(topicId, member)`; `joinGroup(topicType, topicId)`, for one that someone else started, empty until they add this device; `myKeyBundle()`, what others need to add this device, which reaches them as the tool sees fit, for example in an operation of a open topic.
+- `createGroup(topicType, { private })`, which starts a group with this person as the one who manages it, and gives its id, to write in at once. With `private: false` everyone who has the tool reads it and only its members write; with `private: true` only its members read it. It can't change later. `addMember(topicId, member, access)`, with `'read'`, `'write'` or `'manage'`, gives the member's id: in a public group `member` is their id, the `author` of what they write; a private one needs their key bundle. `removeMember(topicId, member)`; `myKeyBundle()`, what others need to add this device to a private group, which reaches them as the tool sees fit, for example in an operation of an open topic.
 
 To edit or delete something, write an operation whose payload names the hash of the one it is about.
 

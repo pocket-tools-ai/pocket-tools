@@ -6,7 +6,7 @@ mod public_group;
 mod registry;
 
 pub(crate) use group::SyncingGroup;
-pub(crate) use membership::{KnownGroup, Membership, access_level};
+pub(crate) use membership::{Group, Membership, access_level};
 pub(crate) use open::SyncingOpenTopic;
 pub(crate) use registry::OpenTopics;
 

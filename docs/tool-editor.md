@@ -152,7 +152,7 @@ Not the tool's network: a **simulated backend** in memory
 the tool's own store (`tool_store::ToolStore`) on a database in memory, so
 what the draft writes is validated by the code that validates what the
 tool's node writes and receives. Only what a store does not hold is made up
-beside it: who is in each private group, key bundles, and the bytes of
+beside it: who is in each group, key bundles, and the bytes of
 blobs.
 
 The tool API is written out once, in `tool::api`: the calls a tool
@@ -179,7 +179,7 @@ and a tool is only ever told of new operations: so the editor loads the tool
 again after every change to the draft, which it does.
 
 - It starts as a **copy of everything the tool has on this device**, topic
-  by topic under the ids they really have, private groups with their
+  by topic under the ids they really have, groups with their
   members too. The copy never leaves the device: the coding model sees the
   tool's files, never its data.
 - What the person writes in the editor is validated by **the draft's
@@ -196,7 +196,7 @@ again after every change to the draft, which it does.
   backend, in memory, and are shown from there; those the copied data
   names are shown from the device's blobs.
 - Nobody else is there. Short-lived messages are checked and go nowhere. A
-  private group can be started and members added to it, by any text given
+  group can be started and members added to it, by any text given
   as their key bundle; one started elsewhere can't be joined.
 
 ## A tool from nothing

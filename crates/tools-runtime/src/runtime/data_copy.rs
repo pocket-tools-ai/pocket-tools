@@ -6,8 +6,14 @@ use super::{ToolsRuntime, ToolsRuntimeError};
 
 pub struct DataCopy {
     pub store: Database,
-    /// No members where this device is not in the topic.
-    pub members: Vec<(TopicId, Vec<Member>)>,
+    pub groups: Vec<GroupCopy>,
+}
+
+pub struct GroupCopy {
+    pub id: TopicId,
+    pub is_private: bool,
+    /// Nobody where this device is not in a private one, or none has arrived.
+    pub members: Vec<Member>,
 }
 
 impl ToolsRuntime {
@@ -17,17 +23,22 @@ impl ToolsRuntime {
         let _changing = self.changing.lock().await;
         let tool = self.tool_to_edit(tool_id).await?.tool;
         let read = self.with_node(tool, async |node| {
-            let mut members = Vec::new();
+            let mut groups = Vec::new();
             for topic in node.list_topics()? {
                 let Topic::Group { id, .. } = topic else {
                     continue;
                 };
-                let in_it = node.get_open_topic(&id).and_then(|topic| topic.members());
-                let in_it = in_it.map_or_else(|_| Vec::new(), |members| members.borrow().clone());
-                members.push((id, in_it));
+                let Ok(group) = node.get_open_topic(&id) else {
+                    continue;
+                };
+                groups.push(GroupCopy {
+                    id,
+                    is_private: group.is_private_if_known().unwrap_or(true),
+                    members: group.members()?.borrow().clone(),
+                });
             }
             let store = node.store_copy()?;
-            Ok::<_, ToolNodeError>(DataCopy { store, members })
+            Ok::<_, ToolNodeError>(DataCopy { store, groups })
         });
         Ok(read.await??)
     }

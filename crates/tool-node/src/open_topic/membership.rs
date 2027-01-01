@@ -13,7 +13,7 @@ use crate::{Envelope, ToolNodeError, p2panda_ids::author};
 const JOIN_WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Clone)]
-pub(crate) enum KnownGroup {
+pub(crate) enum Group {
     /// This device is in it.
     Private(Arc<Space<Envelope>>),
     Public(Arc<PublicGroup>),
@@ -23,7 +23,7 @@ pub(crate) enum KnownGroup {
 enum Opening {
     #[default]
     Waiting,
-    Known(KnownGroup),
+    Found(Group),
     /// p2panda waits again only once the topic is opened again.
     GaveUp,
 }
@@ -35,46 +35,43 @@ pub(crate) struct Membership {
 }
 
 impl Membership {
-    pub(crate) fn known(&self) -> Result<KnownGroup, ToolNodeError> {
+    pub(crate) fn group(&self) -> Result<Group, ToolNodeError> {
         match &*self.opening.borrow() {
-            Opening::Known(group) => Ok(group.clone()),
+            Opening::Found(group) => Ok(group.clone()),
             Opening::Waiting | Opening::GaveUp => Err(ToolNodeError::NotInTopicYet),
         }
     }
 
     /// For a public group, until what created it arrives; for a private one, until
     /// someone in it adds this device.
-    pub(crate) async fn wait_until_known(&self) -> Result<KnownGroup, ToolNodeError> {
+    pub(crate) async fn wait_for_group(&self) -> Result<Group, ToolNodeError> {
         let mut opening = self.opening.subscribe();
         let no_longer_waiting = opening.wait_for(|opening| !matches!(opening, Opening::Waiting));
         let _ = tokio::time::timeout(JOIN_WAIT, no_longer_waiting).await;
-        self.known()
+        self.group()
     }
 
     pub(super) async fn wait_for_space(&self) -> Result<Arc<Space<Envelope>>, ToolNodeError> {
-        match self.wait_until_known().await? {
-            KnownGroup::Private(space) => Ok(space),
-            KnownGroup::Public(_) => Err(ToolNodeError::NotAnEncryptedBlob),
+        match self.wait_for_group().await? {
+            Group::Private(space) => Ok(space),
+            Group::Public(_) => Err(ToolNodeError::NotAnEncryptedBlob),
         }
     }
 
     /// That it is public is never taken back: its id says so. Someone could still
     /// make a space with the same one and add this device.
-    pub(super) fn set_known(&self, group: KnownGroup) {
+    pub(super) fn set_group(&self, group: Group) {
         self.opening.send_if_modified(|opening| {
-            let is_public = matches!(opening, Opening::Known(KnownGroup::Public(_)));
+            let is_public = matches!(opening, Opening::Found(Group::Public(_)));
             if !is_public {
-                *opening = Opening::Known(group);
+                *opening = Opening::Found(group);
             }
             !is_public
         });
     }
 
-    pub(super) fn is_known_public(&self) -> bool {
-        matches!(
-            *self.opening.borrow(),
-            Opening::Known(KnownGroup::Public(_))
-        )
+    pub(super) fn is_public(&self) -> bool {
+        matches!(*self.opening.borrow(), Opening::Found(Group::Public(_)))
     }
 
     pub(super) fn give_up_joining(&self) {
@@ -101,7 +98,7 @@ impl Membership {
         &self,
         members: impl IntoIterator<Item = (ActorId, AccessLevel)>,
     ) {
-        if let Ok(KnownGroup::Private(_)) = self.known() {
+        if let Ok(Group::Private(_)) = self.group() {
             self.set_members(members);
         }
     }
@@ -125,9 +122,9 @@ impl Membership {
     }
 
     pub(crate) async fn refresh_members(&self) {
-        let members = match self.known() {
-            Ok(KnownGroup::Private(space)) => space.members().await.map_err(ToolNodeError::group),
-            Ok(KnownGroup::Public(group)) => group.members().await,
+        let members = match self.group() {
+            Ok(Group::Private(space)) => space.members().await.map_err(ToolNodeError::group),
+            Ok(Group::Public(group)) => group.members().await,
             Err(_) => return,
         };
         match members {

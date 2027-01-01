@@ -34,12 +34,13 @@ const MAX_OPERATIONS: usize = 1_000;
 const TRANSLATE: &str = "translate";
 const QUERY: &str = "query";
 const OPERATIONS_IN_ORDER: &str = "operationsInOrder";
-const METHODS_OF_A_QUERY: [&str; 13] = [
+const METHODS_OF_A_QUERY: [&str; 14] = [
     TRANSLATE,
     QUERY,
     OPERATIONS_IN_ORDER,
     "me",
     "topic",
+    "joinGroup",
     "listTopics",
     "allLogsForTopic",
     "getLog",
@@ -49,11 +50,10 @@ const METHODS_OF_A_QUERY: [&str; 13] = [
     "queryTool",
     "queryTools",
 ];
-const METHODS_ONLY_OF_A_MUTATION: [&str; 8] = [
+const METHODS_ONLY_OF_A_MUTATION: [&str; 7] = [
     CREATE_OPERATION,
     STORE_BLOB,
     "createGroup",
-    "joinGroup",
     "myKeyBundle",
     "addMember",
     "removeMember",
