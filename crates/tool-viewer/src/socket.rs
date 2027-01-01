@@ -33,7 +33,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::{Semaphore, broadcast::error::RecvError, mpsc, oneshot};
 use tool::{
-    InviteCode, PreferredLanguages, TopicId,
+    InviteCode, PreferredLanguages,
     api::{
         ApiCall, CallToOtherTools, HostCall, NodeCall, ONLY_OWN_CODE_CALLS_OTHER_TOOLS, OwnCodeCall,
     },
@@ -274,14 +274,8 @@ async fn answer_reading(
     call: NodeCall,
     topics: &PageTopics,
 ) -> Result<Value, String> {
-    match &call {
-        NodeCall::Host(HostCall::Topic { topic_type, key }) => {
-            topics.open(PageTopic::Open(topic_type.clone(), key.clone()))?
-        }
-        NodeCall::Host(HostCall::JoinGroup { topic_id, .. }) => {
-            topics.open(PageTopic::Group(*topic_id))?
-        }
-        _ => {}
+    if let NodeCall::Host(HostCall::Topic { topic_type, key }) = &call {
+        topics.open(topic_type, key)?;
     }
     node.answer(call).await.map_err(|error| error.to_string())
 }
@@ -339,23 +333,17 @@ fn needs_the_app(id: impl serde::Serialize) -> Value {
     json!({ "kind": "result", "id": id, "needsApp": true, "error": NEEDS_THE_APP })
 }
 
-#[derive(PartialEq, Eq, Hash)]
-enum PageTopic {
-    /// By its type and its key.
-    Open(String, String),
-    Group(TopicId),
-}
-
 /// Anyone may open a page: without `limit` it could have the viewer sync any
 /// number of topics.
 struct PageTopics {
-    opened: Mutex<HashSet<PageTopic>>,
+    opened: Mutex<HashSet<(String, String)>>,
     limit: usize,
 }
 
 impl PageTopics {
-    fn open(&self, topic: PageTopic) -> Result<(), String> {
+    fn open(&self, topic_type: &str, key: &str) -> Result<(), String> {
         let mut opened = self.opened.lock().expect("never poisoned");
+        let topic = (topic_type.to_string(), key.to_string());
         if opened.contains(&topic) || opened.len() < self.limit {
             opened.insert(topic);
             return Ok(());
@@ -383,9 +371,6 @@ async fn forward_node_events(
             let told = match event {
                 NodeEvent::Store(StoreEvent::LogGrew(grown)) => {
                     json!({ "kind": "newOperations", "grown": grown })
-                }
-                NodeEvent::MembersChanged(topic_id) => {
-                    json!({ "kind": "membersChanged", "topicId": topic_id })
                 }
                 NodeEvent::EphemeralReceived(message) => {
                     json!({ "kind": "ephemeral", "message": message })
