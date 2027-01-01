@@ -14,7 +14,7 @@ use tool::{
     Author, BlobHash, Op, PreferredLanguages, Tool, ToolId, TopicId,
     api::{
         Access, ApiCall, Base64, CallToOtherTools, CalledTool, CalledToolResult, HostCall,
-        InputFile, LoggedOp, Member, NodeCall, NotStoredForPrivateTopic,
+        InputFile, LoggedOp, Member, NodeCall, NotStoredForPrivateGroup,
         ONLY_OWN_CODE_CALLS_OTHER_TOOLS, OwnCodeCall,
     },
     queries_and_mutations::{
@@ -50,7 +50,7 @@ struct SimulatedBlob {
     bytes: Vec<u8>,
     mime: String,
     /// Only remembered: nothing is encrypted here.
-    private_topic: Option<TopicId>,
+    private_group: Option<TopicId>,
 }
 
 pub struct SimulatedBackend {
@@ -59,7 +59,7 @@ pub struct SimulatedBackend {
     store: ToolStore,
     blobs: HashMap<BlobHash, SimulatedBlob>,
     members: HashMap<TopicId, Vec<Member>>,
-    created_private_topics_count: u64,
+    created_groups_count: u64,
 }
 
 /// Published nowhere but here, so that what is written under them is valid.
@@ -74,12 +74,10 @@ fn open_store_with_draft_rules(
 
 fn subscribe_again(store: &ToolStore, topic: &Topic) -> Result<Topic, StoreError> {
     match topic {
-        Topic::Private { id, topic_type } => {
-            store.topics.subscribe_to_private_topic(topic_type, *id)
-        }
-        Topic::Public {
+        Topic::Group { id, topic_type } => store.topics.subscribe_to_group(topic_type, *id),
+        Topic::Open {
             topic_type, key, ..
-        } => store.topics.subscribe_to_public_topic(topic_type, key),
+        } => store.topics.subscribe_to_open_topic(topic_type, key),
     }
 }
 
@@ -127,7 +125,7 @@ impl SimulatedBackend {
             copied,
             blobs: HashMap::new(),
             members: HashMap::new(),
-            created_private_topics_count: 0,
+            created_groups_count: 0,
         })
     }
 
@@ -164,14 +162,14 @@ impl SimulatedBackend {
         let me = Author::fictional("someone");
         let backend = SimulatedBackend::new(me, tool.clone(), Database::open_in_memory()?)?;
         for (topic_type, operations) in tool.scenario_operations() {
-            // Those of a private topic would take members and a space.
-            if tool.is_private(&topic_type) != Some(false) {
+            // Those of a private group would take members and a space.
+            if tool.is_group(&topic_type) != Some(false) {
                 continue;
             }
             let topic = backend
                 .store
                 .topics
-                .subscribe_to_public_topic(&topic_type, "")?;
+                .subscribe_to_open_topic(&topic_type, "")?;
             let mut log_lengths: HashMap<Author, u64> = HashMap::new();
             for (timestamp, (hash, written)) in (0..).zip(operations) {
                 let log_length = log_lengths.entry(written.author).or_default();
@@ -203,7 +201,7 @@ impl SimulatedBackend {
         let topic_type = self.store.topics.topic_type(topic_id)?;
         let topic_type =
             topic_type.ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()))?;
-        Ok(self.store.tool().is_private(&topic_type) == Some(true))
+        Ok(self.store.tool().is_group(&topic_type) == Some(true))
     }
 
     fn access(&self, topic_id: &TopicId) -> Option<Access> {
@@ -214,7 +212,7 @@ impl SimulatedBackend {
 
     fn check_may_write(&self, topic_id: &TopicId) -> Result<(), SimulatedBackendError> {
         if self.is_private(topic_id)? && !self.access(topic_id).is_some_and(Access::may_write) {
-            return refused("this device may not write in this private topic");
+            return refused("this device may not write in this private group");
         }
         Ok(())
     }
@@ -224,7 +222,7 @@ impl SimulatedBackend {
         topic_id: &TopicId,
     ) -> Result<&mut Vec<Member>, SimulatedBackendError> {
         if self.access(topic_id) != Some(Access::Manage) {
-            return refused("this device may not manage this private topic");
+            return refused("this device may not manage this private group");
         }
         Ok(self.members.entry(*topic_id).or_default())
     }
@@ -352,7 +350,7 @@ impl SimulatedBackend {
             store: ToolStore::new(self.tool().clone(), self.store.copy_in_memory()?)?,
             blobs: self.blobs.clone(),
             members: self.members.clone(),
-            created_private_topics_count: self.created_private_topics_count,
+            created_groups_count: self.created_groups_count,
         })
     }
 
@@ -432,7 +430,7 @@ impl SimulatedBackend {
                 json!(
                     self.store
                         .topics
-                        .subscribe_to_public_topic(&topic_type, &key)?
+                        .subscribe_to_open_topic(&topic_type, &key)?
                         .id()
                 )
             }
@@ -465,15 +463,15 @@ impl SimulatedBackend {
                     .outgoing_ephemeral(&topic_id, &message_type, payload)?;
                 Value::Null
             }
-            HostCall::CreateSpace { topic_type } => json!(self.create_space(&topic_type)?),
+            HostCall::CreateGroup { topic_type } => json!(self.create_space(&topic_type)?),
             // Here nobody is in it to add this device, so it stays empty.
-            HostCall::JoinSpace {
+            HostCall::JoinGroup {
                 topic_type,
                 topic_id,
             } => {
                 self.store
                     .topics
-                    .subscribe_to_private_topic(&topic_type, topic_id)?;
+                    .subscribe_to_group(&topic_type, topic_id)?;
                 self.members.entry(topic_id).or_default();
                 json!(topic_id)
             }
@@ -497,7 +495,7 @@ impl SimulatedBackend {
                 let members_count = members.len();
                 members.retain(|other| other.member != member);
                 if members.len() == members_count {
-                    return refused(format!("{member} is not in this private topic"));
+                    return refused(format!("{member} is not in this private group"));
                 }
                 Value::Null
             }
@@ -513,7 +511,7 @@ impl SimulatedBackend {
         if bytes.len() as u64 > MAX_BLOB_BYTES {
             return refused(format!("a blob may weigh {MAX_BLOB_BYTES} bytes"));
         }
-        let private_topic = match topic {
+        let private_group = match topic {
             Some(topic) if self.is_private(&topic)? => Some(topic),
             _ => None,
         };
@@ -521,7 +519,7 @@ impl SimulatedBackend {
         let blob = SimulatedBlob {
             bytes,
             mime,
-            private_topic,
+            private_group,
         };
         self.blobs.insert(hash, blob);
         Ok(hash)
@@ -535,13 +533,13 @@ impl SimulatedBackend {
         blobs: Vec<BlobHash>,
     ) -> Result<LoggedOp, SimulatedBackendError> {
         self.check_may_write(&topic_id)?;
-        let in_private_topic = self.is_private(&topic_id)?;
+        let in_private_group = self.is_private(&topic_id)?;
         for blob in &blobs {
             let Some(blob_here) = self.blobs.get(blob) else {
                 return refused(format!("the blob {blob} is not on this device"));
             };
-            if in_private_topic && blob_here.private_topic != Some(topic_id) {
-                return refused(NotStoredForPrivateTopic(*blob).to_string());
+            if in_private_group && blob_here.private_group != Some(topic_id) {
+                return refused(NotStoredForPrivateGroup(*blob).to_string());
             }
         }
         let store = &self.store;
@@ -550,15 +548,10 @@ impl SimulatedBackend {
     }
 
     fn create_space(&mut self, topic_type: &str) -> Result<TopicId, SimulatedBackendError> {
-        self.created_private_topics_count += 1;
-        let started = format!(
-            "simulated-space:{}:{}",
-            self.me, self.created_private_topics_count
-        );
+        self.created_groups_count += 1;
+        let started = format!("simulated-space:{}:{}", self.me, self.created_groups_count);
         let topic_id = TopicId::of(started.as_bytes());
-        self.store
-            .topics
-            .subscribe_to_private_topic(topic_type, topic_id)?;
+        self.store.topics.subscribe_to_group(topic_type, topic_id)?;
         let first = Member {
             member: self.me,
             access: Access::Manage,
@@ -583,7 +576,7 @@ impl SimulatedBackend {
             None => Author::fictional(key_bundle),
         };
         if members.iter().any(|other| other.member == member) {
-            return refused(format!("{member} is in this private topic already"));
+            return refused(format!("{member} is in this private group already"));
         }
         members.push(Member { member, access });
         Ok(member)

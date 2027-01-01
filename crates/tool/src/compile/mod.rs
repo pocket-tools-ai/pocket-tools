@@ -103,11 +103,11 @@ fn compile_what_works(bundle: ToolBundle) -> (Option<Tool>, Vec<Problem>) {
         for (name, was) in earlier {
             let changed = topic_types
                 .get(name)
-                .is_some_and(|now| now.private != was.private);
+                .is_some_and(|now| now.group != was.group);
             if changed {
                 problems.push(Problem::new(
                     format!("{RULES_DIR}{TOPICS_DIR}{name}/{TOPIC_CONFIG_FILE}"),
-                    ProblemKind::PrivacyChanged(if was.private { "private" } else { "public" }),
+                    ProblemKind::GroupChanged(if was.group { "a group" } else { "open" }),
                 ));
             }
         }
@@ -310,7 +310,7 @@ fn topic_type(
         })
         .collect();
     Some(TopicType {
-        private: config.private,
+        group: config.group,
         op_types,
         group_notify: BTreeMap::new(),
         ephemeral_schemas,
@@ -349,8 +349,8 @@ fn add_notifications(
         if let Some(group_op) = GroupOp::named(file.op_type.as_str())
             && let Some(topic_type) = topic_type
         {
-            if !topic_type.private {
-                problems.push(Problem::new(file.path, ProblemKind::GroupOpInPublicTopic));
+            if !topic_type.group {
+                problems.push(Problem::new(file.path, ProblemKind::GroupOpInOpenTopic));
             } else if let Some(script) = script {
                 topic_type.group_notify.insert(group_op, script);
             }

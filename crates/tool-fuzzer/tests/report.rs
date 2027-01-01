@@ -9,7 +9,7 @@ fn report_on(check_item: &str) -> Report {
 
 fn report_with(check_item: &str, scenarios: Option<&str>) -> Report {
     let mut tool = TestTool::new()
-        .public_topic("items")
+        .open_topic("items")
         .op(
             "items",
             "add-item",

@@ -19,7 +19,7 @@ pub fn decide_for_viewer(call: NodeCall) -> ReadOnlyAnswer {
         // Subscribing to a topic in the open only reads it: a private type
         // is refused by the store.
         HostCall::Topic { .. } | HostCall::Manifest {} => ReadOnlyAnswer::Ask(NodeCall::Host(host)),
-        // Whoever looks is nobody the tool knows, and in no private topic.
+        // Whoever looks is nobody the tool knows, and in no private group.
         HostCall::Me {} => ReadOnlyAnswer::Answer(Value::Null),
         HostCall::GetMembers { .. } => ReadOnlyAnswer::Answer(json!([])),
         // Its key bundle would let someone add the viewer to a private
@@ -29,8 +29,8 @@ pub fn decide_for_viewer(call: NodeCall) -> ReadOnlyAnswer {
         | HostCall::ReadBlob { .. }
         | HostCall::CreateOperation { .. }
         | HostCall::SendEphemeral { .. }
-        | HostCall::CreateSpace { .. }
-        | HostCall::JoinSpace { .. }
+        | HostCall::CreateGroup { .. }
+        | HostCall::JoinGroup { .. }
         | HostCall::AddMember { .. }
         | HostCall::RemoveMember { .. } => ReadOnlyAnswer::NeedsApp,
     }
@@ -88,8 +88,8 @@ mod tests {
                 vec![json!(TOPIC), json!("typing"), json!({})],
             ),
             ("storeBlob", vec![json!(""), json!(""), json!({})]),
-            ("createSpace", vec![json!("chat")]),
-            ("joinSpace", vec![json!("chat"), json!(TOPIC)]),
+            ("createGroup", vec![json!("chat")]),
+            ("joinGroup", vec![json!("chat"), json!(TOPIC)]),
             ("myKeyBundle", vec![]),
             (
                 "addMember",

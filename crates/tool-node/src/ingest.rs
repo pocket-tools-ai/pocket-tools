@@ -1,7 +1,7 @@
 use futures_core::Stream;
 use p2panda::{
     operation::{ExtensionsVariantV1, Header, LogId, SpacesHeaderArgs},
-    streams::StreamEvent,
+    streams::{ProcessedOperation, StreamEvent},
 };
 use tokio_stream::StreamExt;
 use tool::{OpHash, TopicId};
@@ -48,24 +48,33 @@ pub(crate) fn ingest_arriving_operations<M: Payload>(
             let StreamEvent::Processed { operation, .. } = event else {
                 continue;
             };
-            let header = operation.processed().header();
-            if !was_written_in(header, &topic_id) {
-                // Acknowledged below, so it does not come again.
-                log::warn!(
-                    "Refused {} in {topic_id}: it was written in another topic",
-                    header.hash()
-                );
-            } else if let Err(error) = ingest(&store, &topic_id, operation.message(), header) {
-                // Left unacknowledged, so it comes again at the next start.
-                let hash = header.hash();
-                log::warn!("Could not ingest {hash} of {topic_id}: {error}");
-                continue;
-            }
-            if let Err(error) = operation.ack().await {
-                log::warn!("Could not acknowledge {}: {error}", header.hash());
-            }
+            ingest_and_acknowledge(&store, &topic_id, &operation, ingest).await;
         }
     })
+}
+
+pub(crate) async fn ingest_and_acknowledge<M: Payload>(
+    store: &ToolStore,
+    topic_id: &TopicId,
+    operation: &ProcessedOperation<M>,
+    ingest: IngestOperation<M>,
+) {
+    let header = operation.processed().header();
+    if !was_written_in(header, topic_id) {
+        // Acknowledged below, so it does not come again.
+        log::warn!(
+            "Refused {} in {topic_id}: it was written in another topic",
+            header.hash()
+        );
+    } else if let Err(error) = ingest(store, topic_id, operation.message(), header) {
+        // Left unacknowledged, so it comes again at the next start.
+        let hash = header.hash();
+        log::warn!("Could not ingest {hash} of {topic_id}: {error}");
+        return;
+    }
+    if let Err(error) = operation.ack().await {
+        log::warn!("Could not acknowledge {}: {error}", header.hash());
+    }
 }
 
 pub(crate) async fn publish_and_ingest<M: Payload>(

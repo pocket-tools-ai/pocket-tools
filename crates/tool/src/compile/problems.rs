@@ -28,8 +28,8 @@ pub enum ProblemKind {
     IncompleteOpType,
     #[error("is a group operation: a tool can only notify of it, not give it rules")]
     GroupOpRedefined,
-    #[error("is a group operation, and its topic type is not private")]
-    GroupOpInPublicTopic,
+    #[error("is a group operation, and its topic type is not a group")]
+    GroupOpInOpenTopic,
     #[error("shows an operation type that the rules do not have")]
     NotifiesNothing,
     #[error(
@@ -82,8 +82,8 @@ pub enum ProblemKind {
     UnexpectedHistoryFile,
     #[error("holds today's rules: rules that were replaced can't come back as they were")]
     RulesCameBack,
-    #[error("was {0} in earlier rules: a topic type can't change between public and private")]
-    PrivacyChanged(&'static str),
+    #[error("was {0} in earlier rules: a topic type can't change between open and a group")]
+    GroupChanged(&'static str),
     #[error("{0}")]
     InvalidLanguage(String),
     #[error(

@@ -90,7 +90,7 @@ A mutation also has:
 | --- | --- |
 | `createOperation(topicId, type, payload, { blobs })` | Returns the operation |
 | `storeBlob(file, { topic })`, or `storeBlob(base64, { topic, mime })` | Returns its hash. Let go when the tool closes unless an operation names it |
-| `createSpace`, `joinSpace`, `addMember`, `removeMember` | Returns the id of the topic or of the member |
+| `createGroup`, `joinGroup`, `addMember`, `removeMember` | Returns the id of the topic or of the member |
 | `mutateTool(name, input, { tool })` | Returns what the other tool's mutation does |
 | `myKeyBundle` | Writes nothing |
 

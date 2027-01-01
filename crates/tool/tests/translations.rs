@@ -244,7 +244,7 @@ fn a_renamed_tool_is_called_the_same_in_every_language() {
 #[test]
 fn another_language_leaves_the_rules_as_they_were() {
     let words = |tool: TestTool| {
-        tool.public_topic("words")
+        tool.open_topic("words")
             .op(
                 "words",
                 "add-word",

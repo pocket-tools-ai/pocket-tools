@@ -2,7 +2,7 @@ mod fixtures;
 
 use std::{path::Path, time::Duration};
 
-use fixtures::{open_list, until_writable};
+use fixtures::{PRIVATE, open_list, until_writable};
 use serde_json::{Value, json};
 use tool_node::{
     Access, Credentials, EphemeralMessage, NodeEvent, ToolNode, ToolNodeError, testing::ops_in,
@@ -55,8 +55,8 @@ async fn a_short_lived_message_reaches_whoever_has_the_tool_open_and_is_not_kept
     let dirs = [(); 2].map(|_| tempfile::tempdir().unwrap());
     let (marta, martas) = open(dirs[0].path()).await;
     let joan = open_of(dirs[1].path(), &martas).await;
-    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
-    let joans_items = joan.subscribe_to_public_topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_open_topic("items", "").await.unwrap();
+    let joans_items = joan.subscribe_to_open_topic("items", "").await.unwrap();
 
     let typing = async |payload| items.send_ephemeral("typing", payload).await;
     let heard = until_heard(typing, &joan, json!({ "text": "pom" })).await;
@@ -77,7 +77,7 @@ async fn a_short_lived_message_reaches_whoever_has_the_tool_open_and_is_not_kept
 async fn what_does_not_fit_its_type_is_not_sent() {
     let dir = tempfile::tempdir().unwrap();
     let (marta, _) = open(dir.path()).await;
-    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_open_topic("items", "").await.unwrap();
 
     let wrong_shape = items.send_ephemeral("typing", json!({ "text": 3 })).await;
     assert!(matches!(
@@ -103,20 +103,14 @@ async fn what_does_not_fit_its_type_is_not_sent() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn in_a_private_topic_only_those_who_may_write_send() {
+async fn in_a_private_group_only_those_who_may_write_send() {
     let dirs = [(); 3].map(|_| tempfile::tempdir().unwrap());
     let (marta, martas) = open(dirs[0].path()).await;
     let joan = open_of(dirs[1].path(), &martas).await;
     let pere = open_of(dirs[2].path(), &martas).await;
-    let secrets = marta.create_private_topic("secrets").await.unwrap();
-    let joans_secrets = joan
-        .join_private_topic("secrets", secrets.id())
-        .await
-        .unwrap();
-    let peres_secrets = pere
-        .join_private_topic("secrets", secrets.id())
-        .await
-        .unwrap();
+    let secrets = marta.create_group("secrets", PRIVATE).await.unwrap();
+    let joans_secrets = joan.join_group("secrets", secrets.id()).await.unwrap();
+    let peres_secrets = pere.join_group("secrets", secrets.id()).await.unwrap();
 
     let refused = peres_secrets
         .send_ephemeral("typing", json!({ "text": "hola" }))

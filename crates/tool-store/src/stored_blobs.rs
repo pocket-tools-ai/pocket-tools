@@ -15,7 +15,7 @@ pub(crate) const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS stored_blobs (
     blob TEXT PRIMARY KEY,
     mime TEXT NOT NULL,
-    -- The private topic it was encrypted for, if it was.
+    -- The private group it was encrypted for, if it was.
     private_topic TEXT
 );
 ";
@@ -23,8 +23,8 @@ CREATE TABLE IF NOT EXISTS stored_blobs (
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StoredBlob {
     pub mime: String,
-    /// The private topic it is encrypted for.
-    pub private_topic: Option<TopicId>,
+    /// The private group it is encrypted for.
+    pub private_group: Option<TopicId>,
 }
 
 #[derive(Clone)]
@@ -43,7 +43,7 @@ impl StoredBlobs {
             params![
                 blob.to_string(),
                 stored.mime,
-                stored.private_topic.map(|topic| topic.to_string())
+                stored.private_group.map(|topic| topic.to_string())
             ],
         )?;
         Ok(())
@@ -61,7 +61,7 @@ impl StoredBlobs {
                 |row| {
                     Ok(StoredBlob {
                         mime: row.get(0)?,
-                        private_topic: hex_column_if_written(row, 1)?,
+                        private_group: hex_column_if_written(row, 1)?,
                     })
                 },
             )

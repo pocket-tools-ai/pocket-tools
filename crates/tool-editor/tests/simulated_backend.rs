@@ -34,7 +34,7 @@ fn files(validate: &str) -> ToolBundle {
 
 fn list(validate: &str) -> TestTool {
     TestTool::new()
-        .public_topic("items")
+        .open_topic("items")
         .op(
             "items",
             "add-item",
@@ -42,7 +42,7 @@ fn list(validate: &str) -> TestTool {
             validate,
         )
         .ephemeral("items", "typing", r#"{ "type": "object", "required": ["who"] }"#)
-        .private_topic("secrets")
+        .group_topic("secrets")
         .op(
             "secrets",
             "add-secret",
@@ -125,7 +125,7 @@ fn real_list() -> (Arc<Tool>, ToolStore, TopicId) {
     real.publish_unsigned_versions().unwrap();
     let items = real
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id();
     real.write_unsigned(
@@ -308,7 +308,7 @@ fn on_its_scenarios_a_tool_has_what_they_write_and_nothing_real() {
 fn each_call_tells_what_it_changed_as_a_tools_node_would() {
     let (mut backend, _) = new_tool(SOME_TEXT);
     let items = items_topic(&mut backend);
-    let space = call(&mut backend, "createSpace", &[json!("secrets")]).unwrap();
+    let space = call(&mut backend, "createGroup", &[json!("secrets")]).unwrap();
     let mut changes = |method: &str, args: &[Value]| {
         let call = ApiCall::parse(method, args).unwrap();
         backend.answer(call).unwrap().events
@@ -365,10 +365,10 @@ fn short_lived_messages_are_validated_and_go_nowhere() {
 }
 
 #[test]
-fn a_private_topic_has_members_and_only_they_write() {
+fn a_private_group_has_members_and_only_they_write() {
     let (mut backend, draft) = new_tool(SOME_TEXT);
     assert!(call(&mut backend, "topic", &[json!("secrets"), json!("")]).is_err());
-    let space = call(&mut backend, "createSpace", &[json!("secrets")]).unwrap();
+    let space = call(&mut backend, "createGroup", &[json!("secrets")]).unwrap();
     let write = |backend: &mut SimulatedBackend, topic: &Value| {
         let args = [topic.clone(), json!("add-secret"), json!({}), json!({})];
         call(backend, "createOperation", &args)
@@ -400,7 +400,7 @@ fn a_private_topic_has_members_and_only_they_write() {
 
     let theirs = call(
         &mut backend,
-        "joinSpace",
+        "joinGroup",
         &[json!("secrets"), json!(THEIR_SPACE)],
     )
     .unwrap();
@@ -425,10 +425,10 @@ fn the_blank_files_make_a_tool_once_someone_makes_one_of_them() {
 }
 
 #[test]
-fn a_private_topic_only_names_blobs_stored_for_it() {
+fn a_private_group_only_names_blobs_stored_for_it() {
     let (mut backend, _) = new_tool(SOME_TEXT);
     let items = json!(items_topic(&mut backend));
-    let secrets = call(&mut backend, "createSpace", &[json!("secrets")]).unwrap();
+    let secrets = call(&mut backend, "createGroup", &[json!("secrets")]).unwrap();
     // "foto", in base64.
     let picture = json!("Zm90bw==");
     let mut store = |options: Value| {
@@ -450,7 +450,7 @@ fn a_private_topic_only_names_blobs_stored_for_it() {
         call(backend, "createOperation", &args)
     };
     let refused = add_secret(&mut backend, &plain).unwrap_err();
-    assert!(refused.contains("was not stored for this private topic"));
+    assert!(refused.contains("was not stored for this private group"));
     let never_stored = json!(NOWHERE);
     let refused = add_secret(&mut backend, &never_stored).unwrap_err();
     assert!(refused.contains("is not on this device"));

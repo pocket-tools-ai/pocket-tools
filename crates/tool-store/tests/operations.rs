@@ -84,12 +84,12 @@ async fn each_topic_is_listed_once_in_the_order_it_was_opened() {
     let tool = list();
     assert_eq!(tool.topics.subscribed().unwrap(), Vec::new());
 
-    let shared = tool.topics.subscribe_to_public_topic("items", "").unwrap();
+    let shared = tool.topics.subscribe_to_open_topic("items", "").unwrap();
     let second = tool
         .topics
-        .subscribe_to_public_topic("items", "weekend")
+        .subscribe_to_open_topic("items", "weekend")
         .unwrap();
-    tool.topics.subscribe_to_public_topic("items", "").unwrap();
+    tool.topics.subscribe_to_open_topic("items", "").unwrap();
     assert_eq!(tool.topics.subscribed().unwrap(), vec![shared, second]);
 }
 
@@ -98,7 +98,7 @@ async fn a_tool_never_writes_a_group_change() {
     let tool = list();
     let secrets = tool
         .topics
-        .subscribe_to_private_topic("secrets", TopicId::from(blake3::hash(b"a space")))
+        .subscribe_to_group("secrets", TopicId::from(blake3::hash(b"a space")))
         .unwrap()
         .id();
 
@@ -124,7 +124,7 @@ async fn a_tool_never_writes_a_group_change() {
 
 #[tokio::test]
 async fn a_topic_must_be_of_one_of_the_tools_types() {
-    let refused = list().topics.subscribe_to_public_topic("songs", "");
+    let refused = list().topics.subscribe_to_open_topic("songs", "");
     assert!(matches!(refused, Err(StoreError::UnknownTopicType(_))));
 }
 
@@ -133,7 +133,7 @@ async fn a_log_is_read_by_position() {
     let tool = list();
     let topic = tool
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id();
     assert_eq!(tool.logs.all_logs_for_topic(&topic).unwrap(), Vec::new());
@@ -157,7 +157,7 @@ async fn a_log_is_read_by_timestamp_with_either_side_open() {
     let tool = list();
     let topic = tool
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id();
     // The fixture stamps each operation with its sequence number.
@@ -181,7 +181,7 @@ async fn a_log_that_gets_new_operations_is_told_with_its_length() {
     let tool = list();
     let topic = tool
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id();
     marta_adds(&tool, &topic, 0, "pomes");
@@ -194,7 +194,7 @@ async fn a_log_that_gets_new_operations_is_told_with_its_length() {
 
     let other_topic = tool
         .topics
-        .subscribe_to_public_topic("items", "other")
+        .subscribe_to_open_topic("items", "other")
         .unwrap()
         .id();
     tool.receive(
@@ -211,7 +211,7 @@ async fn what_the_rules_refuse_never_shows() {
     let tool = list();
     let topic = tool
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id();
     tool.receive(
@@ -233,7 +233,7 @@ async fn validate_can_look_at_what_an_operation_refers_to() {
     let tool = list();
     let topic = tool
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id();
     tool.receive(
@@ -274,12 +274,12 @@ async fn validate_does_not_see_the_operations_of_another_topic() {
     let tool = list();
     let weekly = tool
         .topics
-        .subscribe_to_public_topic("items", "weekly")
+        .subscribe_to_open_topic("items", "weekly")
         .unwrap()
         .id();
     let party = tool
         .topics
-        .subscribe_to_public_topic("items", "party")
+        .subscribe_to_open_topic("items", "party")
         .unwrap()
         .id();
     tool.receive(
@@ -310,7 +310,7 @@ async fn data_survives_reopening_the_file() {
     let topic = open()
         .unwrap()
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap();
 
     assert_eq!(open().unwrap().topics.subscribed().unwrap(), vec![topic]);
@@ -338,7 +338,7 @@ async fn ops_from_a_peer_that_arrive_out_of_order_are_held_until_they_fit() {
     let tool = list();
     let topic = tool
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id();
     let mut told = new_operations(&tool);
@@ -359,7 +359,7 @@ async fn a_peers_invalid_op_stops_the_rest_of_their_log() {
     let tool = list();
     let topic = tool
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id();
 
@@ -374,16 +374,13 @@ async fn a_peers_invalid_op_stops_the_rest_of_their_log() {
 async fn the_same_type_and_key_give_the_same_topic_on_every_device() {
     let martas = list();
     let joans = list();
-    let on_martas = martas
-        .topics
-        .subscribe_to_public_topic("items", "")
-        .unwrap();
-    let on_joans = joans.topics.subscribe_to_public_topic("items", "").unwrap();
+    let on_martas = martas.topics.subscribe_to_open_topic("items", "").unwrap();
+    let on_joans = joans.topics.subscribe_to_open_topic("items", "").unwrap();
     assert_eq!(on_martas, on_joans);
 
     let keyed = martas
         .topics
-        .subscribe_to_public_topic("items", "weekend")
+        .subscribe_to_open_topic("items", "weekend")
         .unwrap();
     assert_ne!(keyed.id(), on_martas.id());
 }
@@ -411,7 +408,7 @@ async fn a_draft_is_signed_as_the_rules_saw_it() {
     let tool = list();
     let topic = tool
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id();
     marta_adds(&tool, &topic, 0, "pomes");
@@ -484,7 +481,7 @@ async fn everyone_who_wrote_in_the_tool_is_one_of_its_authors() {
     }
     let topic = tool
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id();
     let adds = |by: &str, text: &str| {
@@ -506,7 +503,7 @@ fn a_notification_reads_what_its_operation_names() {
     let tool = list();
     let items = tool
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id();
     marta_adds(&tool, &items, 0, "pomes");

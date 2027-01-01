@@ -37,12 +37,12 @@ const all = (ctx, topic) => ctx.allLogsForTopic(topic)
 async fn open(code: TestTool) -> (tempfile::TempDir, ToolNode) {
     let me = Credentials::generate();
     let tool = code
-        .public_topic("items")
+        .open_topic("items")
         .op("items", "add-item", OBJECT, NOT_EMPTY)
         .op("items", "tick", OBJECT, OF_AN_ITEM)
-        .public_topic("history")
+        .open_topic("history")
         .op("history", "note", OBJECT, ANY)
-        .private_topic("secrets")
+        .group_topic("secrets")
         .op("secrets", "add-secret", OBJECT, ANY)
         .query(
             "all",
@@ -137,7 +137,7 @@ async fn it_reads_what_it_wrote_and_names_it_by_the_hash_it_ends_up_with() {
 
     let output = mutate(&node, json!({})).await.unwrap();
 
-    let items = node.subscribe_to_public_topic("items", "").await.unwrap();
+    let items = node.subscribe_to_open_topic("items", "").await.unwrap();
     let hash = ops_in(&node, items.id())[0].hash.to_string();
     let written = json!([["add-item", { "text": "pa" }], ["tick", { "item": hash }]]);
     assert_eq!(
@@ -233,9 +233,9 @@ async fn nobody_sees_what_it_wrote_until_it_returns() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn it_starts_a_private_topic_and_writes_in_it() {
+async fn it_starts_a_private_group_and_writes_in_it() {
     let source = "export function mutate(input, ctx) {
-        const secrets = ctx.createSpace('secrets');
+        const secrets = ctx.createGroup('secrets', { private: true });
         ctx.createOperation(secrets, 'add-secret', { of: ctx.getMembers(secrets).length });
         return secrets;
     }";
@@ -312,9 +312,9 @@ async fn a_query_asks_other_tools_with_what_its_folder_says_of_them() {
     node.close().await;
 }
 
-/// Starts a private topic with a friend in it and a picture, and writes there.
+/// Starts a private group with a friend in it and a picture, and writes there.
 const STARTS: &str = "export function mutate({ friend, fails }, ctx) {
-    const secrets = ctx.createSpace('secrets');
+    const secrets = ctx.createGroup('secrets', { private: true });
     const member = ctx.addMember(secrets, friend, 'write');
     const picture = ctx.storeBlob('Zm90bw==', { topic: secrets, mime: 'image/png' });
     ctx.createOperation(secrets, 'add-secret', { picture }, { blobs: [picture] });
@@ -324,7 +324,7 @@ const STARTS: &str = "export function mutate({ friend, fails }, ctx) {
 }";
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_private_topic_its_members_and_its_blobs_wait_for_the_end() {
+async fn a_private_group_its_members_and_its_blobs_wait_for_the_end() {
     let (_dir, node) = open(TestTool::new().mutation("change", STARTS)).await;
     let (_friends_dir, friends_node) = open(TestTool::new()).await;
     let friend = friends_node.key_bundle().await.unwrap();
@@ -358,7 +358,7 @@ async fn a_private_topic_its_members_and_its_blobs_wait_for_the_end() {
 #[tokio::test(flavor = "multi_thread")]
 async fn members_are_judged_by_what_the_mutation_did_before() {
     let source = "export function mutate({ friend, then }, ctx) {
-        const secrets = ctx.createSpace('secrets');
+        const secrets = ctx.createGroup('secrets', { private: true });
         const member = ctx.addMember(secrets, friend);
         if (then === 'again') ctx.addMember(secrets, friend);
         ctx.removeMember(secrets, member);
@@ -368,7 +368,7 @@ async fn members_are_judged_by_what_the_mutation_did_before() {
             ctx.createOperation(secrets, 'add-secret', {});
         }
         if (then === 'joined') {
-            const theirs = ctx.joinSpace('secrets', 'a'.repeat(64));
+            const theirs = ctx.joinGroup('secrets', 'a'.repeat(64));
             ctx.createOperation(theirs, 'add-secret', {});
         }
         return ctx.getMembers(secrets).length;
@@ -379,8 +379,8 @@ async fn members_are_judged_by_what_the_mutation_did_before() {
     let before = node.list_topics().unwrap();
 
     for (then, why) in [
-        ("again", "is in this private topic already"),
-        ("twice", "is not in this private topic"),
+        ("again", "is in this group already"),
+        ("twice", "is not in this group"),
         ("left", "is not in that topic yet"),
         ("joined", "is not in that topic yet"),
     ] {

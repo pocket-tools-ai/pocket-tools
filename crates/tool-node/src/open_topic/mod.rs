@@ -1,12 +1,13 @@
 mod blob_crypto;
+mod group;
 mod membership;
-mod private;
-mod public;
+mod open;
+mod public_group;
 mod registry;
 
-pub(crate) use membership::{Membership, access_level};
-pub(crate) use private::SyncingPrivateTopic;
-pub(crate) use public::SyncingPublicTopic;
+pub(crate) use group::SyncingGroup;
+pub(crate) use membership::{KnownGroup, Membership, access_level};
+pub(crate) use open::SyncingOpenTopic;
 pub(crate) use registry::OpenTopics;
 
 use std::fmt::Debug;
@@ -19,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use serde_bytes::ByteBuf;
 use tokio::sync::MutexGuard;
 use tokio_util::task::AbortOnDropHandle;
-use tool::TopicId;
+use tool::{Author, TopicId};
 
 use crate::{Envelope, ToolNodeError};
 
@@ -71,8 +72,8 @@ pub(crate) async fn ephemeral_stream(
 }
 
 pub(crate) enum SyncingTopic {
-    Public(SyncingPublicTopic<Envelope>),
-    Private(SyncingPrivateTopic),
+    Open(SyncingOpenTopic<Envelope>),
+    Group(SyncingGroup),
 }
 
 pub(crate) struct OpenTopic {
@@ -85,8 +86,8 @@ pub(crate) struct OpenTopic {
 impl OpenTopic {
     pub(crate) fn membership(&self) -> Option<&Membership> {
         match &self.syncing {
-            SyncingTopic::Public(_) => None,
-            SyncingTopic::Private(private) => Some(&private.membership),
+            SyncingTopic::Open(_) => None,
+            SyncingTopic::Group(group) => Some(&group.membership),
         }
     }
 
@@ -96,15 +97,19 @@ impl OpenTopic {
 
     pub(crate) fn importer(&self) -> StreamPublisher<Envelope> {
         match &self.syncing {
-            SyncingTopic::Public(public) => public.importer(),
-            SyncingTopic::Private(private) => private.importer(),
+            SyncingTopic::Open(open) => open.importer(),
+            SyncingTopic::Group(group) => group.importer(),
         }
     }
 
-    pub(crate) async fn publish(&self, envelope: Envelope) -> Result<Published<'_>, ToolNodeError> {
+    pub(crate) async fn publish(
+        &self,
+        envelope: Envelope,
+        me: &Author,
+    ) -> Result<Published<'_>, ToolNodeError> {
         match &self.syncing {
-            SyncingTopic::Public(public) => public.publish(envelope).await,
-            SyncingTopic::Private(private) => private.publish(envelope).await,
+            SyncingTopic::Open(open) => open.publish(envelope).await,
+            SyncingTopic::Group(group) => group.publish(envelope, me).await,
         }
     }
 
@@ -118,8 +123,8 @@ impl OpenTopic {
     /// Ends p2panda's sync of the topic, so it can be opened again at once.
     pub(crate) async fn close(&self) {
         match &self.syncing {
-            SyncingTopic::Public(public) => public.close().await,
-            SyncingTopic::Private(private) => private.close().await,
+            SyncingTopic::Open(open) => open.close().await,
+            SyncingTopic::Group(group) => group.close().await,
         }
     }
 }

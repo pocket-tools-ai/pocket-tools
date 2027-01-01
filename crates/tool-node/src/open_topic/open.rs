@@ -1,16 +1,19 @@
-use p2panda::streams::{StreamFrom, StreamPublisher, StreamSubscription};
+use p2panda::{
+    operation::Header,
+    streams::{StreamFrom, StreamPublisher, StreamSubscription},
+};
 use tokio::sync::Mutex;
 use tool::TopicId;
 
 use super::{Payload, Published};
 use crate::{ToolNodeError, p2panda_ids::p2panda_topic};
 
-pub(crate) struct SyncingPublicTopic<M> {
+pub(crate) struct SyncingOpenTopic<M> {
     publisher: StreamPublisher<M>,
     publishing: Mutex<()>,
 }
 
-impl<M: Payload> SyncingPublicTopic<M> {
+impl<M: Payload> SyncingOpenTopic<M> {
     pub(crate) async fn open(
         p2panda: &p2panda::Node,
         topic_id: TopicId,
@@ -19,7 +22,7 @@ impl<M: Payload> SyncingPublicTopic<M> {
             .stream_from::<M>(p2panda_topic(&topic_id), StreamFrom::Frontier, None)
             .await
             .map_err(ToolNodeError::spawn)?;
-        let syncing = SyncingPublicTopic {
+        let syncing = SyncingOpenTopic {
             publisher,
             publishing: Mutex::default(),
         };
@@ -33,18 +36,9 @@ impl<M: Payload> SyncingPublicTopic<M> {
 
     pub(crate) async fn publish(&self, message: M) -> Result<Published<'_>, ToolNodeError> {
         let publishing_lock = self.publishing.lock().await;
-        let processed = self
-            .publisher
-            .publish(message)
-            .await
-            .map_err(ToolNodeError::publish)?
-            .await
-            .map_err(ToolNodeError::publish)?;
-        if processed.is_failed() {
-            return Err(ToolNodeError::NotProcessed);
-        }
+        let header = publish_unencrypted(&self.publisher, message).await?;
         Ok(Published {
-            header: processed.header().clone(),
+            header,
             publishing_lock,
         })
     }
@@ -52,4 +46,20 @@ impl<M: Payload> SyncingPublicTopic<M> {
     pub(crate) async fn close(&self) {
         let _ = self.publisher.close().await;
     }
+}
+
+pub(super) async fn publish_unencrypted<M: Payload>(
+    publisher: &StreamPublisher<M>,
+    message: M,
+) -> Result<Header, ToolNodeError> {
+    let processed = publisher
+        .publish(message)
+        .await
+        .map_err(ToolNodeError::publish)?
+        .await
+        .map_err(ToolNodeError::publish)?;
+    if processed.is_failed() {
+        return Err(ToolNodeError::NotProcessed);
+    }
+    Ok(processed.header().clone())
 }

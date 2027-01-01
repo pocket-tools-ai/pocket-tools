@@ -52,8 +52,8 @@ const METHODS_OF_A_QUERY: [&str; 13] = [
 const METHODS_ONLY_OF_A_MUTATION: [&str; 8] = [
     CREATE_OPERATION,
     STORE_BLOB,
-    "createSpace",
-    "joinSpace",
+    "createGroup",
+    "joinGroup",
     "myKeyBundle",
     "addMember",
     "removeMember",

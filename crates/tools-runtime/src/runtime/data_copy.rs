@@ -11,7 +11,7 @@ pub struct DataCopy {
 }
 
 impl ToolsRuntime {
-    /// Private topics too: it must never leave the device.
+    /// Private groups too: it must never leave the device.
     pub async fn copy_tool_data(&self, tool_id: ToolId) -> Result<DataCopy, ToolsRuntimeError> {
         // Not while the tool is removed or moves to another version.
         let _changing = self.changing.lock().await;
@@ -19,7 +19,7 @@ impl ToolsRuntime {
         let read = self.with_node(tool, async |node| {
             let mut members = Vec::new();
             for topic in node.list_topics()? {
-                let Topic::Private { id, .. } = topic else {
+                let Topic::Group { id, .. } = topic else {
                     continue;
                 };
                 let in_it = node.get_open_topic(&id).and_then(|topic| topic.members());

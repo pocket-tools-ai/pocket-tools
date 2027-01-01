@@ -10,7 +10,7 @@ pub enum RulesRejection {
     #[error(transparent)]
     UnknownOpType(#[from] UnknownOpType),
     #[error(
-        "{0} changes who is in a private topic, which only the app does: a tool can't write it"
+        "{0} changes who is in a private group, which only the app does: a tool can't write it"
     )]
     GroupOp(GroupOp),
     #[error("the payload does not fit the schema: {0}")]

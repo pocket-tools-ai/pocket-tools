@@ -104,7 +104,8 @@ pub const VERSIONS_TOPIC_TYPE: &str = "$versions";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TopicType {
-    pub private: bool,
+    /// Whether each topic of this type is a group, with its members.
+    pub group: bool,
     pub op_types: BTreeMap<Name, OpType>,
     pub group_notify: BTreeMap<GroupOp, Script>,
     // Never stored, so a schema is all their rules.
@@ -168,7 +169,7 @@ fn topic_id(network: &NetworkId, topic_type: &str, key: &str) -> TopicId {
 impl Tool {
     /// `key` is empty for the one topic of that type the whole tool shares.
     pub fn topic_id(&self, topic_type: &str, key: &str) -> Result<TopicId, UnknownOpType> {
-        if self.is_private(topic_type).is_none() {
+        if self.is_group(topic_type).is_none() {
             return Err(UnknownOpType::TopicType(topic_type.to_string()));
         }
         Ok(topic_id(&self.network_id(), topic_type, key))
@@ -178,10 +179,10 @@ impl Tool {
         topic_id(&self.network_id(), VERSIONS_TOPIC_TYPE, "")
     }
 
-    pub fn is_private(&self, topic_type: &str) -> Option<bool> {
+    pub fn is_group(&self, topic_type: &str) -> Option<bool> {
         self.topic_types
             .get(topic_type)
-            .map(|topic_type| topic_type.private)
+            .map(|topic_type| topic_type.group)
     }
 
     pub fn genesis(&self) -> &Genesis {
@@ -215,7 +216,7 @@ impl Tool {
             .ok_or(UnknownOpType::Rules(*rules))?
             .get(topic_type)
             .ok_or_else(|| UnknownOpType::TopicType(topic_type.to_string()))?;
-        if topic.private
+        if topic.group
             && let Some(group_op) = GroupOp::named(op_type)
         {
             return Ok(OpTypeLookup::GroupManagement(

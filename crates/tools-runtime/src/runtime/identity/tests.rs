@@ -145,7 +145,7 @@ async fn it_is_hers_and_stays_as_she_leaves_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn what_she_saves_is_in_a_private_topic_only() {
+async fn what_she_saves_is_in_a_private_group_only() {
     let (device, tool_id) = device_with_identity().await;
     save_marta(&device).await;
     let renamed = device

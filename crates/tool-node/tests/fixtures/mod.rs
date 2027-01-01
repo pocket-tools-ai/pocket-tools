@@ -6,6 +6,9 @@ mod store;
 
 pub use store::*;
 
+pub const PRIVATE: tool::api::CreateGroupOptions = tool::api::CreateGroupOptions { private: true };
+pub const PUBLIC: tool::api::CreateGroupOptions = tool::api::CreateGroupOptions { private: false };
+
 pub async fn open_list(
     dir: &std::path::Path,
     credentials: &tool_node::Credentials,

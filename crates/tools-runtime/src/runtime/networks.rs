@@ -618,7 +618,7 @@ mod tests {
         let mut told = device.tools.followed_topics_may_have_changed();
 
         let topic = node
-            .subscribe_to_public_topic("items", "sopar")
+            .subscribe_to_open_topic("items", "sopar")
             .await
             .unwrap();
         tokio::time::timeout(Duration::from_secs(5), told.changed())

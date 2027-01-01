@@ -11,7 +11,10 @@ use p2panda::{Credentials, RelayUrl, network::MdnsDiscoveryMode, node::AckPolicy
 use p2panda_store::SqliteStore;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tokio::sync::{broadcast, watch};
-use tool::{Author, Notification, Op, OpHash, PreferredLanguages, Tool, TopicId, api::GrownLog};
+use tool::{
+    Author, Notification, Op, OpHash, PreferredLanguages, Tool, TopicId,
+    api::{CreateGroupOptions, GrownLog},
+};
 use tool_store::{Database, StoreError, StoreEvent, ToolStore, Topic};
 
 use crate::{
@@ -21,7 +24,7 @@ use crate::{
     p2panda_ids::author,
     peers::dial_authors,
     relay::{NodeRelay, SyncedTopics},
-    topics::{ToolTopics, new_private_topic_id},
+    topics::{NewGroup, ToolTopics, new_private_group_id},
 };
 
 const DATA_DATABASE: &str = "data.db";
@@ -182,9 +185,9 @@ impl ToolNode {
         author(&self.credentials.verifying_key())
     }
 
-    /// What someone else needs to add this device to a private topic.
+    /// What someone else needs to add this device to a private group.
     pub async fn key_bundle(&self) -> Result<String, ToolNodeError> {
-        let me = self.p2panda.me().await.map_err(ToolNodeError::space)?;
+        let me = self.p2panda.me().await.map_err(ToolNodeError::group)?;
         Ok(hex::encode(me.to_bytes()))
     }
 
@@ -247,15 +250,12 @@ impl ToolNode {
         }
     }
 
-    pub async fn subscribe_to_public_topic(
+    pub async fn subscribe_to_open_topic(
         &self,
         topic_type: &str,
         key: &str,
     ) -> Result<ToolTopic, ToolNodeError> {
-        let topic = self
-            .store
-            .topics
-            .subscribe_to_public_topic(topic_type, key)?;
+        let topic = self.store.topics.subscribe_to_open_topic(topic_type, key)?;
         self.topics.open(&topic).await
     }
 
@@ -264,20 +264,25 @@ impl ToolNode {
         open.ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()).into())
     }
 
-    pub async fn create_private_topic(&self, topic_type: &str) -> Result<ToolTopic, ToolNodeError> {
-        let id = new_private_topic_id();
-        self.topics.create_private(topic_type, id).await
+    pub async fn create_group(
+        &self,
+        topic_type: &str,
+        options: CreateGroupOptions,
+    ) -> Result<ToolTopic, ToolNodeError> {
+        let group = if options.private {
+            NewGroup::Private(new_private_group_id())
+        } else {
+            NewGroup::Public
+        };
+        self.topics.create_group(topic_type, group).await
     }
 
-    pub async fn join_private_topic(
+    pub async fn join_group(
         &self,
         topic_type: &str,
         topic_id: TopicId,
     ) -> Result<ToolTopic, ToolNodeError> {
-        let topic = self
-            .store
-            .topics
-            .subscribe_to_private_topic(topic_type, topic_id)?;
+        let topic = self.store.topics.subscribe_to_group(topic_type, topic_id)?;
         self.topics.open(&topic).await
     }
 
@@ -313,7 +318,7 @@ impl ToolNode {
                     log,
                 })));
             }
-            if let Topic::Private { .. } = topic {
+            if let Topic::Group { .. } = topic {
                 events.push(NodeEvent::MembersChanged(id));
             }
         }

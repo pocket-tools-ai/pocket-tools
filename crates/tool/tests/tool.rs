@@ -28,7 +28,7 @@ fn kinds(read: Result<Tool, ToolError>) -> Vec<ProblemKind> {
 fn word_list() -> TestTool {
     TestTool::new()
         .ui("index.html", "<!doctype html><title>Paraules</title>")
-        .public_topic("words")
+        .open_topic("words")
         .op(
             "words",
             "add-word",
@@ -47,7 +47,7 @@ fn reads_topic_types_and_op_types() {
     let tool = read(word_list()).unwrap();
 
     let words = &tool.topic_types["words"];
-    assert!(!words.private);
+    assert!(!words.group);
     let add_word = &words.op_types["add-word"];
     assert!(add_word.notify.is_some());
     assert!(tool.icon().as_str().starts_with("<svg"));
@@ -101,7 +101,7 @@ fn changing_the_rules_changes_the_network() {
         "export function validate(op) { return op.payload.word.length > 2; }",
     ))
     .unwrap();
-    let made_private = read(word_list().private_topic("words")).unwrap();
+    let made_private = read(word_list().group_topic("words")).unwrap();
     let with_notify_removed = read(word_list().without("notifications/words/add-word.js")).unwrap();
     assert_ne!(original.id(), stricter.id());
     assert_ne!(original.id(), made_private.id());
@@ -183,7 +183,7 @@ fn a_topic_type_needs_its_config() {
 
 #[test]
 fn group_ops_can_be_notified_but_not_redefined() {
-    let private = word_list().private_topic("words");
+    let private = word_list().group_topic("words");
     let notified = private.clone().notify(
         "words",
         "add-member",
@@ -201,13 +201,13 @@ fn group_ops_can_be_notified_but_not_redefined() {
 }
 
 #[test]
-fn group_ops_do_not_belong_in_public_topics() {
+fn group_ops_do_not_belong_in_open_topics() {
     let files = word_list().notify(
         "words",
         "add-member",
         "export function notify() { return null; }",
     );
-    assert!(kinds(read(files)).contains(&ProblemKind::GroupOpInPublicTopic));
+    assert!(kinds(read(files)).contains(&ProblemKind::GroupOpInOpenTopic));
 }
 
 #[test]

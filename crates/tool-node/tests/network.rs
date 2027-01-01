@@ -2,7 +2,7 @@ mod fixtures;
 
 use std::{path::Path, time::Duration};
 
-use fixtures::{open_list, open_list_through, until_writable};
+use fixtures::{PRIVATE, open_list, open_list_through, until_writable};
 use serde_json::json;
 use tool::{Author, Op, PreferredLanguages, TopicId};
 use tool_node::{
@@ -53,10 +53,7 @@ async fn until_ops_by_at_least(
 async fn a_published_operation_reaches_the_log_signed_by_this_device() {
     let dir = tempfile::tempdir().unwrap();
     let network = open(dir.path(), &Credentials::generate()).await;
-    let items = network
-        .subscribe_to_public_topic("items", "")
-        .await
-        .unwrap();
+    let items = network.subscribe_to_open_topic("items", "").await.unwrap();
 
     let hash = items
         .publish("add-item", json!({ "text": "pomes" }), Vec::new())
@@ -75,10 +72,7 @@ async fn a_published_operation_reaches_the_log_signed_by_this_device() {
 async fn rules_reach_what_the_payload_refers_to() {
     let dir = tempfile::tempdir().unwrap();
     let network = open(dir.path(), &Credentials::generate()).await;
-    let items = network
-        .subscribe_to_public_topic("items", "")
-        .await
-        .unwrap();
+    let items = network.subscribe_to_open_topic("items", "").await.unwrap();
     let pomes = items
         .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await
@@ -110,10 +104,7 @@ async fn rules_reach_what_the_payload_refers_to() {
 async fn the_rules_refuse_before_anything_is_signed() {
     let dir = tempfile::tempdir().unwrap();
     let network = open(dir.path(), &Credentials::generate()).await;
-    let items = network
-        .subscribe_to_public_topic("items", "")
-        .await
-        .unwrap();
+    let items = network.subscribe_to_open_topic("items", "").await.unwrap();
 
     let blank = items
         .publish("add-item", json!({ "text": "  " }), Vec::new())
@@ -144,10 +135,7 @@ async fn everything_is_still_there_after_reopening() {
     let credentials = Credentials::generate();
     {
         let network = open(dir.path(), &credentials).await;
-        let items = network
-            .subscribe_to_public_topic("items", "")
-            .await
-            .unwrap();
+        let items = network.subscribe_to_open_topic("items", "").await.unwrap();
         items
             .publish("add-item", json!({ "text": "pomes" }), Vec::new())
             .await
@@ -156,10 +144,7 @@ async fn everything_is_still_there_after_reopening() {
     };
 
     let reopened = open(dir.path(), &credentials).await;
-    let items = reopened
-        .subscribe_to_public_topic("items", "")
-        .await
-        .unwrap();
+    let items = reopened.subscribe_to_open_topic("items", "").await.unwrap();
     items
         .publish("add-item", json!({ "text": "pa" }), Vec::new())
         .await
@@ -188,13 +173,13 @@ async fn two_devices_catch_up_through_the_relay() {
     .await;
     until_writable(&joan).await;
 
-    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_open_topic("items", "").await.unwrap();
     items
         .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await
         .unwrap();
 
-    let joans_items = joan.subscribe_to_public_topic("items", "").await.unwrap();
+    let joans_items = joan.subscribe_to_open_topic("items", "").await.unwrap();
     let seen = until_ops_by(&joan, joans_items.id(), marta.author()).await;
     assert_eq!(seen[0].written.payload, json!({ "text": "pomes" }));
     assert_eq!(seen[0].written.author, marta.author());
@@ -226,7 +211,7 @@ async fn what_was_published_reaches_the_relay_before_the_tool_closes() {
     let joans_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
     let marta = open_through(martas_dir.path(), &martas, &relay).await;
-    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_open_topic("items", "").await.unwrap();
     items
         .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await
@@ -244,7 +229,7 @@ async fn what_was_published_reaches_the_relay_before_the_tool_closes() {
         Some(relay.relays()),
     )
     .await;
-    let joans_items = joan.subscribe_to_public_topic("items", "").await.unwrap();
+    let joans_items = joan.subscribe_to_open_topic("items", "").await.unwrap();
     let seen = until_ops_by(&joan, joans_items.id(), marta.author()).await;
     assert_eq!(seen[0].written.payload, json!({ "text": "pomes" }));
     joan.close().await;
@@ -257,14 +242,14 @@ async fn an_operation_replayed_into_another_topic_is_refused() {
     let joans_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
     let marta = open_through(martas_dir.path(), &martas, &relay).await;
-    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_open_topic("items", "").await.unwrap();
     items
         .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await
         .unwrap();
     let p2panda_topic = |id: tool_node::TopicId| p2panda::Topic::from(*id.as_bytes());
     let weekend = marta
-        .subscribe_to_public_topic("items", "weekend")
+        .subscribe_to_open_topic("items", "weekend")
         .await
         .unwrap()
         .id();
@@ -282,7 +267,7 @@ async fn an_operation_replayed_into_another_topic_is_refused() {
     .await;
     until_writable(&joan).await;
     let joans_weekend = joan
-        .subscribe_to_public_topic("items", "weekend")
+        .subscribe_to_open_topic("items", "weekend")
         .await
         .unwrap();
     tokio::time::sleep(Duration::from_secs(3)).await;
@@ -324,7 +309,7 @@ async fn until_members(space: &ToolTopic, expected: usize) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_private_topic_reaches_only_its_members() {
+async fn a_private_group_reaches_only_its_members() {
     let relay = MemRelay::default();
     let dirs = [(); 3].map(|_| tempfile::tempdir().unwrap());
     let martas = Credentials::generate();
@@ -346,15 +331,9 @@ async fn a_private_topic_reaches_only_its_members() {
     until_writable(&joan).await;
     until_writable(&pere).await;
 
-    let secrets = marta.create_private_topic("secrets").await.unwrap();
-    let joans_secrets = joan
-        .join_private_topic("secrets", secrets.id())
-        .await
-        .unwrap();
-    let peres_secrets = pere
-        .join_private_topic("secrets", secrets.id())
-        .await
-        .unwrap();
+    let secrets = marta.create_group("secrets", PRIVATE).await.unwrap();
+    let joans_secrets = joan.join_group("secrets", secrets.id()).await.unwrap();
+    let peres_secrets = pere.join_group("secrets", secrets.id()).await.unwrap();
     let joans_bundle = joan.key_bundle().await.unwrap();
     secrets
         .add_member(&joans_bundle, Access::Write)
@@ -414,21 +393,21 @@ async fn a_private_topic_reaches_only_its_members() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn private_and_public_topics_are_reached_differently() {
+async fn private_and_open_topics_are_reached_differently() {
     let dir = tempfile::tempdir().unwrap();
     let node = open(dir.path(), &Credentials::generate()).await;
     assert!(matches!(
-        node.create_private_topic("items").await,
-        Err(ToolNodeError::Store(StoreError::PublicTopicType(_)))
+        node.create_group("items", PRIVATE).await,
+        Err(ToolNodeError::Store(StoreError::OpenTopicType(_)))
     ));
     assert!(matches!(
-        node.subscribe_to_public_topic("secrets", "").await,
-        Err(ToolNodeError::Store(StoreError::PrivateTopicType(_)))
+        node.subscribe_to_open_topic("secrets", "").await,
+        Err(ToolNodeError::Store(StoreError::GroupTopicType(_)))
     ));
-    let items = node.subscribe_to_public_topic("items", "").await.unwrap();
-    assert!(matches!(items.members(), Err(ToolNodeError::NotPrivate(_))));
+    let items = node.subscribe_to_open_topic("items", "").await.unwrap();
+    assert!(matches!(items.members(), Err(ToolNodeError::NotAGroup(_))));
     let nobody = items.remove_member(&node.author()).await;
-    assert!(matches!(nobody, Err(ToolNodeError::NotPrivate(_))));
+    assert!(matches!(nobody, Err(ToolNodeError::NotAGroup(_))));
     node.close().await;
 }
 
@@ -436,8 +415,8 @@ async fn private_and_public_topics_are_reached_differently() {
 async fn a_topic_left_is_neither_synced_nor_listed_until_opened_again() {
     let dir = tempfile::tempdir().unwrap();
     let node = open(dir.path(), &Credentials::generate()).await;
-    let items = node.subscribe_to_public_topic("items", "").await.unwrap();
-    let secrets = node.create_private_topic("secrets").await.unwrap();
+    let items = node.subscribe_to_open_topic("items", "").await.unwrap();
+    let secrets = node.create_group("secrets", PRIVATE).await.unwrap();
     assert_eq!(node.list_topics().unwrap().len(), 2);
 
     node.unsubscribe_from_topic(&items.id()).await.unwrap();
@@ -446,7 +425,7 @@ async fn a_topic_left_is_neither_synced_nor_listed_until_opened_again() {
     assert!(node.get_open_topic(&items.id()).is_err());
     assert!(node.get_open_topic(&secrets.id()).is_err());
 
-    let again = node.subscribe_to_public_topic("items", "").await.unwrap();
+    let again = node.subscribe_to_open_topic("items", "").await.unwrap();
     assert_eq!(again.id(), items.id());
     again
         .publish("add-item", json!({ "text": "pa" }), Vec::new())
@@ -464,7 +443,7 @@ async fn a_pushed_operation_is_brought_and_notified_with_its_topic_closed() {
     let joan = open_list_through(joans_dir.path(), &joans, &martas, Some(relay.relays())).await;
     until_writable(&joan).await;
     let followed = joan
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .await
         .unwrap()
         .id();
@@ -474,7 +453,7 @@ async fn a_pushed_operation_is_brought_and_notified_with_its_topic_closed() {
         [followed]
     );
 
-    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_open_topic("items", "").await.unwrap();
     let pomes = items
         .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await

@@ -22,7 +22,7 @@ const THANK: &str =
 
 fn list(add_item: &str) -> TestTool {
     TestTool::new()
-        .public_topic("items")
+        .open_topic("items")
         .op("items", "add-item", SCHEMA, add_item)
         .op("items", "step", SCHEMA, STEP)
         .op("items", "thank", SCHEMA, THANK)
@@ -127,7 +127,7 @@ fn verdicts_after(order: &[usize]) -> Verdicts {
     let store = ToolStore::new(stricter.into(), Database::open_in_memory().unwrap()).unwrap();
     let topic: TopicId = store
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id();
     for &index in order {

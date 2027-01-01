@@ -28,7 +28,7 @@ They are two because one of them gets about (`NetworkId` and `ToolId`, in
 `crates/tool/src/ids.rs`):
 
 - **The network's id lets whoever has it in**: they can join, and work out the
-  tool's public topics, which are hashes of it. Only who has the tool has it. It
+  tool's open topics, which are hashes of it. Only who has the tool has it. It
   names the p2panda network, the topics, what goes through the relay, the pushes
   and the invite link, and on the device, the tool's record in the personal space
   and its data's folder. It has no type for the interface, so that no command
@@ -182,7 +182,7 @@ A device judges a received operation in this order:
    may have been written after more rule changes than itself. Otherwise
    anybody could get around tightened rules by writing under the old ones.
 4. Schema and `validate.js`, **of the rules it was written under**. One
-   named like a change of who is in a private topic (`create-group`,
+   named like a change of who is in a private group (`create-group`,
    `add-member`, `remove-member`, `promote`, `demote`) is refused, written
    here or received: those changes are p2panda's spaces' alone, and reach
    a tool as who is in the space, never as its operations. A tool may still
@@ -479,7 +479,7 @@ be rules the tool had before, Accept is refused, as for any edit.
 
 Long-press a tool in the launcher → **Convida** opens a page with its link: as
 a QR code, as text, to copy and to share. Whoever opens the link joins the
-tool's network and sees all that is public in it. Private topics stay with
+tool's network and sees all that is public in it. Private groups stay with
 their members. Its author can reset the link there (see
 [Installing](#installing)).
 

@@ -122,7 +122,7 @@ impl ToolNode {
                 match call {
                     CallOfMutation::StoreBlob(BlobToStore { bytes, topic }) => {
                         let blob = blob_to_store(bytes, code.input, files)?;
-                        Ok(json!(writes.store_blob(blob, topic)?))
+                        Ok(json!(writes.store_blob(self, blob, topic)?))
                     }
                     CallOfMutation::ToNode(call) => writes.answer(self, call).await,
                 }

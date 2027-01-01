@@ -14,7 +14,7 @@ screen first.
 Rewrite this section for the tool you make, and keep it true: it is what the
 next agent reads to change the tool without breaking its data.
 
-A shared list where each item has comments. Two public topic types:
+A shared list where each item has comments. Two open topic types:
 
 `topic('items')`, one for the whole tool:
 

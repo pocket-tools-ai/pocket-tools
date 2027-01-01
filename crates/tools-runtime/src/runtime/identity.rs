@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tool::{
-    DefinitionHash, Op, Tool, ToolBundle, ToolId, TopicId, api::Base64,
+    DefinitionHash, Op, Tool, ToolBundle, ToolId, TopicId,
+    api::{Base64, CreateGroupOptions},
     queries_and_mutations::Definition,
 };
 use tool_node::{ToolNode, ToolNodeError, ToolTopic};
@@ -73,24 +74,24 @@ impl ToolsRuntime {
         name: &str,
         avatar: AvatarChange,
     ) -> Result<(), ToolsRuntimeError> {
-        // One at a time: two first ones would each start a private topic.
+        // One at a time: two first ones would each start a private group.
         let _changing = self.changing.lock().await;
         let tool_id = self.identity_tool_id().ok_or_else(|| {
             ToolsRuntimeError::Refused("there is no identity tool to save it in".to_string())
         })?;
         let tool = self.compiled_tool(tool_id).await?;
         self.with_node(tool, async |node| {
-            let private_topic = get_or_create_identity_topic(node).await?;
+            let private_group = get_or_create_identity_topic(node).await?;
             let avatar = match avatar {
                 AvatarChange::LeftAsItWas => {
-                    let saved = node.own_last_op(&private_topic.id())?;
+                    let saved = node.own_last_op(&private_group.id())?;
                     saved.and_then(|op| op.written.blobs.first().copied())
                 }
                 AvatarChange::Removed => None,
                 AvatarChange::Replaced { jpeg_base64 } => {
                     let Base64(jpeg) = serde_json::from_value(json!(jpeg_base64))
                         .map_err(|error| ToolsRuntimeError::Refused(error.to_string()))?;
-                    let topic = Some(private_topic.id());
+                    let topic = Some(private_group.id());
                     let blob = node.store_blob(jpeg, "image/jpeg", topic).await?;
                     // What is saved must never name a picture the device could
                     // lose.
@@ -98,7 +99,7 @@ impl ToolsRuntime {
                     Some(blob)
                 }
             };
-            private_topic
+            private_group
                 .publish(
                     SET_IDENTITY_OP_TYPE,
                     json!({ "name": name }),
@@ -229,19 +230,22 @@ fn topic_id_of_identity(node: &ToolNode) -> Result<Option<TopicId>, ToolNodeErro
         .list_topics()?
         .into_iter()
         .find_map(|topic| match topic {
-            Topic::Private { id, topic_type } if topic_type == IDENTITY_TOPIC_TYPE => Some(id),
+            Topic::Group { id, topic_type } if topic_type == IDENTITY_TOPIC_TYPE => Some(id),
             _ => None,
         }))
 }
 
 /// Made the first time the person says who they are.
 async fn get_or_create_identity_topic(node: &ToolNode) -> Result<ToolTopic, ToolNodeError> {
-    let private_topic = match topic_id_of_identity(node)? {
+    let private_group = match topic_id_of_identity(node)? {
         Some(id) => node.get_open_topic(&id)?,
-        None => node.create_private_topic(IDENTITY_TOPIC_TYPE).await?,
+        None => {
+            node.create_group(IDENTITY_TOPIC_TYPE, CreateGroupOptions { private: true })
+                .await?
+        }
     };
-    private_topic.wait_until_joined().await?;
-    Ok(private_topic)
+    private_group.wait_until_joined().await?;
+    Ok(private_group)
 }
 
 fn saved_identity(node: &ToolNode) -> Result<Option<Op>, ToolNodeError> {

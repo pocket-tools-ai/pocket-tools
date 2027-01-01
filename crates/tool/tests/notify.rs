@@ -252,7 +252,7 @@ fn a_notification_is_in_the_language_of_whoever_gets_it() {
         )
         .file("translations/ca.json", r#"{ "messages": { "new_word": "Paraula nova: {word}" } }"#)
         .file("translations/en.json", r#"{ "messages": { "new_word": "New word: {word}" } }"#)
-        .public_topic("words")
+        .open_topic("words")
         .op(
             "words",
             "add-word",

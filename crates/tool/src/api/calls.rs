@@ -67,22 +67,24 @@ pub enum HostCall {
         message_type: String,
         payload: Value,
     },
-    /// A space is a private topic.
-    CreateSpace {
+    CreateGroup {
         topic_type: String,
+        options: CreateGroupOptions,
     },
-    JoinSpace {
+    /// Whoever joins need not say whether it is private: the group does.
+    JoinGroup {
         topic_type: String,
         topic_id: TopicId,
     },
-    /// Empty until this device is in the topic.
+    /// Of a private group, empty until this device is in it.
     GetMembers {
         topic_id: TopicId,
     },
     MyKeyBundle {},
     AddMember {
         topic_id: TopicId,
-        key_bundle: String,
+        /// Their id, or their key bundle, which a private group needs.
+        member: String,
         #[serde(default, deserialize_with = "default_if_null")]
         access: Access,
     },
@@ -314,9 +316,16 @@ impl<'de> Deserialize<'de> for Base64 {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct StoreBlobOptions {
-    /// A private topic must be given: the bytes are encrypted for it first,
+    /// A private group must be given: the bytes are encrypted for it first,
     /// and the hash is of the encrypted bytes.
     pub topic: Option<TopicId>,
+}
+
+/// It has no default, so nobody writes for everyone to read without saying so.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreateGroupOptions {
+    pub private: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

@@ -1,7 +1,6 @@
-use std::sync::Arc;
+use std::{str::FromStr, sync::Arc};
 
-use futures::StreamExt;
-use p2panda::{spaces::SpaceSubscription, streams::StreamEvent};
+use p2panda::spaces::SpaceSubscription;
 use p2panda_store::SqliteStore;
 use serde_json::Value;
 use tokio::sync::{broadcast, watch};
@@ -17,9 +16,8 @@ use crate::{
     ephemeral::receive_ephemeral_messages,
     ingest::{ingest_arriving_operations, publish_and_ingest},
     open_topic::{
-        EphemeralPublisher, EphemeralSubscription, Membership, OpenTopic, OpenTopics,
-        SyncingPrivateTopic, SyncingPublicTopic, SyncingTopic, Task, access_level,
-        ephemeral_stream, spawn,
+        EphemeralPublisher, EphemeralSubscription, KnownGroup, Membership, OpenTopic, OpenTopics,
+        SyncingGroup, SyncingOpenTopic, SyncingTopic, Task, access_level, ephemeral_stream, spawn,
     },
     p2panda_ids::{author, verifying_key},
 };
@@ -43,17 +41,17 @@ impl ToolTopics {
         }
         let opening = Box::pin(async {
             match topic {
-                Topic::Public { .. } => self.open_public(topic).await,
-                Topic::Private { .. } => self.open_private(topic).await,
+                Topic::Open { .. } => self.open_open_topic(topic).await,
+                Topic::Group { .. } => self.open_group(topic).await,
             }
         });
         let open = self.open_topics.get_or_open(id, opening).await?;
         Ok(self.tool_topic_of(open))
     }
 
-    async fn open_public(&self, topic: &Topic) -> Result<OpenTopic, ToolNodeError> {
+    async fn open_open_topic(&self, topic: &Topic) -> Result<OpenTopic, ToolNodeError> {
         let id = topic.id();
-        let (public, operations) = SyncingPublicTopic::open(&self.p2panda, id).await?;
+        let (open, operations) = SyncingOpenTopic::open(&self.p2panda, id).await?;
         let ingesting =
             ingest_arriving_operations(self.store.clone(), id, operations, ingest_envelope);
         let (ephemeral, ephemeral_messages) = ephemeral_stream(&self.p2panda, &id).await?;
@@ -66,61 +64,54 @@ impl ToolTopics {
         );
         Ok(OpenTopic {
             id,
-            syncing: SyncingTopic::Public(public),
+            syncing: SyncingTopic::Open(open),
             ephemeral,
             _tasks: vec![ingesting, receiving_ephemeral],
         })
     }
 
-    async fn open_private(&self, topic: &Topic) -> Result<OpenTopic, ToolNodeError> {
+    async fn open_group(&self, topic: &Topic) -> Result<OpenTopic, ToolNodeError> {
         let id = topic.id();
         let ephemeral = ephemeral_stream(&self.p2panda, &id).await?;
-        let (private, operations) =
-            SyncingPrivateTopic::open(&self.p2panda, id, self.signed_logs.clone()).await?;
-        Ok(self.handle_incoming_of_private(topic, private, operations, ephemeral))
+        let opening = SyncingGroup::open(&self.p2panda, id, self.signed_logs.clone());
+        let (group, operations) = Box::pin(opening).await?;
+        Ok(self.handle_incoming_of_group(topic, group, operations, ephemeral))
     }
 
-    pub(crate) async fn create_private(
+    pub(crate) async fn create_group(
         self: &Arc<Self>,
         topic_type: &str,
-        id: TopicId,
+        group: NewGroup,
     ) -> Result<ToolTopic, ToolNodeError> {
-        if !self.store.topics.is_private(topic_type)? {
-            return Err(StoreError::PublicTopicType(topic_type.to_string()).into());
+        if !self.store.topics.is_group(topic_type)? {
+            return Err(StoreError::OpenTopicType(topic_type.to_string()).into());
         }
-        let (private, operations) = Box::pin(SyncingPrivateTopic::create(
-            &self.p2panda,
-            id,
-            self.signed_logs.clone(),
-        ))
-        .await?;
+        let logs = self.signed_logs.clone();
+        let (id, syncing, operations) = match group {
+            NewGroup::Private(id) => {
+                let creating = SyncingGroup::create_private(&self.p2panda, id, logs);
+                let (syncing, operations) = Box::pin(creating).await?;
+                (id, syncing, operations)
+            }
+            NewGroup::Public => Box::pin(SyncingGroup::create_public(&self.p2panda, logs)).await?,
+        };
         let ephemeral = ephemeral_stream(&self.p2panda, &id).await?;
-        let topic = self
-            .store
-            .topics
-            .subscribe_to_private_topic(topic_type, id)?;
-        let open = self.handle_incoming_of_private(&topic, private, operations, ephemeral);
+        let topic = self.store.topics.subscribe_to_group(topic_type, id)?;
+        let open = self.handle_incoming_of_group(&topic, syncing, operations, ephemeral);
         let open = self.open_topics.get_or_open(id, async { Ok(open) }).await?;
         Ok(self.tool_topic_of(open))
     }
 
-    fn handle_incoming_of_private(
+    fn handle_incoming_of_group(
         &self,
         topic: &Topic,
-        private: SyncingPrivateTopic,
+        group: SyncingGroup,
         operations: SpaceSubscription<Envelope>,
         (ephemeral, ephemeral_messages): (EphemeralPublisher, EphemeralSubscription),
     ) -> OpenTopic {
         let id = topic.id();
-        let membership = private.membership.clone();
-        let operations = operations.inspect(move |event| {
-            if let StreamEvent::Space { members, .. } = event {
-                membership.set_members_if_joined(members.clone());
-            }
-        });
-        let ingesting =
-            ingest_arriving_operations(self.store.clone(), id, operations, ingest_envelope);
-        let membership = private.membership.clone();
+        let ingesting = group.ingest_arriving(self.store.clone(), operations);
+        let membership = group.membership.clone();
         let from_who_may_write =
             tokio_stream::StreamExt::filter(ephemeral_messages, move |gossiped| {
                 membership.may_write(&author(&gossiped.author()))
@@ -132,10 +123,10 @@ impl ToolTopics {
             topic.clone(),
             from_who_may_write,
         );
-        let sending_member_changes = self.send_member_changes(id, private.membership.members());
+        let sending_member_changes = self.send_member_changes(id, group.membership.members());
         OpenTopic {
             id,
-            syncing: SyncingTopic::Private(private),
+            syncing: SyncingTopic::Group(group),
             ephemeral,
             _tasks: vec![ingesting, sending_member_changes, receiving_ephemeral],
         }
@@ -195,8 +186,22 @@ impl ToolTopic {
         self.open.id
     }
 
-    pub fn is_private(&self) -> bool {
-        self.open.membership().is_some()
+    /// Waits a moment for a group that has not said yet.
+    pub async fn is_private(&self) -> Result<bool, ToolNodeError> {
+        let Some(membership) = self.open.membership() else {
+            return Ok(false);
+        };
+        let known = membership.wait_until_known().await?;
+        Ok(matches!(known, KnownGroup::Private(_)))
+    }
+
+    /// None while it has not said yet.
+    pub(crate) fn is_known_private(&self) -> Option<bool> {
+        let Some(membership) = self.open.membership() else {
+            return Some(false);
+        };
+        let known = membership.known().ok()?;
+        Some(matches!(known, KnownGroup::Private(_)))
     }
 
     pub async fn publish(
@@ -210,13 +215,35 @@ impl ToolTopic {
         self.check_can_name(&blobs).await?;
         let envelope =
             validated_envelope_to_publish(&topics.store, &topics.me, &id, op_type, payload, blobs)?;
-        let publishing = Box::pin(self.open.publish(envelope.clone()));
+        let publishing = Box::pin(self.open.publish(envelope.clone(), &topics.me));
         publish_and_ingest(&topics.store, &id, &envelope, ingest_envelope, publishing).await
+    }
+
+    /// As an app other than ours could: only the others' devices refuse it.
+    #[cfg(feature = "testing")]
+    pub async fn publish_without_being_a_member(
+        &self,
+        op_type: &str,
+        payload: Value,
+    ) -> Result<(), ToolNodeError> {
+        let topics = &self.topics;
+        let SyncingTopic::Group(group) = &self.open.syncing else {
+            return Err(ToolNodeError::NotAGroup(self.id()));
+        };
+        let envelope = validated_envelope_to_publish(
+            &topics.store,
+            &topics.me,
+            &self.id(),
+            op_type,
+            payload,
+            Vec::new(),
+        )?;
+        group.publish_without_checking_membership(envelope).await
     }
 
     pub(crate) async fn check_can_name(&self, blobs: &[BlobHash]) -> Result<(), ToolNodeError> {
         self.topics.blobs.has_all(blobs).await?;
-        if self.is_private() {
+        if self.is_private().await? {
             self.check_stored_for_this_topic(blobs)?;
         }
         Ok(())
@@ -226,8 +253,8 @@ impl ToolTopic {
     fn check_stored_for_this_topic(&self, blobs: &[BlobHash]) -> Result<(), ToolNodeError> {
         for blob in blobs {
             let stored = self.topics.store.stored_blobs.get(blob)?;
-            if stored.and_then(|stored| stored.private_topic) != Some(self.id()) {
-                return Err(ToolNodeError::NotStoredForPrivateTopic(*blob));
+            if stored.and_then(|stored| stored.private_group) != Some(self.id()) {
+                return Err(ToolNodeError::NotStoredForPrivateGroup(*blob));
             }
         }
         Ok(())
@@ -237,7 +264,7 @@ impl ToolTopic {
         let Some(membership) = self.open.membership() else {
             return Ok(());
         };
-        membership.joined_space()?;
+        membership.known()?;
         if !membership.may_write(&self.topics.me) {
             return Err(ToolNodeError::MayNotWrite);
         }
@@ -263,65 +290,99 @@ impl ToolTopic {
     pub(crate) fn membership(&self) -> Result<&Membership, ToolNodeError> {
         self.open
             .membership()
-            .ok_or_else(|| ToolNodeError::NotPrivate(self.id()))
+            .ok_or_else(|| ToolNodeError::NotAGroup(self.id()))
     }
 
-    /// Even a private topic this device was in before is joined again only a
+    /// Even a private group this device was in before is joined again only a
     /// moment after the node opens, and until then publishing is refused.
     pub async fn wait_until_joined(&self) -> Result<(), ToolNodeError> {
-        self.membership()?.wait_until_joined().await?;
+        self.membership()?.wait_until_known().await?;
         Ok(())
     }
 
-    /// Empty until this device is in the topic.
+    /// Of a private group, empty until this device is in it.
     pub fn members(&self) -> Result<watch::Receiver<Vec<Member>>, ToolNodeError> {
         Ok(self.membership()?.members())
     }
 
-    pub async fn add_member(
-        &self,
-        key_bundle: &str,
-        access: Access,
-    ) -> Result<Author, ToolNodeError> {
+    /// `member` is their key bundle or, in a public group, only their id too.
+    pub async fn add_member(&self, member: &str, access: Access) -> Result<Author, ToolNodeError> {
         let membership = self.membership()?;
-        let member = read_key_bundle(key_bundle)?;
-        let member_id = member.id();
-        self.topics
-            .p2panda
-            .register_member(member)
-            .await
-            .map_err(ToolNodeError::space)?;
-        let space = membership.joined_space()?;
-        Box::pin(space.add(member_id, access_level(access)))
-            .await
-            .map_err(ToolNodeError::space)?;
+        let member: MemberToAdd = member.parse()?;
+        let added = member.author();
+        match (membership.known()?, member) {
+            (KnownGroup::Public(group), _) => {
+                let member = verifying_key(&added).ok_or(ToolNodeError::NobodysKey(added))?;
+                Box::pin(group.add(member, access_level(access))).await?;
+            }
+            (KnownGroup::Private(space), MemberToAdd::KeyBundle(member)) => {
+                let member_id = member.id();
+                let registered = self.topics.p2panda.register_member(*member).await;
+                registered.map_err(ToolNodeError::group)?;
+                Box::pin(space.add(member_id, access_level(access)))
+                    .await
+                    .map_err(ToolNodeError::group)?;
+            }
+            (KnownGroup::Private(_), MemberToAdd::Id(_)) => {
+                return Err(ToolNodeError::NeedsKeyBundle);
+            }
+        }
         membership.refresh_members().await;
-        Ok(author(&member_id))
+        Ok(added)
     }
 
-    /// Only what is written from then on is out of the member's reach.
+    /// In a private group, only what is written from then on is out of their reach.
     pub async fn remove_member(&self, member: &Author) -> Result<(), ToolNodeError> {
         let membership = self.membership()?;
         let member = verifying_key(member).ok_or(ToolNodeError::NobodysKey(*member))?;
-        let space = membership.joined_space()?;
-        Box::pin(space.remove(member))
-            .await
-            .map_err(ToolNodeError::space)?;
+        match membership.known()? {
+            KnownGroup::Public(group) => Box::pin(group.remove(member)).await?,
+            KnownGroup::Private(space) => {
+                let removed = Box::pin(space.remove(member)).await;
+                removed.map_err(ToolNodeError::group)?;
+            }
+        }
         membership.refresh_members().await;
         Ok(())
     }
 }
 
-fn read_key_bundle(key_bundle: &str) -> Result<p2panda::spaces::Member, ToolNodeError> {
-    let bytes = hex::decode(key_bundle).map_err(|_| ToolNodeError::NotAKeyBundle)?;
-    p2panda::spaces::Member::from_bytes(&bytes).map_err(|_| ToolNodeError::NotAKeyBundle)
+pub(crate) enum NewGroup {
+    Private(TopicId),
+    /// Its id comes from what creates it.
+    Public,
 }
 
-pub(crate) fn owner_of_key_bundle(key_bundle: &str) -> Result<Author, ToolNodeError> {
-    Ok(author(&read_key_bundle(key_bundle)?.id()))
+pub(crate) enum MemberToAdd {
+    Id(Author),
+    /// Also what a private group is encrypted for them with.
+    KeyBundle(Box<p2panda::spaces::Member>),
+}
+
+impl MemberToAdd {
+    pub(crate) fn author(&self) -> Author {
+        match self {
+            MemberToAdd::Id(id) => *id,
+            MemberToAdd::KeyBundle(member) => author(&member.id()),
+        }
+    }
+}
+
+impl FromStr for MemberToAdd {
+    type Err = ToolNodeError;
+
+    fn from_str(text: &str) -> Result<Self, ToolNodeError> {
+        if let Ok(id) = text.parse() {
+            return Ok(MemberToAdd::Id(id));
+        }
+        let bytes = hex::decode(text).map_err(|_| ToolNodeError::NotAMemberToAdd)?;
+        p2panda::spaces::Member::from_bytes(&bytes)
+            .map(|member| MemberToAdd::KeyBundle(Box::new(member)))
+            .map_err(|_| ToolNodeError::NotAMemberToAdd)
+    }
 }
 
 /// Anyone may choose one: what matters is that nobody had it before.
-pub(crate) fn new_private_topic_id() -> TopicId {
+pub(crate) fn new_private_group_id() -> TopicId {
     TopicId::from(*p2panda::Topic::random().as_bytes())
 }

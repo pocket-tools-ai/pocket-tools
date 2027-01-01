@@ -53,7 +53,7 @@ The same way the app does, with the same code:
    so it offers both, stays open while the app is downloaded, and closes if
    the page goes out of sight after the second, as when the app opens over
    it. Without the app that does nothing, or Safari says that it can't open
-   the link. Private topics are never shown: the viewer's key joins none.
+   the link. Private groups are never shown: the viewer's key joins none.
 
 The page around the tool has nothing of its own on screen: the tool takes
 all of it. Its Framework7 (core and the dialog) is bundled from the

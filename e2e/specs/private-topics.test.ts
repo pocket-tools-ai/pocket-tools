@@ -15,7 +15,7 @@ import {
 } from '../setup/tool-api.ts';
 import { toolFile } from '../setup/tool-files.ts';
 
-describe('a private topic, between the people in it', () => {
+describe('a private group, between the people in it', () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
 	let marta: App;
@@ -33,10 +33,10 @@ describe('a private topic, between the people in it', () => {
 	});
 
 	step('one starts a private list and adds the other', async () => {
-		martasList = (await callTool(marta, 'createSpace', 'lists')) as string;
+		martasList = (await callTool(marta, 'createGroup', 'lists')) as string;
 		joansList = (await callTool(
 			joan,
-			'joinSpace',
+			'joinGroup',
 			'lists',
 			martasList,
 		)) as string;
@@ -69,8 +69,8 @@ describe('a private topic, between the people in it', () => {
 
 	step('someone removed gets nothing written after', async () => {
 		// It shows when what Marta writes after has reached Joan.
-		const ourList = (await callTool(marta, 'createSpace', 'lists')) as string;
-		await callTool(joan, 'joinSpace', 'lists', ourList);
+		const ourList = (await callTool(marta, 'createGroup', 'lists')) as string;
+		await callTool(joan, 'joinGroup', 'lists', ourList);
 		const joansBundle = (await callTool(joan, 'myKeyBundle')) as string;
 		await callTool(marta, 'addMember', ourList, joansBundle, 'write');
 		await untilMembers(joan, ourList, 2);

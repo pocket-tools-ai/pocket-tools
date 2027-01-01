@@ -71,7 +71,7 @@ async fn import<M: Serialize>(
     processed.await.map_err(ToolNodeError::relay)
 }
 
-/// A private topic's members changing counts, as it writes to its space.
+/// A private group's members changing counts, as it writes to its space.
 struct SyncTriggers {
     store: broadcast::Receiver<StoreEvent>,
     node: broadcast::Receiver<NodeEvent>,

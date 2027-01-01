@@ -10,7 +10,7 @@ impl ToolNode {
         self.store.copy_in_memory()
     }
 
-    /// For a private topic the bytes are encrypted first, so the hash is the
+    /// For a private group the bytes are encrypted first, so the hash is the
     /// ciphertext's. Kept only until the node closes, unless an operation names
     /// them.
     pub async fn store_blob(
@@ -19,21 +19,21 @@ impl ToolNode {
         mime: &str,
         topic: Option<TopicId>,
     ) -> Result<BlobHash, ToolNodeError> {
-        let private_topic = match &topic {
+        let private_group = match &topic {
             None => None,
             Some(topic) => match self.topics.get(topic) {
-                Some(open) => open.is_private().then_some(open),
+                Some(open) => open.is_private().await?.then_some(open),
                 None if self.store.topics.topic_type(topic)?.is_some() => None,
                 None => return Err(StoreError::UnknownTopic(topic.to_string()).into()),
             },
         };
-        let bytes = match &private_topic {
+        let bytes = match &private_group {
             Some(topic) => topic.membership()?.encrypt_blob(&bytes).await?,
             None => bytes,
         };
         let stored = StoredBlob {
             mime: mime.to_string(),
-            private_topic: private_topic.map(|topic| topic.id()),
+            private_group: private_group.map(|topic| topic.id()),
         };
         self.blobs().store(bytes, &stored).await
     }
@@ -44,7 +44,7 @@ impl ToolNode {
         };
         let topic = kept.of_topic.and_then(|topic| self.topics.get(&topic));
         let bytes = match topic {
-            Some(topic) if topic.is_private() => {
+            Some(topic) if topic.is_private().await? => {
                 topic.membership()?.decrypt_blob(&kept.bytes).await?
             }
             _ => kept.bytes,
@@ -63,11 +63,9 @@ impl ToolNode {
         Ok(match call {
             HostCall::Me {} => json!(self.author()),
             HostCall::Manifest {} => json!(self.tool().manifest()),
-            HostCall::Topic { topic_type, key } => json!(
-                self.subscribe_to_public_topic(&topic_type, &key)
-                    .await?
-                    .id()
-            ),
+            HostCall::Topic { topic_type, key } => {
+                json!(self.subscribe_to_open_topic(&topic_type, &key).await?.id())
+            }
             HostCall::StoreBlob {
                 bytes,
                 mime,
@@ -94,13 +92,16 @@ impl ToolNode {
                 let topic = self.get_open_topic(&topic_id)?;
                 json!(topic.send_ephemeral(&message_type, payload).await?)
             }
-            HostCall::CreateSpace { topic_type } => {
-                json!(self.create_private_topic(&topic_type).await?.id())
+            HostCall::CreateGroup {
+                topic_type,
+                options,
+            } => {
+                json!(self.create_group(&topic_type, options).await?.id())
             }
-            HostCall::JoinSpace {
+            HostCall::JoinGroup {
                 topic_type,
                 topic_id,
-            } => json!(self.join_private_topic(&topic_type, topic_id).await?.id()),
+            } => json!(self.join_group(&topic_type, topic_id).await?.id()),
             HostCall::GetMembers { topic_id } => {
                 let topic = self.get_open_topic(&topic_id)?;
                 let members = topic.members()?.borrow().clone();
@@ -109,11 +110,11 @@ impl ToolNode {
             HostCall::MyKeyBundle {} => json!(self.key_bundle().await?),
             HostCall::AddMember {
                 topic_id,
-                key_bundle,
+                member,
                 access,
             } => {
                 let topic = self.get_open_topic(&topic_id)?;
-                json!(topic.add_member(&key_bundle, access).await?)
+                json!(topic.add_member(&member, access).await?)
             }
             HostCall::RemoveMember { topic_id, member } => {
                 let topic = self.get_open_topic(&topic_id)?;
