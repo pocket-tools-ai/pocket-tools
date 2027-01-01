@@ -104,7 +104,7 @@ e2e *ARGS:
     root=$PWD
     cd e2e
     nix shell --inputs-from "$root" "${tools[@]}" -c \
-        bash -c 'CHROME_BIN=$(command -v chromium) CHROMEDRIVER=$(command -v chromedriver) xvfb-run -a -s "-screen 0 420x820x24" for part in a b c; do cp specs/a-shared-list.test.ts specs/part-$part.test.ts; done; for p in 1 2; do PART=$p node --test --test-concurrency=3 "specs/part-*.test.ts" || true; done' _ {{ ARGS }}
+        bash -c 'CHROME_BIN=$(command -v chromium) CHROMEDRIVER=$(command -v chromedriver) xvfb-run -a -s "-screen 0 420x820x24" pnpm test "$@"' _ {{ ARGS }}
 
 # screenshot every screen of an e2e build in each platform's look, to work on
 # how the app looks

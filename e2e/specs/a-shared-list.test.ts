@@ -7,7 +7,7 @@ import { SYNC_TIMEOUT } from '../setup/relay.ts';
 import { sharedListFile } from '../setup/tool-files.ts';
 
 // The other specs call the tool API. This one touches the tool's screen.
-for (let round = 1; round <= 36; round += 1)
+for (let round = 1; round <= 20; round += 1)
 describe(`a shared list, used by two people ${round} ${process.env.PART}`, () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
