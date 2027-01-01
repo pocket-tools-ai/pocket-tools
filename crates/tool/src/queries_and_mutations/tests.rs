@@ -224,9 +224,8 @@ fn a_mutation_stores_files_of_its_input_and_bytes_of_other_tools() {
 
 #[test]
 fn only_the_files_an_input_names_are_its() {
-    let input = json!({ "photos": [{ "$file": 2 }], "text": "pa" });
-    assert!(input_names_file(&input, 2));
-    assert!(!input_names_file(&input, 0));
+    let input = json!({ "photos": [{ "$file": 2 }, { "$file": 0 }], "text": "pa" });
+    assert_eq!(files_named_in(&input), BTreeSet::from([0, 2]));
 }
 
 #[test]

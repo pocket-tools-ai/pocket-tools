@@ -40,9 +40,9 @@ open: the relay has it encrypted, the picture too.
 
 ## How a tool uses it
 
-It has the definition in `identity/functions/identity/definition.json`, word for
-word, in its `external-functions/`, and calls
-`callOne('identity', {})`, which gives `{ name, avatar }`: `avatar` is a JPEG in
+A query or a mutation of its own has the definition in
+`identity/queries/identity/definition.json`, word for word, in its
+`external-queries/`, and calls `ctx.queryTool('identity', {})`, which gives `{ name, avatar }`: `avatar` is a JPEG in
 base64, or missing.
 
 What the others in a tool see is **the tool's own copy**, an operation in one of

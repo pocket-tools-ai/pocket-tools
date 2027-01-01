@@ -8,8 +8,16 @@ queries/<name>/index.js      export function query(input, ctx) { return output; 
 mutations/<name>/index.js    export function mutate(input, ctx) { return output; }
 ```
 
-They are code of the tool's own: no other tool can call them. What other tools
-can call is a function, in [Bridged calls](bridged-calls.md).
+Beside its `index.js`, each can have more:
+
+```
+definition.json                  other tools can call it
+external-queries/<name>.json     what it reads in another tool
+external-mutations/<name>.json   what it changes in another tool; only in a mutation
+```
+
+Without a definition it is only for the tool's own page. How tools call each
+other is in [Bridged calls](bridged-calls.md).
 
 ## The domain
 
@@ -43,14 +51,16 @@ It runs in the sandbox the rules run in: no network, no clock, nothing kept
 between runs, and it is synchronous. Both have, in `ctx`:
 
 `me`, `topic`, `listTopics`, `allLogsForTopic`, `getLog`, `getLogByTimestamp`,
-`getMembers`, `readBlob` and `translate`, as the page knows them.
+`getMembers`, `readBlob` and `translate`, as the page knows them, and
+`queryTool` and `queryTools`, for other tools.
 
 A mutation also has:
 
 | Call | When it happens |
 | --- | --- |
 | `createOperation(topicId, type, payload, { blobs })` | On publishing. Returns the operation |
-| `storeBlob(file, { topic })` | At once. Let go when the tool closes unless an operation names it |
+| `storeBlob(file, { topic })`, or `storeBlob(base64, { topic, mime })` | At once. Let go when the tool closes unless an operation names it |
+| `mutateTool(name, input, { tool })` | On publishing, with the rest |
 | `createSpace`, `joinSpace`, `addMember`, `removeMember`, `myKeyBundle` | At once |
 
 ## How a mutation writes
@@ -71,8 +81,8 @@ must be put there whole, not cut or hashed.
 
 All mutations of the app wait for the same turn. So what one reads is still so
 when it writes, and there is never a mutation waiting for another that waits
-for it. Operations that come from other people don't wait. Functions that write,
-which other tools call, take the same turn. What a page writes itself, with
+for it. What it calls in other tools runs in its turn. Operations that come from
+other people don't wait. What a page writes itself, with
 `createOperation`, doesn't: once it can't, everything will.
 
 Closing a tool waits for the mutation it is in the middle of.
@@ -81,8 +91,16 @@ Closing a tool waits for the mutation it is in the middle of.
 
 While a query runs, the node notes what it read: a topic, who is in one, or
 which topics there are. The page gets that with the output, and runs the query
-again when it hears that one of those changed. It is kept nowhere: a page
-opened again runs its queries again.
+again when it hears that one of those changed.
+
+What it read in **other tools** the page is not told. The runtime keeps it, by
+the name the page follows the query by, and tells the page only that the
+query is outdated. It is also when a tool is installed, deleted or changes
+version, or the person changes which ones may be called. The network of each
+tool it read stays open while it is followed, and ten seconds more, so that
+what others write there arrives.
+
+None of it is kept: a page opened again runs its queries again.
 
 ## What is not all or none yet
 
@@ -91,7 +109,8 @@ opened again runs its queries again.
   once p2panda lets a caller give it one. SQLite can already commit several
   files at once (`ATTACH`, without WAL).
 - **Topics.** Following one, starting a private one and changing its members
-  happen at once, so they stay if the mutation fails later.
+  happen at once, so they stay if the mutation fails later. They are done again
+  if it runs again because the person had to decide something.
 
 ## Where the code is
 
@@ -99,6 +118,7 @@ opened again runs its queries again.
 | --- | --- |
 | `crates/tool`, `queries_and_mutations` | Their code, what it may call, and what a query read |
 | `crates/tool-node`, `queries_and_mutations` | Running them on a tool's data, and publishing |
-| `crates/tools-runtime`, `mutations` | One mutation at a time |
+| `crates/tools-runtime`, `own_code` | One mutation at a time |
+| `crates/tools-runtime`, `followed_queries` | What followed queries read in other tools |
 | `crates/tool-editor`, `simulated_backend` | Running those of a draft |
 | `toolkit/api.js` | `query`, `get` and `mutate` |

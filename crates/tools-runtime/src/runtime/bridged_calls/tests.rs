@@ -3,7 +3,7 @@ use std::{collections::VecDeque, sync::Mutex, time::Duration};
 use serde_json::{Value, json};
 use tool::{
     ToolId,
-    api::OwnCodeCall,
+    api::{Base64, InputFile, OwnCodeCall},
     testing::{TestTool, definition},
 };
 
@@ -680,6 +680,45 @@ async fn code_that_catches_what_the_person_has_to_decide_publishes_nothing() {
     marta.will_say(Says::Only(vec![pantry]));
     page.change(&json!({ "text": "oli" })).await.unwrap();
     assert!(read_items(&device, compra).await.is_empty());
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_goes_only_to_who_it_is_given() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let keep = definition("keep", json!({ "destructiveHint": false }));
+    let keeps = "export function mutate({ photo }, ctx) {
+        return { hash: ctx.storeBlob(photo, { topic: ctx.topic('items') }) };
+    }";
+    let album = shopping_list().mutation_for_other_tools("keep", &keep, keeps);
+    let album = device.create(album).await;
+    let sends = "export function mutate({ made }, ctx) {
+        return ctx.mutateTool('keep', { photo: made ?? { $file: 0 } });
+    }";
+    let diary =
+        shopping_list()
+            .mutation("send", sends)
+            .external_mutation("mutations/send", "keep", &keep);
+    let diary = device.create(diary).await;
+    let page = page(&device, diary, &marta).await;
+    marta.will_say(Says::Only(vec![album]));
+    let send = async |input: Value| {
+        page.run(OwnCodeCall::Mutate {
+            name: "send".to_string(),
+            input,
+            files: vec![InputFile {
+                bytes: Base64(b"a photo".to_vec()),
+                mime: "image/png".to_string(),
+            }],
+        })
+        .await
+    };
+
+    let kept = send(json!({ "made": { "$file": 0 } })).await.unwrap();
+    assert!(kept["hash"].is_string());
+    let refused = send(json!({})).await.unwrap_err();
+    assert!(refused.contains("was not given"), "{refused}");
     device.close().await;
 }
 

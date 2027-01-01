@@ -83,7 +83,7 @@ export const commands = {
 	/**  `old` must be in the file exactly once. */
 	attemptEditFile: (editorId: string, path: string, old: string, replacement: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_edit_file", { editorId, path, old, replacement }, options),
 	attemptDeleteFile: (editorId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_delete_file", { editorId, path }, options),
-	attemptTryFunction: (editorId: string, functionName: string, input: Value, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_try_function", { editorId, functionName, input }, options),
+	attemptTryQueryOrMutation: (editorId: string, folder: string, input: Value, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_try_query_or_mutation", { editorId, folder, input }, options),
 	/**  `page` is what the interface found when it rendered the attempt's files. */
 	attemptCheck: (editorId: string, page: RenderOutcome, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_check", { editorId, page }, options),
 	/**  Saves rendering the page for `attempt_failing_check` when nothing changed. */
@@ -113,14 +113,14 @@ export const commands = {
 	openTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("open_tool", { toolId }, options),
 	closeTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_tool", { toolId }, options),
 	/**
-	 *  The last four are what the person said of calls to other tools and of external domains, which
-	 *  the interface keeps while the tool is open.
+	 *  The last two are what the person said of calls to other tools and of external domains, which the
+	 *  interface keeps while the tool is open.
 	 */
-	toolCall: (origin: CallOrigin, method: string, args: Value[], leftUndecided: UndecidedCall[], allowedForNow: AllowedForNow[], confirmedTarget: string | null, externalDomainsAllowedForNow: ExternalDomain[], options?: InvokeOptions) => __TAURI_INVOKE<ToolCallAnswer>("tool_call", { origin, method, args, leftUndecided, allowedForNow, confirmedTarget, externalDomainsAllowedForNow }, options),
+	toolCall: (origin: CallOrigin, method: string, args: Value[], decisions: PersonsDecisions, externalDomainsAllowedForNow: ExternalDomain[], options?: InvokeOptions) => __TAURI_INVOKE<ToolCallAnswer>("tool_call", { origin, method, args, decisions, externalDomainsAllowedForNow }, options),
 	getBridgedCallPermissions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<BridgedCallPermissions[]>("get_bridged_call_permissions", { toolId }, options),
 	/**  Of a tool in neither list nothing is decided. */
-	setBridgedCallPermissions: (caller: string, functionHash: string, granted: string[], denied: string[], options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_bridged_call_permissions", { caller, functionHash, granted, denied }, options),
-	setPreferredBridgedCallTarget: (caller: string, functionHash: string, target: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_preferred_bridged_call_target", { caller, functionHash, target }, options),
+	setBridgedCallPermissions: (caller: string, definitionHash: string, granted: string[], denied: string[], options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_bridged_call_permissions", { caller, definitionHash, granted, denied }, options),
+	setPreferredBridgedCallTarget: (caller: string, definitionHash: string, target: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("set_preferred_bridged_call_target", { caller, definitionHash, target }, options),
 	answerRouteOnScreen: (requestId: number, route: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("answer_route_on_screen", { requestId, route }, options),
 	/**  Tools say things in the first of these that each has. */
 	setPreferredLanguages: (languages: PreferredLanguages, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_preferred_languages", { languages }, options),
@@ -133,6 +133,7 @@ export const events = {
 	membersChanged: makeEvent<MembersChangedEvent, MembersChangedEvent>("members-changed"),
 	newOperations: makeEvent<NewOperationsEvent, NewOperationsEvent>("new-operations"),
 	openRequestArrived: makeEvent<OpenRequestArrived, OpenRequestArrived>("open-request-arrived"),
+	queryOutdated: makeEvent<QueryOutdatedEvent, QueryOutdatedEvent>("query-outdated"),
 	routeOnScreenRequested: makeEvent<RouteOnScreenRequested, RouteOnScreenRequested>("route-on-screen-requested"),
 	toolClosed: makeEvent<ToolClosed, ToolClosed>("tool-closed"),
 };
@@ -165,7 +166,7 @@ export type AgentRequest = { kind: "change"; request: string } | { kind: "questi
 /**  Until the tool that calls is closed. Nothing is kept. */
 export type AllowedForNow = {
 	caller: string,
-	functionHash: string,
+	definitionHash: string,
 	callTargets: CallTargets,
 	targets: string[],
 };
@@ -181,7 +182,7 @@ export type AvatarChange = { kind: "leftAsItWas" } | { kind: "removed" } | { kin
 export type BridgedCallPermissions = {
 	caller: string,
 	callerName: string,
-	functionHash: string,
+	definitionHash: string,
 	title: string,
 	readOnly: boolean,
 	destructive: boolean,
@@ -234,6 +235,11 @@ export type CommitOutcome = {
 	changed: boolean,
 };
 
+export type ConfirmedChange = {
+	definitionHash: string,
+	target: string,
+};
+
 /**  The fields an error report takes. */
 export type CrashOutsideRust = {
 	name: string,
@@ -249,8 +255,8 @@ export type DecisionNeeded =
 { kind: "permissions"; permissions: BridgedCallPermissions; callTargets: CallTargets; 
 /**  If the person decides nothing. */
 targetsToCall: string[] } | 
-/**  If they agree, the call is made again with it as `confirmed_target`. */
-{ kind: "confirmation"; title: string; target: string; targetName: string };
+/**  If they agree, the call is made again with it among the `confirmed`. */
+{ kind: "confirmation"; title: string; change: ConfirmedChange; targetName: string };
 
 export type EditorMode = "creating" | 
 /**  The person's own tool. */
@@ -415,10 +421,27 @@ export type PageFinding = {
 export type Permission = "granted" | "denied";
 
 /**
+ *  What the person said that is kept nowhere: whoever makes the call again says
+ *  it each time.
+ */
+export type PersonsDecisions = {
+	leftUndecided: UndecidedCall[],
+	allowedForNow: AllowedForNow[],
+	/**  For this call only. */
+	confirmed: ConfirmedChange[],
+};
+
+/**
  *  What the person reads, the one they prefer first, as their device says it:
  *  `["ca-ES", "en"]`.
  */
 export type PreferredLanguages = string[];
+
+/**  Something a query the page follows read in another tool changed: which tool, it is not told. */
+export type QueryOutdatedEvent = {
+	origin: CallOrigin,
+	followedAs: string,
+};
 
 /**  Not finishing is the tool's to fix; having nothing to render it with is not. */
 export type RenderOutcome = ({ rendered: RenderReport }) & { couldNotRender?: never; didNotFinishWithin?: never } | ({ didNotFinishWithin: number }) & { couldNotRender?: never; rendered?: never } | ({ couldNotRender: string }) & { didNotFinishWithin?: never; rendered?: never };
@@ -504,7 +527,7 @@ export type TopicLog = {
 /**  The person was asked and left it for later: it goes to those granted already. */
 export type UndecidedCall = {
 	caller: string,
-	functionHash: string,
+	definitionHash: string,
 	callTargets: CallTargets,
 };
 

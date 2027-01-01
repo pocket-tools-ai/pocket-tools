@@ -6,7 +6,7 @@ theirs.
 ## The languages
 
 - The **original language** is the one the tool was made in: `language` in
-  `manifest.json`. What the manifest and the functions' definitions say is in it.
+  `manifest.json`. What the manifest and the definitions of its queries and mutations say is in it.
 - A **translation** is all of a tool's texts in one other language.
 - The **language for a person** is the first of those they prefer that the tool
   has, whatever the region (`pt-BR` serves who reads `pt-PT`), or else the
@@ -43,7 +43,7 @@ its code.
 		"added_by": "Added by {name}",
 		"songs": { "one": "{count} song", "other": "{count} songs" }
 	},
-	"functionTitles": { "songs": "See the songs" }
+	"definitionTitles": { "songs": "See the songs" }
 }
 ```
 
@@ -53,8 +53,8 @@ its code.
   `translations/<language>.json`, the original's too. `{name}` stands for a
   value. One that depends on a `count` has a text for each plural form of its
   language, by the names of Unicode's CLDR, and always `other`.
-- **The titles of functions**, its own and those it calls, are apart from their
-  definitions: two tools meet only on a definition that is word for word the
+- **The titles of definitions**, its own and those of what it calls, are apart
+  from them: two tools meet only on a definition that is word for word the
   same, so that one stays as it is in every language. One copied from a tool in
   another language has its title here in the original language too.
 
@@ -72,12 +72,12 @@ does, nobody checks.
   `translate`, `language` and the name in `manifest()`. So they are there from
   the first line of the tool's code.
 - **Everything else** of a tool: its name in the launcher, what a permission is
-  for, its notifications, what its functions answer. The runtime keeps the
+  for, its notifications, what its queries and mutations answer. The runtime keeps the
   person's languages (`ToolsRuntime::set_preferred_languages`), and gives all of
   it in the language for them already. The launcher's page says which they are as
   it opens; until then, as when a push wakes a closed app, they are the
   system's.
-- **A notification or a function** has `ctx.translate` and `ctx.language`. A
+- **A notification, a query or a mutation** has `ctx.translate` and `ctx.language`. A
   rule has neither: its verdict has to be everyone's.
 
 ## In the tool editor

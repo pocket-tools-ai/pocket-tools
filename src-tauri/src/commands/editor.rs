@@ -229,14 +229,14 @@ pub async fn attempt_delete_file(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn attempt_try_function(
+pub async fn attempt_try_query_or_mutation(
     editors: State<'_, Editors>,
     editor_id: String,
-    function_name: String,
+    folder: String,
     input: Value,
 ) -> Result<String, CommandError> {
     let editor = editors.get(&editor_id)?;
-    let output = editor.try_function(&function_name, input).await?;
+    let output = editor.try_query_or_mutation(folder, input).await?;
     Ok(output.to_string())
 }
 

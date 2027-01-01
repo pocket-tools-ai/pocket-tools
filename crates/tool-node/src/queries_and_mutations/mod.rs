@@ -15,7 +15,7 @@ use tool::{
     api::{CallToOtherTools, HostCall, InputFile, NodeCall},
     queries_and_mutations::{
         BlobToStore, BytesOfBlob, CallOfMutation, Definition, Mutation, OtherToolsError, Query,
-        ReadByQuery, Surroundings, input_names_file,
+        ReadByQuery, Surroundings, files_named_in,
     },
 };
 
@@ -136,7 +136,9 @@ impl ToolNode {
         let InputFile { bytes, mime } = match bytes {
             BytesOfBlob::Given(given) => given,
             BytesOfBlob::InputFile(place) => {
-                let file = files.get(place).filter(|_| input_names_file(input, place));
+                let file = files
+                    .get(place)
+                    .filter(|_| files_named_in(input).contains(&place));
                 file.ok_or(ToolNodeError::NoSuchFile)?.clone()
             }
         };

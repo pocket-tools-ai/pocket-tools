@@ -69,7 +69,7 @@
 			mutate(
 				commands.setBridgedCallPermissions(
 					call.caller,
-					call.functionHash,
+					call.definitionHash,
 					granted,
 					denied,
 				),

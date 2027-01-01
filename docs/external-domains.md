@@ -164,7 +164,7 @@ looked at in the same way.
 
 ## Where there is none
 
-- In the page the editor's check renders, and in `functions/`: it is refused.
+- In the page the editor's check renders, and in `queries/` and `mutations/`: it is refused.
 - On the web, where a tool can only be looked at: it offers the app.
 
 In the tool editor a draft's requests are really sent and its pages shown, since

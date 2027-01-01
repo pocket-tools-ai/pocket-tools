@@ -343,21 +343,21 @@ Its tools:
 
 | Tool | Does | For questions too |
 | --- | --- | --- |
-| `list_tools` | the person's other tools, and the functions each has and calls | yes |
+| `list_tools` | the person's other tools, and the queries and mutations each has for others and calls | yes |
 | `list_files` | every file of the draft, or of another tool, with its size | yes |
 | `read_file` | one file's text, of the draft or of another tool | yes |
 | `write_file` | writes a whole file, new or not | |
 | `edit_file` | replaces the one place some text appears in a file | |
 | `delete_file` | removes a file | |
-| `try_function` | runs the code of a `functions/<name>/` on what the tool's scenarios write | |
+| `try_query_or_mutation` | runs one on what the tool's scenarios write | |
 | `check` | everything a draft must pass: it compiles, its scenarios hold, made-up operations against its rules, and its page rendered on a phone-sized screen | |
 
 - **It changes only the tool being edited.** `list_tools`, `list_files` and
-  `read_file` read the person's other tools too, for this one to call a
-  function another already has ([bridged-calls.md](bridged-calls.md)), with
-  its definition copied word for word into `external-functions/`. The tools
-  that write take no other tool. When no tool has the function this one
-  needs, the model says so: that tool has to be edited on its own first.
+  `read_file` read the person's other tools too, for this one to call
+  what another already has ([bridged-calls.md](bridged-calls.md)), with its
+  definition copied word for word into the folder of the query or mutation
+  that calls it. The tools that write take no other tool. When no tool has
+  what this one needs, the model says so: that tool has to be edited on its own first.
 - **It takes code from the person's other tools**, when what they want is the
   same kind of thing with data of its own, as a club's calendar like the
   band's, and not to see what the other tool has, which is a call. It reads
@@ -366,21 +366,21 @@ Its tools:
   changes nothing yet and asks whether to make it like there.
 - **Every tool it changes offers what it keeps** to the other tools, and a
   new one only from its next change on, so that it is seen sooner: for
-  each kind of thing it holds, functions named after the general kind to
-  list them (filtered by what people would ask by), get one, and add,
-  change and remove one, reusing another tool's definition for that kind
+  each kind of thing it holds, queries named after the general kind to list
+  them (filtered by what people would ask by) and get one, and mutations to
+  add, change and remove one, reusing another tool's definition for that kind
   when there is one. Resolving a change request's conflicts adds nothing of its own.
 - **It offers, unasked, to have one tool call another**, and never does it
   without a yes: when it makes a tool, or has one keep something new, it looks
   at the others once and ends with one offer if one clearly fits.
 - **No tool gives the model the person's data**, of this tool or of another.
-  `try_function` runs on what the tool's `scenarios.json` writes, and what a draft
+  `try_query_or_mutation` runs on what the tool's `scenarios.json` writes, and what a draft
   calls on other tools gets made-up answers
   ([In the tool editor](bridged-calls.md#in-the-tool-editor)). The exception is
   **Fix it**, which sends what the tool's page said as it went wrong: an error's
   message can quote what it failed on, as `JSON.parse`'s do. Where in the tool
   the person was is left out.
-- **`check` calls each function once**, with the first of the `examples` in its
+- **`check` runs once each query and mutation other tools can call**, with the first of the `examples` in its
   input schema or a made-up value, on what the scenarios write. One that
   fails is a problem if it is new or worked before the change, and a note if
   it already failed.

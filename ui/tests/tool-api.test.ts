@@ -13,7 +13,7 @@ const needsPermissions = (caller = 'recipes'): DecisionNeeded => ({
 	permissions: {
 		caller,
 		callerName: 'Receptes',
-		functionHash: 'items',
+		definitionHash: 'items',
 		title: 'Què hi ha',
 		readOnly: true,
 		destructive: false,
@@ -26,7 +26,7 @@ const needsPermissions = (caller = 'recipes'): DecisionNeeded => ({
 const needsConfirmation: DecisionNeeded = {
 	kind: 'confirmation',
 	title: 'Buidar',
-	target: 'list',
+	change: { definitionHash: 'empty', target: 'list' },
 	targetName: 'Compra',
 };
 
@@ -34,18 +34,18 @@ type ToolCall = typeof commands.toolCall;
 let made: {
 	leftUndecided: number;
 	allowedForNow: number;
-	confirmedTarget: string | null;
+	confirmed: string[];
 }[];
 let granted: boolean;
 let asked: number;
 
 function app(answer: (...call: Parameters<ToolCall>) => DecisionNeeded | null) {
 	commands.toolCall = async (...call) => {
-		const [, , , leftUndecided, allowedForNow, confirmedTarget] = call;
+		const { leftUndecided, allowedForNow, confirmed } = call[3];
 		made.push({
 			leftUndecided: leftUndecided.length,
 			allowedForNow: allowedForNow.length,
-			confirmedTarget,
+			confirmed: confirmed.map(({ target }) => target),
 		});
 		const decisionNeeded = answer(...call);
 		return decisionNeeded ? { decisionNeeded } : { value: 'answered' };
@@ -75,54 +75,72 @@ beforeEach(() => {
 test('a call is made again once the person decides', async () => {
 	app(() => (granted ? null : needsPermissions()));
 	const api = new ToolApi({ tool: 'recipes' }, person(true));
-	assert.equal(await api.call('callAll', ['items', {}]), 'answered');
+	assert.equal(await api.call('query', ['items', {}]), 'answered');
 	assert.equal(asked, 1);
 });
 
 test('two calls at once ask once', async () => {
 	app(() => (granted ? null : needsPermissions()));
 	const api = new ToolApi({ tool: 'recipes' }, person(true));
-	const calls = [api.call('callAll', []), api.call('callAll', [])];
+	const calls = [api.call('query', []), api.call('query', [])];
 	assert.deepEqual(await Promise.all(calls), ['answered', 'answered']);
 	assert.equal(asked, 1);
 });
 
 test('what is left undecided is not asked again', async () => {
-	app((_origin, _method, _args, leftUndecided) =>
+	app((_origin, _method, _args, { leftUndecided }) =>
 		leftUndecided.length > 0 ? null : needsPermissions(),
 	);
 	const api = new ToolApi({ tool: 'recipes' }, person(false));
-	await api.call('callAll', []);
-	await api.call('callAll', []);
+	await api.call('query', []);
+	await api.call('query', []);
 	assert.equal(asked, 1);
 });
 
 test('a change is confirmed for one call only', async () => {
-	app((_origin, _method, _args, _left, _allowed, confirmedTarget) =>
-		confirmedTarget === 'list' ? null : needsConfirmation,
+	app((_origin, _method, _args, { confirmed }) =>
+		confirmed.some(({ target }) => target === 'list')
+			? null
+			: needsConfirmation,
 	);
 	const api = new ToolApi({ tool: 'recipes' }, person(true));
-	await api.call('callOne', []);
-	await api.call('callOne', []);
+	await api.call('mutate', []);
+	await api.call('mutate', []);
 	assert.equal(asked, 2);
-	assert.equal(made[0].confirmedTarget, null);
+	assert.deepEqual(made[0].confirmed, []);
+});
+
+test('each change of one call is confirmed, and only once', async () => {
+	const change = (target: string): DecisionNeeded => ({
+		...needsConfirmation,
+		change: { definitionHash: 'empty', target },
+	});
+	app((_origin, _method, _args, { confirmed }) => {
+		const isConfirmed = (one: string) =>
+			confirmed.some(({ target }) => target === one);
+		if (!isConfirmed('list')) return change('list');
+		return isConfirmed('pantry') ? null : change('pantry');
+	});
+	const api = new ToolApi({ tool: 'recipes' }, person(true));
+	assert.equal(await api.call('mutate', []), 'answered');
+	assert.equal(asked, 2);
 });
 
 test('a refused change is not made', async () => {
 	app(() => needsConfirmation);
 	const api = new ToolApi({ tool: 'recipes' }, person(false));
-	await assert.rejects(api.call('callOne', []), /did not allow/);
-	assert.ok(made.every(call => call.confirmedTarget === null));
+	await assert.rejects(api.call('mutate', []), /did not allow/);
+	assert.ok(made.every(call => call.confirmed.length === 0));
 });
 
 test('with nobody looking, nobody is asked', async () => {
 	app(() => needsPermissions());
 	const unseen = new ToolApi({ tool: 'recipes' });
-	await assert.rejects(unseen.call('callAll', []), /nobody is here/);
+	await assert.rejects(unseen.call('query', []), /nobody is here/);
 });
 
 test('what waited for the person is not done once they leave', async () => {
-	app((_origin, _method, _args, leftUndecided) =>
+	app((_origin, _method, _args, { leftUndecided }) =>
 		leftUndecided.length > 0 ? null : needsPermissions(),
 	);
 	const closing = new AbortController();
@@ -135,7 +153,7 @@ test('what waited for the person is not done once they leave', async () => {
 		},
 	};
 	const api = new ToolApi({ tool: 'recipes' }, leaves, closing.signal);
-	const calls = [api.call('callOne', []), api.call('callOne', [])];
+	const calls = [api.call('mutate', []), api.call('mutate', [])];
 	const results = await Promise.allSettled(calls);
 	assert.ok(results.every(({ status }) => status === 'rejected'));
 	assert.equal(asked, 1);
@@ -143,7 +161,7 @@ test('what waited for the person is not done once they leave', async () => {
 });
 
 test('what is allowed only this time goes with every call, until the tool is opened again', async () => {
-	app((_origin, _method, _args, _left, allowedForNow) =>
+	app((_origin, _method, _args, { allowedForNow }) =>
 		allowedForNow.length > 0 ? null : needsPermissions(),
 	);
 	const once: BridgedCallDecisions = {
@@ -152,18 +170,18 @@ test('what is allowed only this time goes with every call, until the tool is ope
 			asked += 1;
 			return {
 				caller: 'recipes',
-				functionHash: 'items',
+				definitionHash: 'items',
 				callTargets: 'all',
 				targets: ['list'],
 			};
 		},
 	};
 	const api = new ToolApi({ tool: 'recipes' }, once);
-	assert.equal(await api.call('callAll', []), 'answered');
-	assert.equal(await api.call('callAll', []), 'answered');
+	assert.equal(await api.call('query', []), 'answered');
+	assert.equal(await api.call('query', []), 'answered');
 	assert.equal(asked, 1);
 	const reopened = new ToolApi({ tool: 'recipes' }, once);
-	await reopened.call('callAll', []);
+	await reopened.call('query', []);
 	assert.equal(asked, 2);
 });
 
@@ -178,7 +196,7 @@ function connectingTool(says: (domain: string) => ExternalDomainAnswer) {
 	let dialogsOpen = 0;
 	commands.toolCall = async (...call) => {
 		const [domain] = call[2] as string[];
-		const allowedForNow = call[6];
+		const allowedForNow = call[4];
 		if (granted.has(domain) || allowedForNow.includes(domain))
 			return { value: `from ${domain}` };
 		return {

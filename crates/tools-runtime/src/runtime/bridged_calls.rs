@@ -19,7 +19,9 @@ use serde_json::{Value, json};
 use tool::{
     DefinitionHash, Tool, ToolId,
     api::{CallToOtherTools, CalledTool, CalledToolResult},
-    queries_and_mutations::{CodeError, Definition, Mutation, OtherToolsError, Query, ReadByQuery},
+    queries_and_mutations::{
+        CodeError, Definition, Mutation, OtherToolsError, Query, ReadByQuery, files_named_in,
+    },
 };
 use tool_node::{CodeToRun, OtherTools, ToolNodeError};
 
@@ -138,6 +140,8 @@ pub(super) struct Chain<'a> {
 struct CallingTool<'a> {
     chain: &'a Chain<'a>,
     tool: &'a Arc<Tool>,
+    /// What it was given.
+    input: &'a Value,
     depth: usize,
 }
 
@@ -171,6 +175,7 @@ impl Chain<'_> {
         let calling_tool = CallingTool {
             chain: self,
             tool,
+            input,
             depth,
         };
         let texts = tool.texts_for(&self.tools.preferred_languages());
@@ -204,6 +209,7 @@ impl Chain<'_> {
         let calling_tool = CallingTool {
             chain: self,
             tool,
+            input,
             depth,
         };
         let texts = tool.texts_for(&self.tools.preferred_languages());
@@ -298,6 +304,10 @@ impl CallingTool<'_> {
         }
         if let Some(following) = &self.chain.following {
             following.note_it_calls_others();
+        }
+        // It could make one up, and have another tool give it what is there.
+        if !files_named_in(call.input()).is_subset(&files_named_in(self.input)) {
+            return Err("its input names a file that this code was not given".into());
         }
         let call_targets = match &call {
             CallToOtherTools::QueryTool { options, .. }

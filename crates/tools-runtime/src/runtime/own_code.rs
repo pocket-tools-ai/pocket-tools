@@ -36,24 +36,31 @@ impl ToolsRuntime {
                 input,
                 followed_as,
             } => {
-                self.node_of_open_tool(tool_id).await?;
+                let following = followed_as.map(|followed_as| FollowedQueryId {
+                    tool_id,
+                    followed_as,
+                });
+                // Followed first: closing the tool unfollows all it finds.
+                let (followed, _last_run) = following
+                    .as_ref()
+                    .map(|id| self.follow_query(id.clone()))
+                    .unzip();
+                if let Err(not_open) = self.node_of_open_tool(tool_id).await {
+                    if let Some(id) = &following {
+                        self.unfollow_query(id);
+                    }
+                    return Err(not_open.into());
+                }
                 let tool = self.compiled_tool(tool_id).await?;
                 let query = tool.queries().get(name.as_str());
                 let query = query.ok_or_else(|| format!("this tool has no queries/{name}/"))?;
-                let following = followed_as.map(|followed_as| {
-                    self.follow_query(FollowedQueryId {
-                        tool_id,
-                        followed_as,
-                    })
-                });
-                let (following, _last_run) = following.unzip();
                 let own_reads = Mutex::new(BTreeSet::new());
                 let chain = Chain {
                     tools: self,
                     decisions,
                     deadline: Instant::now() + CODE_LIMIT,
                     mutation: None,
-                    following,
+                    following: followed,
                     page_of: tool_id,
                     own_reads: &own_reads,
                     held_nodes: Mutex::default(),

@@ -252,6 +252,7 @@ impl ToolsRuntime {
         // As recorded, so a tool whose files no longer compile can still go.
         let network_id = self.tool_record(tool_id)?.network_id;
         locked(&self.compiled).remove(&tool_id);
+        self.unfollow_queries_of(tool_id);
         self.close_and_wait(tool_id).await;
         fs::remove_dir_all(self.data_folder.network_dir(network_id)?)?;
         self.personal_space

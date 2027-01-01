@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use serde::Serialize;
-use tool::{DefinitionHash, Tool, ToolBundle, queries_and_mutations::Definition, ui_path};
+use tool::{DefinitionHash, Tool, ToolBundle, ui_path};
 use tool_fuzzer::{
     Finding, example_of,
     report::{self, Report},

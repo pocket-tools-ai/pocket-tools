@@ -14,11 +14,12 @@ use tool::{
     Author, BlobHash, Op, PreferredLanguages, Tool, ToolId, TopicId,
     api::{
         Access, ApiCall, Base64, CallToOtherTools, CalledTool, CalledToolResult, HostCall,
-        InputFile, LoggedOp, Member, NodeCall, NotStoredForPrivateTopic, OwnCodeCall,
+        InputFile, LoggedOp, Member, NodeCall, NotStoredForPrivateTopic,
+        ONLY_OWN_CODE_CALLS_OTHER_TOOLS, OwnCodeCall,
     },
     queries_and_mutations::{
         BlobToStore, BytesOfBlob, CallOfMutation, CodeError, Definition, OtherToolsError,
-        Surroundings, input_names_file,
+        Surroundings, files_named_in,
     },
 };
 use tool_node::NodeEvent;
@@ -248,7 +249,7 @@ impl SimulatedBackend {
                 return tokio::task::block_in_place(|| self.run_own_code(call));
             }
             ApiCall::ToOtherTools(_) => {
-                return refused("only a query or a mutation calls other tools");
+                return refused(ONLY_OWN_CODE_CALLS_OTHER_TOOLS);
             }
         };
         let mut store_events = self.store.events();
@@ -363,7 +364,9 @@ impl SimulatedBackend {
         let InputFile { bytes, mime } = match bytes {
             BytesOfBlob::Given(given) => given,
             BytesOfBlob::InputFile(place) => {
-                let file = files.get(place).filter(|_| input_names_file(input, place));
+                let file = files
+                    .get(place)
+                    .filter(|_| files_named_in(input).contains(&place));
                 let Some(file) = file else {
                     return refused("the input has no such file");
                 };

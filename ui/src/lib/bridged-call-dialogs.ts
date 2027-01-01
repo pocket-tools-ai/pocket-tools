@@ -15,7 +15,7 @@ import type { BridgedCallDecisions } from './tool-api';
 export const bridgedCallDialogs: BridgedCallDecisions = {
 	async decidePermissions(needed, toolClosed) {
 		const { permissions, callTargets } = needed;
-		const { caller, functionHash } = permissions;
+		const { caller, definitionHash } = permissions;
 		const installed = await queryClient.fetchQuery(toolQueries.installed());
 		const { kept, targetsForNow, isLeft } = await decideOneByOne(
 			needed,
@@ -42,7 +42,7 @@ export const bridgedCallDialogs: BridgedCallDecisions = {
 					await mutate(
 						commands.setBridgedCallPermissions(
 							caller,
-							functionHash,
+							definitionHash,
 							granted,
 							denied,
 						),
@@ -51,7 +51,7 @@ export const bridgedCallDialogs: BridgedCallDecisions = {
 						await mutate(
 							commands.setPreferredBridgedCallTarget(
 								caller,
-								functionHash,
+								definitionHash,
 								preferred,
 							),
 						);
@@ -60,7 +60,7 @@ export const bridgedCallDialogs: BridgedCallDecisions = {
 			if (!isSaved) return false;
 		}
 		if (targetsForNow)
-			return { caller, functionHash, callTargets, targets: targetsForNow };
+			return { caller, definitionHash, callTargets, targets: targetsForNow };
 		return !isLeft;
 	},
 

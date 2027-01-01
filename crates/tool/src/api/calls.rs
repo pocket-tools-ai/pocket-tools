@@ -51,7 +51,7 @@ pub enum HostCall {
         mime: String,
         options: StoreBlobOptions,
     },
-    /// For the code of a function, which has no page to show a blob in.
+    /// For a query or a mutation, which have no page to show a blob in.
     ReadBlob {
         hash: BlobHash,
     },
@@ -90,6 +90,10 @@ pub enum HostCall {
         member: Author,
     },
 }
+
+/// What a page that makes one of these calls is told.
+pub const ONLY_OWN_CODE_CALLS_OTHER_TOOLS: &str =
+    "only a query or a mutation calls other tools, not the page";
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]

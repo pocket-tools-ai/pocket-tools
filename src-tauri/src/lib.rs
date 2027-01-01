@@ -133,11 +133,20 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(mut tool_events) = state.take_tool_events() {
         let shown_in = app.handle().clone();
         tauri::async_runtime::spawn(async move {
+            use tauri_specta::Event;
             while let Some(tools_runtime::ToolEvent { tool_id, kind }) = tool_events.recv().await {
                 match kind {
                     tools_runtime::ToolEventKind::Node(event) => {
                         let origin = commands::tool_calls::CallOrigin::Tool(tool_id);
                         commands::tool_calls::emit_node_event(&shown_in, &origin, event)
+                    }
+                    tools_runtime::ToolEventKind::FollowedQueryOutdated { followed_as } => {
+                        let origin = commands::tool_calls::CallOrigin::Tool(tool_id);
+                        let outdated = commands::tool_calls::QueryOutdatedEvent {
+                            origin,
+                            followed_as,
+                        };
+                        let _ = outdated.emit(&shown_in);
                     }
                     tools_runtime::ToolEventKind::Notification { hash, notification } => {
                         notifications::show(&shown_in, tool_id, &hash, notification).await

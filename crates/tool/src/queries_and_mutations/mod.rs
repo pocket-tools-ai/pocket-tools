@@ -7,7 +7,11 @@ mod read_by_query;
 pub use definition::Definition;
 pub use read_by_query::ReadByQuery;
 
-use std::{cell::Cell, collections::BTreeMap, time::Instant};
+use std::{
+    cell::Cell,
+    collections::{BTreeMap, BTreeSet},
+    time::Instant,
+};
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -160,15 +164,17 @@ fn file_in_input(value: &Value) -> Option<usize> {
     value.get("$file")?.as_u64().map(|place| place as usize)
 }
 
-/// Code is given only the files its own input names: those of who called it may
-/// be more.
-pub fn input_names_file(input: &Value, place: usize) -> bool {
-    file_in_input(input) == Some(place)
-        || match input {
-            Value::Array(items) => items.iter().any(|item| input_names_file(item, place)),
-            Value::Object(fields) => fields.values().any(|field| input_names_file(field, place)),
-            _ => false,
-        }
+/// By their place among those the page gave. Code has only the ones its own
+/// input names: whoever called it may have more.
+pub fn files_named_in(input: &Value) -> BTreeSet<usize> {
+    if let Some(place) = file_in_input(input) {
+        return BTreeSet::from([place]);
+    }
+    match input {
+        Value::Array(items) => items.iter().flat_map(files_named_in).collect(),
+        Value::Object(fields) => fields.values().flat_map(files_named_in).collect(),
+        _ => BTreeSet::new(),
+    }
 }
 
 impl Query {
