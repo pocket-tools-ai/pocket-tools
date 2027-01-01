@@ -31,6 +31,10 @@ A shared list where each item has comments. Two public topic types:
 
 - `add-comment` `{ text }`: anyone comments on that item.
 
+`queries/list` works out from the first what the page shows, and
+`queries/comments` the comments of one item. Each action is a mutation of the
+same name as its operation.
+
 ## How it is built
 
 Three ideas, all Framework7's own (core, no framework on top), loaded as the
@@ -43,8 +47,8 @@ global `Framework7` from `lib/framework7-bundle.min.js` with
   ```js
   async function Comments(props, context) {
   	const { $h, $f7 } = context;
-  	const { comments, topicId } = await commentsOf(context, props.item);
-  	return () => $h`<div class="page">… ${comments.value.map(comment => $h`<li key=${comment.hash}>${comment.payload.text}</li>`)} …</div>`;
+  	const comments = await follow(context, 'comments', { item: props.item });
+  	return () => $h`<div class="page">… ${comments.value.map(comment => $h`<li key=${comment.hash}>${comment.text}</li>`)} …</div>`;
   }
   ```
 
@@ -52,15 +56,11 @@ global `Framework7` from `lib/framework7-bundle.min.js` with
   nodes, an open swipeout stays open, and what is in `${…}` is always text,
   never markup: what people type is safe to show. Docs:
   https://framework7.io/docs/router-component
-- **`topicStores` for the data** (`lib/logs.js`). Say once, at the top of
-  `app.js`, what a type of topic works out from its operations:
-  `const itemsOf = topicStores('items', { items: itemsFrom, names: namesFrom })`.
-  Each function is given every operation of the topic, from all authors, in
-  an order that is the same on every device. A component then opens the
-  topic it shows, `const { items, names, topicId } = await itemsOf(context)`,
-  or the one of a key, `await commentsOf(context, props.item)`, and reads
-  `items.value` as it draws. It redraws whenever that changes. Components on
-  the same topic share it, and it closes when the last of them goes.
+- **`follow` for the data** (`lib/queries.js`). A component asks for what it
+  shows, `const list = await follow(context, 'list')`, which is what
+  `queries/list/` gives, and reads `list.value` as it draws. It redraws
+  whenever that changes, and stops following when it goes. What is worked out
+  from the operations is always in a query, never in the page.
 - **Routes to move between screens**, in `new Framework7({ routes })`. Opening
   something is a link, `<a href="/comments/${item.hash}/">`, and what is
   after `:` in the route's path reaches the component as a prop
@@ -88,39 +88,34 @@ And:
 
 ## Shape of `app.js`
 
-1. Get `me()` and the ids of the topics the tool always has, to write to.
-2. One plain function per thing worked out from a topic's operations,
-   building a map by hash in two passes over them, in order: first every
-   `add-*` puts an entry in, then the operations about one (`edit-*`,
-   `remove-*`, …) find it by the hash in their payload and change it.
-   Operations are ordered by their authors' clocks, and a phone whose clock
-   is behind can put an edit before the item it is about: in one pass, it
-   would be lost. Ignore those whose entry is missing: it was removed. Then
-   `topicStores` for each topic type, naming them.
-3. `write`, which calls `createOperation` and shows a toast if it fails.
-4. A component per screen, and small ones for a part of a row that follows
-   a topic of its own (`CommentCount`).
-5. `new Framework7` with the routes, then the `route` the address names, if
+1. `write`, which runs a mutation and shows a toast if it fails.
+2. A component per screen, and small ones for a part of a row that follows
+   a query of its own (`CommentCount`).
+3. `new Framework7` with the routes, then the `route` the address names, if
    it does: a notification's `route` opens the tool there when tapped.
+
+A query goes over `ctx.operationsInOrder(topic)` once, building a map by hash:
+each `add-*` puts an entry in, and the operations about one (`edit-*`,
+`remove-*`, …) find it by the hash in their payload and change it. They always
+come after the one they name, whatever the clocks say. Ignore those whose
+entry is missing: it was removed.
 
 What to keep to, or the screen stops following the data:
 
-- **Open topics at the top of a component, never inside the function it
+- **Follow queries at the top of a component, never inside the function it
   returns.** That one runs on every redraw.
 - **Draw only from `.value`s, props and `$ref`s.** State of a screen that is
-  not in a topic, such as the open tab, is `const tab = $ref('all')` from the
+  not in a query, such as the open tab, is `const tab = $ref('all')` from the
   context: setting `tab.value` redraws. A plain variable does not.
 - **Handlers only write**: `@click=${() => write(…)}`, `@click.prevent` on a
-  link. The screen changes when the new operation comes back through the
-  topic, never by hand.
+  link. The screen changes when the query gives something else, never by
+  hand.
 - **Give every row of a list a `key`**, the hash of what it shows.
 - **An input's `value` is worked out once**, before the function that draws
   (`textAtOpening` in `ItemPopup`), so that a redraw never writes over what
   someone is typing.
-- **A part that follows its own topic is its own component**, placed as
-  `<${CommentCount} item=${item.hash} />`. The list around it cannot see
-  into those topics, so it cannot sort or filter its rows by them: what a
-  list is ordered by must be in the list's own topic.
+- **A part that follows its own query is its own component**, placed as
+  `<${CommentCount} item=${item.hash} />`.
 
 Patterns this tool shows, to reuse:
 
@@ -131,7 +126,7 @@ Patterns this tool shows, to reuse:
   `{ author, type, payload, blobs, rules }`: its `hash` and `timestamp` come
   with the signature, after the rules are asked, so only the page reads them.
 - **Names**: the app keeps none. A `set-name` operation, a map of the latest
-  name per author worked out from the topic, and "tu" for whoever `me()` is.
+  name per author worked out in the query, and "tu" for whoever `ctx.me()` is.
 - **Adding and editing in one popup with two addresses**, `/item/new/` and
   `/item/:item/edit/`, opened from the `+` button or from a row's swipeout,
   which only the author's rows have.

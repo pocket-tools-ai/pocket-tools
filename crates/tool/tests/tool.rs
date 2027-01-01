@@ -347,7 +347,7 @@ mod queries_and_mutations {
     #[test]
     fn a_query_calls_the_one_another_tool_has() {
         let meals = TestTool::new()
-            .query_for_other_tools("planned-meals", &reads(), QUERY)
+            .exported_query("planned-meals", &reads(), QUERY)
             .compile();
         let list = TestTool::new()
             .query("suggested", QUERY)
@@ -356,26 +356,41 @@ mod queries_and_mutations {
 
         let (file, external) = list.external_definitions().next().unwrap();
         assert_eq!(file, "queries/suggested/external-queries/meals.json");
-        let query = meals.query_for_other_tools(&external.hash).unwrap();
-        assert_eq!(query.definition(), Some(external));
+        let query = meals.exported_query(&external.hash).unwrap();
+        assert_eq!(query.definition(), external);
         assert!(!list.answers_other_tools(&external.hash));
     }
 
     #[test]
-    fn one_without_a_definition_is_only_for_its_own_page() {
-        let tool = TestTool::new().query("ask", QUERY).compile();
-        assert_eq!(tool.own_definitions().count(), 0);
-        assert!(tool.queries().contains_key("ask"));
+    fn only_what_it_exports_is_for_other_tools() {
+        let asks = TestTool::new()
+            .query("ask", QUERY)
+            .file("queries/ask/definition.json", reads().to_string());
+        let internal = asks.clone().compile();
+        let hash = internal.queries()["ask"].definition().hash;
+        assert!(!internal.answers_other_tools(&hash));
+        assert_eq!(internal.exported_definitions().count(), 0);
+        assert_eq!(internal.own_definitions().count(), 1);
+
+        let manifest = r#"{ "name": "Eina", "icon": "icon.svg", "exportedQueries": ["ask"] }"#;
+        let exported = asks.file("manifest.json", manifest).compile();
+        assert!(exported.answers_other_tools(&hash));
+        let manifest = manifest.replace("ask", "other");
+        let nothing = problem(TestTool::new().file("manifest.json", manifest));
+        assert_eq!(nothing.file, "manifest.json");
+        assert_eq!(
+            nothing.kind,
+            ProblemKind::ExportsNothing("queries/other".to_string())
+        );
     }
 
     #[test]
-    fn each_has_its_code() {
-        let without_code = TestTool::new()
-            .query_for_other_tools("ask", &reads(), QUERY)
-            .without("queries/ask/index.js");
-        let found = problem(without_code);
-        assert_eq!(found.file, "queries/ask/index.js");
-        assert_eq!(found.kind, ProblemKind::MissingFile);
+    fn each_has_its_code_and_its_definition() {
+        for file in ["queries/ask/index.js", "queries/ask/definition.json"] {
+            let found = problem(TestTool::new().query("ask", QUERY).without(file));
+            assert_eq!(found.file, file);
+            assert_eq!(found.kind, ProblemKind::MissingFile);
+        }
     }
 
     #[test]
@@ -383,7 +398,7 @@ mod queries_and_mutations {
         let mut untitled = reads();
         untitled["title"] = json!("");
         let asks = TestTool::new().query("ask", QUERY);
-        let own = TestTool::new().query_for_other_tools("ask", &untitled, QUERY);
+        let own = TestTool::new().exported_query("ask", &untitled, QUERY);
         assert_eq!(problem(own).file, "queries/ask/definition.json");
         let broken = asks.clone().file("queries/ask/definition.json", "{");
         assert_eq!(problem(broken).file, "queries/ask/definition.json");
@@ -397,9 +412,9 @@ mod queries_and_mutations {
     #[test]
     fn where_it_is_and_what_it_says_it_does_agree() {
         let writes = definition("add", json!({}));
-        let of_a_query = TestTool::new().query_for_other_tools("ask", &writes, QUERY);
+        let of_a_query = TestTool::new().exported_query("ask", &writes, QUERY);
         assert_eq!(problem(of_a_query).kind, ProblemKind::QueryThatWrites);
-        let of_a_mutation = TestTool::new().mutation_for_other_tools("add", &reads(), MUTATION);
+        let of_a_mutation = TestTool::new().exported_mutation("add", &reads(), MUTATION);
         assert_eq!(
             problem(of_a_mutation).kind,
             ProblemKind::MutationThatOnlyReads
@@ -414,8 +429,8 @@ mod queries_and_mutations {
     #[test]
     fn a_tool_has_each_definition_once() {
         let twice = TestTool::new()
-            .query_for_other_tools("ask", &reads(), QUERY)
-            .query_for_other_tools("ask-again", &reads(), QUERY);
+            .exported_query("ask", &reads(), QUERY)
+            .exported_query("ask-again", &reads(), QUERY);
         assert_eq!(
             problem(twice).kind,
             ProblemKind::DefinitionRepeated("queries/ask".to_string())

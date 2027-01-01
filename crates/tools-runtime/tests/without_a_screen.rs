@@ -41,7 +41,7 @@ async fn a_program_without_a_screen_creates_tools_and_carries_calls_between_them
     let greeting = definition("greeting", json!({ "readOnlyHint": true }));
     let greeter = create(
         &runtime,
-        TestTool::new().name("Saluda").query_for_other_tools(
+        TestTool::new().name("Saluda").exported_query(
             "greeting",
             &greeting,
             "export function query() { return { text: 'Hola' }; }",

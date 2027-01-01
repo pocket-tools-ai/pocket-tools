@@ -3,7 +3,6 @@ import {
 	type EphemeralMessage,
 	type LoggedOp,
 	type Member,
-	type TopicLog,
 	commands,
 	events,
 } from './bindings';
@@ -67,6 +66,12 @@ async function onlyToolId(): Promise<string> {
 	return tool.id;
 }
 
+async function readForTests(method: string, args: unknown[]) {
+	const api = toolApi(await onlyToolId());
+	const answer = await api.call('query', ['for-tests', { method, args }]);
+	return (answer as { output: unknown }).output;
+}
+
 const appForTests = {
 	openToolFile: installFromFile,
 	toolFile: async (path: string) => {
@@ -120,17 +125,15 @@ const appForTests = {
 			throw new Error('there is no room left');
 		};
 	},
-	call: async (method: string, args: unknown[]) =>
-		toolApi(await onlyToolId()).call(method, args),
-	ops: async (topicId: string) => {
+	/** What a tool's code calls on `ctx`, through the query and the mutation that
+	 * the tests give every tool. */
+	call: async (method: string, args: unknown[]) => {
 		const api = toolApi(await onlyToolId());
-		const logs = (await api.call('allLogsForTopic', [topicId])) as TopicLog[];
-		const whole = logs.map(
-			({ logId, length }) =>
-				api.call('getLog', [topicId, logId, 0, length]) as Promise<LoggedOp[]>,
-		);
-		return (await Promise.all(whole)).flat();
+		if (method === 'sendEphemeral') return api.call(method, args);
+		return api.call('mutate', ['for-tests', { method, args }, []]);
 	},
+	ops: async (topicId: string) =>
+		(await readForTests('operationsInOrder', [topicId])) as LoggedOp[],
 	/** The first call starts listening. */
 	ephemeral: async () => {
 		const toolId = await onlyToolId();
@@ -144,9 +147,7 @@ const appForTests = {
 		});
 	},
 	members: async (topicId: string) =>
-		(await toolApi(await onlyToolId()).call('getMembers', [
-			topicId,
-		])) as Member[],
+		(await readForTests('getMembers', [topicId])) as Member[],
 };
 
 export type AppForTests = typeof appForTests;

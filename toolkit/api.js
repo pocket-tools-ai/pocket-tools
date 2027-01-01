@@ -2,9 +2,7 @@
 // The only way out of a tool's sandbox: every call is a message to the app
 // that hosts the tool, and every answer is a message back.
 const pendingCalls = new Map();
-const membersChangedHandlers = new Set();
 const ephemeralHandlers = new Set();
-const newOperationsHandlers = new Set();
 const liveQueries = new Set();
 const READ_ONCE = Symbol('read once');
 let lastId = 0;
@@ -18,15 +16,12 @@ window.addEventListener('message', event => {
 	if (message.kind === 'result') settleCall(message);
 	if (message.kind === 'membersChanged') {
 		tellLiveQueries({ kind: 'members', topicId: message.topicId });
-		for (const handler of membersChangedHandlers)
-			handler({ topicId: message.topicId });
 	}
 	if (message.kind === 'queryOutdated') {
 		for (const live of liveQueries) live.hearOutdated(message.followedAs);
 	}
 	if (message.kind === 'newOperations') {
 		tellLiveQueries({ kind: 'topic', topicId: message.grown.topicId });
-		for (const handler of newOperationsHandlers) handler(message.grown);
 	}
 	if (message.kind === 'ephemeral') {
 		for (const { topicId, handler } of ephemeralHandlers) {
@@ -133,8 +128,8 @@ export const share = ({ route, title } = {}) =>
 /**
  * Whether the tool is only being looked at: opened from its link on the
  * web, by someone without the app. Everything reads as in the app, but
- * nobody writes: `me()` resolves with `null`, and a call that would write,
- * such as `createOperation`, offers the app and then rejects. A tool may
+ * nobody writes: in a query `ctx.me()` is `null`, and `mutate` offers the app
+ * and then rejects. A tool may
  * hide or change what writes when this is true; one that keeps it shows
  * whoever taps it how to get the app.
  */
@@ -322,62 +317,6 @@ function callTool(handler, ...args) {
 	}
 }
 
-/**
- * Resolves with the id of the topic of this type and key, the same on every
- * device that has the tool, and subscribes to it. The empty key is the one topic of
- * that type the whole tool shares; other keys make more, for example one per
- * game, or one per item (`topic('comments', itemHash)`).
- */
-export const topic = (topicType, key = '') => call('topic', topicType, key);
-
-/** Resolves with `{ kind: "open", id, topicType, key }` or `{ kind: "space", id, topicType }` for every topic this device is subscribed to. */
-export const listTopics = () => call('listTopics');
-
-/**
- * Publishes an operation. To be about other operations (a reply, an edit, a
- * vote), put their hashes in the payload: its rules can then look them up with
- * `ctx.get`, which always answers an operation. A device that gets it before
- * what it names holds it until that arrives and is judged; naming one that
- * was refused, or one written under later rules, refuses it, and one of
- * another topic is never answered. Every reason is listed under "When an
- * operation is refused" in the tool editor's instructions. To carry pictures or
- * files, store each with `storeBlob` and name their hashes in `blobs`: they
- * travel with the operation, and its rules see them as `op.blobs`. In a
- * private topic, each must have been stored for it:
- * `storeBlob(bytes, mime, { topic: topicId })`. Rejects if the tool's rules
- * refuse it, or name an operation this device does not have.
- *
- * The rules see `{ author, type, payload, blobs, rules }`, of this operation
- * and of those `ctx.get` answers: no `hash` and no `timestamp`, which signing
- * adds after the rules are asked. A rule that needs a time reads it from the
- * payload.
- */
-export const createOperation = (
-	topicId,
-	opType,
-	payload,
-	{ blobs = [] } = {},
-) => call('createOperation', topicId, opType, payload, { blobs });
-
-/**
- * Keeps bytes on this device (a `Uint8Array`, an `ArrayBuffer`, a `Blob`, or
- * text in base64, as another tool's query gives them),
- * `mime` saying what they are, such as 'image/jpeg', and resolves with
- * their hash. They are kept while the tool is open, until an operation
- * names them in its `blobs`: from then on they last as long as it does, and
- * reach everyone who gets it. A blob may weigh 50 MB.
- *
- * `topic` is the id of the topic whose operation will name them. A private
- * topic needs it: the bytes are encrypted for its members before they are
- * kept, and only an operation in that topic can name them.
- */
-export async function storeBlob(bytes, mime = '', { topic } = {}) {
-	if (bytes instanceof Blob) bytes = await bytes.arrayBuffer();
-	const base64 =
-		typeof bytes === 'string' ? bytes : toBase64(new Uint8Array(bytes));
-	return call('storeBlob', base64, mime, { topic });
-}
-
 function toBase64(bytes) {
 	let binary = '';
 	for (let at = 0; at < bytes.length; at += 0x8000) {
@@ -413,16 +352,6 @@ function fromBase64(base64) {
 		bytes[at] = binary.charCodeAt(at);
 	return bytes;
 }
-
-/**
- * Resolves with the id of the person using the tool: the `author` of the
- * operations they write, and their `member` id in private topics. Their name
- * and photo come from the query `identity` of another of their tools, once they
- * allow it; a tool that shows them keeps its own copy. `null`
- * for someone only looking (`readOnly`): there, a call that would write
- * offers the app, then rejects.
- */
-export const me = () => call('me');
 
 /**
  * Resolves with the id of the tool this one was cloned from, for a query to
@@ -489,114 +418,6 @@ export const manifest = async () => ({
 export const blobUrl = blobHash => `./__blobs/${blobHash}`;
 
 /**
- * Resolves with every log of the topic and how many operations each holds:
- * `{ logId, author, length }[]`. A log is one run of an author's valid
- * operations, oldest first, and is named by its `logId`: an author may have
- * more than one in a topic.
- */
-export const allLogsForTopic = topicId => call('allLogsForTopic', topicId);
-
-/**
- * Resolves with the log's operations at positions `start` up to, not
- * including, `end`, counting from 0:
- * `{ hash, author, timestamp, type, payload, blobs, rules, logId, position }`.
- * Keeping them by `position` makes reading a range twice harmless.
- *
- * `rules` is how to tell data written before the tool's rules changed from
- * today's. Nothing already written is ever rewritten: each operation stays
- * as its author signed it, valid by the rules it was written
- * under, and `rules` is the hash of those rules. The earlier ones are the
- * folder names in this tool's own `history/`, which the app fills in each
- * time a version changes the rules: `if (op.rules === '<that hash>')` it has
- * the old shape. Often the data says enough by itself
- * (`op.payload.quantity ?? 1`). The same goes for what `ctx.get` answers
- * inside the rules.
- */
-export const getLog = (topicId, logId, start, end) =>
-	call('getLog', topicId, logId, start, end);
-
-/**
- * Resolves with the log's operations whose `timestamp` is `startTimestamp`
- * or later and before `endTimestamp`, in the log's order. Leave either out
- * (`null`) for no limit on that side. Timestamps are in microseconds, as
- * each operation's own, and are what its author's device said: a clock that
- * is wrong puts an operation at the wrong time.
- */
-export const getLogByTimestamp = (
-	topicId,
-	logId,
-	startTimestamp = null,
-	endTimestamp = null,
-) => call('getLogByTimestamp', topicId, logId, startTimestamp, endTimestamp);
-
-/**
- * Calls `onNew` with `{ topicId, logId, author, length }` each time a log
- * has new operations, in any topic this device is subscribed to: `length` is
- * how many it holds now, and `getLog` reads those not read yet. A `length`
- * no greater than what was read says nothing new. Returns a function that
- * stops listening.
- */
-export function onNewOperations(onNew) {
-	newOperationsHandlers.add(onNew);
-	return () => newOperationsHandlers.delete(onNew);
-}
-
-/**
- * Follows everything in a topic. Calls `onLogs(logs, ops)` once it has read
- * them, and again after each change: `logs` is `{ logId, author, ops }[]`,
- * each with every operation of that log, oldest first, in no order between
- * logs; `ops` is every operation of the topic in an order that is the same
- * on every device, by `timestamp`, then by `hash`. Returns a function that
- * stops it.
- *
- * To read only part of a topic, use `allLogsForTopic`, `getLog`,
- * `getLogByTimestamp` and `onNewOperations`, which this is made of.
- */
-export function topicLogs(topicId, onLogs) {
-	const logs = new Map();
-	let following = true;
-	let readAll = false;
-
-	const callOnLogsWithAllRead = () => {
-		if (!following || !readAll) return;
-		const all = [...logs.values()].map(log => ({ ...log, ops: [...log.ops] }));
-		const inOrder = all
-			.flatMap(log => log.ops)
-			.sort(
-				(a, b) => a.timestamp - b.timestamp || a.hash.localeCompare(b.hash),
-			);
-		callTool(onLogs, all, inOrder);
-	};
-
-	async function read({ logId, author, length }) {
-		if (!logs.has(logId)) logs.set(logId, { logId, author, ops: [] });
-		const { ops } = logs.get(logId);
-		if (length <= ops.length) return;
-		for (const op of await getLog(topicId, logId, ops.length, length)) {
-			ops[op.position] = op;
-		}
-		callOnLogsWithAllRead();
-	}
-
-	// Listening before the first read, so nothing written in between is missed.
-	const stopListening = onNewOperations(grown => {
-		if (grown.topicId === topicId) read(grown).catch(console.error);
-	});
-	allLogsForTopic(topicId)
-		.then(all => Promise.all(all.map(read)))
-		.then(() => {
-			readAll = true;
-			callOnLogsWithAllRead();
-		})
-		.catch(console.error);
-
-	return () => {
-		following = false;
-		stopListening();
-	};
-}
-
-/**
  * Sends a short-lived message to everyone who has the tool open on the topic
  * right now, such as a move while both play, or "typing…". It is never
  * stored and does not reach anyone later: what must last is an operation.
@@ -617,81 +438,4 @@ export function onEphemeral(topicId, onMessage) {
 	const entry = { topicId, handler: onMessage };
 	ephemeralHandlers.add(entry);
 	return () => ephemeralHandlers.delete(entry);
-}
-
-/**
- * Starts a private topic of this type (one with `"private": true`) and
- * resolves with its id. Only its members can read or write it, and this
- * device is its first, able to add others. Share the id so others can call
- * `joinSpace(topicType, topicId)` and wait to be added.
- */
-export const createSpace = topicType => call('createSpace', topicType);
-
-/**
- * Subscribes to the private topic with this id, someone else started, and resolves
- * with the id. It stays empty until someone in it adds this device.
- */
-export const joinSpace = (topicType, topicId) =>
-	call('joinSpace', topicType, topicId);
-
-/**
- * Resolves with this device's key bundle: what a member of a private topic
- * needs to add it. How it gets to them is up to the tool, for example in an
- * operation in a public topic.
- */
-export const myKeyBundle = () => call('myKeyBundle');
-
-/**
- * Adds whoever the key bundle belongs to into the private topic, and resolves
- * with their member id. `access` is 'read', 'write' or 'manage' (may add and
- * remove others).
- */
-export const addMember = (topicId, keyBundle, access = 'write') =>
-	call('addMember', topicId, keyBundle, access);
-
-/** Removes a member: what is written from then on is out of their reach. */
-export const removeMember = (topicId, member) =>
-	call('removeMember', topicId, member);
-
-/**
- * Resolves with `{ member, access }[]`: who is in the private topic now. It
- * is empty until this device is in it.
- */
-export const getMembers = topicId => call('getMembers', topicId);
-
-/**
- * Calls `onChanged` with `{ topicId }` each time the members of a private
- * topic change: `getMembers` then says who they are. Returns a function
- * that stops listening.
- */
-export function onMembersChanged(onChanged) {
-	membersChangedHandlers.add(onChanged);
-	return () => membersChangedHandlers.delete(onChanged);
-}
-
-/**
- * Follows who is in a private topic. Calls `onMembers` with
- * `{ member, access }[]` once it has read them, and again after each change.
- * Returns a function that stops it.
- */
-export function topicMembers(topicId, onMembers) {
-	let following = true;
-	let lastAsked = 0;
-
-	async function read() {
-		const asked = ++lastAsked;
-		const members = await getMembers(topicId);
-		// Two reads may answer out of order: only the newest counts.
-		if (following && asked === lastAsked) onMembers(members);
-	}
-
-	const stopListening = onMembersChanged(changed => {
-		if (changed.topicId === topicId) read().catch(console.error);
-	});
-	read().catch(console.error);
-
-	return () => {
-		following = false;
-		stopListening();
-	};
 }

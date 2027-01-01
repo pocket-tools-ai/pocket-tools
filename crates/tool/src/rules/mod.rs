@@ -273,21 +273,20 @@ impl Tool {
         &self.mutations
     }
 
-    pub fn query_for_other_tools(&self, definition: &DefinitionHash) -> Option<&Query> {
+    pub fn exported_query(&self, definition: &DefinitionHash) -> Option<&Query> {
         self.queries
             .values()
-            .find(|query| query.0.is_known_by(definition))
+            .find(|query| query.0.is_exported_as(definition))
     }
 
-    pub fn mutation_for_other_tools(&self, definition: &DefinitionHash) -> Option<&Mutation> {
+    pub fn exported_mutation(&self, definition: &DefinitionHash) -> Option<&Mutation> {
         self.mutations
             .values()
-            .find(|mutation| mutation.0.is_known_by(definition))
+            .find(|mutation| mutation.0.is_exported_as(definition))
     }
 
     pub fn answers_other_tools(&self, definition: &DefinitionHash) -> bool {
-        self.query_for_other_tools(definition).is_some()
-            || self.mutation_for_other_tools(definition).is_some()
+        self.exported_query(definition).is_some() || self.exported_mutation(definition).is_some()
     }
 
     /// Each with its folder, such as `queries/list`.
@@ -300,10 +299,17 @@ impl Tool {
         queries.chain(mutations)
     }
 
-    /// What it has for other tools, each with its folder.
+    /// What its queries and mutations take and give, each with its folder.
     pub fn own_definitions(&self) -> impl Iterator<Item = (String, &Definition)> {
         self.own_code()
-            .filter_map(|(folder, code)| Some((folder, code.definition.as_ref()?)))
+            .map(|(folder, code)| (folder, &code.definition))
+    }
+
+    /// As `own_definitions`, only of those other tools can call.
+    pub fn exported_definitions(&self) -> impl Iterator<Item = (String, &Definition)> {
+        self.own_code()
+            .filter(|(_, code)| code.is_exported)
+            .map(|(folder, code)| (folder, &code.definition))
     }
 
     /// What it calls in other tools, each once, with the first file that says so.
@@ -355,9 +361,8 @@ impl Tool {
         let mutations = self.mutations.iter();
         let mutations = mutations.map(|(name, mutation)| (name, &mutation.0));
         let own_code = queries.chain(mutations);
-        let own = own_code
-            .clone()
-            .filter_map(|(name, code)| Some((name, code.definition.as_ref()?)));
+        let own = own_code.clone().filter(|(_, code)| code.is_exported);
+        let own = own.map(|(name, code)| (name, &code.definition));
         let external = own_code
             .flat_map(|(_, code)| code.external_queries.iter().chain(&code.external_mutations));
         let mut known = own.chain(external);

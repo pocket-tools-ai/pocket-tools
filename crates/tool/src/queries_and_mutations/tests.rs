@@ -36,6 +36,7 @@ fn other_tools(call: CallToOtherTools, definition: &Definition) -> Result<Value,
 fn with_surroundings<T>(tool: &Tool, work: impl FnOnce(Surroundings) -> T) -> T {
     let texts = tool.texts_for(&PreferredLanguages::default());
     work(Surroundings {
+        own_queries: tool.queries(),
         other_tools: &other_tools,
         texts: &texts,
         deadline: Instant::now() + Duration::from_secs(2),
@@ -93,7 +94,6 @@ fn a_query_has_no_way_to_write_or_to_leave() {
         "sendEphemeral",
         "httpRequest",
         "fetch",
-        "query",
         "mutate",
     ]) {
         let source = format!("export function query(input, ctx) {{ return typeof ctx.{method}; }}");
@@ -134,7 +134,7 @@ fn it_calls_only_what_is_beside_it() {
 #[test]
 fn what_goes_in_and_comes_out_fits_the_definition() {
     let answers = |source: &str, input: Value| {
-        let tool = TestTool::new().query_for_other_tools("ask", &reads_meals(), source);
+        let tool = TestTool::new().exported_query("ask", &reads_meals(), source);
         run_query(&tool.compile(), input).0
     };
     let nothing = "export function query() { return {}; }";
@@ -241,7 +241,7 @@ fn a_query_says_things_in_the_language_of_the_person() {
             "translations/en.json",
             r#"{ "messages": { "someone": "someone" }, "definitionTitles": { "ask": "Who" } }"#,
         )
-        .query_for_other_tools("ask", &definition("ask", json!({ "readOnlyHint": true })), source)
+        .exported_query("ask", &definition("ask", json!({ "readOnlyHint": true })), source)
         .compile();
     for (language, said) in [("ca", "algú"), ("en", "someone")] {
         let texts = tool.texts_for(&[language].into_iter().collect());
@@ -254,4 +254,87 @@ fn a_query_says_things_in_the_language_of_the_person() {
         });
         assert_eq!(output, Ok(json!({ "said": said })));
     }
+}
+
+#[test]
+fn code_calls_queries_of_its_own_tool() {
+    let tool = TestTool::new()
+        .query(
+            "me",
+            "export function query({ loud }, ctx) { return ctx.me() + (loud ? '!' : ''); }",
+        )
+        .query(
+            "ask",
+            "export function query(input, ctx) {
+                return [ctx.query('me'), ctx.query('me', { loud: true })];
+            }",
+        )
+        .compile();
+    assert_eq!(run_query(&tool, json!({})).0, Ok(json!(["joan", "joan!"])));
+
+    let (missing, circle) = (
+        "export function query(input, ctx) { return ctx.query('nobody'); }",
+        "export function query(input, ctx) { return ctx.query('ask'); }",
+    );
+    let why = query(missing, json!({})).unwrap_err().to_string();
+    assert!(why.contains("has no queries/nobody/"), "{why}");
+    let why = query(circle, json!({})).unwrap_err().to_string();
+    assert!(why.contains("too many queries call each other"), "{why}");
+}
+
+#[test]
+fn a_query_called_twice_runs_once_until_something_is_written() {
+    let tool = TestTool::new()
+        .query(
+            "logs",
+            format!(
+                "export function query(input, ctx) {{ return ctx.allLogsForTopic('{TOPIC}'); }}"
+            ),
+        )
+        .mutation(
+            "change",
+            "export function mutate({ writes }, ctx) {
+                ctx.query('logs');
+                ctx.query('logs');
+                if (writes) ctx.createSpace('items');
+                ctx.query('logs');
+                return null;
+            }",
+        )
+        .compile();
+    let times_read = |writes: bool| {
+        let read = Cell::new(0);
+        let answer_call = |call: CallOfMutation| match call {
+            CallOfMutation::ToNode(NodeCall::Store(_)) => {
+                read.set(read.get() + 1);
+                Ok(json!([]))
+            }
+            _ => Ok(json!(TOPIC)),
+        };
+        let input = json!({ "writes": writes });
+        with_surroundings(&tool, |surroundings| {
+            tool.mutations()["change"].execute(&input, &answer_call, surroundings)
+        })
+        .unwrap();
+        read.get()
+    };
+    assert_eq!(times_read(false), 1);
+    assert_eq!(times_read(true), 2);
+}
+
+#[test]
+fn what_goes_in_and_out_fits_the_definition() {
+    let mut double = definition("double", json!({}));
+    double["inputSchema"]["properties"] = json!({ "of": { "type": "number" } });
+    double["outputSchema"] = json!({ "type": "number" });
+    let source = "export function query({ of }) { return of === 3 ? 'six' : of * 2; }";
+    let tool = TestTool::new()
+        .query("ask", source)
+        .file("queries/ask/definition.json", double.to_string())
+        .compile();
+    assert_eq!(run_query(&tool, json!({ "of": 2 })).0, Ok(json!(4)));
+    let input = run_query(&tool, json!({ "of": "2" })).0;
+    assert!(matches!(input, Err(CodeError::Input(_))), "{input:?}");
+    let output = run_query(&tool, json!({ "of": 3 })).0;
+    assert!(matches!(output, Err(CodeError::Output(_))), "{output:?}");
 }

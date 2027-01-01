@@ -401,7 +401,6 @@ mod languages_tests;
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
 
     use super::*;
     use crate::testing::{Device, MemRelay, record, shopping_list, wait_for_changes};
@@ -418,9 +417,7 @@ mod tests {
         let manifest = Some(Manifest {
             name: "Compra".to_string(),
             icon: "icon.svg".to_string(),
-            external_domains: BTreeMap::new(),
-            language: None,
-            translations: BTreeMap::new(),
+            ..Manifest::default()
         });
         let listed = InstalledTool {
             id: compra,

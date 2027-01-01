@@ -2,7 +2,7 @@ mod io;
 pub(crate) mod layout;
 pub(crate) mod lineage;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use iroh_blobs::format::collection::Collection;
 use serde::{Deserialize, Serialize};
@@ -30,6 +30,21 @@ pub struct Manifest {
         skip_serializing_if = "BTreeMap::is_empty"
     )]
     pub external_domains: BTreeMap<ExternalDomain, ExternalDomainPurpose>,
+    /// Those of `queries/` that the person's other tools can call. The rest are
+    /// only for this one.
+    #[serde(
+        rename = "exportedQueries",
+        default,
+        skip_serializing_if = "BTreeSet::is_empty"
+    )]
+    pub exported_queries: BTreeSet<String>,
+    /// As `exportedQueries`, of `mutations/`.
+    #[serde(
+        rename = "exportedMutations",
+        default,
+        skip_serializing_if = "BTreeSet::is_empty"
+    )]
+    pub exported_mutations: BTreeSet<String>,
     /// The one it was made in, which `name` and the purposes are in. None in
     /// a tool that can't be translated: its texts are in its code.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -85,6 +100,8 @@ impl Manifest {
             name: self.name_for(preferred).to_string(),
             icon: self.icon.clone(),
             external_domains,
+            exported_queries: self.exported_queries.clone(),
+            exported_mutations: self.exported_mutations.clone(),
             language: self.language_for(preferred).cloned(),
             translations: BTreeMap::new(),
         }
@@ -115,6 +132,8 @@ impl Manifest {
             name: tool_name(&name)?,
             icon: icon.as_str().unwrap_or_default().to_string(),
             external_domains: BTreeMap::new(),
+            exported_queries: BTreeSet::new(),
+            exported_mutations: BTreeSet::new(),
             language: None,
             translations: BTreeMap::new(),
         })

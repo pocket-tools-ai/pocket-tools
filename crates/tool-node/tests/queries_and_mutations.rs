@@ -153,6 +153,35 @@ async fn it_reads_what_it_wrote_and_names_it_by_the_hash_it_ends_up_with() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn it_writes_in_the_topic_of_what_it_has_just_written() {
+    let writes_an_item_and_its_note = "export function mutate(_input, ctx) {
+        const item = ctx.createOperation(ctx.topic('items'), 'add-item', { text: 'pa' }).hash;
+        const notes = ctx.topic('history', `of ${item}`);
+        ctx.createOperation(notes, 'note', { of: item, in: notes });
+        return { item, notes };
+    }";
+    let reads_notes = format!(
+        "{READS_ALL} export function query({{ item }}, ctx) {{
+            const notes = ctx.topic('history', `of ${{item}}`);
+            return {{ notes, all: all(ctx, notes) }};
+        }}"
+    );
+    let code = TestTool::new()
+        .mutation("change", writes_an_item_and_its_note)
+        .query("notes", reads_notes);
+    let (_dir, node) = open(code).await;
+    let output = mutate(&node, json!({})).await.unwrap();
+
+    let item = output["item"].clone();
+    let found = query(&node, "notes", json!({ "item": item }))
+        .await
+        .unwrap();
+    assert_eq!(found["notes"], output["notes"]);
+    let note = json!({ "of": item, "in": output["notes"] });
+    assert_eq!(found["all"], json!([["note", note]]));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn nothing_is_published_in_any_topic_if_it_fails() {
     let source = "export function mutate({ text }, ctx) {
         ctx.createOperation(ctx.topic('history'), 'note', {});

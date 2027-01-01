@@ -2,14 +2,16 @@
 //! `docs/queries-and-mutations.md` and `docs/bridged-calls.md`.
 
 mod definition;
+mod operations_in_order;
 mod read_by_query;
 
 pub use definition::Definition;
+pub(crate) use definition::DefinitionOf;
 pub use read_by_query::ReadByQuery;
 
 use std::{
-    cell::Cell,
-    collections::{BTreeMap, BTreeSet},
+    cell::{Cell, RefCell},
+    collections::{BTreeMap, BTreeSet, HashMap},
     time::Instant,
 };
 
@@ -18,7 +20,7 @@ use serde_json::Value;
 
 use crate::{
     DefinitionHash, Name, SandboxError, SchemaMismatch, ToolTexts, TopicId,
-    api::{ApiCall, CallToOtherTools, InputFile, NodeCall},
+    api::{ApiCall, CallToOtherTools, InputFile, NodeCall, OwnCodeCall},
     sandbox::{Limits, Script},
 };
 
@@ -30,8 +32,12 @@ const MEMORY_BYTES: usize = 64 * 1024 * 1024;
 const MAX_OPERATIONS: usize = 1_000;
 
 const TRANSLATE: &str = "translate";
-const METHODS_OF_A_QUERY: [&str; 11] = [
+const QUERY: &str = "query";
+const OPERATIONS_IN_ORDER: &str = "operationsInOrder";
+const METHODS_OF_A_QUERY: [&str; 13] = [
     TRANSLATE,
+    QUERY,
+    OPERATIONS_IN_ORDER,
     "me",
     "topic",
     "listTopics",
@@ -66,8 +72,9 @@ pub struct Mutation(pub(crate) Code);
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Code {
-    /// Without one it is only for the tool's own page.
-    pub(crate) definition: Option<Definition>,
+    pub(crate) definition: Definition,
+    /// Whether other tools can call it.
+    pub(crate) is_exported: bool,
     /// What it calls in other tools, by the names it calls them by.
     pub(crate) external_queries: BTreeMap<Name, Definition>,
     /// Always empty for a query.
@@ -102,10 +109,38 @@ pub type OtherTools<'a> =
 /// What it runs with, besides its own tool's data.
 #[derive(Clone, Copy)]
 pub struct Surroundings<'a> {
+    /// Those of its own tool, which it can call.
+    pub own_queries: &'a BTreeMap<Name, Query>,
     pub other_tools: &'a OtherTools<'a>,
     pub texts: &'a ToolTexts,
     pub deadline: Instant,
 }
+
+/// Of queries of the tool inside others. It ends those that go round in a circle.
+const MAX_QUERIES_DEEP: usize = 8;
+
+/// One run of what was asked, with all the queries of the tool it calls.
+struct Run<'a> {
+    surroundings: Surroundings<'a>,
+    /// What each gave, by its name and its input: nothing changes what it reads
+    /// until something is written.
+    given_by_own_queries: RefCell<HashMap<(String, String), Value>>,
+    /// A call to other tools ended it all.
+    is_stopped: Cell<bool>,
+}
+
+impl<'a> Run<'a> {
+    fn with(surroundings: Surroundings<'a>) -> Self {
+        Run {
+            surroundings,
+            given_by_own_queries: RefCell::default(),
+            is_stopped: Cell::new(false),
+        }
+    }
+}
+
+/// Answers what reads or writes the tool's own data.
+type OwnData<'a> = dyn Fn(&str, Vec<Value>) -> Result<Value, String> + 'a;
 
 /// What a mutation's code calls.
 #[derive(Clone, Debug, PartialEq)]
@@ -178,8 +213,12 @@ pub fn files_named_in(input: &Value) -> BTreeSet<usize> {
 }
 
 impl Query {
-    pub fn definition(&self) -> Option<&Definition> {
-        self.0.definition.as_ref()
+    pub fn definition(&self) -> &Definition {
+        &self.0.definition
+    }
+
+    pub fn is_exported(&self) -> bool {
+        self.0.is_exported
     }
 
     /// Tells `note` what it reads, before it is read: what changes in between
@@ -198,14 +237,29 @@ impl Query {
             }
             node(call)
         };
+        self.execute_in(&Run::with(surroundings), input, &answer, 0)
+    }
+
+    fn execute_in(
+        &self,
+        run: &Run,
+        input: &Value,
+        own_data: &OwnData,
+        depth: usize,
+    ) -> Result<Value, CodeError> {
         let methods = &METHODS_OF_A_QUERY;
-        self.0.run("query", methods, input, &answer, surroundings)
+        self.0
+            .execute(run, "query", methods, input, own_data, depth)
     }
 }
 
 impl Mutation {
-    pub fn definition(&self) -> Option<&Definition> {
-        self.0.definition.as_ref()
+    pub fn definition(&self) -> &Definition {
+        &self.0.definition
+    }
+
+    pub fn is_exported(&self) -> bool {
+        self.0.is_exported
     }
 
     pub fn execute(
@@ -229,7 +283,8 @@ impl Mutation {
             })
         };
         let methods = [&METHODS_OF_A_QUERY[..], &METHODS_ONLY_OF_A_MUTATION].concat();
-        self.0.run("mutate", &methods, input, &answer, surroundings)
+        let run = Run::with(surroundings);
+        self.0.execute(&run, "mutate", &methods, input, &answer, 0)
     }
 }
 
@@ -241,9 +296,9 @@ fn node_call(method: &str, args: &[Value]) -> Result<NodeCall, String> {
 }
 
 impl Code {
-    pub(crate) fn is_known_by(&self, hash: &DefinitionHash) -> bool {
-        let definition = self.definition.as_ref();
-        definition.is_some_and(|definition| definition.hash == *hash)
+    /// Whether other tools know it by that.
+    pub(crate) fn is_exported_as(&self, hash: &DefinitionHash) -> bool {
+        self.is_exported && self.definition.hash == *hash
     }
 
     fn external_definition(&self, call: &CallToOtherTools) -> Result<&Definition, String> {
@@ -262,47 +317,40 @@ impl Code {
     }
 
     /// Its script exports `function`.
-    fn run(
+    fn execute(
         &self,
+        run: &Run,
         function: &str,
         methods: &[&'static str],
         input: &Value,
-        answer: &dyn Fn(&str, Vec<Value>) -> Result<Value, String>,
-        Surroundings {
-            other_tools,
-            texts,
-            deadline,
-        }: Surroundings,
+        own_data: &OwnData,
+        depth: usize,
     ) -> Result<Value, CodeError> {
-        if let Some(definition) = &self.definition {
-            definition.input.check(input).map_err(CodeError::Input)?;
-        }
-        let is_stopped = Cell::new(false);
+        self.definition
+            .input
+            .check(input)
+            .map_err(CodeError::Input)?;
+        let deadline = run.surroundings.deadline;
         let answer = |method: &str, args: Vec<Value>| {
-            if is_stopped.get() {
+            if run.is_stopped.get() {
                 return Err("stopped".into());
             }
             // The sandbox looks at the clock only once in a while.
             if deadline <= Instant::now() {
                 return Err(SandboxError::OutOfTime.to_string());
             }
-            if method == TRANSLATE {
-                return texts.answer_translate(&args);
+            if !METHODS_OF_A_QUERY.contains(&method) {
+                run.given_by_own_queries.borrow_mut().clear();
             }
-            if !METHODS_OF_OTHER_TOOLS.contains(&method) {
-                return answer(method, args);
-            }
-            let ApiCall::ToOtherTools(call) = ApiCall::parse(method, &args)? else {
-                return Err(format!("{method} is not a call to other tools"));
-            };
-            let definition = self.external_definition(&call)?;
-            other_tools(call, definition).map_err(|error| match error {
-                OtherToolsError::Failed(why) => why,
-                OtherToolsError::Stop => {
-                    is_stopped.set(true);
-                    "stopped".to_string()
+            match method {
+                TRANSLATE => run.surroundings.texts.answer_translate(&args),
+                QUERY => call_own_query(run, &args, own_data, depth + 1),
+                OPERATIONS_IN_ORDER => operations_in_order::read(&args, own_data),
+                _ if METHODS_OF_OTHER_TOOLS.contains(&method) => {
+                    self.call_other_tools(run, method, &args)
                 }
-            })
+                _ => own_data(method, args),
+            }
         };
         let limits = Limits {
             steps: STEPS,
@@ -312,16 +360,58 @@ impl Code {
         let returned = self
             .script
             .call_with_methods(function, input, methods, &answer, limits);
-        if is_stopped.get() {
+        if run.is_stopped.get() {
             return Err(CodeError::Stopped);
         }
         let output = returned?;
-        if let Some(definition) = &self.definition {
-            let checked = definition.output.check_without_revealing_values(&output);
-            checked.map_err(CodeError::Output)?;
-        }
+        let output_schema = &self.definition.output;
+        let checked = output_schema.check_without_revealing_values(&output);
+        checked.map_err(CodeError::Output)?;
         Ok(output)
     }
+
+    fn call_other_tools(&self, run: &Run, method: &str, args: &[Value]) -> Result<Value, String> {
+        let ApiCall::ToOtherTools(call) = ApiCall::parse(method, args)? else {
+            return Err(format!("{method} is not a call to other tools"));
+        };
+        let definition = self.external_definition(&call)?;
+        (run.surroundings.other_tools)(call, definition).map_err(|error| match error {
+            OtherToolsError::Failed(why) => why,
+            OtherToolsError::Stop => {
+                run.is_stopped.set(true);
+                "stopped".to_string()
+            }
+        })
+    }
+}
+
+/// It reads what whoever calls it does, what a mutation has just written too.
+fn call_own_query(
+    run: &Run,
+    args: &[Value],
+    own_data: &OwnData,
+    depth: usize,
+) -> Result<Value, String> {
+    let ApiCall::ToOwnCode(OwnCodeCall::Query { name, input, .. }) = ApiCall::parse(QUERY, args)?
+    else {
+        return Err("it is not a call to a query".to_string());
+    };
+    let query = run.surroundings.own_queries.get(name.as_str());
+    let query = query.ok_or_else(|| format!("this tool has no queries/{name}/"))?;
+    if depth > MAX_QUERIES_DEEP {
+        return Err(format!("too many queries call each other, {name} the last"));
+    }
+    let asked = (name, input.to_string());
+    if let Some(given) = run.given_by_own_queries.borrow().get(&asked) {
+        return Ok(given.clone());
+    }
+    let given = query
+        .execute_in(run, &input, own_data, depth)
+        .map_err(|error| format!("queries/{}: {error}", asked.0))?;
+    run.given_by_own_queries
+        .borrow_mut()
+        .insert(asked, given.clone());
+    Ok(given)
 }
 
 #[cfg(test)]

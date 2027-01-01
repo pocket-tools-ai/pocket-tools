@@ -48,7 +48,7 @@ fn songbook(manifest: &Value, catalan: &Value, english: &Value) -> TestTool {
         .file("manifest.json", manifest.to_string())
         .file("translations/ca.json", catalan.to_string())
         .file("translations/en.json", english.to_string())
-        .query_for_other_tools(
+        .exported_query(
             "songs",
             &titled("songs", "Veure les cançons"),
             "export function query() { return {}; }",
@@ -113,7 +113,7 @@ fn a_tool_has_its_texts_in_each_of_its_languages() {
     assert_eq!(purpose(&catalan), "trobar la lletra de les cançons");
     assert_eq!(purpose(&english), "find the lyrics of the songs");
 
-    let songs = tool.queries()["songs"].definition().unwrap();
+    let songs = tool.queries()["songs"].definition();
     let events = tool.external_definitions().next().unwrap().1;
     let title = |preferred, definition| tool.title_for(preferred, definition);
     assert_eq!(title(&catalan, songs), "Veure les cançons");

@@ -101,16 +101,19 @@ pub const ONLY_OWN_CODE_CALLS_OTHER_TOOLS: &str =
 pub enum CallToOtherTools {
     QueryTool {
         name: String,
+        #[serde(default = "nothing_given", deserialize_with = "nothing_given_if_null")]
         input: Value,
         #[serde(default, deserialize_with = "default_if_null")]
         options: OneToolOptions,
     },
     QueryTools {
         name: String,
+        #[serde(default = "nothing_given", deserialize_with = "nothing_given_if_null")]
         input: Value,
     },
     MutateTool {
         name: String,
+        #[serde(default = "nothing_given", deserialize_with = "nothing_given_if_null")]
         input: Value,
         #[serde(default, deserialize_with = "default_if_null")]
         options: OneToolOptions,
@@ -154,6 +157,7 @@ pub enum ExternalPageCall {
 pub enum OwnCodeCall {
     Query {
         name: String,
+        #[serde(default = "nothing_given", deserialize_with = "nothing_given_if_null")]
         input: Value,
         /// The page follows it under this name: it is told when what it read in
         /// other tools changes, until it says `unfollowQuery`.
@@ -165,6 +169,7 @@ pub enum OwnCodeCall {
     },
     Mutate {
         name: String,
+        #[serde(default = "nothing_given", deserialize_with = "nothing_given_if_null")]
         input: Value,
         /// In the input, `{ "$file": n }` stands for the one at `n`.
         files: Vec<InputFile>,
@@ -195,7 +200,29 @@ pub enum ApiCall {
     ClonedFrom,
 }
 
+/// What a page asks for itself. All else is for the code of its queries and its
+/// mutations.
+const METHODS_OF_A_PAGE: [&str; 8] = [
+    "query",
+    "unfollowQuery",
+    "mutate",
+    "sendEphemeral",
+    "manifest",
+    "clonedFrom",
+    "httpRequest",
+    "openExternalPage",
+];
+
 impl ApiCall {
+    pub fn parse_from_page(method: &str, args: &[Value]) -> Result<ApiCall, String> {
+        if !METHODS_OF_A_PAGE.contains(&method) {
+            return Err(format!(
+                "a page can't call {method}: it is for the code of a query or a mutation"
+            ));
+        }
+        ApiCall::parse(method, args)
+    }
+
     pub fn parse(method: &str, args: &[Value]) -> Result<ApiCall, String> {
         match method {
             "query" | "unfollowQuery" | "mutate" => read(method, args).map(ApiCall::ToOwnCode),
@@ -242,6 +269,14 @@ fn read<C: DeserializeOwned>(method: &str, args: &[Value]) -> Result<C, String> 
         let why = why.rsplit_once(" at line ").map_or(&*why, |(why, _)| why);
         why.to_string()
     })
+}
+
+fn nothing_given() -> Value {
+    json!({})
+}
+
+fn nothing_given_if_null<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Value, D::Error> {
+    Ok(Option::deserialize(deserializer)?.unwrap_or_else(nothing_given))
 }
 
 /// The code of a tool gives null where it gives `undefined`.
@@ -328,6 +363,16 @@ mod tests {
             ApiCall::parse("me", &[]),
             Ok(ApiCall::ToNode(NodeCall::Host(HostCall::Me {})))
         );
+    }
+
+    #[test]
+    fn a_page_reads_and_writes_only_through_its_own_code() {
+        let args = [json!("list"), json!({})];
+        assert!(ApiCall::parse_from_page("query", &args).is_ok());
+        for method in ["topic", "createOperation", "queryTool", "me"] {
+            let refused = ApiCall::parse_from_page(method, &args).unwrap_err();
+            assert!(refused.contains("query or a mutation"), "{refused}");
+        }
     }
 
     #[test]

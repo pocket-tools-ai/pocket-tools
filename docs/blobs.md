@@ -9,9 +9,9 @@ store. A blob belongs to the operations that name it, and travels with them.
 - Every operation carries `blobs: [hash]` beside its `rules`,
   signed with it. The node knows what an operation needs without reading its
   payload, and a tool's rules see `op.blobs` like the rest of the operation.
-- A tool stores bytes with `storeBlob(bytes, mime, { topic })`, which gives
-  their hash, and names them in
-  `createOperation(topic, type, payload, { blobs })`. `blobUrl(hash)` shows
+- A mutation of the tool stores a file with `ctx.storeBlob(file, { topic })`,
+  which gives its hash, and names it in
+  `ctx.createOperation(topic, type, payload, { blobs })`. `blobUrl(hash)` shows
   one, once it is on the device.
 - A blob nobody names yet is kept only while the tool is open: publishing
   the operation that names it is what keeps it.
@@ -83,8 +83,8 @@ above:
   works out the type from the bytes (and SVG from its text) when it shows
   the blob.
 - **A blob in a private topic** is encrypted once, when it is stored: the
-  hash `storeBlob` gives is the one the operation names, and publishing
-  never touches blobs. A device that stored a blob knows which topic
+  mutation has a hash that stands for it until then, and what is published names
+  the one it got. A device that stored a blob knows which topic
   decrypts it; one that received it finds the topic from the operation that
   names it. What decrypts it, the id of the space's secret and the nonce,
   travels at the front of the encrypted blob, where Dash Chat keeps them in

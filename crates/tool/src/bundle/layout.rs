@@ -276,15 +276,22 @@ fn name_of_external_definition(file: &str) -> Result<Name, ProblemKind> {
     )
 }
 
-/// Of the tool's own and of those it calls: their titles are for the person.
-pub(crate) fn names_with_a_definition(files: &BTreeMap<String, Vec<u8>>) -> BTreeSet<Name> {
+/// Of what the tool exports and of what it calls in others: the person is asked
+/// about them.
+pub(crate) fn names_with_a_title(
+    files: &BTreeMap<String, Vec<u8>>,
+    manifest: &Manifest,
+) -> BTreeSet<Name> {
     let name_of = |path: &str| {
-        let inside = [QUERIES_DIR, MUTATIONS_DIR]
-            .iter()
-            .find_map(|dir| path.strip_prefix(dir))?;
+        let (inside, exported) = [
+            (QUERIES_DIR, &manifest.exported_queries),
+            (MUTATIONS_DIR, &manifest.exported_mutations),
+        ]
+        .into_iter()
+        .find_map(|(dir, exported)| Some((path.strip_prefix(dir)?, exported)))?;
         let (name, file) = inside.split_once('/')?;
         if file == DEFINITION_FILE {
-            return Some(name.to_string());
+            return exported.contains(name).then(|| name.to_string());
         }
         let external = [EXTERNAL_QUERIES_DIR, EXTERNAL_MUTATIONS_DIR]
             .iter()

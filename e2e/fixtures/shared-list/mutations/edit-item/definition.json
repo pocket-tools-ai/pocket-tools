@@ -1,0 +1,20 @@
+{
+	"name": "edit-item",
+	"description": "Changes an item's text. Only its author may",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"item",
+			"text"
+		],
+		"properties": {
+			"item": {
+				"type": "string"
+			},
+			"text": {
+				"type": "string"
+			}
+		}
+	}
+}

@@ -41,11 +41,10 @@ The same way the app does, with the same code:
 4. The tool calls its API as in the app; the page passes each call over a
    WebSocket to the node, which answers from its stores and tells the page
    what the tool hears (new operations, short-lived messages).
-5. Whatever would write (`createOperation`, `storeBlob`, `sendEphemeral`, the
-   private-topic calls, `myKeyBundle`) is refused: the page offers the app in
+5. Whatever would write (`mutate`, `sendEphemeral`) is refused: the page offers the app in
    Framework7's dialog, as the app's own dialogs look, and once it is
    closed, the tool's call rejects. `readOnly` from `./__api.js` is `true`
-   and `me()` is `null`. The example tools keep the buttons that write, and
+   and `ctx.me()` is `null` in a query. The example tools keep the buttons that write, and
    where nothing would be written yet, as with the one that adds, they open
    the same dialog through the tool API's `offerApp()`. It says that this is
    a tool of the app, and the two steps to use it: download the app, and come

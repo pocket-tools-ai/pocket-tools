@@ -87,7 +87,8 @@ pub async fn tool_call(
     decisions: PersonsDecisions,
     external_domains_allowed_for_now: Vec<ExternalDomain>,
 ) -> Result<ToolCallAnswer, CommandError> {
-    let call = ApiCall::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
+    let call =
+        ApiCall::parse_from_page(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
     let AnswerWithEvents { value, events } = match &origin {
         CallOrigin::Tool(tool_id) => {
             // Fails unless the tool is open.

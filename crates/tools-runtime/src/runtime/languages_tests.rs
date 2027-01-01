@@ -63,7 +63,7 @@ fn calendar() -> TestTool {
     let source = "export function query() { return {}; }";
     TestTool::new()
         .name("Calendari")
-        .query_for_other_tools("events", &events, source)
+        .exported_query("events", &events, source)
 }
 
 #[tokio::test(flavor = "multi_thread")]
