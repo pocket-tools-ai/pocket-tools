@@ -18,7 +18,7 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_stream::StreamExt;
-use tool::{BundleHash, FunctionHash, HttpRequestDomain, InviteCode, NetworkId, OpHash, ToolId};
+use tool::{BundleHash, ExternalDomain, FunctionHash, InviteCode, NetworkId, OpHash, ToolId};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
@@ -105,9 +105,9 @@ pub(crate) enum PersonalOp {
         tool_id: ToolId,
         permission: Permission,
     },
-    SetHttpRequestDomainPermission {
+    SetExternalDomainPermission {
         tool_id: ToolId,
-        domain: HttpRequestDomain,
+        domain: ExternalDomain,
         permission: Permission,
     },
     /// One of this person's, answered, that they no longer want listed.
@@ -136,7 +136,7 @@ pub(crate) struct PersonalSpaceContents {
     pub microphone_permissions: HashMap<ToolId, Permission>,
     pub outside_links_permissions: HashMap<ToolId, Permission>,
     /// A domain that is not here is undecided.
-    pub http_request_domain_permissions: HashMap<ToolId, BTreeMap<HttpRequestDomain, Permission>>,
+    pub external_domain_permissions: HashMap<ToolId, BTreeMap<ExternalDomain, Permission>>,
     pub dismissed_change_requests: HashMap<ToolId, HashSet<OpHash>>,
     pub seen_change_request_answers: HashMap<ToolId, HashSet<OpHash>>,
     /// Also those that were reset.
@@ -182,7 +182,7 @@ impl PersonalSpaceContents {
                     .retain(|(caller, _), _| *caller != tool_id);
                 self.microphone_permissions.remove(&tool_id);
                 self.outside_links_permissions.remove(&tool_id);
-                self.http_request_domain_permissions.remove(&tool_id);
+                self.external_domain_permissions.remove(&tool_id);
                 self.dismissed_change_requests.remove(&tool_id);
                 self.seen_change_request_answers.remove(&tool_id);
                 self.tools_by_invite_code
@@ -211,12 +211,12 @@ impl PersonalSpaceContents {
             } => {
                 self.outside_links_permissions.insert(tool_id, permission);
             }
-            PersonalOp::SetHttpRequestDomainPermission {
+            PersonalOp::SetExternalDomainPermission {
                 tool_id,
                 domain,
                 permission,
             } => {
-                let decided = self.http_request_domain_permissions.entry(tool_id);
+                let decided = self.external_domain_permissions.entry(tool_id);
                 decided.or_default().insert(domain, permission);
             }
             PersonalOp::ChangeRequestDismissed {

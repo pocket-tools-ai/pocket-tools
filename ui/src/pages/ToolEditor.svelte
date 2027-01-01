@@ -24,7 +24,7 @@
 	import { mutate } from '../lib/queries/client';
 	import type { FirstRequest } from '../lib/show-editor';
 	import type { ReadAloudStart } from '../lib/voice/agent';
-	import { httpRequestDialogs } from '../lib/http-request-dialogs';
+	import { externalDomainDialogs } from '../lib/external-domain-dialogs';
 	import { OutsideLinks } from '../lib/outside-links';
 	import { ToolApi } from '../lib/tool-api';
 	import { draftIconUrl, toolFileUrl } from '../lib/tool-files';
@@ -49,7 +49,7 @@
 		{ draftOfEditor: editorId },
 		undefined,
 		closing.signal,
-		httpRequestDialogs(),
+		externalDomainDialogs(),
 	);
 
 	const outsideLinks = new OutsideLinks(closing.signal);

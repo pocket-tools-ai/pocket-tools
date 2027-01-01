@@ -129,6 +129,14 @@ fn read_http_request(args: &[Value]) -> Result<HttpRequest, String> {
     serde_json::from_value(request).map_err(|error| format!("httpRequest: {error}"))
 }
 
+/// Whether the tool may show it is not looked at here.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ExternalPageCall {
+    /// Gives the id of the page of the app's that shows it.
+    OpenExternalPage { url: String },
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum NodeCall {
     Store(StoreCall),
@@ -140,6 +148,7 @@ pub enum ApiCall {
     ToNode(NodeCall),
     ToOtherTools(CallToOtherTools),
     HttpRequest(HttpRequest),
+    ExternalPage(ExternalPageCall),
     /// Which tool this one is a clone of.
     ClonedFrom,
 }
@@ -149,6 +158,7 @@ impl ApiCall {
         match method {
             "callOne" | "callAll" => read(method, args).map(ApiCall::ToOtherTools),
             "httpRequest" => read_http_request(args).map(ApiCall::HttpRequest),
+            "openExternalPage" => read(method, args).map(ApiCall::ExternalPage),
             "clonedFrom" => Ok(ApiCall::ClonedFrom),
             "listTopics" | "allLogsForTopic" | "getLog" | "getLogByTimestamp" => {
                 read(method, args).map(|call| ApiCall::ToNode(NodeCall::Store(call)))

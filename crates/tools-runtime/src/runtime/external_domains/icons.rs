@@ -3,23 +3,23 @@ use std::time::Duration;
 use reqwest::Url;
 use serde::Serialize;
 use tool::{
-    HttpRequestDomain,
+    ExternalDomain,
     api::{Base64, HttpRequest},
 };
 
-use super::sending::{CheckedHttpRequest, HttpRequestSender, HttpResponse};
+use crate::runtime::http_requests::{CheckedHttpRequest, HttpRequestSender, HttpResponse};
 
 /// The person is already looking at the question it goes in.
 const TIME_LIMIT: Duration = Duration::from_secs(10);
 const MAX_ICON_BYTES: usize = 512 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct HttpRequestDomainIcon {
+pub struct ExternalDomainIcon {
     pub mime: String,
     pub bytes: Base64,
 }
 
-impl HttpRequestDomainIcon {
+impl ExternalDomainIcon {
     pub fn data_url(&self) -> String {
         format!("data:{};base64,{}", self.mime, self.bytes)
     }
@@ -29,8 +29,8 @@ impl HttpRequestDomainIcon {
 /// person's tools connect to. None if it has none, or takes too long.
 pub(super) async fn icon_of(
     sender: &HttpRequestSender,
-    domain: &HttpRequestDomain,
-) -> Option<HttpRequestDomainIcon> {
+    domain: &ExternalDomain,
+) -> Option<ExternalDomainIcon> {
     let looking = async {
         let home = format!("https://{domain}/");
         if let Some(page) = get(sender, &home).await
@@ -56,10 +56,10 @@ async fn get(sender: &HttpRequestSender, url: &str) -> Option<HttpResponse> {
     (response.status == 200).then_some(response)
 }
 
-async fn icon_at(sender: &HttpRequestSender, url: &str) -> Option<HttpRequestDomainIcon> {
+async fn icon_at(sender: &HttpRequestSender, url: &str) -> Option<ExternalDomainIcon> {
     let HttpResponse { body, .. } = get(sender, url).await?;
     let mime = mime_of_image(&body.0)?;
-    (body.0.len() <= MAX_ICON_BYTES).then_some(HttpRequestDomainIcon { mime, bytes: body })
+    (body.0.len() <= MAX_ICON_BYTES).then_some(ExternalDomainIcon { mime, bytes: body })
 }
 
 /// By what it is and not what the domain says: many answer a page to anything.

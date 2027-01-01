@@ -231,7 +231,7 @@ impl SimulatedBackend {
                     events: Vec::new(),
                 });
             }
-            ApiCall::HttpRequest(_) => {
+            ApiCall::HttpRequest(_) | ApiCall::ExternalPage(_) => {
                 return Err(SimulatedBackendError::Refused(
                     "there is no network while the tool is checked".to_string(),
                 ));

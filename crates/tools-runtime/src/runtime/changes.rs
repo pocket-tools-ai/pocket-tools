@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use tool::{FunctionHash, HttpRequestDomain, OpHash, ToolId};
+use tool::{ExternalDomain, FunctionHash, OpHash, ToolId};
 use tool_node::KnownVersions;
 
 use super::ToolsRuntime;
@@ -26,7 +26,7 @@ pub struct ToolsSnapshot {
     decided_permissions: HashMap<(ToolId, FunctionHash), DecidedPermissions>,
     microphone_permissions: HashMap<ToolId, Permission>,
     outside_links_permissions: HashMap<ToolId, Permission>,
-    http_request_domain_permissions: HashMap<ToolId, BTreeMap<HttpRequestDomain, Permission>>,
+    external_domain_permissions: HashMap<ToolId, BTreeMap<ExternalDomain, Permission>>,
     dismissed_change_requests: HashMap<ToolId, HashSet<OpHash>>,
     seen_change_request_answers: HashMap<ToolId, HashSet<OpHash>>,
     known_versions: HashMap<ToolId, KnownVersions>,
@@ -77,8 +77,8 @@ impl ToolsSnapshot {
             }
         }
         let (now, then) = (
-            &self.http_request_domain_permissions,
-            &before.http_request_domain_permissions,
+            &self.external_domain_permissions,
+            &before.external_domain_permissions,
         );
         for tool_id in now.keys().chain(then.keys()) {
             if now.get(tool_id) != then.get(tool_id) {
@@ -129,7 +129,7 @@ impl ToolsRuntime {
             decided_permissions: personal.decided_permissions.clone(),
             microphone_permissions: personal.microphone_permissions.clone(),
             outside_links_permissions: personal.outside_links_permissions.clone(),
-            http_request_domain_permissions: personal.http_request_domain_permissions.clone(),
+            external_domain_permissions: personal.external_domain_permissions.clone(),
             dismissed_change_requests: personal.dismissed_change_requests.clone(),
             seen_change_request_answers: personal.seen_change_request_answers.clone(),
             known_versions: self.known_versions.borrow().clone(),

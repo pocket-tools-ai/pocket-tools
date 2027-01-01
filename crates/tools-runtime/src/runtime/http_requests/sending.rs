@@ -7,11 +7,12 @@ use reqwest::{
 };
 use serde::Serialize;
 use tool::{
-    HttpRequestDomain,
+    ExternalDomain,
     api::{Base64, HttpRequest},
 };
 
-use super::{HttpRequestError, public_addresses::PublicAddressesOnly};
+use super::public_addresses::PublicAddressesOnly;
+use crate::runtime::external_domains::{ExternalDomainError, parse_external_url};
 
 const MAX_BODY_BYTES: usize = 10 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 5;
@@ -42,8 +43,8 @@ pub struct HttpResponse {
 }
 
 /// One the app could send, if the person lets it go to its domain.
-pub(super) struct CheckedHttpRequest {
-    pub domain: HttpRequestDomain,
+pub(in crate::runtime) struct CheckedHttpRequest {
+    pub domain: ExternalDomain,
     url: Url,
     method: Method,
     headers: HeaderMap,
@@ -52,7 +53,7 @@ pub(super) struct CheckedHttpRequest {
 
 impl CheckedHttpRequest {
     pub fn check(request: HttpRequest) -> Result<Self, String> {
-        let (url, domain) = parse_url(&request.url)?;
+        let (url, domain) = parse_external_url(&request.url)?;
         let method = Method::from_bytes(request.method.to_ascii_uppercase().as_bytes())
             .ok()
             .filter(|method| ![Method::CONNECT, Method::TRACE].contains(method))
@@ -75,7 +76,7 @@ impl CheckedHttpRequest {
 
     /// As a browser's `fetch` does.
     fn redirected(mut self, status: StatusCode, location: &str) -> Result<Self, String> {
-        let (url, domain) = parse_url(location)?;
+        let (url, domain) = parse_external_url(location)?;
         let becomes_get = match status {
             StatusCode::SEE_OTHER => self.method != Method::HEAD,
             StatusCode::MOVED_PERMANENTLY | StatusCode::FOUND => self.method == Method::POST,
@@ -97,21 +98,6 @@ impl CheckedHttpRequest {
             ..self
         })
     }
-}
-
-fn parse_url(text: &str) -> Result<(Url, HttpRequestDomain), String> {
-    let url = Url::parse(text).map_err(|error| format!("\"{text}\" is not a URL: {error}"))?;
-    if url.scheme() != "https" {
-        return Err("a tool's HTTP requests go only to URLs that begin with https://".to_string());
-    }
-    if url.port().is_some() || !url.username().is_empty() || url.password().is_some() {
-        return Err("the URL must have no port, user or password".to_string());
-    }
-    let host = url.host_str().unwrap_or_default();
-    let domain = host
-        .parse()
-        .map_err(|_| format!("\"{host}\" is not a domain on the internet"))?;
-    Ok((url, domain))
 }
 
 fn parse_headers(said: &[(String, String)]) -> Result<HeaderMap, String> {
@@ -165,34 +151,34 @@ impl HttpRequestSender {
 
     /// If it leads to a domain the person has to decide about, it answers that:
     /// once they do, it is sent again from the start.
-    pub(super) async fn send(
+    pub(in crate::runtime) async fn send(
         &self,
         mut request: CheckedHttpRequest,
-        check_is_let: impl Fn(&HttpRequestDomain) -> Result<(), HttpRequestError>,
-    ) -> Result<HttpResponse, HttpRequestError> {
+        check_is_let: impl Fn(&ExternalDomain) -> Result<(), ExternalDomainError>,
+    ) -> Result<HttpResponse, ExternalDomainError> {
         // Another could do twice what it does.
         let can_be_sent_again = [Method::GET, Method::HEAD].contains(&request.method);
         for _ in 0..=MAX_REDIRECTS {
             let response = self.send_once(&request).await;
-            let response = response.map_err(HttpRequestError::Failed)?;
+            let response = response.map_err(ExternalDomainError::Failed)?;
             let Some(location) = redirect_location(&request.url, &response) else {
                 let read = read_response(&request, response).await;
-                return read.map_err(HttpRequestError::Failed);
+                return read.map_err(ExternalDomainError::Failed);
             };
             let redirected = request.redirected(response.status(), &location);
-            request = redirected.map_err(HttpRequestError::Failed)?;
+            request = redirected.map_err(ExternalDomainError::Failed)?;
             let domain = &request.domain;
             check_is_let(domain).map_err(|refused| match refused {
-                HttpRequestError::DecisionNeeded(_) if can_be_sent_again => refused,
-                HttpRequestError::DecisionNeeded(_) => HttpRequestError::Failed(format!(
+                ExternalDomainError::DecisionNeeded(_) if can_be_sent_again => refused,
+                ExternalDomainError::DecisionNeeded(_) => ExternalDomainError::Failed(format!(
                     "it redirects to {domain}, which the person has not let the tool connect to yet"
                 )),
-                HttpRequestError::Failed(why) => {
-                    HttpRequestError::Failed(format!("it redirects to {domain}: {why}"))
+                ExternalDomainError::Failed(why) => {
+                    ExternalDomainError::Failed(format!("it redirects to {domain}: {why}"))
                 }
             })?;
         }
-        Err(HttpRequestError::Failed(
+        Err(ExternalDomainError::Failed(
             "it redirects from one URL to another without end".to_string(),
         ))
     }
@@ -200,7 +186,7 @@ impl HttpRequestSender {
     async fn send_once(&self, request: &CheckedHttpRequest) -> Result<Response, String> {
         let mut sending = self
             .client
-            .request(request.method.clone(), self.url_to_connect_to(request))
+            .request(request.method.clone(), self.url_to_connect_to(&request.url))
             .headers(request.headers.clone());
         if let Some(body) = &request.body {
             sending = sending.body(body.clone());
@@ -214,13 +200,13 @@ impl HttpRequestSender {
     }
 
     #[cfg(not(any(test, feature = "test-server")))]
-    fn url_to_connect_to(&self, request: &CheckedHttpRequest) -> Url {
-        request.url.clone()
+    pub(in crate::runtime) fn url_to_connect_to(&self, url: &Url) -> Url {
+        url.clone()
     }
 
     #[cfg(any(test, feature = "test-server"))]
-    fn url_to_connect_to(&self, request: &CheckedHttpRequest) -> Url {
-        let mut url = request.url.clone();
+    pub(in crate::runtime) fn url_to_connect_to(&self, url: &Url) -> Url {
+        let mut url = url.clone();
         if let Some(server) = self.test_server {
             url.set_scheme("http").unwrap();
             url.set_ip_host(server.ip()).unwrap();
@@ -237,7 +223,7 @@ fn test_server_from_environment() -> Option<std::net::SocketAddr> {
     Some(address.parse().expect("an address and a port"))
 }
 
-fn not_reached(domain: &HttpRequestDomain, error: reqwest::Error) -> String {
+fn not_reached(domain: &ExternalDomain, error: reqwest::Error) -> String {
     if error.is_timeout() {
         return format!("{domain} took too long to answer");
     }

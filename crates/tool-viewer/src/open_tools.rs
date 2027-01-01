@@ -509,7 +509,10 @@ impl OpenTools {
             FolderRequest::ToolApi
             | FolderRequest::ErrorReporter
             | FolderRequest::Fetch
-            | FolderRequest::OutsideLinks => None,
+            | FolderRequest::OutsideLinks
+            | FolderRequest::ExternalPagesScript
+            // Only the app opens them.
+            | FolderRequest::ExternalPage(_) => None,
             FolderRequest::File(path) => node.tool().ui_file(path).map(|bytes| FolderFile {
                 bytes: bytes.to_vec(),
                 mime: None,

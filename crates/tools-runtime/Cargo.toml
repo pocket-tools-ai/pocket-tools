@@ -28,7 +28,7 @@ tool-store = { workspace = true }
 uuid = { version = "1", features = ["v4"] }
 
 [features]
-# Every HTTP request of a tool goes to HTTP_REQUESTS_TEST_SERVER, if it is set.
+# HTTP_REQUESTS_TEST_SERVER, if it is set, stands for every external domain.
 test-server = []
 # Devices for tests, and what tests do with them.
 testing = ["dep:tempfile", "tool/testing", "tool-node/testing", "tool-relay/testing"]

@@ -15,25 +15,25 @@ const NOT_ON_THE_INTERNET: [&str; 7] = [
     "arpa",
 ];
 
-/// A host on the internet that a tool's HTTP requests may go to, such as `lrclib.net`. It
-/// stands for itself alone: `www.lrclib.net` is another.
+/// A host on the internet that a tool may connect to, such as `lrclib.net`. It stands for
+/// itself alone: `www.lrclib.net` is another.
 #[derive(
     Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, specta::Type,
 )]
 #[serde(try_from = "String", into = "String")]
 #[specta(type = String)]
-pub struct HttpRequestDomain(String);
+pub struct ExternalDomain(String);
 
 #[derive(thiserror::Error, Clone, Debug, PartialEq, Eq)]
 #[error(
     "\"{0}\" is not a domain: write only its host, in lowercase, such as \"lrclib.net\", without https:// or a path"
 )]
-pub struct NotAnHttpRequestDomain(String);
+pub struct NotAnExternalDomain(String);
 
-impl FromStr for HttpRequestDomain {
-    type Err = NotAnHttpRequestDomain;
+impl FromStr for ExternalDomain {
+    type Err = NotAnExternalDomain;
 
-    fn from_str(text: &str) -> Result<Self, NotAnHttpRequestDomain> {
+    fn from_str(text: &str) -> Result<Self, NotAnExternalDomain> {
         let labels: Vec<&str> = text.split('.').collect();
         let last = labels.last().copied().unwrap_or_default();
         let is_domain = text.len() <= MAX_DOMAIN_CHARS
@@ -43,8 +43,8 @@ impl FromStr for HttpRequestDomain {
             && !last.starts_with(|c: char| c.is_ascii_digit())
             && !NOT_ON_THE_INTERNET.contains(&last);
         is_domain
-            .then(|| HttpRequestDomain(text.to_string()))
-            .ok_or_else(|| NotAnHttpRequestDomain(text.to_string()))
+            .then(|| ExternalDomain(text.to_string()))
+            .ok_or_else(|| NotAnExternalDomain(text.to_string()))
     }
 }
 
@@ -58,21 +58,21 @@ fn is_label(label: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-impl TryFrom<String> for HttpRequestDomain {
-    type Error = NotAnHttpRequestDomain;
+impl TryFrom<String> for ExternalDomain {
+    type Error = NotAnExternalDomain;
 
-    fn try_from(text: String) -> Result<Self, NotAnHttpRequestDomain> {
+    fn try_from(text: String) -> Result<Self, NotAnExternalDomain> {
         text.parse()
     }
 }
 
-impl From<HttpRequestDomain> for String {
-    fn from(domain: HttpRequestDomain) -> String {
+impl From<ExternalDomain> for String {
+    fn from(domain: ExternalDomain) -> String {
         domain.0
     }
 }
 
-impl fmt::Display for HttpRequestDomain {
+impl fmt::Display for ExternalDomain {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
@@ -86,7 +86,7 @@ mod tests {
     fn a_domain_is_a_host_on_the_internet_and_nothing_more() {
         for domain in ["lrclib.net", "acordes.lacuerda.net", "xn--acords-0ta.cat"] {
             assert_eq!(
-                domain.parse::<HttpRequestDomain>().unwrap().to_string(),
+                domain.parse::<ExternalDomain>().unwrap().to_string(),
                 domain
             );
         }
@@ -104,7 +104,7 @@ mod tests {
             "-lrclib.net",
             "acords català.cat",
         ] {
-            assert!(other.parse::<HttpRequestDomain>().is_err(), "{other}");
+            assert!(other.parse::<ExternalDomain>().is_err(), "{other}");
         }
     }
 
@@ -119,7 +119,7 @@ mod tests {
             "127.1",
             "metadata.google.internal",
         ] {
-            assert!(own.parse::<HttpRequestDomain>().is_err(), "{own}");
+            assert!(own.parse::<ExternalDomain>().is_err(), "{own}");
         }
     }
 }
