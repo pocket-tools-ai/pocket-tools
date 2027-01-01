@@ -97,7 +97,7 @@ export function attemptTools(editorId: string) {
 		toolDefinition({
 			name: 'list_tools',
 			description:
-				"Lists the person's other tools: the id and name of each, the functions it already has and the external ones it calls. Call it when you make a tool or give one a new kind of thing, to copy the definitions other tools have for that kind, and for a request that needs something another tool has.",
+				"Lists the person's other tools: the id and name of each, the functions it already has and the external ones it calls. Call it when you make a tool or give one a new kind of thing, to copy the definitions other tools have for that kind, for a request that needs something another tool has, and before you make something sizeable that another tool may have already.",
 			inputSchema: z.object({}),
 		}).server(() => withErrorMessage(commands.attemptListTools(editorId))),
 		toolDefinition({

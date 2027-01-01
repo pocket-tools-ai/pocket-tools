@@ -358,6 +358,12 @@ Its tools:
   its definition copied word for word into `external-functions/`. The tools
   that write take no other tool. When no tool has the function this one
   needs, the model says so: that tool has to be edited on its own first.
+- **It takes code from the person's other tools**, when what they want is the
+  same kind of thing with data of its own, as a club's calendar like the
+  band's, and not to see what the other tool has, which is a call. It reads
+  that code and writes it adapted to this tool: nothing copies a tool's files
+  as they are. Asked for something sizeable that another tool clearly has, it
+  changes nothing yet and asks whether to make it like there.
 - **Every tool it changes offers what it keeps** to the other tools, and a
   new one only from its next change on, so that it is seen sooner: for
   each kind of thing it holds, functions named after the general kind to
