@@ -2,7 +2,7 @@ name: End-to-end
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, find-lost-comment]
   pull_request:
     branches: [main, develop]
 

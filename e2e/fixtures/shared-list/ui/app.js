@@ -8,6 +8,7 @@ document.title = name;
 
 // The screen changes when its query does, not here.
 async function write(mutation, input) {
+	window.__trace?.push(`${Math.round(window.performance.now())} WRITE ${mutation}`);
 	try {
 		await mutate(mutation, input);
 		return true;

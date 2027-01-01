@@ -7,7 +7,8 @@ import { SYNC_TIMEOUT } from '../setup/relay.ts';
 import { sharedListFile } from '../setup/tool-files.ts';
 
 // The other specs call the tool API. This one touches the tool's screen.
-describe('a shared list, used by two people', () => {
+for (let round = 1; round <= 36; round += 1)
+describe(`a shared list, used by two people ${round} ${process.env.PART}`, () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
 	let marta: App;
@@ -74,7 +75,19 @@ describe('a shared list, used by two people', () => {
 			});
 			await untilShown(joan, '#comments', text =>
 				text.includes('que siguin madures'),
-			);
+			).catch(async error => {
+				await inToolFrame(joan, async () => {
+					const state = await joan.browser.execute(() => ({
+						dialogs: [...document.querySelectorAll('.dialog')].map(d => d.className + ' ' + d.textContent + ' ' + (d.querySelector('input')?.value ?? '')),
+						toasts: [...document.querySelectorAll('.toast')].map(d => d.className + ' ' + d.textContent),
+						comments: [...document.querySelectorAll('#comments')].map(d => d.textContent),
+						pages: [...document.querySelectorAll('.page')].map(d => d.className + ' ' + d.dataset.name),
+						trace: (window as any).__trace.slice(-60),
+					}));
+					console.log('LOST COMMENT ' + JSON.stringify(state, null, 1));
+				});
+				throw error;
+			});
 			// The count is a topic of its own, found while the list shows.
 			await untilShown(
 				marta,

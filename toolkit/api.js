@@ -9,10 +9,13 @@ let lastId = 0;
 // Another page may show the same tool.
 const pageId = Math.random().toString(36).slice(2);
 let liveQueriesCount = 0;
+const trace = (window.__trace = []);
+const note = (...what) => trace.push([Math.round(window.performance.now()), ...what].join(' ').slice(0, 260));
 
 window.addEventListener('message', event => {
 	if (event.source !== window.parent) return;
 	const message = event.data;
+	note('IN', JSON.stringify(message));
 	if (message.kind === 'result') settleCall(message);
 	if (message.kind === 'membersChanged') {
 		tellLiveQueries({ kind: 'members', topicId: message.topicId });
@@ -68,6 +71,7 @@ function sendAndAwaitResult(method, message, abandoned) {
 	return new Promise((resolve, reject) => {
 		const id = ++lastId;
 		pendingCalls.set(id, { resolve, reject, method, calledFrom });
+		note('OUT', id, JSON.stringify(message));
 		send({ ...message, id });
 		abandoned?.addEventListener('abort', () => send({ kind: 'abandon', id }), {
 			once: true,
