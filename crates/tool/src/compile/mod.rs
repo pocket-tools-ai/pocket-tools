@@ -9,10 +9,9 @@ use crate::{
     TopicType,
     bundle::{
         layout::{
-            self, DEFINITION_FILE, EPHEMERAL_DIR, EXTERNAL_FUNCTIONS_DIR, FUNCTION_CODE_FILE,
-            FUNCTIONS_DIR, MUTATIONS_DIR, OpTypeFiles, QUERIES_DIR, RULES_DIR, SCHEMA_FILE,
-            TOPIC_CONFIG_FILE, TOPICS_DIR, TopicTypeFiles, VALIDATE_FILE, is_a_rule,
-            is_written_only_by_the_app,
+            self, CODE_FILE, DEFINITION_FILE, EPHEMERAL_DIR, EXTERNAL_FUNCTIONS_DIR, FUNCTIONS_DIR,
+            MUTATIONS_DIR, OpTypeFiles, QUERIES_DIR, RULES_DIR, SCHEMA_FILE, TOPIC_CONFIG_FILE,
+            TOPICS_DIR, TopicTypeFiles, VALIDATE_FILE, is_a_rule, is_written_only_by_the_app,
         },
         lineage,
     },
@@ -155,13 +154,13 @@ fn functions(
         let (Some(json), Some(source)) = (function_files.definition, function_files.source) else {
             // A file that could not be read is a problem already.
             let has = |file| files.contains_key(&format!("{folder}/{file}"));
-            if !has(DEFINITION_FILE) || !has(FUNCTION_CODE_FILE) {
+            if !has(DEFINITION_FILE) || !has(CODE_FILE) {
                 problems.push(Problem::new(folder, ProblemKind::IncompleteFunction));
             }
             continue;
         };
         let definition = definition(json, format!("{folder}/{DEFINITION_FILE}"), problems);
-        let script_file = format!("{folder}/{FUNCTION_CODE_FILE}");
+        let script_file = format!("{folder}/{CODE_FILE}");
         let script = compiled_script(source, "call", script_file, problems);
         let (Some(definition), Some(script)) = (definition, script) else {
             continue;
@@ -182,7 +181,7 @@ fn scripts_in(
 ) -> impl Iterator<Item = (Name, Script)> + use<> {
     let mut scripts = Vec::new();
     for (name, source) in layout::sources_in(dir, files, problems) {
-        let file = format!("{dir}{name}.js");
+        let file = format!("{dir}{name}/{CODE_FILE}");
         if let Some(script) = compiled_script(source, function, file, problems) {
             scripts.push((name, script));
         }

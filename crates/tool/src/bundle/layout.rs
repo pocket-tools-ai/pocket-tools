@@ -223,7 +223,7 @@ pub(crate) struct FunctionFiles {
 }
 
 pub(crate) const DEFINITION_FILE: &str = "definition.json";
-pub(crate) const FUNCTION_CODE_FILE: &str = "index.js";
+pub(crate) const CODE_FILE: &str = "index.js";
 
 pub(crate) fn function_files(
     files: &BTreeMap<String, Vec<u8>>,
@@ -237,7 +237,7 @@ pub(crate) fn function_files(
             DEFINITION_FILE => {
                 functions.entry(name).or_default().definition = Some(parse_json(files, path)?);
             }
-            FUNCTION_CODE_FILE => {
+            CODE_FILE => {
                 functions.entry(name).or_default().source = Some(read_text(files, path)?);
             }
             _ => return Err(ProblemKind::UnexpectedFile),
@@ -261,10 +261,12 @@ pub(crate) fn sources_in(
     problems: &mut Vec<Problem>,
 ) -> BTreeMap<Name, String> {
     let read = |path: &str, inside: &str| {
-        let name = inside
-            .strip_suffix(".js")
-            .ok_or(ProblemKind::UnexpectedFile)?;
-        Ok((Name::parse(name)?, read_text(files, path)?))
+        let (name, file) = inside.split_once('/').ok_or(ProblemKind::UnexpectedFile)?;
+        let name = Name::parse(name)?;
+        if file != CODE_FILE {
+            return Err(ProblemKind::UnexpectedFile);
+        }
+        Ok((name, read_text(files, path)?))
     };
     let mut sources = BTreeMap::new();
     for path in files.keys() {

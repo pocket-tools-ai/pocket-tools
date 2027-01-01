@@ -136,11 +136,11 @@ impl TestTool {
     }
 
     pub fn query(self, name: &str, source: impl AsRef<[u8]>) -> Self {
-        self.file(&format!("queries/{name}.js"), source)
+        self.file(&format!("queries/{name}/index.js"), source)
     }
 
     pub fn mutation(self, name: &str, source: impl AsRef<[u8]>) -> Self {
-        self.file(&format!("mutations/{name}.js"), source)
+        self.file(&format!("mutations/{name}/index.js"), source)
     }
 
     pub fn external_function(self, name: &str, definition: &Value) -> Self {

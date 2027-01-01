@@ -37,7 +37,8 @@ impl ToolNode {
         answer: impl AsyncFn(NodeCall) -> Result<Value, String> + Sync,
     ) -> Result<QueryAnswer, ToolNodeError> {
         let query = self.tool().queries().get(name);
-        let query = query.ok_or_else(|| ToolNodeError::NoSuchCode(format!("queries/{name}.js")))?;
+        let query =
+            query.ok_or_else(|| ToolNodeError::NoSuchCode(format!("queries/{name}/index.js")))?;
         let runtime = tokio::runtime::Handle::current();
         let node = |call: NodeCall| runtime.block_on(answer(call));
         Ok(on_thread_for_code(|| {
@@ -57,8 +58,8 @@ impl ToolNode {
         deadline: Instant,
     ) -> Result<Value, ToolNodeError> {
         let mutation = self.tool().mutations().get(name);
-        let mutation =
-            mutation.ok_or_else(|| ToolNodeError::NoSuchCode(format!("mutations/{name}.js")))?;
+        let mutation = mutation
+            .ok_or_else(|| ToolNodeError::NoSuchCode(format!("mutations/{name}/index.js")))?;
         let writes = tokio::task::block_in_place(|| UnpublishedWrites::on_a_copy_of(self))?;
         let runtime = tokio::runtime::Handle::current();
         let answer = |call: CallOfMutation| {

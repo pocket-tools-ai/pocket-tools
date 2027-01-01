@@ -6,6 +6,7 @@ const membersChangedHandlers = new Set();
 const ephemeralHandlers = new Set();
 const newOperationsHandlers = new Set();
 const liveQueries = new Set();
+const READ_ONCE = Symbol('read once');
 let lastId = 0;
 
 window.addEventListener('message', event => {
@@ -144,14 +145,27 @@ export function offerApp() {
 }
 
 /**
- * Runs the tool's own `queries/<name>.js` and resolves with what it returns.
- * For what stays on screen, use `liveQuery`.
+ * What the tool's own `queries/<name>/index.js` returns for `input`, as a
+ * store with Svelte's contract: `subscribe(onOutput)` calls `onOutput(output)`
+ * with it, and again each time something it read changes and it returns
+ * something else. It gives back a function that stops it. Nothing runs until
+ * someone subscribes, and nothing is given until it has run. What fails goes
+ * to `onError`, and it goes on following.
+ *
+ * `await get(query(name, input))` is for reading it only once.
  */
-export const query = async (name, input = {}) =>
-	(await call('query', name, input)).output;
+export function query(name, input = {}, { onError = console.error } = {}) {
+	return {
+		subscribe: onOutput => followQuery(name, input, onOutput, onError),
+		[READ_ONCE]: async () => (await call('query', name, input)).output,
+	};
+}
+
+/** Reads a query once: resolves with its output, or rejects if it fails. */
+export const get = aQuery => aQuery[READ_ONCE]();
 
 /**
- * Runs the tool's own `mutations/<name>.js` and resolves with what it returns,
+ * Runs the tool's own `mutations/<name>/index.js` and resolves with what it returns,
  * once all it wrote is published. Rejects if it throws or the tool's rules
  * refuse what it writes: then nothing was published. `input` is JSON, and can
  * have files (`Blob`, `File`, `Uint8Array`) anywhere in it: the mutation keeps them with
@@ -190,13 +204,7 @@ const readFile = async file => ({
 	mime: file.type,
 });
 
-/**
- * Follows a query: calls `onOutput(output)` with what it returns, and again
- * each time something it read changes and it returns something else. What
- * fails goes to `onError`, and it goes on following. Returns a function that
- * stops it.
- */
-export function liveQuery(name, input, onOutput, onError = console.error) {
+function followQuery(name, input, onOutput, onError = console.error) {
 	const live = new LiveQuery(name, input, onOutput, onError);
 	liveQueries.add(live);
 	live.run();

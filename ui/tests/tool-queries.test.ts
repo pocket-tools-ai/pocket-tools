@@ -13,15 +13,17 @@ interface Call {
 }
 type Answer = (call: Call) => unknown;
 
+interface Query {
+	subscribe(onOutput: (output: unknown) => void): () => void;
+}
 interface ToolApi {
-	query(name: string, input?: unknown): Promise<unknown>;
-	mutate(name: string, input?: unknown): Promise<unknown>;
-	liveQuery(
+	query(
 		name: string,
-		input: unknown,
-		onOutput: (output: unknown) => void,
-		onError?: (error: Error) => void,
-	): () => void;
+		input?: unknown,
+		options?: { onError?: (error: Error) => void },
+	): Query;
+	get(query: Query): Promise<unknown>;
+	mutate(name: string, input?: unknown): Promise<unknown>;
 }
 
 const ITEMS = { kind: 'topic', topicId: 'items' };
@@ -55,7 +57,7 @@ function toolPage(answer: Answer, search = '') {
 	);
 	const api = new Function(
 		'window',
-		`${exported}\nreturn { query, mutate, liveQuery };`,
+		`${exported}\nreturn { query, get, mutate };`,
 	)(window) as ToolApi;
 	return {
 		api,
@@ -69,9 +71,15 @@ function toolPage(answer: Answer, search = '') {
 
 const settled = () => new Promise(resolve => setTimeout(resolve, 5));
 
-test('a query gives what it returns, and not what it read', async () => {
-	const { api, calls } = toolPage(() => ({ output: ['pa'], reads: [ITEMS] }));
-	assert.deepEqual(await api.query('list', { done: false }), ['pa']);
+test('a query read once gives what it returns, and is not followed', async () => {
+	const page = toolPage(() => ({ output: ['pa'], reads: [ITEMS] }));
+	const { api, calls } = page;
+	const list = api.query('list', { done: false });
+	await settled();
+	assert.deepEqual(calls, [], 'nobody asked for it yet');
+	assert.deepEqual(await api.get(list), ['pa']);
+	page.itemsGrew();
+	await settled();
 	assert.deepEqual(calls, [
 		{ method: 'query', args: ['list', { done: false }] },
 	]);
@@ -103,11 +111,12 @@ test('someone only looking sends no files', async () => {
 	assert.deepEqual(calls[0].args, ['add', { photo: { $file: 0 } }, []]);
 });
 
-test('a live query tells only what is new, until it is stopped', async () => {
+test('whoever subscribes hears only what is new, until they unsubscribe', async () => {
 	let items = ['pa'];
 	const page = toolPage(() => ({ output: [...items], reads: [ITEMS] }));
 	const shown: unknown[] = [];
-	const stop = page.api.liveQuery('list', {}, output => shown.push(output));
+	const list = page.api.query('list');
+	const unsubscribe = list.subscribe(output => shown.push(output));
 	await settled();
 	page.itemsGrew();
 	await settled();
@@ -123,7 +132,7 @@ test('a live query tells only what is new, until it is stopped', async () => {
 	await settled();
 	assert.deepEqual(shown, [['pa'], ['pa', 'llet']]);
 
-	stop();
+	unsubscribe();
 	page.itemsGrew();
 	await settled();
 	assert.equal(page.calls.length, 3);
@@ -140,7 +149,7 @@ test('what changes while it runs has it run once more', async () => {
 			),
 	);
 	const shown: unknown[] = [];
-	page.api.liveQuery('list', {}, output => shown.push(output));
+	page.api.query('list').subscribe(output => shown.push(output));
 	page.itemsGrew();
 	page.itemsGrew();
 	waiting.shift()!();
@@ -160,12 +169,9 @@ test('one that fails is told, and tried again once anything changes', async () =
 	});
 	const errors: string[] = [];
 	const shown: unknown[] = [];
-	page.api.liveQuery(
-		'list',
-		{},
-		output => shown.push(output),
-		error => errors.push(error.message),
-	);
+	page.api
+		.query('list', {}, { onError: error => errors.push(error.message) })
+		.subscribe(output => shown.push(output));
 	await settled();
 	fails = false;
 	page.gamesGrew();
@@ -180,9 +186,16 @@ test('a mutation has what lists the topics run again', async () => {
 			: { output: page.calls.length, reads: [{ kind: 'listOfTopics' }] },
 	);
 	const shown: unknown[] = [];
-	page.api.liveQuery('games', {}, output => shown.push(output));
+	page.api.query('games').subscribe(output => shown.push(output));
 	await settled();
 	await page.api.mutate('start-game');
 	await settled();
 	assert.deepEqual(shown, [1, 3]);
+});
+
+test('one that fails when read once rejects', async () => {
+	const { api } = toolPage(() => {
+		throw new Error('not here yet');
+	});
+	await assert.rejects(api.get(api.query('list')), /not here yet/);
 });

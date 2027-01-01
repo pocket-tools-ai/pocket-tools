@@ -214,7 +214,10 @@ async fn an_operation_carries_a_file_of_the_input() {
 async fn what_the_tool_does_not_have_is_named() {
     let (_dir, node) = open(TestTool::new()).await;
     let missing = mutate(&node, json!({})).await.unwrap_err();
-    assert_eq!(missing.to_string(), "this tool has no mutations/change.js");
+    assert_eq!(
+        missing.to_string(),
+        "this tool has no mutations/change/index.js"
+    );
     node.close().await;
 }
 

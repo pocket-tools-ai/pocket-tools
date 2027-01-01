@@ -283,7 +283,7 @@ impl SimulatedBackend {
         match call {
             OwnCodeCall::Query { name, input } => {
                 let Some(query) = tool.queries().get(name.as_str()) else {
-                    return refused(format!("this tool has no queries/{name}.js"));
+                    return refused(format!("this tool has no queries/{name}/index.js"));
                 };
                 let backend = RefCell::new(self);
                 let node = |call: NodeCall| {
@@ -300,7 +300,7 @@ impl SimulatedBackend {
             }
             OwnCodeCall::Mutate { name, input, files } => {
                 let Some(mutation) = tool.mutations().get(name.as_str()) else {
-                    return refused(format!("this tool has no mutations/{name}.js"));
+                    return refused(format!("this tool has no mutations/{name}/index.js"));
                 };
                 // Kept only if all of it went well.
                 let changed = RefCell::new(self.copy()?);
