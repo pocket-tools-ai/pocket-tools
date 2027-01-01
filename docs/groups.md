@@ -14,7 +14,7 @@ ctx.joinGroup('matches', matches);      // on everyone else's device
 | | Who reads | Who writes | To add someone |
 | --- | --- | --- | --- |
 | Open topic | Anyone in the tool | Anyone in the tool | |
-| Public group | Anyone in the tool who joins it | Its members with `write` or `manage` | Their id |
+| Public group | Anyone in the tool, and on the web | Its members with `write` or `manage` | Their id |
 | Private group | Its members | Its members with `write` or `manage` | Their key bundle, to encrypt for them |
 
 - `private` has no default, so nobody writes for everyone to read without
@@ -23,8 +23,9 @@ ctx.joinGroup('matches', matches);      // on everyone else's device
   `validate.js`. Who is in the group is p2panda's, never an operation of the
   tool's.
 - `joinGroup` doesn't say whether the group is private: whoever has only its id
-  need not know. Only a mutation can call it. So groups don't show on the web,
-  where no mutation runs.
+  need not know. It writes no operation: this device only begins to follow the
+  topic, as with `topic`. So a query can call it, and a public group also shows on
+  the web, where no mutation runs.
 
 ## What is under each
 
