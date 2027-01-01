@@ -130,7 +130,9 @@ impl CallingTool {
             return Err("too many tools call each other for this".into());
         }
         let call_targets = match &call {
-            CallToOtherTools::CallOne { .. } => CallTargets::One,
+            CallToOtherTools::CallOne { options, .. } => {
+                options.tool.map_or(CallTargets::One, CallTargets::Only)
+            }
             CallToOtherTools::CallAll { .. } => CallTargets::All,
         };
         let targets = self.targets_to_call(definition, call_targets).await?;

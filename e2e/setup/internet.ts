@@ -11,14 +11,42 @@ export interface ReceivedHttpRequest {
 	body: string;
 }
 
+/** What a page that a tool shows in a frame says of itself once it runs. */
+export interface ShownPage {
+	url: string;
+	width: number;
+	height: number;
+}
+
+// A frame's request can't say which domain it is for: its path tells pages
+// apart.
+const isPage = (url: string) => url.startsWith('/pages/');
+const PAGE = `<!doctype html>
+<title>A page of another domain</title>
+<style>body { margin: 0; background: tomato }</style>
+<script>
+	addEventListener('load', () =>
+		fetch('/shown', {
+			method: 'POST',
+			body: JSON.stringify({
+				url: location.pathname + location.search,
+				width: innerWidth,
+				height: innerHeight,
+			}),
+		}),
+	);
+</script>`;
+
 const HOME_PAGE = '<link rel="icon" href="/icon.svg" />';
 const ICON =
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="tomato" /></svg>';
 
-/** A server of this test's stands for every domain that the tools of the apps
- * it launches send HTTP requests to: the apps inherit its environment. */
+/** A server of this test's stands for every external domain of the tools of the
+ * apps it launches: the apps inherit its environment. */
 export function simulateInternet() {
 	const received: ReceivedHttpRequest[] = [];
+	const pagesAsked: string[] = [];
+	const pagesShown: ShownPage[] = [];
 	let server: Server;
 	before(async () => {
 		server = createServer(async (request, response) => {
@@ -28,6 +56,15 @@ export function simulateInternet() {
 			// What the app asks for by itself, for the question.
 			if (request.url === '/') return response.end(HOME_PAGE);
 			if (request.url === '/icon.svg') return response.end(ICON);
+			if (isPage(request.url!)) {
+				pagesAsked.push(request.url!);
+				response.setHeader('content-type', 'text/html');
+				return response.end(PAGE);
+			}
+			if (request.url === '/shown') {
+				pagesShown.push(JSON.parse(Buffer.concat(chunks).toString()));
+				return response.end();
+			}
 			received.push({
 				domain,
 				method: request.method!,
@@ -49,5 +86,5 @@ export function simulateInternet() {
 		server.close();
 		server.closeAllConnections();
 	});
-	return received;
+	return { received, pagesAsked, pagesShown };
 }

@@ -5,8 +5,8 @@ use tauri_specta::Event;
 
 use super::CommandError;
 use tool::{
-    HttpRequestDomain, ToolId,
-    api::{ApiCall, GrownLog},
+    ExternalDomain, ToolId,
+    api::{ApiCall, ExternalPageCall, GrownLog},
 };
 use tool_editor::AnswerWithEvents;
 use tool_node::{EphemeralMessage, NodeEvent, TopicId};
@@ -14,8 +14,8 @@ use tool_store::StoreEvent;
 
 use crate::editors::Editors;
 use tools_runtime::{
-    AllowedForNow, BridgedCallError, CallingTool, DecisionNeeded, HttpRequestDomainToDecide,
-    HttpRequestError, HttpResponse, ToolsRuntime, UndecidedCall,
+    AllowedForNow, BridgedCallError, CallingTool, DecisionNeeded, ExternalDomainError,
+    ExternalDomainToDecide, ToolsRuntime, UndecidedCall,
 };
 
 #[derive(Clone, Serialize, Deserialize, specta::Type)]
@@ -57,23 +57,23 @@ pub enum ToolCallAnswer {
     Value(Value),
     /// Nothing was done: once the person decides, the call is made again.
     DecisionNeeded(Box<DecisionNeeded>),
-    HttpRequestDomainToDecide(HttpRequestDomainToDecide),
+    ExternalDomainToDecide(ExternalDomainToDecide),
 }
 
-fn answer_of_http_request(
-    response: Result<HttpResponse, HttpRequestError>,
+fn answer_from_external_domain(
+    answer: Result<Value, ExternalDomainError>,
 ) -> Result<ToolCallAnswer, CommandError> {
-    match response {
-        Ok(response) => Ok(ToolCallAnswer::Value(json!(response))),
-        Err(HttpRequestError::Failed(why)) => Err(why.as_str().into()),
-        Err(HttpRequestError::DecisionNeeded(needed)) => {
-            Ok(ToolCallAnswer::HttpRequestDomainToDecide(needed))
+    match answer {
+        Ok(value) => Ok(ToolCallAnswer::Value(value)),
+        Err(ExternalDomainError::Failed(why)) => Err(why.as_str().into()),
+        Err(ExternalDomainError::DecisionNeeded(needed)) => {
+            Ok(ToolCallAnswer::ExternalDomainToDecide(needed))
         }
     }
 }
 
-/// The last four are what the person said of calls to other tools and of HTTP requests, which the
-/// interface keeps while the tool is open.
+/// The last four are what the person said of calls to other tools and of external domains, which
+/// the interface keeps while the tool is open.
 #[tauri::command]
 #[specta::specta]
 #[expect(clippy::too_many_arguments, reason = "the interface names each")]
@@ -87,7 +87,7 @@ pub async fn tool_call(
     left_undecided: Vec<UndecidedCall>,
     allowed_for_now: Vec<AllowedForNow>,
     confirmed_target: Option<ToolId>,
-    http_request_domains_allowed_for_now: Vec<HttpRequestDomain>,
+    external_domains_allowed_for_now: Vec<ExternalDomain>,
 ) -> Result<ToolCallAnswer, CommandError> {
     let call = ApiCall::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
     let AnswerWithEvents { value, events } = match &origin {
@@ -102,9 +102,19 @@ pub async fn tool_call(
                     let sending = tools.send_http_request(
                         *tool_id,
                         request,
-                        &http_request_domains_allowed_for_now,
+                        &external_domains_allowed_for_now,
                     );
-                    return answer_of_http_request(Box::pin(sending).await);
+                    let response = Box::pin(sending).await;
+                    return answer_from_external_domain(response.map(|response| json!(response)));
+                }
+                ApiCall::ExternalPage(ExternalPageCall::OpenExternalPage { url }) => {
+                    let page = tools
+                        .open_external_page(*tool_id, &url, &external_domains_allowed_for_now)
+                        .await;
+                    return answer_from_external_domain(page.map(|id| json!(id.as_str())));
+                }
+                ApiCall::ClonedFrom => {
+                    return Ok(ToolCallAnswer::Value(json!(tools.cloned_from(*tool_id))));
                 }
                 ApiCall::ToOtherTools(call) => call,
             };
@@ -132,9 +142,19 @@ pub async fn tool_call(
                     let sending = tools.send_http_request_of_draft(
                         &draft,
                         request,
-                        &http_request_domains_allowed_for_now,
+                        &external_domains_allowed_for_now,
                     );
-                    return answer_of_http_request(Box::pin(sending).await);
+                    let response = Box::pin(sending).await;
+                    return answer_from_external_domain(response.map(|response| json!(response)));
+                }
+                ApiCall::ExternalPage(ExternalPageCall::OpenExternalPage { url }) => {
+                    let draft = editor.draft_manifest().await;
+                    let page = tools.open_external_page_of_draft(
+                        &draft,
+                        &url,
+                        &external_domains_allowed_for_now,
+                    );
+                    return answer_from_external_domain(page.map(|id| json!(id.as_str())));
                 }
                 call => editor.answer_draft(call).await?,
             }

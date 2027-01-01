@@ -87,7 +87,7 @@ async fn spawn_p2panda(
         builder = builder.relay_url(url.clone());
     }
     let p2panda = builder
-        .network_id(*tool.id().as_bytes())
+        .network_id(*tool.network_id().as_bytes())
         .credentials(credentials.clone())
         .database_pool(pool.clone())
         .mdns_mode(MdnsDiscoveryMode::Active)
@@ -149,7 +149,7 @@ impl ToolNode {
             };
             NodeRelay::start(
                 relays.operations,
-                store.tool().id(),
+                store.tool().network_id(),
                 &signed_logs,
                 synced,
                 store.events(),

@@ -66,7 +66,7 @@ export const toolQueries = {
 					isAuthor: tool.isAuthor,
 					microphonePermission: tool.microphonePermission,
 					outsideLinksPermission: tool.outsideLinksPermission,
-					httpRequestDomains: tool.httpRequestDomains,
+					externalDomains: tool.externalDomains,
 				};
 			},
 		}),

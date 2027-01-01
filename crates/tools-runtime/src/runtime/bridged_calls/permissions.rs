@@ -25,6 +25,7 @@ pub struct BridgedCallPermissions {
 pub enum CallTargets {
     One,
     All,
+    Only(ToolId),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -42,6 +43,7 @@ impl BridgedCallPermissions {
         let granted: Vec<ToolId> = granted.map(|target| target.tool_id).collect();
         match (call_targets, self.preferred) {
             (CallTargets::All, _) => granted,
+            (CallTargets::Only(only), _) => granted.into_iter().filter(|id| *id == only).collect(),
             // When it can't any more, no other takes its place unasked.
             (CallTargets::One, Some(preferred)) if granted.contains(&preferred) => {
                 vec![preferred]
@@ -54,6 +56,10 @@ impl BridgedCallPermissions {
     /// Also when there is none to call though they granted some.
     pub(super) fn has_something_to_decide(&self, call_targets: CallTargets) -> bool {
         let is_undecided = |target: &Target| target.permission.is_none();
+        if let CallTargets::Only(only) = call_targets {
+            let mut targets = self.targets.iter();
+            return targets.any(|target| target.tool_id == only && is_undecided(target));
+        }
         let is_granted = |target: &Target| target.permission == Some(Permission::Granted);
         let granted_some = self.granted_a_missing_tool || self.targets.iter().any(is_granted);
         let none_to_call = self.targets_to_call(call_targets).is_empty();

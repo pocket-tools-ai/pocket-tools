@@ -98,7 +98,7 @@ impl Device {
     /// same process, so this stands in for the app starting again.
     pub async fn as_if_started_again(&self) {
         for record in self.tools.tool_records() {
-            self.tools.close_and_wait(record.tool_id).await;
+            self.tools.close_and_wait(record.tool_id()).await;
         }
         self.tools.forget_known_versions();
     }
@@ -155,7 +155,7 @@ impl Device {
 
     pub async fn close(&self) {
         for record in self.tools.tool_records() {
-            self.tools.close(record.tool_id).await;
+            self.tools.close(record.tool_id()).await;
         }
         self.tools.shut_down().await;
     }

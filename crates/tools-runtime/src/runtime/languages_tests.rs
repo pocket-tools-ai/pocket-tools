@@ -23,10 +23,10 @@ fn songbook() -> TestTool {
                 "name": "Cançoner",
                 "icon": "icon.svg",
                 "language": "ca",
-                "httpRequestDomains": { "lrclib.net": "trobar la lletra" },
+                "externalDomains": { "lrclib.net": "trobar la lletra" },
                 "translations": { "en": {
                     "name": "Songbook",
-                    "httpRequestPurposes": { "lrclib.net": "find the lyrics" }
+                    "externalDomainPurposes": { "lrclib.net": "find the lyrics" }
                 } }
             })
             .to_string(),
@@ -69,7 +69,7 @@ async fn what_is_said_of_a_tool_is_in_the_language_it_has_for_the_person() {
     marta.create(calendar()).await;
     let named = async || {
         let info = marta.tools.tool_info(songbook).await.unwrap();
-        let purpose = info.http_request_domains[0].purpose.to_string();
+        let purpose = info.external_domains[0].purpose.to_string();
         (info.manifest.unwrap().name, purpose)
     };
     let asked = async || {

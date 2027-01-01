@@ -253,7 +253,7 @@ impl ToolsRuntime {
                                 .await;
                         }
                     }
-                    let dir = self.data_folder.network_dir(tool_id)?;
+                    let dir = self.data_folder.network_dir(tool.network_id())?;
                     let credentials = self.data_folder.credentials()?;
                     let opening = ToolNode::open(ToolNodeConfig {
                         tool: tool.clone(),
@@ -294,6 +294,7 @@ impl ToolsRuntime {
         // Not while it opens, which would hold it again.
         let _changing = self.changing.lock().await;
         self.networks.slot(tool_id).lock().await.is_open_by_person = false;
+        self.close_external_pages(tool_id);
         self.close_if_unused(tool_id).await;
     }
 
@@ -539,7 +540,9 @@ mod tests {
             .expect("it is told while the tool is open")
             .unwrap();
         let followed = device.tools.followed_topics().unwrap();
-        assert!(followed[&compra].contains(&topic.id()));
+        assert!(
+            followed[&device.tools.tool_record(compra).unwrap().network_id].contains(&topic.id())
+        );
         device.close().await;
     }
 

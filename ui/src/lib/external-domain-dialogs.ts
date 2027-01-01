@@ -6,38 +6,40 @@ import { m } from './paraglide/messages.js';
 import { askPermission } from './permission-dialog';
 import { permissionReason } from './permission-reason';
 import { mutate } from './queries/client';
-import type { HttpRequestDecisions } from './tool-api';
+import type { ExternalDomainDecisions } from './tool-api';
 
-export function saveHttpRequestDomainPermission(
+export function saveExternalDomainPermission(
 	toolId: string,
 	domain: string,
 	permission: Permission,
 ) {
 	return doneOrAlert(m.permission_save_failed(), () =>
-		mutate(commands.setHttpRequestDomainPermission(toolId, domain, permission)),
+		mutate(commands.setExternalDomainPermission(toolId, domain, permission)),
 	);
 }
 
 /** Without a `toolId`, as in the editor, nothing they say is kept. */
-export function httpRequestDialogs(toolId?: string): HttpRequestDecisions {
+export function externalDomainDialogs(
+	toolId?: string,
+): ExternalDomainDecisions {
 	return {
-		async decideHttpRequestDomain({ toolName, domain, purpose }, toolClosed) {
+		async decideExternalDomain({ toolName, domain, purpose }, toolClosed) {
 			const answer = await askPermission(
 				{
-					title: m.http_requests_ask({ tool: escapeHtml(toolName) }),
+					title: m.external_domain_ask({ tool: escapeHtml(toolName) }),
 					text: permissionReason({
 						reason: purpose,
 						withWhom: domain,
 						iconUrl: globeUrl,
 					}),
-					laterIconUrl: commands.httpRequestDomainIcon(domain),
+					laterIconUrl: commands.externalDomainIcon(domain),
 					canAllowAlways: toolId !== undefined,
 				},
 				toolClosed,
 			);
 			if (answer === 'once') return 'allowedForNow';
 			if (answer === null || toolId === undefined) return 'leftUndecided';
-			const isSaved = await saveHttpRequestDomainPermission(
+			const isSaved = await saveExternalDomainPermission(
 				toolId,
 				domain,
 				answer === 'always' ? 'granted' : 'denied',

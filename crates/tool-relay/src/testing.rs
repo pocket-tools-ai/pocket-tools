@@ -12,7 +12,7 @@ use p2panda::{
     operation::{Extensions, Header, Operation},
 };
 use p2panda_core::Body;
-use tool::{Author, BlobHash, BundleHash, InviteCode, ToolId};
+use tool::{Author, BlobHash, BundleHash, InviteCode, NetworkId};
 
 use crate::{
     AuthorLog, BlobRelay, ChangeNumber, Changes, InviteLinks, InvitedTool, OperationRelay, Refusal,
@@ -196,7 +196,7 @@ impl OperationRelay for MemRelay {
 
     async fn store(
         &self,
-        _network: &ToolId,
+        _network: &NetworkId,
         operations: BTreeMap<Topic, Vec<Operation>>,
     ) -> Result<Vec<RefusedLog>, anyhow::Error> {
         let mut held = self.held.lock().unwrap();
@@ -254,7 +254,7 @@ impl BlobRelay for MemRelay {
 
 #[derive(Default)]
 struct HeldInviteLinks {
-    links: BTreeMap<(Author, ToolId), (InviteCode, BundleHash)>,
+    links: BTreeMap<(Author, NetworkId), (InviteCode, BundleHash)>,
     codes_given: u128,
     is_failing: bool,
 }
@@ -321,19 +321,19 @@ impl InviteLinks for MemInviteLinks {
     async fn invite_code_of(
         &self,
         author: &Author,
-        tool: &ToolId,
+        network: &NetworkId,
     ) -> Result<Option<InviteCode>, anyhow::Error> {
         let held = self.reach()?;
-        Ok(held.links.get(&(*author, *tool)).map(|(code, _)| *code))
+        Ok(held.links.get(&(*author, *network)).map(|(code, _)| *code))
     }
 
     async fn publish_invite_link(
         &self,
-        tool: &ToolId,
+        network: &NetworkId,
         bundle: &BundleHash,
     ) -> Result<InviteCode, anyhow::Error> {
         let mut held = self.reach()?;
-        let link = (self.device, *tool);
+        let link = (self.device, *network);
         let code = match held.links.get(&link) {
             Some((code, _)) => *code,
             None => held.new_code(),
@@ -344,12 +344,12 @@ impl InviteLinks for MemInviteLinks {
 
     async fn reset_invite_link(
         &self,
-        tool: &ToolId,
+        network: &NetworkId,
         bundle: &BundleHash,
     ) -> Result<InviteCode, anyhow::Error> {
         let mut held = self.reach()?;
         let code = held.new_code();
-        held.links.insert((self.device, *tool), (code, *bundle));
+        held.links.insert((self.device, *network), (code, *bundle));
         Ok(code)
     }
 }

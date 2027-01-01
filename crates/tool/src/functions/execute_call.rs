@@ -115,7 +115,10 @@ impl ToolFunction {
                         "stopped".to_string()
                     }
                 }),
-                ApiCall::HttpRequest(_) => Err("a function has no network".to_string()),
+                ApiCall::HttpRequest(_) | ApiCall::ExternalPage(_) => {
+                    Err("a function has no network".to_string())
+                }
+                ApiCall::ClonedFrom => Err("only the tool's page is told this".to_string()),
                 ApiCall::ToNode(NodeCall::Host(HostCall::CreateOperation {
                     topic_id,
                     op_type,

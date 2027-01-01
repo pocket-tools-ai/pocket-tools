@@ -47,8 +47,8 @@ link gives the tool another code, and the one before leads nowhere. Nobody
 reads the table itself, only through its functions:
 
 - `open_invite_link(code)`, for anyone: the author and the bundle, or null.
-- `invite_code_of(author, tool_id)`, for whoever has the tool, to invite others.
-- `publish_invite_link(tool_id, bundle)` and `reset_invite_link(tool_id,
+- `invite_code_of(author, network_id)`, for whoever has the tool, to invite others.
+- `publish_invite_link(network_id, bundle)` and `reset_invite_link(network_id,
   bundle)`, for a device signed in with its key, on the tools under that key.
 
 The database does not check that the key made the tool. Whoever opens a code

@@ -9,11 +9,11 @@ fn songbook_manifest() -> Value {
         "name": "Cançoner",
         "icon": "icon.svg",
         "language": "ca",
-        "httpRequestDomains": { "lrclib.net": "trobar la lletra de les cançons" },
+        "externalDomains": { "lrclib.net": "trobar la lletra de les cançons" },
         "translations": {
             "en": {
                 "name": "Songbook",
-                "httpRequestPurposes": { "lrclib.net": "find the lyrics of the songs" }
+                "externalDomainPurposes": { "lrclib.net": "find the lyrics of the songs" }
             }
         }
     })
@@ -104,7 +104,7 @@ fn a_tool_has_its_texts_in_each_of_its_languages() {
 
     let purpose = |preferred| {
         let manifest = tool.manifest().in_language_for(preferred);
-        manifest.http_request_domains[&"lrclib.net".parse().unwrap()].to_string()
+        manifest.external_domains[&"lrclib.net".parse().unwrap()].to_string()
     };
     assert_eq!(purpose(&catalan), "trobar la lletra de les cançons");
     assert_eq!(purpose(&english), "find the lyrics of the songs");
@@ -116,6 +116,22 @@ fn a_tool_has_its_texts_in_each_of_its_languages() {
     assert_eq!(title(&english, songs), "See the songs");
     assert_eq!(title(&catalan, events), "Veure què hi ha cada dia");
     assert_eq!(title(&english, events), "See what is on each day");
+}
+
+#[test]
+fn a_translation_lists_no_domain_of_its_own() {
+    let mut manifest = songbook_manifest();
+    manifest["translations"]["en"]["externalDomainPurposes"]["elsewhere.net"] = json!("anything");
+    // As read of a tool that isn't compiled, so nobody has said it is wrong.
+    let manifest: Manifest = serde_json::from_value(manifest).unwrap();
+
+    let read = manifest.in_language_for(&reads(&["en"]));
+    let listed: Vec<String> = read
+        .external_domains
+        .keys()
+        .map(|d| d.to_string())
+        .collect();
+    assert_eq!(listed, ["lrclib.net"]);
 }
 
 #[test]
@@ -263,7 +279,7 @@ fn every_language_has_the_texts_of_the_original_and_no_others() {
     );
 
     let found = problems_with_manifest(|manifest| {
-        manifest["translations"]["en"]["httpRequestPurposes"] = json!({ "genius.com": "sing" });
+        manifest["translations"]["en"]["externalDomainPurposes"] = json!({ "genius.com": "sing" });
     });
     let in_manifest = |kind| problem("manifest.json", kind);
     assert_eq!(

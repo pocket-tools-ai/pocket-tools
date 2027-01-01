@@ -158,7 +158,12 @@ async fn a_tool_she_lets_know_gets_her_name_and_her_picture() {
     let ask = async |allowed: Vec<AllowedForNow>| {
         let page = CallingTool::from_page(&device.tools, tool.clone(), vec![], allowed, None);
         let (name, input) = ("identity".to_string(), json!({}));
-        page.call(CallToOtherTools::CallOne { name, input }).await
+        page.call(CallToOtherTools::CallOne {
+            name,
+            input,
+            options: Default::default(),
+        })
+        .await
     };
 
     let Err(BridgedCallError::DecisionNeeded(needed)) = ask(vec![]).await else {
@@ -191,7 +196,12 @@ async fn she_sees_who_may_know_her_and_takes_it_back() {
     let ask = async || {
         let page = CallingTool::from_page(&device.tools, tool.clone(), vec![], vec![], None);
         let (name, input) = ("identity".to_string(), json!({}));
-        page.call(CallToOtherTools::CallOne { name, input }).await
+        page.call(CallToOtherTools::CallOne {
+            name,
+            input,
+            options: Default::default(),
+        })
+        .await
     };
     let Err(BridgedCallError::DecisionNeeded(needed)) = ask().await else {
         panic!("nobody asked her");

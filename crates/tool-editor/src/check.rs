@@ -111,7 +111,7 @@ fn external_functions_no_tool_has(next: ToolBundle, other_tools: &[Arc<Tool>]) -
     };
     let some_tool_has = |definition: &FunctionDefinition| {
         let mut other_tools = other_tools.iter();
-        // One the tool has itself, its clones have too.
+        // One the tool has itself is for its clones to call on it.
         tool.function(&definition.hash).is_some()
             || other_tools.any(|other| other.function(&definition.hash).is_some())
     };

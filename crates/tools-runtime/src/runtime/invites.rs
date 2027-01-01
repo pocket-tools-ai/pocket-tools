@@ -65,10 +65,12 @@ impl ToolsRuntime {
         let links = self.invite_links()?;
         let code = if self.is_author(&tool)? {
             let bundle = self.upload_installed_version(tool_id).await?;
-            let published = links.publish_invite_link(&tool_id, &bundle).await;
+            let published = links.publish_invite_link(&tool.network_id(), &bundle).await;
             Some(published.map_err(InviteLinksError::NotReached)?)
         } else {
-            let asked = links.invite_code_of(&tool.genesis().author, &tool_id).await;
+            let asked = links
+                .invite_code_of(&tool.genesis().author, &tool.network_id())
+                .await;
             asked.map_err(InviteLinksError::NotReached)?
         };
         if let Some(code) = code {
@@ -89,7 +91,9 @@ impl ToolsRuntime {
             ));
         }
         let bundle = self.upload_installed_version(tool_id).await?;
-        let reset = self.invite_links()?.reset_invite_link(&tool_id, &bundle);
+        let links = self.invite_links()?;
+        let network_id = tool.network_id();
+        let reset = links.reset_invite_link(&network_id, &bundle);
         let code = reset.await.map_err(InviteLinksError::NotReached)?;
         self.remember_invite_code(tool_id, code).await?;
         Ok(code)
@@ -119,7 +123,8 @@ impl ToolsRuntime {
     fn tool_known_by_invite_code(&self, code: &InviteCode) -> Option<ToolId> {
         let personal = self.personal_space.contents();
         let tool_id = personal.borrow().tools_by_invite_code.get(code).copied()?;
-        self.find_tool_record(tool_id).map(|record| record.tool_id)
+        self.find_tool_record(tool_id)
+            .map(|record| record.tool_id())
     }
 
     pub(super) async fn remember_invite_code(

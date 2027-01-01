@@ -199,7 +199,7 @@ impl ToolsRuntime {
         }
         futures::stream::iter(self.tool_records())
             .for_each_concurrent(CATCHING_UP_AT_ONCE, |record| async move {
-                let tool_id = record.tool_id;
+                let tool_id = record.tool_id();
                 let Ok(ToolToEdit { tool, problems }) = self.tool_to_edit(tool_id).await else {
                     return;
                 };

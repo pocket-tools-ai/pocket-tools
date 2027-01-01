@@ -78,7 +78,7 @@ describe('a tool that a later version of the app no longer takes', () => {
 	});
 
 	step('shows as broken once the app is updated', async () => {
-		process.env.FIELD_A_LATER_APP_REFUSES = 'httpRequestDomains';
+		process.env.FIELD_A_LATER_APP_REFUSES = 'externalDomains';
 		marta = await devices.launch('marta');
 		await marta.untilPage('launcher-page');
 		await marta.$('tool-tile-broken').waitForDisplayed();
@@ -89,7 +89,7 @@ describe('a tool that a later version of the app no longer takes', () => {
 		await openOnThePlan();
 		assert.equal(await toolWindow(marta), undefined);
 		assert.equal(asked.length, 1);
-		assert.match(asked[0], /manifest\.json: .*httpRequestDomains/);
+		assert.match(asked[0], /manifest\.json: .*externalDomains/);
 		assert.equal(await marta.$('editor-preview').isExisting(), false);
 	});
 

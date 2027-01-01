@@ -2,9 +2,9 @@ pub mod api;
 mod bundle;
 mod checks;
 mod compile;
+mod external_domain;
+mod external_domain_purpose;
 pub mod functions;
-mod http_request_domain;
-mod http_request_purpose;
 mod icon;
 mod ids;
 mod operations;
@@ -29,12 +29,12 @@ pub use compile::{
     ToolToRepair,
     problems::{Problem, ProblemKind, ToolError},
 };
-pub use http_request_domain::{HttpRequestDomain, NotAnHttpRequestDomain};
-pub use http_request_purpose::{HttpRequestPurpose, NotAnHttpRequestPurpose};
+pub use external_domain::{ExternalDomain, NotAnExternalDomain};
+pub use external_domain_purpose::{ExternalDomainPurpose, NotAnExternalDomainPurpose};
 pub use icon::Icon;
 pub use ids::{
-    Author, BlobHash, BundleHash, FunctionHash, GenesisNonce, InviteCode, LogId, OpHash, RulesHash,
-    ToolId, TopicId, VersionHash,
+    Author, BlobHash, BundleHash, FunctionHash, GenesisNonce, InviteCode, LogId, NetworkId, OpHash,
+    RulesHash, ToolId, TopicId, VersionHash,
 };
 pub use operations::{
     notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError},

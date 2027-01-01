@@ -13,6 +13,10 @@ pub const ERROR_REPORTER_PATH: &str = "__error-reporter.js";
 const ERROR_REPORTER: &str = include_str!("../../../toolkit/error-reporter.js");
 pub const FETCH_PATH: &str = "__fetch.js";
 const FETCH: &str = include_str!("../../../toolkit/fetch.js");
+pub const EXTERNAL_PAGES_SCRIPT_PATH: &str = "__external-pages.js";
+const EXTERNAL_PAGES_SCRIPT: &str = include_str!("../../../toolkit/external-pages.js");
+/// In the tool's own folder too: its frames can show nothing else.
+pub const EXTERNAL_PAGES_PREFIX: &str = "__external-pages/";
 pub const OUTSIDE_LINKS_PATH: &str = "__outside-links.js";
 const OUTSIDE_LINKS: &str = include_str!("../../../toolkit/outside-links.js");
 
@@ -53,6 +57,9 @@ pub enum FolderRequest<'a> {
     ToolApi,
     ErrorReporter,
     Fetch,
+    ExternalPagesScript,
+    /// By its id, which whoever opened it for the tool knows.
+    ExternalPage(&'a str),
     OutsideLinks,
     /// Those of the tool, for the languages its address says.
     Texts,
@@ -70,6 +77,12 @@ impl<'a> FolderRequest<'a> {
         }
         if file_path == FETCH_PATH {
             return Some(FolderRequest::Fetch);
+        }
+        if file_path == EXTERNAL_PAGES_SCRIPT_PATH {
+            return Some(FolderRequest::ExternalPagesScript);
+        }
+        if let Some(id) = file_path.strip_prefix(EXTERNAL_PAGES_PREFIX) {
+            return Some(FolderRequest::ExternalPage(id));
         }
         if file_path == OUTSIDE_LINKS_PATH {
             return Some(FolderRequest::OutsideLinks);
@@ -152,6 +165,10 @@ pub fn serve(
             bytes: FETCH.as_bytes().to_vec(),
             mime: Some("text/javascript".to_string()),
         },
+        (FolderRequest::ExternalPagesScript, _) => FolderFile {
+            bytes: EXTERNAL_PAGES_SCRIPT.as_bytes().to_vec(),
+            mime: Some("text/javascript".to_string()),
+        },
         (FolderRequest::OutsideLinks, _) => FolderFile {
             bytes: OUTSIDE_LINKS.as_bytes().to_vec(),
             mime: Some("text/javascript".to_string()),
@@ -181,6 +198,40 @@ pub fn serve(
         .expect("static headers and a body make a response")
 }
 
+/// A page of another domain, inside one of the app's: a tool's own policy lets
+/// it frame nothing from outside its folder, and only this one's lets in this
+/// domain, wherever the page then leads. `url` is a parsed one, and `source`
+/// its scheme and host.
+pub fn external_page_response(url: &str, source: &str) -> Response<Vec<u8>> {
+    let url = url
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;");
+    // The domain learns the origin it is shown in and no more, which some,
+    // such as YouTube, need to show anything.
+    let page = format!(
+        r#"<!doctype html>
+<meta charset="utf-8" />
+<style>
+	html, body {{ height: 100%; margin: 0; }}
+	iframe {{ display: block; width: 100%; height: 100%; border: 0; }}
+</style>
+<iframe src="{url}" allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="strict-origin"></iframe>
+"#
+    );
+    Response::builder()
+        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            format!(
+                "default-src 'none'; style-src 'unsafe-inline'; frame-src {source}; base-uri 'none'; form-action 'none'"
+            ),
+        )
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(page.into_bytes())
+        .expect("static headers and a body make a response")
+}
+
 // Loaded, not written into the page: their few bytes leave the page's own
 // `<meta charset>` within the first 1024, where a browser looks for it.
 pub fn with_first_scripts(page: &[u8], preferred: &PreferredLanguages) -> Vec<u8> {
@@ -189,7 +240,7 @@ pub fn with_first_scripts(page: &[u8], preferred: &PreferredLanguages) -> Vec<u8
     with_tag_after_doctype(
         page,
         &format!(
-            "<script src=\"./{ERROR_REPORTER_PATH}\"></script><script src=\"./{FETCH_PATH}\"></script><script src=\"./{OUTSIDE_LINKS_PATH}\"></script><script src=\"./{TEXTS_PATH}?languages={languages}\"></script>"
+            "<script src=\"./{ERROR_REPORTER_PATH}\"></script><script src=\"./{FETCH_PATH}\"></script><script src=\"./{EXTERNAL_PAGES_SCRIPT_PATH}\"></script><script src=\"./{OUTSIDE_LINKS_PATH}\"></script><script src=\"./{TEXTS_PATH}?languages={languages}\"></script>"
         ),
     )
 }
@@ -347,6 +398,33 @@ mod tests {
         let missing = served("nope", None, None);
         let policy = &missing.headers()[header::CONTENT_SECURITY_POLICY];
         assert_eq!(policy, "default-src 'none'");
+    }
+
+    #[test]
+    fn a_page_of_an_external_domain_may_show_that_domain_alone() {
+        let page = external_page_response(
+            "https://videos.example.org/embed?a=1&b=2",
+            "https://videos.example.org",
+        );
+        let policy = page.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap();
+        assert!(policy.starts_with("default-src 'none'; "), "{policy}");
+        assert!(
+            policy.contains("; frame-src https://videos.example.org; "),
+            "{policy}"
+        );
+        let html = String::from_utf8(page.into_body()).unwrap();
+        assert!(
+            html.contains(r#"src="https://videos.example.org/embed?a=1&amp;b=2""#),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn an_external_page_nobody_opened_is_not_found() {
+        let missing = served("__external-pages/nope", None, None);
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
     }
 
     #[test]

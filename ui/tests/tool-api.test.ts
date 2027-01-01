@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 import { type DecisionNeeded, commands } from '../src/lib/bindings.ts';
 import {
 	type BridgedCallDecisions,
-	type HttpRequestDecisions,
+	type ExternalDomainDecisions,
 	ToolApi,
 } from '../src/lib/tool-api.ts';
 
@@ -167,12 +167,12 @@ test('what is allowed only this time goes with every call, until the tool is ope
 	assert.equal(asked, 2);
 });
 
-type HttpRequestAnswer = Awaited<
-	ReturnType<HttpRequestDecisions['decideHttpRequestDomain']>
+type ExternalDomainAnswer = Awaited<
+	ReturnType<ExternalDomainDecisions['decideExternalDomain']>
 >;
 
 /** A tool whose requests name their domain and nothing more. */
-function connectingTool(says: (domain: string) => HttpRequestAnswer) {
+function connectingTool(says: (domain: string) => ExternalDomainAnswer) {
 	const granted = new Set<string>();
 	const asked: string[] = [];
 	let dialogsOpen = 0;
@@ -182,15 +182,15 @@ function connectingTool(says: (domain: string) => HttpRequestAnswer) {
 		if (granted.has(domain) || allowedForNow.includes(domain))
 			return { value: `from ${domain}` };
 		return {
-			httpRequestDomainToDecide: {
+			externalDomainToDecide: {
 				toolName: 'Cançoner',
 				domain,
 				purpose: 'trobar cançons',
 			},
 		};
 	};
-	const person: HttpRequestDecisions = {
-		async decideHttpRequestDomain({ domain }) {
+	const person: ExternalDomainDecisions = {
+		async decideExternalDomain({ domain }) {
 			asked.push(domain);
 			dialogsOpen += 1;
 			assert.equal(dialogsOpen, 1, 'one dialog at a time');

@@ -33,7 +33,7 @@ use iroh_blobs::{
     },
 };
 use tool::{
-    BlobHash, BundleHash, MANIFEST_PATH, Manifest, PreferredLanguages, ToolBundle, ToolId,
+    BlobHash, BundleHash, MANIFEST_PATH, Manifest, NetworkId, PreferredLanguages, ToolBundle,
     ToolTexts, translation_path, ui_path,
 };
 
@@ -72,16 +72,16 @@ pub(crate) fn blob_hash(hash: Hash) -> BlobHash {
 }
 
 /// A blob is kept only while a tag names it: the garbage collector frees the rest.
-fn tool_prefix(tool_id: ToolId) -> String {
-    format!("tool/{tool_id}/")
+fn network_prefix(network_id: NetworkId) -> String {
+    format!("tool/{network_id}/")
 }
 
-fn needed_prefix(tool_id: ToolId) -> String {
-    format!("{}needed/", tool_prefix(tool_id))
+fn needed_prefix(network_id: NetworkId) -> String {
+    format!("{}needed/", network_prefix(network_id))
 }
 
-fn running_prefix(tool_id: ToolId) -> String {
-    format!("{}running/", tool_prefix(tool_id))
+fn running_prefix(network_id: NetworkId) -> String {
+    format!("{}running/", network_prefix(network_id))
 }
 
 #[derive(Clone)]
@@ -160,10 +160,10 @@ impl Blobs {
     /// `needed` may not have arrived yet. The bundle the tool runs is kept apart.
     pub(crate) async fn keep_only_needed_blobs(
         &self,
-        tool_id: ToolId,
+        network_id: NetworkId,
         mut needed: HashSet<Hash>,
     ) -> io::Result<()> {
-        let prefix = needed_prefix(tool_id);
+        let prefix = needed_prefix(network_id);
         let tags = self.store.tags();
         let kept = tags.list_prefix(&prefix).await.map_err(io::Error::other)?;
         let kept: Vec<_> = kept.try_collect().await.map_err(io::Error::other)?;
@@ -182,11 +182,11 @@ impl Blobs {
     /// its author's version and a person's changes to it.
     pub async fn keep_running_bundles(
         &self,
-        tool_id: ToolId,
+        network_id: NetworkId,
         bundles: &[BundleHash],
     ) -> io::Result<()> {
         let running: HashSet<Hash> = bundles.iter().map(|bundle| iroh_hash(*bundle)).collect();
-        let prefix = running_prefix(tool_id);
+        let prefix = running_prefix(network_id);
         for bundle in &running {
             let name = format!("{prefix}{bundle}");
             self.tag(name, HashAndFormat::hash_seq(*bundle)).await?;
@@ -202,10 +202,10 @@ impl Blobs {
         Ok(())
     }
 
-    pub async fn forget_tool(&self, tool_id: ToolId) -> io::Result<()> {
+    pub async fn forget_network(&self, network_id: NetworkId) -> io::Result<()> {
         self.store
             .tags()
-            .delete_prefix(tool_prefix(tool_id))
+            .delete_prefix(network_prefix(network_id))
             .await
             .map_err(io::Error::other)?;
         Ok(())
@@ -213,10 +213,10 @@ impl Blobs {
 
     /// For a device that only looks at a tool: its node fetches them from the
     /// relay again the next time it opens.
-    pub async fn release_needed_blobs(&self, tool_id: ToolId) -> io::Result<()> {
+    pub async fn release_needed_blobs(&self, network_id: NetworkId) -> io::Result<()> {
         self.store
             .tags()
-            .delete_prefix(needed_prefix(tool_id))
+            .delete_prefix(needed_prefix(network_id))
             .await
             .map_err(io::Error::other)?;
         Ok(())

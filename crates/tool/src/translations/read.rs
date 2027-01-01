@@ -69,8 +69,8 @@ fn manifest_problems(manifest: &Manifest, original_language: &ToolLanguage) -> V
         }
         let purpose_of = |domain| format!("the purpose of {domain} in {language}");
         kinds.extend(differing_texts(
-            &manifest.http_request_domains.keys().collect(),
-            &translation.http_request_purposes.keys().collect(),
+            &manifest.external_domains.keys().collect(),
+            &translation.external_domain_purposes.keys().collect(),
             purpose_of,
         ));
     }

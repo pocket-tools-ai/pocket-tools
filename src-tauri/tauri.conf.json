@@ -1,6 +1,6 @@
 {
 	"productName": "Pocket Tools",
-	"version": "0.1.6",
+	"version": "0.1.7",
 	"identifier": "ai.pockettools.pockettools",
 	"build": {
 		"beforeDevCommand": "pnpm dev",

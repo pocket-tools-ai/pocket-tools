@@ -6,9 +6,9 @@ use super::{
     ToolBundle,
     layout::{self, GENESIS_PATH, HISTORY_DIR, RULES_DIR, TOPICS_DIR, parse_json},
 };
-use crate::{Author, GenesisNonce, Problem, ProblemKind, RulesHash, Tool, ToolId};
+use crate::{Author, GenesisNonce, NetworkId, Problem, ProblemKind, RulesHash, Tool};
 
-/// The same in every version of a tool, which is named after it.
+/// The same in every version of a tool, whose network is named after it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Genesis {
@@ -21,7 +21,7 @@ pub struct Genesis {
 impl Genesis {
     // From the fields, not the file's text, whose spacing must not matter. Each
     // has a fixed length, so none runs into the next.
-    pub fn tool_id(&self) -> ToolId {
+    pub fn network_id(&self) -> NetworkId {
         let mut hasher = blake3::Hasher::new();
         hasher.update(self.author.as_bytes());
         hasher.update(self.nonce.as_bytes());

@@ -25,11 +25,11 @@ its code.
 	"name": "Cançoner",
 	"icon": "icon.svg",
 	"language": "ca",
-	"httpRequestDomains": { "lrclib.net": "trobar la lletra de les cançons" },
+	"externalDomains": { "lrclib.net": "trobar la lletra de les cançons" },
 	"translations": {
 		"en": {
 			"name": "Songbook",
-			"httpRequestPurposes": { "lrclib.net": "find the lyrics of the songs" }
+			"externalDomainPurposes": { "lrclib.net": "find the lyrics of the songs" }
 		}
 	}
 }

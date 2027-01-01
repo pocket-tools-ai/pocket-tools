@@ -15,7 +15,7 @@ pub(crate) use read::translations;
 pub use tool_language::{NotAToolLanguage, ToolLanguage};
 pub use tool_texts::ToolTexts;
 
-use crate::{HttpRequestDomain, HttpRequestPurpose, Name};
+use crate::{ExternalDomain, ExternalDomainPurpose, Name};
 
 /// What `manifest.json` says, in another language. It is in the manifest too
 /// because that is all that is read of a tool to list it.
@@ -27,7 +27,7 @@ pub struct ManifestTranslation {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub http_request_purposes: BTreeMap<HttpRequestDomain, HttpRequestPurpose>,
+    pub external_domain_purposes: BTreeMap<ExternalDomain, ExternalDomainPurpose>,
 }
 
 /// A `translations/<language>.json`: the rest of the tool's texts in one language.

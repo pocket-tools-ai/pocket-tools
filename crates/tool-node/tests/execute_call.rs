@@ -79,22 +79,6 @@ const ADDS: &str = "export function call({ items }, ctx) {
     return { added: items.length };
 }";
 
-#[tokio::test]
-async fn a_tool_knows_whether_whoever_uses_it_made_it() {
-    let (marta, joan) = (Credentials::generate(), Credentials::generate());
-    for (person, made_it) in [(&marta, true), (&joan, false)] {
-        let dir = tempfile::tempdir().unwrap();
-        let node = open_list(dir.path(), person, &marta).await;
-        let said = async |method: &str| match ApiCall::parse(method, &[]).unwrap() {
-            ApiCall::ToNode(call) => node.answer(call).await.unwrap(),
-            other => panic!("{method} is not for the node: {other:?}"),
-        };
-        assert_eq!(said("author").await, json!(key_of(&marta)));
-        assert_eq!(said("author").await == said("me").await, made_it);
-        node.close().await;
-    }
-}
-
 #[tokio::test(flavor = "multi_thread")]
 async fn the_code_reads_the_tools_data_and_asks_other_tools() {
     let (_dir, node) = list_with(&["pa", "llet"]).await;

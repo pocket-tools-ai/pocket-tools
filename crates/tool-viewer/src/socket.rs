@@ -224,7 +224,9 @@ async fn answer(node: &ToolNode, call: ToolCall, topics: &PageTopics) -> Value {
         Ok(ApiCall::ToNode(call)) => call,
         // Whoever looks has no other tools here.
         Ok(ApiCall::ToOtherTools(call)) => return result(call.result_when_no_tool_answers()),
-        Ok(ApiCall::HttpRequest(_)) => return needs_the_app(id),
+        Ok(ApiCall::HttpRequest(_) | ApiCall::ExternalPage(_)) => return needs_the_app(id),
+        // Only who cloned it knows.
+        Ok(ApiCall::ClonedFrom) => return result(Ok(Value::Null)),
         Err(refused) => return result(Err(refused)),
     };
     let call = match decide_for_viewer(call) {

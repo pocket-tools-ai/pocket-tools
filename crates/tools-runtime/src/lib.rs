@@ -11,9 +11,9 @@ pub use data_folder::DataFolder;
 pub use personal_space::{Permission, PersonalSpaceError};
 pub use runtime::{
     AllowedForNow, AvatarChange, BridgedCallError, BridgedCallPermissions, BrokenTool, CallTargets,
-    CallingTool, CheckedTool, DataCopy, DecisionNeeded, FetchSharedBundleError,
-    HttpRequestDomainIcon, HttpRequestDomainPermission, HttpRequestDomainToDecide,
-    HttpRequestError, HttpResponse, IdentityPermission, InstalledTool, InviteLinksError,
+    CallingTool, CheckedTool, DataCopy, DecisionNeeded, ExternalDomainError, ExternalDomainIcon,
+    ExternalDomainPermission, ExternalDomainToDecide, ExternalPage, ExternalPageId,
+    FetchSharedBundleError, HttpResponse, IdentityPermission, InstalledTool, InviteLinksError,
     MyChangeRequest, OpenedInvite, PublishedCheck, RequestWording, ToolEvent, ToolEventKind,
     ToolInfo, ToolToEdit, ToolsChange, ToolsRuntime, ToolsRuntimeError, ToolsSnapshot,
     UndecidedCall, run_blocking,

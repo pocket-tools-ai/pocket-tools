@@ -20,7 +20,7 @@ pub async fn open_node_of_installed_tool(
 ) -> ToolNode {
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
     blobs
-        .keep_running_bundles(tool.id(), &[bundle])
+        .keep_running_bundles(tool.network_id(), &[bundle])
         .await
         .unwrap();
     ToolNode::open(ToolNodeConfig {

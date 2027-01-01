@@ -3,6 +3,8 @@ mod broken_tools;
 mod change_requests;
 mod changes;
 mod data_copy;
+mod external_domains;
+mod external_pages;
 mod http_requests;
 mod identity;
 mod invites;
@@ -33,10 +35,11 @@ pub use broken_tools::{BrokenTool, ToolToEdit};
 pub use change_requests::{MyChangeRequest, RequestWording};
 pub use changes::{ToolsChange, ToolsSnapshot};
 pub use data_copy::DataCopy;
-pub use http_requests::{
-    HttpRequestDomainIcon, HttpRequestDomainPermission, HttpRequestDomainToDecide,
-    HttpRequestError, HttpResponse,
+pub use external_domains::{
+    ExternalDomainError, ExternalDomainIcon, ExternalDomainPermission, ExternalDomainToDecide,
 };
+pub use external_pages::{ExternalPage, ExternalPageId};
+pub use http_requests::HttpResponse;
 pub use identity::{AvatarChange, IdentityPermission};
 pub use invites::{InviteLinksError, OpenedInvite};
 pub use networks::{ToolEvent, ToolEventKind};
@@ -47,6 +50,7 @@ use crate::{
     data_folder::DataFolder,
     personal_space::{Permission, PersonalOp, PersonalSpace, PersonalSpaceError, ToolRecord},
 };
+use external_pages::OpenExternalPages;
 use http_requests::HttpRequestSender;
 use networks::Networks;
 
@@ -100,6 +104,7 @@ pub struct ToolsRuntime {
     networks: Arc<Networks>,
     http_request_sender: HttpRequestSender,
     preferred_languages: Arc<Mutex<PreferredLanguages>>,
+    external_pages: Arc<Mutex<OpenExternalPages>>,
     tool_events: tokio::sync::mpsc::UnboundedSender<ToolEvent>,
     compiled: Arc<Mutex<HashMap<ToolId, Arc<Tool>>>>,
     /// Held during each change to a tool's files or record.
@@ -137,7 +142,7 @@ pub struct ToolInfo {
     /// None until the person decides.
     pub outside_links_permission: Option<Permission>,
     /// Those it lists in its manifest.
-    pub http_request_domains: Vec<HttpRequestDomainPermission>,
+    pub external_domains: Vec<ExternalDomainPermission>,
 }
 
 impl ToolsRuntime {
@@ -166,6 +171,7 @@ impl ToolsRuntime {
             networks: Arc::default(),
             http_request_sender: HttpRequestSender::new(),
             preferred_languages: Arc::default(),
+            external_pages: Arc::default(),
             tool_events: sending,
             compiled: Arc::default(),
             changing: Arc::default(),
@@ -220,8 +226,8 @@ impl ToolsRuntime {
     pub async fn tools_other_than(&self, tool_id: ToolId) -> Vec<Arc<Tool>> {
         let mut other_tools = Vec::new();
         for record in self.tool_records() {
-            if record.tool_id != tool_id {
-                other_tools.extend(self.compiled_tool(record.tool_id).await.ok());
+            if record.tool_id() != tool_id {
+                other_tools.extend(self.compiled_tool(record.tool_id()).await.ok());
             }
         }
         other_tools
@@ -235,14 +241,14 @@ impl ToolsRuntime {
             ));
         }
         // As recorded, so a tool whose files no longer compile can still go.
-        self.tool_record(tool_id)?;
+        let network_id = self.tool_record(tool_id)?.network_id;
         locked(&self.compiled).remove(&tool_id);
         self.close_and_wait(tool_id).await;
-        fs::remove_dir_all(self.data_folder.network_dir(tool_id)?)?;
+        fs::remove_dir_all(self.data_folder.network_dir(network_id)?)?;
         self.personal_space
-            .publish(PersonalOp::ToolRemoved { tool_id })
+            .publish(PersonalOp::ToolRemoved { network_id })
             .await?;
-        self.blobs.forget_tool(tool_id).await?;
+        self.blobs.forget_network(network_id).await?;
         Ok(())
     }
 
@@ -250,10 +256,10 @@ impl ToolsRuntime {
         let mut installed = Vec::new();
         for record in self.tool_records() {
             installed.push(InstalledTool {
-                id: record.tool_id,
+                id: record.tool_id(),
                 manifest: self.manifest_for_person(record.bundle_hash).await,
                 running_bundle: record.bundle_hash,
-                is_identity_tool: self.identity_tool_id() == Some(record.tool_id),
+                is_identity_tool: self.identity_tool_id() == Some(record.tool_id()),
             });
         }
         installed
@@ -262,11 +268,11 @@ impl ToolsRuntime {
     /// Opens no network.
     pub fn followed_topics(
         &self,
-    ) -> Result<HashMap<ToolId, Vec<tool::TopicId>>, ToolsRuntimeError> {
+    ) -> Result<HashMap<tool::NetworkId, Vec<tool::TopicId>>, ToolsRuntimeError> {
         let mut followed = HashMap::new();
         for record in self.tool_records() {
-            let dir = self.data_folder.network_dir(record.tool_id)?;
-            followed.insert(record.tool_id, tool_node::subscribed_topics_in(&dir)?);
+            let dir = self.data_folder.network_dir(record.network_id)?;
+            followed.insert(record.network_id, tool_node::subscribed_topics_in(&dir)?);
         }
         Ok(followed)
     }
@@ -285,7 +291,7 @@ impl ToolsRuntime {
         let manifest = self.manifest_for_person(record.bundle_hash).await;
         let domains = manifest
             .as_ref()
-            .map(|manifest| self.http_request_domain_permissions(tool_id, manifest));
+            .map(|manifest| self.external_domain_permissions(tool_id, manifest));
         Ok(ToolInfo {
             id: tool_id,
             manifest,
@@ -293,7 +299,7 @@ impl ToolsRuntime {
             is_author,
             microphone_permission: self.microphone_permission(tool_id),
             outside_links_permission: self.outside_links_permission(tool_id),
-            http_request_domains: domains.unwrap_or_default(),
+            external_domains: domains.unwrap_or_default(),
         })
     }
 
@@ -312,9 +318,16 @@ impl ToolsRuntime {
             .borrow()
             .tools
             .iter()
-            .find(|record| record.tool_id == tool_id)
+            .find(|record| record.tool_id() == tool_id)
             .cloned();
         record
+    }
+
+    /// None if this device did not clone it, or no longer has the original.
+    pub fn cloned_from(&self, tool_id: ToolId) -> Option<ToolId> {
+        let original = self.find_tool_record(tool_id)?.cloned_from?;
+        self.find_tool_record(original)
+            .map(|record| record.tool_id())
     }
 
     pub fn me(&self) -> Result<Author, ToolsRuntimeError> {
@@ -394,7 +407,7 @@ mod tests {
         let manifest = Some(Manifest {
             name: "Compra".to_string(),
             icon: "icon.svg".to_string(),
-            http_request_domains: BTreeMap::new(),
+            external_domains: BTreeMap::new(),
             language: None,
             translations: BTreeMap::new(),
         });
@@ -412,7 +425,7 @@ mod tests {
             is_author: true,
             microphone_permission: None,
             outside_links_permission: None,
-            http_request_domains: Vec::new(),
+            external_domains: Vec::new(),
         };
         assert_eq!(marta.tools.tool_info(compra).await.unwrap(), about);
         wait_for_changes(

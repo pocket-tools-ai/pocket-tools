@@ -1,5 +1,6 @@
 use tauri::http::{Response, StatusCode, Uri};
 use tool::{PreferredLanguages, ToolTexts};
+use tool_frame::external_page_response;
 use tool_node::ShownBlob;
 
 use crate::{
@@ -14,6 +15,12 @@ pub async fn respond(tools: &ToolsRuntime, editors: &Editors, uri: &Uri) -> Resp
     else {
         return empty_response(StatusCode::NOT_FOUND);
     };
+    if let (FolderRequest::ExternalPage(id), Folder::Tool(_) | Folder::DraftOfEditor(_)) =
+        (&request, &folder)
+        && let Some(page) = tools.external_page(id)
+    {
+        return external_page_response(&page.url, &page.source);
+    }
     let preferred = tool_frame::preferred_languages(uri.query());
     let found = find(tools, editors, &folder, &request, &preferred).await;
     serve(&folder, &request, &preferred, found)
@@ -40,7 +47,9 @@ async fn find(
             FolderRequest::ToolApi
             | FolderRequest::ErrorReporter
             | FolderRequest::Fetch
-            | FolderRequest::OutsideLinks,
+            | FolderRequest::OutsideLinks
+            | FolderRequest::ExternalPagesScript
+            | FolderRequest::ExternalPage(_),
             _,
         )
         | (FolderRequest::Texts, Folder::Icon(_) | Folder::IconOfDraft(_))
@@ -127,6 +136,33 @@ mod tests {
     async fn respond(device: &Device, folder: Folder<'_>, path: &str) -> Response<Vec<u8>> {
         let uri = format!("{}{path}", folder.url()).parse().unwrap();
         super::respond(&device.tools, &Editors::default(), &uri).await
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn shows_a_page_of_another_domain_once_it_is_open() {
+        let device = Device::new(&MemRelay::default()).await;
+        let songbook = shopping_list().external_domains(&["videos.example.org"]);
+        let songs = device.create(songbook).await;
+        let videos = ["videos.example.org".parse().unwrap()];
+        let opened = device
+            .tools
+            .open_external_page(songs, "https://videos.example.org/song", &videos)
+            .await
+            .unwrap();
+        let path = format!("__external-pages/{}", opened.as_str());
+
+        let page = respond(&device, Folder::Tool(songs), &path).await;
+        assert_eq!(page.status(), StatusCode::OK);
+        let policy = page.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap();
+        assert!(
+            policy.contains("frame-src https://videos.example.org;"),
+            "{policy}"
+        );
+        let unopened = respond(&device, Folder::Tool(songs), "__external-pages/a").await;
+        assert_eq!(unopened.status(), StatusCode::NOT_FOUND);
+        device.close().await;
     }
 
     #[tokio::test(flavor = "multi_thread")]

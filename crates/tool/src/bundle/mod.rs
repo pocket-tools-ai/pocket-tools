@@ -8,7 +8,7 @@ use iroh_blobs::format::collection::Collection;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BundleHash, HttpRequestDomain, HttpRequestPurpose, ManifestTranslation, PreferredLanguages,
+    BundleHash, ExternalDomain, ExternalDomainPurpose, ManifestTranslation, PreferredLanguages,
     Problem, RulesHash, Tool, ToolError, ToolLanguage, ToolTexts, ToolToRepair, compile, tool_name,
 };
 
@@ -22,14 +22,14 @@ pub struct ToolBundle {
 pub struct Manifest {
     pub name: String,
     pub icon: String,
-    /// The only ones its HTTP requests may go to, if the person lets them,
-    /// and why it needs each.
+    /// The only ones it may connect to, if the person lets them, and why it
+    /// needs each.
     #[serde(
-        rename = "httpRequestDomains",
+        rename = "externalDomains",
         default,
         skip_serializing_if = "BTreeMap::is_empty"
     )]
-    pub http_request_domains: BTreeMap<HttpRequestDomain, HttpRequestPurpose>,
+    pub external_domains: BTreeMap<ExternalDomain, ExternalDomainPurpose>,
     /// The one it was made in, which `name` and the purposes are in. None in
     /// a tool that can't be translated: its texts are in its code.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -72,14 +72,19 @@ impl Manifest {
 
     /// As if it had been made in the language it has for them, and no other.
     pub fn in_language_for(&self, preferred: &PreferredLanguages) -> Manifest {
-        let mut http_request_domains = self.http_request_domains.clone();
+        let mut external_domains = self.external_domains.clone();
         if let Some(translation) = self.translation_for(preferred) {
-            http_request_domains.extend(translation.http_request_purposes.clone());
+            // Only those it lists: a translation lets the tool go nowhere else.
+            for (domain, purpose) in &mut external_domains {
+                if let Some(translated) = translation.external_domain_purposes.get(domain) {
+                    *purpose = translated.clone();
+                }
+            }
         }
         Manifest {
             name: self.name_for(preferred).to_string(),
             icon: self.icon.clone(),
-            http_request_domains,
+            external_domains,
             language: self.language_for(preferred).cloned(),
             translations: BTreeMap::new(),
         }
@@ -109,7 +114,7 @@ impl Manifest {
         Some(Manifest {
             name: tool_name(&name)?,
             icon: icon.as_str().unwrap_or_default().to_string(),
-            http_request_domains: BTreeMap::new(),
+            external_domains: BTreeMap::new(),
             language: None,
             translations: BTreeMap::new(),
         })

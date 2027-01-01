@@ -167,6 +167,40 @@ document.getElementById('read').addEventListener('click', () => {
 });
 `;
 
+const EXPORT_ITEMS = definition(
+	'export-items',
+	'Portar la llista a una còpia',
+	{
+		readOnlyHint: true,
+	},
+);
+
+const IMPORTING_PAGE = `<!doctype html>
+<meta charset="utf-8" />
+<title>Compra</title>
+<button id="add" type="button">Afegeix pa</button>
+<button id="import" type="button" hidden>Importa</button>
+<p id="items"></p>
+<script type="module" src="app.js"></script>
+`;
+
+const IMPORTING_SCRIPT = `import { callOne, clonedFrom, createOperation, topic, topicLogs } from './__api.js';
+
+const items = await topic('items');
+topicLogs(items, (logs, ops) => {
+	document.getElementById('items').textContent = ops.map(op => op.payload.text).join(', ') || 'Buida';
+});
+document.getElementById('add').addEventListener('click', () => createOperation(items, 'add-item', { text: 'pa' }));
+
+const original = await clonedFrom();
+const importing = document.getElementById('import');
+importing.hidden = !original;
+importing.addEventListener('click', async () => {
+	const exported = await callOne('export-items', {}, { tool: original });
+	for (const text of exported.items) await createOperation(items, 'add-item', { text });
+});
+`;
+
 const LISTENING_PAGE = `<!doctype html>
 <html>
 	<head>
@@ -275,6 +309,58 @@ for (const [id, act] of Object.entries(actions))
 	});
 `;
 
+const FRAMING_PAGE = `<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<script type="module" src="app.js"></script>
+		<style>
+			iframe { display: block; width: 320px; height: 180px; border: 0; }
+		</style>
+	</head>
+	<body>
+		<button id="song" type="button">Mostra la cançó</button>
+		<button id="abandon" type="button">Mostra-la i treu-la</button>
+		<button id="another" type="button">Mostra'n una altra</button>
+		<button id="unlisted" type="button">Mostra el que no toca</button>
+		<button id="request" type="button">Demana-hi la lletra</button>
+		<p id="answer"></p>
+		<div id="player"></div>
+	</body>
+</html>
+`;
+
+// The frame is put as any page does, from HTML and then by changing its `src`.
+const FRAMING_SCRIPT = `const player = document.getElementById('player');
+const answer = document.getElementById('answer');
+player.addEventListener(
+	'externalpagerefused',
+	({ detail }) => (answer.textContent = 'refused: ' + detail.message),
+	true,
+);
+const actions = {
+	song: () => (player.innerHTML = '<iframe src="https://videos.example.org/pages/song?start=3&loop=1"></iframe>'),
+	abandon: () => {
+		actions.song();
+		setTimeout(() => {
+			player.querySelector('iframe').src = 'about:blank';
+			answer.textContent = 'taken back';
+		}, 500);
+	},
+	another: () => (player.querySelector('iframe').src = 'https://videos.example.org/pages/another'),
+	unlisted: () => (player.innerHTML = '<iframe src="https://elsewhere.example.net/pages/unlisted"></iframe>'),
+	request: async () => {
+		const response = await fetch('https://videos.example.org/lyrics');
+		answer.textContent = await response.text();
+	},
+};
+for (const [id, act] of Object.entries(actions))
+	document.getElementById(id).addEventListener('click', () => {
+		answer.textContent = '';
+		act();
+	});
+`;
+
 const IDENTITY = readFileSync(
 	path.join(
 		import.meta.dirname,
@@ -312,9 +398,9 @@ document.getElementById('greet').addEventListener('click', async () => {
 });
 `;
 
-/** For an app that no longer takes `httpRequestDomains`. */
+/** For an app that no longer takes `externalDomains`. */
 export const OLD_FIELD =
-	', "httpRequestDomains": { "songs.example.net": "trobar cançons" }';
+	', "externalDomains": { "songs.example.net": "trobar cançons" }';
 
 /** Each starts as a copy of the shopping list. */
 const CHANGES = {
@@ -373,6 +459,13 @@ const CHANGES = {
 		write(tool, 'functions/new-item/definition.json', NEW_ITEM);
 		write(tool, 'functions/new-item/index.js', ADD_ITEM_SCRIPT);
 	},
+	'importing-list': tool => {
+		write(tool, 'functions/export-items/definition.json', EXPORT_ITEMS);
+		write(tool, 'functions/export-items/index.js', LIST_ITEMS_SCRIPT);
+		write(tool, 'external-functions/export-items.json', EXPORT_ITEMS);
+		write(tool, ui('index.html'), IMPORTING_PAGE);
+		write(tool, ui('app.js'), IMPORTING_SCRIPT);
+	},
 	'answering-pantry': tool => {
 		rename(tool, 'Rebost');
 		write(tool, 'functions/listed-items/definition.json', LISTED_ITEMS);
@@ -400,7 +493,7 @@ const CHANGES = {
 		const manifest = JSON.parse(
 			readFileSync(path.join(tool, 'manifest.json'), 'utf8'),
 		);
-		manifest.httpRequestDomains = {
+		manifest.externalDomains = {
 			'songs.example.net': 'publicar les teves cançons',
 			'chords.example.org': 'trobar els acords',
 			'lyrics.example.com': 'trobar la lletra',
@@ -409,6 +502,18 @@ const CHANGES = {
 		write(tool, ui('index.html'), CONNECTING_PAGE);
 		write(tool, ui('app.js'), CONNECTING_SCRIPT);
 		write(tool, ui('own-file.json'), '"meu"');
+	},
+	framing: tool => {
+		rename(tool, 'Karaoke');
+		const manifest = JSON.parse(
+			readFileSync(path.join(tool, 'manifest.json'), 'utf8'),
+		);
+		manifest.externalDomains = {
+			'videos.example.org': 'veure els vídeos de les cançons',
+		};
+		write(tool, 'manifest.json', JSON.stringify(manifest));
+		write(tool, ui('index.html'), FRAMING_PAGE);
+		write(tool, ui('app.js'), FRAMING_SCRIPT);
 	},
 	failing: tool => {
 		rename(tool, 'Espatllada');
