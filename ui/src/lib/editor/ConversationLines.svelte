@@ -29,6 +29,11 @@
 		isAtBottom = scrollHeight - scrollTop - clientHeight < NEAR_THE_BOTTOM_PX;
 	}
 
+	export function followLatest() {
+		isAtBottom = true;
+		if (scroller) scroller.scrollTop = scroller.scrollHeight;
+	}
+
 	$effect(() => {
 		const shown = lines.map(line => line.text).join('\n');
 		if (scroller && shown && isAtBottom)

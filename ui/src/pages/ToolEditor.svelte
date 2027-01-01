@@ -150,6 +150,13 @@
 		else showPreview();
 	}
 
+	let conversationLines = $state<ConversationLines>();
+
+	function showSentMessage() {
+		hidePreview();
+		conversationLines?.followLatest();
+	}
+
 	// So that the bars animate only as the person switches, not as the editor
 	// opens.
 	let switched = $state(false);
@@ -232,7 +239,11 @@
 	>
 		<div class="chat" inert={isPreviewOver}>
 			<div class="dock">
-				<ConversationLines {conversation} isBlank={draft.isBlank} />
+				<ConversationLines
+					bind:this={conversationLines}
+					{conversation}
+					isBlank={draft.isBlank}
+				/>
 			</div>
 		</div>
 
@@ -337,6 +348,7 @@
 				{conversation}
 				{editorExit}
 				isBlank={draft.isBlank}
+				onsent={showSentMessage}
 				ontalk={talkInstead}
 			/>
 		</div>
