@@ -475,6 +475,7 @@ async fn everyone_who_wrote_in_the_tool_is_one_of_its_authors() {
             author: author("pau"),
             seq,
             timestamp: 1,
+            is_by_an_author: false,
             op,
         };
         tool.receive_version(&received).unwrap();

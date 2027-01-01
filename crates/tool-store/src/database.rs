@@ -65,6 +65,7 @@ impl Database {
         connection.execute_batch(topics::SCHEMA)?;
         connection.execute_batch(operations::queries::SCHEMA)?;
         connection.execute_batch(versions::store::SCHEMA)?;
+        versions::store::add_missing_columns(&connection)?;
         connection.execute_batch(stored_blobs::SCHEMA)?;
         connection.set_prepared_statement_cache_capacity(QUERIES_KEPT);
         Ok(Database { connection })

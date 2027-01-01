@@ -67,18 +67,26 @@ impl ToolStore {
     }
 
     fn publish_unsigned_version(&self, rules: RulesHash) -> Result<(), StoreError> {
-        let author = self.tool().genesis().author;
-        let published = self.versions.published()?;
+        // Any of them: nobody else gets to see it.
+        let author = self.versions.tool_authors()?[0];
+        let newest = self.versions.published()?.last().map(Version::hash);
+        let missing = match newest {
+            Some(newest) => self.versions.history_missing_from_log_of(&author, newest)?,
+            None => Vec::new(),
+        };
         let version = Version {
             bundle: self.tool().bundle().hash(),
             rules,
-            parents: published.last().map(Version::hash).into_iter().collect(),
+            parents: newest.into_iter().collect(),
         };
         let head = VersionOp::SetBranchHead {
             branch: Branch::Main,
             version: version.hash(),
+            takes_place_of: newest.into_iter().collect(),
+            seen_author_changes: Vec::new(),
         };
-        for op in [VersionOp::Version(version), head] {
+        let versions = missing.into_iter().chain([version]);
+        for op in versions.map(VersionOp::Version).chain([head]) {
             self.versions.validate_version_op_to_write(&author, &op)?;
             let seq = self.versions.next_seq(&author)?;
             let timestamp = now_micros();
@@ -87,6 +95,7 @@ impl ToolStore {
                 author,
                 seq,
                 timestamp,
+                is_by_an_author: true,
                 op,
             })?;
         }

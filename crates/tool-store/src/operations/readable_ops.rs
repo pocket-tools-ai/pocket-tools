@@ -7,14 +7,15 @@ use tool::{
 };
 
 use super::queries::{self, StoredOp};
-use crate::Status;
+use crate::{Status, versions::RulesHistory};
 
 /// Only what was written under the same rules or earlier ones: a rule never has
 /// to read what later rules accepted.
 pub(crate) struct ReadableOps<'a> {
     connection: &'a Connection,
     topic: &'a TopicId,
-    readable_rules: &'a [RulesHash],
+    published_rules: &'a RulesHistory,
+    rules: &'a RulesHash,
     // A lookup the database fails to answer looks to the rule like a missing
     // operation, so this error must win over any verdict.
     database_error: RefCell<Option<rusqlite::Error>>,
@@ -24,14 +25,15 @@ impl ReadableOps<'_> {
     pub(crate) fn with_readable_ops<T>(
         connection: &Connection,
         topic: &TopicId,
-        rules_oldest_first: &[RulesHash],
+        published_rules: &RulesHistory,
         rules: &RulesHash,
         ask: impl FnOnce(&ReadableOps<'_>) -> T,
     ) -> rusqlite::Result<T> {
         let readable = ReadableOps {
             connection,
             topic,
-            readable_rules: readable_under(rules_oldest_first, rules),
+            published_rules,
+            rules,
             database_error: RefCell::new(None),
         };
         let answer = ask(&readable);
@@ -63,7 +65,11 @@ impl ReadableOps<'_> {
         match stored.status {
             Status::Received => Err(MissingOp(*hash).into()),
             Status::Rejected => Err(InvalidReference::NamesRejectedOp(*hash).into()),
-            Status::Valid if !self.readable_rules.contains(&stored.op.written.rules) => {
+            Status::Valid
+                if !self
+                    .published_rules
+                    .is_same_or_earlier(&stored.op.written.rules, self.rules) =>
+            {
                 Err(InvalidReference::NamesOpUnderLaterRules(*hash).into())
             }
             Status::Valid => Ok(stored),
@@ -90,15 +96,5 @@ impl OperationLookup for ReadableOps<'_> {
         );
         let log = self.record_database_error(hash, log)?;
         Ok(log.into_iter().map(|(_, op)| op.written).collect())
-    }
-}
-
-fn readable_under<'a>(rules_oldest_first: &'a [RulesHash], rules: &RulesHash) -> &'a [RulesHash] {
-    match rules_oldest_first
-        .iter()
-        .position(|published| published == rules)
-    {
-        Some(place) => &rules_oldest_first[..=place],
-        None => &[],
     }
 }

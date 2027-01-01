@@ -55,12 +55,15 @@ pub fn publish_version_ops(
     let set_head = VersionOp::SetBranchHead {
         branch: Branch::Main,
         version: version.hash(),
+        takes_place_of: Vec::new(),
+        seen_author_changes: Vec::new(),
     };
     let op = |seq: u64, op| ReceivedVersionOp {
         hash: op_hash(&format!("version-{seq}")),
         author,
         seq,
         timestamp: seq,
+        is_by_an_author: true,
         op,
     };
     [

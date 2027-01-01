@@ -12,6 +12,8 @@ pub enum StoreEvent {
     LogGrew(GrownLog),
     VersionPublished(Version),
     ChangeRequested(ChangeRequest),
+    /// Who they are, what they go by, or who asks to be one.
+    AuthorsChanged,
     ChangeRequestDeclined {
         request: OpHash,
     },
