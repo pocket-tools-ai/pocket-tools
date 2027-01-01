@@ -79,6 +79,10 @@ fn list_showing(credentials: &Credentials, page: &str) -> Arc<Tool> {
                 return { texts, me: ctx.me() };
             }",
         )
+        .query(
+            "ask",
+            "export function query({ method, args }, ctx) { return ctx[method](...args); }",
+        )
         .mutation("add", "export function mutate() { return null; }")
         .bundle()
         .with_genesis_of(author, GenesisNonce::from([7; 16]))
@@ -229,12 +233,24 @@ impl Page {
         answer["value"].clone()
     }
 
+    /// Through a query, which is how a page reads.
+    async fn ask(&mut self, method: &str, args: Value) -> Value {
+        let asked = json!(["ask", { "method": method, "args": args }]);
+        self.call("query", asked).await
+    }
+
+    async fn read(&mut self, method: &str, args: Value) -> Value {
+        let answer = self.ask(method, args).await;
+        assert!(answer.get("error").is_none(), "{method}: {answer}");
+        answer["value"]["output"].clone()
+    }
+
     async fn texts(&mut self, topic: &TopicId) -> Vec<String> {
-        let logs = self.value("allLogsForTopic", json!([topic])).await;
+        let logs = self.read("allLogsForTopic", json!([topic])).await;
         let mut texts = Vec::new();
         for log in logs.as_array().unwrap() {
             let ops = self
-                .value("getLog", json!([topic, log["logId"], 0, log["length"]]))
+                .read("getLog", json!([topic, log["logId"], 0, log["length"]]))
                 .await;
             for op in ops.as_array().unwrap() {
                 texts.push(op["payload"]["text"].as_str().unwrap().to_string());
@@ -325,7 +341,7 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
         assert!(index.text().await.unwrap().contains(&asks));
     }
 
-    let items = page.value("topic", json!(["items", ""])).await;
+    let items = page.read("topic", json!(["items", ""])).await;
     assert_eq!(items, json!(marta.items));
     let mut shown = Vec::new();
     for _ in 0..300 {
@@ -354,25 +370,21 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     assert_eq!(grown["grown"]["topicId"], json!(marta.items));
     assert_eq!(page.texts(&marta.items).await, ["peres", "pomes"]);
 
-    let written = page
-        .call(
-            "createOperation",
-            json!([marta.items, "add-item", { "text": "pa" }, {}]),
-        )
-        .await;
-    assert_eq!(written["needsApp"], true);
-    assert_eq!(written["error"], NEEDS_THE_APP);
-    for method in ["myKeyBundle", "createSpace"] {
-        let args = if method == "createSpace" {
-            json!(["secrets"])
-        } else {
-            json!([])
-        };
-        assert_eq!(page.call(method, args).await["needsApp"], true, "{method}");
+    let typing = json!([marta.items, "typing", {}]);
+    for (method, args) in [
+        ("mutate", json!(["add", {}, []])),
+        ("sendEphemeral", typing),
+    ] {
+        let written = page.call(method, args).await;
+        assert_eq!(written["needsApp"], true, "{method}");
+        assert_eq!(written["error"], NEEDS_THE_APP);
     }
-    assert_eq!(page.value("me", json!([])).await, Value::Null);
+    let directly = page.call("topic", json!(["items", ""])).await;
+    let why = directly["error"].as_str().unwrap();
+    assert!(why.contains("query or a mutation"), "{why}");
+    assert_eq!(page.read("me", json!([])).await, Value::Null);
     assert!(
-        page.call("topic", json!(["secrets", ""]))
+        page.ask("topic", json!(["secrets", ""]))
             .await
             .get("error")
             .is_some()
@@ -391,8 +403,8 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
 
     let (mut page, ready) = Page::open_tool_of(&marta, &viewer, bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
-    assert_eq!(page.value("listTopics", json!([])).await, json!([]));
-    let items = page.value("topic", json!(["items", ""])).await;
+    assert_eq!(page.read("listTopics", json!([])).await, json!([]));
+    let items = page.read("topic", json!(["items", ""])).await;
     assert_eq!(items, json!(marta.items));
     until("what Marta wrote is shown again", async || {
         (page.texts(&marta.items).await == ["peres", "pomes"]).then_some(())
@@ -738,9 +750,9 @@ async fn a_page_has_the_viewer_sync_so_many_topics() {
     let viewer = viewer(&relay, limits).await;
     let (mut page, _) = Page::open_tool_of(&marta, &viewer, marta.bundle).await;
     for key in ["a", "b", "a"] {
-        page.value("topic", json!(["items", key])).await;
+        page.read("topic", json!(["items", key])).await;
     }
-    let refused = page.call("topic", json!(["items", "c"])).await;
+    let refused = page.ask("topic", json!(["items", "c"])).await;
     assert!(
         refused["error"]
             .as_str()
@@ -749,7 +761,7 @@ async fn a_page_has_the_viewer_sync_so_many_topics() {
     );
 
     let (mut other, _) = Page::open_tool_of(&marta, &viewer, marta.bundle).await;
-    other.value("topic", json!(["items", "c"])).await;
+    other.read("topic", json!(["items", "c"])).await;
     marta.node.close().await;
 }
 
@@ -822,6 +834,6 @@ async fn a_link_that_can_not_be_checked_shows_nothing_new_and_keeps_what_is_show
     let (_, told) = Page::open(&viewer, code).await;
     assert_eq!(told["kind"], "failed", "{told}");
     tokio::time::sleep(Duration::from_millis(500)).await;
-    assert_eq!(looking.value("me", json!([])).await, Value::Null);
+    assert_eq!(looking.read("me", json!([])).await, Value::Null);
     marta.node.close().await;
 }

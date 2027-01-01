@@ -139,7 +139,7 @@ fn list_of_tools(tools: &[Arc<Tool>], preferred: &PreferredLanguages) -> String 
     for tool in tools {
         let (tool_id, name) = (tool.id(), tool.name_for(preferred));
         lines.push(format!("- {tool_id} \"{name}\""));
-        for (folder, definition) in tool.own_definitions() {
+        for (folder, definition) in tool.exported_definitions() {
             let description = &definition.description;
             lines.push(format!("  - has {folder}: {description}"));
         }

@@ -541,7 +541,7 @@ fn a_change_to_propose_is_summed_up_from_what_the_person_changed() {
 
 mod with_other_tools {
     use serde_json::json;
-    use tool::testing::definition;
+    use tool::testing::{any_definition, definition};
 
     use super::*;
 
@@ -549,8 +549,7 @@ mod with_other_tools {
 
     fn list_with_items() -> Arc<Tool> {
         let items = definition("items", json!({ "readOnlyHint": true }));
-        let list =
-            TestTool::from(shopping_list().bundle()).query_for_other_tools("items", &items, SCRIPT);
+        let list = TestTool::from(shopping_list().bundle()).exported_query("items", &items, SCRIPT);
         Arc::new(list.compile())
     }
 
@@ -570,6 +569,10 @@ mod with_other_tools {
     async fn check_calling(called: Value) -> Value {
         let mut attempt = resum_with_other_tool(&list_with_items());
         attempt.write_file("queries/ask/index.js", SCRIPT).unwrap();
+        let internal = any_definition("ask").to_string();
+        attempt
+            .write_file("queries/ask/definition.json", &internal)
+            .unwrap();
         attempt
             .write_file(
                 "queries/ask/external-queries/items.json",
@@ -613,8 +616,14 @@ mod with_other_tools {
     async fn an_external_query_the_tool_has_itself_is_for_its_clones() {
         let mut attempt = resum_with_other_tool(&shopping_list());
         let export = definition("export-summary", json!({ "readOnlyHint": true })).to_string();
+        let internal = any_definition("ask").to_string();
         for (path, contents) in [
             ("queries/ask/index.js", SCRIPT),
+            ("queries/ask/definition.json", internal.as_str()),
+            (
+                "manifest.json",
+                r#"{ "name": "Resum", "icon": "icon.svg", "exportedQueries": ["export-summary"] }"#,
+            ),
             ("queries/export-summary/definition.json", export.as_str()),
             ("queries/export-summary/index.js", SCRIPT),
             (
@@ -641,6 +650,9 @@ mod with_other_tools {
             attempt
                 .write_file("queries/items/index.js", script)
                 .unwrap();
+            let exports =
+                r#"{ "name": "Compra", "icon": "icon.svg", "exportedQueries": ["items"] }"#;
+            attempt.write_file("manifest.json", exports).unwrap();
             report(&attempt.check(nothing_wrong()).await.unwrap())
         };
         let works = "export function query({ day }) { return { on: day.slice(0, 4) }; }";
@@ -662,8 +674,7 @@ mod with_other_tools {
             let items = definition("items", json!({ "readOnlyHint": true }));
             let tool = TestTool::new().name("Compra");
             Draft::of(Arc::new(
-                tool.query_for_other_tools("items", &items, script)
-                    .compile(),
+                tool.exported_query("items", &items, script).compile(),
             ))
         };
         let fails = "export function query() { return nothing.here; }";

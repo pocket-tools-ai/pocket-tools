@@ -242,7 +242,7 @@ async fn answer(answering: &Answering, call: ToolCall) -> Value {
         Ok(value) => json!({ "kind": "result", "id": id, "value": value }),
         Err(error) => json!({ "kind": "result", "id": id, "error": error }),
     };
-    let call = match ApiCall::parse(&call.method, &call.args) {
+    let call = match ApiCall::parse_from_page(&call.method, &call.args) {
         Ok(ApiCall::ToOwnCode(OwnCodeCall::Query { name, input, .. })) => {
             let answer = run_query(answering, &name, &input).await;
             return result(answer);

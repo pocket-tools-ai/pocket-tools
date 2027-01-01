@@ -272,6 +272,7 @@ impl SimulatedBackend {
             call_made_up_tool(&call, definition).map_err(OtherToolsError::Failed)
         };
         let surroundings = Surroundings {
+            own_queries: tool.queries(),
             other_tools: &other_tools,
             texts: &texts,
             deadline: Instant::now() + CODE_LIMIT,

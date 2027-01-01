@@ -4,26 +4,51 @@ What a tool's page reads and writes goes through code of the tool that runs
 beside its data, not in the page: **queries** read and **mutations** write.
 
 ```
-queries/<name>/index.js      export function query(input, ctx) { return output; }
-mutations/<name>/index.js    export function mutate(input, ctx) { return output; }
+queries/<name>/index.js              export function query(input, ctx) { return output; }
+queries/<name>/definition.json       what it takes and what it gives
+queries/<name>/external-queries/…    what it reads in other tools
+
+mutations/<name>/index.js            export function mutate(input, ctx) { return output; }
+mutations/<name>/definition.json
+mutations/<name>/external-queries/…
+mutations/<name>/external-mutations/…    what it changes in other tools
 ```
 
-Beside its `index.js`, each can have more:
+It is the only way: the page has no call that reads or writes operations, and
+none that starts a topic or changes who is in one.
 
-```
-definition.json                  other tools can call it
-external-queries/<name>.json     what it reads in another tool
-external-mutations/<name>.json   what it changes in another tool; only in a mutation
+## The definition
+
+`definition.json` is written as an MCP tool. The app checks what goes in and what
+comes out against it each time, so a query or a mutation is a typed function.
+
+| | Internal | Exported |
+| --- | --- | --- |
+| `name`, `inputSchema` (of an object) | Needed | Needed |
+| `outputSchema` | Anything. Without one, it gives nothing | Needed, of an object |
+| `title`, `description`, `annotations` | If they help | Needed: the person and other tools read them |
+
+They are **internal** unless `manifest.json` exports them, and then the person's
+other tools can call them too:
+
+```json
+"exportedQueries": ["planned-meals"],
+"exportedMutations": ["add-items"]
 ```
 
-Without a definition it is only for the tool's own page. How tools call each
-other is in [Bridged calls](bridged-calls.md).
+It is a list in one place, and not a mark in each definition, so that what a
+tool has for others is seen at once and nothing gets there by mistake. What a tool
+does inside is then free to change. What is *exported* is for others to call, and
+what is *external* is others' for this one to call: see
+[Bridged calls](bridged-calls.md).
 
 ## The domain
 
 - A **query** reads and returns what the page shows. Any number run at once.
 - A **mutation** reads and writes. One runs at a time in the whole app, and
   what it writes is published once it returns, or not at all if it fails.
+- Both can call **queries of the same tool**, which is how they share what they
+  work out.
 - The page **subscribes** to a query: it runs again when something it read
   changed, and the page hears of it only if its output did.
 
@@ -51,8 +76,13 @@ It runs in the sandbox the rules run in: no network, no clock, nothing kept
 between runs, and it is synchronous. Both have, in `ctx`:
 
 `me`, `topic`, `listTopics`, `allLogsForTopic`, `getLog`, `getLogByTimestamp`,
-`getMembers`, `readBlob` and `translate`, as the page knows them, and
-`queryTool` and `queryTools`, for other tools.
+`getMembers`, `readBlob` and `translate`, and also:
+
+- `operationsInOrder(topicId)`: every operation of a topic in an order that is the
+  same on every device, each after those its payload names. By time alone, an
+  edit from a phone whose clock is behind would come before what it edits.
+- `query(name, input)`: what another query of the tool gives.
+- `queryTool` and `queryTools`, for other tools.
 
 A mutation also has:
 
@@ -63,6 +93,16 @@ A mutation also has:
 | `createSpace`, `joinSpace`, `addMember`, `removeMember` | Returns the id of the topic or of the member |
 | `mutateTool(name, input, { tool })` | Returns what the other tool's mutation does |
 | `myKeyBundle` | Writes nothing |
+
+## Queries inside queries
+
+There is no `import`. What two queries need, such as all the cards of a board, is
+another query, and each calls it with `ctx.query('cards')`.
+
+- In a mutation, it reads what the mutation has written so far.
+- Within one run it is worked out once for the same input, until something is
+  written. What it gives is JSON, so it can be given again.
+- They go eight deep at most, which also ends those that go round in a circle.
 
 ## How a mutation writes
 
@@ -87,8 +127,7 @@ the final one. It must be put there whole, not cut or hashed.
 All mutations of the app wait for the same turn. So what one reads is still so
 when it writes, and there is never a mutation waiting for another that waits
 for it. What it calls in other tools runs in its turn. Operations that come from
-other people don't wait. What a page writes itself, with
-`createOperation`, doesn't: once it can't, everything will.
+other people don't wait.
 
 Closing a tool waits for the mutation it is in the middle of.
 

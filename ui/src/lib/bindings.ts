@@ -353,6 +353,13 @@ export type Manifest = {
 	 */
 	externalDomains?: { [key in ExternalDomain]: ExternalDomainPurpose },
 	/**
+	 *  Those of `queries/` that the person's other tools can call. The rest are
+	 *  only for this one.
+	 */
+	exportedQueries?: string[],
+	/**  As `exportedQueries`, of `mutations/`. */
+	exportedMutations?: string[],
+	/**
 	 *  The one it was made in, which `name` and the purposes are in. None in
 	 *  a tool that can't be translated: its texts are in its code.
 	 */

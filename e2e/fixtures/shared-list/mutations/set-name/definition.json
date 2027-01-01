@@ -1,0 +1,16 @@
+{
+	"name": "set-name",
+	"description": "Sets the name others see next to what this person adds",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"name"
+		],
+		"properties": {
+			"name": {
+				"type": "string"
+			}
+		}
+	}
+}

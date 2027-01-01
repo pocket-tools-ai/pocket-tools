@@ -8,8 +8,8 @@ carries the call across.
 
 ## The domain
 
-- A tool **has for others** the [queries and mutations](queries-and-mutations.md)
-  whose folder has a definition.
+- A tool **exports** some of its [queries and mutations](queries-and-mutations.md):
+  those its `manifest.json` lists. No other can be called from outside.
 - A **definition** is written as an MCP tool: its name, title and description,
   the schemas of what goes in and what comes out, and whether it reads, adds or
   changes. What MCP calls a tool is a query or a mutation here: a *tool* is
@@ -22,6 +22,7 @@ carries the call across.
 
 ```
 In the tool that has it:
+manifest.json                                       "exportedQueries": ["planned-meals"]
 queries/planned-meals/index.js
 queries/planned-meals/definition.json               what it takes and what it gives
 
@@ -180,8 +181,8 @@ what another already has by copying its definition word for word: `check` notes
 `no-tool-has-it` for one no tool has. What no tool has yet is made by
 editing the tool that would have it, on its own. Every tool the agent builds
 or changes for the person offers what
-it keeps: for each kind of thing, queries to list them and get one, and
-mutations to add, change and remove one. If someone who clones the
+it keeps: for each kind of thing, a query to list them and a mutation to add one,
+and others only when the person asks for something that needs them. If someone who clones the
 tool would miss what it keeps, as the songs of a songbook, one more query exports it,
 which a clone calls on the original (see
 [Cloning](tool-versions.md#cloning)).

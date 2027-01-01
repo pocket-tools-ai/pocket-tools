@@ -219,11 +219,9 @@ impl ToolsRuntime {
 
 fn identity_definition(tool: &Tool) -> Result<&Definition, ToolsRuntimeError> {
     let identity = tool.queries().get(IDENTITY_QUERY_NAME);
-    identity
-        .and_then(|query| query.definition())
-        .ok_or_else(|| {
-            ToolsRuntimeError::Refused("the identity tool does not say who it is".to_string())
-        })
+    identity.map(|query| query.definition()).ok_or_else(|| {
+        ToolsRuntimeError::Refused("the identity tool does not say who it is".to_string())
+    })
 }
 
 fn topic_id_of_identity(node: &ToolNode) -> Result<Option<TopicId>, ToolNodeError> {

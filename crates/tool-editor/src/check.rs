@@ -62,14 +62,14 @@ pub(crate) async fn check(
 fn report_on(before: &Arc<Tool>, next: ToolBundle) -> Report {
     let mut report = report::check(next.clone(), CHECK_SEED);
     if let Ok(tool) = next.compile() {
-        run_what_is_offered(before, &Arc::new(tool), &mut report);
+        run_queries_and_mutations(before, &Arc::new(tool), &mut report);
     }
     report
 }
 
-/// What is offered to other tools and is new, or worked `before`, must work. Any
-/// other may be right to refuse a made-up input: that is a note.
-fn run_what_is_offered(before: &Arc<Tool>, tool: &Arc<Tool>, report: &mut Report) {
+/// What is exported and is new, or worked `before`, must work. Any other may be
+/// right to refuse a made-up input: that is a note.
+fn run_queries_and_mutations(before: &Arc<Tool>, tool: &Arc<Tool>, report: &mut Report) {
     for (folder, definition) in tool.own_definitions() {
         let Some(input) = example_of(&definition.input) else {
             continue;
@@ -86,7 +86,10 @@ fn run_what_is_offered(before: &Arc<Tool>, tool: &Arc<Tool>, report: &mut Report
             .own_definitions()
             .find(|(_, had)| had.hash == definition.hash)
             .map(|(folder, _)| SimulatedBackend::try_code(before.clone(), &folder, input).is_ok());
-        if worked_before.unwrap_or(true) {
+        let is_exported = tool
+            .exported_definitions()
+            .any(|(exported, _)| exported == folder);
+        if worked_before.unwrap_or(is_exported) {
             report.problems.push(failure);
         } else {
             report.notes.push(failure);

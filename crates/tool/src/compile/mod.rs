@@ -1,6 +1,6 @@
 pub(crate) mod problems;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
@@ -10,13 +10,13 @@ use crate::{
     bundle::{
         layout::{
             self, CODE_FILE, DEFINITION_FILE, EPHEMERAL_DIR, EXTERNAL_MUTATIONS_DIR,
-            EXTERNAL_QUERIES_DIR, MUTATIONS_DIR, OpTypeFiles, QUERIES_DIR, RULES_DIR, SCHEMA_FILE,
-            TOPIC_CONFIG_FILE, TOPICS_DIR, TopicTypeFiles, VALIDATE_FILE, is_a_rule,
-            is_written_only_by_the_app,
+            EXTERNAL_QUERIES_DIR, MANIFEST_PATH, MUTATIONS_DIR, OpTypeFiles, QUERIES_DIR,
+            RULES_DIR, SCHEMA_FILE, TOPIC_CONFIG_FILE, TOPICS_DIR, TopicTypeFiles, VALIDATE_FILE,
+            is_a_rule, is_written_only_by_the_app,
         },
         lineage,
     },
-    queries_and_mutations::{Code, Definition, Mutation, Query},
+    queries_and_mutations::{Code, Definition, DefinitionOf, Mutation, Query},
     sandbox::Script,
     translations::translations,
 };
@@ -70,8 +70,21 @@ fn compile_what_works(bundle: ToolBundle) -> (Option<Tool>, Vec<Problem>) {
     let topic_types_files = layout::sort_topics(&rules_files, RULES_DIR, &mut problems);
     let mut topic_types = topic_types(topic_types_files, RULES_DIR, &mut problems);
     add_notifications(files, &rules_files, &mut topic_types, &mut problems);
-    let queries = own_code(QUERIES_DIR, "query", files, &mut problems);
-    let mutations = own_code(MUTATIONS_DIR, "mutate", files, &mut problems);
+    let exported = manifest.clone().unwrap_or_default();
+    let queries = own_code(
+        QUERIES_DIR,
+        "query",
+        &exported.exported_queries,
+        files,
+        &mut problems,
+    );
+    let mutations = own_code(
+        MUTATIONS_DIR,
+        "mutate",
+        &exported.exported_mutations,
+        files,
+        &mut problems,
+    );
     let mut history = BTreeMap::new();
     for (hash, earlier_files) in lineage::history(files, &mut problems) {
         let prefix = format!("{}{hash}/", layout::HISTORY_DIR);
@@ -141,19 +154,33 @@ fn compile_what_works(bundle: ToolBundle) -> (Option<Tool>, Vec<Problem>) {
 fn own_code(
     dir: &str,
     function: &str,
+    exported: &BTreeSet<String>,
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
 ) -> impl Iterator<Item = (Name, Code)> + use<> {
     let is_query = dir == QUERIES_DIR;
+    let own_code_files = layout::queries_or_mutations(dir, files, problems);
+    for name in exported {
+        if !own_code_files.contains_key(name.as_str()) {
+            problems.push(Problem::new(
+                MANIFEST_PATH,
+                ProblemKind::ExportsNothing(format!("{dir}{name}")),
+            ));
+        }
+    }
     let mut found = Vec::new();
     let mut folders_by_definition = BTreeMap::new();
-    for (name, own_files) in layout::queries_or_mutations(dir, files, problems) {
+    for (name, own_files) in own_code_files {
+        let is_exported = exported.contains(name.as_str());
         let folder = format!("{dir}{name}");
         let problems_before = problems.len();
         let mut external = |dir: &str, definitions: BTreeMap<Name, Value>, is_query: bool| {
             let read = definitions.into_iter().filter_map(|(name, json)| {
                 let file = format!("{folder}/{dir}{name}.json");
-                Some((name, definition(json, is_query, file, problems)?))
+                Some((
+                    name,
+                    definition(json, DefinitionOf::Exported, is_query, file, problems)?,
+                ))
             });
             read.collect::<BTreeMap<_, _>>()
         };
@@ -166,25 +193,31 @@ fn own_code(
                 ProblemKind::QueryThatMutates,
             ));
         }
-        let definition = own_files.definition.and_then(|json| {
-            let file = format!("{folder}/{DEFINITION_FILE}");
-            definition(json, is_query, file, problems)
-        });
+        let definition_file = format!("{folder}/{DEFINITION_FILE}");
+        let of = if is_exported {
+            DefinitionOf::Exported
+        } else {
+            DefinitionOf::Internal
+        };
+        let definition = match own_files.definition {
+            Some(json) => definition(json, of, is_query, definition_file, problems),
+            None => {
+                add_if_missing(definition_file, files, problems);
+                None
+            }
+        };
         let code_file = format!("{folder}/{CODE_FILE}");
         let Some(source) = own_files.source else {
-            // A file that could not be read is a problem already.
-            if !files.contains_key(&code_file) {
-                problems.push(Problem::new(code_file, ProblemKind::MissingFile));
-            }
+            add_if_missing(code_file, files, problems);
             continue;
         };
         let Some(script) = compiled_script(source, function, code_file, problems) else {
             continue;
         };
-        if problems.len() > problems_before {
+        let Some(definition) = definition.filter(|_| problems.len() == problems_before) else {
             continue;
-        }
-        if let Some(definition) = &definition
+        };
+        if is_exported
             && let Some(earlier) = folders_by_definition.insert(definition.hash, folder.clone())
         {
             problems.push(Problem::new(
@@ -194,6 +227,7 @@ fn own_code(
         }
         let code = Code {
             definition,
+            is_exported,
             external_queries,
             external_mutations,
             script,
@@ -203,16 +237,25 @@ fn own_code(
     found.into_iter()
 }
 
-/// Its annotations must say the same as where it is.
+fn add_if_missing(file: String, files: &BTreeMap<String, Vec<u8>>, problems: &mut Vec<Problem>) {
+    // One that could not be read is a problem already.
+    if !files.contains_key(&file) {
+        problems.push(Problem::new(file, ProblemKind::MissingFile));
+    }
+}
+
+/// Its annotations must say the same as where it is. An internal one may say
+/// nothing.
 fn definition(
     json: Value,
+    of: DefinitionOf,
     is_of_query: bool,
     file: String,
     problems: &mut Vec<Problem>,
 ) -> Option<Definition> {
-    let read = Definition::read(json).and_then(|definition| {
+    let read = Definition::read(json, of).and_then(|definition| {
         match (is_of_query, definition.is_read_only()) {
-            (true, false) => Err(ProblemKind::QueryThatWrites),
+            (true, false) if of == DefinitionOf::Exported => Err(ProblemKind::QueryThatWrites),
             (false, true) => Err(ProblemKind::MutationThatOnlyReads),
             _ => Ok(definition),
         }

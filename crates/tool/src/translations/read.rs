@@ -43,7 +43,7 @@ pub(crate) fn translations(
         return translations;
     };
     problems.extend(unknown_messages(files, original));
-    let names = layout::names_with_a_definition(files);
+    let names = layout::names_with_a_title(files, manifest);
     for (language, translation) in &translations {
         let titles = definition_title_problems(&names, translation).filter(|kind| {
             // There the definition may have the title already.

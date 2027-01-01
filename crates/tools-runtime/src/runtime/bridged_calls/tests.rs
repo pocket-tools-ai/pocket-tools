@@ -38,7 +38,7 @@ const ADDS_ITEM: &str = "export function mutate({ text }, ctx) {
 fn list(name: &str) -> TestTool {
     shopping_list()
         .name(name)
-        .query_for_other_tools("items", &reads("items"), LISTS_ITEMS)
+        .exported_query("items", &reads("items"), LISTS_ITEMS)
 }
 
 /// Of the page: each asks other tools what its input says.
@@ -455,7 +455,7 @@ async fn a_tool_that_answers_calls_others_and_waits_for_the_person() {
     }";
     let counter = TestTool::new()
         .name("Comptador")
-        .query_for_other_tools("count", &reads("count"), counts)
+        .exported_query("count", &reads("count"), counts)
         .external_query("queries/count", "items", &reads("items"));
     let counter = device.create(counter).await;
     let summary = page_that_reads(&reads("count")).name("Resum");
@@ -484,7 +484,7 @@ async fn tools_that_call_each_other_in_a_circle_are_told_so() {
     let circular = |name: &str| {
         page_that_reads(&reads("ping"))
             .name(name)
-            .query_for_other_tools("ping", &reads("ping"), calls_again)
+            .exported_query("ping", &reads("ping"), calls_again)
             .external_query("queries/ping", "ping", &reads("ping"))
     };
     let ping = device.create(circular("Ping")).await;
@@ -506,7 +506,7 @@ async fn what_a_page_adds_is_written_as_the_person() {
     let device = Device::new(&MemRelay::default()).await;
     let marta = Marta::at(&device);
     let adds = adds();
-    let compra = shopping_list().mutation_for_other_tools("add", &adds, ADDS_ITEM);
+    let compra = shopping_list().exported_mutation("add", &adds, ADDS_ITEM);
     let compra = device.create(compra).await;
     let recipes = page_that_changes(&adds).name("Receptes");
     let recipes = device.create(recipes).await;
@@ -525,7 +525,7 @@ async fn what_may_change_things_is_confirmed_each_time() {
     let device = Device::new(&MemRelay::default()).await;
     let marta = Marta::at(&device);
     let changes = definition("rename", json!({}));
-    let compra = shopping_list().mutation_for_other_tools("rename", &changes, ADDS_ITEM);
+    let compra = shopping_list().exported_mutation("rename", &changes, ADDS_ITEM);
     let compra = device.create(compra).await;
     let other = device.create(page_that_changes(&changes)).await;
     let page = page(&device, other, &marta).await;
@@ -587,7 +587,7 @@ async fn texts_in(device: &Device, tool: ToolId) -> Vec<String> {
 async fn a_mutation_writes_in_two_tools_or_in_none() {
     let device = Device::new(&MemRelay::default()).await;
     let marta = Marta::at(&device);
-    let compra = list("Compra").mutation_for_other_tools("add", &adds(), ADDS_ITEM);
+    let compra = list("Compra").exported_mutation("add", &adds(), ADDS_ITEM);
     let compra = device.create(compra).await;
     let diary = device.create(diary_beside_a_list()).await;
     let page = page(&device, diary, &marta).await;
@@ -633,7 +633,7 @@ async fn a_tool_called_back_reads_and_writes_beside_what_it_wrote_first() {
         return { count: ctx.allLogsForTopic(topic).reduce((sum, log) => sum + log.length, 0) };
     }";
     let compra = shopping_list()
-        .mutation_for_other_tools("add", &adds(), calls_back)
+        .exported_mutation("add", &adds(), calls_back)
         .external_mutation("mutations/add", "back", &back);
     let compra = device.create(compra).await;
     let starts = "export function mutate(input, ctx) {
@@ -644,7 +644,7 @@ async fn a_tool_called_back_reads_and_writes_beside_what_it_wrote_first() {
         .name("Diari")
         .mutation("start", starts)
         .external_mutation("mutations/start", "add", &adds())
-        .mutation_for_other_tools("add-back", &back, counts_and_adds);
+        .exported_mutation("add-back", &back, counts_and_adds);
     let diary = device.create(diary).await;
     let page = page(&device, diary, &marta).await;
     marta.will_say(Says::Only(vec![compra]));
@@ -670,7 +670,7 @@ async fn code_that_catches_what_the_person_has_to_decide_publishes_nothing() {
         return {};
     }";
     let compra = shopping_list()
-        .mutation_for_other_tools("add", &adds(), adds_what_is_missing)
+        .exported_mutation("add", &adds(), adds_what_is_missing)
         .external_query("mutations/add", "items", &reads("items"));
     let compra = device.create(compra).await;
     let recipes = device.create(page_that_changes(&adds())).await;
@@ -687,7 +687,7 @@ async fn code_that_catches_what_the_person_has_to_decide_publishes_nothing() {
 async fn what_runs_again_once_she_decides_starts_a_private_topic_only_once() {
     let device = Device::new(&MemRelay::default()).await;
     let marta = Marta::at(&device);
-    let compra = shopping_list().mutation_for_other_tools("add", &adds(), ADDS_ITEM);
+    let compra = shopping_list().exported_mutation("add", &adds(), ADDS_ITEM);
     let compra = device.create(compra).await;
     let starts = "export function mutate(input, ctx) {
         ctx.createSpace('secrets');
@@ -719,7 +719,7 @@ async fn a_file_goes_only_to_who_it_is_given() {
     let keeps = "export function mutate({ photo }, ctx) {
         return { hash: ctx.storeBlob(photo, { topic: ctx.topic('items') }) };
     }";
-    let album = shopping_list().mutation_for_other_tools("keep", &keep, keeps);
+    let album = shopping_list().exported_mutation("keep", &keep, keeps);
     let album = device.create(album).await;
     let sends = "export function mutate({ made }, ctx) {
         return ctx.mutateTool('keep', { photo: made ?? { $file: 0 } });

@@ -1,61 +1,15 @@
-import { createOperation, manifest, me, offerApp, readOnly, showingRoute, topic } from './__api.js';
-import { topicStores } from './lib/logs.js';
+import { manifest, mutate, offerApp, readOnly, showingRoute } from './__api.js';
+import { follow } from './lib/queries.js';
 
 const { name } = await manifest();
 document.title = name;
 
-const myId = await me();
-const itemsTopic = await topic('items');
-
-// ---- What each type of topic works out from its operations ----
-
-// The rules let only an item's author edit or remove it, so every operation
-// that reaches the log can be applied. Items first: operations are in the
-// order of their authors' clocks, and an edit from a phone whose clock is
-// behind can come before the item it is about.
-function itemsFrom(ops) {
-	const byHash = new Map();
-	for (const op of ops) {
-		if (op.type === 'add-item') {
-			byHash.set(op.hash, { hash: op.hash, author: op.author, text: op.payload.text.trim(), done: false });
-		}
-	}
-	for (const op of ops) {
-		const { payload } = op;
-		if (op.type === 'edit-item') {
-			const item = byHash.get(payload.item);
-			if (item) item.text = payload.text.trim();
-		} else if (op.type === 'check-item') {
-			const item = byHash.get(payload.item);
-			if (item) item.done = payload.done;
-		} else if (op.type === 'remove-item') {
-			byHash.delete(payload.item);
-		}
-	}
-	return [...byHash.values()].sort((a, b) => a.done - b.done);
-}
-
-// The app keeps no names: each person sets theirs, and the latest one counts.
-function namesFrom(ops) {
-	const byAuthor = new Map();
-	for (const op of ops) {
-		if (op.type === 'set-name') byAuthor.set(op.author, op.payload.name.trim());
-	}
-	return byAuthor;
-}
-
-const itemsOf = topicStores('items', { items: itemsFrom, names: namesFrom });
-// Each item's comments are a topic of their own, keyed by the item's hash.
-const commentsOf = topicStores('comments', {
-	comments: ops => ops.filter(op => op.type === 'add-comment'),
-});
-
 // ---- Writing ----
 
-// The screen changes when the operation comes back through the log, not here.
-async function write(topicId, opType, payload) {
+// The screen changes when its query does, not here.
+async function write(mutation, input) {
 	try {
-		await createOperation(topicId, opType, payload);
+		await mutate(mutation, input);
 		return true;
 	} catch (error) {
 		console.error(error);
@@ -71,22 +25,22 @@ const navbarClass = $theme => ($theme.md ? 'navbar navbar-transparent' : 'navbar
 // ---- The list ----
 
 async function CommentCount(props, context) {
-	const { comments } = await commentsOf(context, props.item);
+	const comments = await follow(context, 'comments', { item: props.item });
 	return ({ $h }) => $h`<span class="badge">${comments.value.length}</span>`;
 }
 
 async function List(props, context) {
 	const { $h, $f7, $theme } = context;
-	const { items, names } = await itemsOf(context);
+	const list = await follow(context, 'list');
 
 	const addedBy = item => {
-		if (item.author === myId) return 'Ho has afegit tu';
-		return `Ho ha afegit ${names.value.get(item.author) ?? 'algú'}`;
+		if (item.author === list.value.me) return 'Ho has afegit tu';
+		return `Ho ha afegit ${list.value.names[item.author] ?? 'algú'}`;
 	};
 
 	const check = async (item, event) => {
 		const checkbox = event.target;
-		if (!(await write(itemsTopic, 'check-item', { item: item.hash, done: checkbox.checked }))) {
+		if (!(await write('check-item', { item: item.hash, done: checkbox.checked }))) {
 			checkbox.checked = item.done;
 		}
 	};
@@ -103,7 +57,7 @@ async function List(props, context) {
 					{
 						text: 'Esborra',
 						color: 'red',
-						onClick: () => write(itemsTopic, 'remove-item', { item: item.hash }),
+						onClick: () => write('remove-item', { item: item.hash }),
 					},
 				],
 			})
@@ -115,10 +69,10 @@ async function List(props, context) {
 			'El teu nom',
 			value => {
 				const name = value.trim().slice(0, 40);
-				if (name.length > 0) write(itemsTopic, 'set-name', { name });
+				if (name.length > 0) write('set-name', { name });
 			},
 			() => {},
-			names.value.get(myId) ?? '',
+			list.value.names[list.value.me] ?? '',
 		);
 
 	const row = item => $h`
@@ -138,7 +92,7 @@ async function List(props, context) {
 
 	// Only the author's rows have the swipeout: the rules refuse anyone else.
 	const listItem = item =>
-		item.author === myId
+		item.author === list.value.me
 			? $h`
 				<li class="swipeout" key=${item.hash}>
 					<div class="swipeout-content">${row(item)}</div>
@@ -162,7 +116,7 @@ async function List(props, context) {
 						<a href="#" class="link" aria-label="El teu nom" @click.prevent=${askName}>
 							<i class="icon f7-icons if-not-md">person_crop_circle</i>
 							<i class="icon material-icons md-only">account_circle</i>
-							<span id="my-name">${names.value.get(myId) ?? ''}</span>
+							<span id="my-name">${list.value.names[list.value.me] ?? ''}</span>
 						</a>
 					</div>
 				</div>
@@ -178,10 +132,10 @@ async function List(props, context) {
 			<div class="page-content">
 				<div class="list list-strong inset list-dividers">
 					<ul id="items">
-						${items.value.map(listItem)}
+						${list.value.items.map(listItem)}
 					</ul>
 				</div>
-				${items.value.length === 0 &&
+				${list.value.items.length === 0 &&
 				$h`<div class="block block-strong inset text-align-center" id="empty">
 					La llista és buida. Toca + per afegir-hi alguna cosa.
 				</div>`}
@@ -193,8 +147,8 @@ async function List(props, context) {
 
 async function ItemPopup(props, context) {
 	const { $h, $f7router, $on, $theme } = context;
-	const { items } = await itemsOf(context);
-	const editing = items.value.find(item => item.hash === props.item) ?? null;
+	const list = await follow(context, 'list');
+	const editing = list.value.items.find(item => item.hash === props.item) ?? null;
 	// Worked out once: a redraw must never write over what is being typed.
 	const textAtOpening = editing?.text ?? '';
 
@@ -202,8 +156,8 @@ async function ItemPopup(props, context) {
 		const text = document.getElementById('item-text').value.trim();
 		if (text.length === 0) return;
 		const saved = editing
-			? await write(itemsTopic, 'edit-item', { item: editing.hash, text })
-			: await write(itemsTopic, 'add-item', { text });
+			? await write('edit-item', { item: editing.hash, text })
+			: await write('add-item', { text });
 		if (saved) $f7router.back();
 	};
 
@@ -259,16 +213,16 @@ async function ItemPopup(props, context) {
 
 async function Comments(props, context) {
 	const { $h, $f7, $theme } = context;
-	const { items, names } = await itemsOf(context);
-	const { comments, topicId } = await commentsOf(context, props.item);
+	const list = await follow(context, 'list');
+	const comments = await follow(context, 'comments', { item: props.item });
 
 	const add = () =>
 		$f7.dialog.prompt('', 'Comentari', text => {
 			const comment = text.trim().slice(0, 500);
-			if (comment.length > 0) write(topicId, 'add-comment', { text: comment });
+			if (comment.length > 0) write('add-comment', { item: props.item, text: comment });
 		});
 
-	const nameOf = author => (author === myId ? 'tu' : (names.value.get(author) ?? 'algú'));
+	const nameOf = author => (author === list.value.me ? 'tu' : (list.value.names[author] ?? 'algú'));
 
 	return () => $h`
 		<div class="page" data-name="comments">
@@ -280,7 +234,7 @@ async function Comments(props, context) {
 							<i class="icon icon-back"></i>
 						</a>
 					</div>
-					<div class="title" id="comments-title">${items.value.find(item => item.hash === props.item)?.text ?? ''}</div>
+					<div class="title" id="comments-title">${list.value.items.find(item => item.hash === props.item)?.text ?? ''}</div>
 					<div class="right">
 						<a href="#" class="link" id="add-comment" aria-label="Comenta" @click.prevent=${add}>
 							<span class="if-not-md">Comenta</span>
@@ -298,7 +252,7 @@ async function Comments(props, context) {
 									<div class="item-content">
 										<div class="item-inner">
 											<div class="item-title">
-												${comment.payload.text}
+												${comment.text}
 												<div class="item-footer">${nameOf(comment.author)}</div>
 											</div>
 										</div>

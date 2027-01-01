@@ -64,9 +64,8 @@ const VIEWABLE_PAGE = `<!doctype html>
 </html>
 `;
 
-const VIEWABLE_SCRIPT = `import { createOperation, showingRoute, topic, topicLogs } from './__api.js';
+const VIEWABLE_SCRIPT = `import { mutate, query, showingRoute } from './__api.js';
 
-const items = await topic('items');
 let route = new URLSearchParams(location.search).get('route') ?? '/';
 let texts = [];
 
@@ -95,13 +94,13 @@ function go(to) {
 	draw();
 }
 
-topicLogs(items, (_logs, ops) => {
-	texts = ops.filter(op => op.type === 'add-item').map(op => op.payload.text);
+query('texts').subscribe(read => {
+	texts = read;
 	draw();
 });
 document.getElementById('back').addEventListener('click', () => go('/'));
 document.getElementById('add').addEventListener('click', () => {
-	createOperation(items, 'add-item', { text: 'pa' })
+	mutate('add-item', { text: 'pa' })
 		.then(() => (document.getElementById('error').textContent = ''))
 		.catch(error => (document.getElementById('error').textContent = error.message));
 });
@@ -128,12 +127,70 @@ const NEW_ITEM = definition('new-item', 'Afegir a la llista', {
 	destructiveHint: false,
 });
 
+/** Of a query or a mutation of its own page. */
+const internal = (name: string) =>
+	JSON.stringify({
+		name,
+		inputSchema: { type: 'object' },
+		outputSchema: {},
+	});
+
+function writeCode(
+	tool: string,
+	folder: string,
+	definition: string,
+	script: string,
+) {
+	write(tool, `${folder}/definition.json`, definition);
+	write(tool, `${folder}/index.js`, script);
+}
+
+function writeInternal(tool: string, folder: string, script: string) {
+	writeCode(tool, folder, internal(path.basename(folder)), script);
+}
+
+/** For the person's other tools too. */
+function writeExported(
+	tool: string,
+	folder: string,
+	definition: string,
+	script: string,
+) {
+	writeCode(tool, folder, definition, script);
+	const manifest = JSON.parse(
+		readFileSync(path.join(tool, 'manifest.json'), 'utf8'),
+	);
+	const field = folder.startsWith('queries/')
+		? 'exportedQueries'
+		: 'exportedMutations';
+	manifest[field] = [...(manifest[field] ?? []), path.basename(folder)];
+	write(tool, 'manifest.json', JSON.stringify(manifest));
+}
+
+/** For `setup/tool-api.ts` to read and write in any tool. */
+function writeForTests(tool: string) {
+	const calls = (kind: string) =>
+		`export function ${kind}({ method, args }, ctx) {\n\treturn ctx[method](...args) ?? null;\n}\n`;
+	writeInternal(tool, 'queries/for-tests', calls('query'));
+	writeInternal(tool, 'mutations/for-tests', calls('mutate'));
+}
+
+const TEXTS_SCRIPT = `export function query(input, ctx) {
+	return ctx
+		.operationsInOrder(ctx.topic('items'))
+		.filter(op => op.type === 'add-item')
+		.map(op => op.payload.text);
+}
+`;
+
+const ADD_TEXT_SCRIPT = `export function mutate({ text }, ctx) {
+	ctx.createOperation(ctx.topic('items'), 'add-item', { text });
+	return null;
+}
+`;
+
 const LIST_ITEMS_SCRIPT = `export function query(input, ctx) {
-	const topic = ctx.topic('items');
-	const ops = ctx
-		.allLogsForTopic(topic)
-		.flatMap(log => ctx.getLog(topic, log.logId, 0, log.length));
-	return { items: ops.map(op => op.payload.text) };
+	return { items: ctx.operationsInOrder(ctx.topic('items')).map(op => op.payload.text) };
 }
 `;
 
@@ -201,13 +258,12 @@ const IMPORT_SCRIPT = `export function mutate({ original }, ctx) {
 }
 `;
 
-const IMPORTING_SCRIPT = `import { clonedFrom, createOperation, mutate, topic, topicLogs } from './__api.js';
+const IMPORTING_SCRIPT = `import { clonedFrom, mutate, query } from './__api.js';
 
-const items = await topic('items');
-topicLogs(items, (logs, ops) => {
-	document.getElementById('items').textContent = ops.map(op => op.payload.text).join(', ') || 'Buida';
+query('texts').subscribe(texts => {
+	document.getElementById('items').textContent = texts.join(', ') || 'Buida';
 });
-document.getElementById('add').addEventListener('click', () => createOperation(items, 'add-item', { text: 'pa' }));
+document.getElementById('add').addEventListener('click', () => mutate('add-item', { text: 'pa' }));
 
 const original = await clonedFrom();
 const importing = document.getElementById('import');
@@ -463,6 +519,8 @@ const CHANGES = {
 	'viewable-list': tool => {
 		write(tool, ui('index.html'), VIEWABLE_PAGE);
 		write(tool, ui('app.js'), VIEWABLE_SCRIPT);
+		writeInternal(tool, 'queries/texts', TEXTS_SCRIPT);
+		writeInternal(tool, 'mutations/add-item', ADD_TEXT_SCRIPT);
 	},
 	'list-with-an-old-field': tool => {
 		CHANGES['viewable-list'](tool);
@@ -473,15 +531,24 @@ const CHANGES = {
 		);
 	},
 	'answering-list': tool => {
-		write(tool, 'queries/listed-items/definition.json', LISTED_ITEMS);
-		write(tool, 'queries/listed-items/index.js', LIST_ITEMS_SCRIPT);
-		write(tool, 'mutations/new-item/definition.json', NEW_ITEM);
-		write(tool, 'mutations/new-item/index.js', ADD_ITEM_SCRIPT);
+		writeExported(
+			tool,
+			'queries/listed-items',
+			LISTED_ITEMS,
+			LIST_ITEMS_SCRIPT,
+		);
+		writeExported(tool, 'mutations/new-item', NEW_ITEM, ADD_ITEM_SCRIPT);
 	},
 	'importing-list': tool => {
-		write(tool, 'queries/export-items/definition.json', EXPORT_ITEMS);
-		write(tool, 'queries/export-items/index.js', LIST_ITEMS_SCRIPT);
-		write(tool, 'mutations/import/index.js', IMPORT_SCRIPT);
+		writeExported(
+			tool,
+			'queries/export-items',
+			EXPORT_ITEMS,
+			LIST_ITEMS_SCRIPT,
+		);
+		writeInternal(tool, 'queries/texts', TEXTS_SCRIPT);
+		writeInternal(tool, 'mutations/add-item', ADD_TEXT_SCRIPT);
+		writeInternal(tool, 'mutations/import', IMPORT_SCRIPT);
 		write(
 			tool,
 			'mutations/import/external-queries/export-items.json',
@@ -492,18 +559,22 @@ const CHANGES = {
 	},
 	'answering-pantry': tool => {
 		rename(tool, 'Rebost');
-		write(tool, 'queries/listed-items/definition.json', LISTED_ITEMS);
-		write(tool, 'queries/listed-items/index.js', LIST_ITEMS_SCRIPT);
+		writeExported(
+			tool,
+			'queries/listed-items',
+			LISTED_ITEMS,
+			LIST_ITEMS_SCRIPT,
+		);
 	},
 	'asking-recipes': tool => {
 		rename(tool, 'Receptes');
-		write(tool, 'queries/read-lists/index.js', READ_LISTS_SCRIPT);
+		writeInternal(tool, 'queries/read-lists', READ_LISTS_SCRIPT);
 		write(
 			tool,
 			'queries/read-lists/external-queries/listed-items.json',
 			LISTED_ITEMS,
 		);
-		write(tool, 'mutations/add-to-list/index.js', ADD_TO_LIST_SCRIPT);
+		writeInternal(tool, 'mutations/add-to-list', ADD_TO_LIST_SCRIPT);
 		write(
 			tool,
 			'mutations/add-to-list/external-mutations/new-item.json',
@@ -556,7 +627,7 @@ const CHANGES = {
 	},
 	greeting: tool => {
 		rename(tool, 'Salutació');
-		write(tool, 'queries/who-am-i/index.js', WHO_AM_I_SCRIPT);
+		writeInternal(tool, 'queries/who-am-i', WHO_AM_I_SCRIPT);
 		write(tool, 'queries/who-am-i/external-queries/identity.json', IDENTITY);
 		write(tool, ui('index.html'), GREETING_PAGE);
 		write(tool, ui('app.js'), GREETING_SCRIPT);
@@ -576,6 +647,7 @@ export function toolFile(name: FixtureTool, dir: string): string {
 	rmSync(tool, { recursive: true, force: true });
 	cpSync(SHOPPING_LIST, tool, { recursive: true });
 	CHANGES[name](tool);
+	writeForTests(tool);
 	return zipped(tool, path.join(dir, `${name}.tool`));
 }
 

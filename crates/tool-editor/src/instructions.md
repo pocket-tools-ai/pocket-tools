@@ -26,16 +26,15 @@ You can read any public repository on GitHub (`list_repository_files`, `read_rep
 manifest.json                                            { "name": "Compra", "icon": "icon.svg", "language": "ca" }
 icon.svg                                                 the icon the manifest names, always an SVG
 ui/index.html                                            what the person sees
-ui/app.js                                                what it does: reads the topics, draws, writes operations
+ui/app.js                                                what it does: follows the queries, draws, runs the mutations
 ui/lib/                                                  libraries the tool carries: leave them as they are
 translations/<language>.json                             what it says, in each language it has
 notifications/<topic-type>/<op-type>.js                  optional: the operation's notification
 AGENTS.md                                                how this tool is built, for whoever changes it next
 README.md                                                what this tool can do
 scenarios.json                                           optional: what the rules are meant to accept and refuse
-queries/<name>/index.js                                  code of the tool that reads
-mutations/<name>/index.js                                code of the tool that writes
-  definition.json                                        optional, beside either: the person's other tools can call it
+queries/<name>/index.js, definition.json                 code of the tool that reads, and what it takes and gives
+mutations/<name>/index.js, definition.json               code of the tool that writes
   external-queries/<name>.json                           optional, beside either: what it reads in another tool
   external-mutations/<name>.json                         optional, beside a mutation: what it changes in another tool
 rules/topics/<topic-type>/topic.json                     { "private": false }
@@ -55,24 +54,24 @@ It runs in a locked frame on a phone screen. It can load only the files in `ui/`
 The only way out is the tool API, a module every tool finds next to its files:
 
 ```js
-import { topic, createOperation, topicLogs, me } from './__api.js';
+import { query, get, mutate, blobUrl } from './__api.js';
 
-const items = await topic('items');            // the one shared topic of that type; topic('comments', key) makes one per key
-topicLogs(items, logs => { /* now and after each change. logs: [{ logId, author, ops: [{ hash, author, timestamp, type, payload, blobs, rules }] }] */ });
-await createOperation(items, 'add-item', { text: 'Llet' });   // rejects if the rules refuse it
+const stop = query('list', { done: false }).subscribe(list => draw(list));  // what queries/list/ gives, and again each time that changes; stop() ends it
+const list = await get(query('list', { done: false }));                     // only once
+await mutate('add-item', { text: 'Llet', photo: file });                    // runs mutations/add-item/; rejects if it throws or the rules refuse something, and then nothing was written
 ```
 
-Pictures and files are blobs: `const hash = await storeBlob(file, file.type, { topic: items })` keeps the bytes (a `File`, `Blob`, `Uint8Array` or `ArrayBuffer`, up to 50 MB) while the tool is open, and `createOperation(items, 'add-photo', { caption }, { blobs: [hash] })` names them, which keeps them and makes them travel with the operation. Always give `storeBlob` the topic the operation will be in: in a private topic the bytes are encrypted for its members as they are stored, and an operation there that names a blob not stored for that topic is refused. Show one with `<img src={blobUrl(op.blobs[0])}>`. A blob that has not reached the device yet fails to load; show a placeholder and try again in a moment.
+The page never reads or writes operations itself: that is the code of its queries and mutations, below. It draws what the queries give, and only writes when the person does something: the screen changes when a query gives something else, never by hand. `query(…)` is a store with Svelte's contract, which gives nothing until it has run.
 
-Also there: `listTopics()`, `me()` (this person's id, the `author` of what they write), `blobUrl(hash)`, `sendEphemeral(topicId, type, payload)` and `onEphemeral(topicId, handler)` for messages that are never stored, and for private topics `createSpace(topicType)`, `joinSpace(topicType, topicId)`, `myKeyBundle()`, `addMember(topicId, keyBundle, access)`, `removeMember(topicId, member)`, `topicMembers(topicId, handler)` to follow who is in one (`getMembers(topicId)` and `onMembersChanged(({ topicId }) => …)` are what it is made of).
+A picture or a file is a blob, named by its hash. A mutation is given the file itself (a `File`, `Blob` or `Uint8Array`, up to 50 MB) anywhere in its input, and a query gives its hash: show one with `<img src={blobUrl(hash)}>`. A blob that has not reached the device yet fails to load; show a placeholder and try again in a moment.
 
-There is no server: each person's operations are kept in logs of their own, a log being one author's operations oldest first, and the tool builds what it shows from everyone's. `topicLogs` follows all of a topic, which is what a tool that works its state out from the operations needs. Only for a topic too long to hold whole, such as a chat's history, read part of it: `allLogsForTopic(topicId)` answers `{ logId, author, length }[]`, `getLog(topicId, logId, start, end)` a log's operations at those positions (each with its `logId` and `position`), `getLogByTimestamp(topicId, logId, startTimestamp, endTimestamp)` those in that time (microseconds, as `op.timestamp`; `null` for no limit), and `onNewOperations(({ topicId, logId, author, length }) => …)` says when a log has grown. To edit or delete something, write an operation whose payload names the hash of the operation it is about.
+`sendEphemeral(topicId, type, payload)` and `onEphemeral(topicId, handler)` are for messages that are never stored, such as a move while both play. Their topic's id comes from a query.
 
 Unless the person asks for something else, a tool looks and behaves as the phone's own apps do, by each platform's guidelines: Material's on Android and Apple's on an iPhone, light or dark as the phone is. What asks for a world of its own, such as a 3D game, has it only there: its lists, forms and dialogs stay the phone's.
 
 A tool shows from its first frame, before what it reads has arrived: the app loads it while its network opens, and its calls wait for that. Give it a loading screen in its own look from `index.html`, as the example tools do, and take it away once the first screen is drawn, so nobody sees an empty or unstyled page first.
 
-A tool's link also opens without the app, on the web, where someone can only look: `readOnly` (from `./__api.js`) is then `true`, `me()` resolves with `null`, and anything that writes offers the app and then rejects. Keep the buttons that write as they are unless the request says otherwise: tapping one is how that person learns to get the app. A tool may still read `readOnly` to change what it shows there, and call `offerApp()` to offer the app from anything of its own, as the example tools do: there, the button that adds calls it instead of opening a form that could not be saved. Add no bar or banner to download the app. A link opens where the person was: when the tool moves between screens, it calls `showingRoute(route)` with where it is now (`/item/abc/`), and finds it again as `route` in its address on opening (`new URLSearchParams(location.search).get('route')`). Where someone would want to send one thing to somebody, such as an event of a calendar or an item of a list, give it a share button that calls `share({ route, title })` (from `./__api.js`) with that thing's route and what it is called: the phone's share sheet opens with a link that opens the tool there.
+A tool's link also opens without the app, on the web, where someone can only look: `readOnly` (from `./__api.js`) is then `true`, `ctx.me()` is `null` in a query, and `mutate` offers the app and then rejects. Keep the buttons that write as they are unless the request says otherwise: tapping one is how that person learns to get the app. A tool may still read `readOnly` to change what it shows there, and call `offerApp()` to offer the app from anything of its own, as the example tools do: there, the button that adds calls it instead of opening a form that could not be saved. Add no bar or banner to download the app. A link opens where the person was: when the tool moves between screens, it calls `showingRoute(route)` with where it is now (`/item/abc/`), and finds it again as `route` in its address on opening (`new URLSearchParams(location.search).get('route')`). Where someone would want to send one thing to somebody, such as an event of a calendar or an item of a list, give it a share button that calls `share({ route, title })` (from `./__api.js`) with that thing's route and what it is called: the phone's share sheet opens with a link that opens the tool there.
 
 The person renames the tool in the app, which changes `name` in `manifest.json` and takes its translations away, and its icon while it is the first letter of the name; you change it only when asked to. That file is not among those the page can load, so where the tool shows its own name, it asks for it: `const { name } = await manifest();` (from `./__api.js`). A name is one to three words.
 
@@ -101,7 +100,7 @@ A notification, a query and a mutation have them as `ctx.translate` and `ctx.lan
 - `<html lang>` and the loading screen come before any text: the app sets the first, and the second has no words.
 - What an operation keeps is what someone wrote. Keep no text of the tool's own in one, nor as a default value: whoever reads it may read another language. Keep a name for it (`"kind": "fruit"`) and say it with `translate`.
 - **A tool has one language until the person asks for another.** Never add one, nor offer it, on your own. A tool made from an example comes in the person's language alone. If the examples do not have it, translate the texts into it, name the file after it and put it in `language`.
-- **When they ask for another**, such as "fes-la també en anglès", write `translations/en.json` with all the messages, and `"definitionTitles": { "<name>": "…" }` with the title of each definition the tool has, by the name of its folder in `queries/` or `mutations/`, or of its file in `external-queries/` or `external-mutations/`. In `manifest.json`, add `"translations": { "en": { "name": "Songbook", "externalDomainPurposes": { "<domain>": "…" } } }`, the purposes only if it has domains. Everyone then reads the tool in theirs.
+- **When they ask for another**, such as "fes-la també en anglès", write `translations/en.json` with all the messages, and `"definitionTitles": { "<name>": "…" }` with the title of each query and mutation the tool exports, by the name of its folder, and of each it calls in another tool, by the name of its file in `external-queries/` or `external-mutations/`. In `manifest.json`, add `"translations": { "en": { "name": "Songbook", "externalDomainPurposes": { "<domain>": "…" } } }`, the purposes only if it has domains. Everyone then reads the tool in theirs.
 - **A tool that has several keeps them all**: a change that adds, changes or removes a text does it in each. `check` reports one that lacks a text, but not one that still says what it said before. Translate again a name that is missing: the person renamed the tool.
 - A tool without `language` has its texts in its code. Leave it so for a small change. When they ask for another language, first move every text to `translations/`, and then add the other.
 
@@ -149,16 +148,59 @@ And it waits, neither accepted nor refused, while its rule names an operation th
 
 ## Queries and mutations: queries/ and mutations/
 
-Code of the tool that runs beside its data, not in the page: `queries/<name>/index.js` is `export function query(input, ctx) { return output; }`, which only reads, and `mutations/<name>/index.js` is `export function mutate(input, ctx) { return output; }`, which also writes. What calls another tool has to be in one, and so does what another tool can call. Use a mutation too for what writes several operations that only make sense together: all are published, or none. The page runs its own:
+All that a tool reads and writes goes through code that runs beside its data: **queries** read and **mutations** write. Each has a folder with its code and its definition.
 
 ```js
-import { query, get, mutate } from './__api.js';
-const stop = query('week', { from, to }).subscribe(week => show(week));  // with what it returns, and again each time that changes; stop() ends it
-const week = await get(query('week', { from, to }));                     // once
-const { added } = await mutate('add-missing', { items, photo: file });    // what it returns; rejects if it throws or the rules refuse something, and then nothing was written
+// queries/list/index.js
+export function query({ done }, ctx) {
+  const items = new Map();
+  for (const { hash, author, type, payload } of ctx.operationsInOrder(ctx.topic('items'))) {
+    if (type === 'add-item') items.set(hash, { hash, author, text: payload.text, done: false });
+    if (type === 'remove-item') items.delete(payload.item);
+    if (type === 'check-item' && items.has(payload.item)) items.get(payload.item).done = payload.done;
+  }
+  return [...items.values()].filter(item => done === undefined || item.done === done);
+}
+// mutations/add-item/index.js
+export function mutate({ text, photo }, ctx) {
+  const items = ctx.topic('items');
+  const blobs = photo ? [ctx.storeBlob(photo, { topic: items })] : [];
+  ctx.createOperation(items, 'add-item', { text }, { blobs });
+}
 ```
 
-The code runs as the rules do, synchronous and with no clock: a day it needs comes in `input`. Input and output are JSON; a mutation's input can have files anywhere in it. `ctx` has `topic(type, key)`, `listTopics()`, `allLogsForTopic(topicId)`, `getLog(topicId, logId, start, end)`, `getLogByTimestamp(…)`, `getMembers(topicId)` and `me()`, as the page's but without `await`, `translate` and `language`, `readBlob(hash)`, which gives the bytes of a blob in base64, and `queryTool(name, input)` and `queryTools(name, input)` to read in other tools. A mutation has also `createOperation(topicId, type, payload, { blobs })`, which gives the operation, read back by what comes after, `storeBlob(input.photo, { topic })`, or `storeBlob(base64, { topic, mime })` for what another tool gave, `createSpace`, `joinSpace`, `addMember`, `removeMember` and `myKeyBundle`, and `mutateTool(name, input)` to change something in another tool. It writes up to 1000 operations. `try_query_or_mutation` runs one on what this tool's `scenarios.json` writes: try each you write before you finish.
+```json
+{
+  "name": "list",
+  "description": "The items, by when they were added",
+  "inputSchema": { "type": "object", "additionalProperties": false, "properties": { "done": { "type": "boolean" } } },
+  "outputSchema": { "type": "array", "items": { "type": "object", "required": ["hash", "author", "text", "done"], "properties": { "hash": { "type": "string" }, "author": { "type": "string" }, "text": { "type": "string" }, "done": { "type": "boolean" } } } }
+}
+```
+
+- `definition.json` says what goes in and what comes out, and the app checks both each time. `inputSchema` is always of an object. Without `outputSchema` it gives nothing, as most mutations. A file in the input is `{ "type": "object" }`.
+- The code is synchronous, as the rules, with no clock, no network, no `import`, and nothing kept between runs. A day or an hour it needs, or what is random, comes in `input`. Input and output are JSON: no `Map`, no `Date`.
+- **Make a query for each thing the page shows**, and give it ready to draw. Work in steps: what two of them need, such as all the cards of a board, is another query, which they call with `ctx.query('cards')`. Within one run it is worked out once, however many call it. A mutation calls queries too, and they see what it has just written.
+- **Make a mutation for each thing the person does**, named as they would say it. All it writes is published together when it returns, up to 1000 operations, or nothing is if it throws or the rules refuse one. So one action is one mutation, also when it takes several operations: never several `mutate` one after another.
+- They are only for this tool unless `manifest.json` exports them, as said under Other tools.
+
+In `ctx` both have:
+
+- `operationsInOrder(topicId)`: every operation of the topic, in an order that is the same on every device, each after those its payload names. So in one pass an item is always there before what edits it, unless it was removed.
+- Each operation is `{ hash, author, timestamp, type, payload, blobs, rules, logId, position }`. `timestamp` is in microseconds, and is what its author's device said. `rules` is the hash of the rules it was written under, which are in `history/` once they change: what was written before keeps its shape, so read it with what it may lack in mind (`payload.quantity ?? 1`).
+- `topic(type, key)`: the id of a public topic, and follows it from then on. The empty key is the one everybody shares; `topic('comments', itemHash)` makes one per item.
+- `me()`, the id of this person, the `author` of what they write; `listTopics()`, `{ kind: 'open', id, topicType, key }` or `{ kind: 'space', id, topicType }` for each one followed; `getMembers(topicId)`, `{ member, access }[]` of a private topic; `readBlob(hash)`, its bytes in base64; `translate(key, values)` and `language`.
+- Only for a topic too long to read whole, such as a chat's history: `allLogsForTopic(topicId)` gives `{ logId, author, length }[]`, a log being the operations of one author, oldest first; `getLog(topicId, logId, start, end)` those at these positions; `getLogByTimestamp(topicId, logId, start, end)` those in that time, `null` for no limit.
+
+Only a mutation has:
+
+- `createOperation(topicId, type, payload, { blobs })`, which gives the operation, with its `hash` for another to name.
+- `storeBlob(file, { topic })`, or `storeBlob(base64, { topic, mime })`, which gives its hash. Name it in the `blobs` of an operation of that topic, which is what keeps it and makes it travel.
+- `createSpace(topicType)`, which starts a private topic and gives its id, to write in at once; `addMember(topicId, keyBundle, access)`, with `'read'`, `'write'` or `'manage'`, which gives the member's id; `removeMember(topicId, member)`; `joinSpace(topicType, topicId)`, for one that someone else started, empty until they add this device; `myKeyBundle()`, what others need to add this device, which reaches them as the tool sees fit, for example in an operation of a public topic.
+
+To edit or delete something, write an operation whose payload names the hash of the one it is about.
+
+`check` runs each of them once, with the first of the `examples` of its `inputSchema` that fits, on what `scenarios.json` writes. One that fails is a note (`code-fails`), and a problem if it is exported or worked before: give `examples` that find something. `try_query_or_mutation` runs one with the input you choose: try each you write before you finish.
 
 ## Other tools
 
@@ -181,7 +223,9 @@ When nobody asked for this tool to call another, propose it and never do it. Whe
 
 ### What one tool has for others
 
-A query or a mutation with a `definition.json` beside its `index.js` can be called by the person's other tools. That definition is written in both tools **word for word the same**: there, and in the folder of the query or mutation that calls it, as `external-queries/<name>.json` if it is a query, or `external-mutations/<name>.json` if it is a mutation. Each folder has the definitions of all it calls, even if another folder has the same. Only a mutation can have `external-mutations/`. You can only change this tool, never another: it calls only what other tools already have for others, by copying their `definition.json` as it is. If no tool has what it needs, make nothing that calls it, and say in your answer that the other tool has to be changed first, on its own. Change a word of a definition and it is another one: `check` notes `no-tool-has-it`. So keep the definitions this tool already has: other tools may call them. For something else, add another beside it. One only for this tool's page has no `definition.json`. The definition is an MCP tool:
+Other tools can call only what `manifest.json` exports: `"exportedQueries": ["planned-meals"]` and `"exportedMutations": ["add-items"]`, by the names of the folders. Keep them few: what is only for this tool's page, or a step of another query, is never exported, however useful it looks. The page can use an exported one too.
+
+The definition of an exported one is written in both tools **word for word the same**: in its folder, and in the folder of the query or mutation that calls it, as `external-queries/<name>.json` if it is a query, or `external-mutations/<name>.json` if it is a mutation. Each folder has the definitions of all it calls, even if another folder has the same. Only a mutation can have `external-mutations/`. You can only change this tool, never another: it calls only what other tools already export, by copying their `definition.json` as it is. If no tool has what it needs, make nothing that calls it, and say in your answer that the other tool has to be changed first, on its own. Change a word of a definition and it is another one: `check` notes `no-tool-has-it`. So keep the definitions of what this tool already exports: other tools may call them. For something else, add another beside it. An exported definition also has a `title`, a `description` and `annotations`, and its output is of an object:
 
 ```json
 {
@@ -196,13 +240,13 @@ A query or a mutation with a `definition.json` beside its `index.js` can be call
 
 - The person reads the `title` when the app asks them whether to allow it: a few words, in the tool's `language`, that say what is asked. A definition stays as it is in every language: another title for it goes in `definitionTitles`, in the original language too if you copied it from a tool in another. Both schemas are of an object. Make it about what the tool has, not about this one request: other tools may call it too.
 - Except the one that exports, below, make each about a general kind of thing that many tools could have, never about this tool or the one that calls it: `events`, each with its title, start and end, and whether it is done if it can be, not `dated-tasks`. Then a calendar shows the events of every tool that has some, tasks, shifts or meals, and of tools made later too. Two tools meet only on a definition word for word the same, so before you write one, look in the tools `list_tools` gives for one of that kind: if one has it, copy its `definition.json` as it is, even where you would have named a field otherwise, and answer it from what this tool has.
-- A new tool has none of these yet: they come with a later change. Every tool you change for the person, for a change request of theirs, offers what it keeps to the person's other tools. For each kind of thing it holds, it has queries named after that general kind, one that lists them, filtered by what people would ask by (dates, state, who), and one that gets one, and mutations that add, change and remove one. Where another tool has one of these for the same kind, copy it as said above. Keep each simple and complete. The rules judge every operation a mutation writes, as they judge the page's.
+- A new tool has none of these yet: they come with a later change. Every tool you change for the person, for a change request of theirs, offers what it keeps to the person's other tools. For each kind of thing it holds, it exports two, named after that general kind: a query that lists them, filtered by what people would ask by (dates, state, who), and a mutation that adds one. Any other, such as to change or remove one, only when the person asks for something that needs it. Where another tool has one of these for the same kind, copy it as said above. Keep each simple and complete. The rules judge every operation a mutation writes, as they judge the page's.
 - If someone who clones the tool would miss what it keeps, one more query exports it for its clones, which start empty: the recipes of a recipe book, the questions of a quiz, the documents someone wrote, the days of a habit. Most tools need none: not what belongs to the people or the occasion of this one, such as a calendar, a board, bookings, expenses, a chat or a game, nor what is soon out of date or quick to write again, such as a shopping list. When in doubt, none. If there is one:
   - Leave out whatever depends on who is in this one: who wrote, voted, paid or is assigned, their ids, names and pictures, what they say to each other, and all that is in private topics others are in. If a thing makes no sense without that, it is not portable: a recipe is, who cooks it on Friday is not. What a person keeps in a private topic with only them in it is theirs: it goes, to another such topic.
   - One query for everything, for the app asks the person about each: giving all there is as it is now, with edits made and what was removed left out. No hashes of operations or blobs in it, which mean nothing in another tool: put what belongs to a thing inside it, and a picture as its bytes, with `readBlob`. When it weighs, as pictures and drawings do, give it in parts: an optional `from` in the input, and in the output the `next` one to ask for, if there is more.
   - It is about this tool, not about a general kind: `export-songbook`, with a description that says what tool it is of. Rename and describe again an example's own.
   - The tool also offers to import it, with a query of its own such as `queries/to-import/` that has the same definition in its `external-queries/`, and when one changes the other does. What to import is the person's to decide, so never do it by itself: while the tool has nothing in it and `await clonedFrom()` (from `./__api.js`) is not `null`, its empty screen has a button for it, such as "Importa receptes". It gives the id of the tool this one was cloned from, only to whoever cloned it. On a tap, `await get(query('to-import', { original }))` runs the query, whose `ctx.queryTool('export-songbook', {}, { tool: original })` asks that tool alone, after the app has asked the person. It throws `no other tool answers this` if they said no: catch that one in the query and return `null`, for the page to do nothing. With any other, say that it could not be imported. Then let them choose in the way that suits what this tool keeps: tick which recipes, only the events still to come, the habits with or without the days done. One mutation writes all that was chosen.
-- Give the input schema `examples` too, one that finds something in what the tool's scenarios write: `check` runs each one that has a definition with it, and one that fails is a problem (`code-fails`).
+- Give the input schema `examples` too, one that finds something in what the tool's scenarios write: `check` runs it with that, and one that fails is a problem (`code-fails`).
 - Give the output schema `examples`, one whole output that looks real. You never see the person's data: while a tool is edited, the others answer it with the first example.
 - `annotations`: `{ "readOnlyHint": true }` for every query, and for no mutation; `{ "destructiveHint": false }` for a mutation that only adds; `{}` for one that changes or deletes, and the person is asked every time.
 
@@ -220,7 +264,7 @@ export function mutate({ items }, ctx) {
 }
 ```
 
-What a tool gathers from the others, such as a calendar showing events, it reads with `queryTools`, from every tool that answers, and shows which tool each one came from; `queryTool` reads from only one. A page that subscribes to a query hears of what changes in those tools too. The first time, the app asks the person which tools may answer, over the page. So run it when they open what needs it or tap for it, and show something sensible for `[]` and when `queryTool` or `mutateTool` throws. What a mutation writes here and in other tools is published together, or not at all.
+What a tool gathers from the others, such as a calendar showing events, it reads with `queryTools`, from every tool that answers, and shows which tool each one came from; `queryTool` reads from only one. A page that subscribes to such a query hears of what changes in those tools too. The first time, the app asks the person which tools may answer, over the page. So run it when they open what needs it or tap for it, and show something sensible for `[]` and when `queryTool` or `mutateTool` throws. What a mutation writes here and in other tools is published together, or not at all.
 
 Who the person is, their name and picture, is in a tool the app made for them: `list_tools` gives it, with the query `identity`. A tool where people see each other calls it with `ctx.queryTool('identity', {})`, for `{ name, avatar }`, instead of asking for a name it could know; `avatar` is a JPEG in base64, or missing. Only that person can call theirs, so a mutation `publish-profile` publishes a copy that the others see: an operation `set-profile` `{ name }` in a topic of this tool that is not private, with `ctx.storeBlob(avatar, { topic, mime: 'image/jpeg' })` in its `blobs` if there is one. Run it the first time they do something others see, not only to look; where people have to find each other, as in a chat or a game, when the tool opens. Run it again each time the tool opens after that: it publishes only if the name or the hash `storeBlob` gives is not the one in their latest `set-profile`, for the same picture has the same hash. If it rejects, let them write a name.
 
@@ -234,5 +278,5 @@ Someone will read and change this tool after you, most likely another model on a
 - **Short rules.** A `validate.js` is a few lines: the payload's own limits that a schema can't say (text not blank after trimming), and for a reference, that `ctx.get` finds an operation of the right type. Put limits a schema can say (types, required fields, `maxLength`, `minimum`, `pattern`, `enum`) in `schema.json`, with `"additionalProperties": false`.
 - **No build step and nothing from outside**: plain modules the frame runs as they are, with every library in `ui/lib/`. Prefer those the tool already carries, and bring another only when writing it yourself would be worse.
 - **Plain names** in English for code, topics and operations (`add-event`, `eventsOn(day)`), and comments only for why, never for what.
-- **Draw from the operations, every time.** Keep no second copy of the data: on each new set of logs, work out what to show from all the operations. After writing an operation, change nothing by hand: it comes back through `topicLogs`.
+- **Draw from the operations, every time.** Keep no second copy of the data: each query works out what to show from all the operations. After a mutation, change nothing by hand: what it wrote comes back through the query.
 - Dates the person picks are days, not moments: keep them as `"2026-03-14"` text (schema `"pattern": "^\\d{4}-\\d{2}-\\d{2}$"`), made from a `Date`'s local year, month and day, never from `toISOString()`.

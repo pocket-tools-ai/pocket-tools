@@ -39,13 +39,14 @@ pub struct CodeToRun<'a> {
     pub deadline: Instant,
 }
 
-const STACK_BYTES: usize = 8 * 1024 * 1024;
+const STACK_BYTES: usize = 32 * 1024 * 1024;
 
 impl CodeToRun<'_> {
-    /// On a thread of its own: each tool the code calls runs its code inside
-    /// this one's, which an ordinary thread has no stack for.
+    /// On a thread of its own: each query and each tool the code calls
+    /// runs inside it, which an ordinary thread has no stack for.
     fn run<T: Send>(
         &self,
+        node: &ToolNode,
         code: impl FnOnce(&Value, Surroundings) -> T + Send,
     ) -> Result<T, ToolNodeError> {
         let runtime = tokio::runtime::Handle::current();
@@ -53,6 +54,7 @@ impl CodeToRun<'_> {
             runtime.block_on(self.other_tools.call(call, definition))
         };
         let surroundings = Surroundings {
+            own_queries: node.tool().queries(),
             other_tools: &other_tools,
             texts: self.texts,
             deadline: self.deadline,
@@ -101,7 +103,9 @@ impl ToolNode {
     ) -> Result<Value, ToolNodeError> {
         let runtime = tokio::runtime::Handle::current();
         let node = |call: NodeCall| runtime.block_on(answer(call));
-        Ok(code.run(|input, surroundings| query.execute(input, &node, note, surroundings))??)
+        Ok(code.run(self, |input, surroundings| {
+            query.execute(input, &node, note, surroundings)
+        })??)
     }
 
     /// Leaves in `writes` what it writes, for `publish_in_order`.
@@ -125,7 +129,9 @@ impl ToolNode {
             });
             answered.map_err(|error| error.to_string())
         };
-        Ok(code.run(|input, surroundings| mutation.execute(input, &answer, surroundings))??)
+        Ok(code.run(self, |input, surroundings| {
+            mutation.execute(input, &answer, surroundings)
+        })??)
     }
 }
 

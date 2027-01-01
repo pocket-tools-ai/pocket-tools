@@ -160,14 +160,12 @@ or at an editor. The UI's `ToolApi` passes calls on without knowing their
 names, and the page that shows a tool only chooses which of the two
 answers it.
 
-A tool reads its logs with calls (`allLogsForTopic`, `getLog`,
-`getLogByTimestamp`) and hears of new operations through one app event,
-`new-operations`, which names whose it is, the log and its length now. A
-tool's node sends it for each log that grows, whoever wrote. In an editor
-nobody else writes, so it is sent after each operation the draft writes.
-`topicLogs` in `toolkit/api.js` follows a whole topic with those. The
-members of a private topic go the same way: a call, `getMembers`, an
-event, `members-changed`, and `topicMembers` to follow them.
+A tool reads and writes only through its queries and mutations
+([queries-and-mutations.md](queries-and-mutations.md)). A page that follows a
+query hears of what it read through two app events: `new-operations`, which
+names whose it is, the log and its length now, and `members-changed`. A
+tool's node sends them, whoever wrote. In an editor nobody else writes, so they
+are sent after what the draft's mutations write.
 
 The simulated backend drops what was written under rules a change replaced,
 and a tool is only ever told of new operations: so the editor loads the tool
@@ -366,9 +364,9 @@ Its tools:
   changes nothing yet and asks whether to make it like there.
 - **Every tool it changes offers what it keeps** to the other tools, and a
   new one only from its next change on, so that it is seen sooner: for
-  each kind of thing it holds, queries named after the general kind to list
-  them (filtered by what people would ask by) and get one, and mutations to
-  add, change and remove one, reusing another tool's definition for that kind
+  each kind of thing it holds, it exports a query named after the general kind
+  to list them (filtered by what people would ask by) and a mutation to add
+  one, reusing another tool's definition for that kind
   when there is one. Resolving a change request's conflicts adds nothing of its own.
 - **It offers, unasked, to have one tool call another**, and never does it
   without a yes: when it makes a tool, or has one keep something new, it looks
@@ -380,9 +378,9 @@ Its tools:
   **Fix it**, which sends what the tool's page said as it went wrong: an error's
   message can quote what it failed on, as `JSON.parse`'s do. Where in the tool
   the person was is left out.
-- **`check` runs once each query and mutation other tools can call**, with the first of the `examples` in its
+- **`check` runs each query and mutation once**, with the first of the `examples` in its
   input schema or a made-up value, on what the scenarios write. One that
-  fails is a problem if it is new or worked before the change, and a note if
+  fails is a problem if it is exported and new, or worked before the change, and a note if
   it already failed.
 - **`check` runs on the phone**, on the draft as the version it would become
   (`tool_fuzzer::report`): the rules compiling and the scenarios holding,

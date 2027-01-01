@@ -1,0 +1,16 @@
+{
+	"name": "add-item",
+	"description": "Adds an item",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"text"
+		],
+		"properties": {
+			"text": {
+				"type": "string"
+			}
+		}
+	}
+}

@@ -15,6 +15,11 @@ pub fn definition(name: &str, annotations: Value) -> Value {
     })
 }
 
+/// Of something internal.
+pub fn any_definition(name: &str) -> Value {
+    json!({ "name": name, "inputSchema": { "type": "object" }, "outputSchema": {} })
+}
+
 #[derive(Clone, Debug)]
 pub struct TestTool {
     files: BTreeMap<String, Vec<u8>>,
@@ -62,18 +67,41 @@ impl TestTool {
     }
 
     pub fn name(self, name: &str) -> Self {
-        let manifest = format!(r#"{{ "name": "{name}", "icon": "icon.svg" }}"#);
-        self.file(layout::MANIFEST_PATH, manifest)
+        self.in_manifest("name", json!(name))
+    }
+
+    fn manifest_field(&self, field: &str) -> Value {
+        let manifest = self.files.get(layout::MANIFEST_PATH);
+        let manifest = manifest.map(|json| serde_json::from_slice::<Value>(json));
+        let manifest = manifest.map(|json| json.expect("a manifest is JSON"));
+        manifest.map_or(Value::Null, |manifest| manifest[field].clone())
+    }
+
+    fn in_manifest(self, field: &str, value: Value) -> Self {
+        let manifest = self.files.get(layout::MANIFEST_PATH);
+        let mut manifest = manifest.map_or_else(
+            || json!({ "icon": "icon.svg" }),
+            |json| serde_json::from_slice(json).expect("a manifest is JSON"),
+        );
+        manifest[field] = value;
+        self.file(layout::MANIFEST_PATH, manifest.to_string())
+    }
+
+    fn exported(self, field: &str, name: &str) -> Self {
+        let mut exported = self.manifest_field(field);
+        if exported.is_null() {
+            exported = json!([]);
+        }
+        let names = exported.as_array_mut().expect("it is a list");
+        names.push(json!(name));
+        self.in_manifest(field, exported)
     }
 
     pub fn external_domains(self, domains: &[&str]) -> Self {
-        let manifest = self.files[layout::MANIFEST_PATH].clone();
-        let mut manifest: Value = serde_json::from_slice(&manifest).expect("a manifest is JSON");
         let with_purposes = domains
             .iter()
             .map(|domain| (domain.to_string(), json!("trobar cançons")));
-        manifest["externalDomains"] = Value::Object(with_purposes.collect());
-        self.file(layout::MANIFEST_PATH, manifest.to_string())
+        self.in_manifest("externalDomains", Value::Object(with_purposes.collect()))
     }
 
     pub fn icon(self, svg: impl AsRef<[u8]>) -> Self {
@@ -127,35 +155,34 @@ impl TestTool {
         self.file(&format!("notifications/{topic_type}/{op_type}.js"), source)
     }
 
-    /// Only for the tool's own page.
+    /// Internal, and it takes and gives anything.
     pub fn query(self, name: &str, source: impl AsRef<[u8]>) -> Self {
-        self.file(&format!("queries/{name}/index.js"), source)
+        self.code(&format!("queries/{name}"), &any_definition(name), source)
     }
 
     /// As `query`.
     pub fn mutation(self, name: &str, source: impl AsRef<[u8]>) -> Self {
-        self.file(&format!("mutations/{name}/index.js"), source)
+        self.code(&format!("mutations/{name}"), &any_definition(name), source)
     }
 
-    pub fn query_for_other_tools(
+    pub fn exported_query(self, name: &str, definition: &Value, source: impl AsRef<[u8]>) -> Self {
+        self.code(&format!("queries/{name}"), definition, source)
+            .exported("exportedQueries", name)
+    }
+
+    pub fn exported_mutation(
         self,
         name: &str,
         definition: &Value,
         source: impl AsRef<[u8]>,
     ) -> Self {
-        let file = format!("queries/{name}/definition.json");
-        self.query(name, source).file(&file, definition.to_string())
+        self.code(&format!("mutations/{name}"), definition, source)
+            .exported("exportedMutations", name)
     }
 
-    pub fn mutation_for_other_tools(
-        self,
-        name: &str,
-        definition: &Value,
-        source: impl AsRef<[u8]>,
-    ) -> Self {
-        let file = format!("mutations/{name}/definition.json");
-        self.mutation(name, source)
-            .file(&file, definition.to_string())
+    fn code(self, folder: &str, definition: &Value, source: impl AsRef<[u8]>) -> Self {
+        self.file(&format!("{folder}/definition.json"), definition.to_string())
+            .file(&format!("{folder}/index.js"), source)
     }
 
     /// For the query or mutation in `folder`, such as `queries/list`, to call.

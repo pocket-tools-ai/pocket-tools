@@ -418,9 +418,7 @@ mod tests {
         let manifest = Some(Manifest {
             name: "Compra".to_string(),
             icon: "icon.svg".to_string(),
-            external_domains: BTreeMap::new(),
-            language: None,
-            translations: BTreeMap::new(),
+            ..Manifest::default()
         });
         let listed = InstalledTool {
             id: compra,

@@ -340,7 +340,7 @@ impl CallingTool<'_> {
         definition: &Definition,
         input: &Value,
     ) -> Result<Value, BridgedCallError> {
-        let Some(query) = target.query_for_other_tools(&definition.hash) else {
+        let Some(query) = target.exported_query(&definition.hash) else {
             return Err("it no longer answers this".into());
         };
         self.chain.query(target, query, input, self.depth + 1).await
@@ -394,7 +394,7 @@ impl CallingTool<'_> {
                 },
             )));
         }
-        let Some(mutation) = target_tool.mutation_for_other_tools(&definition.hash) else {
+        let Some(mutation) = target_tool.exported_mutation(&definition.hash) else {
             return Err("it no longer answers this".into());
         };
         self.chain

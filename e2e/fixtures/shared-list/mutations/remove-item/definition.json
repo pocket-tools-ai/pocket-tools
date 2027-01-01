@@ -1,0 +1,16 @@
+{
+	"name": "remove-item",
+	"description": "Removes an item. Only its author may",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"item"
+		],
+		"properties": {
+			"item": {
+				"type": "string"
+			}
+		}
+	}
+}

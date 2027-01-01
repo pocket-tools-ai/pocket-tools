@@ -1,0 +1,57 @@
+{
+	"name": "list",
+	"description": "The items, those done last, the name each person goes by, and who is looking",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"properties": {}
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"items",
+			"names",
+			"me"
+		],
+		"properties": {
+			"items": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"hash",
+						"author",
+						"text",
+						"done"
+					],
+					"properties": {
+						"hash": {
+							"type": "string"
+						},
+						"author": {
+							"type": "string"
+						},
+						"text": {
+							"type": "string"
+						},
+						"done": {
+							"type": "boolean"
+						}
+					}
+				}
+			},
+			"names": {
+				"type": "object",
+				"additionalProperties": {
+					"type": "string"
+				}
+			},
+			"me": {
+				"type": [
+					"string",
+					"null"
+				]
+			}
+		}
+	}
+}

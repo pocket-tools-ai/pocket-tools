@@ -54,6 +54,8 @@ pub enum ProblemKind {
     QueryThatWrites,
     #[error("is of a mutation, and its annotations say that it only reads: then it is a query")]
     MutationThatOnlyReads,
+    #[error("exports {0}, which the tool does not have")]
+    ExportsNothing(String),
     #[error("is beside a query, which only reads: what calls a mutation is a mutation")]
     QueryThatMutates,
     #[error("not valid JavaScript: {0}")]

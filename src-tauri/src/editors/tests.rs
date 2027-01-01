@@ -748,7 +748,7 @@ async fn a_tool_calls_a_query_another_tool_already_has() {
     let marta = Device::new(&MemRelay::default()).await;
     let mut items = definition("items", json!({ "readOnlyHint": true }));
     items["outputSchema"]["examples"] = json!([{ "items": ["oli"] }]);
-    let list = shopping_list().query_for_other_tools("items", &items, LISTS_ITEMS);
+    let list = shopping_list().exported_query("items", &items, LISTS_ITEMS);
     let compra = marta.create(list).await;
     let resum = marta.create(TestTool::new().name("Resum")).await;
     let editors = Editors::default();
@@ -763,7 +763,9 @@ async fn a_tool_calls_a_query_another_tool_already_has() {
             let there = attempt.read_file(Some(compra), "queries/items/definition.json")?;
             attempt.write_file("queries/all/external-queries/items.json", &there)?;
             let asks = "export function query(input, ctx) { return ctx.queryTools('items', {}); }";
-            attempt.write_file("queries/all/index.js", asks)
+            attempt.write_file("queries/all/index.js", asks)?;
+            let internal = tool::testing::any_definition("all").to_string();
+            attempt.write_file("queries/all/definition.json", &internal)
         })
         .await;
     let args = [json!("all"), json!({})];
@@ -787,7 +789,7 @@ async fn a_draft_keeps_what_its_tool_got_since() {
 
     let items = definition("items", json!({ "readOnlyHint": true }));
     let since = shopping_list()
-        .query_for_other_tools("items", &items, LISTS_ITEMS)
+        .exported_query("items", &items, LISTS_ITEMS)
         .ui("index.html", "<h1>Mercat</h1>");
     marta
         .tools
