@@ -1,4 +1,4 @@
-export function call(_input, ctx) {
+export function query(_input, ctx) {
 	const space = ctx.listTopics().find(({ kind, topicType }) => kind === 'space' && topicType === 'identity');
 	const log = space && ctx.allLogsForTopic(space.id).find(({ author, length }) => author === ctx.me() && length > 0);
 	if (!log) return { name: '' };

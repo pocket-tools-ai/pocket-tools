@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use tool::{FunctionHash, Tool, ToolId, functions::FunctionDefinition};
+use tool::{DefinitionHash, Tool, ToolId, queries_and_mutations::Definition};
 
 use super::super::{ToolsRuntime, ToolsRuntimeError};
 use crate::personal_space::{BridgedCall, DecidedPermissions, Permission, PersonalOp};
@@ -9,7 +9,7 @@ use crate::personal_space::{BridgedCall, DecidedPermissions, Permission, Persona
 pub struct BridgedCallPermissions {
     pub caller: ToolId,
     pub caller_name: String,
-    pub function_hash: FunctionHash,
+    pub definition_hash: DefinitionHash,
     pub title: String,
     pub read_only: bool,
     pub destructive: bool,
@@ -72,13 +72,13 @@ impl ToolsRuntime {
     fn decided_permissions(
         &self,
         caller: ToolId,
-        function_hash: FunctionHash,
+        definition_hash: DefinitionHash,
     ) -> DecidedPermissions {
         let personal = self.personal_space.contents();
         let decided = personal
             .borrow()
             .decided_permissions
-            .get(&(caller, function_hash))
+            .get(&(caller, definition_hash))
             .cloned();
         decided.unwrap_or_default()
     }
@@ -86,14 +86,14 @@ impl ToolsRuntime {
     pub(super) async fn permissions_of_call(
         &self,
         caller: &Tool,
-        definition: &FunctionDefinition,
+        definition: &Definition,
     ) -> BridgedCallPermissions {
         let caller_id = caller.id();
         let decided = self.decided_permissions(caller_id, definition.hash);
         let other_tools = self.tools_other_than(caller_id).await;
         let targets: Vec<Target> = other_tools
             .iter()
-            .filter(|tool| tool.function(&definition.hash).is_some())
+            .filter(|tool| tool.answers_other_tools(&definition.hash))
             .map(|tool| Target {
                 tool_id: tool.id(),
                 permission: decided.permissions.get(&tool.id()).copied(),
@@ -103,10 +103,8 @@ impl ToolsRuntime {
         BridgedCallPermissions {
             caller: caller_id,
             caller_name: caller.name_for(&preferred).to_string(),
-            function_hash: definition.hash,
-            title: caller
-                .function_title_for(&preferred, definition)
-                .to_string(),
+            definition_hash: definition.hash,
+            title: caller.title_for(&preferred, definition).to_string(),
             read_only: definition.is_read_only(),
             destructive: definition.is_destructive(),
             preferred: decided.preferred,
@@ -117,14 +115,14 @@ impl ToolsRuntime {
         }
     }
 
-    /// Leaves out the functions of which nothing was decided.
+    /// Leaves out those of which nothing was decided.
     pub async fn bridged_call_permissions(
         &self,
         tool_id: ToolId,
     ) -> Result<Vec<BridgedCallPermissions>, ToolsRuntimeError> {
         let tool = self.compiled_tool(tool_id).await?;
         let mut permissions_of_calls = Vec::new();
-        for definition in tool.external_functions().values() {
+        for (_, definition) in tool.external_definitions() {
             let decided = self.decided_permissions(tool_id, definition.hash);
             if decided.permissions.is_empty() {
                 continue;
@@ -140,16 +138,16 @@ impl ToolsRuntime {
     pub async fn set_bridged_call_permissions(
         &self,
         caller: ToolId,
-        function_hash: FunctionHash,
+        definition_hash: DefinitionHash,
         granted: Vec<ToolId>,
         mut denied: Vec<ToolId>,
     ) -> Result<(), ToolsRuntimeError> {
         if granted.is_empty() {
-            denied.extend(self.decided_permissions(caller, function_hash).granted());
+            denied.extend(self.decided_permissions(caller, definition_hash).granted());
         }
         let call = |target| BridgedCall {
             caller,
-            function_hash,
+            definition_hash,
             target,
         };
         let deny = denied
@@ -161,16 +159,17 @@ impl ToolsRuntime {
         for operation in deny.chain(grant) {
             self.personal_space.publish(operation).await?;
         }
+        self.tell_followers_who_answers_changed();
         Ok(())
     }
 
     pub async fn set_preferred_bridged_call_target(
         &self,
         caller: ToolId,
-        function_hash: FunctionHash,
+        definition_hash: DefinitionHash,
         target: ToolId,
     ) -> Result<(), ToolsRuntimeError> {
-        let decided = self.decided_permissions(caller, function_hash);
+        let decided = self.decided_permissions(caller, definition_hash);
         if !decided.granted().any(|granted| granted == target) {
             return Err(ToolsRuntimeError::Refused(
                 "only a tool that may answer can be the preferred one".to_string(),
@@ -178,10 +177,11 @@ impl ToolsRuntime {
         }
         let preferred = PersonalOp::SetPreferredBridgedCallTarget(BridgedCall {
             caller,
-            function_hash,
+            definition_hash,
             target,
         });
         self.personal_space.publish(preferred).await?;
+        self.tell_followers_who_answers_changed();
         Ok(())
     }
 }

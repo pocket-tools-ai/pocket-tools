@@ -58,9 +58,9 @@
 		{#if callPermissions.data?.length}
 			<BlockTitle>{m.bridged_calls_from_others()}</BlockTitle>
 			<List mediaList insetIos strongIos dividersIos>
-				{#each callPermissions.data as permissions (permissions.functionHash)}
+				{#each callPermissions.data as permissions (permissions.definitionHash)}
 					<ListItem
-						link={`/tool/${toolId}/calls/${permissions.functionHash}/`}
+						link={`/tool/${toolId}/calls/${permissions.definitionHash}/`}
 						title={bridgedCallTitle(permissions, installed.data)}
 						text={namesOfGranted(permissions, installed.data)}
 						data-testid="tool-permissions-bridged-call"

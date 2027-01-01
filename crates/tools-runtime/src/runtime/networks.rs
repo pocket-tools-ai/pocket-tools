@@ -10,7 +10,7 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_util::sync::CancellationToken;
-use tool::{Notification, OpHash, Tool, ToolId};
+use tool::{Notification, OpHash, Tool, ToolId, queries_and_mutations::ReadByQuery};
 use tool_node::{ChangeRequestNews, NewestVersionCheck, NodeEvent, ToolNode, ToolNodeConfig};
 use tool_store::StoreEvent;
 
@@ -18,6 +18,7 @@ use super::{ToolsRuntime, ToolsRuntimeError, locked};
 
 const DELIVERY_LIMIT: Duration = Duration::from_secs(30);
 const EXIT_LIMIT: Duration = Duration::from_secs(3);
+const KEPT_OPEN_AFTER: Duration = Duration::from_secs(10);
 
 pub struct ToolEvent {
     pub tool_id: ToolId,
@@ -33,6 +34,10 @@ pub enum ToolEventKind {
         notification: Notification,
     },
     ChangeRequestNews(ChangeRequestNews),
+    /// Something that a query its page follows read in another tool changed.
+    FollowedQueryOutdated {
+        followed_as: String,
+    },
 }
 
 // Each network is locked on its own: opening one, or waiting for one to
@@ -44,6 +49,9 @@ struct Network {
     open: Option<OpenNetwork>,
     /// Kept as the node closes and opens again on another version.
     is_open_by_person: bool,
+    /// Live queries of other tools that read it. They keep it open, and hold up
+    /// nothing that closes it for another reason.
+    followers_count: usize,
     /// Its databases are in use until this is done.
     closing_in_background: Option<ClosingInBackground>,
 }
@@ -80,6 +88,18 @@ impl OpenNetwork {
     }
 }
 
+fn read_changed_by(event: &NodeEvent) -> Option<ReadByQuery> {
+    match event {
+        NodeEvent::Store(StoreEvent::LogGrew(grown)) => Some(ReadByQuery::Topic {
+            topic_id: grown.topic_id,
+        }),
+        NodeEvent::MembersChanged(topic_id) => Some(ReadByQuery::Members {
+            topic_id: *topic_id,
+        }),
+        _ => None,
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Networks(Mutex<HashMap<ToolId, Slot>>);
 
@@ -96,6 +116,35 @@ impl Networks {
 enum Holder {
     Person,
     Work,
+}
+
+/// A tool's node, open at least until this is dropped.
+pub(super) struct HeldNode {
+    /// The version it runs.
+    pub(super) tool: Arc<Tool>,
+    pub(super) node: Arc<ToolNode>,
+    _work: Option<WorkInProgress>,
+}
+
+/// Keeps a tool's network open while a live query of another reads it, and a
+/// little after: whoever changes page often comes back.
+pub(super) struct KeptOpen {
+    tools: ToolsRuntime,
+    tool_id: ToolId,
+}
+
+impl Drop for KeptOpen {
+    fn drop(&mut self) {
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let (tools, tool_id) = (self.tools.clone(), self.tool_id);
+        runtime.spawn(async move {
+            tokio::time::sleep(KEPT_OPEN_AFTER).await;
+            tools.networks.slot(tool_id).lock().await.followers_count -= 1;
+            tools.close_if_unused(tool_id).await;
+        });
+    }
 }
 
 // On drop, so work that fails or panics lets go of the network too.
@@ -183,16 +232,45 @@ impl ToolsRuntime {
         tool: Arc<Tool>,
         work: impl AsyncFnOnce(&ToolNode) -> T,
     ) -> Result<Option<T>, ToolsRuntimeError> {
+        match self.hold_node_by(deadline, tool).await? {
+            Some(held) => Ok(Some(work(&held.node).await)),
+            None => Ok(None),
+        }
+    }
+
+    /// None if the network is not open by `deadline`.
+    pub(super) async fn hold_node_by(
+        &self,
+        deadline: Instant,
+        tool: Arc<Tool>,
+    ) -> Result<Option<HeldNode>, ToolsRuntimeError> {
         // On its own: given up halfway, it would leave the network's
         // databases in use with nobody knowing.
         let tools = self.clone();
-        let opening = tokio::spawn(async move { tools.open_node_for(&tool, Holder::Work).await });
+        let opened_for = tool.clone();
+        let opening =
+            tokio::spawn(async move { tools.open_node_for(&opened_for, Holder::Work).await });
         let Ok(opened) = tokio::time::timeout_at(deadline.into(), opening).await else {
             return Ok(None);
         };
         let (node, _work) =
             opened.map_err(|error| ToolsRuntimeError::Io(io::Error::other(error)))??;
-        Ok(Some(work(&node).await))
+        Ok(Some(HeldNode { tool, node, _work }))
+    }
+
+    pub(super) async fn keep_open(&self, tool_id: ToolId) -> KeptOpen {
+        self.networks.slot(tool_id).lock().await.followers_count += 1;
+        KeptOpen {
+            tools: self.clone(),
+            tool_id,
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) async fn is_kept_open(&self, tool_id: ToolId) -> bool {
+        let slot = self.networks.slot(tool_id);
+        let it = slot.lock().await;
+        it.followers_count > 0 && it.open.is_some()
     }
 
     /// `WorkInProgress` holds it open until dropped. A node open on other files
@@ -295,6 +373,7 @@ impl ToolsRuntime {
         let _changing = self.changing.lock().await;
         self.networks.slot(tool_id).lock().await.is_open_by_person = false;
         self.close_external_pages(tool_id);
+        self.unfollow_queries_of(tool_id);
         self.close_if_unused(tool_id).await;
     }
 
@@ -341,7 +420,10 @@ impl ToolsRuntime {
     async fn close_if_unused(&self, tool_id: ToolId) {
         let slot = self.networks.slot(tool_id);
         let mut it = slot.lock().await;
-        if !it.is_open_by_person && it.open.as_ref().is_some_and(OpenNetwork::has_no_work) {
+        if !it.is_open_by_person
+            && it.followers_count == 0
+            && it.open.as_ref().is_some_and(OpenNetwork::has_no_work)
+        {
             self.deliver_and_close_in_background(&mut it);
         }
     }
@@ -410,6 +492,9 @@ impl ToolsRuntime {
                             Err(error) => log::warn!("{tool_id} can't notify: {error}"),
                         }
                     }
+                    if let Some(changed) = read_changed_by(&event) {
+                        tools.tell_followers(tool_id, changed);
+                    }
                     // Nobody may be showing tools, as in tests.
                     let kind = ToolEventKind::Node(event);
                     let _ = tools.tool_events.send(ToolEvent { tool_id, kind });
@@ -425,6 +510,7 @@ impl ToolsRuntime {
                         continue;
                     }
                     Ok(()) = open_topics.changed() => {
+                        tools.tell_followers(tool_id, ReadByQuery::ListOfTopics);
                         tools.followed_topics_may_have_changed.send_replace(());
                         (new_events, versions_topic_changed) = (Vec::new(), false);
                         continue;

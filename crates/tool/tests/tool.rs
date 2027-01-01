@@ -318,83 +318,107 @@ fn a_notification_is_for_an_operation_type_the_rules_have() {
     );
 }
 
-mod functions {
+mod queries_and_mutations {
     use serde_json::json;
     use tool::{
         Problem, ProblemKind, ToolError,
         testing::{TestTool, definition},
     };
 
-    const SCRIPT: &str = "export function call() { return {}; }";
+    const QUERY: &str = "export function query() { return {}; }";
+    const MUTATION: &str = "export function mutate() { return {}; }";
 
-    fn problems(tool: TestTool) -> Vec<Problem> {
-        let Err(ToolError(problems)) = tool
+    fn reads() -> serde_json::Value {
+        definition("ask", json!({ "readOnlyHint": true }))
+    }
+
+    fn problem(tool: TestTool) -> Problem {
+        let Err(ToolError(mut problems)) = tool
             .bundle()
             .made_by_fictional_author("the author")
             .compile()
         else {
             panic!("it compiles");
         };
-        problems
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        problems.remove(0)
     }
 
     #[test]
-    fn a_tool_calls_the_function_another_has() {
-        let planned_meals = definition("planned-meals", json!({ "readOnlyHint": true }));
+    fn a_query_calls_the_one_another_tool_has() {
         let meals = TestTool::new()
-            .function("planned-meals", &planned_meals, SCRIPT)
+            .query_for_other_tools("planned-meals", &reads(), QUERY)
             .compile();
         let list = TestTool::new()
-            .external_function("meals", &planned_meals)
+            .query("suggested", QUERY)
+            .external_query("queries/suggested", "meals", &reads())
             .compile();
 
-        let external_function = &list.external_functions()["meals"];
-        let function = meals.function(&external_function.hash).unwrap();
-        assert_eq!(function.definition, *external_function);
-        assert_eq!(list.function(&external_function.hash), None);
+        let (file, external) = list.external_definitions().next().unwrap();
+        assert_eq!(file, "queries/suggested/external-queries/meals.json");
+        let query = meals.query_for_other_tools(&external.hash).unwrap();
+        assert_eq!(query.definition(), Some(external));
+        assert!(!list.answers_other_tools(&external.hash));
     }
 
     #[test]
-    fn a_function_has_its_code() {
-        let ask = definition("ask", json!({}));
+    fn one_without_a_definition_is_only_for_its_own_page() {
+        let tool = TestTool::new().query("ask", QUERY).compile();
+        assert_eq!(tool.own_definitions().count(), 0);
+        assert!(tool.queries().contains_key("ask"));
+    }
+
+    #[test]
+    fn each_has_its_code() {
         let without_code = TestTool::new()
-            .function("ask", &ask, SCRIPT)
-            .without("functions/ask/index.js");
-        let found = problems(without_code);
-        assert_eq!(found.len(), 1, "{found:?}");
-        assert_eq!(found[0].file, "functions/ask");
-        assert_eq!(found[0].kind, ProblemKind::IncompleteFunction);
+            .query_for_other_tools("ask", &reads(), QUERY)
+            .without("queries/ask/index.js");
+        let found = problem(without_code);
+        assert_eq!(found.file, "queries/ask/index.js");
+        assert_eq!(found.kind, ProblemKind::MissingFile);
     }
 
     #[test]
     fn what_is_wrong_with_a_definition_is_told_once_where_it_is() {
-        let mut ask = definition("ask", json!({}));
-        ask["title"] = json!("");
-        let found = problems(TestTool::new().function("ask", &ask, SCRIPT));
-        assert_eq!(found.len(), 1, "{found:?}");
-        assert_eq!(found[0].file, "functions/ask/definition.json");
-        let found = problems(
-            TestTool::new()
-                .file("functions/ask/definition.json", "{")
-                .file("functions/ask/index.js", SCRIPT),
+        let mut untitled = reads();
+        untitled["title"] = json!("");
+        let asks = TestTool::new().query("ask", QUERY);
+        let own = TestTool::new().query_for_other_tools("ask", &untitled, QUERY);
+        assert_eq!(problem(own).file, "queries/ask/definition.json");
+        let broken = asks.clone().file("queries/ask/definition.json", "{");
+        assert_eq!(problem(broken).file, "queries/ask/definition.json");
+        let external = asks.external_query("queries/ask", "meals", &untitled);
+        assert_eq!(
+            problem(external).file,
+            "queries/ask/external-queries/meals.json"
         );
-        assert_eq!(found.len(), 1, "{found:?}");
-        let found = problems(TestTool::new().external_function("ask", &ask));
-        assert_eq!(found[0].file, "external-functions/ask.json");
     }
 
     #[test]
-    fn a_tool_has_each_function_once() {
-        let ask = definition("ask", json!({}));
-        let twice =
-            TestTool::new()
-                .function("ask", &ask, SCRIPT)
-                .function("ask-again", &ask, SCRIPT);
-        let found = problems(twice);
-        assert_eq!(found.len(), 1, "{found:?}");
+    fn where_it_is_and_what_it_says_it_does_agree() {
+        let writes = definition("add", json!({}));
+        let of_a_query = TestTool::new().query_for_other_tools("ask", &writes, QUERY);
+        assert_eq!(problem(of_a_query).kind, ProblemKind::QueryThatWrites);
+        let of_a_mutation = TestTool::new().mutation_for_other_tools("add", &reads(), MUTATION);
         assert_eq!(
-            found[0].kind,
-            ProblemKind::FunctionRepeated("functions/ask".to_string())
+            problem(of_a_mutation).kind,
+            ProblemKind::MutationThatOnlyReads
+        );
+        let mutates =
+            TestTool::new()
+                .query("ask", QUERY)
+                .external_mutation("queries/ask", "add", &writes);
+        assert_eq!(problem(mutates).kind, ProblemKind::QueryThatMutates);
+    }
+
+    #[test]
+    fn a_tool_has_each_definition_once() {
+        let twice = TestTool::new()
+            .query_for_other_tools("ask", &reads(), QUERY)
+            .query_for_other_tools("ask-again", &reads(), QUERY);
+        assert_eq!(
+            problem(twice).kind,
+            ProblemKind::DefinitionRepeated("queries/ask".to_string())
         );
     }
 }

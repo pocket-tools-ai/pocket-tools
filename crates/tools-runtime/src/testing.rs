@@ -115,6 +115,12 @@ impl Device {
         news
     }
 
+    /// From then on, `change_request_news` tells nothing.
+    pub fn take_tool_events(&self) -> UnboundedReceiver<ToolEvent> {
+        let (_, nothing) = tokio::sync::mpsc::unbounded_channel();
+        std::mem::replace(&mut *self.tool_events.lock().unwrap(), nothing)
+    }
+
     pub fn author(&self) -> Author {
         tool_node::author(&self.data_folder.credentials().unwrap().verifying_key())
     }

@@ -76,9 +76,7 @@ scenarios.json                           what its rules are meant to accept and 
 ui/...                                   the page: all its frame can load
 rules/topics/<type>/...                  what judges operations, the same for everyone
 notifications/<type>/<op>.js             how an operation shows as a notification
-functions/<name>/                        what other tools can call
-queries/<name>/, mutations/<name>/       what its own page reads and writes through
-external-functions/<name>.json           what it calls of other tools
+queries/<name>/, mutations/<name>/       what it reads and writes through, other tools too
 history/<rules hash>/topics/<type>/...   each earlier set of rules
 ```
 
@@ -509,7 +507,7 @@ name. Once it is cloned the app goes back to the launcher, where the clone is.
   clone to the tool it came from.
 - **Its data starts empty.** Nothing the original had comes with it. But a tool
   whose data someone would miss, as a recipe book, can export it with a
-  function of its own, and offer to import it while it is empty. Whether to,
+  query of its own, and offer to import it while it is empty. Whether to,
   and what, is for the person to say and for each tool to ask in its own way:
   the app only tells its page which tool it came from (`clonedFrom()`), which it
   asks with a [bridged call](bridged-calls.md).

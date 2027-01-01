@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 use tool::{ToolId, api::OwnCodeCall};
 
 use crate::{
-    ToolsRuntimeError,
+    BridgedCallError, PersonsDecisions,
     testing::{Device, MemRelay, shopping_list},
 };
 
@@ -22,8 +22,12 @@ const TEXTS: &str = "export function query(input, ctx) {
         .map(op => op.payload.text);
 }";
 
-async fn run(device: &Device, tool: ToolId, call: OwnCodeCall) -> Result<Value, ToolsRuntimeError> {
-    device.tools.run_own_code(tool, call).await
+async fn run(device: &Device, tool: ToolId, call: OwnCodeCall) -> Result<Value, BridgedCallError> {
+    let nothing_decided = PersonsDecisions::default();
+    device
+        .tools
+        .run_own_code(tool, call, &nothing_decided)
+        .await
 }
 
 fn count_and_add() -> OwnCodeCall {
@@ -38,6 +42,7 @@ fn texts() -> OwnCodeCall {
     OwnCodeCall::Query {
         name: "texts".to_string(),
         input: json!({}),
+        followed_as: None,
     }
 }
 
@@ -67,8 +72,8 @@ async fn only_an_open_tool_runs_its_code() {
     let device = Device::new(&relay).await;
     let list = device.create(shopping_list().query("texts", TEXTS)).await;
     device.tools.close(list).await;
-    let refused = run(&device, list, texts()).await;
-    assert!(matches!(refused, Err(ToolsRuntimeError::NotOpen(_))));
+    let refused = run(&device, list, texts()).await.unwrap_err();
+    assert!(refused.to_string().contains("is not open"), "{refused}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -95,4 +100,17 @@ async fn a_tool_closed_halfway_publishes_all_its_mutation_wrote() {
     device.tools.open(list).await.unwrap();
     let answered = run(&device, list, texts()).await.unwrap();
     assert_eq!(answered["output"].as_array().unwrap().len(), 40);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_tool_does_not_have_is_named() {
+    let relay = MemRelay::default();
+    let device = Device::new(&relay).await;
+    let list = device.create(shopping_list()).await;
+    device.tools.open(list).await.unwrap();
+    let missing = run(&device, list, count_and_add()).await.unwrap_err();
+    assert_eq!(
+        missing.to_string(),
+        "this tool has no mutations/count-and-add/"
+    );
 }

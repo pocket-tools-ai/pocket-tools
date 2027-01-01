@@ -17,7 +17,7 @@ export default [
 	{ path: '/tool/:toolId/', component: Tool },
 	{ path: '/tool/:toolId/permissions/', component: ToolPermissions },
 	{ path: '/tool/:toolId/invite/', component: Invite },
-	{ path: '/tool/:toolId/calls/:functionHash/', component: BridgedCall },
+	{ path: '/tool/:toolId/calls/:definitionHash/', component: BridgedCall },
 	{ path: '/editor/:editorId/', component: ToolEditor },
 	{ path: '/usage/', component: Usage },
 	{ path: '/permissions/', component: Permissions },

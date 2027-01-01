@@ -128,7 +128,7 @@ const NEW_ITEM = definition('new-item', 'Afegir a la llista', {
 	destructiveHint: false,
 });
 
-const LIST_ITEMS_SCRIPT = `export function call(input, ctx) {
+const LIST_ITEMS_SCRIPT = `export function query(input, ctx) {
 	const topic = ctx.topic('items');
 	const ops = ctx
 		.allLogsForTopic(topic)
@@ -137,7 +137,7 @@ const LIST_ITEMS_SCRIPT = `export function call(input, ctx) {
 }
 `;
 
-const ADD_ITEM_SCRIPT = `export function call({ text }, ctx) {
+const ADD_ITEM_SCRIPT = `export function mutate({ text }, ctx) {
 	ctx.createOperation(ctx.topic('items'), 'add-item', { text });
 	return {};
 }
@@ -152,7 +152,17 @@ const ASKING_PAGE = `<!doctype html>
 <script type="module" src="app.js"></script>
 `;
 
-const ASKING_SCRIPT = `import { callAll, callOne } from './__api.js';
+const READ_LISTS_SCRIPT = `export function query(input, ctx) {
+	return ctx.queryTools('listed-items', {}).flatMap(({ output }) => output.items);
+}
+`;
+
+const ADD_TO_LIST_SCRIPT = `export function mutate(input, ctx) {
+	return ctx.mutateTool('new-item', input);
+}
+`;
+
+const ASKING_SCRIPT = `import { get, mutate, query } from './__api.js';
 
 function show(asking) {
 	asking
@@ -160,10 +170,10 @@ function show(asking) {
 		.then(said => (document.getElementById('answered').textContent = said));
 }
 document.getElementById('add').addEventListener('click', () => {
-	show(callOne('new-item', { text: 'pa' }).then(() => 'Fet'));
+	show(mutate('add-to-list', { text: 'pa' }).then(() => 'Fet'));
 });
 document.getElementById('read').addEventListener('click', () => {
-	show(callAll('listed-items').then(results => results.flatMap(({ output }) => output.items).join(', ')));
+	show(get(query('read-lists')).then(items => items.join(', ')));
 });
 `;
 
@@ -184,7 +194,14 @@ const IMPORTING_PAGE = `<!doctype html>
 <script type="module" src="app.js"></script>
 `;
 
-const IMPORTING_SCRIPT = `import { callOne, clonedFrom, createOperation, topic, topicLogs } from './__api.js';
+const IMPORT_SCRIPT = `export function mutate({ original }, ctx) {
+	const { items } = ctx.queryTool('export-items', {}, { tool: original });
+	for (const text of items) ctx.createOperation(ctx.topic('items'), 'add-item', { text });
+	return null;
+}
+`;
+
+const IMPORTING_SCRIPT = `import { clonedFrom, createOperation, mutate, topic, topicLogs } from './__api.js';
 
 const items = await topic('items');
 topicLogs(items, (logs, ops) => {
@@ -195,10 +212,7 @@ document.getElementById('add').addEventListener('click', () => createOperation(i
 const original = await clonedFrom();
 const importing = document.getElementById('import');
 importing.hidden = !original;
-importing.addEventListener('click', async () => {
-	const exported = await callOne('export-items', {}, { tool: original });
-	for (const text of exported.items) await createOperation(items, 'add-item', { text });
-});
+importing.addEventListener('click', () => mutate('import', { original }));
 `;
 
 const LISTENING_PAGE = `<!doctype html>
@@ -364,7 +378,7 @@ for (const [id, act] of Object.entries(actions))
 const IDENTITY = readFileSync(
 	path.join(
 		import.meta.dirname,
-		'../../identity/functions/identity/definition.json',
+		'../../identity/queries/identity/definition.json',
 	),
 	'utf8',
 );
@@ -389,12 +403,17 @@ const GREETING_PAGE = `<!doctype html>
 <script type="module" src="app.js"></script>
 `;
 
-const GREETING_SCRIPT = `import { callOne } from './__api.js';
+const WHO_AM_I_SCRIPT = `export function query(input, ctx) {
+	return ctx.queryTool('identity', {}).name;
+}
+`;
+
+const GREETING_SCRIPT = `import { get, query } from './__api.js';
 
 document.getElementById('greet').addEventListener('click', async () => {
 	const answered = document.getElementById('answered');
 	answered.textContent = '';
-	answered.textContent = await callOne('identity', {}).then(({ name }) => 'Hola, ' + name, () => 'Hola');
+	answered.textContent = await get(query('who-am-i')).then(name => 'Hola, ' + name, () => 'Hola');
 });
 `;
 
@@ -454,27 +473,42 @@ const CHANGES = {
 		);
 	},
 	'answering-list': tool => {
-		write(tool, 'functions/listed-items/definition.json', LISTED_ITEMS);
-		write(tool, 'functions/listed-items/index.js', LIST_ITEMS_SCRIPT);
-		write(tool, 'functions/new-item/definition.json', NEW_ITEM);
-		write(tool, 'functions/new-item/index.js', ADD_ITEM_SCRIPT);
+		write(tool, 'queries/listed-items/definition.json', LISTED_ITEMS);
+		write(tool, 'queries/listed-items/index.js', LIST_ITEMS_SCRIPT);
+		write(tool, 'mutations/new-item/definition.json', NEW_ITEM);
+		write(tool, 'mutations/new-item/index.js', ADD_ITEM_SCRIPT);
 	},
 	'importing-list': tool => {
-		write(tool, 'functions/export-items/definition.json', EXPORT_ITEMS);
-		write(tool, 'functions/export-items/index.js', LIST_ITEMS_SCRIPT);
-		write(tool, 'external-functions/export-items.json', EXPORT_ITEMS);
+		write(tool, 'queries/export-items/definition.json', EXPORT_ITEMS);
+		write(tool, 'queries/export-items/index.js', LIST_ITEMS_SCRIPT);
+		write(tool, 'mutations/import/index.js', IMPORT_SCRIPT);
+		write(
+			tool,
+			'mutations/import/external-queries/export-items.json',
+			EXPORT_ITEMS,
+		);
 		write(tool, ui('index.html'), IMPORTING_PAGE);
 		write(tool, ui('app.js'), IMPORTING_SCRIPT);
 	},
 	'answering-pantry': tool => {
 		rename(tool, 'Rebost');
-		write(tool, 'functions/listed-items/definition.json', LISTED_ITEMS);
-		write(tool, 'functions/listed-items/index.js', LIST_ITEMS_SCRIPT);
+		write(tool, 'queries/listed-items/definition.json', LISTED_ITEMS);
+		write(tool, 'queries/listed-items/index.js', LIST_ITEMS_SCRIPT);
 	},
 	'asking-recipes': tool => {
 		rename(tool, 'Receptes');
-		write(tool, 'external-functions/listed-items.json', LISTED_ITEMS);
-		write(tool, 'external-functions/new-item.json', NEW_ITEM);
+		write(tool, 'queries/read-lists/index.js', READ_LISTS_SCRIPT);
+		write(
+			tool,
+			'queries/read-lists/external-queries/listed-items.json',
+			LISTED_ITEMS,
+		);
+		write(tool, 'mutations/add-to-list/index.js', ADD_TO_LIST_SCRIPT);
+		write(
+			tool,
+			'mutations/add-to-list/external-mutations/new-item.json',
+			NEW_ITEM,
+		);
 		write(tool, ui('index.html'), ASKING_PAGE);
 		write(tool, ui('app.js'), ASKING_SCRIPT);
 	},
@@ -522,7 +556,8 @@ const CHANGES = {
 	},
 	greeting: tool => {
 		rename(tool, 'Salutació');
-		write(tool, 'external-functions/identity.json', IDENTITY);
+		write(tool, 'queries/who-am-i/index.js', WHO_AM_I_SCRIPT);
+		write(tool, 'queries/who-am-i/external-queries/identity.json', IDENTITY);
 		write(tool, ui('index.html'), GREETING_PAGE);
 		write(tool, ui('app.js'), GREETING_SCRIPT);
 	},

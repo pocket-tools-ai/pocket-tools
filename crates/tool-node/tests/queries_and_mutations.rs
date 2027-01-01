@@ -6,14 +6,17 @@ use std::{
 };
 
 use fixtures::{blobs_in, key_of};
+use futures::future::BoxFuture;
 use serde_json::{Value, json};
 use tool::{
     GenesisNonce, PreferredLanguages,
-    api::{Base64, InputFile},
-    testing::TestTool,
+    api::{Base64, CallToOtherTools, InputFile},
+    queries_and_mutations::{Definition, OtherToolsError},
+    testing::{TestTool, definition},
 };
 use tool_node::{
-    Credentials, ToolNode, ToolNodeError,
+    CodeToRun, CreationOrder, Credentials, OtherTools, ToolNode, ToolNodeError, UnpublishedWrites,
+    WritesOfNode, publish_in_order,
     testing::{open_node_of_installed_tool, ops_in},
 };
 
@@ -56,15 +59,52 @@ async fn open(code: TestTool) -> (tempfile::TempDir, ToolNode) {
     (dir, node)
 }
 
-fn soon() -> Instant {
-    Instant::now() + Duration::from_secs(5)
+/// Gives back what it is asked.
+struct Echo;
+
+impl OtherTools for Echo {
+    fn call<'a>(
+        &'a self,
+        call: CallToOtherTools,
+        definition: &'a Definition,
+    ) -> BoxFuture<'a, Result<Value, OtherToolsError>> {
+        Box::pin(async move { Ok(json!({ "asked": definition.title, "input": call.input() })) })
+    }
+}
+
+async fn query(node: &ToolNode, name: &str, input: Value) -> Result<Value, ToolNodeError> {
+    let texts = node.tool().texts_for(&PreferredLanguages::default());
+    let code = CodeToRun {
+        input: &input,
+        other_tools: &Echo,
+        texts: &texts,
+        deadline: Instant::now() + Duration::from_secs(5),
+    };
+    let query = &node.tool().queries()[name];
+    node.run_query(query, code, None, &|_| {}).await
 }
 
 async fn all_of(node: &ToolNode, topic_type: &str) -> Value {
-    let texts = node.tool().texts_for(&PreferredLanguages::default());
     let input = json!({ "of": topic_type });
-    let answer = node.run_query("all", &input, &texts, soon()).await;
-    answer.unwrap().output
+    query(node, "all", input).await.unwrap()
+}
+
+/// Publishes nothing.
+async fn run_change(
+    node: &ToolNode,
+    writes: &UnpublishedWrites,
+    input: &Value,
+    files: &[InputFile],
+) -> Result<Value, ToolNodeError> {
+    let texts = node.tool().texts_for(&PreferredLanguages::default());
+    let code = CodeToRun {
+        input,
+        other_tools: &Echo,
+        texts: &texts,
+        deadline: Instant::now() + Duration::from_secs(30),
+    };
+    let mutation = &node.tool().mutations()["change"];
+    node.run_mutation(mutation, code, files, writes).await
 }
 
 async fn mutate(node: &ToolNode, input: Value) -> Result<Value, ToolNodeError> {
@@ -76,9 +116,10 @@ async fn mutate_with(
     input: Value,
     files: &[InputFile],
 ) -> Result<Value, ToolNodeError> {
-    let texts = node.tool().texts_for(&PreferredLanguages::default());
-    node.run_mutation("change", &input, files, &texts, soon())
-        .await
+    let writes = UnpublishedWrites::on_a_copy_of(node, CreationOrder::default())?;
+    let output = run_change(node, &writes, &input, files).await?;
+    let writes = &writes;
+    publish_in_order(&[WritesOfNode { node, writes }], output).await
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -123,10 +164,7 @@ async fn nothing_is_published_in_any_topic_if_it_fails() {
 
     for refused in ["", "throw"] {
         let failed = mutate(&node, json!({ "text": refused })).await;
-        assert!(
-            matches!(failed, Err(ToolNodeError::OwnCode(_))),
-            "{failed:?}"
-        );
+        assert!(matches!(failed, Err(ToolNodeError::Code(_))), "{failed:?}");
     }
     assert_eq!(all_of(&node, "history").await, json!([]));
     assert_eq!(all_of(&node, "items").await, json!([]));
@@ -211,14 +249,190 @@ async fn an_operation_carries_a_file_of_the_input() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn what_the_tool_does_not_have_is_named() {
-    let (_dir, node) = open(TestTool::new()).await;
-    let missing = mutate(&node, json!({})).await.unwrap_err();
+async fn code_is_given_only_the_files_its_input_names() {
+    let source = "export function mutate(input, ctx) { return ctx.storeBlob({ $file: 1 }); }";
+    let (_dir, node) = open(TestTool::new().mutation("change", source)).await;
+    let file = InputFile {
+        bytes: Base64(b"a photo".to_vec()),
+        mime: "image/png".to_string(),
+    };
+    let files = [file.clone(), file];
+
+    let input = json!({ "photo": { "$file": 0 } });
+    mutate_with(&node, input, &files).await.unwrap_err();
+    let input = json!({ "photo": { "$file": 1 } });
+    mutate_with(&node, input, &files).await.unwrap();
+    node.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_query_asks_other_tools_with_what_its_folder_says_of_them() {
+    let reads = definition("meals", json!({ "readOnlyHint": true }));
+    let source = "export function query(input, ctx) { return ctx.queryTool('planned', input); }";
+    let tool = TestTool::new().query("suggested", source).external_query(
+        "queries/suggested",
+        "planned",
+        &reads,
+    );
+    let (_dir, node) = open(tool).await;
+    let answer = query(&node, "suggested", json!({ "day": 1 })).await;
     assert_eq!(
-        missing.to_string(),
-        "this tool has no mutations/change/index.js"
+        answer.unwrap(),
+        json!({ "asked": "meals", "input": { "day": 1 } })
     );
     node.close().await;
+}
+
+/// Starts a private topic with a friend in it and a picture, and writes there.
+const STARTS: &str = "export function mutate({ friend, fails }, ctx) {
+    const secrets = ctx.createSpace('secrets');
+    const member = ctx.addMember(secrets, friend, 'write');
+    const picture = ctx.storeBlob('Zm90bw==', { topic: secrets, mime: 'image/png' });
+    ctx.createOperation(secrets, 'add-secret', { picture }, { blobs: [picture] });
+    const members = ctx.getMembers(secrets).map(({ member }) => member);
+    if (fails) throw new Error('changed its mind');
+    return { secrets, member, members, picture, bytes: ctx.readBlob(picture) };
+}";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_private_topic_its_members_and_its_blobs_wait_for_the_end() {
+    let (_dir, node) = open(TestTool::new().mutation("change", STARTS)).await;
+    let (_friends_dir, friends_node) = open(TestTool::new()).await;
+    let friend = friends_node.key_bundle().await.unwrap();
+    let topics_count = || node.list_topics().unwrap().len();
+    let before = topics_count();
+
+    let fails = json!({ "friend": friend, "fails": true });
+    mutate(&node, fails).await.unwrap_err();
+    assert_eq!(topics_count(), before, "nothing was started");
+
+    let started = mutate(&node, json!({ "friend": friend })).await.unwrap();
+    assert_eq!(topics_count(), before + 1);
+    assert_eq!(started["bytes"], "Zm90bw==");
+    let secrets = started["secrets"].as_str().unwrap().parse().unwrap();
+    let members = node.get_open_topic(&secrets).unwrap().members().unwrap();
+    let members: Vec<_> = members.borrow().iter().map(|it| it.member).collect();
+    assert_eq!(started["members"], json!(members));
+    assert_eq!(started["member"], json!(friends_node.author()));
+    let written = ops_in(&node, secrets);
+    assert_eq!(
+        written[0].written.payload,
+        json!({ "picture": started["picture"] })
+    );
+    assert_eq!(json!(written[0].written.blobs[0]), started["picture"]);
+    let picture = node.read_blob(&written[0].written.blobs[0]).await;
+    assert_eq!(picture.unwrap().unwrap().bytes, b"foto");
+    node.close().await;
+    friends_node.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn members_are_judged_by_what_the_mutation_did_before() {
+    let source = "export function mutate({ friend, then }, ctx) {
+        const secrets = ctx.createSpace('secrets');
+        const member = ctx.addMember(secrets, friend);
+        if (then === 'again') ctx.addMember(secrets, friend);
+        ctx.removeMember(secrets, member);
+        if (then === 'twice') ctx.removeMember(secrets, member);
+        if (then === 'left') {
+            ctx.removeMember(secrets, ctx.me());
+            ctx.createOperation(secrets, 'add-secret', {});
+        }
+        if (then === 'joined') {
+            const theirs = ctx.joinSpace('secrets', 'a'.repeat(64));
+            ctx.createOperation(theirs, 'add-secret', {});
+        }
+        return ctx.getMembers(secrets).length;
+    }";
+    let (_dir, node) = open(TestTool::new().mutation("change", source)).await;
+    let (_friends_dir, friends_node) = open(TestTool::new()).await;
+    let friend = friends_node.key_bundle().await.unwrap();
+    let before = node.list_topics().unwrap();
+
+    for (then, why) in [
+        ("again", "is in this private topic already"),
+        ("twice", "is not in this private topic"),
+        ("left", "is not in that topic yet"),
+        ("joined", "is not in that topic yet"),
+    ] {
+        let refused = mutate(&node, json!({ "friend": friend, "then": then })).await;
+        let refused = refused.unwrap_err().to_string();
+        assert!(refused.contains(why), "{refused}");
+    }
+    assert_eq!(node.list_topics().unwrap(), before);
+    let left = mutate(&node, json!({ "friend": friend })).await;
+    assert_eq!(left.unwrap(), json!(1));
+    node.close().await;
+    friends_node.close().await;
+}
+
+const ADDS: &str = "export function mutate({ text, about }, ctx) {
+    if (about) return ctx.createOperation(ctx.topic('history'), 'note', { about }).hash;
+    return ctx.createOperation(ctx.topic('items'), 'add-item', { text }).hash;
+}";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_written_in_two_tools_is_published_in_the_order_it_was() {
+    let (_list_dir, list) = open(TestTool::new().mutation("change", ADDS)).await;
+    let (_diary_dir, diary) = open(TestTool::new().name("Diari").mutation("change", ADDS)).await;
+    let order = CreationOrder::default();
+    let of_list = UnpublishedWrites::on_a_copy_of(&list, order.clone()).unwrap();
+    let of_diary = UnpublishedWrites::on_a_copy_of(&diary, order).unwrap();
+
+    let bread = json!({ "text": "pa" });
+    let added = run_change(&list, &of_list, &bread, &[]).await.unwrap();
+    let about_it = json!({ "about": added });
+    run_change(&diary, &of_diary, &about_it, &[]).await.unwrap();
+    assert_eq!(all_of(&list, "items").await, json!([]));
+    let of_both = [
+        WritesOfNode {
+            node: &diary,
+            writes: &of_diary,
+        },
+        WritesOfNode {
+            node: &list,
+            writes: &of_list,
+        },
+    ];
+    let published = publish_in_order(&of_both, added).await.unwrap();
+
+    assert_eq!(
+        all_of(&list, "items").await,
+        json!([["add-item", { "text": "pa" }]])
+    );
+    assert_eq!(
+        all_of(&diary, "history").await,
+        json!([["note", { "about": published }]])
+    );
+    list.close().await;
+    diary.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_was_written_since_a_checkpoint_can_be_taken_back() {
+    let (_dir, node) = open(TestTool::new().mutation("change", ADDS)).await;
+    let writes = UnpublishedWrites::on_a_copy_of(&node, CreationOrder::default()).unwrap();
+    let add = async |text: &str| {
+        run_change(&node, &writes, &json!({ "text": text }), &[])
+            .await
+            .unwrap();
+    };
+
+    add("pa").await;
+    let checkpoint = writes.checkpoint().unwrap();
+    add("vi").await;
+    writes.go_back_to(checkpoint).unwrap();
+    add("oli").await;
+    let writes = &writes;
+    let node = &node;
+    publish_in_order(&[WritesOfNode { node, writes }], Value::Null)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        all_of(node, "items").await,
+        json!([["add-item", { "text": "pa" }], ["add-item", { "text": "oli" }]])
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -229,14 +443,9 @@ async fn it_writes_a_thousand_operations_at_once_and_no_more() {
         return null;
     }";
     let (_dir, node) = open(TestTool::new().mutation("change", source)).await;
-    let texts = node.tool().texts_for(&PreferredLanguages::default());
     let write = async |many: usize| {
         let started = Instant::now();
-        let deadline = started + Duration::from_secs(30);
-        let input = json!({ "many": many });
-        let written = node
-            .run_mutation("change", &input, &[], &texts, deadline)
-            .await;
+        let written = mutate(&node, json!({ "many": many })).await;
         println!("{many} operations took {:?}", started.elapsed());
         written
     };

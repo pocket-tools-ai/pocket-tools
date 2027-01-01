@@ -227,16 +227,20 @@ export function attemptTools(editorId: string) {
 			return 'done';
 		}),
 		toolDefinition({
-			name: 'try_function',
+			name: 'try_query_or_mutation',
 			description:
-				"Runs the code of a functions/<name>/ with an input, on what the tool's scenarios.json writes and never on the person's data, and answers its output, or why it failed. What it writes is checked and thrown away. The external functions it calls give the example of their output schema.",
+				"Runs a query or a mutation of the tool with an input, on what the tool's scenarios.json writes and never on the person's data, and answers its output, or why it failed. What it writes is checked and thrown away. What it calls in other tools gives the example of its output schema.",
 			inputSchema: inputForEditedTool({
-				name: z.string().describe('The name of the folder in functions/'),
-				input: z.looseObject({}).describe('What fits its inputSchema'),
+				folder: z
+					.string()
+					.describe('Its folder: queries/<name> or mutations/<name>'),
+				input: z
+					.looseObject({})
+					.describe('What it takes, fitting its inputSchema if it has one'),
 			}),
-		}).server(({ name, input }) =>
+		}).server(({ folder, input }) =>
 			withErrorMessage(
-				commands.attemptTryFunction(editorId, name, input as Value),
+				commands.attemptTryQueryOrMutation(editorId, folder, input as Value),
 			),
 		),
 		toolDefinition({
@@ -300,7 +304,7 @@ export function describeToolCall(
 	switch (name) {
 		case 'list_tools':
 			return m.editor_step_other_tools();
-		case 'try_function':
+		case 'try_query_or_mutation':
 			return m.editor_step_trying();
 		case 'list_files':
 			return m.editor_step_listing();

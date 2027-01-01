@@ -21,7 +21,7 @@ use crate::{
     p2panda_ids::author,
     peers::dial_authors,
     relay::{NodeRelay, SyncedTopics},
-    topics::ToolTopics,
+    topics::{ToolTopics, new_private_topic_id},
 };
 
 const DATA_DATABASE: &str = "data.db";
@@ -265,7 +265,8 @@ impl ToolNode {
     }
 
     pub async fn create_private_topic(&self, topic_type: &str) -> Result<ToolTopic, ToolNodeError> {
-        self.topics.create_private(topic_type).await
+        let id = new_private_topic_id();
+        self.topics.create_private(topic_type, id).await
     }
 
     pub async fn join_private_topic(

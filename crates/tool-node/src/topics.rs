@@ -83,12 +83,14 @@ impl ToolTopics {
     pub(crate) async fn create_private(
         self: &Arc<Self>,
         topic_type: &str,
+        id: TopicId,
     ) -> Result<ToolTopic, ToolNodeError> {
         if !self.store.topics.is_private(topic_type)? {
             return Err(StoreError::PublicTopicType(topic_type.to_string()).into());
         }
-        let (id, private, operations) = Box::pin(SyncingPrivateTopic::create(
+        let (private, operations) = Box::pin(SyncingPrivateTopic::create(
             &self.p2panda,
+            id,
             self.signed_logs.clone(),
         ))
         .await?;
@@ -282,9 +284,7 @@ impl ToolTopic {
         access: Access,
     ) -> Result<Author, ToolNodeError> {
         let membership = self.membership()?;
-        let bytes = hex::decode(key_bundle).map_err(|_| ToolNodeError::NotAKeyBundle)?;
-        let member = p2panda::spaces::Member::from_bytes(&bytes)
-            .map_err(|_| ToolNodeError::NotAKeyBundle)?;
+        let member = read_key_bundle(key_bundle)?;
         let member_id = member.id();
         self.topics
             .p2panda
@@ -310,4 +310,18 @@ impl ToolTopic {
         membership.refresh_members().await;
         Ok(())
     }
+}
+
+fn read_key_bundle(key_bundle: &str) -> Result<p2panda::spaces::Member, ToolNodeError> {
+    let bytes = hex::decode(key_bundle).map_err(|_| ToolNodeError::NotAKeyBundle)?;
+    p2panda::spaces::Member::from_bytes(&bytes).map_err(|_| ToolNodeError::NotAKeyBundle)
+}
+
+pub(crate) fn owner_of_key_bundle(key_bundle: &str) -> Result<Author, ToolNodeError> {
+    Ok(author(&read_key_bundle(key_bundle)?.id()))
+}
+
+/// Anyone may choose one: what matters is that nobody had it before.
+pub(crate) fn new_private_topic_id() -> TopicId {
+    TopicId::from(*p2panda::Topic::random().as_bytes())
 }

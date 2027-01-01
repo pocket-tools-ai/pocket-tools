@@ -34,7 +34,7 @@ fn english() -> Value {
             "added_by": "Added by {name}",
             "songs": { "one": "One song", "other": "{count} songs" }
         },
-        "functionTitles": { "songs": "See the songs", "events": "See what is on each day" }
+        "definitionTitles": { "songs": "See the songs", "events": "See what is on each day" }
     })
 }
 
@@ -48,12 +48,16 @@ fn songbook(manifest: &Value, catalan: &Value, english: &Value) -> TestTool {
         .file("manifest.json", manifest.to_string())
         .file("translations/ca.json", catalan.to_string())
         .file("translations/en.json", english.to_string())
-        .function(
+        .query_for_other_tools(
             "songs",
             &titled("songs", "Veure les cançons"),
-            "export function call() { return {}; }",
+            "export function query() { return {}; }",
         )
-        .external_function("events", &titled("events", "Veure què hi ha cada dia"))
+        .external_query(
+            "queries/songs",
+            "events",
+            &titled("events", "Veure què hi ha cada dia"),
+        )
 }
 
 fn problems(tool: TestTool) -> Vec<Problem> {
@@ -109,9 +113,9 @@ fn a_tool_has_its_texts_in_each_of_its_languages() {
     assert_eq!(purpose(&catalan), "trobar la lletra de les cançons");
     assert_eq!(purpose(&english), "find the lyrics of the songs");
 
-    let songs = &tool.functions()["songs"].definition;
-    let events = &tool.external_functions()["events"];
-    let title = |preferred, definition| tool.function_title_for(preferred, definition);
+    let songs = tool.queries()["songs"].definition().unwrap();
+    let events = tool.external_definitions().next().unwrap().1;
+    let title = |preferred, definition| tool.title_for(preferred, definition);
     assert_eq!(title(&catalan, songs), "Veure les cançons");
     assert_eq!(title(&english, songs), "See the songs");
     assert_eq!(title(&catalan, events), "Veure què hi ha cada dia");
@@ -262,7 +266,7 @@ fn every_language_has_the_texts_of_the_original_and_no_others() {
         let messages = english["messages"].as_object_mut().unwrap();
         let text = messages.remove("add_song").unwrap();
         messages.insert("new_song".to_string(), text);
-        english["functionTitles"] = json!({ "songs": "See the songs" });
+        english["definitionTitles"] = json!({ "songs": "See the songs" });
     });
     let in_english = |kind| problem("translations/en.json", kind);
     assert_eq!(
@@ -272,9 +276,7 @@ fn every_language_has_the_texts_of_the_original_and_no_others() {
             in_english(ProblemKind::TranslatesNothing(
                 "the message new_song".into()
             )),
-            in_english(ProblemKind::NotTranslated(
-                "the title of the function events".into()
-            )),
+            in_english(ProblemKind::NotTranslated("the title of events".into())),
         ]
     );
 
@@ -319,7 +321,7 @@ fn what_is_translated_reads_as_the_original_must() {
     assert_eq!(unnamed, [problem("manifest.json", ProblemKind::NotAName)]);
 
     let untitled = problems_with_english(|english| {
-        english["functionTitles"]["songs"] = json!("");
+        english["definitionTitles"]["songs"] = json!("");
     });
     let expected = problem("translations/en.json", ProblemKind::NotATitle);
     assert_eq!(untitled, [expected]);
@@ -367,10 +369,10 @@ fn the_manifest_says_the_original_language_once() {
 #[test]
 fn a_definition_in_another_language_is_titled_in_the_original_too() {
     let mut catalan = catalan();
-    catalan["functionTitles"] = json!({ "events": "El que hi ha cada dia" });
+    catalan["definitionTitles"] = json!({ "events": "El que hi ha cada dia" });
     let tool = songbook(&songbook_manifest(), &catalan, &english()).compile();
-    let events = &tool.external_functions()["events"];
-    let title = tool.function_title_for(&reads(&["ca"]), events);
+    let events = tool.external_definitions().next().unwrap().1;
+    let title = tool.title_for(&reads(&["ca"]), events);
     assert_eq!(title, "El que hi ha cada dia");
 }
 

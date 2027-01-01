@@ -21,16 +21,16 @@
 
 	let {
 		f7route,
-	}: { f7route: { params: { toolId: string; functionHash: string } } } =
+	}: { f7route: { params: { toolId: string; definitionHash: string } } } =
 		$props();
 
-	const { toolId, functionHash } = $derived(f7route.params);
+	const { toolId, definitionHash } = $derived(f7route.params);
 	const installed = createQuery(() => toolQueries.installed());
 	const ofEveryCall = createQuery(() =>
 		toolQueries.bridgedCallPermissions(toolId),
 	);
 	const permissions = $derived(
-		ofEveryCall.data?.find(call => call.functionHash === functionHash),
+		ofEveryCall.data?.find(call => call.definitionHash === definitionHash),
 	);
 	const targets = $derived(
 		(permissions?.targets ?? []).map(({ toolId, permission }) => ({
@@ -78,7 +78,12 @@
 			.map(({ toolId }) => toolId)
 			.filter(id => !granted.includes(id));
 		return save(
-			commands.setBridgedCallPermissions(toolId, functionHash, granted, denied),
+			commands.setBridgedCallPermissions(
+				toolId,
+				definitionHash,
+				granted,
+				denied,
+			),
 		);
 	}
 
@@ -86,7 +91,7 @@
 		if (preferred === target) return;
 		preferred = target;
 		void save(
-			commands.setPreferredBridgedCallTarget(toolId, functionHash, target),
+			commands.setPreferredBridgedCallTarget(toolId, definitionHash, target),
 		);
 	}
 </script>

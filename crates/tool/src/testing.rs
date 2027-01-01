@@ -127,27 +127,46 @@ impl TestTool {
         self.file(&format!("notifications/{topic_type}/{op_type}.js"), source)
     }
 
-    pub fn function(self, name: &str, definition: &Value, source: impl AsRef<[u8]>) -> Self {
-        self.file(
-            &format!("functions/{name}/definition.json"),
-            definition.to_string(),
-        )
-        .file(&format!("functions/{name}/index.js"), source)
-    }
-
+    /// Only for the tool's own page.
     pub fn query(self, name: &str, source: impl AsRef<[u8]>) -> Self {
         self.file(&format!("queries/{name}/index.js"), source)
     }
 
+    /// As `query`.
     pub fn mutation(self, name: &str, source: impl AsRef<[u8]>) -> Self {
         self.file(&format!("mutations/{name}/index.js"), source)
     }
 
-    pub fn external_function(self, name: &str, definition: &Value) -> Self {
-        self.file(
-            &format!("external-functions/{name}.json"),
-            definition.to_string(),
-        )
+    pub fn query_for_other_tools(
+        self,
+        name: &str,
+        definition: &Value,
+        source: impl AsRef<[u8]>,
+    ) -> Self {
+        let file = format!("queries/{name}/definition.json");
+        self.query(name, source).file(&file, definition.to_string())
+    }
+
+    pub fn mutation_for_other_tools(
+        self,
+        name: &str,
+        definition: &Value,
+        source: impl AsRef<[u8]>,
+    ) -> Self {
+        let file = format!("mutations/{name}/definition.json");
+        self.mutation(name, source)
+            .file(&file, definition.to_string())
+    }
+
+    /// For the query or mutation in `folder`, such as `queries/list`, to call.
+    pub fn external_query(self, folder: &str, name: &str, definition: &Value) -> Self {
+        let file = format!("{folder}/external-queries/{name}.json");
+        self.file(&file, definition.to_string())
+    }
+
+    pub fn external_mutation(self, folder: &str, name: &str, definition: &Value) -> Self {
+        let file = format!("{folder}/external-mutations/{name}.json");
+        self.file(&file, definition.to_string())
     }
 
     pub fn scenarios(self, steps: impl AsRef<[u8]>) -> Self {

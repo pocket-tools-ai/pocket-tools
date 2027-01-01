@@ -5,13 +5,14 @@ mod changes;
 mod data_copy;
 mod external_domains;
 mod external_pages;
+mod followed_queries;
 mod http_requests;
 mod identity;
 mod invites;
 mod microphone;
-mod mutations;
 mod networks;
 mod outside_links;
+mod own_code;
 mod shared_bundles;
 mod versions;
 
@@ -29,8 +30,8 @@ use tool_node::{Blobs, KnownVersions, RelayUrl, Relays, ShownBlob, ToolNodeError
 use tool_relay::InviteLinks;
 
 pub use bridged_calls::{
-    AllowedForNow, BridgedCallError, BridgedCallPermissions, CallTargets, CallingTool,
-    DecisionNeeded, UndecidedCall,
+    AllowedForNow, BridgedCallError, BridgedCallPermissions, CallTargets, ConfirmedChange,
+    DecisionNeeded, PersonsDecisions, UndecidedCall,
 };
 pub use broken_tools::{BrokenTool, ToolToEdit};
 pub use change_requests::{MyChangeRequest, RequestWording};
@@ -52,6 +53,7 @@ use crate::{
     personal_space::{Permission, PersonalOp, PersonalSpace, PersonalSpaceError, ToolRecord},
 };
 use external_pages::OpenExternalPages;
+use followed_queries::FollowedQueries;
 use http_requests::HttpRequestSender;
 use networks::Networks;
 
@@ -113,6 +115,7 @@ pub struct ToolsRuntime {
     /// Held while what writes runs, whichever tool it is of, so that what it
     /// read is still so when it writes.
     mutating: Arc<tokio::sync::Mutex<()>>,
+    followed_queries: Arc<FollowedQueries>,
     /// Also of tools whose network is closed.
     known_versions: Arc<tokio::sync::watch::Sender<HashMap<ToolId, KnownVersions>>>,
     catching_up: Arc<AtomicBool>,
@@ -180,6 +183,7 @@ impl ToolsRuntime {
             compiled: Arc::default(),
             changing: Arc::default(),
             mutating: Arc::default(),
+            followed_queries: Arc::default(),
             known_versions: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
             catching_up: Arc::default(),
             followed_topics_may_have_changed: Arc::new(tokio::sync::watch::Sender::new(())),
@@ -248,11 +252,13 @@ impl ToolsRuntime {
         // As recorded, so a tool whose files no longer compile can still go.
         let network_id = self.tool_record(tool_id)?.network_id;
         locked(&self.compiled).remove(&tool_id);
+        self.unfollow_queries_of(tool_id);
         self.close_and_wait(tool_id).await;
         fs::remove_dir_all(self.data_folder.network_dir(network_id)?)?;
         self.personal_space
             .publish(PersonalOp::ToolRemoved { network_id })
             .await?;
+        self.tell_followers_who_answers_changed();
         self.blobs.forget_network(network_id).await?;
         Ok(())
     }

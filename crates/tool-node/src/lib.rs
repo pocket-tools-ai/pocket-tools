@@ -5,7 +5,6 @@ mod envelope;
 mod ephemeral;
 mod error;
 mod events;
-mod execute_call;
 mod ingest;
 mod node;
 mod open_topic;
@@ -24,11 +23,14 @@ pub(crate) use envelope::Envelope;
 pub use ephemeral::EphemeralMessage;
 pub use error::ToolNodeError;
 pub use events::{NodeEvent, NodeEvents};
-pub use execute_call::OtherTools;
 pub use iroh_blobs::api::TempTag;
 pub use node::{ToolNode, ToolNodeConfig, subscribed_topics_in};
 pub use p2panda::{Credentials, RelayUrl};
 pub use p2panda_ids::author;
+pub use queries_and_mutations::{
+    Checkpoint, CodeToRun, CreationOrder, OtherTools, UnpublishedWrites, WritesOfNode,
+    publish_in_order,
+};
 pub use tool::api::{Access, Member};
 pub use tool::{OpHash, TopicId};
 pub use tool_relay::{BlobRelay, Relays};

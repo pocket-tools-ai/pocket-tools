@@ -6,7 +6,7 @@ use tauri_specta::Event;
 use super::CommandError;
 use tool::{
     ExternalDomain, ToolId,
-    api::{ApiCall, ExternalPageCall, GrownLog},
+    api::{ApiCall, ExternalPageCall, GrownLog, ONLY_OWN_CODE_CALLS_OTHER_TOOLS},
 };
 use tool_editor::AnswerWithEvents;
 use tool_node::{EphemeralMessage, NodeEvent, TopicId};
@@ -14,8 +14,8 @@ use tool_store::StoreEvent;
 
 use crate::editors::Editors;
 use tools_runtime::{
-    AllowedForNow, BridgedCallError, CallingTool, DecisionNeeded, ExternalDomainError,
-    ExternalDomainToDecide, ToolsRuntime, UndecidedCall,
+    BridgedCallError, DecisionNeeded, ExternalDomainError, ExternalDomainToDecide,
+    PersonsDecisions, ToolsRuntime,
 };
 
 #[derive(Clone, Serialize, Deserialize, specta::Type)]
@@ -72,8 +72,8 @@ fn answer_from_external_domain(
     }
 }
 
-/// The last four are what the person said of calls to other tools and of external domains, which
-/// the interface keeps while the tool is open.
+/// The last two are what the person said of calls to other tools and of external domains, which the
+/// interface keeps while the tool is open.
 #[tauri::command]
 #[specta::specta]
 #[expect(clippy::too_many_arguments, reason = "the interface names each")]
@@ -84,9 +84,7 @@ pub async fn tool_call(
     origin: CallOrigin,
     method: String,
     args: Vec<Value>,
-    left_undecided: Vec<UndecidedCall>,
-    allowed_for_now: Vec<AllowedForNow>,
-    confirmed_target: Option<ToolId>,
+    decisions: PersonsDecisions,
     external_domains_allowed_for_now: Vec<ExternalDomain>,
 ) -> Result<ToolCallAnswer, CommandError> {
     let call = ApiCall::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
@@ -94,13 +92,19 @@ pub async fn tool_call(
         CallOrigin::Tool(tool_id) => {
             // Fails unless the tool is open.
             let node = tools.node_of_open_tool(*tool_id).await?;
-            let call = match call {
+            match call {
                 ApiCall::ToNode(call) => {
                     return Ok(ToolCallAnswer::Value(node.answer(call).await?));
                 }
                 ApiCall::ToOwnCode(call) => {
-                    let value = tools.run_own_code(*tool_id, call).await?;
-                    return Ok(ToolCallAnswer::Value(value));
+                    let running = tools.run_own_code(*tool_id, call, &decisions);
+                    return match Box::pin(running).await {
+                        Ok(value) => Ok(ToolCallAnswer::Value(value)),
+                        Err(BridgedCallError::Failed(why)) => Err(why.as_str().into()),
+                        Err(BridgedCallError::DecisionNeeded(needed)) => {
+                            Ok(ToolCallAnswer::DecisionNeeded(needed))
+                        }
+                    };
                 }
                 ApiCall::HttpRequest(request) => {
                     let sending = tools.send_http_request(
@@ -120,23 +124,10 @@ pub async fn tool_call(
                 ApiCall::ClonedFrom => {
                     return Ok(ToolCallAnswer::Value(json!(tools.cloned_from(*tool_id))));
                 }
-                ApiCall::ToOtherTools(call) => call,
-            };
-            let tool = tools.compiled_tool(*tool_id).await?;
-            let calling_tool = CallingTool::from_page(
-                &tools,
-                tool,
-                left_undecided,
-                allowed_for_now,
-                confirmed_target,
-            );
-            return match calling_tool.call(call).await {
-                Ok(value) => Ok(ToolCallAnswer::Value(value)),
-                Err(BridgedCallError::Failed(why)) => Err(why.as_str().into()),
-                Err(BridgedCallError::DecisionNeeded(needed)) => {
-                    Ok(ToolCallAnswer::DecisionNeeded(needed))
+                ApiCall::ToOtherTools(_) => {
+                    return Err(ONLY_OWN_CODE_CALLS_OTHER_TOOLS.into());
                 }
-            };
+            }
         }
         CallOrigin::DraftOfEditor(editor_id) => {
             let editor = editors.get(editor_id)?;
@@ -190,6 +181,15 @@ pub struct NewOperationsEvent {
 pub struct MembersChangedEvent {
     origin: CallOrigin,
     topic_id: TopicId,
+}
+
+/// Something a query the page follows read in another tool changed: which tool, it is not told.
+#[derive(Serialize, Clone, specta::Type, Event)]
+#[serde(rename_all = "camelCase")]
+#[tauri_specta(event_name = "query-outdated")]
+pub struct QueryOutdatedEvent {
+    pub origin: CallOrigin,
+    pub followed_as: String,
 }
 
 /// A draft receives none: nobody else is there.

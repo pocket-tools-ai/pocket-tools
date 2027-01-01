@@ -15,7 +15,7 @@
 //! reset it closes with `LINK_LEADS_NOWHERE`, and the page shows the tool no more.
 
 use std::{
-    collections::HashSet,
+    collections::{BTreeSet, HashSet},
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
@@ -28,13 +28,18 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{SinkExt, StreamExt, future::BoxFuture};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::{Semaphore, broadcast::error::RecvError, mpsc, oneshot};
-use tool::api::{ApiCall, HostCall, NodeCall, OwnCodeCall};
-use tool::{InviteCode, PreferredLanguages};
-use tool_node::{NodeEvent, NodeEvents, ToolNode};
+use tool::{
+    InviteCode, PreferredLanguages,
+    api::{
+        ApiCall, CallToOtherTools, HostCall, NodeCall, ONLY_OWN_CODE_CALLS_OTHER_TOOLS, OwnCodeCall,
+    },
+    queries_and_mutations::{Definition, OtherToolsError},
+};
+use tool_node::{CodeToRun, NodeEvent, NodeEvents, OtherTools, ToolNode};
 use tool_store::StoreEvent;
 
 use crate::{
@@ -238,14 +243,19 @@ async fn answer(answering: &Answering, call: ToolCall) -> Value {
         Err(error) => json!({ "kind": "result", "id": id, "error": error }),
     };
     let call = match ApiCall::parse(&call.method, &call.args) {
-        Ok(ApiCall::ToOwnCode(OwnCodeCall::Query { name, input })) => {
+        Ok(ApiCall::ToOwnCode(OwnCodeCall::Query { name, input, .. })) => {
             let answer = run_query(answering, &name, &input).await;
             return result(answer);
         }
+        // Nothing is read in other tools here.
+        Ok(ApiCall::ToOwnCode(OwnCodeCall::UnfollowQuery { .. })) => {
+            return result(Ok(Value::Null));
+        }
         Ok(ApiCall::ToOwnCode(OwnCodeCall::Mutate { .. })) => return needs_the_app(id),
         Ok(ApiCall::ToNode(call)) => call,
-        // Whoever looks has no other tools here.
-        Ok(ApiCall::ToOtherTools(call)) => return result(call.result_when_no_tool_answers()),
+        Ok(ApiCall::ToOtherTools(_)) => {
+            return result(Err(ONLY_OWN_CODE_CALLS_OTHER_TOOLS.to_string()));
+        }
         Ok(ApiCall::HttpRequest(_) | ApiCall::ExternalPage(_)) => return needs_the_app(id),
         // Only who cloned it knows.
         Ok(ApiCall::ClonedFrom) => return result(Ok(Value::Null)),
@@ -287,11 +297,36 @@ async fn run_query(answering: &Answering, name: &str, input: &Value) -> Result<V
         ReadOnlyAnswer::Answer(value) => Ok(value),
         ReadOnlyAnswer::NeedsApp => Err(NEEDS_THE_APP.to_string()),
     };
-    let texts = node.tool().texts_for(preferred);
-    let deadline = Instant::now() + QUERY_LIMIT;
-    let running = node.run_query_answered_by(name, input, &texts, deadline, answer);
-    let answered = running.await.map_err(|error| error.to_string())?;
-    Ok(json!(answered))
+    let query = node.tool().queries().get(name);
+    let query = query.ok_or_else(|| format!("this tool has no queries/{name}/"))?;
+    let code = CodeToRun {
+        input,
+        other_tools: &NoOtherTools,
+        texts: &node.tool().texts_for(preferred),
+        deadline: Instant::now() + QUERY_LIMIT,
+    };
+    let reads = Mutex::new(BTreeSet::new());
+    let note = |read| {
+        reads.lock().expect("never poisoned").insert(read);
+    };
+    let running = node.run_query_answered_by(query, code, &note, answer);
+    let output = running.await.map_err(|error| error.to_string())?;
+    let reads = reads.into_inner().expect("never poisoned");
+    Ok(json!({ "output": output, "reads": reads }))
+}
+
+/// Whoever looks has none here.
+struct NoOtherTools;
+
+impl OtherTools for NoOtherTools {
+    fn call<'a>(
+        &'a self,
+        call: CallToOtherTools,
+        _definition: &'a Definition,
+    ) -> BoxFuture<'a, Result<Value, OtherToolsError>> {
+        let answer = call.result_when_no_tool_answers();
+        Box::pin(async move { answer.map_err(OtherToolsError::Failed) })
+    }
 }
 
 fn needs_the_app(id: impl serde::Serialize) -> Value {

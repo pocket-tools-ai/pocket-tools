@@ -1,13 +1,15 @@
-use std::{borrow::Borrow, collections::BTreeMap, fmt};
+use std::{
+    borrow::Borrow,
+    collections::{BTreeMap, HashSet},
+    fmt,
+};
 
 use serde::Deserialize;
 
 use crate::{
-    FunctionHash, Genesis, Icon, Manifest, NetworkId, PreferredLanguages, ProblemKind, RulesHash,
+    DefinitionHash, Genesis, Icon, Manifest, NetworkId, PreferredLanguages, ProblemKind, RulesHash,
     Schema, ToolBundle, ToolId, ToolLanguage, ToolTexts, TopicId, Translation,
-    api::CallToOtherTools,
-    functions::{FunctionDefinition, ToolFunction},
-    queries_and_mutations::{Mutation, Query},
+    queries_and_mutations::{Code, Definition, Mutation, Query},
     sandbox::Script,
 };
 
@@ -127,8 +129,6 @@ pub struct Tool {
     pub(crate) manifest: Manifest,
     pub(crate) icon: Icon,
     pub(crate) bundle: ToolBundle,
-    pub(crate) functions: BTreeMap<Name, ToolFunction>,
-    pub(crate) external_functions: BTreeMap<Name, FunctionDefinition>,
     pub(crate) queries: BTreeMap<Name, Query>,
     pub(crate) mutations: BTreeMap<Name, Mutation>,
     pub(crate) translations: BTreeMap<ToolLanguage, Translation>,
@@ -265,16 +265,6 @@ impl Tool {
         &self.icon
     }
 
-    pub fn functions(&self) -> &BTreeMap<Name, ToolFunction> {
-        &self.functions
-    }
-
-    pub fn function(&self, definition: &FunctionHash) -> Option<&ToolFunction> {
-        self.functions
-            .values()
-            .find(|function| function.definition.hash == *definition)
-    }
-
     pub fn queries(&self) -> &BTreeMap<Name, Query> {
         &self.queries
     }
@@ -283,23 +273,53 @@ impl Tool {
         &self.mutations
     }
 
-    pub fn external_functions(&self) -> &BTreeMap<Name, FunctionDefinition> {
-        &self.external_functions
+    pub fn query_for_other_tools(&self, definition: &DefinitionHash) -> Option<&Query> {
+        self.queries
+            .values()
+            .find(|query| query.0.is_known_by(definition))
     }
 
-    pub fn external_function_called(
-        &self,
-        call: &CallToOtherTools,
-    ) -> Result<&FunctionDefinition, String> {
-        let (CallToOtherTools::CallOne { name, .. } | CallToOtherTools::CallAll { name, .. }) =
-            call;
-        let Some(definition) = self.external_functions.get(name.as_str()) else {
-            return Err(format!("there is no external-functions/{name}.json"));
-        };
-        if matches!(call, CallToOtherTools::CallAll { .. }) && !definition.is_read_only() {
-            return Err("what writes is called on one tool, with callOne".into());
-        }
-        Ok(definition)
+    pub fn mutation_for_other_tools(&self, definition: &DefinitionHash) -> Option<&Mutation> {
+        self.mutations
+            .values()
+            .find(|mutation| mutation.0.is_known_by(definition))
+    }
+
+    pub fn answers_other_tools(&self, definition: &DefinitionHash) -> bool {
+        self.query_for_other_tools(definition).is_some()
+            || self.mutation_for_other_tools(definition).is_some()
+    }
+
+    /// Each with its folder, such as `queries/list`.
+    fn own_code(&self) -> impl Iterator<Item = (String, &Code)> {
+        let queries = self.queries.iter();
+        let queries = queries.map(|(name, query)| (format!("queries/{name}"), &query.0));
+        let mutations = self.mutations.iter();
+        let mutations =
+            mutations.map(|(name, mutation)| (format!("mutations/{name}"), &mutation.0));
+        queries.chain(mutations)
+    }
+
+    /// What it has for other tools, each with its folder.
+    pub fn own_definitions(&self) -> impl Iterator<Item = (String, &Definition)> {
+        self.own_code()
+            .filter_map(|(folder, code)| Some((folder, code.definition.as_ref()?)))
+    }
+
+    /// What it calls in other tools, each once, with the first file that says so.
+    pub fn external_definitions(&self) -> impl Iterator<Item = (String, &Definition)> {
+        let mut seen = HashSet::new();
+        self.own_code()
+            .flat_map(|(folder, code)| {
+                let queries = code.external_queries.iter().map(|it| ("queries", it));
+                let mutations = code.external_mutations.iter().map(|it| ("mutations", it));
+                queries
+                    .chain(mutations)
+                    .map(move |(kind, (name, definition))| {
+                        (format!("{folder}/external-{kind}/{name}.json"), definition)
+                    })
+            })
+            .filter(move |(_, definition)| seen.insert(definition.hash))
     }
 
     pub fn translation(&self, language: &ToolLanguage) -> Option<&Translation> {
@@ -316,22 +336,32 @@ impl Tool {
         ToolTexts::new(&self.manifest, preferred, translation.cloned())
     }
 
-    /// Of a function this tool has or calls.
-    pub fn function_title_for<'a>(
+    /// Of a query or a mutation this tool has or calls.
+    pub fn title_for<'a>(
         &'a self,
         preferred: &PreferredLanguages,
-        definition: &'a FunctionDefinition,
+        definition: &'a Definition,
     ) -> &'a str {
-        let own = self.functions.iter();
-        let own = own.map(|(name, function)| (name, &function.definition));
-        let is_it = |(name, one): (&'a Name, &FunctionDefinition)| {
-            (one.hash == definition.hash).then_some(name)
-        };
-        let name = own.chain(&self.external_functions).find_map(is_it);
+        let name = self.name_of(definition);
         let title_in = |language: Option<&ToolLanguage>| {
-            self.translation(language?)?.function_titles.get(name?)
+            self.translation(language?)?.definition_titles.get(name?)
         };
         title_in(self.manifest.language_for(preferred)).unwrap_or(&definition.title)
+    }
+
+    /// That of its folder, or the one the code calls it by.
+    fn name_of(&self, definition: &Definition) -> Option<&Name> {
+        let queries = self.queries.iter().map(|(name, query)| (name, &query.0));
+        let mutations = self.mutations.iter();
+        let mutations = mutations.map(|(name, mutation)| (name, &mutation.0));
+        let own_code = queries.chain(mutations);
+        let own = own_code
+            .clone()
+            .filter_map(|(name, code)| Some((name, code.definition.as_ref()?)));
+        let external = own_code
+            .flat_map(|(_, code)| code.external_queries.iter().chain(&code.external_mutations));
+        let mut known = own.chain(external);
+        known.find_map(|(name, known)| (known.hash == definition.hash).then_some(name))
     }
 
     pub fn ui_file(&self, path: &str) -> Option<&[u8]> {

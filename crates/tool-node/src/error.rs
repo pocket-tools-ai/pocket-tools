@@ -1,6 +1,6 @@
 use tool::{
-    Author, BlobHash, BundleHash, SandboxError, TopicId, api::NotStoredForPrivateTopic,
-    functions::CallError,
+    Author, BlobHash, BundleHash, TopicId, api::NotStoredForPrivateTopic,
+    queries_and_mutations::CodeError,
 };
 use tool_store::{EphemeralRefusal, MAX_BLOB_BYTES, StoreError};
 
@@ -38,6 +38,12 @@ pub enum ToolNodeError {
     NobodysKey(Author),
     #[error("this device may only read in this private topic")]
     MayNotWrite,
+    #[error("this device may not manage this private topic")]
+    MayNotManage,
+    #[error("{0} is in this private topic already")]
+    AlreadyMember(Author),
+    #[error("{0} is not in this private topic")]
+    NotAMember(Author),
     #[error(
         "the short-lived message was not sent: only members who may write in a private topic can send in it"
     )]
@@ -57,15 +63,13 @@ pub enum ToolNodeError {
     BlobTooLarge,
     #[error("the tool's blobs could not be kept or fetched: it is not an encrypted blob")]
     NotAnEncryptedBlob,
-    #[error(transparent)]
-    Call(#[from] CallError),
-    #[error("this tool has no {0}")]
-    NoSuchCode(String),
     #[error("the input has no such file")]
     NoSuchFile,
-    #[error("the tool's code {0}")]
-    OwnCode(#[from] SandboxError),
-    #[error("only {published} of the {total} operations of this could be published: {why}")]
+    #[error(transparent)]
+    Code(#[from] CodeError),
+    #[error(
+        "only the first {published} of the {total} things this writes could be published: {why}"
+    )]
     PartlyPublished {
         published: usize,
         total: usize,

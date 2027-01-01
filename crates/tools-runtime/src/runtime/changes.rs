@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use tool::{ExternalDomain, FunctionHash, OpHash, ToolId};
+use tool::{DefinitionHash, ExternalDomain, OpHash, ToolId};
 use tool_node::KnownVersions;
 
 use super::ToolsRuntime;
@@ -23,7 +23,7 @@ pub enum ToolsChange {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ToolsSnapshot {
     records: Vec<ToolRecord>,
-    decided_permissions: HashMap<(ToolId, FunctionHash), DecidedPermissions>,
+    decided_permissions: HashMap<(ToolId, DefinitionHash), DecidedPermissions>,
     microphone_permissions: HashMap<ToolId, Permission>,
     outside_links_permissions: HashMap<ToolId, Permission>,
     external_domain_permissions: HashMap<ToolId, BTreeMap<ExternalDomain, Permission>>,

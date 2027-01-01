@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tool::{
-    FunctionHash, Op, Tool, ToolBundle, ToolId, TopicId, api::Base64, functions::ToolFunction,
+    DefinitionHash, Op, Tool, ToolBundle, ToolId, TopicId, api::Base64,
+    queries_and_mutations::Definition,
 };
 use tool_node::{ToolNode, ToolNodeError, ToolTopic};
 use tool_store::Topic;
@@ -14,7 +15,7 @@ use tool_store::Topic;
 use super::{ToolsRuntime, ToolsRuntimeError};
 use crate::personal_space::{BridgedCall, Permission, PersonalOp};
 
-const IDENTITY_FUNCTION_NAME: &str = "identity";
+const IDENTITY_QUERY_NAME: &str = "identity";
 const IDENTITY_TOPIC_TYPE: &str = "identity";
 const SET_IDENTITY_OP_TYPE: &str = "set-identity";
 
@@ -157,11 +158,11 @@ impl ToolsRuntime {
         let Some(identity_tool) = self.identity_tool_id() else {
             return Ok(Vec::new());
         };
-        let function_hash = self.identity_function_hash(identity_tool).await?;
+        let definition_hash = self.identity_definition_hash(identity_tool).await?;
         let personal = self.personal_space.contents();
         let decided = &personal.borrow().decided_permissions;
         let permission_of = |tool_id| {
-            let permissions = &decided.get(&(tool_id, function_hash))?.permissions;
+            let permissions = &decided.get(&(tool_id, definition_hash))?.permissions;
             permissions.get(&identity_tool).copied()
         };
         let tool_ids = self
@@ -191,7 +192,7 @@ impl ToolsRuntime {
         })?;
         let call = BridgedCall {
             caller: tool_id,
-            function_hash: self.identity_function_hash(target).await?,
+            definition_hash: self.identity_definition_hash(target).await?,
             target,
         };
         self.personal_space
@@ -203,12 +204,12 @@ impl ToolsRuntime {
         Ok(())
     }
 
-    async fn identity_function_hash(
+    async fn identity_definition_hash(
         &self,
         identity_tool: ToolId,
-    ) -> Result<FunctionHash, ToolsRuntimeError> {
+    ) -> Result<DefinitionHash, ToolsRuntimeError> {
         let tool = self.compiled_tool(identity_tool).await?;
-        Ok(identity_function(&tool)?.definition.hash)
+        Ok(identity_definition(&tool)?.hash)
     }
 
     pub(super) fn identity_tool_id(&self) -> Option<ToolId> {
@@ -216,11 +217,10 @@ impl ToolsRuntime {
     }
 }
 
-fn identity_function(tool: &Tool) -> Result<&ToolFunction, ToolsRuntimeError> {
-    tool.functions()
-        .iter()
-        .find(|(name, _)| name.as_str() == IDENTITY_FUNCTION_NAME)
-        .map(|(_, function)| function)
+fn identity_definition(tool: &Tool) -> Result<&Definition, ToolsRuntimeError> {
+    let identity = tool.queries().get(IDENTITY_QUERY_NAME);
+    identity
+        .and_then(|query| query.definition())
         .ok_or_else(|| {
             ToolsRuntimeError::Refused("the identity tool does not say who it is".to_string())
         })

@@ -2,13 +2,13 @@ use std::{collections::BTreeMap, path::Path};
 
 use serde_json::Value;
 use tool::{
-    api::{ApiCall, CallToOtherTools},
+    api::{ApiCall, OwnCodeCall},
     testing::TestTool,
 };
 
 use super::*;
 use crate::{
-    AllowedForNow, CallTargets, CallingTool, DecisionNeeded,
+    AllowedForNow, CallTargets, DecisionNeeded, PersonsDecisions,
     runtime::BridgedCallError,
     testing::{Device, MemRelay},
 };
@@ -72,12 +72,30 @@ async fn assert_saved(device: &Device, name: &str, avatar_jpeg: Option<&[u8]>) {
     assert_eq!(saved.map(|Base64(jpeg)| jpeg).as_deref(), avatar_jpeg);
 }
 
+async fn who_am_i(
+    device: &Device,
+    chat: ToolId,
+    decisions: &PersonsDecisions,
+) -> Result<Value, BridgedCallError> {
+    let asks = OwnCodeCall::Query {
+        name: "who-am-i".to_string(),
+        input: json!({}),
+        followed_as: None,
+    };
+    let mut answered = device.tools.run_own_code(chat, asks, decisions).await?;
+    Ok(answered["output"].take())
+}
+
 fn tool_that_calls_identity() -> TestTool {
     let files = shipped_identity_files();
-    let definition = serde_json::from_slice(&files["functions/identity/definition.json"]).unwrap();
+    let definition = serde_json::from_slice(&files["queries/identity/definition.json"]).unwrap();
     TestTool::new()
         .name("Xat")
-        .external_function("identity", &definition)
+        .query(
+            "who-am-i",
+            "export function query(input, ctx) { return ctx.queryTool('identity', {}); }",
+        )
+        .external_query("queries/who-am-i", "identity", &definition)
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -154,16 +172,12 @@ async fn a_tool_she_lets_know_gets_her_name_and_her_picture() {
     save_marta(&device).await;
     let chat = device.create(tool_that_calls_identity()).await;
     device.tools.open(chat).await.unwrap();
-    let tool = device.tools.compiled_tool(chat).await.unwrap();
-    let ask = async |allowed: Vec<AllowedForNow>| {
-        let page = CallingTool::from_page(&device.tools, tool.clone(), vec![], allowed, None);
-        let (name, input) = ("identity".to_string(), json!({}));
-        page.call(CallToOtherTools::CallOne {
-            name,
-            input,
-            options: Default::default(),
-        })
-        .await
+    let ask = async |allowed_for_now: Vec<AllowedForNow>| {
+        let decisions = PersonsDecisions {
+            allowed_for_now,
+            ..PersonsDecisions::default()
+        };
+        who_am_i(&device, chat, &decisions).await
     };
 
     let Err(BridgedCallError::DecisionNeeded(needed)) = ask(vec![]).await else {
@@ -174,7 +188,7 @@ async fn a_tool_she_lets_know_gets_her_name_and_her_picture() {
     };
     let allowed = AllowedForNow {
         caller: chat,
-        function_hash: permissions.function_hash,
+        definition_hash: permissions.definition_hash,
         call_targets: CallTargets::One,
         targets: vec![identity],
     };
@@ -192,16 +206,9 @@ async fn she_sees_who_may_know_her_and_takes_it_back() {
     save_marta(&device).await;
     let chat = device.create(tool_that_calls_identity()).await;
     device.tools.open(chat).await.unwrap();
-    let tool = device.tools.compiled_tool(chat).await.unwrap();
     let ask = async || {
-        let page = CallingTool::from_page(&device.tools, tool.clone(), vec![], vec![], None);
-        let (name, input) = ("identity".to_string(), json!({}));
-        page.call(CallToOtherTools::CallOne {
-            name,
-            input,
-            options: Default::default(),
-        })
-        .await
+        let decisions = PersonsDecisions::default();
+        who_am_i(&device, chat, &decisions).await
     };
     let Err(BridgedCallError::DecisionNeeded(needed)) = ask().await else {
         panic!("nobody asked her");
@@ -211,7 +218,7 @@ async fn she_sees_who_may_know_her_and_takes_it_back() {
     };
     let always = device.tools.set_bridged_call_permissions(
         chat,
-        permissions.function_hash,
+        permissions.definition_hash,
         vec![identity],
         vec![],
     );

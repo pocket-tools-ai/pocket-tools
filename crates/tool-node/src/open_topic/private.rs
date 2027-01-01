@@ -24,13 +24,13 @@ pub(crate) struct SyncingPrivateTopic {
 impl SyncingPrivateTopic {
     pub(crate) async fn create(
         p2panda: &p2panda::Node,
+        topic_id: TopicId,
         signed_logs: SqliteStore,
-    ) -> Result<(TopicId, Self, SpaceSubscription<Envelope>), ToolNodeError> {
+    ) -> Result<(Self, SpaceSubscription<Envelope>), ToolNodeError> {
         let (created, operations) = p2panda
-            .create_space::<Envelope>()
+            .create_space_with_id::<Envelope>(*topic_id.as_bytes())
             .await
             .map_err(ToolNodeError::space)?;
-        let topic_id = TopicId::from(*created.id().as_bytes());
         let importer = created.publisher().clone();
         let membership = Arc::new(Membership::default());
         membership.set_joined(created).await;
@@ -41,7 +41,7 @@ impl SyncingPrivateTopic {
             signed_logs,
             _joining: None,
         };
-        Ok((topic_id, syncing, operations))
+        Ok((syncing, operations))
     }
 
     /// This device waits for someone in the topic to add it.

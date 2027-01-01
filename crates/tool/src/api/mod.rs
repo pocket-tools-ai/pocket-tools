@@ -1,8 +1,9 @@
 mod calls;
 
 pub use calls::{
-    ApiCall, Base64, CallOneOptions, CallToOtherTools, CreateOperationOptions, ExternalPageCall,
-    HostCall, HttpRequest, InputFile, NodeCall, OwnCodeCall, StoreBlobOptions, StoreCall,
+    ApiCall, Base64, CallToOtherTools, CreateOperationOptions, ExternalPageCall, HostCall,
+    HttpRequest, InputFile, NodeCall, ONLY_OWN_CODE_CALLS_OTHER_TOOLS, OneToolOptions, OwnCodeCall,
+    StoreBlobOptions, StoreCall,
 };
 
 use serde::{Deserialize, Serialize};
@@ -59,11 +60,22 @@ pub struct LoggedOp {
 
 // Lowest first: `may_write` compares them.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, specta::Type,
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    specta::Type,
 )]
 #[serde(rename_all = "lowercase")]
 pub enum Access {
     Read,
+    #[default]
     Write,
     Manage,
 }

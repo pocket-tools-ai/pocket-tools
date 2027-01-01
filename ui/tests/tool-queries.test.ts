@@ -64,6 +64,12 @@ function toolPage(answer: Answer, search = '') {
 		calls,
 		itemsGrew: () =>
 			tell({ kind: 'newOperations', grown: { topicId: 'items' } }),
+		/** What the query that ran last read in another tool changed. */
+		outdated: () => {
+			const followedAs = calls.findLast(({ method }) => method === 'query')!
+				.args[2];
+			tell({ kind: 'queryOutdated', followedAs });
+		},
 		gamesGrew: () =>
 			tell({ kind: 'newOperations', grown: { topicId: 'games' } }),
 	};
@@ -120,12 +126,20 @@ test('whoever subscribes hears only what is new, until they unsubscribe', async 
 	await settled();
 	page.itemsGrew();
 	await settled();
-	assert.equal(page.calls.length, 2, 'it ran again');
+	assert.equal(
+		page.calls.filter(({ method }) => method === 'query').length,
+		2,
+		'it ran again',
+	);
 	assert.deepEqual(shown, [['pa']], 'and gave the same');
 
 	page.gamesGrew();
 	await settled();
-	assert.equal(page.calls.length, 2, 'it never read the games');
+	assert.equal(
+		page.calls.filter(({ method }) => method === 'query').length,
+		2,
+		'it never read the games',
+	);
 
 	items = ['pa', 'llet'];
 	page.itemsGrew();
@@ -135,7 +149,7 @@ test('whoever subscribes hears only what is new, until they unsubscribe', async 
 	unsubscribe();
 	page.itemsGrew();
 	await settled();
-	assert.equal(page.calls.length, 3);
+	assert.equal(page.calls.filter(({ method }) => method === 'query').length, 3);
 });
 
 test('what changes while it runs has it run once more', async () => {
@@ -198,4 +212,51 @@ test('one that fails when read once rejects', async () => {
 		throw new Error('not here yet');
 	});
 	await assert.rejects(api.get(api.query('list')), /not here yet/);
+});
+
+test('a query is followed in other tools until nobody subscribes to it', async () => {
+	let meals = ['arròs'];
+	const page = toolPage(() => ({ output: [...meals], reads: [] }));
+	const shown: unknown[] = [];
+	const unsubscribe = page.api
+		.query('meals')
+		.subscribe(output => shown.push(output));
+	page.api.query('others').subscribe(() => {});
+	await settled();
+	const ranAs = page.calls.map(({ args }) => args[2]);
+	assert.equal(new Set(ranAs).size, 2, 'each goes by a name of its own');
+
+	page.calls.pop();
+	meals = ['sopa'];
+	page.outdated();
+	await settled();
+	assert.deepEqual(shown, [['arròs'], ['sopa']]);
+
+	unsubscribe();
+	unsubscribe();
+	await settled();
+	assert.deepEqual(
+		page.calls.filter(({ method }) => method === 'unfollowQuery'),
+		[{ method: 'unfollowQuery', args: [ranAs[0]] }],
+	);
+	page.outdated();
+	await settled();
+	assert.equal(shown.length, 2);
+});
+
+test('a query stopped before it answers is unfollowed once it does', async () => {
+	let answer = () => {};
+	const page = toolPage(({ method }) =>
+		method === 'query'
+			? new Promise(
+					resolve => (answer = () => resolve({ output: 1, reads: [] })),
+				)
+			: null,
+	);
+	page.api.query('meals').subscribe(() => assert.fail('it was stopped'))();
+	await settled();
+	assert.equal(page.calls.length, 1);
+	answer();
+	await settled();
+	assert.equal(page.calls[1].method, 'unfollowQuery');
 });

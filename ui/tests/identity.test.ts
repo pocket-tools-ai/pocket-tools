@@ -2,7 +2,7 @@ import { environmentManager } from '@tanstack/query-core';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-import { call } from '../../identity/functions/identity/index.js';
+import { query } from '../../identity/queries/identity/index.js';
 import { type AvatarChange, commands } from '../src/lib/bindings.ts';
 import { queryClient } from '../src/lib/queries/client.ts';
 import {
@@ -85,5 +85,5 @@ test('the name is told though the picture is not on the device', () => {
 			throw new Error('blob picture is not on this device');
 		},
 	};
-	assert.deepEqual(call({}, ctx), { name: 'Marta' });
+	assert.deepEqual(query({}, ctx), { name: 'Marta' });
 });

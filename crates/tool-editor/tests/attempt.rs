@@ -539,17 +539,18 @@ fn a_change_to_propose_is_summed_up_from_what_the_person_changed() {
     assert!(opening.contains("<h1>Llista verda</h1>"));
 }
 
-mod functions {
+mod with_other_tools {
     use serde_json::json;
     use tool::testing::definition;
 
     use super::*;
 
-    const SCRIPT: &str = "export function call() { return {}; }";
+    const SCRIPT: &str = "export function query() { return {}; }";
 
     fn list_with_items() -> Arc<Tool> {
         let items = definition("items", json!({ "readOnlyHint": true }));
-        let list = TestTool::from(shopping_list().bundle()).function("items", &items, SCRIPT);
+        let list =
+            TestTool::from(shopping_list().bundle()).query_for_other_tools("items", &items, SCRIPT);
         Arc::new(list.compile())
     }
 
@@ -568,20 +569,24 @@ mod functions {
 
     async fn check_calling(called: Value) -> Value {
         let mut attempt = resum_with_other_tool(&list_with_items());
+        attempt.write_file("queries/ask/index.js", SCRIPT).unwrap();
         attempt
-            .write_file("external-functions/items.json", &called.to_string())
+            .write_file(
+                "queries/ask/external-queries/items.json",
+                &called.to_string(),
+            )
             .unwrap();
         report(&attempt.check(nothing_wrong()).await.unwrap())
     }
 
     #[test]
-    fn another_tool_and_its_functions_are_read_as_they_are() {
+    fn another_tool_and_its_queries_are_read_as_they_are() {
         let list = list_with_items();
         let attempt = resum_with_other_tool(&list);
         let listed = attempt.list_tools();
         assert!(listed.contains(&format!("- {} \"Compra\"", list.id())));
-        assert!(listed.contains("has functions/items"));
-        let read = attempt.read_file(Some(list.id()), "functions/items/definition.json");
+        assert!(listed.contains("has queries/items"));
+        let read = attempt.read_file(Some(list.id()), "queries/items/definition.json");
         assert!(read.unwrap().contains("readOnlyHint"));
         let unknown = tool::ToolId::of(b"no such tool");
         assert_eq!(
@@ -591,25 +596,31 @@ mod functions {
     }
 
     #[tokio::test]
-    async fn an_external_function_no_tool_has_is_noted() {
+    async fn an_external_query_no_tool_has_is_noted() {
         let same = check_calling(definition("items", json!({ "readOnlyHint": true }))).await;
         assert_eq!(same["valid"], true);
         assert!(!same["notes"].to_string().contains("no-tool-has-it"));
 
-        let another = check_calling(definition("items", json!({}))).await;
+        let mut another = definition("items", json!({ "readOnlyHint": true }));
+        another["description"] = json!("A word apart");
+        let another = check_calling(another).await;
         assert_eq!(another["valid"], true);
         let notes = another["notes"].to_string();
         assert!(notes.contains("no-tool-has-it"), "{notes}");
     }
 
     #[tokio::test]
-    async fn an_external_function_the_tool_has_itself_is_for_its_clones() {
+    async fn an_external_query_the_tool_has_itself_is_for_its_clones() {
         let mut attempt = resum_with_other_tool(&shopping_list());
         let export = definition("export-summary", json!({ "readOnlyHint": true })).to_string();
         for (path, contents) in [
-            ("functions/export-summary/definition.json", export.as_str()),
-            ("functions/export-summary/index.js", SCRIPT),
-            ("external-functions/export-summary.json", export.as_str()),
+            ("queries/ask/index.js", SCRIPT),
+            ("queries/export-summary/definition.json", export.as_str()),
+            ("queries/export-summary/index.js", SCRIPT),
+            (
+                "queries/ask/external-queries/export-summary.json",
+                export.as_str(),
+            ),
         ] {
             attempt.write_file(path, contents).unwrap();
         }
@@ -618,51 +629,54 @@ mod functions {
     }
 
     #[tokio::test]
-    async fn a_new_function_that_fails_fails_the_check() {
-        let mut takes_a_day = definition("items", json!({}));
+    async fn a_new_query_that_fails_fails_the_check() {
+        let mut takes_a_day = definition("items", json!({ "readOnlyHint": true }));
         takes_a_day["inputSchema"]["examples"] = json!([{ "day": "2026-05-04" }]);
         let check_with = async |script: &str| {
             let (mut attempt, _) = change(&Draft::of(shopping_list()), "dóna els articles");
             let definition = takes_a_day.to_string();
             attempt
-                .write_file("functions/items/definition.json", &definition)
+                .write_file("queries/items/definition.json", &definition)
                 .unwrap();
             attempt
-                .write_file("functions/items/index.js", script)
+                .write_file("queries/items/index.js", script)
                 .unwrap();
             report(&attempt.check(nothing_wrong()).await.unwrap())
         };
-        let works = "export function call({ day }) { return { on: day.slice(0, 4) }; }";
+        let works = "export function query({ day }) { return { on: day.slice(0, 4) }; }";
         assert_eq!(check_with(works).await["valid"], true);
 
-        let fails = "export function call({ day }) { return day.nothing.here; }";
+        let fails = "export function query({ day }) { return day.nothing.here; }";
         let checked = check_with(fails).await;
         assert_eq!(checked["valid"], false);
         let problem = &checked["problems"][0];
-        assert_eq!(problem["kind"], "function-fails");
+        assert_eq!(problem["kind"], "code-fails");
         let message = problem["message"].as_str().unwrap();
         assert!(message.contains("2026-05-04"), "{message}");
     }
 
     #[tokio::test]
-    async fn a_function_that_worked_and_fails_now_fails_the_check() {
-        let index = "functions/items/index.js";
+    async fn a_query_that_worked_and_fails_now_fails_the_check() {
+        let index = "queries/items/index.js";
         let having = |script: &str| {
-            let items = definition("items", json!({}));
+            let items = definition("items", json!({ "readOnlyHint": true }));
             let tool = TestTool::new().name("Compra");
-            Draft::of(Arc::new(tool.function("items", &items, script).compile()))
+            Draft::of(Arc::new(
+                tool.query_for_other_tools("items", &items, script)
+                    .compile(),
+            ))
         };
-        let fails = "export function call() { return nothing.here; }";
+        let fails = "export function query() { return nothing.here; }";
 
         let (mut attempt, _) = change(&having(SCRIPT), "canvia-la");
         attempt.write_file(index, fails).unwrap();
         let checked = report(&attempt.check(nothing_wrong()).await.unwrap());
-        assert_eq!(checked["problems"][0]["kind"], "function-fails");
+        assert_eq!(checked["problems"][0]["kind"], "code-fails");
 
         let (mut attempt, _) = change(&having(fails), "canvia una altra cosa");
         let checked = report(&attempt.check(nothing_wrong()).await.unwrap());
         assert_eq!(checked["valid"], true);
-        assert_eq!(checked["notes"][0]["kind"], "function-fails");
+        assert_eq!(checked["notes"][0]["kind"], "code-fails");
     }
 
     #[test]
@@ -671,9 +685,10 @@ mod functions {
         let shown = shown.split("```").next().unwrap();
         let shown: Value = serde_json::from_str(shown).unwrap();
         let tool = TestTool::new()
-            .external_function("planned-meals", &shown)
+            .query("ask", SCRIPT)
+            .external_query("queries/ask", "planned-meals", &shown)
             .compile();
-        assert_eq!(tool.external_functions().len(), 1);
+        assert_eq!(tool.external_definitions().count(), 1);
     }
 }
 

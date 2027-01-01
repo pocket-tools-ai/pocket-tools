@@ -348,21 +348,16 @@ impl Editor {
     }
 
     /// The coding model reads the output, so it runs on what the tool's scenarios write.
-    pub async fn try_function(
+    /// The one in `folder`, such as `queries/list`.
+    pub async fn try_query_or_mutation(
         &self,
-        function_name: &str,
+        folder: String,
         input: Value,
     ) -> Result<Value, EditorsError> {
         let running_attempt = self.running_attempt()?;
         let next = running_attempt.attempt.lock().await.next_version();
         let tool = compiled(next).await?;
-        let Some(function) = tool.functions().get(function_name).cloned() else {
-            return Err(AttemptError::NoSuchFunction(function_name.to_string()).into());
-        };
-        let trying = run_blocking(move || {
-            Ok(SimulatedBackend::with_scenario_data(tool)
-                .and_then(|backend| backend.try_function(&function, &input)))
-        });
+        let trying = run_blocking(move || Ok(SimulatedBackend::try_code(tool, &folder, input)));
         Ok(trying.await??)
     }
 

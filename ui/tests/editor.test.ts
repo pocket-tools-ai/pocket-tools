@@ -417,7 +417,7 @@ test('what the model asks for is done on the attempt, and shows while it is', as
 			'write_file',
 			'edit_file',
 			'delete_file',
-			'try_function',
+			'try_query_or_mutation',
 			'check',
 		],
 	);
@@ -440,7 +440,12 @@ test('a write that names another tool is refused, and changes nothing', async ()
 	assert.equal(result.type, 'tool_result');
 	assert.equal(result.is_error, true);
 	const writing = gateway.calls[0].body.tools.filter(({ name }: any) =>
-		['write_file', 'edit_file', 'delete_file', 'try_function'].includes(name),
+		[
+			'write_file',
+			'edit_file',
+			'delete_file',
+			'try_query_or_mutation',
+		].includes(name),
 	);
 	assert.equal(writing.length, 4);
 	for (const tool of writing)
@@ -452,7 +457,7 @@ test('every writing tool refuses another tool, does nothing, and tells the model
 		write_file: { path: 'index.html', contents: 'Hola' },
 		edit_file: { path: 'index.html', old: 'Hola', new: 'Llista' },
 		delete_file: { path: 'index.html' },
-		try_function: { name: 'f', input: {} },
+		try_query_or_mutation: { folder: 'queries/f', input: {} },
 	};
 	for (const [asks, input] of Object.entries(inputs)) {
 		const { conversation } = anEditor();
@@ -496,7 +501,7 @@ test('a question is offered the same tools as a change, the web among them', asy
 			'write_file',
 			'edit_file',
 			'delete_file',
-			'try_function',
+			'try_query_or_mutation',
 			'check',
 		],
 	);

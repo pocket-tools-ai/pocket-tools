@@ -261,6 +261,7 @@ impl ToolsRuntime {
             self.personal_space.publish(installed).await?;
         }
         locked(&self.compiled).insert(tool_id, version);
+        self.tell_followers_who_answers_changed();
         self.blobs
             .keep_running_bundles(record.network_id, &[record.bundle_hash])
             .await?;

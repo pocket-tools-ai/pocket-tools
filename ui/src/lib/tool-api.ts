@@ -1,6 +1,7 @@
 import {
 	type AllowedForNow,
 	type CallOrigin,
+	type ConfirmedChange,
 	type DecisionNeeded,
 	type EphemeralMessage,
 	type ExternalDomainToDecide,
@@ -44,6 +45,7 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 export type ToolEvent =
 	| { kind: 'newOperations'; grown: GrownLog }
 	| { kind: 'membersChanged'; topicId: string }
+	| { kind: 'queryOutdated'; followedAs: string }
 	| { kind: 'ephemeral'; message: EphemeralMessage };
 
 /** Which methods there are is the app's to know: they go through as made. */
@@ -81,7 +83,7 @@ export class ToolApi {
 		args: unknown[],
 		abandoned?: AbortSignal,
 	): Promise<unknown> {
-		const answer = await this.callApp(method, args, null);
+		const answer = await this.callApp(method, args, []);
 		if (answer.externalDomainToDecide) {
 			await this.decideExternalDomain(answer.externalDomainToDecide);
 			abandoned?.throwIfAborted();
@@ -94,16 +96,18 @@ export class ToolApi {
 	private callApp(
 		method: string,
 		args: unknown[],
-		confirmedTarget: string | null,
+		confirmed: ConfirmedChange[],
 	) {
 		return commands.toolCall(
 			this.origin,
 			method,
 			// It crossed into this window as a message, so it is JSON already.
 			args as Value[],
-			this.leftUndecided,
-			this.allowedForNow,
-			confirmedTarget,
+			{
+				leftUndecided: this.leftUndecided,
+				allowedForNow: this.allowedForNow,
+				confirmed,
+			},
 			this.externalDomainsAllowedForNow,
 		);
 	}
@@ -132,10 +136,10 @@ export class ToolApi {
 	}
 
 	private async callDeciding(method: string, args: unknown[]) {
-		let confirmedTarget: string | null = null;
+		const confirmed: ConfirmedChange[] = [];
 		for (;;) {
 			if (this.toolClosed.aborted) throw new Error('the tool was closed');
-			const answer = await this.callApp(method, args, confirmedTarget);
+			const answer = await this.callApp(method, args, confirmed);
 			const needed = answer.decisionNeeded;
 			if (!needed) return answer.value;
 			if (!this.bridgedCallDialogs) {
@@ -152,7 +156,7 @@ export class ToolApi {
 				) {
 					throw new Error('the person did not allow it');
 				}
-				confirmedTarget = needed.target;
+				confirmed.push(needed.change);
 			} else {
 				const decided = await this.bridgedCallDialogs.decidePermissions(
 					needed,
@@ -163,9 +167,9 @@ export class ToolApi {
 					continue;
 				}
 				if (decided) continue;
-				const { caller, functionHash } = needed.permissions;
+				const { caller, definitionHash } = needed.permissions;
 				const { callTargets } = needed;
-				this.leftUndecided.push({ caller, functionHash, callTargets });
+				this.leftUndecided.push({ caller, definitionHash, callTargets });
 			}
 		}
 	}
@@ -179,6 +183,9 @@ export class ToolApi {
 			}),
 			events.membersChanged.listen(({ payload: { origin, topicId } }) => {
 				if (isMine(origin)) tell({ kind: 'membersChanged', topicId });
+			}),
+			events.queryOutdated.listen(({ payload: { origin, followedAs } }) => {
+				if (isMine(origin)) tell({ kind: 'queryOutdated', followedAs });
 			}),
 			events.ephemeralMessage.listen(({ payload: { origin, message } }) => {
 				if (isMine(origin)) tell({ kind: 'ephemeral', message });

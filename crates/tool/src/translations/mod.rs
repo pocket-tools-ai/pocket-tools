@@ -36,10 +36,11 @@ pub struct ManifestTranslation {
 pub struct Translation {
     #[serde(default)]
     pub messages: BTreeMap<String, Message>,
-    /// By the name of the function, of the tool's own and of those it calls.
+    /// By the name of each query and mutation with a definition, of the tool's
+    /// own and of those it calls.
     /// Their definitions stay as they are in every language: two tools meet
     /// only on one that is word for word the same. So one copied from a tool
     /// in another language is titled here in the original one too.
     #[serde(default)]
-    pub function_titles: BTreeMap<Name, String>,
+    pub definition_titles: BTreeMap<Name, String>,
 }

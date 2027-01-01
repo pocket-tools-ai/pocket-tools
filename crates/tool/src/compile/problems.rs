@@ -46,10 +46,16 @@ pub enum ProblemKind {
     NotATitle,
     #[error("has an {0} that is not of an object: its \"type\" must be \"object\"")]
     NotAnObjectSchema(String),
-    #[error("needs both a definition.json and an index.js")]
-    IncompleteFunction,
     #[error("has the same definition as {0}")]
-    FunctionRepeated(String),
+    DefinitionRepeated(String),
+    #[error(
+        "is of a query, which only reads: its annotations must say \"readOnlyHint\": true. What writes is a mutation"
+    )]
+    QueryThatWrites,
+    #[error("is of a mutation, and its annotations say that it only reads: then it is a query")]
+    MutationThatOnlyReads,
+    #[error("is beside a query, which only reads: what calls a mutation is a mutation")]
+    QueryThatMutates,
     #[error("not valid JavaScript: {0}")]
     InvalidScript(String),
     #[error("does not export a function called {0}")]

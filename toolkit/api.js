@@ -8,6 +8,9 @@ const newOperationsHandlers = new Set();
 const liveQueries = new Set();
 const READ_ONCE = Symbol('read once');
 let lastId = 0;
+// Another page may show the same tool.
+const pageId = Math.random().toString(36).slice(2);
+let liveQueriesCount = 0;
 
 window.addEventListener('message', event => {
 	if (event.source !== window.parent) return;
@@ -17,6 +20,9 @@ window.addEventListener('message', event => {
 		tellLiveQueries({ kind: 'members', topicId: message.topicId });
 		for (const handler of membersChangedHandlers)
 			handler({ topicId: message.topicId });
+	}
+	if (message.kind === 'queryOutdated') {
+		for (const live of liveQueries) live.hearOutdated(message.followedAs);
 	}
 	if (message.kind === 'newOperations') {
 		tellLiveQueries({ kind: 'topic', topicId: message.grown.topicId });
@@ -147,8 +153,8 @@ export function offerApp() {
 /**
  * What the tool's own `queries/<name>/index.js` returns for `input`, as a
  * store with Svelte's contract: `subscribe(onOutput)` calls `onOutput(output)`
- * with it, and again each time something it read changes and it returns
- * something else. It gives back a function that stops it. Nothing runs until
+ * with it, and again each time something it read changes, in this tool or in
+ * another, and it returns something else. It gives back a function that stops it. Nothing runs until
  * someone subscribes, and nothing is given until it has run. What fails goes
  * to `onError`, and it goes on following.
  *
@@ -209,8 +215,7 @@ function followQuery(name, input, onOutput, onError = console.error) {
 	liveQueries.add(live);
 	live.run();
 	return () => {
-		liveQueries.delete(live);
-		live.stop();
+		if (liveQueries.delete(live)) live.stop();
 	};
 }
 
@@ -228,7 +233,10 @@ class LiveQuery {
 	#lastOutput;
 	#isRunning = false;
 	#changedMeanwhile = [];
+	#isOutdated = false;
 	#isStopped = false;
+	// What the app calls it by when it says that something changed elsewhere.
+	#followedAs = `${pageId}-${++liveQueriesCount}`;
 
 	constructor(name, input, onOutput, onError) {
 		this.#name = name;
@@ -239,6 +247,18 @@ class LiveQuery {
 
 	stop() {
 		this.#isStopped = true;
+		// Else once it answers: the app may not follow it yet.
+		if (!this.#isRunning) this.#unfollow();
+	}
+
+	#unfollow() {
+		call('unfollowQuery', this.#followedAs).catch(console.error);
+	}
+
+	hearOutdated(followedAs) {
+		if (followedAs !== this.#followedAs) return;
+		if (this.#isRunning) this.#isOutdated = true;
+		else this.run();
 	}
 
 	hear(changed) {
@@ -257,21 +277,28 @@ class LiveQuery {
 	async run() {
 		this.#isRunning = true;
 		this.#changedMeanwhile = [];
+		this.#isOutdated = false;
 		let answer;
 		let failure;
 		try {
-			answer = await call('query', this.#name, this.#input);
+			answer = await call('query', this.#name, this.#input, this.#followedAs);
 		} catch (error) {
 			failure = error;
 		}
 		this.#isRunning = false;
-		if (this.#isStopped) return;
+		if (this.#isStopped) {
+			this.#unfollow();
+			return;
+		}
 		this.#reads = answer?.reads ?? null;
 		if (answer) this.#tellIfNew(answer.output);
 		else callTool(this.#onError, failure);
 		// The tool may have stopped it, just now.
 		if (this.#isStopped) return;
-		if (this.#changedMeanwhile.some(changed => this.#hasRead(changed)))
+		if (
+			this.#isOutdated ||
+			this.#changedMeanwhile.some(changed => this.#hasRead(changed))
+		)
 			this.run();
 	}
 
@@ -334,7 +361,7 @@ export const createOperation = (
 
 /**
  * Keeps bytes on this device (a `Uint8Array`, an `ArrayBuffer`, a `Blob`, or
- * text in base64, as another tool's function gives them),
+ * text in base64, as another tool's query gives them),
  * `mime` saying what they are, such as 'image/jpeg', and resolves with
  * their hash. They are kept while the tool is open, until an operation
  * names them in its `blobs`: from then on they last as long as it does, and
@@ -358,26 +385,6 @@ function toBase64(bytes) {
 	}
 	return btoa(binary);
 }
-
-/**
- * Calls the function that `external-functions/<name>.json` defines on one of
- * the person's other tools, and resolves with what it returns. The app
- * asks the person which may answer the first time, over the tool, so this can
- * take as long as they do. What answers is what that tool has on this device
- * now: call again for what changes. Rejects if the tool that answers fails,
- * and if none does: no tool can, or the person lets none. With the id of a
- * tool in `tool`, only that one is asked about and may answer.
- */
-export const callOne = (name, input = {}, { tool } = {}) =>
-	call('callOne', name, input, { tool });
-
-/**
- * Calls it on every one of the person's other tools that can answer and that
- * they let, and resolves with `{ tool: { id, name }, output }[]`, with `error`
- * in place of `output` for one that failed, and empty if none answers. Only
- * for what reads: what writes is called with `callOne`.
- */
-export const callAll = (name, input = {}) => call('callAll', name, input);
 
 /** For `outside-links.js` alone: a tool has links, or calls `window.open`. */
 export const openOutsideLink = url =>
@@ -410,16 +417,16 @@ function fromBase64(base64) {
 /**
  * Resolves with the id of the person using the tool: the `author` of the
  * operations they write, and their `member` id in private topics. Their name
- * and photo come from the function `identity` of another of their tools, once
- * they allow it (`callOne`); a tool that shows them keeps its own copy. `null`
+ * and photo come from the query `identity` of another of their tools, once they
+ * allow it; a tool that shows them keeps its own copy. `null`
  * for someone only looking (`readOnly`): there, a call that would write
  * offers the app, then rejects.
  */
 export const me = () => call('me');
 
 /**
- * Resolves with the id of the tool this one was cloned from, for `callOne` to
- * ask it for what it has. Only on the device of whoever cloned it, while it
+ * Resolves with the id of the tool this one was cloned from, for a query to
+ * ask it for what it has (`ctx.queryTool`). Only on the device of whoever cloned it, while it
  * has the original: for anyone else, a tool that is no clone and one in the
  * tool editor, `null`.
  */

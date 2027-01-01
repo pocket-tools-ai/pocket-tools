@@ -4,20 +4,23 @@
 
 use std::{
     cell::RefCell,
-    collections::HashMap,
+    collections::{BTreeSet, HashMap},
     sync::Arc,
     time::{Duration, Instant},
 };
 
 use serde_json::{Value, json};
 use tool::{
-    Author, BlobHash, Op, PreferredLanguages, SandboxError, Tool, ToolId, TopicId,
+    Author, BlobHash, Op, PreferredLanguages, Tool, ToolId, TopicId,
     api::{
         Access, ApiCall, Base64, CallToOtherTools, CalledTool, CalledToolResult, HostCall,
-        InputFile, LoggedOp, Member, NodeCall, NotStoredForPrivateTopic, OwnCodeCall,
+        InputFile, LoggedOp, Member, NodeCall, NotStoredForPrivateTopic,
+        ONLY_OWN_CODE_CALLS_OTHER_TOOLS, OwnCodeCall,
     },
-    functions::{CallError, OtherToolsError, ToolFunction},
-    queries_and_mutations::{CallOfMutation, StoreInputFile},
+    queries_and_mutations::{
+        BlobToStore, BytesOfBlob, CallOfMutation, CodeError, Definition, OtherToolsError,
+        Surroundings, files_named_in,
+    },
 };
 use tool_node::NodeEvent;
 use tool_store::{
@@ -92,6 +95,24 @@ fn changes_members_of(call: &NodeCall) -> Option<TopicId> {
         ) => Some(*topic_id),
         _ => None,
     }
+}
+
+/// None of the person's data in other tools comes into an editor, where the
+/// coding model could get to see it.
+fn call_made_up_tool(call: &CallToOtherTools, definition: &Definition) -> Result<Value, String> {
+    let fits = definition.input.check(call.input());
+    fits.map_err(|mismatch| CodeError::Input(mismatch).to_string())?;
+    let output = tool_fuzzer::example_of(&definition.output)
+        .ok_or("its outputSchema allows nothing that can be made up: give it examples")?;
+    let CallToOtherTools::QueryTools { .. } = call else {
+        return Ok(output);
+    };
+    let tool = CalledTool {
+        id: ToolId::of(b"made-up tool"),
+        name: "Exemple".to_string(),
+    };
+    let result = Ok(output);
+    Ok(json!([CalledToolResult { tool, result }]))
 }
 
 impl SimulatedBackend {
@@ -208,29 +229,6 @@ impl SimulatedBackend {
         Ok(self.members.entry(*topic_id).or_default())
     }
 
-    /// None of the person's data in other tools comes into an editor, where the
-    /// coding model could get to see it.
-    fn call_made_up_tool(&self, call: &CallToOtherTools) -> Result<Value, String> {
-        let definition = self.tool().external_function_called(call)?;
-        let (CallToOtherTools::CallOne { input, .. } | CallToOtherTools::CallAll { input, .. }) =
-            call;
-        definition
-            .input
-            .check(input)
-            .map_err(|mismatch| CallError::Input(mismatch).to_string())?;
-        let output = tool_fuzzer::example_of(&definition.output)
-            .ok_or("its outputSchema allows nothing that can be made up: give it examples")?;
-        if let CallToOtherTools::CallOne { .. } = call {
-            return Ok(output);
-        }
-        let tool = CalledTool {
-            id: ToolId::of(b"made-up tool"),
-            name: "Exemple".to_string(),
-        };
-        let result = Ok(output);
-        Ok(json!([CalledToolResult { tool, result }]))
-    }
-
     pub fn answer(&mut self, call: ApiCall) -> Result<AnswerWithEvents, SimulatedBackendError> {
         let call = match call {
             ApiCall::ToNode(call) => call,
@@ -250,14 +248,8 @@ impl SimulatedBackend {
                 // It may take as long as its code does.
                 return tokio::task::block_in_place(|| self.run_own_code(call));
             }
-            ApiCall::ToOtherTools(call) => {
-                let value = self
-                    .call_made_up_tool(&call)
-                    .map_err(SimulatedBackendError::Refused)?;
-                return Ok(AnswerWithEvents {
-                    value,
-                    events: Vec::new(),
-                });
+            ApiCall::ToOtherTools(_) => {
+                return refused(ONLY_OWN_CODE_CALLS_OTHER_TOOLS);
             }
         };
         let mut store_events = self.store.events();
@@ -276,31 +268,44 @@ impl SimulatedBackend {
     ) -> Result<AnswerWithEvents, SimulatedBackendError> {
         let tool = self.tool().clone();
         let texts = tool.texts_for(&PreferredLanguages::default());
-        let deadline = Instant::now() + CODE_LIMIT;
-        let in_code = |error: SandboxError| {
-            SimulatedBackendError::Refused(format!("the tool's code {error}"))
+        let other_tools = |call: CallToOtherTools, definition: &Definition| {
+            call_made_up_tool(&call, definition).map_err(OtherToolsError::Failed)
         };
+        let surroundings = Surroundings {
+            other_tools: &other_tools,
+            texts: &texts,
+            deadline: Instant::now() + CODE_LIMIT,
+        };
+        let failed = |error: CodeError| SimulatedBackendError::Refused(error.to_string());
         match call {
-            OwnCodeCall::Query { name, input } => {
+            OwnCodeCall::UnfollowQuery { .. } => Ok(AnswerWithEvents {
+                value: Value::Null,
+                events: Vec::new(),
+            }),
+            OwnCodeCall::Query { name, input, .. } => {
                 let Some(query) = tool.queries().get(name.as_str()) else {
-                    return refused(format!("this tool has no queries/{name}/index.js"));
+                    return refused(format!("this tool has no queries/{name}/"));
                 };
                 let backend = RefCell::new(self);
                 let node = |call: NodeCall| {
                     let answered = backend.borrow_mut().answer_without_events(call);
                     answered.map_err(|error| error.to_string())
                 };
-                let answer = query
-                    .execute(&input, &node, &texts, deadline)
-                    .map_err(in_code)?;
+                let reads = RefCell::new(BTreeSet::new());
+                let note = |read| {
+                    reads.borrow_mut().insert(read);
+                };
+                let output = query
+                    .execute(&input, &node, &note, surroundings)
+                    .map_err(failed)?;
                 Ok(AnswerWithEvents {
-                    value: json!(answer),
+                    value: json!({ "output": output, "reads": *reads.borrow() }),
                     events: Vec::new(),
                 })
             }
             OwnCodeCall::Mutate { name, input, files } => {
                 let Some(mutation) = tool.mutations().get(name.as_str()) else {
-                    return refused(format!("this tool has no mutations/{name}/index.js"));
+                    return refused(format!("this tool has no mutations/{name}/"));
                 };
                 // Kept only if all of it went well.
                 let changed = RefCell::new(self.copy()?);
@@ -309,8 +314,8 @@ impl SimulatedBackend {
                 let answer_call = |call: CallOfMutation| {
                     let mut changed = changed.borrow_mut();
                     let answered = match call {
-                        CallOfMutation::StoreBlob(stored) => {
-                            changed.store_input_file(&stored, &files)
+                        CallOfMutation::StoreBlob(blob) => {
+                            changed.store_blob_of_mutation(blob, &input, &files)
                         }
                         CallOfMutation::ToNode(call) => {
                             members_changed
@@ -322,8 +327,8 @@ impl SimulatedBackend {
                     answered.map_err(|error| error.to_string())
                 };
                 let value = mutation
-                    .execute(&input, &answer_call, &texts, deadline)
-                    .map_err(in_code)?;
+                    .execute(&input, &answer_call, surroundings)
+                    .map_err(failed)?;
                 *self = changed.into_inner();
                 let events = std::iter::from_fn(|| store_events.try_recv().ok())
                     .map(NodeEvent::Store)
@@ -350,15 +355,25 @@ impl SimulatedBackend {
         })
     }
 
-    fn store_input_file(
+    fn store_blob_of_mutation(
         &mut self,
-        stored: &StoreInputFile,
+        BlobToStore { bytes, topic }: BlobToStore,
+        input: &Value,
         files: &[InputFile],
     ) -> Result<Value, SimulatedBackendError> {
-        let Some(InputFile { bytes, mime }) = files.get(stored.file).cloned() else {
-            return refused("the input has no such file");
+        let InputFile { bytes, mime } = match bytes {
+            BytesOfBlob::Given(given) => given,
+            BytesOfBlob::InputFile(place) => {
+                let file = files
+                    .get(place)
+                    .filter(|_| files_named_in(input).contains(&place));
+                let Some(file) = file else {
+                    return refused("the input has no such file");
+                };
+                file.clone()
+            }
         };
-        Ok(json!(self.store_blob(bytes.0, mime, stored.topic)?))
+        Ok(json!(self.store_blob(bytes.0, mime, topic)?))
     }
 
     fn answer_mutation(&mut self, call: NodeCall) -> Result<Value, SimulatedBackendError> {
@@ -375,32 +390,33 @@ impl SimulatedBackend {
         self.answer_without_events(call)
     }
 
-    pub fn try_function(
-        self,
-        function: &ToolFunction,
-        input: &Value,
+    /// Runs, on what the tool's scenarios write, the query or mutation in
+    /// `folder`, such as `queries/list`. Nothing it writes is kept.
+    pub fn try_code(
+        tool: Arc<Tool>,
+        folder: &str,
+        input: Value,
     ) -> Result<Value, SimulatedBackendError> {
-        let texts = self.store.tool().texts_for(&PreferredLanguages::default());
-        let backend = RefCell::new(self);
-        let node = |call: NodeCall| {
-            let answered = backend.borrow_mut().answer_without_events(call);
-            answered.map_err(|error| error.to_string())
+        let call = match folder.split_once('/') {
+            Some(("queries", name)) => OwnCodeCall::Query {
+                name: name.to_string(),
+                input,
+                followed_as: None,
+            },
+            Some(("mutations", name)) => OwnCodeCall::Mutate {
+                name: name.to_string(),
+                input,
+                files: Vec::new(),
+            },
+            _ => return refused(format!("{folder} is not in queries/ nor in mutations/")),
         };
-        let other_tools = |call: CallToOtherTools| {
-            let made_up = backend.borrow().call_made_up_tool(&call);
-            made_up.map_err(OtherToolsError::Failed)
-        };
-        let deadline = Instant::now() + CODE_LIMIT;
-        let executed = function
-            .execute(input, &node, &other_tools, &texts, deadline)
-            .map_err(|error| SimulatedBackendError::Refused(error.to_string()))?;
-        for operation in executed.operations_to_create {
-            let create_operation = NodeCall::Host(operation.into());
-            backend
-                .borrow_mut()
-                .answer_without_events(create_operation)?;
-        }
-        Ok(executed.output)
+        let is_query = matches!(call, OwnCodeCall::Query { .. });
+        let mut answered = SimulatedBackend::with_scenario_data(tool)?.run_own_code(call)?;
+        Ok(if is_query {
+            answered.value["output"].take()
+        } else {
+            answered.value
+        })
     }
 
     fn answer_without_events(&mut self, call: NodeCall) -> Result<Value, SimulatedBackendError> {
@@ -471,8 +487,17 @@ impl SimulatedBackend {
                 access,
             } => json!(self.add_member(&topic_id, &key_bundle, access)?),
             HostCall::RemoveMember { topic_id, member } => {
-                let members = self.members_if_manager(&topic_id)?;
+                // Anyone may leave.
+                let members = if member == self.me {
+                    self.members.entry(topic_id).or_default()
+                } else {
+                    self.members_if_manager(&topic_id)?
+                };
+                let members_count = members.len();
                 members.retain(|other| other.member != member);
+                if members.len() == members_count {
+                    return refused(format!("{member} is not in this private topic"));
+                }
                 Value::Null
             }
         })
@@ -556,7 +581,9 @@ impl SimulatedBackend {
             },
             None => Author::fictional(key_bundle),
         };
-        members.retain(|other| other.member != member);
+        if members.iter().any(|other| other.member == member) {
+            return refused(format!("{member} is in this private topic already"));
+        }
         members.push(Member { member, access });
         Ok(member)
     }
