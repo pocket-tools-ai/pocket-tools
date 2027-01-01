@@ -1,5 +1,6 @@
 use tool::{
-    Author, BlobHash, BundleHash, TopicId, api::NotStoredForPrivateTopic, functions::CallError,
+    Author, BlobHash, BundleHash, SandboxError, TopicId, api::NotStoredForPrivateTopic,
+    functions::CallError,
 };
 use tool_store::{EphemeralRefusal, MAX_BLOB_BYTES, StoreError};
 
@@ -58,6 +59,19 @@ pub enum ToolNodeError {
     NotAnEncryptedBlob,
     #[error(transparent)]
     Call(#[from] CallError),
+    #[error("this tool has no {0}")]
+    NoSuchCode(String),
+    #[error("the tool's code {0}")]
+    OwnCode(#[from] SandboxError),
+    #[error("it may write {0} operations at once")]
+    TooManyOperations(usize),
+    #[error("only {published} of the {total} operations of this could be published: {why}")]
+    PartlyPublished {
+        published: usize,
+        total: usize,
+        #[source]
+        why: Box<ToolNodeError>,
+    },
     #[error(transparent)]
     Version(#[from] VersionRefusal),
     #[error(transparent)]

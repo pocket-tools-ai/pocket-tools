@@ -205,14 +205,19 @@ impl ToolTopic {
     ) -> Result<OpHash, ToolNodeError> {
         let topics = &self.topics;
         let id = self.id();
-        topics.blobs.has_all(&blobs).await?;
-        if self.is_private() {
-            self.check_stored_for_this_topic(&blobs)?;
-        }
+        self.check_can_name(&blobs).await?;
         let envelope =
             validated_envelope_to_publish(&topics.store, &topics.me, &id, op_type, payload, blobs)?;
         let publishing = Box::pin(self.open.publish(envelope.clone()));
         publish_and_ingest(&topics.store, &id, &envelope, ingest_envelope, publishing).await
+    }
+
+    pub(crate) async fn check_can_name(&self, blobs: &[BlobHash]) -> Result<(), ToolNodeError> {
+        self.topics.blobs.has_all(blobs).await?;
+        if self.is_private() {
+            self.check_stored_for_this_topic(blobs)?;
+        }
+        Ok(())
     }
 
     /// Any other blob is not encrypted, or not for these members.

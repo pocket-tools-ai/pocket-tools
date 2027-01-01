@@ -10,12 +10,14 @@ use crate::{
     bundle::{
         layout::{
             self, DEFINITION_FILE, EPHEMERAL_DIR, EXTERNAL_FUNCTIONS_DIR, FUNCTION_CODE_FILE,
-            FUNCTIONS_DIR, OpTypeFiles, RULES_DIR, SCHEMA_FILE, TOPIC_CONFIG_FILE, TOPICS_DIR,
-            TopicTypeFiles, VALIDATE_FILE, is_a_rule, is_written_only_by_the_app,
+            FUNCTIONS_DIR, MUTATIONS_DIR, OpTypeFiles, QUERIES_DIR, RULES_DIR, SCHEMA_FILE,
+            TOPIC_CONFIG_FILE, TOPICS_DIR, TopicTypeFiles, VALIDATE_FILE, is_a_rule,
+            is_written_only_by_the_app,
         },
         lineage,
     },
     functions::{FunctionDefinition, ToolFunction},
+    queries_and_mutations::{Mutation, Query},
     sandbox::Script,
     translations::translations,
 };
@@ -71,6 +73,12 @@ fn compile_what_works(bundle: ToolBundle) -> (Option<Tool>, Vec<Problem>) {
     add_notifications(files, &rules_files, &mut topic_types, &mut problems);
     let functions = functions(files, &mut problems);
     let external_functions = external_functions(files, &mut problems);
+    let queries = scripts_in(QUERIES_DIR, "query", files, &mut problems)
+        .map(|(name, script)| (name, Query { script }))
+        .collect();
+    let mutations = scripts_in(MUTATIONS_DIR, "mutate", files, &mut problems)
+        .map(|(name, script)| (name, Mutation { script }))
+        .collect();
     let mut history = BTreeMap::new();
     for (hash, earlier_files) in lineage::history(files, &mut problems) {
         let prefix = format!("{}{hash}/", layout::HISTORY_DIR);
@@ -129,6 +137,8 @@ fn compile_what_works(bundle: ToolBundle) -> (Option<Tool>, Vec<Problem>) {
         bundle,
         functions,
         external_functions,
+        queries,
+        mutations,
         translations,
     });
     (tool, problems)
@@ -162,6 +172,22 @@ fn functions(
         functions.insert(name, ToolFunction { definition, script });
     }
     functions
+}
+
+fn scripts_in(
+    dir: &str,
+    function: &str,
+    files: &BTreeMap<String, Vec<u8>>,
+    problems: &mut Vec<Problem>,
+) -> impl Iterator<Item = (Name, Script)> + use<> {
+    let mut scripts = Vec::new();
+    for (name, source) in layout::sources_in(dir, files, problems) {
+        let file = format!("{dir}{name}.js");
+        if let Some(script) = compiled_script(source, function, file, problems) {
+            scripts.push((name, script));
+        }
+    }
+    scripts.into_iter()
 }
 
 fn external_functions(

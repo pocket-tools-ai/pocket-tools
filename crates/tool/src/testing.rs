@@ -135,6 +135,14 @@ impl TestTool {
         .file(&format!("functions/{name}/index.js"), source)
     }
 
+    pub fn query(self, name: &str, source: impl AsRef<[u8]>) -> Self {
+        self.file(&format!("queries/{name}.js"), source)
+    }
+
+    pub fn mutation(self, name: &str, source: impl AsRef<[u8]>) -> Self {
+        self.file(&format!("mutations/{name}.js"), source)
+    }
+
     pub fn external_function(self, name: &str, definition: &Value) -> Self {
         self.file(
             &format!("external-functions/{name}.json"),

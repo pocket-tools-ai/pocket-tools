@@ -19,6 +19,8 @@ pub(crate) const SCENARIOS_PATH: &str = "scenarios.json";
 
 pub(crate) const RULES_DIR: &str = "rules/";
 pub(crate) const FUNCTIONS_DIR: &str = "functions/";
+pub(crate) const QUERIES_DIR: &str = "queries/";
+pub(crate) const MUTATIONS_DIR: &str = "mutations/";
 pub(crate) const EXTERNAL_FUNCTIONS_DIR: &str = "external-functions/";
 pub const GENESIS_PATH: &str = "genesis.json";
 pub(crate) const TOPICS_DIR: &str = "topics/";
@@ -119,6 +121,8 @@ fn has_a_place(path: &str, manifest: &Manifest) -> bool {
             TRANSLATIONS_DIR,
             FUNCTIONS_DIR,
             EXTERNAL_FUNCTIONS_DIR,
+            QUERIES_DIR,
+            MUTATIONS_DIR,
             HISTORY_DIR,
         ]
         .iter()
@@ -250,6 +254,33 @@ pub(crate) fn function_files(
     functions
 }
 
+/// Of `queries/` or `mutations/`, by their names.
+pub(crate) fn sources_in(
+    dir: &str,
+    files: &BTreeMap<String, Vec<u8>>,
+    problems: &mut Vec<Problem>,
+) -> BTreeMap<Name, String> {
+    let read = |path: &str, inside: &str| {
+        let name = inside
+            .strip_suffix(".js")
+            .ok_or(ProblemKind::UnexpectedFile)?;
+        Ok((Name::parse(name)?, read_text(files, path)?))
+    };
+    let mut sources = BTreeMap::new();
+    for path in files.keys() {
+        let Some(inside) = path.strip_prefix(dir) else {
+            continue;
+        };
+        match read(path, inside) {
+            Ok((name, source)) => {
+                sources.insert(name, source);
+            }
+            Err(kind) => problems.push(Problem::new(path, kind)),
+        }
+    }
+    sources
+}
+
 pub(crate) fn external_function_files(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
@@ -291,9 +322,15 @@ pub(crate) fn names_of_functions(files: &BTreeMap<String, Vec<u8>>) -> BTreeSet<
 
 pub(crate) fn is_code(path: &str) -> bool {
     path.ends_with(".js")
-        && [UI_DIR, NOTIFICATIONS_DIR, FUNCTIONS_DIR]
-            .iter()
-            .any(|dir| path.starts_with(dir))
+        && [
+            UI_DIR,
+            NOTIFICATIONS_DIR,
+            FUNCTIONS_DIR,
+            QUERIES_DIR,
+            MUTATIONS_DIR,
+        ]
+        .iter()
+        .any(|dir| path.starts_with(dir))
 }
 
 pub fn is_a_translation(path: &str) -> bool {

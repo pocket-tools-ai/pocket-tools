@@ -7,6 +7,7 @@ use crate::{
     Schema, ToolBundle, ToolId, ToolLanguage, ToolTexts, TopicId, Translation,
     api::CallToOtherTools,
     functions::{FunctionDefinition, ToolFunction},
+    queries_and_mutations::{Mutation, Query},
     sandbox::Script,
 };
 
@@ -128,6 +129,8 @@ pub struct Tool {
     pub(crate) bundle: ToolBundle,
     pub(crate) functions: BTreeMap<Name, ToolFunction>,
     pub(crate) external_functions: BTreeMap<Name, FunctionDefinition>,
+    pub(crate) queries: BTreeMap<Name, Query>,
+    pub(crate) mutations: BTreeMap<Name, Mutation>,
     pub(crate) translations: BTreeMap<ToolLanguage, Translation>,
 }
 
@@ -270,6 +273,14 @@ impl Tool {
         self.functions
             .values()
             .find(|function| function.definition.hash == *definition)
+    }
+
+    pub fn queries(&self) -> &BTreeMap<Name, Query> {
+        &self.queries
+    }
+
+    pub fn mutations(&self) -> &BTreeMap<Name, Mutation> {
+        &self.mutations
     }
 
     pub fn external_functions(&self) -> &BTreeMap<Name, FunctionDefinition> {

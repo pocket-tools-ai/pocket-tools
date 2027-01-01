@@ -17,7 +17,7 @@
 use std::{
     collections::HashSet,
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use axum::{
@@ -32,7 +32,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::{broadcast::error::RecvError, mpsc, oneshot};
-use tool::api::{ApiCall, HostCall, NodeCall};
+use tool::api::{ApiCall, HostCall, NodeCall, OwnCodeCall};
 use tool::{InviteCode, PreferredLanguages};
 use tool_node::{NodeEvent, NodeEvents, ToolNode};
 use tool_store::StoreEvent;
@@ -45,6 +45,8 @@ use crate::{
 /// More than any call of the tool API that only reads.
 const MAX_MESSAGE_BYTES: usize = 64 * 1024;
 const CALLS_AT_ONCE: usize = 16;
+/// Anyone may run one: less than the app gives it.
+const QUERY_LIMIT: Duration = Duration::from_secs(5);
 /// The page knows it by this number too.
 pub const NEWER_VERSION: u16 = 4000;
 /// And by this one.
@@ -188,8 +190,9 @@ async fn serve_page_socket(
                 break;
             };
             let (node, tell, topics) = (node.clone(), tell.clone(), topics.clone());
+            let preferred = preferred.clone();
             tokio::spawn(async move {
-                let answer = answer(&node, call, &topics).await;
+                let answer = answer(&node, call, &topics, &preferred).await;
                 let _ = tell.send(answer).await;
                 drop(permit);
             });
@@ -214,13 +217,23 @@ async fn serve_page_socket(
     drop(watching);
 }
 
-async fn answer(node: &ToolNode, call: ToolCall, topics: &PageTopics) -> Value {
+async fn answer(
+    node: &ToolNode,
+    call: ToolCall,
+    topics: &PageTopics,
+    preferred: &PreferredLanguages,
+) -> Value {
     let id = call.id;
     let result = |outcome: Result<Value, String>| match outcome {
         Ok(value) => json!({ "kind": "result", "id": id, "value": value }),
         Err(error) => json!({ "kind": "result", "id": id, "error": error }),
     };
     let call = match ApiCall::parse(&call.method, &call.args) {
+        Ok(ApiCall::ToOwnCode(OwnCodeCall::Query { name, input })) => {
+            let answer = run_query(node, &name, &input, topics, preferred).await;
+            return result(answer);
+        }
+        Ok(ApiCall::ToOwnCode(OwnCodeCall::Mutate { .. })) => return needs_the_app(id),
         Ok(ApiCall::ToNode(call)) => call,
         // Whoever looks has no other tools here.
         Ok(ApiCall::ToOtherTools(call)) => return result(call.result_when_no_tool_answers()),
@@ -234,12 +247,38 @@ async fn answer(node: &ToolNode, call: ToolCall, topics: &PageTopics) -> Value {
         ReadOnlyAnswer::Answer(value) => return result(Ok(value)),
         ReadOnlyAnswer::NeedsApp => return needs_the_app(id),
     };
-    if let NodeCall::Host(HostCall::Topic { topic_type, key }) = &call
-        && let Err(refused) = topics.open(topic_type, key)
-    {
-        return result(Err(refused));
+    result(answer_reading(node, call, topics).await)
+}
+
+async fn answer_reading(
+    node: &ToolNode,
+    call: NodeCall,
+    topics: &PageTopics,
+) -> Result<Value, String> {
+    if let NodeCall::Host(HostCall::Topic { topic_type, key }) = &call {
+        topics.open(topic_type, key)?;
     }
-    result(node.answer(call).await.map_err(|error| error.to_string()))
+    node.answer(call).await.map_err(|error| error.to_string())
+}
+
+/// What it reads is answered as the page itself would be.
+async fn run_query(
+    node: &ToolNode,
+    name: &str,
+    input: &Value,
+    topics: &PageTopics,
+    preferred: &PreferredLanguages,
+) -> Result<Value, String> {
+    let answer = async |call| match decide_for_viewer(call) {
+        ReadOnlyAnswer::Ask(call) => answer_reading(node, call, topics).await,
+        ReadOnlyAnswer::Answer(value) => Ok(value),
+        ReadOnlyAnswer::NeedsApp => Err(NEEDS_THE_APP.to_string()),
+    };
+    let texts = node.tool().texts_for(preferred);
+    let deadline = Instant::now() + QUERY_LIMIT;
+    let running = node.run_query_answered_by(name, input, &texts, deadline, answer);
+    let answered = running.await.map_err(|error| error.to_string())?;
+    Ok(json!(answered))
 }
 
 fn needs_the_app(id: impl serde::Serialize) -> Value {

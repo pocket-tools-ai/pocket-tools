@@ -248,6 +248,11 @@ impl CallingTool {
         let Some(function) = target.function(&definition.hash) else {
             return Err("it no longer answers this".into());
         };
+        let _mutating = if definition.is_read_only() {
+            None
+        } else {
+            Some(self.tools.mutating.lock().await)
+        };
         let deadline = self
             .deadline
             .unwrap_or_else(|| Instant::now() + ANSWER_LIMIT);

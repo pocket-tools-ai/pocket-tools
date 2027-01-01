@@ -9,6 +9,7 @@ mod http_requests;
 mod identity;
 mod invites;
 mod microphone;
+mod mutations;
 mod networks;
 mod outside_links;
 mod shared_bundles;
@@ -109,6 +110,9 @@ pub struct ToolsRuntime {
     compiled: Arc<Mutex<HashMap<ToolId, Arc<Tool>>>>,
     /// Held during each change to a tool's files or record.
     changing: Arc<tokio::sync::Mutex<()>>,
+    /// Held while what writes runs, whichever tool it is of, so that what it
+    /// read is still so when it writes.
+    mutating: Arc<tokio::sync::Mutex<()>>,
     /// Also of tools whose network is closed.
     known_versions: Arc<tokio::sync::watch::Sender<HashMap<ToolId, KnownVersions>>>,
     catching_up: Arc<AtomicBool>,
@@ -175,6 +179,7 @@ impl ToolsRuntime {
             tool_events: sending,
             compiled: Arc::default(),
             changing: Arc::default(),
+            mutating: Arc::default(),
             known_versions: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
             catching_up: Arc::default(),
             followed_topics_may_have_changed: Arc::new(tokio::sync::watch::Sender::new(())),

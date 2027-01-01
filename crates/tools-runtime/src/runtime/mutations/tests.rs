@@ -1,0 +1,72 @@
+use serde_json::{Value, json};
+use tool::{ToolId, api::OwnCodeCall};
+
+use crate::{
+    ToolsRuntimeError,
+    testing::{Device, MemRelay, shopping_list},
+};
+
+/// Adds one more than there are, after a while in which another could too.
+const COUNTS_AND_ADDS: &str = "export function mutate(input, ctx) {
+    const topic = ctx.topic('items');
+    const count = ctx.allLogsForTopic(topic).reduce((sum, log) => sum + log.length, 0);
+    for (let i = 0; i < 300000; i += 1);
+    ctx.createOperation(topic, 'add-item', { text: `${count + 1}` });
+    return count + 1;
+}";
+
+const TEXTS: &str = "export function query(input, ctx) {
+    const topic = ctx.topic('items');
+    return ctx.allLogsForTopic(topic)
+        .flatMap(log => ctx.getLog(topic, log.logId, 0, log.length))
+        .map(op => op.payload.text);
+}";
+
+async fn run(device: &Device, tool: ToolId, call: OwnCodeCall) -> Result<Value, ToolsRuntimeError> {
+    device.tools.run_own_code(tool, call).await
+}
+
+fn count_and_add() -> OwnCodeCall {
+    OwnCodeCall::Mutate {
+        name: "count-and-add".to_string(),
+        input: json!({}),
+        files: vec![],
+    }
+}
+
+fn texts() -> OwnCodeCall {
+    OwnCodeCall::Query {
+        name: "texts".to_string(),
+        input: json!({}),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_mutation_read_is_still_so_when_it_writes() {
+    let relay = MemRelay::default();
+    let device = Device::new(&relay).await;
+    let list = shopping_list()
+        .query("texts", TEXTS)
+        .mutation("count-and-add", COUNTS_AND_ADDS);
+    let list = device.create(list).await;
+    device.tools.open(list).await.unwrap();
+
+    let at_once = (0..8).map(|_| run(&device, list, count_and_add()));
+    for done in futures::future::join_all(at_once).await {
+        done.unwrap();
+    }
+
+    let answered = run(&device, list, texts()).await.unwrap();
+    let expected: Vec<String> = (1..=8).map(|count| count.to_string()).collect();
+    assert_eq!(answered["output"], json!(expected));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_an_open_tool_runs_its_code() {
+    let relay = MemRelay::default();
+    let device = Device::new(&relay).await;
+    let list = device.create(shopping_list().query("texts", TEXTS)).await;
+    device.tools.close(list).await;
+    let refused = run(&device, list, texts()).await;
+    assert!(matches!(refused, Err(ToolsRuntimeError::NotOpen(_))));
+}

@@ -11,6 +11,7 @@ mod node;
 mod open_topic;
 mod p2panda_ids;
 mod peers;
+mod queries_and_mutations;
 mod relay;
 #[cfg(feature = "testing")]
 pub mod testing;
