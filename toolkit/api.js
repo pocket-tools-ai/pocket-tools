@@ -154,7 +154,7 @@ export const query = async (name, input = {}) =>
  * Runs the tool's own `mutations/<name>.js` and resolves with what it returns,
  * once all it wrote is published. Rejects if it throws or the tool's rules
  * refuse what it writes: then nothing was published. `input` is JSON, and can
- * have files (`Blob`, `File`) anywhere in it: the mutation keeps them with
+ * have files (`Blob`, `File`, `Uint8Array`) anywhere in it: the mutation keeps them with
  * `ctx.storeBlob(input.photo, { topic })`.
  */
 export async function mutate(name, input = {}) {
@@ -171,6 +171,8 @@ export async function mutate(name, input = {}) {
 }
 
 function replaceFiles(value, files) {
+	if (value instanceof ArrayBuffer || ArrayBuffer.isView(value))
+		value = new Blob([value]);
 	if (value instanceof Blob) return { $file: files.push(value) - 1 };
 	if (Array.isArray(value)) return value.map(item => replaceFiles(item, files));
 	if (value === null || typeof value !== 'object') return value;

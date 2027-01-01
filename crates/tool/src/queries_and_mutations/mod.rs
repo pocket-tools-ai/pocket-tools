@@ -42,7 +42,7 @@ const METHODS_ONLY_OF_A_MUTATION: [&str; 7] = [
     "removeMember",
 ];
 /// Not the page's, which gives bytes: here it is given one of the input's files.
-pub const STORE_BLOB: &str = "storeBlob";
+const STORE_BLOB: &str = "storeBlob";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Query {

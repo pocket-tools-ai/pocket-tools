@@ -26,7 +26,7 @@ use tool_store::{
 
 const KEY_BUNDLE_PREFIX: &str = "simulated-key-bundle:";
 
-const TRIED_FUNCTION_LIMIT: Duration = Duration::from_secs(30);
+const CODE_LIMIT: Duration = Duration::from_secs(30);
 
 #[derive(thiserror::Error, Debug)]
 pub enum SimulatedBackendError {
@@ -246,7 +246,10 @@ impl SimulatedBackend {
                     "there is no network while the tool is checked".to_string(),
                 ));
             }
-            ApiCall::ToOwnCode(call) => return self.run_own_code(call),
+            ApiCall::ToOwnCode(call) => {
+                // It may take as long as its code does.
+                return tokio::task::block_in_place(|| self.run_own_code(call));
+            }
             ApiCall::ToOtherTools(call) => {
                 let value = self
                     .call_made_up_tool(&call)
@@ -273,7 +276,7 @@ impl SimulatedBackend {
     ) -> Result<AnswerWithEvents, SimulatedBackendError> {
         let tool = self.tool().clone();
         let texts = tool.texts_for(&PreferredLanguages::default());
-        let deadline = Instant::now() + TRIED_FUNCTION_LIMIT;
+        let deadline = Instant::now() + CODE_LIMIT;
         let in_code = |error: SandboxError| {
             SimulatedBackendError::Refused(format!("the tool's code {error}"))
         };
@@ -387,7 +390,7 @@ impl SimulatedBackend {
             let made_up = backend.borrow().call_made_up_tool(&call);
             made_up.map_err(OtherToolsError::Failed)
         };
-        let deadline = Instant::now() + TRIED_FUNCTION_LIMIT;
+        let deadline = Instant::now() + CODE_LIMIT;
         let executed = function
             .execute(input, &node, &other_tools, &texts, deadline)
             .map_err(|error| SimulatedBackendError::Refused(error.to_string()))?;

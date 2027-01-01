@@ -70,3 +70,29 @@ async fn only_an_open_tool_runs_its_code() {
     let refused = run(&device, list, texts()).await;
     assert!(matches!(refused, Err(ToolsRuntimeError::NotOpen(_))));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tool_closed_halfway_publishes_all_its_mutation_wrote() {
+    let relay = MemRelay::default();
+    let device = Device::new(&relay).await;
+    let adds_many = "export function mutate(input, ctx) {
+        for (let i = 0; i < 40; i += 1)
+            ctx.createOperation(ctx.topic('items'), 'add-item', { text: `${i}` });
+        return null;
+    }";
+    let list = shopping_list()
+        .query("texts", TEXTS)
+        .mutation("count-and-add", adds_many);
+    let list = device.create(list).await;
+    device.tools.open(list).await.unwrap();
+
+    let (written, ()) = tokio::join!(run(&device, list, count_and_add()), async {
+        tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+        device.tools.close(list).await;
+    });
+    written.unwrap();
+
+    device.tools.open(list).await.unwrap();
+    let answered = run(&device, list, texts()).await.unwrap();
+    assert_eq!(answered["output"].as_array().unwrap().len(), 40);
+}

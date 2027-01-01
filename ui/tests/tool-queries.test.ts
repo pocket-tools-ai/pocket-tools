@@ -83,13 +83,17 @@ test('a mutation takes the files out of its input', async () => {
 	const added = await api.mutate('add', {
 		text: 'pa',
 		photos: [photo],
+		bytes: new Uint8Array([104, 105]),
 		left: undefined,
 	});
 	assert.equal(added, 'added');
 	assert.deepEqual(calls[0].args, [
 		'add',
-		{ text: 'pa', photos: [{ $file: 0 }] },
-		[{ bytes: btoa('hola'), mime: 'image/png' }],
+		{ text: 'pa', photos: [{ $file: 0 }], bytes: { $file: 1 } },
+		[
+			{ bytes: btoa('hola'), mime: 'image/png' },
+			{ bytes: btoa('hi'), mime: '' },
+		],
 	]);
 });
 

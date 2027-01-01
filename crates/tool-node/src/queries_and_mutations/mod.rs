@@ -59,7 +59,7 @@ impl ToolNode {
         let mutation = self.tool().mutations().get(name);
         let mutation =
             mutation.ok_or_else(|| ToolNodeError::NoSuchCode(format!("mutations/{name}.js")))?;
-        let writes = UnpublishedWrites::on_a_copy_of(self)?;
+        let writes = tokio::task::block_in_place(|| UnpublishedWrites::on_a_copy_of(self))?;
         let runtime = tokio::runtime::Handle::current();
         let answer = |call: CallOfMutation| {
             let answered = runtime.block_on(async {
@@ -81,8 +81,7 @@ impl ToolNode {
         stored: &StoreInputFile,
         files: &[InputFile],
     ) -> Result<Value, ToolNodeError> {
-        let file = files.get(stored.file);
-        let file = file.ok_or_else(|| ToolNodeError::NoSuchCode("file in the input".into()))?;
+        let file = files.get(stored.file).ok_or(ToolNodeError::NoSuchFile)?;
         let hash = self
             .store_blob(file.bytes.0.clone(), &file.mime, stored.topic)
             .await?;

@@ -27,11 +27,17 @@ impl ToolsRuntime {
             OwnCodeCall::Mutate { name, input, files } => {
                 let _mutating = self.mutating.lock().await;
                 // Only now: it may have moved to another version meanwhile.
-                let node = self.node_of_open_tool(tool_id).await?;
-                let texts = node.tool().texts_for(&self.preferred_languages());
-                let deadline = Instant::now() + OWN_CODE_LIMIT;
-                let running = node.run_mutation(&name, &input, &files, &texts, deadline);
-                Ok(running.await?)
+                self.node_of_open_tool(tool_id).await?;
+                let tool = self.compiled_tool(tool_id).await?;
+                let texts = tool.texts_for(&self.preferred_languages());
+                // As work on the node, which then stays open until all of it is
+                // published, also if the person closes the tool.
+                let running = self.with_node(tool, async |node| {
+                    let deadline = Instant::now() + OWN_CODE_LIMIT;
+                    node.run_mutation(&name, &input, &files, &texts, deadline)
+                        .await
+                });
+                Ok(running.await??)
             }
         }
     }

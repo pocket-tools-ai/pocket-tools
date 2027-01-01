@@ -15,6 +15,7 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::get,
 };
+use tokio::sync::Semaphore;
 use tool::{InviteCode, ToolId};
 use tool_node::{RelayUrl, Relays};
 use tool_relay::InviteLinks;
@@ -100,6 +101,8 @@ pub struct Limits {
     pub check_link_every: Duration,
     pub max_open_tools: usize,
     pub topics_per_page: usize,
+    /// Of all the pages: each takes a thread and up to 64 MB.
+    pub queries_at_once: usize,
 }
 
 impl Default for Limits {
@@ -111,6 +114,7 @@ impl Default for Limits {
             check_link_every: Duration::from_secs(10),
             max_open_tools: 64,
             topics_per_page: 64,
+            queries_at_once: 4,
         }
     }
 }
@@ -119,6 +123,7 @@ impl Default for Limits {
 struct AppState {
     open_tools: OpenTools,
     config: Arc<Config>,
+    turns_to_query: Arc<Semaphore>,
 }
 
 pub async fn router(config: Config) -> anyhow::Result<(Router, OpenTools)> {
@@ -127,6 +132,7 @@ pub async fn router(config: Config) -> anyhow::Result<(Router, OpenTools)> {
     open_tools.start_looking_after_open_tools();
     let state = AppState {
         open_tools: open_tools.clone(),
+        turns_to_query: Arc::new(Semaphore::new(config.limits.queries_at_once)),
         config,
     };
     // Each socket may open a tool's node, the costly part.

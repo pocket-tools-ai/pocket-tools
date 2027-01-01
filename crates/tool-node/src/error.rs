@@ -61,6 +61,8 @@ pub enum ToolNodeError {
     Call(#[from] CallError),
     #[error("this tool has no {0}")]
     NoSuchCode(String),
+    #[error("the input has no such file")]
+    NoSuchFile,
     #[error("the tool's code {0}")]
     OwnCode(#[from] SandboxError),
     #[error("it may write {0} operations at once")]

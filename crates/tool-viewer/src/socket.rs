@@ -31,7 +31,7 @@ use axum::{
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio::sync::{broadcast::error::RecvError, mpsc, oneshot};
+use tokio::sync::{Semaphore, broadcast::error::RecvError, mpsc, oneshot};
 use tool::api::{ApiCall, HostCall, NodeCall, OwnCodeCall};
 use tool::{InviteCode, PreferredLanguages};
 use tool_node::{NodeEvent, NodeEvents, ToolNode};
@@ -170,11 +170,16 @@ async fn serve_page_socket(
         }
     });
     let hearing = tokio::spawn(forward_node_events(node.clone(), events, tell.clone()));
-    let calls_at_once = Arc::new(tokio::sync::Semaphore::new(CALLS_AT_ONCE));
-    let topics = Arc::new(PageTopics {
-        opened: Mutex::default(),
-        limit: state.config.limits.topics_per_page,
-    });
+    let calls_at_once = Arc::new(Semaphore::new(CALLS_AT_ONCE));
+    let answering = Answering {
+        node: node.clone(),
+        topics: Arc::new(PageTopics {
+            opened: Mutex::default(),
+            limit: state.config.limits.topics_per_page,
+        }),
+        preferred,
+        turns_to_query: state.turns_to_query.clone(),
+    };
 
     let taking_calls = async {
         while let Some(Ok(message)) = from_page.next().await {
@@ -189,10 +194,9 @@ async fn serve_page_socket(
             let Ok(permit) = calls_at_once.clone().acquire_owned().await else {
                 break;
             };
-            let (node, tell, topics) = (node.clone(), tell.clone(), topics.clone());
-            let preferred = preferred.clone();
+            let (answering, tell) = (answering.clone(), tell.clone());
             tokio::spawn(async move {
-                let answer = answer(&node, call, &topics, &preferred).await;
+                let answer = answer(&answering, call).await;
                 let _ = tell.send(answer).await;
                 drop(permit);
             });
@@ -217,12 +221,17 @@ async fn serve_page_socket(
     drop(watching);
 }
 
-async fn answer(
-    node: &ToolNode,
-    call: ToolCall,
-    topics: &PageTopics,
-    preferred: &PreferredLanguages,
-) -> Value {
+/// What a page's calls are answered with.
+#[derive(Clone)]
+struct Answering {
+    node: Arc<ToolNode>,
+    topics: Arc<PageTopics>,
+    preferred: PreferredLanguages,
+    turns_to_query: Arc<Semaphore>,
+}
+
+async fn answer(answering: &Answering, call: ToolCall) -> Value {
+    let Answering { node, topics, .. } = answering;
     let id = call.id;
     let result = |outcome: Result<Value, String>| match outcome {
         Ok(value) => json!({ "kind": "result", "id": id, "value": value }),
@@ -230,7 +239,7 @@ async fn answer(
     };
     let call = match ApiCall::parse(&call.method, &call.args) {
         Ok(ApiCall::ToOwnCode(OwnCodeCall::Query { name, input })) => {
-            let answer = run_query(node, &name, &input, topics, preferred).await;
+            let answer = run_query(answering, &name, &input).await;
             return result(answer);
         }
         Ok(ApiCall::ToOwnCode(OwnCodeCall::Mutate { .. })) => return needs_the_app(id),
@@ -262,13 +271,17 @@ async fn answer_reading(
 }
 
 /// What it reads is answered as the page itself would be.
-async fn run_query(
-    node: &ToolNode,
-    name: &str,
-    input: &Value,
-    topics: &PageTopics,
-    preferred: &PreferredLanguages,
-) -> Result<Value, String> {
+async fn run_query(answering: &Answering, name: &str, input: &Value) -> Result<Value, String> {
+    let Answering {
+        node,
+        topics,
+        preferred,
+        turns_to_query,
+    } = answering;
+    let _turn = turns_to_query
+        .acquire()
+        .await
+        .map_err(|error| error.to_string())?;
     let answer = async |call| match decide_for_viewer(call) {
         ReadOnlyAnswer::Ask(call) => answer_reading(node, call, topics).await,
         ReadOnlyAnswer::Answer(value) => Ok(value),

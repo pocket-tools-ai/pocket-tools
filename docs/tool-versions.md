@@ -77,6 +77,7 @@ ui/...                                   the page: all its frame can load
 rules/topics/<type>/...                  what judges operations, the same for everyone
 notifications/<type>/<op>.js             how an operation shows as a notification
 functions/<name>/                        what other tools can call
+queries/<name>.js, mutations/<name>.js   what its own page reads and writes through
 external-functions/<name>.json           what it calls of other tools
 history/<rules hash>/topics/<type>/...   each earlier set of rules
 ```

@@ -27,8 +27,8 @@ await mutate('add-item', { text, photo: file });
 const stop = liveQuery('list-items', { done: false }, items => show(items));
 ```
 
-Input and output are JSON. A mutation's input can also have files (`Blob` or
-`File`) anywhere in it: the code gets a stand-in for each, which only
+Input and output are JSON. A mutation's input can also have files (`Blob`,
+`File` or `Uint8Array`) anywhere in it: the code gets a stand-in for each, which only
 `ctx.storeBlob` takes, so the bytes never go through the sandbox.
 
 ## What the code has
@@ -65,7 +65,11 @@ must be put there whole, not cut or hashed.
 
 All mutations of the app wait for the same turn. So what one reads is still so
 when it writes, and there is never a mutation waiting for another that waits
-for it. Operations that come from other people don't wait.
+for it. Operations that come from other people don't wait. Functions that write,
+which other tools call, take the same turn. What a page writes itself, with
+`createOperation`, doesn't: once it can't, everything will.
+
+Closing a tool waits for the mutation it is in the middle of.
 
 ## How a live query knows
 
@@ -80,8 +84,8 @@ opened again runs its queries again.
   the phone stops halfway through, the first ones stay. TODO: one transaction
   once p2panda lets a caller give it one. SQLite can already commit several
   files at once (`ATTACH`, without WAL).
-- **Private topics.** Creating one and changing its members happens at once,
-  so it stays if the mutation fails later.
+- **Topics.** Following one, starting a private one and changing its members
+  happen at once, so they stay if the mutation fails later.
 
 ## Where the code is
 

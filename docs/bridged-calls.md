@@ -21,7 +21,8 @@ carries the call across.
 
 They are much like Supabase's Edge Functions, but they run on the phone, with
 no network. `functions/` is only for what other tools can call: code of the
-tool's own goes in `ui/`. A *tool* is always a whole pocket-tools tool.
+tool's own goes in `ui/`, `queries/` and `mutations/` (see
+[Queries and mutations](queries-and-mutations.md)). A *tool* is always a whole pocket-tools tool.
 What MCP calls a tool is a function here.
 
 ```
