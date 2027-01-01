@@ -283,6 +283,89 @@ async fn a_query_asks_other_tools_with_what_its_folder_says_of_them() {
     node.close().await;
 }
 
+/// Starts a private topic with a friend in it and a picture, and writes there.
+const STARTS: &str = "export function mutate({ friend, fails }, ctx) {
+    const secrets = ctx.createSpace('secrets');
+    const member = ctx.addMember(secrets, friend, 'write');
+    const picture = ctx.storeBlob('Zm90bw==', { topic: secrets, mime: 'image/png' });
+    ctx.createOperation(secrets, 'add-secret', { picture }, { blobs: [picture] });
+    const members = ctx.getMembers(secrets).map(({ member }) => member);
+    if (fails) throw new Error('changed its mind');
+    return { secrets, member, members, picture, bytes: ctx.readBlob(picture) };
+}";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_private_topic_its_members_and_its_blobs_wait_for_the_end() {
+    let (_dir, node) = open(TestTool::new().mutation("change", STARTS)).await;
+    let (_friends_dir, friends_node) = open(TestTool::new()).await;
+    let friend = friends_node.key_bundle().await.unwrap();
+    let topics_count = || node.list_topics().unwrap().len();
+    let before = topics_count();
+
+    let fails = json!({ "friend": friend, "fails": true });
+    mutate(&node, fails).await.unwrap_err();
+    assert_eq!(topics_count(), before, "nothing was started");
+
+    let started = mutate(&node, json!({ "friend": friend })).await.unwrap();
+    assert_eq!(topics_count(), before + 1);
+    assert_eq!(started["bytes"], "Zm90bw==");
+    let secrets = started["secrets"].as_str().unwrap().parse().unwrap();
+    let members = node.get_open_topic(&secrets).unwrap().members().unwrap();
+    let members: Vec<_> = members.borrow().iter().map(|it| it.member).collect();
+    assert_eq!(started["members"], json!(members));
+    assert_eq!(started["member"], json!(friends_node.author()));
+    let written = ops_in(&node, secrets);
+    assert_eq!(
+        written[0].written.payload,
+        json!({ "picture": started["picture"] })
+    );
+    assert_eq!(json!(written[0].written.blobs[0]), started["picture"]);
+    let picture = node.read_blob(&written[0].written.blobs[0]).await;
+    assert_eq!(picture.unwrap().unwrap().bytes, b"foto");
+    node.close().await;
+    friends_node.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn members_are_judged_by_what_the_mutation_did_before() {
+    let source = "export function mutate({ friend, then }, ctx) {
+        const secrets = ctx.createSpace('secrets');
+        const member = ctx.addMember(secrets, friend);
+        if (then === 'again') ctx.addMember(secrets, friend);
+        ctx.removeMember(secrets, member);
+        if (then === 'twice') ctx.removeMember(secrets, member);
+        if (then === 'left') {
+            ctx.removeMember(secrets, ctx.me());
+            ctx.createOperation(secrets, 'add-secret', {});
+        }
+        if (then === 'joined') {
+            const theirs = ctx.joinSpace('secrets', 'a'.repeat(64));
+            ctx.createOperation(theirs, 'add-secret', {});
+        }
+        return ctx.getMembers(secrets).length;
+    }";
+    let (_dir, node) = open(TestTool::new().mutation("change", source)).await;
+    let (_friends_dir, friends_node) = open(TestTool::new()).await;
+    let friend = friends_node.key_bundle().await.unwrap();
+    let before = node.list_topics().unwrap();
+
+    for (then, why) in [
+        ("again", "is in this private topic already"),
+        ("twice", "is not in this private topic"),
+        ("left", "is not in that topic yet"),
+        ("joined", "is not in that topic yet"),
+    ] {
+        let refused = mutate(&node, json!({ "friend": friend, "then": then })).await;
+        let refused = refused.unwrap_err().to_string();
+        assert!(refused.contains(why), "{refused}");
+    }
+    assert_eq!(node.list_topics().unwrap(), before);
+    let left = mutate(&node, json!({ "friend": friend })).await;
+    assert_eq!(left.unwrap(), json!(1));
+    node.close().await;
+    friends_node.close().await;
+}
+
 const ADDS: &str = "export function mutate({ text, about }, ctx) {
     if (about) return ctx.createOperation(ctx.topic('history'), 'note', { about }).hash;
     return ctx.createOperation(ctx.topic('items'), 'add-item', { text }).hash;

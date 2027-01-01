@@ -43,7 +43,7 @@ pub enum HostCall {
     /// Subscribes to the topic and gives its id.
     Topic {
         topic_type: String,
-        #[serde(default)]
+        #[serde(default, deserialize_with = "default_if_null")]
         key: String,
     },
     StoreBlob {
@@ -83,6 +83,7 @@ pub enum HostCall {
     AddMember {
         topic_id: TopicId,
         key_bundle: String,
+        #[serde(default, deserialize_with = "default_if_null")]
         access: Access,
     },
     RemoveMember {

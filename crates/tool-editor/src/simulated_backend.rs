@@ -487,8 +487,17 @@ impl SimulatedBackend {
                 access,
             } => json!(self.add_member(&topic_id, &key_bundle, access)?),
             HostCall::RemoveMember { topic_id, member } => {
-                let members = self.members_if_manager(&topic_id)?;
+                // Anyone may leave.
+                let members = if member == self.me {
+                    self.members.entry(topic_id).or_default()
+                } else {
+                    self.members_if_manager(&topic_id)?
+                };
+                let members_count = members.len();
                 members.retain(|other| other.member != member);
+                if members.len() == members_count {
+                    return refused(format!("{member} is not in this private topic"));
+                }
                 Value::Null
             }
         })
@@ -572,7 +581,9 @@ impl SimulatedBackend {
             },
             None => Author::fictional(key_bundle),
         };
-        members.retain(|other| other.member != member);
+        if members.iter().any(|other| other.member == member) {
+            return refused(format!("{member} is in this private topic already"));
+        }
         members.push(Member { member, access });
         Ok(member)
     }

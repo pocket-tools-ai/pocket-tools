@@ -60,11 +60,22 @@ pub struct LoggedOp {
 
 // Lowest first: `may_write` compares them.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, specta::Type,
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    specta::Type,
 )]
 #[serde(rename_all = "lowercase")]
 pub enum Access {
     Read,
+    #[default]
     Write,
     Manage,
 }

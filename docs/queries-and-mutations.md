@@ -56,12 +56,13 @@ between runs, and it is synchronous. Both have, in `ctx`:
 
 A mutation also has:
 
-| Call | When it happens |
+| Call | |
 | --- | --- |
-| `createOperation(topicId, type, payload, { blobs })` | On publishing. Returns the operation |
-| `storeBlob(file, { topic })`, or `storeBlob(base64, { topic, mime })` | At once. Let go when the tool closes unless an operation names it |
-| `mutateTool(name, input, { tool })` | On publishing, with the rest |
-| `createSpace`, `joinSpace`, `addMember`, `removeMember`, `myKeyBundle` | At once |
+| `createOperation(topicId, type, payload, { blobs })` | Returns the operation |
+| `storeBlob(file, { topic })`, or `storeBlob(base64, { topic, mime })` | Returns its hash. Let go when the tool closes unless an operation names it |
+| `createSpace`, `joinSpace`, `addMember`, `removeMember` | Returns the id of the topic or of the member |
+| `mutateTool(name, input, { tool })` | Returns what the other tool's mutation does |
+| `myKeyBundle` | Writes nothing |
 
 ## How a mutation writes
 
@@ -69,13 +70,17 @@ It runs on a copy in memory of the tool's data, as it was when it began. What
 it creates is judged by the tool's rules there and then, and read back by what
 comes after in the same mutation. Nobody else sees it until it is published.
 
-Once it returns, each operation is published in order, up to 1000. If it throws, or its
-rules refuse one operation and it does not catch that, nothing is.
+That holds for everything it does: following a topic, starting or joining a
+private one, changing who is in it and storing a blob wait for the end too. Until
+then only the mutation sees them.
 
-An operation has its final hash only once it is signed. The one
-`createOperation` gives stands for it: wherever it was put, in the payload
-of a later operation or in the output, it is replaced with the final one. It
-must be put there whole, not cut or hashed.
+Once it returns, all of it is done in order, with up to 1000 operations. If it
+throws, or its rules refuse one operation and it does not catch that, nothing is.
+
+An operation has its final hash only once it is signed, and a blob of a private
+topic once it is encrypted. The one the code gets stands for it: wherever it was
+put, in the payload of a later operation or in the output, it is replaced with
+the final one. It must be put there whole, not cut or hashed.
 
 ## One at a time
 
@@ -104,13 +109,10 @@ None of it is kept: a page opened again runs its queries again.
 
 ## What is not all or none yet
 
-- **Publishing.** Each operation is a transaction of its own in p2panda. If
-  the phone stops halfway through, the first ones stay. TODO: one transaction
-  once p2panda lets a caller give it one. SQLite can already commit several
-  files at once (`ATTACH`, without WAL).
-- **Topics.** Following one, starting a private one and changing its members
-  happen at once, so they stay if the mutation fails later. They are done again
-  if it runs again because the person had to decide something.
+Each thing a mutation publishes is a transaction of its own in p2panda. If the
+phone stops halfway through, the first ones stay. TODO: one transaction once
+p2panda lets a caller give it one. SQLite can already commit several files at
+once (`ATTACH`, without WAL).
 
 ## Where the code is
 

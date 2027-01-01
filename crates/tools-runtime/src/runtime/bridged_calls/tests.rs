@@ -684,6 +684,34 @@ async fn code_that_catches_what_the_person_has_to_decide_publishes_nothing() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn what_runs_again_once_she_decides_starts_a_private_topic_only_once() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let compra = shopping_list().mutation_for_other_tools("add", &adds(), ADDS_ITEM);
+    let compra = device.create(compra).await;
+    let starts = "export function mutate(input, ctx) {
+        ctx.createSpace('secrets');
+        return ctx.mutateTool('add', { text: 'pa' });
+    }";
+    let diary = shopping_list()
+        .name("Diari")
+        .private_topic("secrets")
+        .mutation("start", starts)
+        .external_mutation("mutations/start", "add", &adds());
+    let diary = device.create(diary).await;
+    let page = page(&device, diary, &marta).await;
+    marta.will_say(Says::Only(vec![compra]));
+
+    page.mutate("start", json!({})).await.unwrap();
+
+    let node = device.tools.node_of_open_tool(diary).await.unwrap();
+    assert_eq!(node.list_topics().unwrap().len(), 1);
+    assert_eq!(texts_in(&device, compra).await, ["pa"]);
+    drop(node);
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_file_goes_only_to_who_it_is_given() {
     let device = Device::new(&MemRelay::default()).await;
     let marta = Marta::at(&device);

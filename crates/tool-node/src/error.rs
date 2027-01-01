@@ -38,6 +38,12 @@ pub enum ToolNodeError {
     NobodysKey(Author),
     #[error("this device may only read in this private topic")]
     MayNotWrite,
+    #[error("this device may not manage this private topic")]
+    MayNotManage,
+    #[error("{0} is in this private topic already")]
+    AlreadyMember(Author),
+    #[error("{0} is not in this private topic")]
+    NotAMember(Author),
     #[error(
         "the short-lived message was not sent: only members who may write in a private topic can send in it"
     )]
@@ -61,7 +67,9 @@ pub enum ToolNodeError {
     NoSuchFile,
     #[error(transparent)]
     Code(#[from] CodeError),
-    #[error("only {published} of the {total} operations of this could be published: {why}")]
+    #[error(
+        "only the first {published} of the {total} things this writes could be published: {why}"
+    )]
     PartlyPublished {
         published: usize,
         total: usize,

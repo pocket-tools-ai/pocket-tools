@@ -155,9 +155,8 @@ call again**, until it answers. To the page it is one call that takes a while.
   that follow (`allowed_for_now`), for as long as the tool is open.
 - **A yes** goes with that call only (`confirmed`), for that definition and that target.
 
-Making it again is safe because nothing is published until all the code has
-returned. What a mutation does at once, as starting a private topic, is done
-again ([What is not all or none yet](queries-and-mutations.md#what-is-not-all-or-none-yet)).
+Making it again is safe because a mutation does nothing until all the code has
+returned.
 A decision needed by a call inside another stops all of it, even if the code
 catches what `mutateTool` throws.
 

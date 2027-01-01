@@ -12,7 +12,7 @@ use futures::future::BoxFuture;
 use serde_json::{Value, json};
 use tool::{
     ToolTexts,
-    api::{CallToOtherTools, HostCall, InputFile, NodeCall},
+    api::{CallToOtherTools, InputFile, NodeCall},
     queries_and_mutations::{
         BlobToStore, BytesOfBlob, CallOfMutation, Definition, Mutation, OtherToolsError, Query,
         ReadByQuery, Surroundings, files_named_in,
@@ -82,9 +82,9 @@ impl ToolNode {
         note: &(dyn Fn(ReadByQuery) + Sync),
     ) -> Result<Value, ToolNodeError> {
         let answer = async |call| {
-            let answered = match (call, writes) {
-                (NodeCall::Store(call), Some(writes)) => writes.answer_store_call(call),
-                (call, _) => self.answer(call).await,
+            let answered = match writes {
+                Some(writes) => writes.answer(self, call).await,
+                None => self.answer(call).await,
             };
             answered.map_err(|error| error.to_string())
         };
@@ -116,59 +116,30 @@ impl ToolNode {
         let answer = |call: CallOfMutation| {
             let answered = runtime.block_on(async {
                 match call {
-                    CallOfMutation::StoreBlob(blob) => {
-                        self.store_blob_of_mutation(blob, code.input, files).await
+                    CallOfMutation::StoreBlob(BlobToStore { bytes, topic }) => {
+                        let blob = blob_to_store(bytes, code.input, files)?;
+                        Ok(json!(writes.store_blob(blob, topic)?))
                     }
-                    CallOfMutation::ToNode(call) => self.answer_mutation(call, writes).await,
+                    CallOfMutation::ToNode(call) => writes.answer(self, call).await,
                 }
             });
             answered.map_err(|error| error.to_string())
         };
         Ok(code.run(|input, surroundings| mutation.execute(input, &answer, surroundings))??)
     }
+}
 
-    async fn store_blob_of_mutation(
-        &self,
-        BlobToStore { bytes, topic }: BlobToStore,
-        input: &Value,
-        files: &[InputFile],
-    ) -> Result<Value, ToolNodeError> {
-        let InputFile { bytes, mime } = match bytes {
-            BytesOfBlob::Given(given) => given,
-            BytesOfBlob::InputFile(place) => {
-                let file = files
-                    .get(place)
-                    .filter(|_| files_named_in(input).contains(&place));
-                file.ok_or(ToolNodeError::NoSuchFile)?.clone()
-            }
-        };
-        Ok(json!(self.store_blob(bytes.0, &mime, topic).await?))
-    }
-
-    async fn answer_mutation(
-        &self,
-        call: NodeCall,
-        writes: &UnpublishedWrites,
-    ) -> Result<Value, ToolNodeError> {
-        let call = match call {
-            NodeCall::Store(call) => return writes.answer_store_call(call),
-            NodeCall::Host(call) => call,
-        };
-        if let HostCall::CreateOperation {
-            topic_id,
-            op_type,
-            payload,
-            options,
-        } = call
-        {
-            let topic = self.get_open_topic(&topic_id)?;
-            topic.check_may_write()?;
-            topic.check_can_name(&options.blobs).await?;
-            return writes.create_operation(topic_id, op_type, payload, options.blobs);
+fn blob_to_store(
+    bytes: BytesOfBlob,
+    input: &Value,
+    files: &[InputFile],
+) -> Result<InputFile, ToolNodeError> {
+    match bytes {
+        BytesOfBlob::Given(given) => Ok(given),
+        BytesOfBlob::InputFile(place) => {
+            let is_named = files_named_in(input).contains(&place);
+            let file = files.get(place).filter(|_| is_named);
+            file.cloned().ok_or(ToolNodeError::NoSuchFile)
         }
-        let answer = self.answer(NodeCall::Host(call)).await?;
-        // It may have subscribed to a topic.
-        writes.follow_topics_of(self)?;
-        Ok(answer)
     }
 }
