@@ -32,8 +32,11 @@ impl Martas {
     /// The tool's link is the same whatever version it has whoever opens it install.
     async fn invites_to(&self, viewer: &Viewer, bundle: BundleHash) -> InviteCode {
         let links = self.links_at(viewer);
-        let tool = self.node.tool().id();
-        links.publish_invite_link(&tool, &bundle).await.unwrap()
+        let network_id = self.node.tool().network_id();
+        links
+            .publish_invite_link(&network_id, &bundle)
+            .await
+            .unwrap()
     }
 }
 
@@ -267,10 +270,13 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     let (mut page, ready) = Page::open_tool_of(&marta, &viewer, bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
     assert_eq!(ready["name"], "Compra");
-    let network = marta.node.tool().id().to_string();
-    assert_eq!(ready["tool"], network);
+    let tool_id = marta.node.tool().id().to_string();
+    assert_eq!(ready["tool"], tool_id);
+    // Whoever had it could join the network.
+    let network_id = marta.node.tool().network_id().to_string();
+    assert!(!ready.to_string().contains(&network_id), "{ready}");
 
-    let folder = format!("{}/__tool/{network}/", viewer.url);
+    let folder = format!("{}/__tool/{tool_id}/", viewer.url);
     let index = get(&format!("{folder}index.html")).await;
     assert_eq!(index.status(), 200);
     let policy = index.headers()["content-security-policy"]
@@ -702,8 +708,11 @@ async fn a_link_that_was_reset_shows_a_tool_that_is_still_open_no_more() {
     let mut looking = wait_for_ready(&viewer, old).await;
 
     let links = marta.links_at(&viewer);
-    let tool = marta.node.tool().id();
-    let new = links.reset_invite_link(&tool, &marta.bundle).await.unwrap();
+    let network_id = marta.node.tool().network_id();
+    let new = links
+        .reset_invite_link(&network_id, &marta.bundle)
+        .await
+        .unwrap();
 
     assert_eq!(closed_with(&mut looking).await, Some(LINK_LEADS_NOWHERE));
     assert_eq!(viewer.open_tools.open_count(), 1);
@@ -719,9 +728,9 @@ async fn a_link_someone_else_made_to_the_tool_leads_nowhere() {
     let marta = marta_shares(&relay, true).await;
     let viewer = viewer(&relay, limits()).await;
     let joan = viewer.links.from_device(tool::Author::fictional("joan"));
-    let tool = marta.node.tool().id();
+    let network_id = marta.node.tool().network_id();
     let joans = joan
-        .publish_invite_link(&tool, &marta.bundle)
+        .publish_invite_link(&network_id, &marta.bundle)
         .await
         .unwrap();
 

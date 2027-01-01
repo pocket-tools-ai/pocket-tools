@@ -198,8 +198,8 @@ impl ToolsRuntime {
     pub async fn tools_other_than(&self, tool_id: ToolId) -> Vec<Arc<Tool>> {
         let mut other_tools = Vec::new();
         for record in self.tool_records() {
-            if record.tool_id != tool_id {
-                other_tools.extend(self.compiled_tool(record.tool_id).await.ok());
+            if record.tool_id() != tool_id {
+                other_tools.extend(self.compiled_tool(record.tool_id()).await.ok());
             }
         }
         other_tools
@@ -213,14 +213,14 @@ impl ToolsRuntime {
             ));
         }
         // As recorded, so a tool whose files no longer compile can still go.
-        self.tool_record(tool_id)?;
+        let network_id = self.tool_record(tool_id)?.network_id;
         locked(&self.compiled).remove(&tool_id);
         self.close_and_wait(tool_id).await;
-        fs::remove_dir_all(self.data_folder.network_dir(tool_id)?)?;
+        fs::remove_dir_all(self.data_folder.network_dir(network_id)?)?;
         self.personal_space
-            .publish(PersonalOp::ToolRemoved { tool_id })
+            .publish(PersonalOp::ToolRemoved { network_id })
             .await?;
-        self.blobs.forget_tool(tool_id).await?;
+        self.blobs.forget_network(network_id).await?;
         Ok(())
     }
 
@@ -228,10 +228,10 @@ impl ToolsRuntime {
         let mut installed = Vec::new();
         for record in self.tool_records() {
             installed.push(InstalledTool {
-                id: record.tool_id,
+                id: record.tool_id(),
                 manifest: self.blobs.manifest(record.bundle_hash).await,
                 running_bundle: record.bundle_hash,
-                is_identity_tool: self.identity_tool_id() == Some(record.tool_id),
+                is_identity_tool: self.identity_tool_id() == Some(record.tool_id()),
             });
         }
         installed
@@ -240,11 +240,11 @@ impl ToolsRuntime {
     /// Opens no network.
     pub fn followed_topics(
         &self,
-    ) -> Result<HashMap<ToolId, Vec<tool::TopicId>>, ToolsRuntimeError> {
+    ) -> Result<HashMap<tool::NetworkId, Vec<tool::TopicId>>, ToolsRuntimeError> {
         let mut followed = HashMap::new();
         for record in self.tool_records() {
-            let dir = self.data_folder.network_dir(record.tool_id)?;
-            followed.insert(record.tool_id, tool_node::subscribed_topics_in(&dir)?);
+            let dir = self.data_folder.network_dir(record.network_id)?;
+            followed.insert(record.network_id, tool_node::subscribed_topics_in(&dir)?);
         }
         Ok(followed)
     }
@@ -290,7 +290,7 @@ impl ToolsRuntime {
             .borrow()
             .tools
             .iter()
-            .find(|record| record.tool_id == tool_id)
+            .find(|record| record.tool_id() == tool_id)
             .cloned();
         record
     }
@@ -298,7 +298,8 @@ impl ToolsRuntime {
     /// None if this device did not clone it, or no longer has the original.
     pub fn cloned_from(&self, tool_id: ToolId) -> Option<ToolId> {
         let original = self.find_tool_record(tool_id)?.cloned_from?;
-        self.find_tool_record(original).map(|record| record.tool_id)
+        self.find_tool_record(original)
+            .map(|record| record.tool_id())
     }
 
     pub fn me(&self) -> Result<Author, ToolsRuntimeError> {

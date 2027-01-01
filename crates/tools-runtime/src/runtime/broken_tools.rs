@@ -31,7 +31,7 @@ impl ToolsRuntime {
     pub async fn broken_tools(&self) -> Vec<BrokenTool> {
         let mut broken = Vec::new();
         for record in self.tool_records() {
-            broken.extend(self.broken_tool(record.tool_id).await);
+            broken.extend(self.broken_tool(record.tool_id()).await);
         }
         broken
     }
@@ -74,13 +74,14 @@ impl ToolsRuntime {
 impl ToolsRuntime {
     pub(crate) async fn run_unchecked(&self, tool_id: ToolId, version: &tool::ToolBundle) {
         let _changing = self.changing.lock().await;
+        let network_id = self.tool_record(tool_id).unwrap().network_id;
         let (bundle_hash, _kept) = self.blobs.put_bundle(version).await.unwrap();
         self.blobs
-            .keep_running_bundles(tool_id, &[bundle_hash])
+            .keep_running_bundles(network_id, &[bundle_hash])
             .await
             .unwrap();
         let installed = PersonalOp::ToolInstalled(ToolRecord {
-            tool_id,
+            network_id,
             bundle_hash,
             cloned_from: None,
         });

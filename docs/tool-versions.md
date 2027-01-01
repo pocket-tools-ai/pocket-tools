@@ -19,11 +19,32 @@ byte for byte from then on.
   key, its nonce and its rules, as bytes, one after the other. Any
   version's bundle is enough to work it out, the same way, and the same
   genesis written with other spaces is the same tool.
-- **The tool's id is its network's**, written as 64 lowercase hex: the same
-  on every device that has it. Its data's folder, its record in the
-  personal space and its URLs (`tool://<id>.localhost/…`) go by it. A
-  tool and its network are one: a device can't install the same network
-  twice, and a clone has a network of its own.
+- **The tool's id is a hash of its network's.** Both are 64 lowercase hex, the
+  same on every device that has the tool. A tool and its network are one: a
+  device can't install the same network twice, and a clone has a network of its
+  own.
+
+They are two because one of them gets about (`NetworkId` and `ToolId`, in
+`crates/tool/src/ids.rs`):
+
+- **The network's id lets whoever has it in**: they can join, and work out the
+  tool's public topics, which are hashes of it. Only who has the tool has it. It
+  names the p2panda network, the topics, what goes through the relay, the pushes
+  and the invite link, and on the device, the tool's record in the personal space
+  and its data's folder. It has no type for the interface, so that no command
+  answers it, and nothing of it is in an address or reaches a page.
+- **The tool's id says which tool it is**, and lets nobody in: nobody works out
+  the network's from it. It is in the tool's address
+  (`tool://<id>.localhost/…`, and the viewer's), which a page of another domain
+  learns if the tool shows it, and it is what the interface, the permissions
+  and the other tools call it by. It is the same for everyone in the tool, so
+  such a page can tell that two people use the same one.
+
+From the network's id to the tool's there is only to hash it, as when a push
+arrives. The other way, a device looks for the tool among those it has.
+
+What the genesis says:
+
 - `author` is the device that made the tool. Only the author publishes its
   versions.
 - `nonce` tells apart two tools the same author makes with the same rules.

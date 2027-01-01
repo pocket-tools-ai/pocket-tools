@@ -31,7 +31,7 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     assert_eq!(page_of(&joan, clone).await, page_of(&joan, joans).await);
     assert_eq!(cloned.genesis().author, joans_key);
     let its_record = record(&joan, clone);
-    assert_ne!(its_record.tool_id, original.tool_id);
+    assert_ne!(its_record.tool_id(), original.tool_id());
 
     assert!(read_items(&joan, clone).await.is_empty());
     assert_eq!(joan.tools.cloned_from(joans), None);

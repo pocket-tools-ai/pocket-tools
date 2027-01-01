@@ -288,7 +288,7 @@ async fn every_bundle_a_tool_runs_from_is_kept_and_no_other() {
     let dir = tempfile::tempdir().unwrap();
     let blobs = tool_node::Blobs::open(dir.path()).await.unwrap();
     let first = fixtures::list_tool_of(tool::Author::fictional("marta"), "");
-    let tool_id = first.id();
+    let network_id = first.network_id();
     let (authors, _kept) = blobs.put_bundle(first.bundle()).await.unwrap();
     let customized = restyled_list(&first);
     let (customized, _kept) = blobs.put_bundle(customized.bundle()).await.unwrap();
@@ -304,11 +304,11 @@ async fn every_bundle_a_tool_runs_from_is_kept_and_no_other() {
     };
 
     let both = [authors, customized];
-    blobs.keep_running_bundles(tool_id, &both).await.unwrap();
+    blobs.keep_running_bundles(network_id, &both).await.unwrap();
     let both = HashSet::from(both.map(|bundle| *bundle.as_bytes()));
     assert_eq!(kept().await, both);
     blobs
-        .keep_running_bundles(tool_id, &[authors])
+        .keep_running_bundles(network_id, &[authors])
         .await
         .unwrap();
     assert_eq!(kept().await, HashSet::from([*authors.as_bytes()]));
@@ -407,7 +407,7 @@ async fn a_change_request_brings_the_version_it_was_made_from() {
         .await
         .unwrap();
     blobs
-        .keep_running_bundles(first.id(), &[next_bundle])
+        .keep_running_bundles(first.network_id(), &[next_bundle])
         .await
         .unwrap();
     drop(kept);

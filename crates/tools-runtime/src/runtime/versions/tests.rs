@@ -40,8 +40,8 @@ async fn making_a_tool_makes_this_device_its_author() {
     let genesis = tool.genesis();
     assert_eq!(genesis.author, marta.author());
     assert_eq!(genesis.rules, tool.rules_hash());
-    assert_eq!(tool.id(), genesis.tool_id());
-    assert_eq!(record(&marta, compra).tool_id, tool.id());
+    assert_eq!(tool.network_id(), genesis.network_id());
+    assert_eq!(record(&marta, compra).tool_id(), tool.id());
 
     let node = marta.tools.open(compra).await.unwrap();
     let versions = node.versions().list_versions().unwrap();
@@ -52,8 +52,8 @@ async fn making_a_tool_makes_this_device_its_author() {
 
     let another = marta.create(shopping_list()).await;
     assert_ne!(
-        record(&marta, another).tool_id,
-        record(&marta, compra).tool_id
+        record(&marta, another).tool_id(),
+        record(&marta, compra).tool_id()
     );
     until_items(&marta, another, &[]).await;
     marta.close().await;
@@ -67,7 +67,10 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
     let compra = marta.create(shopping_list()).await;
     let link = marta.share(compra).await;
     let joans = joan.install_shared(link).await;
-    assert_eq!(record(&joan, joans).tool_id, record(&marta, compra).tool_id);
+    assert_eq!(
+        record(&joan, joans).tool_id(),
+        record(&marta, compra).tool_id()
+    );
     assert_eq!(
         record(&joan, joans).bundle_hash,
         record(&marta, compra).bundle_hash
@@ -119,7 +122,10 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
     let moved_to = reopen_on_newer_version(&joan, joans).await;
     assert_eq!(moved_to, record(&marta, compra).bundle_hash);
     assert_eq!(page_of(&joan, joans).await, "<h1>Llista</h1>");
-    assert_eq!(record(&joan, joans).tool_id, record(&marta, compra).tool_id);
+    assert_eq!(
+        record(&joan, joans).tool_id(),
+        record(&marta, compra).tool_id()
+    );
     add_item(&marta, compra, "ous").await;
     let all = [(joan.author(), "pa"), (marta.author(), "ous")];
     until_items(&joan, joans, &all).await;
@@ -153,10 +159,10 @@ async fn new_rules_leave_what_was_written_as_it_was() {
         .publish_new_version(compra, with_quantities().bundle())
         .await
         .unwrap();
-    let tool_id = record(&marta, compra).tool_id;
+    let tool_id = record(&marta, compra).tool_id();
     assert_eq!(
         tool_id,
-        record(&joan, joans).tool_id,
+        record(&joan, joans).tool_id(),
         "the data stays where it is"
     );
     let new_bundle = marta.tools.compiled_tool(compra).await.unwrap();
@@ -444,7 +450,7 @@ async fn a_version_with_another_genesis_is_refused() {
         .await
         .unwrap();
     reopen_on_newer_version(&joan, joans).await;
-    assert_eq!(record(&joan, joans).tool_id, before.tool_id);
+    assert_eq!(record(&joan, joans).tool_id(), before.tool_id());
     assert_eq!(page_of(&joan, joans).await, "<h1>Llista</h1>");
     marta.close().await;
     joan.close().await;
@@ -458,7 +464,7 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
     let compra = marta.create(shopping_list()).await;
     marta.share(compra).await;
     let real = marta.tools.compiled_tool(compra).await.unwrap();
-    let tool_id = record(&marta, compra).tool_id;
+    let tool_id = record(&marta, compra).tool_id();
     let asks_for_the_password = |files: TestTool| {
         let files = files.ui("index.html", "<h1>Dona'm la contrasenya</h1>");
         files.bundle()

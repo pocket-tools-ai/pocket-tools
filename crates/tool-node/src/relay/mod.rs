@@ -15,7 +15,7 @@ use tokio::sync::{
     broadcast::{self, error::RecvError},
     watch,
 };
-use tool::{ToolId, TopicId};
+use tool::{NetworkId, TopicId};
 use tool_relay::OperationRelay;
 use tool_store::{StoreEvent, VersionOp};
 
@@ -109,7 +109,7 @@ impl SyncTriggers {
 
 struct Syncing {
     relay: Arc<dyn OperationRelay>,
-    tool_id: ToolId,
+    network_id: NetworkId,
     signed_logs: SqliteStore,
     synced: Arc<SyncedTopics>,
     relay_state: RelayState,
@@ -156,7 +156,7 @@ impl Syncing {
         let anything_went = !missing.is_empty();
         if anything_went {
             let refused = relay
-                .store(&self.tool_id, missing.clone())
+                .store(&self.network_id, missing.clone())
                 .await
                 .map_err(ToolNodeError::relay)?;
             self.relay_state.record_stored(&missing, refused);
@@ -199,7 +199,7 @@ pub(crate) struct NodeRelay {
 impl NodeRelay {
     pub(crate) fn start(
         relay: Arc<dyn OperationRelay>,
-        tool_id: ToolId,
+        network_id: NetworkId,
         signed_logs: &SqliteStore,
         synced: SyncedTopics,
         store_events: broadcast::Receiver<StoreEvent>,
@@ -214,7 +214,7 @@ impl NodeRelay {
         };
         let syncing = Syncing {
             relay,
-            tool_id,
+            network_id,
             signed_logs: signed_logs.clone(),
             synced: synced.clone(),
             relay_state: RelayState::default(),

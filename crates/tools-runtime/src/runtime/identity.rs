@@ -60,7 +60,7 @@ impl ToolsRuntime {
         // The other way round, this one would be left among the person's tools.
         self.personal_space
             .publish(PersonalOp::SetIdentityTool {
-                tool_id: new_tool.tool().id(),
+                network_id: new_tool.tool().network_id(),
             })
             .await?;
         self.install_with_changing_locked(new_tool).await?;
@@ -116,7 +116,8 @@ impl ToolsRuntime {
         };
         // Without opening its node: were that too slow, the first start would go
         // on without asking them.
-        let dir = self.data_folder.network_dir(tool_id)?;
+        let network_id = self.tool_record(tool_id)?.network_id;
+        let dir = self.data_folder.network_dir(network_id)?;
         if tool_node::subscribed_topics_in(&dir).is_ok_and(|topics| topics.is_empty()) {
             return Ok(Some(String::new()));
         }
@@ -160,7 +161,10 @@ impl ToolsRuntime {
             let permissions = &decided.get(&(tool_id, function_hash))?.permissions;
             permissions.get(&identity_tool).copied()
         };
-        let tool_ids = self.tool_records().into_iter().map(|record| record.tool_id);
+        let tool_ids = self
+            .tool_records()
+            .into_iter()
+            .map(|record| record.tool_id());
         Ok(tool_ids
             .filter_map(|tool_id| {
                 let permission = permission_of(tool_id)?;

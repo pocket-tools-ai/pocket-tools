@@ -1,6 +1,6 @@
 use std::{fs, io, path::PathBuf};
 
-use tool::ToolId;
+use tool::NetworkId;
 
 #[derive(Clone)]
 pub struct DataFolder {
@@ -24,8 +24,8 @@ impl DataFolder {
         tool_node::load_or_create_credentials(&self.path)
     }
 
-    pub(crate) fn network_dir(&self, tool_id: ToolId) -> io::Result<PathBuf> {
-        self.dir_among_networks(&tool_id.to_string())
+    pub(crate) fn network_dir(&self, network_id: NetworkId) -> io::Result<PathBuf> {
+        self.dir_among_networks(&network_id.to_string())
     }
 
     /// The caller removes it.

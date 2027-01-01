@@ -32,8 +32,8 @@ pub use http_request_domain::{HttpRequestDomain, NotAnHttpRequestDomain};
 pub use http_request_purpose::{HttpRequestPurpose, NotAnHttpRequestPurpose};
 pub use icon::Icon;
 pub use ids::{
-    Author, BlobHash, BundleHash, FunctionHash, GenesisNonce, InviteCode, LogId, OpHash, RulesHash,
-    ToolId, TopicId, VersionHash,
+    Author, BlobHash, BundleHash, FunctionHash, GenesisNonce, InviteCode, LogId, NetworkId, OpHash,
+    RulesHash, ToolId, TopicId, VersionHash,
 };
 pub use operations::{
     notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError},

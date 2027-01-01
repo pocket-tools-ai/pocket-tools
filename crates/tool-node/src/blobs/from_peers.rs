@@ -7,7 +7,7 @@ use iroh_blobs::{
     protocol::{ChunkRanges, ChunkRangesExt, ChunkRangesSeq, GetRequest},
     util::connection_pool,
 };
-use tool::{Author, ToolId};
+use tool::{Author, NetworkId};
 use tool_store::{MAX_BLOB_BYTES, ToolStore};
 
 use super::needed::NamedIn;
@@ -24,17 +24,21 @@ const SIZE_TIMEOUT: Duration = Duration::from_secs(15);
 const FETCH_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// As p2panda names every protocol of a network.
-fn blobs_alpn_in(tool_id: ToolId) -> Vec<u8> {
-    p2panda_core::Hash::digest([iroh_blobs::ALPN, tool_id.as_bytes().as_slice()].concat())
+fn blobs_alpn_in(network_id: NetworkId) -> Vec<u8> {
+    p2panda_core::Hash::digest([iroh_blobs::ALPN, network_id.as_bytes().as_slice()].concat())
         .as_bytes()
         .to_vec()
 }
 
-pub(super) fn downloader_in(tool_id: ToolId, blobs: &Blobs, iroh: &iroh::Endpoint) -> Downloader {
+pub(super) fn downloader_in(
+    network_id: NetworkId,
+    blobs: &Blobs,
+    iroh: &iroh::Endpoint,
+) -> Downloader {
     let mut dialing = connection_pool::Options::default();
     dialing.connect_timeout = CONNECT_TIMEOUT;
     Downloader::builder(blobs.store(), iroh)
-        .alpn(blobs_alpn_in(tool_id))
+        .alpn(blobs_alpn_in(network_id))
         .pool_options(dialing)
         .build()
 }
