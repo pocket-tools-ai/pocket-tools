@@ -200,7 +200,7 @@ Only a mutation has:
 
 To edit or delete something, write an operation whose payload names the hash of the one it is about.
 
-`check` runs each of them once, with the first of the `examples` of its `inputSchema` that fits, on what `scenarios.json` writes. One that fails is a note (`code-fails`), and a problem if it is exported or worked before: give `examples` that find something. `try_query_or_mutation` runs one with the input you choose: try each you write before you finish.
+`check` runs each of them once on what `scenarios.json` writes, with the first of the `examples` of its `inputSchema`, or with nothing if it needs nothing. An internal one that needs something and has no `examples`, such as one that takes a hash, it does not run. One that fails is a note (`code-fails`), and a problem if it is exported or worked before. `try_query_or_mutation` runs one with the input you choose: try each you write before you finish.
 
 ## Other tools
 

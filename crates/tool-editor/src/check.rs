@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use serde::Serialize;
-use tool::{DefinitionHash, Tool, ToolBundle, ui_path};
+use tool::{DefinitionHash, Schema, Tool, ToolBundle, ui_path};
 use tool_fuzzer::{
     Finding, example_of,
     report::{self, Report},
@@ -71,6 +71,13 @@ fn report_on(before: &Arc<Tool>, next: ToolBundle) -> Report {
 /// right to refuse a made-up input: that is a note.
 fn run_queries_and_mutations(before: &Arc<Tool>, tool: &Arc<Tool>, report: &mut Report) {
     for (folder, definition) in tool.own_definitions() {
+        let is_exported = tool
+            .exported_definitions()
+            .any(|(exported, _)| exported == folder);
+        // Most refuse a made-up input, such as the hash of nothing.
+        if !is_exported && !says_what_to_try(&definition.input) {
+            continue;
+        }
         let Some(input) = example_of(&definition.input) else {
             continue;
         };
@@ -86,15 +93,17 @@ fn run_queries_and_mutations(before: &Arc<Tool>, tool: &Arc<Tool>, report: &mut 
             .own_definitions()
             .find(|(_, had)| had.hash == definition.hash)
             .map(|(folder, _)| SimulatedBackend::try_code(before.clone(), &folder, input).is_ok());
-        let is_exported = tool
-            .exported_definitions()
-            .any(|(exported, _)| exported == folder);
         if worked_before.unwrap_or(is_exported) {
             report.problems.push(failure);
         } else {
             report.notes.push(failure);
         }
     }
+}
+
+fn says_what_to_try(input: &Schema) -> bool {
+    let is_empty = |field: &str| input.json()[field].as_array().is_none_or(Vec::is_empty);
+    !is_empty("examples") || is_empty("required")
 }
 
 /// Two definitions a word apart are of two things, and nothing else says so.

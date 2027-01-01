@@ -378,8 +378,10 @@ Its tools:
   **Fix it**, which sends what the tool's page said as it went wrong: an error's
   message can quote what it failed on, as `JSON.parse`'s do. Where in the tool
   the person was is left out.
-- **`check` runs each query and mutation once**, with the first of the `examples` in its
-  input schema or a made-up value, on what the scenarios write. One that
+- **`check` runs each query and mutation once**, with the first of the
+  `examples` in its input schema, or a made-up value if it is exported, on what
+  the scenarios write. An internal one that needs something and has no example is
+  not run: most would be right to refuse a made-up hash. One that
   fails is a problem if it is exported and new, or worked before the change, and a note if
   it already failed.
 - **`check` runs on the phone**, on the draft as the version it would become
