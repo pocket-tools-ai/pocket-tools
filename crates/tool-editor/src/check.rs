@@ -1,12 +1,7 @@
 use std::sync::Arc;
 
 use serde::Serialize;
-use serde_json::Value;
-use tool::{
-    Tool, ToolBundle,
-    functions::{FunctionDefinition, ToolFunction},
-    ui_path,
-};
+use tool::{DefinitionHash, Tool, ToolBundle, queries_and_mutations::Definition, ui_path};
 use tool_fuzzer::{
     Finding, example_of,
     report::{self, Report},
@@ -14,7 +9,7 @@ use tool_fuzzer::{
 
 use crate::{
     render::{PageFinding, RenderOutcome},
-    simulated_backend::{SimulatedBackend, SimulatedBackendError},
+    simulated_backend::SimulatedBackend,
 };
 
 /// Fixed, so a problem does not come and go between two checks.
@@ -50,7 +45,7 @@ pub(crate) async fn check(
         let mut report = report_on(&before, next.clone());
         report
             .notes
-            .extend(external_functions_no_tool_has(next, &other_tools));
+            .extend(external_definitions_no_tool_has(next, &other_tools));
         report
     })
     .await;
@@ -67,28 +62,31 @@ pub(crate) async fn check(
 fn report_on(before: &Arc<Tool>, next: ToolBundle) -> Report {
     let mut report = report::check(next.clone(), CHECK_SEED);
     if let Ok(tool) = next.compile() {
-        run_functions(before, &Arc::new(tool), &mut report);
+        run_what_is_offered(before, &Arc::new(tool), &mut report);
     }
     report
 }
 
-/// A function that is new, or that worked `before`, must work. Any other may be
-/// right to refuse a made-up input: that is a note.
-fn run_functions(before: &Arc<Tool>, tool: &Arc<Tool>, report: &mut Report) {
-    for (name, function) in tool.functions() {
-        let Some(input) = example_of(&function.definition.input) else {
+/// What is offered to other tools and is new, or worked `before`, must work. Any
+/// other may be right to refuse a made-up input: that is a note.
+fn run_what_is_offered(before: &Arc<Tool>, tool: &Arc<Tool>, report: &mut Report) {
+    for (folder, definition) in tool.own_definitions() {
+        let Some(input) = example_of(&definition.input) else {
             continue;
         };
-        let Err(why) = run_function(tool, function, &input) else {
+        let Err(why) = SimulatedBackend::try_code(tool.clone(), &folder, input.clone()) else {
             continue;
         };
         let failure = Finding::new(
-            "function-fails",
-            format!("functions/{name}/index.js"),
+            "code-fails",
+            format!("{folder}/index.js"),
             cut(&format!("called with {input}: {why}"), MAX_FINDING_CHARS),
         );
-        let had = before.function(&function.definition.hash);
-        if had.is_none_or(|had| run_function(before, had, &input).is_ok()) {
+        let worked_before = before
+            .own_definitions()
+            .find(|(_, had)| had.hash == definition.hash)
+            .map(|(folder, _)| SimulatedBackend::try_code(before.clone(), &folder, input).is_ok());
+        if worked_before.unwrap_or(true) {
             report.problems.push(failure);
         } else {
             report.notes.push(failure);
@@ -96,33 +94,25 @@ fn run_functions(before: &Arc<Tool>, tool: &Arc<Tool>, report: &mut Report) {
     }
 }
 
-fn run_function(
-    tool: &Arc<Tool>,
-    function: &ToolFunction,
-    input: &Value,
-) -> Result<Value, SimulatedBackendError> {
-    SimulatedBackend::with_scenario_data(tool.clone())?.try_function(function, input)
-}
-
-/// Two definitions a word apart are two functions, and nothing else says so.
-fn external_functions_no_tool_has(next: ToolBundle, other_tools: &[Arc<Tool>]) -> Vec<Finding> {
+/// Two definitions a word apart are of two things, and nothing else says so.
+fn external_definitions_no_tool_has(next: ToolBundle, other_tools: &[Arc<Tool>]) -> Vec<Finding> {
     let Ok(tool) = next.compile() else {
         return Vec::new();
     };
-    let some_tool_has = |definition: &FunctionDefinition| {
-        let mut other_tools = other_tools.iter();
-        // One the tool has itself is for its clones to call on it.
-        tool.function(&definition.hash).is_some()
-            || other_tools.any(|other| other.function(&definition.hash).is_some())
+    let some_tool_has = |definition: &DefinitionHash| {
+        // What the tool has itself is for its clones to call on it.
+        tool.answers_other_tools(definition)
+            || other_tools
+                .iter()
+                .any(|other| other.answers_other_tools(definition))
     };
-    let external_functions = tool.external_functions().iter();
-    external_functions
-        .filter(|(_, definition)| !some_tool_has(definition))
-        .map(|(name, _)| {
+    tool.external_definitions()
+        .filter(|(_, definition)| !some_tool_has(&definition.hash))
+        .map(|(file, _)| {
             Finding::new(
                 "no-tool-has-it",
-                format!("external-functions/{name}.json"),
-                "none of the person's tools has this function: one that does has the same definition, word for word, in its functions/",
+                file,
+                "none of the person's tools answers this: one that does has the same definition, word for word, in its queries/ or mutations/",
             )
         })
         .collect()

@@ -75,8 +75,6 @@ pub enum AttemptError {
     TooHeavy(usize),
     #[error("{0} is not one of the person's other tools: list_tools says which there are")]
     NoSuchTool(ToolId),
-    #[error("there is no functions/{0} that works: check says what is wrong with it")]
-    NoSuchFunction(String),
 }
 
 pub struct Attempt {
@@ -141,15 +139,13 @@ fn list_of_tools(tools: &[Arc<Tool>], preferred: &PreferredLanguages) -> String 
     for tool in tools {
         let (tool_id, name) = (tool.id(), tool.name_for(preferred));
         lines.push(format!("- {tool_id} \"{name}\""));
-        for (name, function) in tool.functions() {
-            let description = &function.definition.description;
-            lines.push(format!("  - has functions/{name}: {description}"));
-        }
-        for (name, definition) in tool.external_functions() {
+        for (folder, definition) in tool.own_definitions() {
             let description = &definition.description;
-            lines.push(format!(
-                "  - calls external-functions/{name}.json: {description}"
-            ));
+            lines.push(format!("  - has {folder}: {description}"));
+        }
+        for (file, definition) in tool.external_definitions() {
+            let description = &definition.description;
+            lines.push(format!("  - calls {file}: {description}"));
         }
     }
     lines.join("\n")

@@ -43,9 +43,9 @@ pub(crate) fn translations(
         return translations;
     };
     problems.extend(unknown_messages(files, original));
-    let functions = layout::names_of_functions(files);
+    let names = layout::names_with_a_definition(files);
     for (language, translation) in &translations {
-        let titles = function_title_problems(&functions, translation).filter(|kind| {
+        let titles = definition_title_problems(&names, translation).filter(|kind| {
             // There the definition may have the title already.
             language != original_language || !matches!(kind, ProblemKind::NotTranslated(_))
         });
@@ -98,17 +98,17 @@ fn message_problems(
     missing_or_extra.into_iter().chain(unlike_the_original)
 }
 
-fn function_title_problems(
-    functions: &BTreeSet<Name>,
+fn definition_title_problems(
+    names: &BTreeSet<Name>,
     translation: &Translation,
 ) -> impl Iterator<Item = ProblemKind> {
     let missing_or_extra = differing_texts(
-        &functions.iter().collect(),
-        &translation.function_titles.keys().collect(),
-        |name| format!("the title of the function {name}"),
+        &names.iter().collect(),
+        &translation.definition_titles.keys().collect(),
+        |name| format!("the title of {name}"),
     );
     let unreadable = translation
-        .function_titles
+        .definition_titles
         .values()
         .filter(|title| tool_name(title).as_ref() != Some(*title))
         .map(|_| ProblemKind::NotATitle);

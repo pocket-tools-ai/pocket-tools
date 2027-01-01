@@ -1,6 +1,6 @@
 use tool::{
-    Author, BlobHash, BundleHash, SandboxError, TopicId, api::NotStoredForPrivateTopic,
-    functions::CallError,
+    Author, BlobHash, BundleHash, TopicId, api::NotStoredForPrivateTopic,
+    queries_and_mutations::CodeError,
 };
 use tool_store::{EphemeralRefusal, MAX_BLOB_BYTES, StoreError};
 
@@ -57,14 +57,10 @@ pub enum ToolNodeError {
     BlobTooLarge,
     #[error("the tool's blobs could not be kept or fetched: it is not an encrypted blob")]
     NotAnEncryptedBlob,
-    #[error(transparent)]
-    Call(#[from] CallError),
-    #[error("this tool has no {0}")]
-    NoSuchCode(String),
     #[error("the input has no such file")]
     NoSuchFile,
-    #[error("the tool's code {0}")]
-    OwnCode(#[from] SandboxError),
+    #[error(transparent)]
+    Code(#[from] CodeError),
     #[error("only {published} of the {total} operations of this could be published: {why}")]
     PartlyPublished {
         published: usize,

@@ -9,14 +9,14 @@ use crate::{
     TopicType,
     bundle::{
         layout::{
-            self, CODE_FILE, DEFINITION_FILE, EPHEMERAL_DIR, EXTERNAL_FUNCTIONS_DIR, FUNCTIONS_DIR,
-            MUTATIONS_DIR, OpTypeFiles, QUERIES_DIR, RULES_DIR, SCHEMA_FILE, TOPIC_CONFIG_FILE,
-            TOPICS_DIR, TopicTypeFiles, VALIDATE_FILE, is_a_rule, is_written_only_by_the_app,
+            self, CODE_FILE, DEFINITION_FILE, EPHEMERAL_DIR, EXTERNAL_MUTATIONS_DIR,
+            EXTERNAL_QUERIES_DIR, MUTATIONS_DIR, OpTypeFiles, QUERIES_DIR, RULES_DIR, SCHEMA_FILE,
+            TOPIC_CONFIG_FILE, TOPICS_DIR, TopicTypeFiles, VALIDATE_FILE, is_a_rule,
+            is_written_only_by_the_app,
         },
         lineage,
     },
-    functions::{FunctionDefinition, ToolFunction},
-    queries_and_mutations::{Mutation, Query},
+    queries_and_mutations::{Code, Definition, Mutation, Query},
     sandbox::Script,
     translations::translations,
 };
@@ -70,14 +70,8 @@ fn compile_what_works(bundle: ToolBundle) -> (Option<Tool>, Vec<Problem>) {
     let topic_types_files = layout::sort_topics(&rules_files, RULES_DIR, &mut problems);
     let mut topic_types = topic_types(topic_types_files, RULES_DIR, &mut problems);
     add_notifications(files, &rules_files, &mut topic_types, &mut problems);
-    let functions = functions(files, &mut problems);
-    let external_functions = external_functions(files, &mut problems);
-    let queries = scripts_in(QUERIES_DIR, "query", files, &mut problems)
-        .map(|(name, script)| (name, Query { script }))
-        .collect();
-    let mutations = scripts_in(MUTATIONS_DIR, "mutate", files, &mut problems)
-        .map(|(name, script)| (name, Mutation { script }))
-        .collect();
+    let queries = own_code(QUERIES_DIR, "query", files, &mut problems);
+    let mutations = own_code(MUTATIONS_DIR, "mutate", files, &mut problems);
     let mut history = BTreeMap::new();
     for (hash, earlier_files) in lineage::history(files, &mut problems) {
         let prefix = format!("{}{hash}/", layout::HISTORY_DIR);
@@ -134,82 +128,96 @@ fn compile_what_works(bundle: ToolBundle) -> (Option<Tool>, Vec<Problem>) {
         manifest: manifest.unwrap_or_default(),
         icon: icon.unwrap_or_default(),
         bundle,
-        functions,
-        external_functions,
-        queries,
-        mutations,
+        queries: queries.map(|(name, code)| (name, Query(code))).collect(),
+        mutations: mutations
+            .map(|(name, code)| (name, Mutation(code)))
+            .collect(),
         translations,
     });
     (tool, problems)
 }
 
-fn functions(
-    files: &BTreeMap<String, Vec<u8>>,
-    problems: &mut Vec<Problem>,
-) -> BTreeMap<Name, ToolFunction> {
-    let mut functions = BTreeMap::new();
-    let mut folders_by_definition = BTreeMap::new();
-    for (name, function_files) in layout::function_files(files, problems) {
-        let folder = format!("{FUNCTIONS_DIR}{name}");
-        let (Some(json), Some(source)) = (function_files.definition, function_files.source) else {
-            // A file that could not be read is a problem already.
-            let has = |file| files.contains_key(&format!("{folder}/{file}"));
-            if !has(DEFINITION_FILE) || !has(CODE_FILE) {
-                problems.push(Problem::new(folder, ProblemKind::IncompleteFunction));
-            }
-            continue;
-        };
-        let definition = definition(json, format!("{folder}/{DEFINITION_FILE}"), problems);
-        let script_file = format!("{folder}/{CODE_FILE}");
-        let script = compiled_script(source, "call", script_file, problems);
-        let (Some(definition), Some(script)) = (definition, script) else {
-            continue;
-        };
-        if let Some(earlier) = folders_by_definition.insert(definition.hash, folder.clone()) {
-            problems.push(Problem::new(folder, ProblemKind::FunctionRepeated(earlier)));
-        }
-        functions.insert(name, ToolFunction { definition, script });
-    }
-    functions
-}
-
-fn scripts_in(
+/// Those in `dir`, whose code exports `function`.
+fn own_code(
     dir: &str,
     function: &str,
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
-) -> impl Iterator<Item = (Name, Script)> + use<> {
-    let mut scripts = Vec::new();
-    for (name, source) in layout::sources_in(dir, files, problems) {
-        let file = format!("{dir}{name}/{CODE_FILE}");
-        if let Some(script) = compiled_script(source, function, file, problems) {
-            scripts.push((name, script));
+) -> impl Iterator<Item = (Name, Code)> + use<> {
+    let is_query = dir == QUERIES_DIR;
+    let mut found = Vec::new();
+    let mut folders_by_definition = BTreeMap::new();
+    for (name, own_files) in layout::queries_or_mutations(dir, files, problems) {
+        let folder = format!("{dir}{name}");
+        let problems_before = problems.len();
+        let mut external = |dir: &str, definitions: BTreeMap<Name, Value>, is_query: bool| {
+            let read = definitions.into_iter().filter_map(|(name, json)| {
+                let file = format!("{folder}/{dir}{name}.json");
+                Some((name, definition(json, is_query, file, problems)?))
+            });
+            read.collect::<BTreeMap<_, _>>()
+        };
+        let external_queries = external(EXTERNAL_QUERIES_DIR, own_files.external_queries, true);
+        let external_mutations =
+            external(EXTERNAL_MUTATIONS_DIR, own_files.external_mutations, false);
+        if is_query && !external_mutations.is_empty() {
+            problems.push(Problem::new(
+                format!("{folder}/{}", EXTERNAL_MUTATIONS_DIR.trim_end_matches('/')),
+                ProblemKind::QueryThatMutates,
+            ));
         }
+        let definition = own_files.definition.and_then(|json| {
+            let file = format!("{folder}/{DEFINITION_FILE}");
+            definition(json, is_query, file, problems)
+        });
+        let code_file = format!("{folder}/{CODE_FILE}");
+        let Some(source) = own_files.source else {
+            // A file that could not be read is a problem already.
+            if !files.contains_key(&code_file) {
+                problems.push(Problem::new(code_file, ProblemKind::MissingFile));
+            }
+            continue;
+        };
+        let Some(script) = compiled_script(source, function, code_file, problems) else {
+            continue;
+        };
+        if problems.len() > problems_before {
+            continue;
+        }
+        if let Some(definition) = &definition
+            && let Some(earlier) = folders_by_definition.insert(definition.hash, folder.clone())
+        {
+            problems.push(Problem::new(
+                folder,
+                ProblemKind::DefinitionRepeated(earlier),
+            ));
+        }
+        let code = Code {
+            definition,
+            external_queries,
+            external_mutations,
+            script,
+        };
+        found.push((name, code));
     }
-    scripts.into_iter()
+    found.into_iter()
 }
 
-fn external_functions(
-    files: &BTreeMap<String, Vec<u8>>,
-    problems: &mut Vec<Problem>,
-) -> BTreeMap<Name, FunctionDefinition> {
-    let mut external_functions = BTreeMap::new();
-    for (name, json) in layout::external_function_files(files, problems) {
-        let file = format!("{EXTERNAL_FUNCTIONS_DIR}{name}.json");
-        if let Some(definition) = definition(json, file, problems) {
-            external_functions.insert(name, definition);
-        }
-    }
-    external_functions
-}
-
+/// Its annotations must say the same as where it is.
 fn definition(
     json: Value,
+    is_of_query: bool,
     file: String,
     problems: &mut Vec<Problem>,
-) -> Option<FunctionDefinition> {
-    FunctionDefinition::read(json)
-        .map_err(|kind| problems.push(Problem::new(file, kind)))
+) -> Option<Definition> {
+    let read = Definition::read(json).and_then(|definition| {
+        match (is_of_query, definition.is_read_only()) {
+            (true, false) => Err(ProblemKind::QueryThatWrites),
+            (false, true) => Err(ProblemKind::MutationThatOnlyReads),
+            _ => Ok(definition),
+        }
+    });
+    read.map_err(|kind| problems.push(Problem::new(file, kind)))
         .ok()
 }
 

@@ -5,22 +5,17 @@ use serde_json::json;
 use super::*;
 use crate::{
     PreferredLanguages, Tool, TopicId,
-    api::{HostCall, StoreCall},
-    testing::TestTool,
+    api::{Base64, HostCall, StoreCall},
+    testing::{TestTool, definition},
 };
 
 const TOPIC: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
 
-fn soon() -> Instant {
-    Instant::now() + Duration::from_secs(2)
-}
-
-fn texts(tool: &Tool) -> ToolTexts {
-    tool.texts_for(&PreferredLanguages::default())
-}
-
 fn answer(call: NodeCall) -> Result<Value, String> {
     match call {
+        NodeCall::Host(HostCall::Topic { topic_type, .. }) if topic_type == "gone" => {
+            Err("no such topic".to_string())
+        }
         NodeCall::Host(HostCall::Topic { .. }) => Ok(json!(TOPIC)),
         NodeCall::Host(HostCall::Me {}) => Ok(json!("joan")),
         NodeCall::Host(HostCall::GetMembers { .. }) => Ok(json!([])),
@@ -29,10 +24,46 @@ fn answer(call: NodeCall) -> Result<Value, String> {
     }
 }
 
-fn query(source: &str, input: Value) -> Result<QueryAnswer, SandboxError> {
-    let tool = TestTool::new().query("ask", source).compile();
-    let query = &tool.queries()["ask"];
-    query.execute(&input, &answer, &texts(&tool), soon())
+/// Says what it was asked, and by which definition.
+fn other_tools(call: CallToOtherTools, definition: &Definition) -> Result<Value, OtherToolsError> {
+    match &call {
+        CallToOtherTools::QueryTools { name, .. } if name == "stop" => Err(OtherToolsError::Stop),
+        _ => Ok(json!([definition.title, call.input()])),
+    }
+}
+
+/// Runs `work` with two seconds, in the language of `tool`.
+fn with_surroundings<T>(tool: &Tool, work: impl FnOnce(Surroundings) -> T) -> T {
+    let texts = tool.texts_for(&PreferredLanguages::default());
+    work(Surroundings {
+        other_tools: &other_tools,
+        texts: &texts,
+        deadline: Instant::now() + Duration::from_secs(2),
+    })
+}
+
+fn run_query(tool: &Tool, input: Value) -> (Result<Value, CodeError>, Vec<ReadByQuery>) {
+    let reads = RefCell::new(Vec::new());
+    let note = |read| reads.borrow_mut().push(read);
+    let output = with_surroundings(tool, |surroundings| {
+        tool.queries()["ask"].execute(&input, &answer, &note, surroundings)
+    });
+    (output, reads.into_inner())
+}
+
+fn query(source: &str, input: Value) -> Result<Value, CodeError> {
+    run_query(&TestTool::new().query("ask", source).compile(), input).0
+}
+
+fn reads_meals() -> Value {
+    let mut definition = definition("ask", json!({ "readOnlyHint": true }));
+    definition["inputSchema"] = json!({ "type": "object", "required": ["from"] });
+    definition["outputSchema"] = json!({
+        "type": "object",
+        "required": ["meals"],
+        "properties": { "meals": { "type": ["string", "array"] } },
+    });
+    definition
 }
 
 #[test]
@@ -40,20 +71,19 @@ fn a_query_says_what_it_read() {
     let source = "export function query({ of }, ctx) {
         const items = ctx.topic('items');
         ctx.allLogsForTopic(items);
-        ctx.allLogsForTopic(items);
         ctx.getMembers(items);
         return [of, ctx.me()];
     }";
-    let answered = query(source, json!({ "of": 3 })).unwrap();
+    let tool = TestTool::new().query("ask", source).compile();
+    let (output, reads) = run_query(&tool, json!({ "of": 3 }));
     let topic_id: TopicId = TOPIC.parse().unwrap();
-    assert_eq!(answered.output, json!([3, "joan"]));
+    assert_eq!(output, Ok(json!([3, "joan"])));
     assert_eq!(
-        answered.reads,
+        reads,
         [
             ReadByQuery::Topic { topic_id },
             ReadByQuery::Members { topic_id }
         ]
-        .into()
     );
 }
 
@@ -67,14 +97,98 @@ fn a_query_has_no_way_to_write_or_to_leave() {
         "mutate",
     ]) {
         let source = format!("export function query(input, ctx) {{ return typeof ctx.{method}; }}");
-        assert_eq!(query(&source, json!({})).unwrap().output, "undefined");
+        assert_eq!(query(&source, json!({})), Ok(json!("undefined")));
     }
 }
 
 #[test]
-fn a_mutation_stores_only_the_files_it_was_given() {
+fn a_refused_call_is_thrown_in_the_code() {
+    let caught = "export function query(input, ctx) {
+        try { ctx.topic('gone'); } catch (error) { return error.message; }
+    }";
+    assert_eq!(query(caught, json!({})), Ok(json!("no such topic")));
+    let uncaught = "export function query(input, ctx) { return ctx.topic('gone'); }";
+    let threw = SandboxError::Threw("no such topic".to_string());
+    assert_eq!(query(uncaught, json!({})), Err(CodeError::Code(threw)));
+}
+
+#[test]
+fn it_calls_only_what_is_beside_it() {
+    let source =
+        "export function query({ name }, ctx) { return ctx.queryTool(name, { from: 3 }); }";
+    let meals = definition("Meals", json!({ "readOnlyHint": true }));
+    let tool = TestTool::new()
+        .query("ask", source)
+        .external_query("queries/ask", "meals", &meals)
+        .query("other", "export function query() { return null; }")
+        .external_query("queries/other", "songs", &meals)
+        .compile();
+    let (output, _) = run_query(&tool, json!({ "name": "meals" }));
+    assert_eq!(output, Ok(json!(["Meals", { "from": 3 }])));
+    let (refused, _) = run_query(&tool, json!({ "name": "songs" }));
+    let why = refused.unwrap_err().to_string();
+    assert!(why.contains("no external-queries/songs.json"), "{why}");
+    assert_eq!(tool.external_definitions().count(), 1, "it is the same one");
+}
+
+#[test]
+fn what_goes_in_and_comes_out_fits_the_definition() {
+    let answers = |source: &str, input: Value| {
+        let tool = TestTool::new().query_for_other_tools("ask", &reads_meals(), source);
+        run_query(&tool.compile(), input).0
+    };
+    let nothing = "export function query() { return {}; }";
+    let refused = answers(nothing, json!({}));
+    assert!(matches!(refused, Err(CodeError::Input(_))), "{refused:?}");
+    let output = answers(nothing, json!({ "from": 3 }));
+    assert!(matches!(output, Err(CodeError::Output(_))), "{output:?}");
+
+    // Whoever asked is not shown what does not fit.
+    let secret = "export function query() { return { meals: { secret: 'soup' } }; }";
+    let why = answers(secret, json!({ "from": 3 }))
+        .unwrap_err()
+        .to_string();
+    assert!(why.contains("/meals") && !why.contains("soup"), "{why}");
+}
+
+#[test]
+fn code_that_catches_a_stop_is_stopped_all_the_same() {
+    let source = "export function query(input, ctx) {
+        try { ctx.queryTools('stop', {}); } catch { }
+        return ctx.me();
+    }";
+    let stop = definition("stop", json!({ "readOnlyHint": true }));
+    let tool = TestTool::new()
+        .query("ask", source)
+        .external_query("queries/ask", "stop", &stop)
+        .compile();
+    assert_eq!(run_query(&tool, json!({})).0, Err(CodeError::Stopped));
+}
+
+#[test]
+fn the_code_has_until_the_deadline_to_return() {
+    let slow = "export function query(input, ctx) { for (;;) try { ctx.me(); } catch { } }";
+    let tool = TestTool::new().query("ask", slow).compile();
+    let me = |_| {
+        std::thread::sleep(Duration::from_millis(10));
+        Ok(json!("joan"))
+    };
+    let deadline = Instant::now() + Duration::from_millis(50);
+    let late = with_surroundings(&tool, |surroundings| {
+        let surroundings = Surroundings {
+            deadline,
+            ..surroundings
+        };
+        tool.queries()["ask"].execute(&json!({}), &me, &|_| {}, surroundings)
+    });
+    assert_eq!(late, Err(CodeError::Code(SandboxError::OutOfTime)));
+    assert!(deadline.elapsed() < Duration::from_secs(1));
+}
+
+#[test]
+fn a_mutation_stores_files_of_its_input_and_bytes_of_other_tools() {
     let source = "export function mutate({ photo }, ctx) {
-        return ctx.storeBlob(photo, { topic: ctx.topic('items') });
+        return ctx.storeBlob(photo, { topic: ctx.topic('items'), mime: 'image/png' });
     }";
     let tool = TestTool::new().mutation("add", source).compile();
     let asked = RefCell::new(None);
@@ -85,30 +199,60 @@ fn a_mutation_stores_only_the_files_it_was_given() {
         }
         CallOfMutation::ToNode(call) => answer(call),
     };
-    let mutate =
-        |input: Value| tool.mutations()["add"].execute(&input, &answer, &texts(&tool), soon());
+    let mutate = |input: Value| {
+        with_surroundings(&tool, |surroundings| {
+            tool.mutations()["add"].execute(&input, &answer, surroundings)
+        })
+    };
 
+    let topic = Some(TOPIC.parse().unwrap());
     assert_eq!(
         mutate(json!({ "photo": { "$file": 1 } })),
         Ok(json!("hash"))
     );
-    let expected = StoreInputFile {
-        file: 1,
-        topic: Some(TOPIC.parse().unwrap()),
-    };
-    assert_eq!(asked.take(), Some(expected));
-    assert!(matches!(
-        mutate(json!({ "photo": "bytes" })),
-        Err(SandboxError::Threw(why)) if why.contains("not one of the files")
-    ));
+    let bytes = BytesOfBlob::InputFile(1);
+    assert_eq!(asked.take(), Some(BlobToStore { bytes, topic }));
+    assert_eq!(mutate(json!({ "photo": "aGk=" })), Ok(json!("hash")));
+    let bytes = BytesOfBlob::Given(InputFile {
+        bytes: Base64(b"hi".to_vec()),
+        mime: "image/png".to_string(),
+    });
+    assert_eq!(asked.take(), Some(BlobToStore { bytes, topic }));
+    let why = mutate(json!({ "photo": 3 })).unwrap_err().to_string();
+    assert!(why.contains("neither a file of the input"), "{why}");
 }
 
 #[test]
-fn code_that_takes_too_long_is_stopped() {
+fn only_the_files_an_input_names_are_its() {
+    let input = json!({ "photos": [{ "$file": 2 }], "text": "pa" });
+    assert!(input_names_file(&input, 2));
+    assert!(!input_names_file(&input, 0));
+}
+
+#[test]
+fn a_query_says_things_in_the_language_of_the_person() {
+    let source = "export function query(input, ctx) { return { said: ctx.translate('someone') }; }";
     let tool = TestTool::new()
-        .query("ask", "export function query() { for (;;); }")
+        .file(
+            "manifest.json",
+            r#"{ "name": "Despeses", "icon": "icon.svg", "language": "ca", "translations": { "en": {} } }"#,
+        )
+        .file("translations/ca.json", r#"{ "messages": { "someone": "algú" } }"#)
+        .file(
+            "translations/en.json",
+            r#"{ "messages": { "someone": "someone" }, "definitionTitles": { "ask": "Who" } }"#,
+        )
+        .query_for_other_tools("ask", &definition("ask", json!({ "readOnlyHint": true })), source)
         .compile();
-    let past = Instant::now();
-    let stopped = tool.queries()["ask"].execute(&json!({}), &answer, &texts(&tool), past);
-    assert_eq!(stopped, Err(SandboxError::OutOfTime));
+    for (language, said) in [("ca", "algú"), ("en", "someone")] {
+        let texts = tool.texts_for(&[language].into_iter().collect());
+        let output = with_surroundings(&tool, |surroundings| {
+            let surroundings = Surroundings {
+                texts: &texts,
+                ..surroundings
+            };
+            tool.queries()["ask"].execute(&json!({}), &answer, &|_| {}, surroundings)
+        });
+        assert_eq!(output, Ok(json!({ "said": said })));
+    }
 }

@@ -1,18 +1,21 @@
 use serde_json::json;
 use tool::{
     PreferredLanguages,
-    api::CallToOtherTools,
+    api::OwnCodeCall,
     testing::{TestTool, definition},
 };
 
 use crate::{
-    BridgedCallError, CallingTool, DecisionNeeded,
+    BridgedCallError, DecisionNeeded, PersonsDecisions,
     testing::{Device, MemRelay},
 };
 
 fn english() -> PreferredLanguages {
     ["en-GB", "ca"].into_iter().collect()
 }
+
+const CALLS_EVENTS: &str =
+    "export function query(input, ctx) { return ctx.queryTool('events', {}); }";
 
 fn songbook() -> TestTool {
     let events = definition("events", json!({ "readOnlyHint": true }));
@@ -33,13 +36,14 @@ fn songbook() -> TestTool {
         )
         .file(
             "translations/ca.json",
-            r#"{ "messages": { "new_song": "Cançó nova: {title}" }, "functionTitles": { "events": "Els dies" } }"#,
+            r#"{ "messages": { "new_song": "Cançó nova: {title}" }, "definitionTitles": { "events": "Els dies" } }"#,
         )
         .file(
             "translations/en.json",
-            r#"{ "messages": { "new_song": "New song: {title}" }, "functionTitles": { "events": "The days" } }"#,
+            r#"{ "messages": { "new_song": "New song: {title}" }, "definitionTitles": { "events": "The days" } }"#,
         )
-        .external_function("events", &events)
+        .query("events", CALLS_EVENTS)
+        .external_query("queries/events", "events", &events)
         .public_topic("songs")
         .op(
             "songs",
@@ -56,10 +60,10 @@ fn songbook() -> TestTool {
 
 fn calendar() -> TestTool {
     let events = definition("events", json!({ "readOnlyHint": true }));
-    let source = "export function call() { return {}; }";
+    let source = "export function query() { return {}; }";
     TestTool::new()
         .name("Calendari")
-        .function("events", &events, source)
+        .query_for_other_tools("events", &events, source)
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -67,19 +71,24 @@ async fn what_is_said_of_a_tool_is_in_the_language_it_has_for_the_person() {
     let marta = Device::new(&MemRelay::default()).await;
     let songbook = marta.create(songbook()).await;
     marta.create(calendar()).await;
+    marta.tools.open(songbook).await.unwrap();
     let named = async || {
         let info = marta.tools.tool_info(songbook).await.unwrap();
         let purpose = info.external_domains[0].purpose.to_string();
         (info.manifest.unwrap().name, purpose)
     };
     let asked = async || {
-        let tool = marta.tools.compiled_tool(songbook).await.unwrap();
-        let calling = CallingTool::from_page(&marta.tools, tool, Vec::new(), Vec::new(), None);
-        let call = CallToOtherTools::CallAll {
+        let call = OwnCodeCall::Query {
             name: "events".to_string(),
             input: json!({}),
+            followed_as: None,
         };
-        match calling.call(call).await {
+        let nothing_decided = PersonsDecisions::default();
+        match marta
+            .tools
+            .run_own_code(songbook, call, &nothing_decided)
+            .await
+        {
             Err(BridgedCallError::DecisionNeeded(needed)) => match *needed {
                 DecisionNeeded::Permissions { permissions, .. } => {
                     (permissions.caller_name, permissions.title)

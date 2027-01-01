@@ -59,7 +59,7 @@ pub enum HostCall {
         topic_id: TopicId,
         op_type: String,
         payload: Value,
-        #[serde(default)]
+        #[serde(default, deserialize_with = "default_if_null")]
         options: CreateOperationOptions,
     },
     SendEphemeral {
@@ -94,21 +94,27 @@ pub enum HostCall {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum CallToOtherTools {
-    CallOne {
+    QueryTool {
         name: String,
         input: Value,
-        #[serde(default)]
-        options: CallOneOptions,
+        #[serde(default, deserialize_with = "default_if_null")]
+        options: OneToolOptions,
     },
-    CallAll {
+    QueryTools {
         name: String,
         input: Value,
+    },
+    MutateTool {
+        name: String,
+        input: Value,
+        #[serde(default, deserialize_with = "default_if_null")]
+        options: OneToolOptions,
     },
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct CallOneOptions {
+pub struct OneToolOptions {
     /// The only one that may answer.
     pub tool: Option<ToolId>,
 }
@@ -144,6 +150,13 @@ pub enum OwnCodeCall {
     Query {
         name: String,
         input: Value,
+        /// The page follows it under this name: it is told when what it read in
+        /// other tools changes, until it says `unfollowQuery`.
+        #[serde(default)]
+        followed_as: Option<String>,
+    },
+    UnfollowQuery {
+        followed_as: String,
     },
     Mutate {
         name: String,
@@ -180,8 +193,10 @@ pub enum ApiCall {
 impl ApiCall {
     pub fn parse(method: &str, args: &[Value]) -> Result<ApiCall, String> {
         match method {
-            "query" | "mutate" => read(method, args).map(ApiCall::ToOwnCode),
-            "callOne" | "callAll" => read(method, args).map(ApiCall::ToOtherTools),
+            "query" | "unfollowQuery" | "mutate" => read(method, args).map(ApiCall::ToOwnCode),
+            "queryTool" | "queryTools" | "mutateTool" => {
+                read(method, args).map(ApiCall::ToOtherTools)
+            }
             "httpRequest" => read_http_request(args).map(ApiCall::HttpRequest),
             "openExternalPage" => read(method, args).map(ApiCall::ExternalPage),
             "clonedFrom" => Ok(ApiCall::ClonedFrom),
@@ -194,10 +209,20 @@ impl ApiCall {
 }
 
 impl CallToOtherTools {
+    pub fn input(&self) -> &Value {
+        match self {
+            CallToOtherTools::QueryTool { input, .. }
+            | CallToOtherTools::QueryTools { input, .. }
+            | CallToOtherTools::MutateTool { input, .. } => input,
+        }
+    }
+
     pub fn result_when_no_tool_answers(&self) -> Result<Value, String> {
         match self {
-            CallToOtherTools::CallOne { .. } => Err("no other tool answers this".to_string()),
-            CallToOtherTools::CallAll { .. } => Ok(json!([])),
+            CallToOtherTools::QueryTool { .. } | CallToOtherTools::MutateTool { .. } => {
+                Err("no other tool answers this".to_string())
+            }
+            CallToOtherTools::QueryTools { .. } => Ok(json!([])),
         }
     }
 }
@@ -212,6 +237,13 @@ fn read<C: DeserializeOwned>(method: &str, args: &[Value]) -> Result<C, String> 
         let why = why.rsplit_once(" at line ").map_or(&*why, |(why, _)| why);
         why.to_string()
     })
+}
+
+/// The code of a tool gives null where it gives `undefined`.
+fn default_if_null<'de, D: Deserializer<'de>, T: Deserialize<'de> + Default>(
+    deserializer: D,
+) -> Result<T, D::Error> {
+    Ok(Option::deserialize(deserializer)?.unwrap_or_default())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -298,8 +330,8 @@ mod tests {
         let original = ToolId::of(b"original");
         let called = |options: &[Value]| {
             let args = [&[json!("items"), json!({})], options].concat();
-            match ApiCall::parse("callOne", &args) {
-                Ok(ApiCall::ToOtherTools(CallToOtherTools::CallOne { options, .. })) => {
+            match ApiCall::parse("queryTool", &args) {
+                Ok(ApiCall::ToOtherTools(CallToOtherTools::QueryTool { options, .. })) => {
                     options.tool
                 }
                 other => panic!("{other:?}"),
@@ -307,6 +339,7 @@ mod tests {
         };
         assert_eq!(called(&[]), None);
         assert_eq!(called(&[json!({})]), None);
+        assert_eq!(called(&[Value::Null]), None);
         assert_eq!(called(&[json!({ "tool": original })]), Some(original));
     }
 

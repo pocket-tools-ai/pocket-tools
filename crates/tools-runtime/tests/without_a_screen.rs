@@ -1,10 +1,10 @@
 use serde_json::json;
 use tool::{
     ToolId,
-    api::CallToOtherTools,
+    api::OwnCodeCall,
     testing::{TestTool, definition},
 };
-use tools_runtime::{BridgedCallError, CallingTool, DataFolder, DecisionNeeded, ToolsRuntime};
+use tools_runtime::{BridgedCallError, DataFolder, DecisionNeeded, PersonsDecisions, ToolsRuntime};
 
 async fn create(runtime: &ToolsRuntime, files: TestTool) -> ToolId {
     let first_version = runtime.add_genesis_by_this_device(files.bundle()).unwrap();
@@ -23,7 +23,7 @@ async fn decide(runtime: &ToolsRuntime, needed: DecisionNeeded) {
     runtime
         .set_bridged_call_permissions(
             permissions.caller,
-            permissions.function_hash,
+            permissions.definition_hash,
             can_answer,
             Vec::new(),
         )
@@ -41,10 +41,10 @@ async fn a_program_without_a_screen_creates_tools_and_carries_calls_between_them
     let greeting = definition("greeting", json!({ "readOnlyHint": true }));
     let greeter = create(
         &runtime,
-        TestTool::new().name("Saluda").function(
+        TestTool::new().name("Saluda").query_for_other_tools(
             "greeting",
             &greeting,
-            "export function call() { return { text: 'Hola' }; }",
+            "export function query() { return { text: 'Hola' }; }",
         ),
     )
     .await;
@@ -52,31 +52,30 @@ async fn a_program_without_a_screen_creates_tools_and_carries_calls_between_them
         &runtime,
         TestTool::new()
             .name("Pregunta")
-            .external_function("greeting", &greeting),
+            .query(
+                "ask",
+                "export function query(input, ctx) { return ctx.queryTool('greeting', {}); }",
+            )
+            .external_query("queries/ask", "greeting", &greeting),
     )
     .await;
 
-    let calling_tool = CallingTool::from_page(
-        &runtime,
-        runtime.compiled_tool(caller).await.unwrap(),
-        Vec::new(),
-        Vec::new(),
-        None,
-    );
-    let call = CallToOtherTools::CallOne {
-        name: "greeting".to_string(),
-        input: json!({}),
-        options: Default::default(),
+    runtime.open(caller).await.unwrap();
+    let ask = async || {
+        let call = OwnCodeCall::Query {
+            name: "ask".to_string(),
+            input: json!({}),
+            followed_as: None,
+        };
+        runtime
+            .run_own_code(caller, call, &PersonsDecisions::default())
+            .await
     };
-    let Err(BridgedCallError::DecisionNeeded(needed)) = calling_tool.call(call.clone()).await
-    else {
+    let Err(BridgedCallError::DecisionNeeded(needed)) = ask().await else {
         panic!("nobody said yet which tools may answer");
     };
     decide(&runtime, *needed).await;
-    assert_eq!(
-        calling_tool.call(call).await.unwrap(),
-        json!({ "text": "Hola" })
-    );
+    assert_eq!(ask().await.unwrap()["output"], json!({ "text": "Hola" }));
 
     runtime.uninstall(greeter).await.unwrap();
     let installed = runtime.installed_tools().await;

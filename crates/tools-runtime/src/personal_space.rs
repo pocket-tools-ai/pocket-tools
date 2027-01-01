@@ -18,7 +18,7 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_stream::StreamExt;
-use tool::{BundleHash, ExternalDomain, FunctionHash, InviteCode, NetworkId, OpHash, ToolId};
+use tool::{BundleHash, DefinitionHash, ExternalDomain, InviteCode, NetworkId, OpHash, ToolId};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
@@ -56,7 +56,7 @@ impl ToolRecord {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct BridgedCall {
     pub caller: ToolId,
-    pub function_hash: FunctionHash,
+    pub definition_hash: DefinitionHash,
     pub target: ToolId,
 }
 
@@ -131,8 +131,8 @@ pub(crate) enum PersonalOp {
 pub(crate) struct PersonalSpaceContents {
     pub tools: Vec<ToolRecord>,
     pub identity_tool_id: Option<ToolId>,
-    /// By the tool that calls and the function.
-    pub decided_permissions: HashMap<(ToolId, FunctionHash), DecidedPermissions>,
+    /// By the tool that calls and what it calls.
+    pub decided_permissions: HashMap<(ToolId, DefinitionHash), DecidedPermissions>,
     pub microphone_permissions: HashMap<ToolId, Permission>,
     pub outside_links_permissions: HashMap<ToolId, Permission>,
     /// A domain that is not here is undecided.
@@ -149,7 +149,7 @@ pub(crate) struct PersonalSpaceContents {
 impl PersonalSpaceContents {
     fn decided_permissions_mut(&mut self, call: &BridgedCall) -> &mut DecidedPermissions {
         self.decided_permissions
-            .entry((call.caller, call.function_hash))
+            .entry((call.caller, call.definition_hash))
             .or_default()
     }
 

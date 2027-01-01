@@ -4,7 +4,6 @@ mod checks;
 mod compile;
 mod external_domain;
 mod external_domain_purpose;
-pub mod functions;
 mod icon;
 mod ids;
 mod operations;
@@ -34,8 +33,8 @@ pub use external_domain::{ExternalDomain, NotAnExternalDomain};
 pub use external_domain_purpose::{ExternalDomainPurpose, NotAnExternalDomainPurpose};
 pub use icon::Icon;
 pub use ids::{
-    Author, BlobHash, BundleHash, FunctionHash, GenesisNonce, InviteCode, LogId, NetworkId, OpHash,
-    RulesHash, ToolId, TopicId, VersionHash,
+    Author, BlobHash, BundleHash, DefinitionHash, GenesisNonce, InviteCode, LogId, NetworkId,
+    OpHash, RulesHash, ToolId, TopicId, VersionHash,
 };
 pub use operations::{
     notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError},

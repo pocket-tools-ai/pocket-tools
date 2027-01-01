@@ -468,25 +468,57 @@ fn other_tools_answer_with_made_up_data_that_fits() {
     meals["inputSchema"] = json!({ "type": "object", "required": ["from"] });
     let mut with_examples = definition("prices", json!({ "readOnlyHint": true }));
     with_examples["outputSchema"]["examples"] = json!([{ "pa": 2 }]);
+    let asks = "export function query({ method, name, input }, ctx) {
+        return ctx[method](name, input);
+    }";
     let files = TestTool::new()
-        .external_function("meals", &meals)
-        .external_function("prices", &with_examples)
+        .query("ask", asks)
+        .external_query("queries/ask", "meals", &meals)
+        .external_query("queries/ask", "prices", &with_examples)
         .bundle();
-    let (mut backend, _) = made_just_now(files);
-    let mut answer = |method: &str, args: &[Value]| call(&mut backend, method, args);
+    let (backend, _) = made_just_now(files);
+    let ask = |method: &str, name: &str, input: Value| {
+        let input = json!({ "method": method, "name": name, "input": input });
+        let answered = SimulatedBackend::try_code(backend.tool().clone(), "queries/ask", input);
+        answered.map_err(|error| error.to_string())
+    };
 
-    let one = answer("callOne", &[json!("meals"), json!({ "from": 1 })]).unwrap();
+    let one = ask("queryTool", "meals", json!({ "from": 1 })).unwrap();
     assert!(one.is_object(), "{one}");
-    let all = answer("callAll", &[json!("prices"), json!({})]).unwrap();
+    let all = ask("queryTools", "prices", json!({})).unwrap();
     assert_eq!(all[0]["output"], json!({ "pa": 2 }));
 
-    let misshapen = answer("callOne", &[json!("meals"), json!({})]).unwrap_err();
-    assert!(misshapen.contains("input schema"), "{misshapen}");
-    let unknown = answer("callOne", &[json!("weather"), json!({})]).unwrap_err();
+    let misshapen = ask("queryTool", "meals", json!({})).unwrap_err();
+    assert!(misshapen.contains("does not fit its schema"), "{misshapen}");
+    let unknown = ask("queryTool", "weather", json!({})).unwrap_err();
     assert!(
-        unknown.contains("external-functions/weather.json"),
+        unknown.contains("external-queries/weather.json"),
         "{unknown}"
     );
+}
+
+#[test]
+fn code_is_tried_on_what_the_scenarios_write_and_changes_nothing() {
+    let scenarios = json!({ "items": [
+        { "author": "anna", "type": "add-item", "payload": { "text": "pa" } },
+    ] });
+    let adds = "export function mutate({ text }, ctx) {
+        const items = ctx.topic('items');
+        ctx.createOperation(items, 'add-item', { text });
+        return ctx.allLogsForTopic(items).length;
+    }";
+    let tool = list(SOME_TEXT)
+        .scenarios(scenarios.to_string())
+        .mutation("add", adds)
+        .compile();
+    let tool = Arc::new(tool);
+    for _ in 0..2 {
+        let tried =
+            SimulatedBackend::try_code(tool.clone(), "mutations/add", json!({ "text": "oli" }));
+        assert_eq!(tried.unwrap(), json!(2));
+    }
+    let missing = SimulatedBackend::try_code(tool.clone(), "queries/add", json!({}));
+    assert!(missing.unwrap_err().to_string().contains("queries/add/"));
 }
 
 #[test]

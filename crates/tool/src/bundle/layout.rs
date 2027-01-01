@@ -18,10 +18,12 @@ const README_PATH: &str = "README.md";
 pub(crate) const SCENARIOS_PATH: &str = "scenarios.json";
 
 pub(crate) const RULES_DIR: &str = "rules/";
-pub(crate) const FUNCTIONS_DIR: &str = "functions/";
 pub(crate) const QUERIES_DIR: &str = "queries/";
 pub(crate) const MUTATIONS_DIR: &str = "mutations/";
-pub(crate) const EXTERNAL_FUNCTIONS_DIR: &str = "external-functions/";
+/// Inside the folder of a query or a mutation: the definitions of what it calls
+/// in other tools.
+pub(crate) const EXTERNAL_QUERIES_DIR: &str = "external-queries/";
+pub(crate) const EXTERNAL_MUTATIONS_DIR: &str = "external-mutations/";
 pub const GENESIS_PATH: &str = "genesis.json";
 pub(crate) const TOPICS_DIR: &str = "topics/";
 /// Holds earlier rules, as `<hash of their files>/topics/…`.
@@ -119,8 +121,6 @@ fn has_a_place(path: &str, manifest: &Manifest) -> bool {
             UI_DIR,
             NOTIFICATIONS_DIR,
             TRANSLATIONS_DIR,
-            FUNCTIONS_DIR,
-            EXTERNAL_FUNCTIONS_DIR,
             QUERIES_DIR,
             MUTATIONS_DIR,
             HISTORY_DIR,
@@ -217,104 +217,79 @@ pub(crate) fn notifications(
 }
 
 #[derive(Default)]
-pub(crate) struct FunctionFiles {
+pub(crate) struct QueryOrMutationFiles {
     pub(crate) definition: Option<Value>,
     pub(crate) source: Option<String>,
+    pub(crate) external_queries: BTreeMap<Name, Value>,
+    pub(crate) external_mutations: BTreeMap<Name, Value>,
 }
 
 pub(crate) const DEFINITION_FILE: &str = "definition.json";
 pub(crate) const CODE_FILE: &str = "index.js";
 
-pub(crate) fn function_files(
+/// Those in `queries/` or in `mutations/`.
+pub(crate) fn queries_or_mutations(
+    dir: &str,
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
-) -> BTreeMap<Name, FunctionFiles> {
-    let mut functions: BTreeMap<Name, FunctionFiles> = BTreeMap::new();
+) -> BTreeMap<Name, QueryOrMutationFiles> {
+    let mut found: BTreeMap<Name, QueryOrMutationFiles> = BTreeMap::new();
     let mut sort = |path: &str, inside: &str| {
         let (name, file) = inside.split_once('/').ok_or(ProblemKind::UnexpectedFile)?;
         let name = Name::parse(name)?;
-        match file {
-            DEFINITION_FILE => {
-                functions.entry(name).or_default().definition = Some(parse_json(files, path)?);
-            }
-            CODE_FILE => {
-                functions.entry(name).or_default().source = Some(read_text(files, path)?);
-            }
-            _ => return Err(ProblemKind::UnexpectedFile),
+        let has_a_place = [DEFINITION_FILE, CODE_FILE].contains(&file)
+            || [EXTERNAL_QUERIES_DIR, EXTERNAL_MUTATIONS_DIR]
+                .iter()
+                .any(|dir| file.starts_with(dir));
+        if !has_a_place {
+            return Err(ProblemKind::UnexpectedFile);
+        }
+        let own = found.entry(name).or_default();
+        if file == DEFINITION_FILE {
+            own.definition = Some(parse_json(files, path)?);
+        } else if file == CODE_FILE {
+            own.source = Some(read_text(files, path)?);
+        } else if let Some(external) = file.strip_prefix(EXTERNAL_QUERIES_DIR) {
+            let name = name_of_external_definition(external)?;
+            own.external_queries.insert(name, parse_json(files, path)?);
+        } else if let Some(external) = file.strip_prefix(EXTERNAL_MUTATIONS_DIR) {
+            let name = name_of_external_definition(external)?;
+            own.external_mutations
+                .insert(name, parse_json(files, path)?);
         }
         Ok(())
     };
     for path in files.keys() {
-        if let Some(inside) = path.strip_prefix(FUNCTIONS_DIR)
+        if let Some(inside) = path.strip_prefix(dir)
             && let Err(kind) = sort(path, inside)
         {
             problems.push(Problem::new(path, kind));
         }
     }
-    functions
+    found
 }
 
-/// Of `queries/` or `mutations/`, by their names.
-pub(crate) fn sources_in(
-    dir: &str,
-    files: &BTreeMap<String, Vec<u8>>,
-    problems: &mut Vec<Problem>,
-) -> BTreeMap<Name, String> {
-    let read = |path: &str, inside: &str| {
-        let (name, file) = inside.split_once('/').ok_or(ProblemKind::UnexpectedFile)?;
-        let name = Name::parse(name)?;
-        if file != CODE_FILE {
-            return Err(ProblemKind::UnexpectedFile);
-        }
-        Ok((name, read_text(files, path)?))
-    };
-    let mut sources = BTreeMap::new();
-    for path in files.keys() {
-        let Some(inside) = path.strip_prefix(dir) else {
-            continue;
-        };
-        match read(path, inside) {
-            Ok((name, source)) => {
-                sources.insert(name, source);
-            }
-            Err(kind) => problems.push(Problem::new(path, kind)),
-        }
-    }
-    sources
+fn name_of_external_definition(file: &str) -> Result<Name, ProblemKind> {
+    Name::parse(
+        file.strip_suffix(".json")
+            .ok_or(ProblemKind::UnexpectedFile)?,
+    )
 }
 
-pub(crate) fn external_function_files(
-    files: &BTreeMap<String, Vec<u8>>,
-    problems: &mut Vec<Problem>,
-) -> BTreeMap<Name, Value> {
-    let read = |path: &str, inside: &str| {
-        let name = inside
-            .strip_suffix(".json")
-            .ok_or(ProblemKind::UnexpectedFile)?;
-        Ok((Name::parse(name)?, parse_json(files, path)?))
-    };
-    let mut external_functions = BTreeMap::new();
-    for path in files.keys() {
-        let Some(inside) = path.strip_prefix(EXTERNAL_FUNCTIONS_DIR) else {
-            continue;
-        };
-        match read(path, inside) {
-            Ok((name, definition)) => {
-                external_functions.insert(name, definition);
-            }
-            Err(kind) => problems.push(Problem::new(path, kind)),
-        }
-    }
-    external_functions
-}
-
-pub(crate) fn names_of_functions(files: &BTreeMap<String, Vec<u8>>) -> BTreeSet<Name> {
+/// Of the tool's own and of those it calls: their titles are for the person.
+pub(crate) fn names_with_a_definition(files: &BTreeMap<String, Vec<u8>>) -> BTreeSet<Name> {
     let name_of = |path: &str| {
-        if let Some(inside) = path.strip_prefix(FUNCTIONS_DIR) {
-            return inside.split_once('/').map(|(name, _)| name.to_string());
+        let inside = [QUERIES_DIR, MUTATIONS_DIR]
+            .iter()
+            .find_map(|dir| path.strip_prefix(dir))?;
+        let (name, file) = inside.split_once('/')?;
+        if file == DEFINITION_FILE {
+            return Some(name.to_string());
         }
-        let inside = path.strip_prefix(EXTERNAL_FUNCTIONS_DIR)?;
-        inside.strip_suffix(".json").map(str::to_string)
+        let external = [EXTERNAL_QUERIES_DIR, EXTERNAL_MUTATIONS_DIR]
+            .iter()
+            .find_map(|dir| file.strip_prefix(dir))?;
+        external.strip_suffix(".json").map(str::to_string)
     };
     files
         .keys()
@@ -324,15 +299,9 @@ pub(crate) fn names_of_functions(files: &BTreeMap<String, Vec<u8>>) -> BTreeSet<
 
 pub(crate) fn is_code(path: &str) -> bool {
     path.ends_with(".js")
-        && [
-            UI_DIR,
-            NOTIFICATIONS_DIR,
-            FUNCTIONS_DIR,
-            QUERIES_DIR,
-            MUTATIONS_DIR,
-        ]
-        .iter()
-        .any(|dir| path.starts_with(dir))
+        && [UI_DIR, NOTIFICATIONS_DIR, QUERIES_DIR, MUTATIONS_DIR]
+            .iter()
+            .any(|dir| path.starts_with(dir))
 }
 
 pub fn is_a_translation(path: &str) -> bool {

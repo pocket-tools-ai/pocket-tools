@@ -6,7 +6,7 @@ use crate::{
 };
 
 /// What makes a query's output another once it changes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Hash, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",

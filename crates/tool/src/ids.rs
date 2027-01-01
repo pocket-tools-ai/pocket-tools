@@ -134,7 +134,7 @@ hash_type!(
 hash_type!(TopicId);
 hash_type!(OpHash);
 hash_type!(VersionHash);
-hash_type!(FunctionHash);
+hash_type!(DefinitionHash);
 
 // It has no type for the interface, so that no command can answer one.
 hex_type_kept_from_the_interface!(
