@@ -251,7 +251,7 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
         .store_blob(b"not yet".to_vec(), "", None)
         .await
         .unwrap();
-    let network = *node.tool().id().as_bytes();
+    let network = *node.tool().network_id().as_bytes();
 
     let in_the_network = alpn_in(&network);
     assert_eq!(
@@ -270,6 +270,9 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
     );
     let elsewhere = alpn_in(&[7; 32]);
     assert!(size_from(&node, &elsewhere, named).await.is_err());
+    // What the tool's address says lets nobody in.
+    let by_the_tools_id = alpn_in(node.tool().id().as_bytes());
+    assert!(size_from(&node, &by_the_tools_id, named).await.is_err());
     assert!(size_from(&node, iroh_blobs::ALPN, named).await.is_err());
     node.close().await;
 }
@@ -496,7 +499,7 @@ async fn as_served(node: &ToolNode, blob: BlobHash) -> Vec<u8> {
     let folder = tempfile::tempdir().unwrap();
     let theirs = tool_node::Blobs::open(folder.path()).await.unwrap();
     let endpoint = outsider().await;
-    let alpn = alpn_in(node.tool().id().as_bytes());
+    let alpn = alpn_in(node.tool().network_id().as_bytes());
     let connection = endpoint
         .connect(node.endpoint_addr().await.unwrap(), &alpn)
         .await
@@ -636,7 +639,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
     let node = open_list(dir.path(), &credentials, &credentials).await;
-    let alpn = alpn_in(node.tool().id().as_bytes());
+    let alpn = alpn_in(node.tool().network_id().as_bytes());
     let first = node.tool().clone();
     let first_list = BlobHash::from(*first.bundle().hash().as_bytes());
     let icon = BlobHash::of(first.icon().as_str().as_bytes());
