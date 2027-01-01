@@ -15,6 +15,7 @@ import {
 	type EditorNews,
 	type Line,
 	VOICE_FUNCTIONS,
+	changeAnnounced,
 	newsToKnow,
 	newsToSay,
 	requestAnswered,
@@ -74,7 +75,9 @@ export async function answerToolCall(
 		case 'request_change':
 			return startRequest(
 				'the change you asked for',
-				calls.requestChange(text('request')),
+				calls.requestChange(text('request'), whatItWillDo =>
+					tellAgent(changeAnnounced(whatItWillDo)),
+				),
 				tellAgent,
 			);
 		case 'ask_question':
@@ -167,7 +170,10 @@ export class EditorMessages {
 	}
 
 	tell(...news: EditorNews[]) {
-		this.waiting.push(...news);
+		this.waiting = [...this.waiting, ...news].filter(
+			({ isOutdatedByNext }, at, all) =>
+				!isOutdatedByNext || at === all.length - 1,
+		);
 		if (this.isPaused || this.isSilentUntilPersonTalks) this.letKnowWaiting();
 		else if (!this.isAnyoneSpeaking && !this.quietTimer) this.sendWaiting();
 	}

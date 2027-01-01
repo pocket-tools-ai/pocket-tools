@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import {
 	type EditorNews,
+	changeAnnounced,
 	newsToSay,
 	talkOpening,
 } from '../src/lib/voice/agent.ts';
@@ -84,6 +85,23 @@ test('a change starts at once, and the agent hears how it ended', async () => {
 	assert.equal(told.length, 1);
 	assert.match(told[0], /^\(Not the person but the editor:/);
 	assert.match(told[0], /El títol ara és verd\./);
+});
+
+test('what a change will do is read out as it begins, and is not told as done', async () => {
+	const told: string[] = [];
+	const { calls } = editorCalls(new Promise(() => {}));
+	calls.requestChange = (_, onAnnounced) => {
+		onAnnounced('El títol serà verd.');
+		return new Promise(() => {});
+	};
+
+	await answerToolCall('request_change', { request: 'verd' }, calls, news =>
+		told.push(newsToSay([news])),
+	);
+
+	assert.equal(told.length, 1);
+	assert.match(told[0], /not done yet.*«El títol serà verd\.»/);
+	assert.match(told[0], /whole and word for word/);
 });
 
 test('the whole answer to a change or a question is read out word for word', async () => {
@@ -321,6 +339,19 @@ test('what the editor tells the agent waits until it has been quiet for a moment
 	messages.agentSpeaks(false);
 	t.mock.timers.tick(1000);
 	assert.deepEqual(sent, [say('ara'), say('plan', 'i més')]);
+});
+
+test('what a change would do is not said once it ended first', async t => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const { messages, said: sent } = editorMessages();
+
+	messages.agentSpeaks(true);
+	messages.tell(changeAnnounced('El títol serà verd.'));
+	messages.tell(news('aturat'));
+	messages.agentSpeaks(false);
+	t.mock.timers.tick(1000);
+
+	assert.deepEqual(sent, [say('aturat')]);
 });
 
 test('what was waiting to be told is dropped with the talk', async t => {

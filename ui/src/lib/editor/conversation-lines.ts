@@ -99,23 +99,54 @@ function endedText(ended: RequestEnd): string {
 	return m.editor_failed({ why: ended.failed });
 }
 
-/** Never what the model says: its answer would show before it is one. */
-function progressOf(asked: AgentRequest['kind'], after: UIMessage[]) {
-	const part = after
-		.filter(message => message.role === 'assistant')
-		.flatMap(message => message.parts)
-		.filter(part => part.type === 'tool-call')
-		.at(-1);
-	if (part?.type === 'tool-call') {
-		let input = part.input as Record<string, unknown> | undefined;
-		try {
-			input ??= JSON.parse(part.arguments);
-		} catch {
-			// Its arguments are still coming.
+interface ToolCallSoFar {
+	description: string;
+	/** What the model said just before it. */
+	words: string;
+}
+
+function toolCallsIn(messages: readonly UIMessage[]): ToolCallSoFar[] {
+	const calls: ToolCallSoFar[] = [];
+	for (const { role, parts } of messages) {
+		if (role !== 'assistant') continue;
+		let words = '';
+		for (const part of parts) {
+			if (part.type === 'text') words += part.content;
+			if (part.type !== 'tool-call') continue;
+			let input = part.input as Record<string, unknown> | undefined;
+			try {
+				input ??= JSON.parse(part.arguments);
+			} catch {
+				// Its arguments are still coming.
+			}
+			calls.push({
+				description: describeToolCall(part.name, input ?? {}),
+				words: words.trim(),
+			});
+			words = '';
 		}
-		return describeToolCall(part.name, input ?? {});
 	}
-	return readsOnly(asked) ? '' : m.editor_changing();
+	return calls;
+}
+
+/** What the model said it would do, before it did anything. */
+const announcementIn = (
+	asked: AgentRequest['kind'],
+	calls: readonly ToolCallSoFar[],
+) => (readsOnly(asked) ? '' : (calls[0]?.words ?? ''));
+
+/** The model's own words, for as long as it goes on with the same kind of
+ * step. Never those that no tool call follows yet: they may be its answer,
+ * which would show before it is one. */
+function progressOf(
+	asked: AgentRequest['kind'],
+	calls: readonly ToolCallSoFar[],
+): string {
+	const now = calls.at(-1)?.description;
+	if (now === undefined) return readsOnly(asked) ? '' : m.editor_changing();
+	const isSameStep = calls.map(({ description }) => description === now);
+	const sameStep = calls.slice(isSameStep.lastIndexOf(false) + 1);
+	return sameStep.filter(({ words }) => words).at(-1)?.words ?? now;
 }
 
 const typedLine = (id: string, text: string): ConversationLine => ({
@@ -127,11 +158,11 @@ const typedLine = (id: string, text: string): ConversationLine => ({
 const workingLine = (
 	id: string,
 	asked: AgentRequest['kind'],
-	after: UIMessage[],
+	calls: readonly ToolCallSoFar[],
 ): ConversationLine => ({
 	id,
 	from: 'agent',
-	text: progressOf(asked, after),
+	text: progressOf(asked, calls),
 	isWorking: true,
 });
 
@@ -153,13 +184,31 @@ export function conversationLinesFrom(
 		if (said) return [{ id: requestOfAnswer.get(id) ?? id, ...said }];
 		const opening = requestInfoOf(message);
 		if (!opening) return [];
-		const typed = opening.typed ? [typedLine(id, opening.typed)] : [];
-		if (opening.answerLine) return typed;
+		const next = messages.findIndex(
+			(message, index) => index > at && requestInfoOf(message),
+		);
+		const calls = toolCallsIn(
+			messages.slice(at + 1, next < 0 ? undefined : next),
+		);
+		const announcement = announcementIn(opening.asked, calls);
+		const begun: ConversationLine[] = [
+			...(opening.typed ? [typedLine(id, opening.typed)] : []),
+			...(announcement
+				? [
+						{
+							id: `${id}-announced`,
+							from: 'agent' as const,
+							text: announcement,
+						},
+					]
+				: []),
+		];
+		if (opening.answerLine) return begun;
 		if (message === last && isRunning && !opening.ended)
-			return [...typed, workingLine(id, opening.asked, messages.slice(at + 1))];
+			return [...begun, workingLine(id, opening.asked, calls)];
 		// One left while it ran never ended.
 		const text = endedText(opening.ended ?? { stopped: true });
-		return [...typed, { id, from: 'agent', text }];
+		return [...begun, { id, from: 'agent', text }];
 	});
 	if (!asking) return lines;
 	return [

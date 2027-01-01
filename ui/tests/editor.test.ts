@@ -26,6 +26,8 @@ import { editorQueries } from '../src/lib/queries/editor.ts';
 type Answer =
 	| ({
 			thinks?: string;
+			/** Before it calls anything. */
+			saysFirst?: string;
 			stalls?: true;
 			/** The block it is cut in, before its last delta. */
 			cutInBlock?: number;
@@ -80,6 +82,12 @@ function blocksOf(
 			whole: { type: 'thinking', thinking: answer.thinks, signature },
 		});
 	}
+	if (answer.saysFirst)
+		blocks.push({
+			start: { type: 'text', text: '' },
+			deltas: [{ type: 'text_delta', text: answer.saysFirst }],
+			whole: { type: 'text', text: answer.saysFirst },
+		});
 	if ('searches' in answer) {
 		const id = `srvtoolu_${call}`;
 		const input = { query: answer.searches };
@@ -396,7 +404,7 @@ test('what the model asks for is done on the attempt, and shows while it is', as
 	await until('the edit is under way', () => done.includes('edit index.html'));
 
 	assert.deepEqual(said(conversation), [
-		['agent', m.editor_step_editing({ path: 'index.html' }), true],
+		['agent', m.editor_step_writing(), true],
 	]);
 	edited();
 	assert.equal(await asking, 'El títol ara diu Llista.');
@@ -569,6 +577,92 @@ test('searching and reading the web say what they are at', () => {
 		describeToolCall('web_fetch', { url: 'not a url' }),
 		m.editor_step_fetching({ site: 'not a url' }),
 	);
+});
+
+test('a change says what it will do before anything else, and then the part it is at', async () => {
+	const { conversation } = anEditor();
+	const announced: string[] = [];
+	const shown: unknown[] = [];
+	commands.attemptReadFile = async () => {
+		shown.push(said(conversation));
+		return '<h1>Hola</h1>';
+	};
+	commands.attemptEditFile = async () => {
+		shown.push(said(conversation));
+		return null;
+	};
+	const edit = { path: 'index.html', old: 'Hola', new: 'Llista' };
+	gateway.answers = [
+		{
+			saysFirst: 'El títol dirà Llista.',
+			asks: 'read_file',
+			input: { path: 'index.html' },
+		},
+		{ asks: 'edit_file', input: edit },
+		{ saysFirst: 'Faig el títol…', asks: 'edit_file', input: edit },
+		{ asks: 'edit_file', input: edit },
+		{ asks: 'read_file', input: { path: 'index.html' } },
+		{ says: 'El títol ara diu Llista.' },
+	];
+
+	const answered = await conversation.ask('change', 'que digui Llista', {
+		onAnnounced: whatItWillDo => announced.push(whatItWillDo),
+	});
+
+	assert.equal(answered, 'El títol ara diu Llista.');
+	assert.deepEqual(announced, ['El títol dirà Llista.']);
+	const announcement = ['agent', 'El títol dirà Llista.', false];
+	assert.deepEqual(
+		shown,
+		[
+			'El títol dirà Llista.',
+			m.editor_step_writing(),
+			'Faig el títol…',
+			'Faig el títol…',
+			m.editor_step_reading(),
+		].map(doing => [announcement, ['agent', doing, true]]),
+	);
+	await conversation.ask('question', 'què diu?');
+	assert.deepEqual(said(conversation), [
+		announcement,
+		['agent', 'El títol ara diu Llista.', false],
+		['agent', 'Fet.', false],
+	]);
+});
+
+test('a change that acts before it says anything announces nothing', async () => {
+	const { conversation } = anEditor();
+	const announced: string[] = [];
+	gateway.answers = [
+		{ asks: 'list_files', input: {} },
+		{ saysFirst: 'Ho comprovo…', asks: 'list_files', input: {} },
+		{ says: 'Fet.' },
+	];
+
+	await conversation.ask('change', 'verd', {
+		onAnnounced: whatItWillDo => announced.push(whatItWillDo),
+	});
+
+	assert.deepEqual(announced, []);
+	assert.deepEqual(said(conversation), [['agent', 'Fet.', false]]);
+});
+
+test('what it said before it searched the web is not part of its answer', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [
+		{ saysFirst: 'Serà una llista.', searches: 'list view', says: 'Ja ho és.' },
+	];
+
+	assert.equal(await conversation.ask('change', 'una llista'), 'Ja ho és.');
+	assert.deepEqual(said(conversation), [
+		['agent', 'Serà una llista.', false],
+		['agent', 'Ja ho és.', false],
+	]);
+});
+
+test('no step names a file', () => {
+	for (const name of ['read_file', 'write_file', 'edit_file', 'delete_file'])
+		assert.doesNotMatch(describeToolCall(name, { path: 'ui/app.js' }), /app/);
 });
 
 test('what the model writes is not shown while the request runs', async () => {
@@ -984,7 +1078,7 @@ test('the conversation is kept with the draft, and comes back with it', async ()
 	const { conversation } = anEditor();
 	gateway.answers = [{ says: 'Fet.' }];
 	conversation.addLineOnlyForPerson('agent', 'Hola! Quina eina fem avui?');
-	await conversation.ask('change', 'una llista', 'una llista');
+	await conversation.ask('change', 'una llista', { typed: 'una llista' });
 	await until('it is kept', () => kept !== null);
 
 	const again = anEditor().conversation;
@@ -1098,8 +1192,8 @@ test('of a broken tool a plan is proposed, which changes as asked and is carried
 
 	const proposing = conversation.proposeRepairPlan();
 	assert.equal(await proposing, plan);
-	await conversation.ask('change', 'Treu-ho', 'Treu-ho');
-	await conversation.ask('change', 'Sí', 'Sí');
+	await conversation.ask('change', 'Treu-ho', { typed: 'Treu-ho' });
+	await conversation.ask('change', 'Sí', { typed: 'Sí' });
 
 	assert.deepEqual(
 		done.filter(step => step.startsWith('begin')),
@@ -1124,7 +1218,9 @@ test('what is typed before a broken tool is looked at is not dropped for it', as
 	const { conversation } = anEditor();
 	gateway.answers = [{ says: 'Un pla.' }];
 
-	const asked = conversation.ask('change', 'Arregla-la', 'Arregla-la');
+	const asked = conversation.ask('change', 'Arregla-la', {
+		typed: 'Arregla-la',
+	});
 	assert.equal(await conversation.proposeRepairPlan(), undefined);
 	assert.equal(await asked, 'Un pla.');
 
@@ -1147,7 +1243,7 @@ test('a broken tool that nobody could look at is looked at again when asked', as
 	await access.closeOffer(false);
 	assert.equal(await proposing, undefined);
 
-	await conversation.ask('change', 'Torna-hi', 'Torna-hi');
+	await conversation.ask('change', 'Torna-hi', { typed: 'Torna-hi' });
 	assert.deepEqual(said(conversation), [
 		['agent', m.editor_broken(), false],
 		['agent', m.editor_not_diagnosed(), false],

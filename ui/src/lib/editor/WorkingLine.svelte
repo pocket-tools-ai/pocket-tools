@@ -52,9 +52,14 @@
 
 	.doing {
 		min-width: 0;
+		/* What the model says of it may take two lines, all the bar has room for. */
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
 		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		line-height: 1.25;
+		text-align: start;
 		background: linear-gradient(
 				90deg,
 				var(--f7-text-color) 40%,

@@ -21,7 +21,7 @@ is a tool, it does.
   for a new tool, it shows what the editor would ask ("Hola! Quina eina fem
   avui?"). While the editor works, what it is doing ("Pensant…", "Canviant
   l'eina…"), with a turning star and the seconds it has taken, shows in the
-  tool's bar in place of its name, so nothing moves; where there is no such
+  tool's bar in place of its name, in up to two lines, so nothing moves; where there is no such
   bar yet, in a line just above the bottom one. Then the coding model's
   sentence on what changed, or its answer to a question, comes into the
   conversation. It lasts while the editor is open.
@@ -62,6 +62,13 @@ is a tool, it does.
     tool keeps its room.
   - The two cross-fade into each other, the box growing out of the switch
     and the switch back out of the box.
+- **A change begins by saying what it will do**, in a sentence of the coding
+  model's own that stays in the conversation, before it reads or writes
+  anything: whoever was taken wrong can stop it there. The voice reads it
+  out. Then the line says which part it is at, in the model's words too
+  ("Faig el botó de preferides…"), which the voice doesn't read. Where the
+  model says nothing, the line says it in general ("Escrivint els
+  canvis…"): never a file's name, which tells the person nothing.
 - **While a change runs**, the tool stays as it is, and can be used, until
   it reloads changed. **Stop** is on the line that says what is being done,
   not in the bottom bar, where it would read as stopping the talk. It throws
@@ -333,8 +340,11 @@ in words. What the person sees of it is `conversation-lines.ts`. What the tools
 do is the app's, in `crates/tool-editor`: each
 request works on an attempt, a copy of the draft (`attempt_*` commands),
 which becomes the draft only when the request finishes. The model's replies
-stream into the conversation, and while it works its line says which tool
-it is at ("Editant index.html…"). The conversation is kept with the draft,
+stream into the conversation. What it says before its first tool call is what
+the change will do, and before a later one, the part it is at, which its line
+says for as long as it goes on with the same kind of step. Words that no tool
+call follows yet are not shown: they may be its answer, which is one only
+once the request ends. The conversation is kept with the draft,
 and comes back when the editor opens on it again.
 
 Its tools:
@@ -527,7 +537,8 @@ that asks it to say nothing. A talk that the person starts again, also after
 the silence that ended the last one, is as quiet as one gone on with.
 
 The voice is told to speak the person's language, Catalan unless they speak
-another, to say a few words before it calls, and never to describe a tool it
+another, to say a word or two before it calls (the editor then says what the
+change will do, which the voice reads out as it does an answer), and never to describe a tool it
 cannot see. Each of its turns, and each of the person's, is a line of the
 conversation, which grows as the voice is heard; what the editor tells it is
 not. Nor is the turn that answers it, nor the one that reads a change

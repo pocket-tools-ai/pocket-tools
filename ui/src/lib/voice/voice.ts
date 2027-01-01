@@ -6,7 +6,10 @@ export type { Line } from './agent';
 /** They resolve with what to tell the person, and reject with why it could not
  * be done. */
 export interface VoiceCalls {
-	requestChange(request: string): Promise<string>;
+	requestChange(
+		request: string,
+		onAnnounced: (whatItWillDo: string) => void,
+	): Promise<string>;
 	askQuestion(question: string): Promise<string>;
 	nameTool(name: string): Promise<string>;
 	stopRequest(): void;

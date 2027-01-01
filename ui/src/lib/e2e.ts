@@ -97,7 +97,8 @@ const appForTests = {
 			setTimeout(() => {
 				if (heard) options.onHeard(heard);
 				if (said) options.onSaid(said, true);
-				if (requested) options.calls.requestChange(requested).catch(() => {});
+				if (requested)
+					options.calls.requestChange(requested, () => {}).catch(() => {});
 				if (named)
 					options.calls
 						.nameTool(named)
