@@ -621,7 +621,7 @@ async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
 
 async fn kept_for_the_tool(node: &ToolNode) -> HashSet<BlobHash> {
     let tags = node.blobs().blobs_of_every_tool().store().tags();
-    let prefix = format!("tool/{}/needed/", node.tool().id());
+    let prefix = format!("tool/{}/needed/", node.tool().network_id());
     let kept: Vec<_> = tags
         .list_prefix(prefix)
         .await
