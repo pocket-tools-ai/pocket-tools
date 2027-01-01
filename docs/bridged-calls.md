@@ -179,7 +179,7 @@ the first of the `examples` in its output schema, or anything that fits. The
 person is asked nothing, and nothing is written.
 
 The coding agent changes only the tool being edited. It reads the other tools'
-files, and has this one call a function another already has by copying its
+files, to take code from them ([tool-editor.md](tool-editor.md)) or to call them, and has this one call a function another already has by copying its
 definition into `external-functions/` word for word: `check` notes
 `no-tool-has-it` for one no tool has. A function no tool has yet is made by
 editing the tool that would have it, on its own. Every tool the agent builds
