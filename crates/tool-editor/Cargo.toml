@@ -9,7 +9,7 @@ serde = { workspace = true }
 specta = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
-tokio = { version = "1", features = ["macros", "rt"] }
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }
 tool = { workspace = true }
 tool-fuzzer = { workspace = true }
 tool-node = { workspace = true }

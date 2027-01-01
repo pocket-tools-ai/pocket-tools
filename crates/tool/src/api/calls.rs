@@ -137,6 +137,29 @@ pub enum ExternalPageCall {
     OpenExternalPage { url: String },
 }
 
+/// Runs code of the tool's own.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OwnCodeCall {
+    Query {
+        name: String,
+        input: Value,
+    },
+    Mutate {
+        name: String,
+        input: Value,
+        /// In the input, `{ "$file": n }` stands for the one at `n`.
+        files: Vec<InputFile>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InputFile {
+    pub bytes: Base64,
+    pub mime: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum NodeCall {
     Store(StoreCall),
@@ -146,6 +169,7 @@ pub enum NodeCall {
 #[derive(Clone, Debug, PartialEq)]
 pub enum ApiCall {
     ToNode(NodeCall),
+    ToOwnCode(OwnCodeCall),
     ToOtherTools(CallToOtherTools),
     HttpRequest(HttpRequest),
     ExternalPage(ExternalPageCall),
@@ -156,6 +180,7 @@ pub enum ApiCall {
 impl ApiCall {
     pub fn parse(method: &str, args: &[Value]) -> Result<ApiCall, String> {
         match method {
+            "query" | "mutate" => read(method, args).map(ApiCall::ToOwnCode),
             "callOne" | "callAll" => read(method, args).map(ApiCall::ToOtherTools),
             "httpRequest" => read_http_request(args).map(ApiCall::HttpRequest),
             "openExternalPage" => read(method, args).map(ApiCall::ExternalPage),

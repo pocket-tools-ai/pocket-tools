@@ -69,6 +69,17 @@ fn list_showing(credentials: &Credentials, page: &str) -> Arc<Tool> {
             r#"{ "type": "object" }"#,
             "export function validate() { return true; }",
         )
+        .query(
+            "texts",
+            "export function query({ key }, ctx) {
+                const topic = ctx.topic('items', key);
+                const texts = ctx.allLogsForTopic(topic)
+                    .flatMap(log => ctx.getLog(topic, log.logId, 0, log.length))
+                    .map(op => op.payload.text);
+                return { texts, me: ctx.me() };
+            }",
+        )
+        .mutation("add", "export function mutate() { return null; }")
         .bundle()
         .with_genesis_of(author, GenesisNonce::from([7; 16]))
         .compile()
@@ -675,6 +686,45 @@ async fn what_nobody_looked_at_for_long_is_let_go() {
     let (_, ready) = Page::open_tool_of(&marta, &viewer, marta.bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
     marta.node.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_query_runs_for_whoever_looks_and_a_mutation_needs_the_app() {
+    let relay = MemRelay::default();
+    let marta = marta_shares(&relay, true).await;
+    let limits = Limits {
+        topics_per_page: 1,
+        ..limits()
+    };
+    let viewer = viewer(&relay, limits).await;
+    let (mut page, _) = Page::open_tool_of(&marta, &viewer, marta.bundle).await;
+
+    let texts_of = |key: &str| json!(["texts", { "key": key }]);
+    let expected = json!({
+        "output": { "texts": ["pomes"], "me": null },
+        "reads": [{ "kind": "topic", "topicId": marta.items }],
+    });
+    wait_until(async || page.value("query", texts_of("")).await == expected).await;
+
+    let too_many = page.call("query", texts_of("another")).await;
+    assert!(
+        too_many["error"]
+            .as_str()
+            .unwrap()
+            .contains("more than 1 topics")
+    );
+    let written = page.call("mutate", json!(["add", {}, []])).await;
+    assert_eq!(written["needsApp"], true);
+}
+
+async fn wait_until(mut done: impl AsyncFnMut() -> bool) {
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while !done().await {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    })
+    .await
+    .expect("it happened in time");
 }
 
 #[tokio::test(flavor = "multi_thread")]

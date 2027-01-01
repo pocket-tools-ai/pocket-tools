@@ -488,3 +488,52 @@ fn other_tools_answer_with_made_up_data_that_fits() {
         "{unknown}"
     );
 }
+
+#[test]
+fn a_drafts_mutation_changes_all_or_nothing_and_its_query_sees_it() {
+    let tool = TestTool::from(&files(SOME_TEXT))
+        .query(
+            "texts",
+            "export function query(input, ctx) {
+                const items = ctx.topic('items');
+                return ctx.allLogsForTopic(items)
+                    .flatMap(log => ctx.getLog(items, log.logId, 0, log.length))
+                    .map(op => op.payload.text);
+            }",
+        )
+        .mutation(
+            "add-all",
+            "export function mutate({ texts }, ctx) {
+                for (const text of texts) ctx.createOperation(ctx.topic('items'), 'add-item', { text });
+                return null;
+            }",
+        )
+        .bundle()
+        .with_genesis_of(anna(), GenesisNonce::from([0; 16]))
+        .compile()
+        .unwrap();
+    let empty = Database::open_in_memory().unwrap();
+    let mut backend = SimulatedBackend::new(me(), Arc::new(tool), empty).unwrap();
+    let mut add_all = |texts: Value| {
+        let args = [json!("add-all"), json!({ "texts": texts }), json!([])];
+        let call = ApiCall::parse("mutate", &args).unwrap();
+        let heard = backend.answer(call).map(|answered| answered.events.len());
+        let args = [json!("texts"), json!({})];
+        let read = call_of(&mut backend, "query", &args);
+        (
+            heard.map_err(|error| error.to_string()),
+            read["output"].clone(),
+        )
+    };
+
+    let (refused, read) = add_all(json!(["pa", ""]));
+    assert!(refused.unwrap_err().contains("validate returned false"));
+    assert_eq!(read, json!([]));
+    let (heard, read) = add_all(json!(["pa", "llet"]));
+    assert!(heard.unwrap() >= 2, "the page hears what it wrote");
+    assert_eq!(read, json!(["pa", "llet"]));
+}
+
+fn call_of(backend: &mut SimulatedBackend, method: &str, args: &[Value]) -> Value {
+    call(backend, method, args).unwrap()
+}

@@ -19,6 +19,24 @@ pub trait OtherTools: Sync {
 
 const STACK_BYTES: usize = 8 * 1024 * 1024;
 
+/// A thread of its own: each tool the code calls runs its code inside this
+/// one's, which an ordinary thread has no stack for.
+pub(crate) fn on_thread_for_code<T: Send>(
+    run: impl FnOnce() -> T + Send,
+) -> Result<T, ToolNodeError> {
+    tokio::task::block_in_place(|| {
+        std::thread::scope(|scope| {
+            let running = std::thread::Builder::new()
+                .stack_size(STACK_BYTES)
+                .spawn_scoped(scope, run)
+                .map_err(ToolNodeError::spawn)?;
+            Ok(running
+                .join()
+                .unwrap_or_else(|panicked| std::panic::resume_unwind(panicked)))
+        })
+    })
+}
+
 impl ToolNode {
     /// Publishes all the code writes, or nothing. `deadline` is for the code:
     /// publishing is never cut short.
@@ -43,8 +61,6 @@ impl ToolNode {
         Ok(output)
     }
 
-    /// On a thread of its own: each tool it calls runs its code inside this
-    /// one's, which an ordinary thread has no stack for.
     fn run_code(
         &self,
         function: &ToolFunction,
@@ -59,19 +75,9 @@ impl ToolNode {
             answered.map_err(|error| error.to_string())
         };
         let other_tools = |call: CallToOtherTools| runtime.block_on(other_tools.call(call));
-        tokio::task::block_in_place(|| {
-            std::thread::scope(|scope| {
-                let called = std::thread::Builder::new()
-                    .stack_size(STACK_BYTES)
-                    .spawn_scoped(scope, || {
-                        function.execute(input, &node, &other_tools, texts, deadline)
-                    })
-                    .map_err(ToolNodeError::spawn)?
-                    .join()
-                    .unwrap_or_else(|panicked| std::panic::resume_unwind(panicked));
-                Ok(called?)
-            })
-        })
+        Ok(on_thread_for_code(|| {
+            function.execute(input, &node, &other_tools, texts, deadline)
+        })??)
     }
 
     fn check_can_create(&self, operation: &OperationToCreate) -> Result<(), ToolNodeError> {

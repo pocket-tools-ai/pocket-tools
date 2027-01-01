@@ -1,10 +1,12 @@
-/* global window, Blob, atob, btoa, console, DOMException, URLSearchParams */
+/* global window, Blob, atob, btoa, console, setTimeout, DOMException, URLSearchParams */
 // The only way out of a tool's sandbox: every call is a message to the app
 // that hosts the tool, and every answer is a message back.
 const pendingCalls = new Map();
 const membersChangedHandlers = new Set();
 const ephemeralHandlers = new Set();
 const newOperationsHandlers = new Set();
+const liveQueries = new Set();
+const READ_ONCE = Symbol('read once');
 let lastId = 0;
 
 window.addEventListener('message', event => {
@@ -12,10 +14,12 @@ window.addEventListener('message', event => {
 	const message = event.data;
 	if (message.kind === 'result') settleCall(message);
 	if (message.kind === 'membersChanged') {
+		tellLiveQueries({ kind: 'members', topicId: message.topicId });
 		for (const handler of membersChangedHandlers)
 			handler({ topicId: message.topicId });
 	}
 	if (message.kind === 'newOperations') {
+		tellLiveQueries({ kind: 'topic', topicId: message.grown.topicId });
 		for (const handler of newOperationsHandlers) handler(message.grown);
 	}
 	if (message.kind === 'ephemeral') {
@@ -138,6 +142,157 @@ export const readOnly =
  */
 export function offerApp() {
 	send({ kind: 'offerApp' });
+}
+
+/**
+ * What the tool's own `queries/<name>/index.js` returns for `input`, as a
+ * store with Svelte's contract: `subscribe(onOutput)` calls `onOutput(output)`
+ * with it, and again each time something it read changes and it returns
+ * something else. It gives back a function that stops it. Nothing runs until
+ * someone subscribes, and nothing is given until it has run. What fails goes
+ * to `onError`, and it goes on following.
+ *
+ * `await get(query(name, input))` is for reading it only once.
+ */
+export function query(name, input = {}, { onError = console.error } = {}) {
+	return {
+		subscribe: onOutput => followQuery(name, input, onOutput, onError),
+		[READ_ONCE]: async () => (await call('query', name, input)).output,
+	};
+}
+
+/** Reads a query once: resolves with its output, or rejects if it fails. */
+export const get = aQuery => aQuery[READ_ONCE]();
+
+/**
+ * Runs the tool's own `mutations/<name>/index.js` and resolves with what it returns,
+ * once all it wrote is published. Rejects if it throws or the tool's rules
+ * refuse what it writes: then nothing was published. `input` is JSON, and can
+ * have files (`Blob`, `File`, `Uint8Array`) anywhere in it: the mutation keeps them with
+ * `ctx.storeBlob(input.photo, { topic })`.
+ */
+export async function mutate(name, input = {}) {
+	const files = [];
+	const withStandIns = replaceFiles(input, files);
+	try {
+		// Someone only looking is offered the app: no need to send the files.
+		const sent = readOnly ? [] : await Promise.all(files.map(readFile));
+		return await call('mutate', name, withStandIns, sent);
+	} finally {
+		// Also when it fails: a topic it started stays.
+		tellLiveQueries({ kind: 'listOfTopics' });
+	}
+}
+
+function replaceFiles(value, files) {
+	if (value instanceof ArrayBuffer || ArrayBuffer.isView(value))
+		value = new Blob([value]);
+	if (value instanceof Blob) return { $file: files.push(value) - 1 };
+	if (Array.isArray(value)) return value.map(item => replaceFiles(item, files));
+	if (value === null || typeof value !== 'object') return value;
+	// As JSON would: a date, for one, says itself how it is written.
+	if (typeof value.toJSON === 'function') return value.toJSON();
+	return Object.fromEntries(
+		Object.entries(value)
+			.filter(([, field]) => field !== undefined)
+			.map(([name, field]) => [name, replaceFiles(field, files)]),
+	);
+}
+
+const readFile = async file => ({
+	bytes: toBase64(new Uint8Array(await file.arrayBuffer())),
+	mime: file.type,
+});
+
+function followQuery(name, input, onOutput, onError = console.error) {
+	const live = new LiveQuery(name, input, onOutput, onError);
+	liveQueries.add(live);
+	live.run();
+	return () => {
+		liveQueries.delete(live);
+		live.stop();
+	};
+}
+
+function tellLiveQueries(changed) {
+	for (const live of liveQueries) live.hear(changed);
+}
+
+class LiveQuery {
+	#name;
+	#input;
+	#onOutput;
+	#onError;
+	// `null` until it has run well: then whatever changes may matter.
+	#reads = null;
+	#lastOutput;
+	#isRunning = false;
+	#changedMeanwhile = [];
+	#isStopped = false;
+
+	constructor(name, input, onOutput, onError) {
+		this.#name = name;
+		this.#input = input;
+		this.#onOutput = onOutput;
+		this.#onError = onError;
+	}
+
+	stop() {
+		this.#isStopped = true;
+	}
+
+	hear(changed) {
+		// What it reads this time is known once it answers.
+		if (this.#isRunning) this.#changedMeanwhile.push(changed);
+		else if (this.#hasRead(changed)) this.run();
+	}
+
+	#hasRead({ kind, topicId }) {
+		return (
+			this.#reads === null ||
+			this.#reads.some(read => read.kind === kind && read.topicId === topicId)
+		);
+	}
+
+	async run() {
+		this.#isRunning = true;
+		this.#changedMeanwhile = [];
+		let answer;
+		let failure;
+		try {
+			answer = await call('query', this.#name, this.#input);
+		} catch (error) {
+			failure = error;
+		}
+		this.#isRunning = false;
+		if (this.#isStopped) return;
+		this.#reads = answer?.reads ?? null;
+		if (answer) this.#tellIfNew(answer.output);
+		else callTool(this.#onError, failure);
+		// The tool may have stopped it, just now.
+		if (this.#isStopped) return;
+		if (this.#changedMeanwhile.some(changed => this.#hasRead(changed)))
+			this.run();
+	}
+
+	#tellIfNew(output) {
+		const asJson = JSON.stringify(output);
+		if (asJson === this.#lastOutput) return;
+		this.#lastOutput = asJson;
+		callTool(this.#onOutput, output);
+	}
+}
+
+// What fails in the tool is not a read that failed: it comes out as uncaught,
+// for the app to see.
+function callTool(handler, ...args) {
+	try {
+		handler(...args);
+	} catch (error) {
+		setTimeout(() => {
+			throw error;
+		});
+	}
 }
 
 /**
@@ -395,17 +550,6 @@ export function topicLogs(topicId, onLogs) {
 	let following = true;
 	let readAll = false;
 
-	// What fails in the tool is not a read that failed: it comes out as uncaught, for the app to see.
-	const callOnLogs = (all, inOrder) => {
-		try {
-			onLogs(all, inOrder);
-		} catch (error) {
-			setTimeout(() => {
-				throw error;
-			});
-		}
-	};
-
 	const callOnLogsWithAllRead = () => {
 		if (!following || !readAll) return;
 		const all = [...logs.values()].map(log => ({ ...log, ops: [...log.ops] }));
@@ -414,7 +558,7 @@ export function topicLogs(topicId, onLogs) {
 			.sort(
 				(a, b) => a.timestamp - b.timestamp || a.hash.localeCompare(b.hash),
 			);
-		callOnLogs(all, inOrder);
+		callTool(onLogs, all, inOrder);
 	};
 
 	async function read({ logId, author, length }) {

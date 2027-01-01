@@ -11,12 +11,13 @@ use std::{
 
 use serde_json::{Value, json};
 use tool::{
-    Author, BlobHash, Op, OpHash, PreferredLanguages, Tool, ToolId, TopicId,
+    Author, BlobHash, Op, PreferredLanguages, SandboxError, Tool, ToolId, TopicId,
     api::{
-        Access, ApiCall, Base64, CallToOtherTools, CalledTool, CalledToolResult, HostCall, Member,
-        NodeCall, NotStoredForPrivateTopic,
+        Access, ApiCall, Base64, CallToOtherTools, CalledTool, CalledToolResult, HostCall,
+        InputFile, LoggedOp, Member, NodeCall, NotStoredForPrivateTopic, OwnCodeCall,
     },
     functions::{CallError, OtherToolsError, ToolFunction},
+    queries_and_mutations::{CallOfMutation, StoreInputFile},
 };
 use tool_node::NodeEvent;
 use tool_store::{
@@ -25,7 +26,7 @@ use tool_store::{
 
 const KEY_BUNDLE_PREFIX: &str = "simulated-key-bundle:";
 
-const TRIED_FUNCTION_LIMIT: Duration = Duration::from_secs(30);
+const CODE_LIMIT: Duration = Duration::from_secs(30);
 
 #[derive(thiserror::Error, Debug)]
 pub enum SimulatedBackendError {
@@ -82,6 +83,15 @@ fn subscribe_again(store: &ToolStore, topic: &Topic) -> Result<Topic, StoreError
 pub struct AnswerWithEvents {
     pub value: Value,
     pub events: Vec<NodeEvent>,
+}
+
+fn changes_members_of(call: &NodeCall) -> Option<TopicId> {
+    match call {
+        NodeCall::Host(
+            HostCall::AddMember { topic_id, .. } | HostCall::RemoveMember { topic_id, .. },
+        ) => Some(*topic_id),
+        _ => None,
+    }
 }
 
 impl SimulatedBackend {
@@ -236,6 +246,10 @@ impl SimulatedBackend {
                     "there is no network while the tool is checked".to_string(),
                 ));
             }
+            ApiCall::ToOwnCode(call) => {
+                // It may take as long as its code does.
+                return tokio::task::block_in_place(|| self.run_own_code(call));
+            }
             ApiCall::ToOtherTools(call) => {
                 let value = self
                     .call_made_up_tool(&call)
@@ -247,18 +261,118 @@ impl SimulatedBackend {
             }
         };
         let mut store_events = self.store.events();
-        let members_of = match &call {
-            NodeCall::Host(
-                HostCall::AddMember { topic_id, .. } | HostCall::RemoveMember { topic_id, .. },
-            ) => Some(*topic_id),
-            _ => None,
-        };
+        let members_of = changes_members_of(&call);
         let value = self.answer_without_events(call)?;
         let events = std::iter::from_fn(|| store_events.try_recv().ok())
             .map(NodeEvent::Store)
             .chain(members_of.map(NodeEvent::MembersChanged))
             .collect();
         Ok(AnswerWithEvents { value, events })
+    }
+
+    fn run_own_code(
+        &mut self,
+        call: OwnCodeCall,
+    ) -> Result<AnswerWithEvents, SimulatedBackendError> {
+        let tool = self.tool().clone();
+        let texts = tool.texts_for(&PreferredLanguages::default());
+        let deadline = Instant::now() + CODE_LIMIT;
+        let in_code = |error: SandboxError| {
+            SimulatedBackendError::Refused(format!("the tool's code {error}"))
+        };
+        match call {
+            OwnCodeCall::Query { name, input } => {
+                let Some(query) = tool.queries().get(name.as_str()) else {
+                    return refused(format!("this tool has no queries/{name}/index.js"));
+                };
+                let backend = RefCell::new(self);
+                let node = |call: NodeCall| {
+                    let answered = backend.borrow_mut().answer_without_events(call);
+                    answered.map_err(|error| error.to_string())
+                };
+                let answer = query
+                    .execute(&input, &node, &texts, deadline)
+                    .map_err(in_code)?;
+                Ok(AnswerWithEvents {
+                    value: json!(answer),
+                    events: Vec::new(),
+                })
+            }
+            OwnCodeCall::Mutate { name, input, files } => {
+                let Some(mutation) = tool.mutations().get(name.as_str()) else {
+                    return refused(format!("this tool has no mutations/{name}/index.js"));
+                };
+                // Kept only if all of it went well.
+                let changed = RefCell::new(self.copy()?);
+                let mut store_events = changed.borrow().store.events();
+                let members_changed = RefCell::new(Vec::new());
+                let answer_call = |call: CallOfMutation| {
+                    let mut changed = changed.borrow_mut();
+                    let answered = match call {
+                        CallOfMutation::StoreBlob(stored) => {
+                            changed.store_input_file(&stored, &files)
+                        }
+                        CallOfMutation::ToNode(call) => {
+                            members_changed
+                                .borrow_mut()
+                                .extend(changes_members_of(&call));
+                            changed.answer_mutation(call)
+                        }
+                    };
+                    answered.map_err(|error| error.to_string())
+                };
+                let value = mutation
+                    .execute(&input, &answer_call, &texts, deadline)
+                    .map_err(in_code)?;
+                *self = changed.into_inner();
+                let events = std::iter::from_fn(|| store_events.try_recv().ok())
+                    .map(NodeEvent::Store)
+                    .chain(
+                        members_changed
+                            .into_inner()
+                            .into_iter()
+                            .map(NodeEvent::MembersChanged),
+                    )
+                    .collect();
+                Ok(AnswerWithEvents { value, events })
+            }
+        }
+    }
+
+    fn copy(&self) -> Result<SimulatedBackend, SimulatedBackendError> {
+        Ok(SimulatedBackend {
+            me: self.me,
+            copied: self.copied.copy_in_memory()?,
+            store: ToolStore::new(self.tool().clone(), self.store.copy_in_memory()?)?,
+            blobs: self.blobs.clone(),
+            members: self.members.clone(),
+            created_private_topics_count: self.created_private_topics_count,
+        })
+    }
+
+    fn store_input_file(
+        &mut self,
+        stored: &StoreInputFile,
+        files: &[InputFile],
+    ) -> Result<Value, SimulatedBackendError> {
+        let Some(InputFile { bytes, mime }) = files.get(stored.file).cloned() else {
+            return refused("the input has no such file");
+        };
+        Ok(json!(self.store_blob(bytes.0, mime, stored.topic)?))
+    }
+
+    fn answer_mutation(&mut self, call: NodeCall) -> Result<Value, SimulatedBackendError> {
+        if let NodeCall::Host(HostCall::CreateOperation {
+            topic_id,
+            op_type,
+            payload,
+            options,
+        }) = call
+        {
+            let written = self.create_operation(topic_id, &op_type, payload, options.blobs)?;
+            return Ok(json!(written));
+        }
+        self.answer_without_events(call)
     }
 
     pub fn try_function(
@@ -276,7 +390,7 @@ impl SimulatedBackend {
             let made_up = backend.borrow().call_made_up_tool(&call);
             made_up.map_err(OtherToolsError::Failed)
         };
-        let deadline = Instant::now() + TRIED_FUNCTION_LIMIT;
+        let deadline = Instant::now() + CODE_LIMIT;
         let executed = function
             .execute(input, &node, &other_tools, &texts, deadline)
             .map_err(|error| SimulatedBackendError::Refused(error.to_string()))?;
@@ -319,7 +433,10 @@ impl SimulatedBackend {
                 op_type,
                 payload,
                 options,
-            } => json!(self.create_operation(topic_id, &op_type, payload, options.blobs)?),
+            } => {
+                let written = self.create_operation(topic_id, &op_type, payload, options.blobs)?;
+                json!(written.op.hash)
+            }
             // Only validated: nobody else is here to receive it.
             HostCall::SendEphemeral {
                 topic_id,
@@ -390,7 +507,7 @@ impl SimulatedBackend {
         op_type: &str,
         payload: Value,
         blobs: Vec<BlobHash>,
-    ) -> Result<OpHash, SimulatedBackendError> {
+    ) -> Result<LoggedOp, SimulatedBackendError> {
         self.check_may_write(&topic_id)?;
         let in_private_topic = self.is_private(&topic_id)?;
         for blob in &blobs {
@@ -402,7 +519,8 @@ impl SimulatedBackend {
             }
         }
         let store = &self.store;
-        Ok(store.write_unsigned(&topic_id, &self.me, op_type, payload, blobs)?)
+        let written = store.write_unsigned(&topic_id, &self.me, op_type, payload, blobs)?;
+        Ok(written)
     }
 
     fn create_space(&mut self, topic_type: &str) -> Result<TopicId, SimulatedBackendError> {

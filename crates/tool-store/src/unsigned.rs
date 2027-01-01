@@ -1,10 +1,10 @@
-//! Writing with no network to sign and carry operations, for the simulated
-//! backend of a tool's editor.
+//! Writing with no network to sign and carry operations: for the simulated
+//! backend of a tool's editor, and for what a mutation has not published yet.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
-use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId};
+use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId, api::LoggedOp};
 
 use crate::{
     Branch, ReceivedOp, ReceivedVersionOp, StoreError, ToolStore, Version, VersionOp,
@@ -31,7 +31,7 @@ impl ToolStore {
         op_type: &str,
         payload: Value,
         blobs: Vec<BlobHash>,
-    ) -> Result<OpHash, StoreError> {
+    ) -> Result<LoggedOp, StoreError> {
         let written = self.validate_op_to_write(topic, author, op_type, payload, blobs)?;
         let seq = queries::next_seq(&self.database.lock().connection, topic, author)?;
         let timestamp = now_micros();
@@ -41,8 +41,14 @@ impl ToolStore {
             timestamp,
             written,
         };
-        self.receive(topic, &ReceivedOp { seq, op })?;
-        Ok(hash)
+        self.receive(
+            topic,
+            &ReceivedOp {
+                seq,
+                op: op.clone(),
+            },
+        )?;
+        Ok(LoggedOp::at(seq, op))
     }
 
     /// The tool's first version must have the rules its genesis names, whichever

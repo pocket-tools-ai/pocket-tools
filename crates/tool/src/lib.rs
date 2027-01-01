@@ -8,6 +8,7 @@ pub mod functions;
 mod icon;
 mod ids;
 mod operations;
+pub mod queries_and_mutations;
 mod rules;
 mod sandbox;
 mod schema;

@@ -98,6 +98,10 @@ pub async fn tool_call(
                 ApiCall::ToNode(call) => {
                     return Ok(ToolCallAnswer::Value(node.answer(call).await?));
                 }
+                ApiCall::ToOwnCode(call) => {
+                    let value = tools.run_own_code(*tool_id, call).await?;
+                    return Ok(ToolCallAnswer::Value(value));
+                }
                 ApiCall::HttpRequest(request) => {
                     let sending = tools.send_http_request(
                         *tool_id,

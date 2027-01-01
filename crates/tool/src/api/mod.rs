@@ -2,7 +2,7 @@ mod calls;
 
 pub use calls::{
     ApiCall, Base64, CallOneOptions, CallToOtherTools, CreateOperationOptions, ExternalPageCall,
-    HostCall, HttpRequest, NodeCall, StoreBlobOptions, StoreCall,
+    HostCall, HttpRequest, InputFile, NodeCall, OwnCodeCall, StoreBlobOptions, StoreCall,
 };
 
 use serde::{Deserialize, Serialize};
