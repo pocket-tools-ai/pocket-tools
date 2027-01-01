@@ -70,7 +70,7 @@ pub(crate) fn blob_hash(hash: Hash) -> BlobHash {
 
 /// A blob is kept only while a tag names it: the garbage collector frees the rest.
 fn network_prefix(network_id: NetworkId) -> String {
-    format!("network/{network_id}/")
+    format!("tool/{network_id}/")
 }
 
 fn needed_prefix(network_id: NetworkId) -> String {
