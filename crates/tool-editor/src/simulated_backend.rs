@@ -224,6 +224,13 @@ impl SimulatedBackend {
     pub fn answer(&mut self, call: ApiCall) -> Result<AnswerWithEvents, SimulatedBackendError> {
         let call = match call {
             ApiCall::ToNode(call) => call,
+            // A draft would fill itself with made-up data.
+            ApiCall::ClonedFrom => {
+                return Ok(AnswerWithEvents {
+                    value: Value::Null,
+                    events: Vec::new(),
+                });
+            }
             ApiCall::HttpRequest(_) | ApiCall::ExternalPage(_) => {
                 return Err(SimulatedBackendError::Refused(
                     "there is no network while the tool is checked".to_string(),

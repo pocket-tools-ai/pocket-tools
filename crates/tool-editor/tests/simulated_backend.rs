@@ -163,6 +163,7 @@ fn what_is_written_is_validated_by_the_drafts_rules_and_kept_apart() {
     assert_eq!(texts(&mut backend, &items), ["pomes"]);
     assert_eq!(ops(&mut backend, &items)[0]["author"], json!(me()));
     assert_eq!(call(&mut backend, "me", &[]).unwrap(), json!(me()));
+    assert_eq!(call(&mut backend, "clonedFrom", &[]).unwrap(), Value::Null);
     assert_eq!(
         call(&mut backend, "listTopics", &[]).unwrap(),
         json!([{ "kind": "open", "id": items, "topicType": "items", "key": "" }])

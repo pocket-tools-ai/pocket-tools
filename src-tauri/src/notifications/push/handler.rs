@@ -5,7 +5,7 @@ use std::{path::PathBuf, time::Duration};
 // What the plugin's macros expand to names them unqualified.
 use jni::{JNIEnv, objects::JClass};
 use tauri_plugin_notification::{NotificationData, ReceivePushNotificationContext};
-use tool::{Notification, OpHash, ToolId, TopicId};
+use tool::{NetworkId, Notification, OpHash, ToolId, TopicId};
 
 use super::RUNNING_APP;
 use crate::{
@@ -28,19 +28,23 @@ type Error = Box<dyn std::error::Error + Send + Sync>;
 /// Comes as a notification, the shape the plugin reads a push as: its title
 /// `network.topic`, its body the operation's hash.
 struct PushedOperation {
-    tool_id: ToolId,
+    network_id: NetworkId,
     topic: TopicId,
     hash: OpHash,
 }
 
 impl PushedOperation {
     fn read(push: &NotificationData) -> Option<PushedOperation> {
-        let (tool_id, topic) = push.title.as_deref()?.split_once('.')?;
+        let (network_id, topic) = push.title.as_deref()?.split_once('.')?;
         Some(PushedOperation {
-            tool_id: tool_id.parse().ok()?,
+            network_id: network_id.parse().ok()?,
             topic: topic.parse().ok()?,
             hash: push.body.as_deref()?.parse().ok()?,
         })
+    }
+
+    fn tool_id(&self) -> ToolId {
+        self.network_id.tool_id()
     }
 }
 
@@ -58,7 +62,7 @@ pub fn receive_push_notification(
         "A push for {} in topic {} of {}",
         pushed.hash,
         pushed.topic,
-        pushed.tool_id
+        pushed.tool_id()
     );
     // FCM calls on a thread whose stack is too small for opening a node.
     let handling = std::thread::Builder::new()
@@ -99,7 +103,7 @@ async fn notification_to_show_for_push(
     data_dir: PathBuf,
 ) -> Result<Option<NotificationData>, Error> {
     let state = AppState::get_or_open(FileSystem::from_app_data_dir(data_dir)?).await?;
-    let tool = state.tools.compiled_tool(pushed.tool_id).await?;
+    let tool = state.tools.compiled_tool(pushed.tool_id()).await?;
     let bringing = state
         .tools
         .with_node(tool, async |node| {
@@ -120,15 +124,15 @@ async fn notification_to_show_for_push(
         return Ok(None);
     }
     if let Some(app) = RUNNING_APP.get()
-        && is_person_looking_at_route(app, pushed.tool_id, notification.route.as_deref()).await
+        && is_person_looking_at_route(app, pushed.tool_id(), notification.route.as_deref()).await
     {
         log::info!("{} is not shown: the person is looking at it", pushed.hash);
         return Ok(None);
     }
     log::info!("Showing {}", pushed.hash);
     Ok(Some(NotificationData {
-        large_icon_bytes: tool_icon_as_base64_png(&state.tools, pushed.tool_id).await,
-        ..as_push_notification_data(pushed.tool_id, notification)
+        large_icon_bytes: tool_icon_as_base64_png(&state.tools, pushed.tool_id()).await,
+        ..as_push_notification_data(pushed.tool_id(), notification)
     }))
 }
 

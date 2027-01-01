@@ -2,6 +2,7 @@
 	import {
 		mdiAccountPlusOutline,
 		mdiDeleteOutline,
+		mdiExclamationThick,
 		mdiPencilOutline,
 		mdiShieldLockOutline,
 		mdiPlusBoxMultipleOutline,
@@ -38,6 +39,10 @@
 	let { isFirstToolLifted }: { isFirstToolLifted: boolean } = $props();
 
 	const installed = createQuery(() => toolQueries.inLauncher());
+	const broken = createQuery(() => toolQueries.broken());
+	const brokenIds = $derived(
+		new Set((broken.data ?? []).map(({ toolId }) => toolId)),
+	);
 
 	function openTool(tool: Tool) {
 		// On a computer it opens in a window of its own, and this one stays.
@@ -101,9 +106,12 @@
 
 <div class="grid">
 	{#each installed.data ?? [] as tool (tool.id)}
+		{@const isBroken = brokenIds.has(tool.id)}
 		<button
 			type="button"
 			class="tile"
+			class:broken={isBroken}
+			aria-label={isBroken ? m.tool_broken_tile({ name: tool.name }) : null}
 			class:lifted={isFirstToolLifted}
 			data-testid="tool-tile"
 			onclick={() => openTool(tool)}
@@ -117,6 +125,11 @@
 				<span class="face ripple">
 					{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
 				</span>
+				{#if isBroken}
+					<span class="broken-badge" data-testid="tool-tile-broken"
+						><MdiIcon path={mdiExclamationThick} size={14} /></span
+					>
+				{/if}
 			</span>
 			<span class="name">{tool.name}</span>
 		</button>
@@ -273,6 +286,31 @@
 		display: block;
 		width: 64px;
 		height: 64px;
+	}
+
+	/* Also when the tool doesn't say its icon. */
+	.tile.broken .face {
+		background: rgb(from var(--f7-text-color) r g b / 12%);
+	}
+
+	.tile.broken img {
+		filter: grayscale(1);
+		opacity: 0.45;
+	}
+
+	.tile .broken-badge {
+		position: absolute;
+		top: -6px;
+		right: -6px;
+		display: grid;
+		place-items: center;
+		width: 22px;
+		height: 22px;
+		border-radius: 50%;
+		background: var(--f7-color-red);
+		color: #fff;
+		/* Apart from the icon under it, whatever its colours. */
+		box-shadow: 0 0 0 2px var(--f7-page-bg-color);
 	}
 
 	.tile .name {

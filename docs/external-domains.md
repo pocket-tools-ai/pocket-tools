@@ -150,8 +150,8 @@ its own policy to change.
 - **It learns the address of the tool**, from the `Referer` and from
   `location.ancestorOrigins`. Some show nothing without a `Referer`: YouTube says
   "error 153". Only Android and Windows serve tools from an address that a
-  browser sends as one. That address must not have the tool's id in it, which is
-  its network's; today it does (see "Not done").
+  browser sends as one. It has the tool's id in it, which lets nobody into its
+  network (see [the two ids](tool-versions.md#what-a-tool-is)).
 - What the page itself loads and keeps (cookies too) is the browser's business,
   as on any web.
 
@@ -192,8 +192,6 @@ In the end-to-end tests a server of the test's stands for every domain
 
 A [link](outside-links.md) to another domain opens outside the tool.
 
-- **A tool's address gives its id away** to the pages it shows. Whoever has the
-  id can join the tool's network and work out its public topics.
 - A page can't load pictures or sound of another domain by their URL: it fetches
   them.
 - A tool and a page it shows can't send each other messages (`postMessage`), so

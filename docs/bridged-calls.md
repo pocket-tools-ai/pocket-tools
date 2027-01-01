@@ -50,6 +50,10 @@ is synchronous, as rules are.
 `callOne` is like calling any function: it gives what the function returns, or
 fails. It doesn't tell the caller which tool it was, which the person chose.
 
+`callOne(name, input, { tool: id })` calls that tool alone, as a clone does with
+its original: the person is asked only about it, and what they said of the others
+and which one they prefer stays as it was.
+
 A call ends in an answer or an error. If no tool answers, because none can or
 the person lets none, `callOne` fails and `callAll` gives an empty list. What
 the person was asked on the way is no business of the caller's.
@@ -181,8 +185,12 @@ definition into `external-functions/` word for word: `check` notes
 editing the tool that would have it, on its own. Every tool the agent builds
 or changes for the person offers what
 it keeps through its own `functions/`: for each kind of thing, ones to list
-them, get one, and add, change and remove one. Resolving a change request's
-conflicts adds none of these: only what the two sides have.
+them, get one, and add, change and remove one. If someone who clones the
+tool would miss what it keeps, as the songs of a songbook, one more exports it,
+which a clone calls on the original (see
+[Cloning](tool-versions.md#cloning)).
+Resolving a change request's conflicts adds none of these: only what the two
+sides have.
 
 ## Limits
 

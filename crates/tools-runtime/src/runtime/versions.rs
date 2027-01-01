@@ -15,6 +15,7 @@ pub struct CheckedTool {
     tool: Tool,
     origin: Origin,
     invite_code: Option<InviteCode>,
+    cloned_from: Option<ToolId>,
 }
 
 #[derive(Debug)]
@@ -71,6 +72,7 @@ impl ToolsRuntime {
             tool: compile_and_check_scenarios(first_version).await?,
             origin: Origin::NewByThisDevice,
             invite_code: None,
+            cloned_from: None,
         })
     }
 
@@ -105,6 +107,7 @@ impl ToolsRuntime {
             tool: Arc::unwrap_or_clone(tool),
             origin: Origin::PublishedByItsAuthor,
             invite_code: None,
+            cloned_from: None,
         }))
     }
 
@@ -114,6 +117,16 @@ impl ToolsRuntime {
     ) -> Result<ToolId, ToolsRuntimeError> {
         self.install(self.check_new_tool(first_version).await?)
             .await
+    }
+
+    pub async fn create_clone(
+        &self,
+        first_version: ToolBundle,
+        original: ToolId,
+    ) -> Result<ToolId, ToolsRuntimeError> {
+        let mut checked = self.check_new_tool(first_version).await?;
+        checked.cloned_from = Some(original);
+        self.install(checked).await
     }
 
     pub async fn install(&self, checked: CheckedTool) -> Result<ToolId, ToolsRuntimeError> {
@@ -127,6 +140,7 @@ impl ToolsRuntime {
             tool,
             origin,
             invite_code,
+            cloned_from,
         }: CheckedTool,
     ) -> Result<ToolId, ToolsRuntimeError> {
         let tool_id = tool.id();
@@ -148,7 +162,7 @@ impl ToolsRuntime {
                 _stored = self.blobs.put_bundle(tool.bundle()).await?;
             }
         }
-        self.set_installed_version(tool).await?;
+        self.record_version(tool, cloned_from).await?;
         if let Some(code) = invite_code {
             self.remember_invite_code(tool_id, code).await?;
         }
@@ -161,7 +175,7 @@ impl ToolsRuntime {
         files: ToolBundle,
     ) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
-        let running = self.compiled_tool(tool_id).await?;
+        let running = self.tool_to_edit(tool_id).await?.tool;
         let newest = self
             .change_versions(running, async |node| {
                 node.versions().publish_new_version(files).await
@@ -215,10 +229,19 @@ impl ToolsRuntime {
         &self,
         version: Arc<Tool>,
     ) -> Result<(), ToolsRuntimeError> {
+        self.record_version(version, None).await
+    }
+
+    async fn record_version(
+        &self,
+        version: Arc<Tool>,
+        cloned_from: Option<ToolId>,
+    ) -> Result<(), ToolsRuntimeError> {
         let tool_id = version.id();
         let record = ToolRecord {
-            tool_id,
+            network_id: version.network_id(),
             bundle_hash: version.bundle().hash(),
+            cloned_from,
         };
         let before = self.find_tool_record(tool_id);
         // The personal space must never name a bundle the device could lose: the
@@ -230,16 +253,16 @@ impl ToolsRuntime {
             .map(|record| record.bundle_hash)
             .collect();
         self.blobs
-            .keep_running_bundles(tool_id, &kept_while_publishing)
+            .keep_running_bundles(record.network_id, &kept_while_publishing)
             .await?;
         self.blobs.flush_to_disk().await?;
-        if before.as_ref() != Some(&record) {
+        if before.is_none_or(|before| before.bundle_hash != record.bundle_hash) {
             let installed = PersonalOp::ToolInstalled(record.clone());
             self.personal_space.publish(installed).await?;
         }
         locked(&self.compiled).insert(tool_id, version);
         self.blobs
-            .keep_running_bundles(tool_id, &[record.bundle_hash])
+            .keep_running_bundles(record.network_id, &[record.bundle_hash])
             .await?;
         Ok(())
     }
@@ -254,7 +277,7 @@ impl ToolsRuntime {
             while personal.changed().await.is_ok() {
                 let now = personal.borrow_and_update().tools.clone();
                 let moved = now.iter().filter(|record| !before.contains(record));
-                let moved: Vec<ToolId> = moved.map(|record| record.tool_id).collect();
+                let moved: Vec<ToolId> = moved.map(|record| record.tool_id()).collect();
                 before = now;
                 for tool_id in moved {
                     tools.run_recorded_version(tool_id).await;

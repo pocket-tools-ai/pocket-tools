@@ -8,12 +8,12 @@
 		ListInput,
 		Navbar,
 		Page,
-		Preloader,
 		f7,
 		theme,
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
+	import PageLoading from '../lib/PageLoading.svelte';
 	import { aboveKeyboard } from '../lib/above-keyboard';
 	import { middleSquareAsJpegUrl } from '../lib/avatar-photo';
 	import { alertOnFailure, doneOrAlert } from '../lib/dialogs';
@@ -80,7 +80,7 @@
 
 	<div class="column">
 		{#if savedName.isPending}
-			<Block class="text-align-center"><Preloader /></Block>
+			<PageLoading />
 		{:else if savedName.isError}
 			<Block data-testid="identity-read-failed">
 				<p>{m.identity_read_failed({ why: messageOf(savedName.error) })}</p>
@@ -166,11 +166,10 @@
 		min-height: 100%;
 		display: flex;
 		flex-direction: column;
-		box-sizing: border-box;
-		padding-bottom: var(--keyboard-safe-bottom, 0px);
 	}
 
 	.actions {
+		--f7-block-margin-vertical: 24px;
 		margin-top: auto;
 	}
 

@@ -138,7 +138,7 @@ impl ToolsRuntime {
     pub async fn move_to_newest_version(&self, tool_id: ToolId) -> Result<(), ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         let record = self.tool_record(tool_id)?;
-        let running = self.compiled_tool(tool_id).await?;
+        let running = self.tool_to_edit(tool_id).await?.tool;
         let update = self.with_node(running, async |node| {
             let checked = node.versions().check_newest_version(record.bundle_hash);
             let checked = checked.await?;
@@ -253,7 +253,7 @@ impl ToolsRuntime {
                                 .await;
                         }
                     }
-                    let dir = self.data_folder.network_dir(tool_id)?;
+                    let dir = self.data_folder.network_dir(tool.network_id())?;
                     let credentials = self.data_folder.credentials()?;
                     let opening = ToolNode::open(ToolNodeConfig {
                         tool: tool.clone(),
@@ -540,7 +540,9 @@ mod tests {
             .expect("it is told while the tool is open")
             .unwrap();
         let followed = device.tools.followed_topics().unwrap();
-        assert!(followed[&compra].contains(&topic.id()));
+        assert!(
+            followed[&device.tools.tool_record(compra).unwrap().network_id].contains(&topic.id())
+        );
         device.close().await;
     }
 

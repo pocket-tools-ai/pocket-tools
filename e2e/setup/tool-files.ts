@@ -167,6 +167,40 @@ document.getElementById('read').addEventListener('click', () => {
 });
 `;
 
+const EXPORT_ITEMS = definition(
+	'export-items',
+	'Portar la llista a una còpia',
+	{
+		readOnlyHint: true,
+	},
+);
+
+const IMPORTING_PAGE = `<!doctype html>
+<meta charset="utf-8" />
+<title>Compra</title>
+<button id="add" type="button">Afegeix pa</button>
+<button id="import" type="button" hidden>Importa</button>
+<p id="items"></p>
+<script type="module" src="app.js"></script>
+`;
+
+const IMPORTING_SCRIPT = `import { callOne, clonedFrom, createOperation, topic, topicLogs } from './__api.js';
+
+const items = await topic('items');
+topicLogs(items, (logs, ops) => {
+	document.getElementById('items').textContent = ops.map(op => op.payload.text).join(', ') || 'Buida';
+});
+document.getElementById('add').addEventListener('click', () => createOperation(items, 'add-item', { text: 'pa' }));
+
+const original = await clonedFrom();
+const importing = document.getElementById('import');
+importing.hidden = !original;
+importing.addEventListener('click', async () => {
+	const exported = await callOne('export-items', {}, { tool: original });
+	for (const text of exported.items) await createOperation(items, 'add-item', { text });
+});
+`;
+
 const LISTENING_PAGE = `<!doctype html>
 <html>
 	<head>
@@ -364,6 +398,10 @@ document.getElementById('greet').addEventListener('click', async () => {
 });
 `;
 
+/** For an app that no longer takes `externalDomains`. */
+export const OLD_FIELD =
+	', "externalDomains": { "songs.example.net": "trobar cançons" }';
+
 /** Each starts as a copy of the shopping list. */
 const CHANGES = {
 	'shopping-list': () => {},
@@ -407,11 +445,26 @@ const CHANGES = {
 		write(tool, ui('index.html'), VIEWABLE_PAGE);
 		write(tool, ui('app.js'), VIEWABLE_SCRIPT);
 	},
+	'list-with-an-old-field': tool => {
+		CHANGES['viewable-list'](tool);
+		write(
+			tool,
+			'manifest.json',
+			`{ "name": "Compra", "icon": "icon.svg"${OLD_FIELD} }`,
+		);
+	},
 	'answering-list': tool => {
 		write(tool, 'functions/listed-items/definition.json', LISTED_ITEMS);
 		write(tool, 'functions/listed-items/index.js', LIST_ITEMS_SCRIPT);
 		write(tool, 'functions/new-item/definition.json', NEW_ITEM);
 		write(tool, 'functions/new-item/index.js', ADD_ITEM_SCRIPT);
+	},
+	'importing-list': tool => {
+		write(tool, 'functions/export-items/definition.json', EXPORT_ITEMS);
+		write(tool, 'functions/export-items/index.js', LIST_ITEMS_SCRIPT);
+		write(tool, 'external-functions/export-items.json', EXPORT_ITEMS);
+		write(tool, ui('index.html'), IMPORTING_PAGE);
+		write(tool, ui('app.js'), IMPORTING_SCRIPT);
 	},
 	'answering-pantry': tool => {
 		rename(tool, 'Rebost');

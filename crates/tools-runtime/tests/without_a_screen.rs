@@ -66,6 +66,7 @@ async fn a_program_without_a_screen_creates_tools_and_carries_calls_between_them
     let call = CallToOtherTools::CallOne {
         name: "greeting".to_string(),
         input: json!({}),
+        options: Default::default(),
     };
     let Err(BridgedCallError::DecisionNeeded(needed)) = calling_tool.call(call.clone()).await
     else {

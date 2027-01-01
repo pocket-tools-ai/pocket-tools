@@ -12,7 +12,8 @@ use tool_node::{
 use tool_store::{MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, RequestState};
 
 use super::{
-    ToolEvent, ToolEventKind, ToolsRuntime, ToolsRuntimeError, versions::VERSIONS_TIMEOUT,
+    ToolEvent, ToolEventKind, ToolToEdit, ToolsRuntime, ToolsRuntimeError,
+    versions::VERSIONS_TIMEOUT,
 };
 use crate::personal_space::PersonalOp;
 
@@ -198,14 +199,20 @@ impl ToolsRuntime {
         }
         futures::stream::iter(self.tool_records())
             .for_each_concurrent(CATCHING_UP_AT_ONCE, |record| async move {
-                let tool_id = record.tool_id;
-                let Ok(tool) = self.compiled_tool(tool_id).await else {
+                let tool_id = record.tool_id();
+                let Ok(ToolToEdit { tool, problems }) = self.tool_to_edit(tool_id).await else {
                     return;
                 };
                 let held =
                     self.with_node(tool, async |_| tokio::time::sleep(TIME_OPEN_PER_TOOL).await);
                 if let Err(error) = held.await {
                     log::warn!("Could not catch up on {tool_id}: {error}");
+                }
+                // Nobody can open it, which is when a tool moves to its author's newest version.
+                if !problems.is_empty()
+                    && let Err(error) = self.move_to_newest_version(tool_id).await
+                {
+                    log::warn!("{tool_id} is still broken: {error}");
                 }
             })
             .await;
@@ -217,7 +224,7 @@ impl ToolsRuntime {
         tool_id: ToolId,
         change_request: OpHash,
     ) -> Result<ChangeRequestBundles, ToolsRuntimeError> {
-        let tool = self.compiled_tool(tool_id).await?;
+        let tool = self.tool_to_edit(tool_id).await?.tool;
         let bundles = self.with_node(tool, async |node| {
             node.change_request_bundles(change_request, BUNDLE_TIMEOUT)
                 .await
@@ -235,7 +242,7 @@ impl ToolsRuntime {
     ) -> Result<OpHash, ToolsRuntimeError> {
         // Not while the tool is removed or moves to another version.
         let _changing = self.changing.lock().await;
-        let running = self.compiled_tool(tool_id).await?;
+        let running = self.tool_to_edit(tool_id).await?.tool;
         let made_on = running.bundle().hash();
         // What the model wrote may be longer than a request can say.
         let title: String = wording.title.chars().take(MAX_TITLE_CHARS).collect();
@@ -266,7 +273,7 @@ impl ToolsRuntime {
         files: ToolBundle,
     ) -> Result<BundleHash, ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
-        let running = self.compiled_tool(tool_id).await?;
+        let running = self.tool_to_edit(tool_id).await?.tool;
         let accepted = self
             .change_versions(running, async |node| {
                 let versions = node.versions();
@@ -284,7 +291,7 @@ impl ToolsRuntime {
         tool_id: ToolId,
         change_request: OpHash,
     ) -> Result<(), ToolsRuntimeError> {
-        let tool = self.compiled_tool(tool_id).await?;
+        let tool = self.tool_to_edit(tool_id).await?.tool;
         self.change_versions(tool, async |node| {
             node.versions()
                 .withdraw_change_request(change_request)
@@ -299,7 +306,7 @@ impl ToolsRuntime {
         tool_id: ToolId,
         change_request: OpHash,
     ) -> Result<(), ToolsRuntimeError> {
-        let tool = self.compiled_tool(tool_id).await?;
+        let tool = self.tool_to_edit(tool_id).await?.tool;
         self.change_versions(tool, async |node| {
             node.versions().decline_change_request(change_request).await
         })

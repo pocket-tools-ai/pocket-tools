@@ -113,6 +113,9 @@ pub async fn tool_call(
                         .await;
                     return answer_from_external_domain(page.map(|id| json!(id.as_str())));
                 }
+                ApiCall::ClonedFrom => {
+                    return Ok(ToolCallAnswer::Value(json!(tools.cloned_from(*tool_id))));
+                }
                 ApiCall::ToOtherTools(call) => call,
             };
             let tool = tools.compiled_tool(*tool_id).await?;

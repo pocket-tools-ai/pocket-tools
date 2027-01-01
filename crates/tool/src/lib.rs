@@ -24,13 +24,16 @@ pub use bundle::{
     lineage::Genesis,
 };
 pub use checks::in_memory_topic::InMemoryTopic;
-pub use compile::problems::{Problem, ProblemKind, ToolError};
+pub use compile::{
+    ToolToRepair,
+    problems::{Problem, ProblemKind, ToolError},
+};
 pub use external_domain::{ExternalDomain, NotAnExternalDomain};
 pub use external_domain_purpose::{ExternalDomainPurpose, NotAnExternalDomainPurpose};
 pub use icon::Icon;
 pub use ids::{
-    Author, BlobHash, BundleHash, FunctionHash, GenesisNonce, InviteCode, LogId, OpHash, RulesHash,
-    ToolId, TopicId, VersionHash,
+    Author, BlobHash, BundleHash, FunctionHash, GenesisNonce, InviteCode, LogId, NetworkId, OpHash,
+    RulesHash, ToolId, TopicId, VersionHash,
 };
 pub use operations::{
     notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError},

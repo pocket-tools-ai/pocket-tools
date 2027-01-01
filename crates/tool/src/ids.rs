@@ -32,7 +32,7 @@ fn bytes_of_hex<const N: usize>(hex: &str) -> Result<[u8; N], NotHex> {
     Ok(bytes)
 }
 
-macro_rules! hex_type {
+macro_rules! hex_type_kept_from_the_interface {
     ($(#[$meta:meta])* $name:ident, $len:literal) => {
         $(#[$meta])*
         #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -85,6 +85,12 @@ macro_rules! hex_type {
                 hex.parse().map_err(serde::de::Error::custom)
             }
         }
+    };
+}
+
+macro_rules! hex_type {
+    ($(#[$meta:meta])* $name:ident, $length:literal) => {
+        hex_type_kept_from_the_interface!($(#[$meta])* $name, $length);
 
         impl specta::Type for $name {
             fn definition(types: &mut specta::Types) -> specta::datatype::DataType {
@@ -94,10 +100,8 @@ macro_rules! hex_type {
     };
 }
 
-macro_rules! hash_type {
-    ($(#[$meta:meta])* $name:ident) => {
-        hex_type!($(#[$meta])* $name, 32);
-
+macro_rules! made_by_hashing {
+    ($name:ident) => {
         impl $name {
             pub fn of(bytes: &[u8]) -> Self {
                 Self(*blake3::hash(bytes).as_bytes())
@@ -112,14 +116,44 @@ macro_rules! hash_type {
     };
 }
 
+macro_rules! hash_type {
+    ($(#[$meta:meta])* $name:ident) => {
+        hex_type!($(#[$meta])* $name, 32);
+        made_by_hashing!($name);
+    };
+}
+
 hash_type!(BundleHash);
 hash_type!(BlobHash);
 hash_type!(RulesHash);
-hash_type!(ToolId);
+hash_type!(
+    /// Says which tool it is, the same on every device that has it, and lets
+    /// nobody in: a page of another domain sees it in the tool's address.
+    ToolId
+);
 hash_type!(TopicId);
 hash_type!(OpHash);
 hash_type!(VersionHash);
 hash_type!(FunctionHash);
+
+// It has no type for the interface, so that no command can answer one.
+hex_type_kept_from_the_interface!(
+    /// Of a tool's p2panda network. Whoever has it can join, and work out the
+    /// tool's public topics, so only who has the tool may: it is in no address,
+    /// and nothing of it reaches a page.
+    NetworkId,
+    32
+);
+made_by_hashing!(NetworkId);
+
+impl NetworkId {
+    pub fn tool_id(self) -> ToolId {
+        ToolId(blake3::derive_key(
+            "Pocket Tools, the id of a tool",
+            &self.0,
+        ))
+    }
+}
 
 // A device's public key, not a hash.
 hex_type!(Author, 32);
@@ -234,6 +268,16 @@ mod tests {
             "0f".repeat(16).parse::<GenesisNonce>(),
             Ok(GenesisNonce::from([0x0f; 16]))
         );
+    }
+
+    #[test]
+    fn a_tool_is_known_by_its_network_and_not_the_other_way_round() {
+        let network = NetworkId::of(b"network");
+        assert_eq!(network.tool_id(), network.tool_id());
+        assert_ne!(network.tool_id(), NetworkId::of(b"another").tool_id());
+        assert_ne!(network.tool_id().as_bytes(), network.as_bytes());
+        // Nor is it its plain hash, which something else may use.
+        assert_ne!(network.tool_id(), ToolId::of(network.as_bytes()));
     }
 
     #[test]

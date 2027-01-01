@@ -19,11 +19,32 @@ byte for byte from then on.
   key, its nonce and its rules, as bytes, one after the other. Any
   version's bundle is enough to work it out, the same way, and the same
   genesis written with other spaces is the same tool.
-- **The tool's id is its network's**, written as 64 lowercase hex: the same
-  on every device that has it. Its data's folder, its record in the
-  personal space and its URLs (`tool://<id>.localhost/…`) go by it. A
-  tool and its network are one: a device can't install the same network
-  twice, and a clone has a network of its own.
+- **The tool's id is a hash of its network's.** Both are 64 lowercase hex, the
+  same on every device that has the tool. A tool and its network are one: a
+  device can't install the same network twice, and a clone has a network of its
+  own.
+
+They are two because one of them gets about (`NetworkId` and `ToolId`, in
+`crates/tool/src/ids.rs`):
+
+- **The network's id lets whoever has it in**: they can join, and work out the
+  tool's public topics, which are hashes of it. Only who has the tool has it. It
+  names the p2panda network, the topics, what goes through the relay, the pushes
+  and the invite link, and on the device, the tool's record in the personal space
+  and its data's folder. It has no type for the interface, so that no command
+  answers it, and nothing of it is in an address or reaches a page.
+- **The tool's id says which tool it is**, and lets nobody in: nobody works out
+  the network's from it. It is in the tool's address
+  (`tool://<id>.localhost/…`, and the viewer's), which a page of another domain
+  learns if the tool shows it, and it is what the interface, the permissions
+  and the other tools call it by. It is the same for everyone in the tool, so
+  such a page can tell that two people use the same one.
+
+From the network's id to the tool's there is only to hash it, as when a push
+arrives. The other way, a device looks for the tool among those it has.
+
+What the genesis says:
+
 - `author` is the device that made the tool. Only the author publishes its
   versions.
 - `nonce` tells apart two tools the same author makes with the same rules.
@@ -270,6 +291,10 @@ device has:
    been before it.
 3. Swap it in, and start the tool's network on it.
 
+A tool that no longer compiles in this version of the app can't be opened: it
+moves to a newer version while the app catches up on change requests (see
+[A broken tool](tool-editor.md#a-broken-tool)).
+
 A version that arrives while the tool is open is taken the next time it is
 opened. One that fails the check is refused and logged; the device stays on
 what it has, and looks again the next time.
@@ -477,11 +502,20 @@ name. Once it is cloned the app goes back to the launcher, where the clone is.
   one kept after an update was refused.
 - It gets a new genesis: this device as its author, a new nonce, and the
   rules it has now as the ones it begins with. So it is a tool of its own, in
-  a network of its own, with its own versions. Nothing points back at the
+  a network of its own, with its own versions. Nothing in it points at the
   original, and it carries none of its `history/`.
 - Nothing goes back to the original, and there are no change requests from a
   clone to the tool it came from.
-- **Its data starts empty.** Nothing the original had comes with it.
+- **Its data starts empty.** Nothing the original had comes with it. But a tool
+  whose data someone would miss, as a recipe book, can export it with a
+  function of its own, and offer to import it while it is empty. Whether to,
+  and what, is for the person to say and for each tool to ask in its own way:
+  the app only tells its page which tool it came from (`clonedFrom()`), which it
+  asks with a [bridged call](bridged-calls.md).
+- The app keeps the original in the clone's record in the personal space of
+  whoever cloned it (`cloned_from` in `ToolInstalled`), and nowhere in the
+  clone, where everyone in it would learn of a tool they may not be in. For
+  anyone else, or once the original is deleted, `clonedFrom()` is `null`.
 - Nobody else has it until this person invites them.
 
 ## Left out on purpose
@@ -498,10 +532,11 @@ name. Once it is cloned the app goes back to the launcher, where the clone is.
 - **Blocking and spam**, and any limit on how many strangers can send
   requests to a tool anyone can install. Comes with p2panda's own blocking.
 - **A lost author key.** The tool can't have new versions; it can be cloned.
-- **Carrying data into a clone.** Writing the original's operations again
-  loses who wrote them and breaks the hashes payloads refer to each other
-  by; keeping them as they were means a network accepting another's
-  operations. Moving data between tools is a design of its own, for later.
+- **Carrying a tool's operations into a clone.** Writing the original's
+  operations again loses who wrote them and breaks the hashes payloads refer
+  to each other by; keeping them as they were means a network accepting another's
+  operations. What a tool exports is written in the clone as new operations,
+  by whoever cloned it.
 - **An author who signs two conflicting versions.** Two operations at one
   place in an author's log, in `$versions` or in any of the tool's topics,
   are both refused, with everything after them in that log: which one

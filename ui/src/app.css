@@ -145,6 +145,12 @@ body,
 	opacity: 1 !important;
 }
 
+/* What Framework7 keeps clear of the navigation bar, it keeps clear of the
+ * keyboard too. */
+:root {
+	--f7-safe-area-bottom: var(--keyboard-safe-bottom, 0px);
+}
+
 /* Framework7 leaves here the space it leaves between two groups. */
 .page-content > :is(.list, .block, .block-title):first-child,
 .page-content > .column > :is(.list, .block, .block-title):first-child {

@@ -74,7 +74,10 @@ async fn only_its_author_resets_a_tools_link_and_others_links_lead_nowhere() {
     assert!(matches!(reset, Err(ToolsRuntimeError::Refused(_))));
     let bundle = record(&joan, compra).bundle_hash;
     let links = joan.tools.invite_links().unwrap();
-    let joans_own = links.publish_invite_link(&compra, &bundle).await.unwrap();
+    let joans_own = links
+        .publish_invite_link(&record(&joan, compra).network_id, &bundle)
+        .await
+        .unwrap();
 
     assert!(leads_nowhere(&pere, joans_own).await);
     assert_eq!(join(&pere, code).await, compra);

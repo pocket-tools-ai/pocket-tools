@@ -1,4 +1,5 @@
-//! Nothing ties a clone to the original, and none of the original's data is carried over.
+//! None of the original's data is carried over: the clone may ask the original for it, which only
+//! this device can tell it.
 
 use tool::{ToolError, ToolId, tool_name};
 use tools_runtime::{ToolsRuntime, ToolsRuntimeError};
@@ -14,7 +15,7 @@ pub async fn clone_tool(
     let renamed = tool_editor::renamed(original.bundle(), original.name(), &name)
         .map_err(|problem| ToolError(vec![problem]))?;
     tools
-        .create_tool(tools.add_genesis_by_this_device(renamed)?)
+        .create_clone(tools.add_genesis_by_this_device(renamed)?, tool_id)
         .await
 }
 

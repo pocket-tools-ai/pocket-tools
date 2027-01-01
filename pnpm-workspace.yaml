@@ -27,3 +27,4 @@ minimumReleaseAgeExclude:
 
 patchedDependencies:
   '@tanstack/ai-elevenlabs@1.2.1': patches/@tanstack__ai-elevenlabs@1.2.1.patch
+  framework7-svelte@9.4.0: patches/framework7-svelte@9.4.0.patch

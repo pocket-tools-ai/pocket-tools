@@ -213,6 +213,11 @@
 </Page>
 
 <style>
+	/* The keyboard, up for a dialog, covers the tab bar rather than lifting it. */
+	:global(.page.home) {
+		--f7-safe-area-bottom: env(safe-area-inset-bottom, 0px);
+	}
+
 	/* On a wide screen, what is read is kept to a column. */
 	.column {
 		max-width: 640px;

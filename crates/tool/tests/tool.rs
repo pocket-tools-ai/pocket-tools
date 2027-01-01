@@ -1,5 +1,6 @@
 use tool::{
-    BundleError, GroupOp, Problem, ProblemKind, Tool, ToolBundle, ToolError, testing::TestTool,
+    BundleError, GroupOp, Problem, ProblemKind, Tool, ToolBundle, ToolError, ToolToRepair,
+    testing::TestTool,
 };
 
 const MAX_UNPACKED_BYTES: u64 = 1024 * 1024;
@@ -396,4 +397,75 @@ mod functions {
             ProblemKind::FunctionRepeated("functions/ask".to_string())
         );
     }
+}
+
+#[test]
+fn of_a_broken_tool_what_still_works_is_there_to_repair_it() {
+    let works = word_list().bundle().made_by_fictional_author("Marta");
+    let whole = works.clone().compile().unwrap();
+    let mut files = works.files().clone();
+    let manifest = r#"{ "name": "Paraules", "icon": "icon.svg", "saidByAnOlderApp": true }"#;
+    files.insert("manifest.json".to_string(), manifest.into());
+    files.insert("notifications/words/no-such-op.js".to_string(), "".into());
+    let broken = ToolBundle::new(files).unwrap();
+
+    let ToolToRepair { tool, problems } = broken.clone().compile_for_repair().unwrap();
+
+    assert!(broken.clone().compile().is_err());
+    let broken_files: Vec<&str> = problems.iter().map(|it| it.file.as_str()).collect();
+    assert!(broken_files.contains(&"manifest.json"), "{broken_files:?}");
+    assert_eq!(tool.name(), "Paraules");
+    assert_eq!(tool.id(), whole.id());
+    assert_eq!(tool.rules_hash(), whole.rules_hash());
+    assert_eq!(tool.bundle(), &broken);
+    let repaired = works.as_version_after(&tool).compile().unwrap();
+    assert_eq!(repaired.id(), whole.id());
+}
+
+#[test]
+fn what_every_later_version_carries_is_beyond_repair() {
+    let works = word_list().bundle().made_by_fictional_author("Marta");
+    let rules = works
+        .files()
+        .keys()
+        .find(|path| path.ends_with("validate.js"))
+        .unwrap()
+        .clone();
+    let history = format!("history/{}/topics/words/topic.json", "0".repeat(64));
+    for (path, contents) in [
+        (rules.as_str(), "export function validate(op {"),
+        ("genesis.json", "{}"),
+        (history.as_str(), r#"{ "private": false }"#),
+    ] {
+        let mut files = works.files().clone();
+        files.insert(path.to_string(), contents.into());
+        let broken = ToolBundle::new(files).unwrap();
+        assert!(broken.compile_for_repair().is_err(), "{path}");
+    }
+}
+
+#[test]
+fn a_manifest_that_cant_be_read_hides_nothing_else_that_is_wrong() {
+    let works = word_list().bundle().made_by_fictional_author("Marta");
+    let with = |path: &str| {
+        let mut files = works.files().clone();
+        let manifest = r#"{ "name": "Paraules", "icon": "icon.svg", "saidByAnOlderApp": true }"#;
+        files.insert("manifest.json".to_string(), manifest.into());
+        files.insert(path.to_string(), "".into());
+        ToolBundle::new(files).unwrap().compile_for_repair()
+    };
+    let problems = with("notes.txt").unwrap().problems;
+    let files: Vec<&str> = problems.iter().map(|it| it.file.as_str()).collect();
+    assert_eq!(files, ["manifest.json", "notes.txt"]);
+    assert!(with("rules/notes.txt").is_err());
+}
+
+#[test]
+fn a_tool_that_doesnt_even_say_its_name_can_be_repaired_too() {
+    let works = word_list().bundle().made_by_fictional_author("Marta");
+    let mut files = works.files().clone();
+    files.insert("manifest.json".to_string(), "[]".into());
+    let broken = ToolBundle::new(files).unwrap();
+    assert_eq!(broken.name_and_icon(), None);
+    assert_eq!(broken.compile_for_repair().unwrap().tool.name(), "");
 }

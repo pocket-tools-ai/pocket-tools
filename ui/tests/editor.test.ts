@@ -998,6 +998,7 @@ const setDraftConflicts = (conflicts: string[]) =>
 		mode: 'tryingRequest',
 		changed: true,
 		blank: false,
+		broken: false,
 		filesHash: 'hash',
 		conflicts,
 	});
@@ -1078,6 +1079,76 @@ test('a change request the model could not describe is not read aloud, even if s
 
 	assert.equal(await conversation.describeChangeRequest(), undefined);
 	assert.deepEqual(said(conversation).at(-1), ['agent', leftOut, false]);
+});
+
+test('of a broken tool a plan is proposed, which changes as asked and is carried out once accepted', async () => {
+	const { conversation } = anEditor();
+	const plan = "1. Canvio com demana les cançons. L'acceptes?";
+	const changedPlan = '1. Ho trec. Acceptes el pla?';
+	gateway.answers = [
+		{ says: plan },
+		{ says: changedPlan },
+		{ says: 'Ja torna a funcionar.' },
+	];
+
+	const proposing = conversation.proposeRepairPlan();
+	assert.equal(await proposing, plan);
+	await conversation.ask('change', 'Treu-ho', 'Treu-ho');
+	await conversation.ask('change', 'Sí', 'Sí');
+
+	assert.deepEqual(
+		done.filter(step => step.startsWith('begin')),
+		['begin diagnosis', 'begin change', 'begin change'],
+	);
+	assert.deepEqual(said(conversation), [
+		['agent', m.editor_broken(), false],
+		['agent', plan, false],
+		['person', 'Treu-ho', false],
+		['agent', changedPlan, false],
+		['person', 'Sí', false],
+		['agent', 'Ja torna a funcionar.', false],
+	]);
+	// So that a mere yes says enough.
+	assert.match(
+		JSON.stringify(gateway.calls[2].body.messages),
+		/Ho trec\. Acceptes el pla\?/,
+	);
+});
+
+test('what is typed before a broken tool is looked at is not dropped for it', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [{ says: 'Un pla.' }];
+
+	const asked = conversation.ask('change', 'Arregla-la', 'Arregla-la');
+	assert.equal(await conversation.proposeRepairPlan(), undefined);
+	assert.equal(await asked, 'Un pla.');
+
+	assert.deepEqual(
+		done.filter(step => step.startsWith('begin')),
+		['begin change'],
+	);
+	assert.deepEqual(said(conversation), [
+		['person', 'Arregla-la', false],
+		['agent', 'Un pla.', false],
+	]);
+});
+
+test('a broken tool that nobody could look at is looked at again when asked', async () => {
+	const { conversation, access } = anEditor();
+	gateway.answers = [{ refuses: 401 }, { says: 'Un pla.' }];
+
+	const proposing = conversation.proposeRepairPlan();
+	await until('sign-in is offered', () => access.offering === 'sign-in');
+	await access.closeOffer(false);
+	assert.equal(await proposing, undefined);
+
+	await conversation.ask('change', 'Torna-hi', 'Torna-hi');
+	assert.deepEqual(said(conversation), [
+		['agent', m.editor_broken(), false],
+		['agent', m.editor_not_diagnosed(), false],
+		['person', 'Torna-hi', false],
+		['agent', 'Un pla.', false],
+	]);
 });
 
 test('a summary the person stops hands nothing in', async () => {

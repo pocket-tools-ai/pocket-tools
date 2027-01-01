@@ -7,6 +7,8 @@ pub fn typed_commands_and_events() -> Builder<Wry> {
     Builder::new()
         .commands(collect_commands![
             commands::identity::installed_tools,
+            commands::identity::broken_tools,
+            commands::identity::broken_tool,
             commands::identity::identity_name,
             commands::identity::identity_avatar_jpeg,
             commands::identity::save_identity,

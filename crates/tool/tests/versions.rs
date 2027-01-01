@@ -58,7 +58,8 @@ fn a_tool_is_named_after_its_genesis() {
         rules: first.rules_hash(),
     };
     assert_eq!(first.genesis(), &genesis);
-    assert_eq!(first.id(), genesis.tool_id());
+    assert_eq!(first.network_id(), genesis.network_id());
+    assert_eq!(first.id(), genesis.network_id().tool_id());
     let mut respelled = first.bundle().files().clone();
     respelled.insert(
         "genesis.json".to_string(),

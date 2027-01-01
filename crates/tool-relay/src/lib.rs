@@ -13,7 +13,7 @@ use p2panda::{
 };
 pub use p2panda_core::SeqNum;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use tool::{Author, BlobHash, BundleHash, InviteCode, ToolId};
+use tool::{Author, BlobHash, BundleHash, InviteCode, NetworkId};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AuthorLog {
@@ -141,7 +141,7 @@ pub trait OperationRelay: Send + Sync + 'static {
     /// that follow a topic with something new.
     async fn store(
         &self,
-        network: &ToolId,
+        network: &NetworkId,
         operations: BTreeMap<Topic, Vec<Operation>>,
     ) -> Result<Vec<RefusedLog>, anyhow::Error>;
 }
@@ -195,20 +195,20 @@ pub trait InviteLinks: Send + Sync + 'static {
     async fn invite_code_of(
         &self,
         author: &Author,
-        tool: &ToolId,
+        network: &NetworkId,
     ) -> Result<Option<InviteCode>, anyhow::Error>;
 
     /// Of a tool of this device's own. Its code stays the same whatever `bundle` it had before.
     async fn publish_invite_link(
         &self,
-        tool: &ToolId,
+        network: &NetworkId,
         bundle: &BundleHash,
     ) -> Result<InviteCode, anyhow::Error>;
 
     /// Of a tool of this device's own. The code it had before leads nowhere from now on.
     async fn reset_invite_link(
         &self,
-        tool: &ToolId,
+        network: &NetworkId,
         bundle: &BundleHash,
     ) -> Result<InviteCode, anyhow::Error>;
 }

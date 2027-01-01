@@ -8,7 +8,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de::DeserializeOwn
 use serde_json::{Value, json};
 
 use super::Access;
-use crate::{Author, BlobHash, LogId, TopicId};
+use crate::{Author, BlobHash, LogId, ToolId, TopicId};
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -94,8 +94,23 @@ pub enum HostCall {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum CallToOtherTools {
-    CallOne { name: String, input: Value },
-    CallAll { name: String, input: Value },
+    CallOne {
+        name: String,
+        input: Value,
+        #[serde(default)]
+        options: CallOneOptions,
+    },
+    CallAll {
+        name: String,
+        input: Value,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct CallOneOptions {
+    /// The only one that may answer.
+    pub tool: Option<ToolId>,
 }
 
 /// Any at all: whether it may go where it says is not looked at here.
@@ -134,6 +149,8 @@ pub enum ApiCall {
     ToOtherTools(CallToOtherTools),
     HttpRequest(HttpRequest),
     ExternalPage(ExternalPageCall),
+    /// Which tool this one is a clone of.
+    ClonedFrom,
 }
 
 impl ApiCall {
@@ -142,6 +159,7 @@ impl ApiCall {
             "callOne" | "callAll" => read(method, args).map(ApiCall::ToOtherTools),
             "httpRequest" => read_http_request(args).map(ApiCall::HttpRequest),
             "openExternalPage" => read(method, args).map(ApiCall::ExternalPage),
+            "clonedFrom" => Ok(ApiCall::ClonedFrom),
             "listTopics" | "allLogsForTopic" | "getLog" | "getLogByTimestamp" => {
                 read(method, args).map(|call| ApiCall::ToNode(NodeCall::Store(call)))
             }
@@ -248,6 +266,23 @@ mod tests {
             ApiCall::parse("me", &[]),
             Ok(ApiCall::ToNode(NodeCall::Host(HostCall::Me {})))
         );
+    }
+
+    #[test]
+    fn one_tool_alone_can_be_called() {
+        let original = ToolId::of(b"original");
+        let called = |options: &[Value]| {
+            let args = [&[json!("items"), json!({})], options].concat();
+            match ApiCall::parse("callOne", &args) {
+                Ok(ApiCall::ToOtherTools(CallToOtherTools::CallOne { options, .. })) => {
+                    options.tool
+                }
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(called(&[]), None);
+        assert_eq!(called(&[json!({})]), None);
+        assert_eq!(called(&[json!({ "tool": original })]), Some(original));
     }
 
     #[test]
