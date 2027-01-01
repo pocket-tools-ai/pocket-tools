@@ -217,3 +217,32 @@ async fn what_the_tool_does_not_have_is_named() {
     assert_eq!(missing.to_string(), "this tool has no mutations/change.js");
     node.close().await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn it_writes_a_thousand_operations_at_once_and_no_more() {
+    let source = "export function mutate({ many }, ctx) {
+        const items = ctx.topic('items');
+        for (let i = 0; i < many; i += 1) ctx.createOperation(items, 'add-item', { text: `${i}` });
+        return null;
+    }";
+    let (_dir, node) = open(TestTool::new().mutation("change", source)).await;
+    let texts = node.tool().texts_for(&PreferredLanguages::default());
+    let write = async |many: usize| {
+        let started = Instant::now();
+        let deadline = started + Duration::from_secs(30);
+        let input = json!({ "many": many });
+        let written = node
+            .run_mutation("change", &input, &[], &texts, deadline)
+            .await;
+        println!("{many} operations took {:?}", started.elapsed());
+        written
+    };
+
+    let refused = write(1_001).await.unwrap_err();
+    assert!(refused.to_string().contains("1000 operations at once"));
+    assert_eq!(all_of(&node, "items").await, json!([]));
+    write(1_000).await.unwrap();
+    let written = all_of(&node, "items").await;
+    assert_eq!(written.as_array().unwrap().len(), 1_000);
+    node.close().await;
+}

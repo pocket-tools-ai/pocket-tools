@@ -5,7 +5,11 @@ mod read_by_query;
 
 pub use read_by_query::ReadByQuery;
 
-use std::{cell::RefCell, collections::BTreeSet, time::Instant};
+use std::{
+    cell::{Cell, RefCell},
+    collections::BTreeSet,
+    time::Instant,
+};
 
 use serde::Serialize;
 use serde_json::Value;
@@ -20,6 +24,9 @@ use crate::{
 const STEPS: u64 = 2_000;
 const MEMORY_BYTES: usize = 64 * 1024 * 1024;
 
+/// All the app waits while they are published.
+const MAX_OPERATIONS: usize = 1_000;
+
 const TRANSLATE: &str = "translate";
 const METHODS_OF_A_QUERY: [&str; 9] = [
     TRANSLATE,
@@ -33,7 +40,7 @@ const METHODS_OF_A_QUERY: [&str; 9] = [
     "readBlob",
 ];
 const METHODS_ONLY_OF_A_MUTATION: [&str; 7] = [
-    "createOperation",
+    CREATE_OPERATION,
     STORE_BLOB,
     "createSpace",
     "joinSpace",
@@ -41,6 +48,7 @@ const METHODS_ONLY_OF_A_MUTATION: [&str; 7] = [
     "addMember",
     "removeMember",
 ];
+const CREATE_OPERATION: &str = "createOperation";
 /// Not the page's, which gives bytes: here it is given one of the input's files.
 const STORE_BLOB: &str = "storeBlob";
 
@@ -130,7 +138,14 @@ impl Mutation {
         texts: &ToolTexts,
         deadline: Instant,
     ) -> Result<Value, SandboxError> {
+        let created = Cell::new(0);
         let answer = |method: &str, args: Vec<Value>| {
+            if method == CREATE_OPERATION {
+                if created.get() == MAX_OPERATIONS {
+                    return Err(format!("it may write {MAX_OPERATIONS} operations at once"));
+                }
+                created.set(created.get() + 1);
+            }
             answer_call(if method == STORE_BLOB {
                 CallOfMutation::StoreBlob(StoreInputFile::read(&args)?)
             } else {

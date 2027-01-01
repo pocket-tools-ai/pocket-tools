@@ -53,7 +53,7 @@ It runs on a copy in memory of the tool's data, as it was when it began. What
 it creates is judged by the tool's rules there and then, and read back by what
 comes after in the same mutation. Nobody else sees it until it is published.
 
-Once it returns, each operation is published in order. If it throws, or its
+Once it returns, each operation is published in order, up to 1000. If it throws, or its
 rules refuse one operation and it does not catch that, nothing is.
 
 An operation has its final hash only once it is signed. The one

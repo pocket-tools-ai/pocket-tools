@@ -65,8 +65,6 @@ pub enum ToolNodeError {
     NoSuchFile,
     #[error("the tool's code {0}")]
     OwnCode(#[from] SandboxError),
-    #[error("it may write {0} operations at once")]
-    TooManyOperations(usize),
     #[error("only {published} of the {total} operations of this could be published: {why}")]
     PartlyPublished {
         published: usize,

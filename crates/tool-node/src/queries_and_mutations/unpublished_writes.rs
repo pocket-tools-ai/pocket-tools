@@ -6,10 +6,6 @@ use tool_store::{ToolStore, Topic};
 
 use crate::{ToolNode, ToolNodeError};
 
-/// As for a function: what one call writes, a person should still be able to
-/// wait for.
-const MAX_OPERATIONS: usize = 100;
-
 /// What a mutation has written so far, in a copy of the tool's data that only
 /// it sees.
 pub(super) struct UnpublishedWrites {
@@ -53,10 +49,6 @@ impl UnpublishedWrites {
         payload: Value,
         blobs: Vec<BlobHash>,
     ) -> Result<Value, ToolNodeError> {
-        let mut operations = self.operations();
-        if operations.len() == MAX_OPERATIONS {
-            return Err(ToolNodeError::TooManyOperations(MAX_OPERATIONS));
-        }
         let written = self.copy.write_unsigned(
             &topic_id,
             &self.me,
@@ -64,7 +56,7 @@ impl UnpublishedWrites {
             payload.clone(),
             blobs.clone(),
         )?;
-        operations.push(UnpublishedOperation {
+        self.operations().push(UnpublishedOperation {
             stand_in_hash: written.op.hash,
             topic_id,
             op_type,
