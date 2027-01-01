@@ -75,7 +75,7 @@ Input and output are JSON. A mutation's input can also have files (`Blob`,
 It runs in the sandbox the rules run in: no network, no clock, nothing kept
 between runs, and it is synchronous. Both have, in `ctx`:
 
-`me`, `topic`, `joinGroup`, `listTopics`, `allLogsForTopic`, `getLog`, `getLogByTimestamp`,
+`me`, `topic`, `listTopics`, `allLogsForTopic`, `getLog`, `getLogByTimestamp`,
 `getMembers`, `readBlob` and `translate`, and also:
 
 - `operationsInOrder(topicId)`: every operation of a topic in an order that is the
@@ -91,6 +91,7 @@ A mutation also has:
 | `createOperation(topicId, type, payload, { blobs })` | Returns the operation |
 | `storeBlob(file, { topic })`, or `storeBlob(base64, { topic, mime })` | Returns its hash. Let go when the tool closes unless an operation names it |
 | `createGroup(topicType, { private })` | Returns its id. See [Groups](groups.md) |
+| `joinGroup(topicType, topicId)` | Returns the same id |
 | `addMember`, `removeMember` | The first returns the member's id |
 | `mutateTool(name, input, { tool })` | Returns what the other tool's mutation does |
 | `myKeyBundle` | Writes nothing |
