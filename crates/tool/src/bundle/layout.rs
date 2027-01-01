@@ -1,12 +1,16 @@
-use std::{collections::BTreeMap, sync::LazyLock};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::LazyLock,
+};
 
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::{Icon, Manifest, Name, Problem, ProblemKind, RulesHash, tool_name};
+use crate::{Icon, Manifest, Name, Problem, ProblemKind, RulesHash, ToolLanguage, tool_name};
 
 const UI_DIR: &str = "ui/";
 const NOTIFICATIONS_DIR: &str = "notifications/";
+const TRANSLATIONS_DIR: &str = "translations/";
 pub const MANIFEST_PATH: &str = "manifest.json";
 const AGENTS_PATH: &str = "AGENTS.md";
 const README_PATH: &str = "README.md";
@@ -112,6 +116,7 @@ fn has_a_place(path: &str, manifest: &Manifest) -> bool {
         || [
             UI_DIR,
             NOTIFICATIONS_DIR,
+            TRANSLATIONS_DIR,
             FUNCTIONS_DIR,
             EXTERNAL_FUNCTIONS_DIR,
             HISTORY_DIR,
@@ -268,6 +273,62 @@ pub(crate) fn external_function_files(
         }
     }
     external_functions
+}
+
+pub(crate) fn names_of_functions(files: &BTreeMap<String, Vec<u8>>) -> BTreeSet<Name> {
+    let name_of = |path: &str| {
+        if let Some(inside) = path.strip_prefix(FUNCTIONS_DIR) {
+            return inside.split_once('/').map(|(name, _)| name.to_string());
+        }
+        let inside = path.strip_prefix(EXTERNAL_FUNCTIONS_DIR)?;
+        inside.strip_suffix(".json").map(str::to_string)
+    };
+    files
+        .keys()
+        .filter_map(|path| Name::parse(&name_of(path)?).ok())
+        .collect()
+}
+
+pub(crate) fn is_code(path: &str) -> bool {
+    path.ends_with(".js")
+        && [UI_DIR, NOTIFICATIONS_DIR, FUNCTIONS_DIR]
+            .iter()
+            .any(|dir| path.starts_with(dir))
+}
+
+pub fn is_a_translation(path: &str) -> bool {
+    path.starts_with(TRANSLATIONS_DIR)
+}
+
+pub fn translation_path(language: &ToolLanguage) -> String {
+    format!("{TRANSLATIONS_DIR}{language}.json")
+}
+
+pub(crate) fn translation_languages(
+    files: &BTreeMap<String, Vec<u8>>,
+    problems: &mut Vec<Problem>,
+) -> BTreeSet<ToolLanguage> {
+    let mut languages = BTreeSet::new();
+    for path in files.keys() {
+        let Some(inside) = path.strip_prefix(TRANSLATIONS_DIR) else {
+            continue;
+        };
+        let language = inside
+            .strip_suffix(".json")
+            .ok_or(ProblemKind::UnexpectedFile)
+            .and_then(|language| {
+                language
+                    .parse::<ToolLanguage>()
+                    .map_err(|error| ProblemKind::InvalidLanguage(error.to_string()))
+            });
+        match language {
+            Ok(language) => {
+                languages.insert(language);
+            }
+            Err(kind) => problems.push(Problem::new(path, kind)),
+        }
+    }
+    languages
 }
 
 impl RulesHash {

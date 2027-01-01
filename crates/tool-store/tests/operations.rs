@@ -9,7 +9,7 @@ use fixtures::{
 use futures::{Stream, StreamExt};
 use serde_json::json;
 use tool::{
-    Op, OpHash, TopicId, WrittenOp,
+    Op, OpHash, PreferredLanguages, TopicId, WrittenOp,
     api::{GrownLog, LoggedOp, TopicLog},
 };
 use tool_store::{
@@ -518,13 +518,23 @@ fn a_notification_reads_what_its_operation_names() {
     );
     tool.receive(&items, &removed).unwrap();
     let shown = tool
-        .notification(&items, &removed.op, &author("joan"))
+        .notification(
+            &items,
+            &removed.op,
+            &author("joan"),
+            &PreferredLanguages::default(),
+        )
         .unwrap()
         .unwrap()
         .expect("the notification says something of it");
     assert_eq!(shown.body, "Fora: pomes");
     assert_eq!(shown.route.as_deref(), Some("/"));
     let added = published("marta", 0, "add-item", json!({ "text": "pomes" }));
-    let silent = tool.notification(&items, &added.op, &author("joan"));
+    let silent = tool.notification(
+        &items,
+        &added.op,
+        &author("joan"),
+        &PreferredLanguages::default(),
+    );
     assert_eq!(silent.unwrap().unwrap(), None);
 }

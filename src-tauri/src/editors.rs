@@ -242,7 +242,12 @@ impl Editors {
                 authors_version: running,
             },
         };
-        Ok(self.add(Editor::new(target, draft, backend)))
+        Ok(self.add(Editor::new(
+            target,
+            draft,
+            backend,
+            tools.preferred_languages(),
+        )))
     }
 
     pub async fn create(
@@ -255,7 +260,12 @@ impl Editors {
         let no_data = Database::open_in_memory().map_err(SimulatedBackendError::from)?;
         let backend = SimulatedBackend::new(tools.me()?, made.clone(), no_data)?;
         let draft = Draft::of_a_new_tool(made).with_placeholder_name();
-        Ok(self.add(Editor::new(EditTarget::New, draft, backend)))
+        Ok(self.add(Editor::new(
+            EditTarget::New,
+            draft,
+            backend,
+            tools.preferred_languages(),
+        )))
     }
 
     pub fn discard(&self, editor_id: &str) {

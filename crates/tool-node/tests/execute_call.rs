@@ -9,7 +9,7 @@ use fixtures::{blobs_in, key_of, open_list};
 use futures::future::BoxFuture;
 use serde_json::{Value, json};
 use tool::{
-    GenesisNonce, Tool,
+    GenesisNonce, PreferredLanguages, Tool,
     api::{ApiCall, CallToOtherTools},
     functions::OtherToolsError,
     testing::{TestTool, definition},
@@ -45,7 +45,9 @@ fn answering(annotations: Value, source: &str) -> Tool {
 async fn ask(node: &ToolNode, tool: &Tool, input: Value) -> Result<Value, ToolNodeError> {
     let function = tool.functions().values().next().unwrap();
     let deadline = Instant::now() + Duration::from_secs(5);
-    node.execute_call(function, &input, &Echo, deadline).await
+    let texts = tool.texts_for(&PreferredLanguages::default());
+    node.execute_call(function, &input, &Echo, &texts, deadline)
+        .await
 }
 
 async fn list_with(items: &[&str]) -> (tempfile::TempDir, ToolNode) {

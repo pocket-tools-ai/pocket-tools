@@ -17,6 +17,7 @@ use crate::{
     },
     functions::{FunctionDefinition, ToolFunction},
     sandbox::Script,
+    translations::translations,
 };
 
 /// What still works of files that no longer make a tool: enough to edit them, never to run
@@ -60,6 +61,10 @@ fn compile_what_works(bundle: ToolBundle) -> (Option<Tool>, Vec<Problem>) {
         problems.extend(layout::misplaced(files, manifest));
         layout::icon(files, manifest, &mut problems)
     });
+    let translations = manifest
+        .as_ref()
+        .map(|manifest| translations(files, manifest, &mut problems))
+        .unwrap_or_default();
     let rules_files = layout::rules_files(files);
     let topic_types_files = layout::sort_topics(&rules_files, RULES_DIR, &mut problems);
     let mut topic_types = topic_types(topic_types_files, RULES_DIR, &mut problems);
@@ -124,6 +129,7 @@ fn compile_what_works(bundle: ToolBundle) -> (Option<Tool>, Vec<Problem>) {
         bundle,
         functions,
         external_functions,
+        translations,
     });
     (tool, problems)
 }

@@ -21,7 +21,9 @@ use std::{
 };
 
 use serde::Serialize;
-use tool::{Author, BlobHash, BundleError, Manifest, Tool, ToolError, ToolId};
+use tool::{
+    Author, BlobHash, BundleError, Manifest, PreferredLanguages, Tool, ToolError, ToolId, ToolTexts,
+};
 use tool_node::{Blobs, KnownVersions, RelayUrl, Relays, ShownBlob, ToolNodeError, VersionRefusal};
 use tool_relay::InviteLinks;
 
@@ -101,6 +103,7 @@ pub struct ToolsRuntime {
     iroh_relay: Option<RelayUrl>,
     networks: Arc<Networks>,
     http_request_sender: HttpRequestSender,
+    preferred_languages: Arc<Mutex<PreferredLanguages>>,
     external_pages: Arc<Mutex<OpenExternalPages>>,
     tool_events: tokio::sync::mpsc::UnboundedSender<ToolEvent>,
     compiled: Arc<Mutex<HashMap<ToolId, Arc<Tool>>>>,
@@ -118,7 +121,8 @@ pub struct ToolsRuntime {
 #[serde(rename_all = "camelCase")]
 pub struct InstalledTool {
     pub id: ToolId,
-    /// None when its files don't even say its name: still listed, to be deleted.
+    /// In the language it has for the person. None when its files don't even say
+    /// its name: still listed, to be deleted.
     pub manifest: Option<Manifest>,
     pub running_bundle: tool::BundleHash,
     pub is_identity_tool: bool,
@@ -128,7 +132,8 @@ pub struct InstalledTool {
 #[serde(rename_all = "camelCase")]
 pub struct ToolInfo {
     pub id: ToolId,
-    /// None when its files don't even say its name.
+    /// In the language it has for the person. None when its files don't even say
+    /// its name.
     pub manifest: Option<Manifest>,
     pub running_bundle: tool::BundleHash,
     pub is_author: bool,
@@ -165,6 +170,7 @@ impl ToolsRuntime {
             iroh_relay,
             networks: Arc::default(),
             http_request_sender: HttpRequestSender::new(),
+            preferred_languages: Arc::default(),
             external_pages: Arc::default(),
             tool_events: sending,
             compiled: Arc::default(),
@@ -185,6 +191,22 @@ impl ToolsRuntime {
         }
         self.close_all().await;
         self.personal_space.close().await;
+    }
+
+    /// Those of the person: what tools are called and what is asked about them is
+    /// said in the first that each tool has.
+    pub fn preferred_languages(&self) -> PreferredLanguages {
+        locked(&self.preferred_languages).clone()
+    }
+
+    pub fn set_preferred_languages(&self, languages: PreferredLanguages) {
+        *locked(&self.preferred_languages) = languages;
+    }
+
+    /// Of a tool that is installed, in the language it has for the person.
+    async fn manifest_for_person(&self, bundle: tool::BundleHash) -> Option<Manifest> {
+        let manifest = self.blobs.manifest(bundle).await?;
+        Some(manifest.in_language_for(&self.preferred_languages()))
     }
 
     pub async fn compiled_tool(&self, tool_id: ToolId) -> Result<Arc<Tool>, ToolsRuntimeError> {
@@ -235,7 +257,7 @@ impl ToolsRuntime {
         for record in self.tool_records() {
             installed.push(InstalledTool {
                 id: record.tool_id(),
-                manifest: self.blobs.manifest(record.bundle_hash).await,
+                manifest: self.manifest_for_person(record.bundle_hash).await,
                 running_bundle: record.bundle_hash,
                 is_identity_tool: self.identity_tool_id() == Some(record.tool_id()),
             });
@@ -266,7 +288,7 @@ impl ToolsRuntime {
             // Nothing can be done with it but delete it.
             Err(_) => false,
         };
-        let manifest = self.blobs.manifest(record.bundle_hash).await;
+        let manifest = self.manifest_for_person(record.bundle_hash).await;
         let domains = manifest
             .as_ref()
             .map(|manifest| self.external_domain_permissions(tool_id, manifest));
@@ -337,6 +359,16 @@ impl ToolsRuntime {
         let running = record.bundle_hash;
         self.blobs.ui_file(running, path).await
     }
+
+    /// Compiles nothing either.
+    pub async fn tool_texts(
+        &self,
+        tool_id: ToolId,
+        preferred: &PreferredLanguages,
+    ) -> Option<ToolTexts> {
+        let record = self.tool_record(tool_id).ok()?;
+        self.blobs.texts_for(record.bundle_hash, preferred).await
+    }
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -352,6 +384,9 @@ pub async fn run_blocking<T: Send + 'static>(
         .await
         .map_err(|error| ToolsRuntimeError::Io(io::Error::other(error)))?
 }
+
+#[cfg(test)]
+mod languages_tests;
 
 #[cfg(test)]
 mod tests {
@@ -373,6 +408,8 @@ mod tests {
             name: "Compra".to_string(),
             icon: "icon.svg".to_string(),
             external_domains: BTreeMap::new(),
+            language: None,
+            translations: BTreeMap::new(),
         });
         let listed = InstalledTool {
             id: compra,

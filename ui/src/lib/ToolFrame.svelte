@@ -59,6 +59,7 @@
 	const theme = chosenTheme();
 	const themedSrc = $derived(
 		`${src}?${new URLSearchParams({
+			languages: navigator.languages.join(','),
 			...(theme !== 'auto' ? { theme } : {}),
 			...(openedAt ? { route: openedAt } : {}),
 		})}`,

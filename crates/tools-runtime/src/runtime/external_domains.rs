@@ -96,9 +96,10 @@ impl ToolsRuntime {
     ) -> Result<ExternalDomainAccess<'a>, ExternalDomainError> {
         let tool = self.compiled_tool(tool_id).await;
         let tool = tool.map_err(|error| ExternalDomainError::Failed(error.to_string()))?;
+        let manifest = tool.manifest().in_language_for(&self.preferred_languages());
         Ok(ExternalDomainAccess {
-            tool_name: tool.name().to_string(),
-            listed: self.external_domain_permissions(tool_id, tool.manifest()),
+            listed: self.external_domain_permissions(tool_id, &manifest),
+            tool_name: manifest.name,
             allowed_for_now,
         })
     }
@@ -106,12 +107,14 @@ impl ToolsRuntime {
     /// What the person says of a draft is not kept: they are asked each time
     /// it is edited, whatever they said of the tool.
     pub(super) fn external_domain_access_of_draft<'a>(
+        &self,
         draft: &Manifest,
         allowed_for_now: &'a [ExternalDomain],
     ) -> ExternalDomainAccess<'a> {
+        let draft = draft.in_language_for(&self.preferred_languages());
         ExternalDomainAccess {
-            tool_name: draft.name.clone(),
-            listed: with_permissions(draft, &BTreeMap::new()),
+            listed: with_permissions(&draft, &BTreeMap::new()),
+            tool_name: draft.name,
             allowed_for_now,
         }
     }

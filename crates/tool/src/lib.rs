@@ -14,12 +14,13 @@ mod schema;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod tool_name;
+mod translations;
 
 pub use bundle::{
     BundleError, Manifest, ToolBundle,
     layout::{
-        GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, is_a_rule, is_plain_relative_path,
-        is_written_only_by_the_app, ui_path,
+        GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, is_a_rule, is_a_translation,
+        is_plain_relative_path, is_written_only_by_the_app, translation_path, ui_path,
     },
     lineage::Genesis,
 };
@@ -48,3 +49,7 @@ pub use sandbox::{
 };
 pub use schema::{Schema, SchemaMismatch};
 pub use tool_name::tool_name;
+pub use translations::{
+    ManifestTranslation, Message, NotAToolLanguage, PluralForms, PreferredLanguages, ToolLanguage,
+    ToolTexts, Translation,
+};

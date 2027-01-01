@@ -107,7 +107,11 @@ async fn notification_to_show_for_push(
     let bringing = state
         .tools
         .with_node(tool, async |node| {
-            let once_valid = node.notification_once_valid(&pushed.topic, &pushed.hash);
+            let once_valid = node.notification_once_valid(
+                &pushed.topic,
+                &pushed.hash,
+                &state.tools.preferred_languages(),
+            );
             tokio::time::timeout(BRINGING_LIMIT, once_valid).await
         })
         .await?;

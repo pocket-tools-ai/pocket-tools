@@ -7,6 +7,7 @@ mod check;
 mod draft;
 mod merge;
 mod naming;
+mod one_language;
 mod render;
 mod simulated_backend;
 mod text;

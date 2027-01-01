@@ -330,6 +330,37 @@ async fn a_draft_renamed_while_a_change_runs_keeps_its_name() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_draft_is_renamed_from_the_name_the_person_sees() {
+    let marta = Device::new(&MemRelay::default()).await;
+    let english = ["en"].into_iter().collect();
+    marta.tools.set_preferred_languages(english);
+    let songbook = shopping_list()
+        .file(
+            "manifest.json",
+            r#"{ "name": "Cançoner", "icon": "icon.svg", "language": "ca", "translations": { "en": { "name": "Songbook" } } }"#,
+        )
+        .file("translations/ca.json", "{}")
+        .file("translations/en.json", "{}");
+    let songbook = marta.create(songbook).await;
+    let editors = Editors::default();
+    let editor_id = editors
+        .open(&marta.tools, songbook)
+        .await
+        .unwrap()
+        .editor_id;
+    let editor = editors.get(&editor_id).unwrap();
+    assert_eq!(editor.shown_draft().name, "Songbook");
+
+    editor.rename("Songbook").await.unwrap();
+    assert!(!editor.shown_draft().changed);
+
+    editor.rename("Let's sing").await.unwrap();
+    assert_eq!(editor.shown_draft().name, "Let's sing");
+    assert_eq!(editor.draft_manifest().await.name, "Let's sing");
+    marta.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_discarded_draft_is_gone() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;

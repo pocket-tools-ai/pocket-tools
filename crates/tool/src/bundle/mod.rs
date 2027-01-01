@@ -8,8 +8,8 @@ use iroh_blobs::format::collection::Collection;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BundleHash, ExternalDomain, ExternalDomainPurpose, Problem, RulesHash, Tool, ToolError,
-    ToolToRepair, compile, tool_name,
+    BundleHash, ExternalDomain, ExternalDomainPurpose, ManifestTranslation, PreferredLanguages,
+    Problem, RulesHash, Tool, ToolError, ToolLanguage, ToolTexts, ToolToRepair, compile, tool_name,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -30,9 +30,77 @@ pub struct Manifest {
         skip_serializing_if = "BTreeMap::is_empty"
     )]
     pub external_domains: BTreeMap<ExternalDomain, ExternalDomainPurpose>,
+    /// The one it was made in, which `name` and the purposes are in. None in
+    /// a tool that can't be translated: its texts are in its code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<ToolLanguage>,
+    /// Every other language it has.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub translations: BTreeMap<ToolLanguage, ManifestTranslation>,
 }
 
 impl Manifest {
+    pub fn languages(&self) -> impl Iterator<Item = &ToolLanguage> {
+        self.language.iter().chain(self.translations.keys())
+    }
+
+    /// The first of those the person prefers that the tool has, or else the
+    /// one it was made in.
+    pub fn language_for(&self, preferred: &PreferredLanguages) -> Option<&ToolLanguage> {
+        preferred
+            .iter()
+            .find_map(|preferred| {
+                self.languages()
+                    .find(|language| language.is_exactly(preferred))
+                    .or_else(|| {
+                        self.languages()
+                            .find(|language| language.serves_who_reads(preferred))
+                    })
+            })
+            .or(self.language.as_ref())
+    }
+
+    fn translation_for(&self, preferred: &PreferredLanguages) -> Option<&ManifestTranslation> {
+        self.translations.get(self.language_for(preferred)?)
+    }
+
+    pub fn name_for(&self, preferred: &PreferredLanguages) -> &str {
+        self.translation_for(preferred)
+            .and_then(|translation| translation.name.as_ref())
+            .unwrap_or(&self.name)
+    }
+
+    /// As if it had been made in the language it has for them, and no other.
+    pub fn in_language_for(&self, preferred: &PreferredLanguages) -> Manifest {
+        let mut external_domains = self.external_domains.clone();
+        if let Some(translation) = self.translation_for(preferred) {
+            // Only those it lists: a translation lets the tool go nowhere else.
+            for (domain, purpose) in &mut external_domains {
+                if let Some(translated) = translation.external_domain_purposes.get(domain) {
+                    *purpose = translated.clone();
+                }
+            }
+        }
+        Manifest {
+            name: self.name_for(preferred).to_string(),
+            icon: self.icon.clone(),
+            external_domains,
+            language: self.language_for(preferred).cloned(),
+            translations: BTreeMap::new(),
+        }
+    }
+
+    /// Its translations are of the old name, so they go with it.
+    pub fn renamed(mut self, name: &str) -> Self {
+        if self.name != name {
+            self.name = name.to_string();
+            for translation in self.translations.values_mut() {
+                translation.name = None;
+            }
+        }
+        self
+    }
+
     /// Of a manifest that may say things this app doesn't know, or say them wrong: the person
     /// still has to tell which tool it is.
     pub fn name_and_icon_in(manifest: &[u8]) -> Option<Manifest> {
@@ -47,6 +115,8 @@ impl Manifest {
             name: tool_name(&name)?,
             icon: icon.as_str().unwrap_or_default().to_string(),
             external_domains: BTreeMap::new(),
+            language: None,
+            translations: BTreeMap::new(),
         })
     }
 }
@@ -90,6 +160,15 @@ impl ToolBundle {
     /// Also of a manifest that `manifest` can't read.
     pub fn name_and_icon(&self) -> Option<Manifest> {
         Manifest::name_and_icon_in(self.files.get(layout::MANIFEST_PATH)?)
+    }
+
+    /// Unchecked too, and without them if they can't be read.
+    pub fn texts_for(&self, preferred: &PreferredLanguages) -> Result<ToolTexts, Problem> {
+        let manifest = self.manifest()?;
+        let translation = manifest.language_for(preferred).and_then(|language| {
+            layout::parse_json(&self.files, &layout::translation_path(language)).ok()
+        });
+        Ok(ToolTexts::new(&manifest, preferred, translation))
     }
 
     pub fn scenarios(&self) -> Option<&Vec<u8>> {

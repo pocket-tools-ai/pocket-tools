@@ -77,6 +77,30 @@ pub enum ProblemKind {
     #[error("was {0} in earlier rules: a topic type can't change between public and private")]
     PrivacyChanged(&'static str),
     #[error("{0}")]
+    InvalidLanguage(String),
+    #[error(
+        "does not say the language the tool was made in, which its translations are of, such as \"language\": \"ca\""
+    )]
+    NoOriginalLanguage,
+    #[error("is in a language that manifest.json does not have under \"translations\"")]
+    LanguageNotInManifest,
+    #[error(
+        "has the language the tool was made in under \"translations\" too: its name and purposes are already in it"
+    )]
+    OriginalTranslated,
+    #[error("lacks {0}, which the language the tool was made in has")]
+    NotTranslated(String),
+    #[error("has {0}, which the language the tool was made in does not have")]
+    TranslatesNothing(String),
+    #[error("has other {{placeholders}} in the message {0} than the language the tool was made in")]
+    PlaceholdersDiffer(String),
+    #[error(
+        "has the message {0} with plural forms where the language the tool was made in has a single text, or the other way round"
+    )]
+    PluralDiffers(String),
+    #[error("calls translate with {0}, which translations/ does not have")]
+    UnknownMessage(String),
+    #[error("{0}")]
     InvalidScenarios(String),
     #[error("{0}")]
     ScenarioUnknownOpType(String),

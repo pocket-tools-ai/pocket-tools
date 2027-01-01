@@ -1,6 +1,6 @@
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tool::{OpHash, ToolId};
+use tool::{OpHash, PreferredLanguages, ToolId};
 
 use super::{CommandError, run_and_report_changed_tools};
 
@@ -115,7 +115,13 @@ pub async fn show_tool_window(
     #[cfg(desktop)]
     {
         let tool = tools.compiled_tool(tool_id).await?;
-        crate::tool_windows::show(&app, tool_id, tool.name(), route.as_deref()).await?;
+        crate::tool_windows::show(
+            &app,
+            tool_id,
+            tool.name_for(&tools.preferred_languages()),
+            route.as_deref(),
+        )
+        .await?;
         Ok(true)
     }
     #[cfg(mobile)]
@@ -158,7 +164,13 @@ pub async fn check_tool_link(
     let link = links::parse_tool_link(&link)?;
     let route = link.route;
     Ok(match tools.open_invite(link.invite_code).await? {
-        OpenedInvite::ToJoin(checked) => wait_for_agreement(&pending, checked, false, route),
+        OpenedInvite::ToJoin(checked) => wait_for_agreement(
+            &pending,
+            &tools.preferred_languages(),
+            checked,
+            false,
+            route,
+        ),
         OpenedInvite::AlreadyInstalled(tool_id) => {
             ToolToInstallCheck::AlreadyInstalled { tool_id, route }
         }
@@ -188,10 +200,18 @@ pub async fn check_tool_file(
     if !bundle.has_genesis() {
         let first_version = tools.add_genesis_by_this_device(bundle)?;
         let checked = tools.check_new_tool(first_version).await?;
-        return Ok(wait_for_agreement(&pending, checked, true, None));
+        return Ok(wait_for_agreement(
+            &pending,
+            &tools.preferred_languages(),
+            checked,
+            true,
+            None,
+        ));
     }
     Ok(match tools.check_published(bundle).await? {
-        PublishedCheck::Published(checked) => wait_for_agreement(&pending, checked, false, None),
+        PublishedCheck::Published(checked) => {
+            wait_for_agreement(&pending, &tools.preferred_languages(), checked, false, None)
+        }
         PublishedCheck::AlreadyInstalled(tool_id) => ToolToInstallCheck::AlreadyInstalled {
             tool_id,
             route: None,
@@ -201,12 +221,13 @@ pub async fn check_tool_file(
 
 fn wait_for_agreement(
     pending: &PendingInstalls,
+    preferred: &PreferredLanguages,
     checked: CheckedTool,
     starts_empty: bool,
     route: Option<String>,
 ) -> ToolToInstallCheck {
     let tool = checked.tool();
-    let name = tool.name().to_string();
+    let name = tool.name_for(preferred).to_string();
     let icon = tool.icon().as_str().into();
     ToolToInstallCheck::Pending {
         pending_id: pending.add(checked),

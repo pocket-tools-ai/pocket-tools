@@ -11,10 +11,10 @@ use rquickjs::{
     prelude::{Opt, Rest},
 };
 use serde::Serialize;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use super::{
-    AnswerMethod, InvalidReference, Limits, LookupError, MAX_LOG_OPS, OperationLookup, SandboxError,
+    AnswerMethod, CtxOfOperation, InvalidReference, Limits, LookupError, MAX_LOG_OPS, SandboxError,
 };
 use crate::OpHash;
 
@@ -184,17 +184,16 @@ pub(super) fn call(
     bytecode: &[u8],
     function: &str,
     args: &Value,
-    ctx_values: &Map<String, Value>,
-    context: &dyn OperationLookup,
+    given: CtxOfOperation,
     limits: Limits,
 ) -> Result<Result<Value, SandboxError>, LookupError> {
     // SAFETY: rquickjs only accepts host functions that could outlive this
     // call, but the runtime that owns them is dropped before it returns.
-    let context: &'static dyn OperationLookup = unsafe { std::mem::transmute(context) };
+    let given: CtxOfOperation<'static> = unsafe { std::mem::transmute(given) };
     let failed_lookup = LookupErrorSlot::default();
     let returned = in_fresh_runtime(limits, &failed_lookup, |ctx| {
         run(ctx, bytecode, function, args, |ctx| {
-            ctx_object(ctx, ctx_values, context, &failed_lookup)
+            ctx_object(ctx, given, &failed_lookup)
         })
     });
     // Whatever the rule did after that lookup decides nothing.
@@ -368,11 +367,11 @@ fn look_up<'js, T: Serialize>(
 
 fn ctx_object<'js>(
     ctx: &Ctx<'js>,
-    ctx_values: &Map<String, Value>,
-    host: &'static dyn OperationLookup,
+    given: CtxOfOperation<'static>,
     failed_lookup: &LookupErrorSlot,
 ) -> rquickjs::Result<Object<'js>> {
-    let values_json = Value::Object(ctx_values.clone()).to_string();
+    let host = given.operations;
+    let values_json = Value::Object(given.values.clone()).to_string();
     let lookups: Object = ctx.json_parse(values_json)?.get()?;
     lookups.set(
         "get",
@@ -403,6 +402,9 @@ fn ctx_object<'js>(
             }
         })?,
     )?;
+    if let Some(translate) = given.translate {
+        lookups.set("translate", host_function(ctx, "translate", translate)?)?;
+    }
     Ok(lookups)
 }
 

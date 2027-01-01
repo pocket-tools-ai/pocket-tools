@@ -1,6 +1,7 @@
 use serde_json::json;
 use tool::{
-    Author, EmptyTopic, LargeIcon, NotifyError, Op, OpHash, Tool, WrittenOp, testing::TestTool,
+    Author, EmptyTopic, LargeIcon, NotifyError, Op, OpHash, Tool, ToolTexts, WrittenOp,
+    testing::TestTool,
 };
 
 fn word_list(private: bool) -> TestTool {
@@ -58,7 +59,13 @@ fn sees_what_the_signature_gave_the_operation() {
         .compile();
     let learned = op(&tool, "mark-learned", json!({ "word": "x" }));
     let shown = tool
-        .notify("words", &learned, &EmptyTopic, &guillem())
+        .notify(
+            "words",
+            &learned,
+            &EmptyTopic,
+            &guillem(),
+            &ToolTexts::default(),
+        )
         .unwrap()
         .unwrap();
     assert_eq!(shown.title, learned.hash.to_string());
@@ -109,7 +116,13 @@ fn notifications_are_not_rules() {
     );
     let earlier = op(&tool, "add-word", json!({ "word": "poma" }));
     let shown = later
-        .notify("words", &earlier, &EmptyTopic, &guillem())
+        .notify(
+            "words",
+            &earlier,
+            &EmptyTopic,
+            &guillem(),
+            &ToolTexts::default(),
+        )
         .unwrap()
         .unwrap();
     assert_eq!(shown.title, "Ara");
@@ -128,7 +141,13 @@ fn shows_what_the_tool_returns() {
     let tool = word_list(false).compile();
     let word = op(&tool, "add-word", json!({ "word": "poma" }));
     let notification = tool
-        .notify("words", &word, &EmptyTopic, &guillem())
+        .notify(
+            "words",
+            &word,
+            &EmptyTopic,
+            &guillem(),
+            &ToolTexts::default(),
+        )
         .unwrap()
         .unwrap();
     assert_eq!(notification.title, "Paraules");
@@ -143,7 +162,7 @@ fn shows_what_the_tool_returns() {
 fn can_stay_silent_for_your_own_ops() {
     let tool = word_list(false).compile();
     let word = op(&tool, "add-word", json!({ "word": "poma" }));
-    let shown = tool.notify("words", &word, &EmptyTopic, &marta());
+    let shown = tool.notify("words", &word, &EmptyTopic, &marta(), &ToolTexts::default());
     assert_eq!(shown, Ok(None));
 }
 
@@ -151,7 +170,13 @@ fn can_stay_silent_for_your_own_ops() {
 fn an_op_type_without_notify_shows_nothing() {
     let tool = word_list(false).compile();
     let learned = op(&tool, "mark-learned", json!({ "word": "x" }));
-    let shown = tool.notify("words", &learned, &EmptyTopic, &guillem());
+    let shown = tool.notify(
+        "words",
+        &learned,
+        &EmptyTopic,
+        &guillem(),
+        &ToolTexts::default(),
+    );
     assert_eq!(shown, Ok(None));
 }
 
@@ -159,7 +184,13 @@ fn an_op_type_without_notify_shows_nothing() {
 fn a_malformed_notification_is_an_error() {
     let tool = word_list(false).compile();
     let word = op(&tool, "add-word", json!({ "word": "trencat" }));
-    let shown = tool.notify("words", &word, &EmptyTopic, &guillem());
+    let shown = tool.notify(
+        "words",
+        &word,
+        &EmptyTopic,
+        &guillem(),
+        &ToolTexts::default(),
+    );
     assert!(matches!(shown, Err(NotifyError::NotANotification(_))));
 }
 
@@ -178,6 +209,7 @@ fn a_tool_can_notify_group_ops() {
             &op(&tool, "add-member", json!({})),
             &EmptyTopic,
             &guillem(),
+            &ToolTexts::default(),
         )
         .unwrap()
         .unwrap();
@@ -194,7 +226,13 @@ fn an_icon_names_a_blob_by_its_hash() {
             .notify("words", "mark-learned", &notify)
             .compile();
         let learned = op(&tool, "mark-learned", json!({ "word": "x" }));
-        tool.notify("words", &learned, &EmptyTopic, &guillem())
+        tool.notify(
+            "words",
+            &learned,
+            &EmptyTopic,
+            &guillem(),
+            &ToolTexts::default(),
+        )
     };
     let picture = tool::BlobHash::of(b"a picture");
     let shown = pictured(json!(picture)).unwrap().unwrap();
@@ -203,4 +241,38 @@ fn an_icon_names_a_blob_by_its_hash() {
         pictured(json!("a picture")),
         Err(NotifyError::NotANotification(_))
     ));
+}
+
+#[test]
+fn a_notification_is_in_the_language_of_whoever_gets_it() {
+    let tool = TestTool::new()
+        .file(
+            "manifest.json",
+            r#"{ "name": "Paraules", "icon": "icon.svg", "language": "ca", "translations": { "en": {} } }"#,
+        )
+        .file("translations/ca.json", r#"{ "messages": { "new_word": "Paraula nova: {word}" } }"#)
+        .file("translations/en.json", r#"{ "messages": { "new_word": "New word: {word}" } }"#)
+        .public_topic("words")
+        .op(
+            "words",
+            "add-word",
+            r#"{ "type": "object" }"#,
+            "export function validate(op, ctx) { return ctx.translate === undefined; }",
+        )
+        .notify(
+            "words",
+            "add-word",
+            "export function notify(op, ctx) { return { title: ctx.language, body: ctx.translate('new_word', op.payload) }; }",
+        )
+        .compile();
+    let word = op(&tool, "add-word", json!({ "word": "pa" }));
+    for (language, body) in [("ca", "Paraula nova: pa"), ("en", "New word: pa")] {
+        let texts = tool.texts_for(&[language].into_iter().collect());
+        let shown = tool.notify("words", &word, &EmptyTopic, &guillem(), &texts);
+        let shown = shown.unwrap().unwrap();
+        assert_eq!(
+            (shown.title.as_str(), shown.body.as_str()),
+            (language, body)
+        );
+    }
 }

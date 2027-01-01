@@ -83,7 +83,7 @@ impl ToolsRuntime {
         url: &str,
         allowed_for_now: &[ExternalDomain],
     ) -> Result<ExternalPageId, ExternalDomainError> {
-        let access = Self::external_domain_access_of_draft(draft, allowed_for_now);
+        let access = self.external_domain_access_of_draft(draft, allowed_for_now);
         let page = self.external_page_if_let(&access, url)?;
         Ok(locked(&self.external_pages).open(page, None))
     }

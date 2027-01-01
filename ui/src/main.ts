@@ -25,6 +25,10 @@ if (!toolOfThisWindow) {
 		.catch(error =>
 			console.error('Could not set what notifications say', error),
 		);
+	// Before the tools are listed, by their names in it.
+	await commands
+		.setPreferredLanguages([...navigator.languages])
+		.catch(error => console.error('Could not set the language', error));
 	document.title = m.app_name();
 	// A phone's window has no title to set.
 	getCurrentWindow()

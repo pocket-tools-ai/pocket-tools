@@ -5,6 +5,7 @@ use std::time::Instant;
 use futures::future::BoxFuture;
 use serde_json::Value;
 use tool::{
+    ToolTexts,
     api::{CallToOtherTools, NodeCall},
     functions::{ExecutedCall, OperationToCreate, OtherToolsError, ToolFunction},
 };
@@ -26,12 +27,13 @@ impl ToolNode {
         function: &ToolFunction,
         input: &Value,
         other_tools: &dyn OtherTools,
+        texts: &ToolTexts,
         deadline: Instant,
     ) -> Result<Value, ToolNodeError> {
         let ExecutedCall {
             output,
             operations_to_create,
-        } = self.run_code(function, input, other_tools, deadline)?;
+        } = self.run_code(function, input, other_tools, texts, deadline)?;
         for operation in &operations_to_create {
             self.check_can_create(operation)?;
         }
@@ -48,6 +50,7 @@ impl ToolNode {
         function: &ToolFunction,
         input: &Value,
         other_tools: &dyn OtherTools,
+        texts: &ToolTexts,
         deadline: Instant,
     ) -> Result<ExecutedCall, ToolNodeError> {
         let runtime = tokio::runtime::Handle::current();
@@ -61,7 +64,7 @@ impl ToolNode {
                 let called = std::thread::Builder::new()
                     .stack_size(STACK_BYTES)
                     .spawn_scoped(scope, || {
-                        function.execute(input, &node, &other_tools, deadline)
+                        function.execute(input, &node, &other_tools, texts, deadline)
                     })
                     .map_err(ToolNodeError::spawn)?
                     .join()

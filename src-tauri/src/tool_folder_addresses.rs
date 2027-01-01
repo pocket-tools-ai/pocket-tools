@@ -5,7 +5,7 @@ use std::fmt;
 
 use tauri::http::{Response, Uri};
 
-use tool::ToolId;
+use tool::{PreferredLanguages, ToolId};
 use tool_frame::FolderFile;
 pub use tool_frame::{FolderRequest, empty_response};
 use tool_node::ShownBlob;
@@ -120,6 +120,7 @@ fn editor_id_in(name: &str) -> Option<&str> {
 pub fn serve(
     folder: &Folder,
     request: &FolderRequest,
+    preferred: &PreferredLanguages,
     found: Option<ShownBlob>,
 ) -> Response<Vec<u8>> {
     let found = found.map(|ShownBlob { bytes, mime }| match (request, folder) {
@@ -131,7 +132,7 @@ pub fn serve(
         }
         _ => FolderFile { bytes, mime },
     });
-    tool_frame::serve(&folder.url(), DRIVER_SCRIPTS, request, found)
+    tool_frame::serve(&folder.url(), DRIVER_SCRIPTS, request, preferred, found)
 }
 
 fn with_probe(page: &[u8]) -> Vec<u8> {
@@ -155,7 +156,7 @@ mod tests {
             bytes: bytes.to_vec(),
             mime: mime.map(str::to_string),
         });
-        serve(&folder, &request, found)
+        serve(&folder, &request, &PreferredLanguages::default(), found)
     }
 
     #[test]
@@ -247,7 +248,10 @@ mod tests {
             Some(b"<h1>Hola</h1>"),
             None,
         );
-        let probed = tool_frame::with_first_scripts(&with_probe(b"<h1>Hola</h1>"));
+        let probed = tool_frame::with_first_scripts(
+            &with_probe(b"<h1>Hola</h1>"),
+            &PreferredLanguages::default(),
+        );
         assert_eq!(page.body(), &probed);
         let draft = served(
             Folder::DraftOfEditor("some-editor"),
@@ -257,7 +261,7 @@ mod tests {
         );
         assert_eq!(
             draft.body(),
-            &tool_frame::with_first_scripts(b"<h1>Hola</h1>")
+            &tool_frame::with_first_scripts(b"<h1>Hola</h1>", &PreferredLanguages::default())
         );
     }
 

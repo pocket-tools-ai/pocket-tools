@@ -33,7 +33,7 @@ impl ToolsRuntime {
         request: HttpRequest,
         allowed_for_now: &[ExternalDomain],
     ) -> Result<HttpResponse, ExternalDomainError> {
-        let access = Self::external_domain_access_of_draft(draft, allowed_for_now);
+        let access = self.external_domain_access_of_draft(draft, allowed_for_now);
         self.send_if_let(&access, request).await
     }
 

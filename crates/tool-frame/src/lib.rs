@@ -2,7 +2,7 @@
 //! a tool's folder says where it is.
 
 use http::{Response, StatusCode, header};
-use tool::BlobHash;
+use tool::{BlobHash, PreferredLanguages, ToolTexts};
 
 pub const TOOL_API_PATH: &str = "__api.js";
 pub const TOOL_API: &str = include_str!("../../../toolkit/api.js");
@@ -20,6 +20,38 @@ pub const EXTERNAL_PAGES_PREFIX: &str = "__external-pages/";
 pub const OUTSIDE_LINKS_PATH: &str = "__outside-links.js";
 const OUTSIDE_LINKS: &str = include_str!("../../../toolkit/outside-links.js");
 
+pub const TEXTS_PATH: &str = "__texts.js";
+const TEXTS: &str = include_str!("../../../toolkit/texts.js");
+
+/// What the page that frames a tool says, in the address of the tool's page,
+/// of who looks at it: `?languages=ca-ES,en`.
+pub fn preferred_languages(query: Option<&str>) -> PreferredLanguages {
+    let asked = form_urlencoded::parse(query.unwrap_or_default().as_bytes())
+        .find(|(name, _)| name == "languages");
+    let asked = asked.map(|(_, languages)| languages.into_owned());
+    asked
+        .unwrap_or_default()
+        .split(',')
+        .filter(|language| is_plain_language(language))
+        .collect()
+}
+
+/// It goes into the page's own markup.
+fn is_plain_language(language: &str) -> bool {
+    !language.is_empty()
+        && language
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+}
+
+pub fn texts_file(texts: &ToolTexts) -> FolderFile {
+    let json = serde_json::to_string(texts).expect("texts are plain JSON");
+    FolderFile {
+        bytes: format!("window.toolTexts = {json};\n{TEXTS}").into_bytes(),
+        mime: Some("text/javascript".to_string()),
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FolderRequest<'a> {
     ToolApi,
@@ -29,6 +61,8 @@ pub enum FolderRequest<'a> {
     /// By its id, which whoever opened it for the tool knows.
     ExternalPage(&'a str),
     OutsideLinks,
+    /// Those of the tool, for the languages its address says.
+    Texts,
     Blob(BlobHash),
     File(&'a str),
 }
@@ -52,6 +86,9 @@ impl<'a> FolderRequest<'a> {
         }
         if file_path == OUTSIDE_LINKS_PATH {
             return Some(FolderRequest::OutsideLinks);
+        }
+        if file_path == TEXTS_PATH {
+            return Some(FolderRequest::Texts);
         }
         if let Some(hash) = file_path.strip_prefix(TOOL_BLOBS_PREFIX) {
             return Some(FolderRequest::Blob(hash.parse().ok()?));
@@ -112,6 +149,7 @@ pub fn serve(
     folder_url: &str,
     extra_scripts: &str,
     request: &FolderRequest,
+    preferred: &PreferredLanguages,
     found: Option<FolderFile>,
 ) -> Response<Vec<u8>> {
     let found = match (request, found) {
@@ -142,7 +180,7 @@ pub fn serve(
     // Only the page the frame loads: the tool may fetch its other files as
     // data.
     let body = if *request == FolderRequest::File(TOOL_PAGE_PATH) {
-        with_first_scripts(&found.bytes)
+        with_first_scripts(&found.bytes, preferred)
     } else {
         found.bytes
     };
@@ -196,11 +234,13 @@ pub fn external_page_response(url: &str, source: &str) -> Response<Vec<u8>> {
 
 // Loaded, not written into the page: their few bytes leave the page's own
 // `<meta charset>` within the first 1024, where a browser looks for it.
-pub fn with_first_scripts(page: &[u8]) -> Vec<u8> {
+pub fn with_first_scripts(page: &[u8], preferred: &PreferredLanguages) -> Vec<u8> {
+    let languages: Vec<&str> = preferred.iter().collect();
+    let languages = languages.join(",");
     with_tag_after_doctype(
         page,
         &format!(
-            "<script src=\"./{ERROR_REPORTER_PATH}\"></script><script src=\"./{FETCH_PATH}\"></script><script src=\"./{EXTERNAL_PAGES_SCRIPT_PATH}\"></script><script src=\"./{OUTSIDE_LINKS_PATH}\"></script>"
+            "<script src=\"./{ERROR_REPORTER_PATH}\"></script><script src=\"./{FETCH_PATH}\"></script><script src=\"./{EXTERNAL_PAGES_SCRIPT_PATH}\"></script><script src=\"./{OUTSIDE_LINKS_PATH}\"></script><script src=\"./{TEXTS_PATH}?languages={languages}\"></script>"
         ),
     )
 }
@@ -249,7 +289,7 @@ mod tests {
             bytes: bytes.to_vec(),
             mime: mime.map(str::to_string),
         });
-        serve(FOLDER, "", &request, found)
+        serve(FOLDER, "", &request, &PreferredLanguages::default(), found)
     }
 
     #[test]
@@ -410,5 +450,38 @@ mod tests {
         let sniffed = served(&blob(&hash), Some(b"<svg/>"), Some(""));
         assert_eq!(sniffed.headers()[header::CONTENT_TYPE], "image/svg+xml");
         assert!(FolderRequest::parse(&blob("nope")).is_none());
+    }
+
+    #[test]
+    fn the_page_asks_for_the_texts_of_whoever_looks_before_any_code_of_its_own() {
+        let query = "readOnly=1&languages=ca-ES%2Cen%2C%22%3E%3Cb%3E";
+        let preferred = preferred_languages(Some(query));
+        assert_eq!(preferred, ["ca-ES", "en"].into_iter().collect());
+        assert_eq!(preferred_languages(None), PreferredLanguages::default());
+
+        let page = with_first_scripts(b"<script>go()</script>", &preferred);
+        let page = String::from_utf8(page).unwrap();
+        let texts = page.find("<script src=\"./__texts.js?languages=ca-ES,en\"></script>");
+        assert!(texts.is_some() && texts < page.find("go()"));
+    }
+
+    #[test]
+    fn the_texts_are_a_script_that_says_them() {
+        let texts = ToolTexts {
+            language: Some("ca".parse().unwrap()),
+            name: "Cançoner".to_string(),
+            messages: Default::default(),
+        };
+        let served = serve(
+            FOLDER,
+            "",
+            &FolderRequest::parse(TEXTS_PATH).unwrap(),
+            &PreferredLanguages::default(),
+            Some(texts_file(&texts)),
+        );
+        assert_eq!(served.headers()[header::CONTENT_TYPE], "text/javascript");
+        let script = String::from_utf8(served.into_body()).unwrap();
+        let said = r#"window.toolTexts = {"language":"ca","name":"Cançoner","messages":{}};"#;
+        assert!(script.starts_with(said), "{script}");
     }
 }

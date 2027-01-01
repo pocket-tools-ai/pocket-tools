@@ -270,9 +270,54 @@ export const me = () => call('me');
  */
 export const clonedFrom = () => call('clonedFrom');
 
+// From `texts.js`, which the page loads before any code of its own.
+const toolTexts = window.toolTexts ?? { language: null, messages: {} };
+
+/**
+ * The language the tool is shown in, such as `ca`: the first of the person's
+ * that it has, or else the one it was made in. For what the browser words by
+ * itself, as `new Intl.DateTimeFormat(language)`, so that all the tool is in
+ * the same one. `undefined`, which there means the device's own, in a tool
+ * whose manifest has no `language`.
+ */
+export const language = toolTexts.language ?? undefined;
+
+const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+
+/**
+ * The message `key` of `translations/<language>.json`, with each `{name}` in
+ * it replaced by that of `values`. One with plural forms goes by
+ * `values.count`: `translate('songs', { count: 3 })`. Values are shown as they
+ * are given: a date or an amount comes already worded in `language`. It is
+ * text, not markup.
+ */
+export function translate(key, values = {}) {
+	const message = has(toolTexts.messages, key)
+		? toolTexts.messages[key]
+		: undefined;
+	if (message === undefined)
+		throw new Error(`translations/ has no message ${key}`);
+	const text =
+		typeof message === 'string' ? message : pluralForm(key, message, values);
+	return text.replace(/\{(\w+)\}/g, (placeholder, name) =>
+		has(values, name) ? String(values[name]) : placeholder,
+	);
+}
+
+function pluralForm(key, forms, { count }) {
+	if (count === undefined)
+		throw new Error(`the message ${key} has plural forms, so it needs a count`);
+	const form = new Intl.PluralRules(language).select(Number(count));
+	return forms[form] ?? forms.other;
+}
+
 /** The tool's `manifest.json`, `{ name, icon }`, which is not among the files
- * a page can load: what it is called, for wherever it shows its own name. */
-export const manifest = () => call('manifest');
+ * a page can load: what it is called, in `language`, for wherever it shows its
+ * own name. */
+export const manifest = async () => ({
+	...(await call('manifest')),
+	...(toolTexts.name === undefined ? {} : { name: toolTexts.name }),
+});
 
 /**
  * A URL the tool can show a blob with, for example as an `<img>` source:

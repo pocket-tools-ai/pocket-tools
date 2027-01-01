@@ -10,7 +10,10 @@ use std::{
 };
 
 use tokio::sync::watch;
-use tool::{Author, BlobHash, BundleHash, InviteCode, NetworkId, Tool, ToolError, ToolId};
+use tool::{
+    Author, BlobHash, BundleHash, InviteCode, NetworkId, PreferredLanguages, Tool, ToolError,
+    ToolId,
+};
 use tool_frame::{FolderFile, FolderRequest};
 use tool_node::{Blobs, Credentials, NewestVersionCheck, ToolNode, ToolNodeConfig, ToolNodeError};
 use tool_relay::{InviteLinks, InvitedTool};
@@ -502,6 +505,7 @@ impl OpenTools {
         &self,
         tool_id: ToolId,
         request: &FolderRequest<'_>,
+        preferred: &PreferredLanguages,
     ) -> Option<FolderFile> {
         let slot = locked(&self.0.slots).get(&tool_id).cloned()?;
         let node = slot.lock().await.as_ref()?.node.clone();
@@ -513,6 +517,7 @@ impl OpenTools {
             | FolderRequest::ExternalPagesScript
             // Only the app opens them.
             | FolderRequest::ExternalPage(_) => None,
+            FolderRequest::Texts => Some(tool_frame::texts_file(&node.tool().texts_for(preferred))),
             FolderRequest::File(path) => node.tool().ui_file(path).map(|bytes| FolderFile {
                 bytes: bytes.to_vec(),
                 mime: None,

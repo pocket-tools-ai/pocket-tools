@@ -1,8 +1,10 @@
 use std::{borrow::Borrow, collections::BTreeMap, fmt};
 
+use serde::Deserialize;
+
 use crate::{
-    FunctionHash, Genesis, Icon, Manifest, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle,
-    ToolId, TopicId,
+    FunctionHash, Genesis, Icon, Manifest, NetworkId, PreferredLanguages, ProblemKind, RulesHash,
+    Schema, ToolBundle, ToolId, ToolLanguage, ToolTexts, TopicId, Translation,
     api::CallToOtherTools,
     functions::{FunctionDefinition, ToolFunction},
     sandbox::Script,
@@ -52,8 +54,17 @@ impl fmt::Display for GroupOp {
 }
 
 // Only characters that are the same in every file system and in an address.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+#[serde(try_from = "String")]
 pub struct Name(String);
+
+impl TryFrom<String> for Name {
+    type Error = ProblemKind;
+
+    fn try_from(name: String) -> Result<Self, ProblemKind> {
+        Name::parse(&name)
+    }
+}
 
 impl Name {
     pub(crate) fn parse(name: &str) -> Result<Self, ProblemKind> {
@@ -117,6 +128,7 @@ pub struct Tool {
     pub(crate) bundle: ToolBundle,
     pub(crate) functions: BTreeMap<Name, ToolFunction>,
     pub(crate) external_functions: BTreeMap<Name, FunctionDefinition>,
+    pub(crate) translations: BTreeMap<ToolLanguage, Translation>,
 }
 
 pub enum OpTypeLookup<'a> {
@@ -277,6 +289,38 @@ impl Tool {
             return Err("what writes is called on one tool, with callOne".into());
         }
         Ok(definition)
+    }
+
+    pub fn translation(&self, language: &ToolLanguage) -> Option<&Translation> {
+        self.translations.get(language)
+    }
+
+    pub fn name_for(&self, preferred: &PreferredLanguages) -> &str {
+        self.manifest.name_for(preferred)
+    }
+
+    pub fn texts_for(&self, preferred: &PreferredLanguages) -> ToolTexts {
+        let language = self.manifest.language_for(preferred);
+        let translation = language.and_then(|language| self.translation(language));
+        ToolTexts::new(&self.manifest, preferred, translation.cloned())
+    }
+
+    /// Of a function this tool has or calls.
+    pub fn function_title_for<'a>(
+        &'a self,
+        preferred: &PreferredLanguages,
+        definition: &'a FunctionDefinition,
+    ) -> &'a str {
+        let own = self.functions.iter();
+        let own = own.map(|(name, function)| (name, &function.definition));
+        let is_it = |(name, one): (&'a Name, &FunctionDefinition)| {
+            (one.hash == definition.hash).then_some(name)
+        };
+        let name = own.chain(&self.external_functions).find_map(is_it);
+        let title_in = |language: Option<&ToolLanguage>| {
+            self.translation(language?)?.function_titles.get(name?)
+        };
+        title_in(self.manifest.language_for(preferred)).unwrap_or(&definition.title)
     }
 
     pub fn ui_file(&self, path: &str) -> Option<&[u8]> {

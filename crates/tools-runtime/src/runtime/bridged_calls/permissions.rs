@@ -99,11 +99,14 @@ impl ToolsRuntime {
                 permission: decided.permissions.get(&tool.id()).copied(),
             })
             .collect();
+        let preferred = self.preferred_languages();
         BridgedCallPermissions {
             caller: caller_id,
-            caller_name: caller.name().to_string(),
+            caller_name: caller.name_for(&preferred).to_string(),
             function_hash: definition.hash,
-            title: definition.title.clone(),
+            title: caller
+                .function_title_for(&preferred, definition)
+                .to_string(),
             read_only: definition.is_read_only(),
             destructive: definition.is_destructive(),
             preferred: decided.preferred,

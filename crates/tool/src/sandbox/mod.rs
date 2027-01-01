@@ -84,6 +84,14 @@ pub enum LookupError {
 
 pub(crate) type AnswerMethod<'a> = dyn Fn(&str, Vec<Value>) -> Result<Value, String> + 'a;
 
+/// What code about one operation is given beside it.
+#[derive(Clone, Copy)]
+struct CtxOfOperation<'a> {
+    values: &'a Map<String, Value>,
+    operations: &'a dyn OperationLookup,
+    translate: Option<&'a AnswerMethod<'a>>,
+}
+
 pub struct EmptyTopic;
 
 impl OperationLookup for EmptyTopic {
@@ -122,7 +130,31 @@ impl Script {
         context: &dyn OperationLookup,
         limits: Limits,
     ) -> Result<Result<Value, SandboxError>, LookupError> {
-        quickjs::call(&self.bytecode, function, args, ctx_values, context, limits)
+        let ctx = CtxOfOperation {
+            values: ctx_values,
+            operations: context,
+            translate: None,
+        };
+        quickjs::call(&self.bytecode, function, args, ctx, limits)
+    }
+
+    /// As `call`, with a `ctx.translate` that `translate` answers. Never for a
+    /// rule, whose verdict can't depend on what the person reads.
+    pub(crate) fn call_with_translate(
+        &self,
+        function: &str,
+        args: &Value,
+        ctx_values: &Map<String, Value>,
+        context: &dyn OperationLookup,
+        translate: &AnswerMethod,
+        limits: Limits,
+    ) -> Result<Result<Value, SandboxError>, LookupError> {
+        let ctx = CtxOfOperation {
+            values: ctx_values,
+            operations: context,
+            translate: Some(translate),
+        };
+        quickjs::call(&self.bytecode, function, args, ctx, limits)
     }
 
     pub(crate) fn call_with_methods(

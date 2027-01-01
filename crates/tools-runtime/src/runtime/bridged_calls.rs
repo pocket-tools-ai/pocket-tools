@@ -156,11 +156,14 @@ impl CallingTool {
         input: &Value,
     ) -> Result<Value, BridgedCallError> {
         if definition.is_destructive() && self.confirmed_target != Some(target) {
+            let preferred = self.tools.preferred_languages();
+            let title = self.tool.function_title_for(&preferred, definition);
+            let target_tool = self.compiled_target(target).await?;
             return Err(BridgedCallError::DecisionNeeded(Box::new(
                 DecisionNeeded::Confirmation {
-                    title: definition.title.clone(),
+                    title: title.to_string(),
                     target,
-                    target_name: self.compiled_target(target).await?.name().to_string(),
+                    target_name: target_tool.name_for(&preferred).to_string(),
                 },
             )));
         }
@@ -174,13 +177,14 @@ impl CallingTool {
         definition: &FunctionDefinition,
         input: &Value,
     ) -> Result<Value, BridgedCallError> {
+        let preferred = self.tools.preferred_languages();
         let mut results = Vec::new();
         for &id in targets {
             // Deleted since.
             let Ok(target) = self.tools.compiled_tool(id).await else {
                 continue;
             };
-            let name = target.name().to_string();
+            let name = target.name_for(&preferred).to_string();
             let result = match self.execute_on_target(target, definition, input).await {
                 Ok(output) => Ok(output),
                 Err(BridgedCallError::Failed(why)) => Err(why),
@@ -256,10 +260,11 @@ impl CallingTool {
             },
             decision_needed: Mutex::default(),
         };
+        let texts = target.texts_for(&self.tools.preferred_languages());
         let executing = self
             .tools
             .with_node_by(deadline, target.clone(), async |node| {
-                node.execute_call(function, input, &target_as_it_calls, deadline)
+                node.execute_call(function, input, &target_as_it_calls, &texts, deadline)
                     .await
             });
         let executed = executing.await.map_err(|error| error.to_string())?;

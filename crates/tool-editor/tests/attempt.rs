@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use serde_json::Value;
-use tool::{Author, GenesisNonce, Tool, ToolBundle, testing::TestTool};
+use tool::{Author, GenesisNonce, PreferredLanguages, Tool, ToolBundle, testing::TestTool};
 use tool_editor::{
     Attempt, AttemptError, Draft, MAX_DRAFT_BYTES, RenderOutcome, RenderReport, Request,
 };
@@ -63,7 +63,12 @@ fn file(draft: &Draft, path: &str) -> String {
 }
 
 fn change(draft: &Draft, asked: &str) -> (Attempt, String) {
-    Attempt::begin(draft, Vec::new(), Request::Change(asked))
+    Attempt::begin(
+        draft,
+        Vec::new(),
+        Request::Change(asked),
+        PreferredLanguages::default(),
+    )
 }
 
 fn nothing_wrong() -> RenderOutcome {
@@ -193,8 +198,12 @@ async fn a_change_of_the_rules_is_checked_as_the_version_it_would_become() {
 #[tokio::test]
 async fn a_question_reads_and_cannot_change() {
     let mut draft = Draft::of(shopping_list());
-    let (mut attempt, opening) =
-        Attempt::begin(&draft, Vec::new(), Request::Question("què diu el títol?"));
+    let (mut attempt, opening) = Attempt::begin(
+        &draft,
+        Vec::new(),
+        Request::Question("què diu el títol?"),
+        PreferredLanguages::default(),
+    );
 
     assert!(opening.starts_with("Question: què diu el títol?"));
     assert_eq!(
@@ -391,6 +400,42 @@ fn a_tool_that_is_something_already_is_not_replaced_by_an_example() {
 }
 
 #[tokio::test]
+async fn a_tool_started_from_an_example_is_in_the_persons_language_alone() {
+    let example = TestTool::new()
+        .file(
+            "manifest.json",
+            r#"{ "name": "Llista", "icon": "icon.svg", "language": "ca", "translations": { "en": { "name": "List" } } }"#,
+        )
+        .file("translations/ca.json", r#"{ "messages": { "add": "Afegeix" } }"#)
+        .file("translations/en.json", r#"{ "messages": { "add": "Add" } }"#)
+        .ui("index.html", "<h1></h1>");
+    for (reads, is_left, is_gone) in [
+        ("en-GB", "en", "ca"),
+        ("ca", "ca", "en"),
+        ("fr", "ca", "en"),
+    ] {
+        let draft = {
+            let mut blank = blank_tool();
+            blank.rename("Compra").unwrap();
+            blank
+        };
+        let preferred = [reads].into_iter().collect();
+        let (mut attempt, _) = Attempt::begin(&draft, Vec::new(), Request::Change("sí"), preferred);
+
+        attempt.add_copied_files(example.clone().files()).unwrap();
+
+        let manifest = attempt.files().manifest().unwrap();
+        assert_eq!(manifest.name, "Compra");
+        assert_eq!(manifest.language.unwrap().as_str(), is_left);
+        assert!(manifest.translations.is_empty());
+        let files = attempt.files().files();
+        assert!(files.contains_key(&format!("translations/{is_left}.json")));
+        assert!(!files.contains_key(&format!("translations/{is_gone}.json")));
+        assert_eq!(files["icon.svg"], draft.files().files()["icon.svg"]);
+    }
+}
+
+#[tokio::test]
 async fn a_tool_takes_only_some_parts_of_an_example() {
     let mut draft = Draft::of(shopping_list());
     let (mut attempt, _) = change(&draft, "que s'hi pugui comentar");
@@ -457,6 +502,7 @@ fn a_change_request_is_described_from_what_its_files_change() {
             requested: &requested,
             language: "Catalan",
         },
+        PreferredLanguages::default(),
     );
 
     assert!(opening.contains("## ui/index.html"));
@@ -485,6 +531,7 @@ fn a_change_to_propose_is_summed_up_from_what_the_person_changed() {
             language: "Catalan",
             authors_version: running.bundle(),
         },
+        PreferredLanguages::default(),
     );
 
     assert!(opening.contains("Answer in Catalan."));
@@ -510,7 +557,13 @@ mod functions {
         let resum = TestTool::new().name("Resum").compile();
         let draft = Draft::of(Arc::new(resum));
         let request = Request::Change("mostra què hi ha a la llista");
-        Attempt::begin(&draft, vec![list.clone()], request).0
+        Attempt::begin(
+            &draft,
+            vec![list.clone()],
+            request,
+            PreferredLanguages::default(),
+        )
+        .0
     }
 
     async fn check_calling(called: Value) -> Value {
@@ -614,7 +667,7 @@ mod functions {
 
     #[test]
     fn the_definition_the_instructions_show_works() {
-        let shown = tool_editor::INSTRUCTIONS.split("```json").nth(1).unwrap();
+        let shown = tool_editor::INSTRUCTIONS.split("```json").last().unwrap();
         let shown = shown.split("```").next().unwrap();
         let shown: Value = serde_json::from_str(shown).unwrap();
         let tool = TestTool::new()
@@ -641,7 +694,8 @@ async fn a_broken_tool_is_diagnosed_without_changing_it() {
     let diagnosis = Request::Diagnose {
         language: "Catalan",
     };
-    let (mut attempt, asked) = Attempt::begin(&draft, Vec::new(), diagnosis);
+    let (mut attempt, asked) =
+        Attempt::begin(&draft, Vec::new(), diagnosis, PreferredLanguages::default());
 
     assert!(asked.contains("Answer in Catalan."), "{asked}");
     assert!(asked.contains("- manifest.json: "), "{asked}");
@@ -672,7 +726,7 @@ fn what_is_wrong_with_a_broken_tool_is_told_within_bounds() {
     let diagnosis = Request::Diagnose {
         language: "Catalan",
     };
-    let (_, asked) = Attempt::begin(&draft, Vec::new(), diagnosis);
+    let (_, asked) = Attempt::begin(&draft, Vec::new(), diagnosis, PreferredLanguages::default());
 
     let told = asked.split("\n\nThe tool's files now:").next().unwrap();
     assert!(told.len() < 10_000, "{}", told.len());

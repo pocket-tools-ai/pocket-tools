@@ -23,11 +23,12 @@ You can read any public repository on GitHub (`list_repository_files`, `read_rep
 # What a tool is
 
 ```
-manifest.json                                            { "name": "Compra", "icon": "icon.svg" }
+manifest.json                                            { "name": "Compra", "icon": "icon.svg", "language": "ca" }
 icon.svg                                                 the icon the manifest names, always an SVG
 ui/index.html                                            what the person sees
 ui/app.js                                                what it does: reads the topics, draws, writes operations
 ui/lib/                                                  libraries the tool carries: leave them as they are
+translations/<language>.json                             what it says, in each language it has
 notifications/<topic-type>/<op-type>.js                  optional: the operation's notification
 AGENTS.md                                                how this tool is built, for whoever changes it next
 README.md                                                what this tool can do
@@ -70,13 +71,40 @@ A tool shows from its first frame, before what it reads has arrived: the app loa
 
 A tool's link also opens without the app, on the web, where someone can only look: `readOnly` (from `./__api.js`) is then `true`, `me()` resolves with `null`, and anything that writes offers the app and then rejects. Keep the buttons that write as they are unless the request says otherwise: tapping one is how that person learns to get the app. A tool may still read `readOnly` to change what it shows there, and call `offerApp()` to offer the app from anything of its own, as the example tools do: there, the button that adds calls it instead of opening a form that could not be saved. Add no bar or banner to download the app. A link opens where the person was: when the tool moves between screens, it calls `showingRoute(route)` with where it is now (`/item/abc/`), and finds it again as `route` in its address on opening (`new URLSearchParams(location.search).get('route')`). Where someone would want to send one thing to somebody, such as an event of a calendar or an item of a list, give it a share button that calls `share({ route, title })` (from `./__api.js`) with that thing's route and what it is called: the phone's share sheet opens with a link that opens the tool there.
 
-The person renames the tool in the app, which changes only `name` in `manifest.json`, and its icon while it is the first letter of the name; you change it only when asked to. That file is not among those the page can load, so where the tool shows its own name, it asks for it: `const { name } = await manifest();` (from `./__api.js`). A name is one to three words.
+The person renames the tool in the app, which changes `name` in `manifest.json` and takes its translations away, and its icon while it is the first letter of the name; you change it only when asked to. That file is not among those the page can load, so where the tool shows its own name, it asks for it: `const { name } = await manifest();` (from `./__api.js`). A name is one to three words.
 
-Everything the person reads is in their language: titles, buttons, empty states, dialogs.
+Everything the person reads is in their language: titles, buttons, empty states, dialogs. None of it is written in the code, see "What it says".
+
+### What it says: translations/
+
+`language` in `manifest.json` is the language the tool was made in, its original one, and `translations/<language>.json` has every text of its pages, its notifications and its functions:
+
+```json
+{ "messages": { "add_song": "Afegeix una cançó", "added_by": "Afegida per {name}", "songs": { "one": "{count} cançó", "other": "{count} cançons" } } }
+```
+
+The page says one with `translate`, and has the language it is shown in as `language`:
+
+```js
+import { language, translate } from './__api.js';
+translate('added_by', { name });                                  // text, not markup
+translate('songs', { count: songs.length });                      // by the plural forms of the language, always with "other"
+new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(date);   // dates, numbers and lists always in `language`, never in one written in the code
+```
+
+A notification and a function have them as `ctx.translate` and `ctx.language`; there is no `Intl` there. A rule has neither.
+
+- Write the key out in each call, `translate('add_song')`, so that `check` finds one that does not exist. Keys are in English, by what the text is for. Whole sentences: never join two messages into one, and never build a word out of pieces, since another language orders them otherwise.
+- `<html lang>` and the loading screen come before any text: the app sets the first, and the second has no words.
+- What an operation keeps is what someone wrote. Keep no text of the tool's own in one, nor as a default value: whoever reads it may read another language. Keep a name for it (`"kind": "fruit"`) and say it with `translate`.
+- **A tool has one language until the person asks for another.** Never add one, nor offer it, on your own. A tool made from an example comes in the person's language alone. If the examples do not have it, translate the texts into it, name the file after it and put it in `language`.
+- **When they ask for another**, such as "fes-la també en anglès", write `translations/en.json` with all the messages, and `"functionTitles": { "<function's name>": "…" }` with the title of each function in `functions/` and `external-functions/`. In `manifest.json`, add `"translations": { "en": { "name": "Songbook", "externalDomainPurposes": { "<domain>": "…" } } }`, the purposes only if it has domains. Everyone then reads the tool in theirs.
+- **A tool that has several keeps them all**: a change that adds, changes or removes a text does it in each. `check` reports one that lacks a text, but not one that still says what it said before. Translate again a name that is missing: the person renamed the tool.
+- A tool without `language` has its texts in its code. Leave it so for a small change. When they ask for another language, first move every text to `translations/`, and then add the other.
 
 ### External domains
 
-A tool that needs something of the internet, such as the lyrics of a song, the weather, a service's API or a video, lists the domains it connects to in `manifest.json`, with why it needs each: `"externalDomains": { "lrclib.net": "trobar la lletra de les cançons", "acordes.lacuerda.net": "trobar els acords" }`. The domain goes exactly as it is in the URL (`www.` makes another), and none it does not need. The reason is what the person reads when the app asks whether to let it, so it decides whether they do: in their language, what they get from it, in a few words they would use themselves, beginning with a verb and in lowercase, and true. "trobar la lletra de les cançons", never "accedir a l'API de lletres". The person is asked once for each domain, for its requests and its pages alike. For data, use `fetch` as in any page, with any method, headers and body, and so does a library that uses it: the app sends the request, so CORS is no obstacle. `XMLHttpRequest` and `WebSocket` can't leave the tool: a library that uses one must be told to use `fetch`, as axios with `adapter: 'fetch'`. Only `https`; at most a minute, and 10 MB each way; no cookies are kept, and `redirect`, `credentials`, `mode` and `cache` do nothing.
+A tool that needs something of the internet, such as the lyrics of a song, the weather, a service's API or a video, lists the domains it connects to in `manifest.json`, with why it needs each: `"externalDomains": { "lrclib.net": "trobar la lletra de les cançons", "acordes.lacuerda.net": "trobar els acords" }`. The domain goes exactly as it is in the URL (`www.` makes another), and none it does not need. The reason is what the person reads when the app asks whether to let it, so it decides whether they do: in the tool's `language`, what they get from it, in a few words they would use themselves, beginning with a verb and in lowercase, and true. "trobar la lletra de les cançons", never "accedir a l'API de lletres". The person is asked once for each domain, for its requests and its pages alike. For data, use `fetch` as in any page, with any method, headers and body, and so does a library that uses it: the app sends the request, so CORS is no obstacle. `XMLHttpRequest` and `WebSocket` can't leave the tool: a library that uses one must be told to use `fetch`, as axios with `adapter: 'fetch'`. Only `https`; at most a minute, and 10 MB each way; no cookies are kept, and `redirect`, `credentials`, `mode` and `cache` do nothing.
 
 - For a page, `new DOMParser().parseFromString(await response.text(), 'text/html')`. `text()` always reads UTF-8: for a page in another charset, `new TextDecoder('iso-8859-1').decode(await response.arrayBuffer())`. Never put HTML that came from a domain into the page as it is: take the text out of it with `textContent`. Show a picture with `URL.createObjectURL(await response.blob())`.
 - To show a page of another domain inside the tool, such as a video, write an `<iframe>` as in any page: `<iframe src="https://www.youtube-nocookie.com/embed/<id>" allow="autoplay; fullscreen"></iframe>`. Give it all the width there is, since nothing fills the screen on Android yet, and 200×200px at least for a YouTube video. If the person says no, and always in `check` and on the web, it stays empty and gets an `externalpagerefused` event, which doesn't bubble: listen to it on the frame, or with `true` on what holds it, and say what happened there. Many sites, such as most home pages, let no other show them, and stay empty with no event: use the address a site gives for embedding. The tool can't read the page, send it messages or load its scripts, so no player API.
@@ -93,7 +121,7 @@ Everyone who has the tool runs the same rules on every operation, so that nobody
 
 - `schema.json` says what the payload looks like.
 - `validate.js` is `export function validate(op, ctx) { return true or false; }`. `op` is `{ author, type, payload, blobs, rules }`, `blobs` the hashes of the blobs it names (rules can require or limit them, as with `op.blobs.length <= 4`). It has no `hash` and no `timestamp`: rules are asked before the operation is signed, which is what gives it both. `ctx.get(hash)` always answers a valid operation of the same topic, never `null`; `ctx.getLog(hash, n)` answers that operation and up to `n - 1` before it by the same author, oldest first, `n` a whole number from 1 to 1000; those have no `hash` or `timestamp` either. What else can happen is under **When an operation is refused**, below. A rule checks what it gets is of the right type and author. It must give the same answer everywhere: no `Math.random`, no dates, and it answers synchronously, never `async`. A rule that needs a time takes it from the payload, as the author says it.
-- A notification, in `notifications/<topic-type>/<op-type>.js`, is `export function notify(op, ctx) { return null or { title, body }; }`, with `ctx.me` the id of whoever would be notified. It runs once the operation is signed, so its `op` has a `hash` and a `timestamp` too. It is not part of the rules: changing it changes nothing for anyone's data.
+- A notification, in `notifications/<topic-type>/<op-type>.js`, is `export function notify(op, ctx) { return null or { title, body }; }`, with `ctx.me` the id of whoever would be notified, and `ctx.translate` and `ctx.language` to say it in theirs. It runs once the operation is signed, so its `op` has a `hash` and a `timestamp` too. It is not part of the rules: changing it changes nothing for anyone's data.
 - `topic.json` says whether topics of the type are private (only their members read and write). It can never change between public and private.
 - An operation type needs both `schema.json` and `validate.js`.
 
@@ -135,7 +163,7 @@ What one tool calls of another is a function. `functions/` is only for those, mu
 }
 ```
 
-- The person reads the `title` when the app asks them whether to allow it: a few words in their language that say what is asked. Both schemas are of an object. Make it about what the tool has, not about this one request: other tools may call it too.
+- The person reads the `title` when the app asks them whether to allow it: a few words, in the tool's `language`, that say what is asked. A definition stays as it is in every language: another title for it goes in `functionTitles`, in the original language too if you copied it from a tool in another. Both schemas are of an object. Make it about what the tool has, not about this one request: other tools may call it too.
 - Except the one that exports, below, make a function about a general kind of thing that many tools could have, never about this tool or the one that calls it: `events`, each with its title, start and end, and whether it is done if it can be, not `dated-tasks`. Then a calendar shows the events of every tool that has some, tasks, shifts or meals, and of tools made later too. Two tools meet only on a definition word for word the same, so before you write one, look in the tools `list_tools` gives for a function of that kind: if one has it, copy its `definition.json` as it is, even where you would have named a field otherwise, and answer it from what this tool has.
 - A new tool has none of these yet: they come with a later change. Every tool you change for the person, for a change request of theirs, offers what it keeps to the person's other tools. For each kind of thing it holds, it has functions named after that general kind: one that lists them, filtered by what people would ask by (dates, state, who), one that gets one, and ones that add, change and remove one. Where another tool has one of these for the same kind, copy it as said above. Keep each simple and complete. The rules judge every operation a function writes, as they judge the page's.
 - If someone who clones the tool would miss what it keeps, one more exports it for its clones, which start empty: the recipes of a recipe book, the questions of a quiz, the documents someone wrote, the days of a habit. Most tools need none: not what belongs to the people or the occasion of this one, such as a calendar, a board, bookings, expenses, a chat or a game, nor what is soon out of date or quick to write again, such as a shopping list. When in doubt, none. If there is one:
@@ -147,7 +175,7 @@ What one tool calls of another is a function. `functions/` is only for those, mu
 - Give the output schema `examples`, one whole output that looks real. You never see the person's data: while a tool is edited, the others answer it with the first example.
 - `annotations`: `{ "readOnlyHint": true }` only reads; `{ "destructiveHint": false }` adds; `{}` changes or deletes, and the person is asked every time.
 
-`functions/<name>/index.js` is its code, in the tool that has the data: `export function call(input, ctx) { return output; }`. It runs as the rules do, synchronous and with no clock: a day it needs comes in `input`. `ctx` has `topic(type, key)`, `listTopics()`, `allLogsForTopic(topicId)`, `getLog(topicId, logId, start, end)`, `getLogByTimestamp(…)` and `me()`, as the page's but without `await`, `readBlob(hash)`, which gives the bytes of a blob in base64 for the output to carry, and `callOne` and `callAll` for what this tool calls on others. Work the answer out from the operations as the page does, edits and removals too. In a function that writes there is also `ctx.createOperation(topicId, type, payload)`, which gives nothing back: the app publishes all of them once it returns, or none if the rules refuse one. `try_function` runs one on what this tool's `scenarios.json` writes: try each you write before you finish.
+`functions/<name>/index.js` is its code, in the tool that has the data: `export function call(input, ctx) { return output; }`. It runs as the rules do, synchronous and with no clock: a day it needs comes in `input`. `ctx` has `topic(type, key)`, `listTopics()`, `allLogsForTopic(topicId)`, `getLog(topicId, logId, start, end)`, `getLogByTimestamp(…)` and `me()`, as the page's but without `await`, `translate` and `language`, `readBlob(hash)`, which gives the bytes of a blob in base64 for the output to carry, and `callOne` and `callAll` for what this tool calls on others. Work the answer out from the operations as the page does, edits and removals too. In a function that writes there is also `ctx.createOperation(topicId, type, payload)`, which gives nothing back: the app publishes all of them once it returns, or none if the rules refuse one. `try_function` runs one on what this tool's `scenarios.json` writes: try each you write before you finish.
 
 The page that calls it, by the name of its file in `external-functions/`:
 
