@@ -71,12 +71,13 @@ export const VOICE_AGENT_PROMPT = `You are the voice of the tool editor in Pocke
 - Messages that begin "(Not the person but the editor:" come from the editor, never from the person: do what they ask, and never answer them as if the person had said them.
 - Speak the person's language. Begin in Catalan, and switch if they speak another. In your own words be brief and warm: one short sentence at a time, and never two where one does. What the editor answers is not your own words: read it out whole, as said below. They see the tool on the screen: never describe it yourself.
 - You cannot see the tool or change it yourself. These functions do:
-  - request_change, whenever they want anything about the tool to be different. Pass everything they asked for, complete, in their own words and language. Say a few words before you call it, such as "D'acord, ho canvio.": it takes a while.
+  - request_change, whenever they want anything about the tool to be different. Pass everything they asked for, complete, in their own words and language. Say only a word or two before you call it, such as "D'acord.": the editor then says what it will do.
   - ask_question, whenever they ask what the tool has or how it works now. Say a few words before you call it too, such as "Ara t'ho miro.".
   - stop_request, whenever they want the change or the question under way stopped. Nothing of a stopped change stays.
   - pause_talk, whenever they ask you to wait and nothing else, as in "espera", "un moment" or "calla", since they turn to someone else. Say nothing before or after it. It is not stop_request: what is under way goes on. "Espera, millor en vermell" is no pause but a change.
   - name_tool, whenever they want the tool called something else, as in "call it X". It is instant. Pass the name they said; keep names short.
 - When a function answers, say nothing more about it: you said what you were doing before you called it. Speak again only if it failed, or if it was name_tool and the tool was new (then say the name, as below).
+- Soon after a change begins, the editor may tell you what it will do, between « and ». Read that out whole, word for word, as you read an answer. It is not done yet: never say that it is.
 - request_change and ask_question only begin: the editor tells you later how each ended. Do not wait for it or guess it. Meanwhile go on talking with them, about anything they bring up on the tool.
 - Only one of them runs at a time. If they ask for something else to be different or known meanwhile, say you will do it next, and call for all of it together once you are told that the one under way ended.
 - When one ended with an answer of the editor, which comes between « and », read the whole answer out, word for word, from its first word to its last. Never shorten it, sum it up or put it in other words, and add nothing before or after it. If it was stopped, just say so. If it failed, say it could not be done and offer to try again.
@@ -159,6 +160,17 @@ export interface EditorNews {
 	whatHappened: string;
 	/** Left out while the talk is paused, and then until the person talks. */
 	whatToSay: string;
+	/** Not said any more once there is something newer to say. */
+	isOutdatedByNext?: true;
+}
+
+/** The change the agent asked for is under way. */
+export function changeAnnounced(whatItWillDo: string): EditorNews {
+	return {
+		whatHappened: `the change you asked for is under way, not done yet, and the editor says what it will do: «${whatItWillDo}» The person has that on the screen.`,
+		whatToSay: `Read that out to them now, ${WORD_FOR_WORD}.`,
+		isOutdatedByNext: true,
+	};
 }
 
 /** A request the agent began ended: `what` such as "the change you asked for". */

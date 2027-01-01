@@ -112,8 +112,8 @@ export class LiveTalk {
 				requestUnderWay: this.requestUnderWay,
 				untoldByEarlierTalk: this.untoldByDroppedTalk,
 				calls: {
-					requestChange: request =>
-						this.follow(conversation.ask('change', request)),
+					requestChange: (request, onAnnounced) =>
+						this.follow(conversation.ask('change', request, { onAnnounced })),
 					askQuestion: question =>
 						this.follow(conversation.ask('question', question)),
 					stopRequest: () => conversation.stop(),

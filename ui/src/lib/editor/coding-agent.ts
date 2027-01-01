@@ -13,7 +13,7 @@ import { messageOf } from '../errors';
 import { fetchGateway, gatewaySession } from '../gateway';
 import { m } from '../paraglide/messages.js';
 import { mutate } from '../queries/client';
-import { shownPath, uiPath } from '../tool-files';
+import { uiPath } from '../tool-files';
 
 export const MAX_TURNS = 40;
 /** The answer of a model that finished without a word. */
@@ -296,35 +296,29 @@ function siteOf(url: string): string {
 	}
 }
 
+/** In the person's terms, who knows nothing of files: for when the model says
+ * nothing of what it is doing. */
 export function describeToolCall(
 	name: string,
 	input: Record<string, unknown>,
 ): string {
-	const path = shownPath(String(input.path ?? ''));
 	switch (name) {
 		case 'list_tools':
 			return m.editor_step_other_tools();
 		case 'try_query_or_mutation':
 			return m.editor_step_trying();
 		case 'list_files':
-			return m.editor_step_listing();
 		case 'read_file':
-			return m.editor_step_reading({ path });
+			return input.tool ? m.editor_step_other_tools() : m.editor_step_reading();
 		case 'list_repository_files':
 		case 'read_repository_file':
-			return m.editor_step_reading_repository({
-				repository: String(input.repository ?? ''),
-			});
+			return m.editor_step_reading_repository();
 		case 'copy_from_repository':
-			return m.editor_step_copying_repository({
-				repository: String(input.repository ?? ''),
-			});
+			return m.editor_step_copying_repository();
 		case 'write_file':
-			return m.editor_step_writing({ path });
 		case 'edit_file':
-			return m.editor_step_editing({ path });
 		case 'delete_file':
-			return m.editor_step_deleting({ path });
+			return m.editor_step_writing();
 		case 'web_search':
 			return m.editor_step_searching({ query: String(input.query ?? '') });
 		case 'web_fetch':
@@ -341,6 +335,13 @@ export function textOf(message: UIMessage): string {
 	return texts.join('\n');
 }
 
+/** Without what it said before a tool call in the same message, as it does
+ * before it searches the web. */
+function textAfterToolCalls({ parts, ...message }: UIMessage): string {
+	const lastCall = parts.map(({ type }) => type).lastIndexOf('tool-call');
+	return textOf({ ...message, parts: parts.slice(lastCall + 1) });
+}
+
 /** An answer cut off in its words, and gone on with after `cutOffPrompt`, is one
  * answer. One cut off in a tool call is not: its words led to the call. */
 export function finalAnswerText(
@@ -350,7 +351,7 @@ export function finalAnswerText(
 	const sent = messages.filter(({ role }) => role !== 'activity');
 	const last = sent.map(({ role }) => role).lastIndexOf('assistant');
 	if (last < 0) return '';
-	const texts = [textOf(sent[last])];
+	const texts = [textAfterToolCalls(sent[last])];
 	for (let at = last - 1; at > 0; at -= 2) {
 		if (textOf(sent[at]) !== cutOffPrompt) break;
 		const lastPart = sent[at - 1].parts.at(-1);

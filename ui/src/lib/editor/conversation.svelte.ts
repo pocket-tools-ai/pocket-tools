@@ -124,6 +124,7 @@ export class Conversation {
 	private turnsTaken = 0;
 	private answerBegan = false;
 	private stopping = false;
+	private onAnnounced?: (whatItWillDo: string) => void;
 
 	/** Within a component, for the chat to end with it. */
 	constructor(editorId: string, access: GatewayAccess) {
@@ -195,6 +196,7 @@ export class Conversation {
 		});
 		const messages = messagesForModel(this.chat.messages);
 		const turnsLeft = this.turnsLeft;
+		let wordsSoFar = '';
 		yield* chat({
 			adapter: await codingModel(),
 			messages,
@@ -219,12 +221,31 @@ export class Conversation {
 							this.answerBegan = true;
 					},
 				},
+				{
+					name: 'announcement',
+					onBeforeModelCall: () => {
+						wordsSoFar = '';
+					},
+					onChunk: (_, chunk) => {
+						if (chunk.type === 'TEXT_MESSAGE_CONTENT')
+							wordsSoFar += chunk.delta;
+						if (chunk.type === 'TOOL_CALL_START')
+							this.firstToolCallBegins(wordsSoFar.trim());
+					},
+				},
 			],
 			abortController,
 			threadId: input.threadId,
 			runId: input.runId,
 			debug: false,
 		});
+	}
+
+	/** What it said before it is what it will do. */
+	private firstToolCallBegins(announcement: string) {
+		const tell = this.onAnnounced;
+		this.onAnnounced = undefined;
+		if (tell && announcement) tell(announcement);
 	}
 
 	private answerTo(id: string): string {
@@ -343,14 +364,27 @@ export class Conversation {
 			return await doing();
 		} finally {
 			this.running = undefined;
+			this.onAnnounced = undefined;
 			void keptRunning.then(foregroundService.stop).catch(console.warn);
 		}
 	}
 
-	/** The voice model is told what this resolves with, or rejects with. */
-	async ask(kind: Request, text: string, typed?: string): Promise<string> {
+	/** The voice model is told what this resolves with, or rejects with.
+	 * `onAnnounced` hears what a change will do, if the model says it first. */
+	async ask(
+		kind: Request,
+		text: string,
+		{
+			typed,
+			onAnnounced,
+		}: {
+			typed?: string;
+			onAnnounced?: (whatItWillDo: string) => void;
+		} = {},
+	): Promise<string> {
 		if (this.running)
 			throw new Error('Another request is under way: ask once it is over.');
+		this.onAnnounced = onAnnounced;
 		return this.whileRunning(kind, async () => {
 			const { answered } = await this.run(
 				kind === 'change'
@@ -367,7 +401,7 @@ export class Conversation {
 		const asked = this.typed.trim();
 		if (!asked || this.running) return false;
 		this.typed = '';
-		this.ask('change', asked, asked).catch(error => {
+		this.ask('change', asked, { typed: asked }).catch(error => {
 			// Still there to send once what was missing is there.
 			if (error instanceof RequestRefused) this.typed = asked;
 		});
