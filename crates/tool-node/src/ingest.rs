@@ -53,7 +53,7 @@ pub(crate) fn ingest_arriving_operations<M: Payload>(
     })
 }
 
-pub(crate) async fn ingest_and_acknowledge<M: Payload>(
+async fn ingest_and_acknowledge<M: Payload>(
     store: &ToolStore,
     topic_id: &TopicId,
     operation: &ProcessedOperation<M>,

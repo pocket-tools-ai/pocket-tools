@@ -16,7 +16,7 @@ const JOIN_WAIT: Duration = Duration::from_secs(10);
 pub(crate) enum Group {
     /// This device is in it.
     Private(Arc<Space<Envelope>>),
-    Public(Arc<PublicGroup>),
+    Public(Arc<PublicGroup<Envelope>>),
 }
 
 #[derive(Default)]

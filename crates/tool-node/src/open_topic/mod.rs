@@ -1,13 +1,16 @@
 mod blob_crypto;
 mod group;
+mod judging;
 mod membership;
 mod open;
 mod public_group;
 mod registry;
 
 pub(crate) use group::SyncingGroup;
+pub(crate) use judging::{Judge, Verdict, ingest_judged_operations};
 pub(crate) use membership::{Group, Membership, access_level};
-pub(crate) use open::SyncingOpenTopic;
+pub(crate) use open::{SyncingOpenTopic, publish_unencrypted};
+pub(crate) use public_group::{CouldWrite, PublicGroup, import_one, sign_group_creation};
 pub(crate) use registry::OpenTopics;
 
 use std::fmt::Debug;

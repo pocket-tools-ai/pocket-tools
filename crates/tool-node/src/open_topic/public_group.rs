@@ -2,9 +2,9 @@
 //! in. p2panda keeps who is in it, and this says what each of them could write:
 //! p2panda itself only does so for a private one.
 //!
-//! The topic's id is the hash of the operation that created the group, so nobody
-//! can pass another group off as it: p2panda's own id is random, and anyone could
-//! create a second group with the same one.
+//! The group is known by the hash of the operation that created it, which is its
+//! topic's id too, so nobody can pass another off as it: p2panda's own id is random,
+//! and anyone could create a second group with the same one.
 
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
@@ -25,9 +25,9 @@ use p2panda_auth::{
 };
 use p2panda_spaces::{AuthGroupState, AuthMessage, StrongRemoveResolver, global_groups_id};
 use p2panda_store::{SqliteStore, groups::GroupsStore, operations::OperationStore};
-use tool::TopicId;
 
-use crate::{Envelope, ToolNodeError};
+use super::Payload;
+use crate::ToolNodeError;
 
 type GroupsState = AuthGroupState<()>;
 type Groups = GroupCrdt<ActorId, Hash, AuthMessage<()>, (), StrongRemoveResolver<()>>;
@@ -41,12 +41,12 @@ pub(crate) enum CouldWrite {
     NotKnownYet,
 }
 
-pub(crate) struct PublicGroup {
+pub(crate) struct PublicGroup<M> {
     p2panda: Arc<p2panda::Node>,
     signed_logs: SqliteStore,
     creation: Hash,
     group_id: GroupId,
-    importer: StreamPublisher<Envelope>,
+    importer: StreamPublisher<M>,
     /// Worked out again from the start otherwise. What they were at a point of
     /// the past never changes.
     remembered_members: Mutex<HashMap<BTreeSet<Hash>, Arc<MembersWithLevel>>>,
@@ -65,8 +65,8 @@ pub(crate) async fn sign_group_creation(
     Ok(created.message.into_operation())
 }
 
-pub(crate) async fn import_one(
-    importer: &StreamPublisher<Envelope>,
+pub(crate) async fn import_one<M: Payload>(
+    importer: &StreamPublisher<M>,
     operation: Operation,
 ) -> Result<(), ToolNodeError> {
     let imported = importer
@@ -76,16 +76,15 @@ pub(crate) async fn import_one(
     imported.await.map_err(ToolNodeError::group)
 }
 
-impl PublicGroup {
+impl<M: Payload> PublicGroup<M> {
     /// None while the operation that created it is not here, which is for ever
     /// if the topic is a private group.
     pub(crate) async fn find(
         p2panda: &Arc<p2panda::Node>,
         signed_logs: &SqliteStore,
-        topic_id: TopicId,
-        importer: &StreamPublisher<Envelope>,
+        creation: Hash,
+        importer: &StreamPublisher<M>,
     ) -> Result<Option<Self>, ToolNodeError> {
-        let creation = Hash::from(*topic_id.as_bytes());
         let operation: Option<Operation> = signed_logs
             .get_operation(&creation)
             .await

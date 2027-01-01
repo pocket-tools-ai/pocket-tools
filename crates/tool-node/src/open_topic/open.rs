@@ -48,7 +48,7 @@ impl<M: Payload> SyncingOpenTopic<M> {
     }
 }
 
-pub(super) async fn publish_unencrypted<M: Payload>(
+pub(crate) async fn publish_unencrypted<M: Payload>(
     publisher: &StreamPublisher<M>,
     message: M,
 ) -> Result<Header, ToolNodeError> {
