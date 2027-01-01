@@ -63,7 +63,7 @@ impl BlobSync {
         relay: Option<Arc<dyn BlobRelay>>,
         iroh: &iroh::Endpoint,
     ) -> Self {
-        let downloader = downloader_in(store.tool().id(), &blobs, iroh);
+        let downloader = downloader_in(store.tool().network_id(), &blobs, iroh);
         BlobSync {
             blobs,
             store: store.clone(),
@@ -108,10 +108,10 @@ impl BlobSync {
     /// Says whether any blob arrived.
     async fn sync_blobs_once(&self, retries: &mut Retries) -> Result<bool, ToolNodeError> {
         let needed = list_needed_blobs(&self.store, &self.blobs, &self.me).await?;
-        let tool_id = self.store.tool().id();
+        let network_id = self.store.tool().network_id();
         // Kept before they are fetched, so what half arrived is kept too.
         self.blobs
-            .keep_only_needed_blobs(tool_id, needed.keys().copied().collect())
+            .keep_only_needed_blobs(network_id, needed.keys().copied().collect())
             .await
             .map_err(ToolNodeError::blobs)?;
         retries.keep_only(|hash| needed.contains_key(hash));

@@ -239,7 +239,7 @@ impl ToolsRuntime {
     ) -> Result<(), ToolsRuntimeError> {
         let tool_id = version.id();
         let record = ToolRecord {
-            tool_id,
+            network_id: version.network_id(),
             bundle_hash: version.bundle().hash(),
             cloned_from,
         };
@@ -253,7 +253,7 @@ impl ToolsRuntime {
             .map(|record| record.bundle_hash)
             .collect();
         self.blobs
-            .keep_running_bundles(tool_id, &kept_while_publishing)
+            .keep_running_bundles(record.network_id, &kept_while_publishing)
             .await?;
         self.blobs.flush_to_disk().await?;
         if before.is_none_or(|before| before.bundle_hash != record.bundle_hash) {
@@ -262,7 +262,7 @@ impl ToolsRuntime {
         }
         locked(&self.compiled).insert(tool_id, version);
         self.blobs
-            .keep_running_bundles(tool_id, &[record.bundle_hash])
+            .keep_running_bundles(record.network_id, &[record.bundle_hash])
             .await?;
         Ok(())
     }
@@ -277,7 +277,7 @@ impl ToolsRuntime {
             while personal.changed().await.is_ok() {
                 let now = personal.borrow_and_update().tools.clone();
                 let moved = now.iter().filter(|record| !before.contains(record));
-                let moved: Vec<ToolId> = moved.map(|record| record.tool_id).collect();
+                let moved: Vec<ToolId> = moved.map(|record| record.tool_id()).collect();
                 before = now;
                 for tool_id in moved {
                     tools.run_recorded_version(tool_id).await;

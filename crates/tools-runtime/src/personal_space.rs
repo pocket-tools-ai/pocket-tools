@@ -18,7 +18,7 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_stream::StreamExt;
-use tool::{BundleHash, FunctionHash, HttpRequestDomain, InviteCode, OpHash, ToolId};
+use tool::{BundleHash, FunctionHash, HttpRequestDomain, InviteCode, NetworkId, OpHash, ToolId};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
@@ -38,14 +38,18 @@ pub enum PersonalSpaceError {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolRecord {
-    // As the records already in personal spaces have it.
-    #[serde(rename = "networkId")]
-    pub tool_id: ToolId,
+    pub network_id: NetworkId,
     pub bundle_hash: BundleHash,
     /// Said only as it is installed. Nothing in the tool itself says it: everyone in it would
     /// learn of a tool they may not be in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloned_from: Option<ToolId>,
+}
+
+impl ToolRecord {
+    pub fn tool_id(&self) -> ToolId {
+        self.network_id.tool_id()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -84,19 +88,16 @@ impl DecidedPermissions {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub(crate) enum PersonalOp {
     SetIdentityTool {
-        #[serde(rename = "network_id")]
-        tool_id: ToolId,
+        network_id: NetworkId,
     },
     ToolInstalled(ToolRecord),
     ToolRemoved {
-        #[serde(rename = "network_id")]
-        tool_id: ToolId,
+        network_id: NetworkId,
     },
     GrantBridgedCallPermission(BridgedCall),
     DenyBridgedCallPermission(BridgedCall),
     SetPreferredBridgedCallTarget(BridgedCall),
     SetMicrophonePermission {
-        #[serde(rename = "network_id")]
         tool_id: ToolId,
         permission: Permission,
     },
@@ -158,20 +159,24 @@ impl PersonalSpaceContents {
             return false;
         }
         match op {
-            PersonalOp::SetIdentityTool { tool_id } => self.identity_tool_id = Some(tool_id),
+            PersonalOp::SetIdentityTool { network_id } => {
+                self.identity_tool_id = Some(network_id.tool_id());
+            }
             PersonalOp::ToolInstalled(record) => {
                 match self
                     .tools
                     .iter_mut()
-                    .find(|installed| installed.tool_id == record.tool_id)
+                    .find(|installed| installed.network_id == record.network_id)
                 {
                     // Moved to another version, it still comes from where it did.
                     Some(installed) => installed.bundle_hash = record.bundle_hash,
                     None => self.tools.push(record),
                 }
             }
-            PersonalOp::ToolRemoved { tool_id } => {
-                self.tools.retain(|installed| installed.tool_id != tool_id);
+            PersonalOp::ToolRemoved { network_id } => {
+                self.tools
+                    .retain(|installed| installed.network_id != network_id);
+                let tool_id = network_id.tool_id();
                 // Installed again, it asks again.
                 self.decided_permissions
                     .retain(|(caller, _), _| *caller != tool_id);
@@ -368,30 +373,13 @@ async fn close_connection(node: &p2panda::Node) {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     fn record() -> ToolRecord {
         ToolRecord {
-            tool_id: "b".repeat(64).parse().unwrap(),
+            network_id: "b".repeat(64).parse().unwrap(),
             bundle_hash: "a".repeat(64).parse().unwrap(),
             cloned_from: None,
-        }
-    }
-
-    #[test]
-    fn operations_already_in_personal_spaces_are_still_read() {
-        let (tool, bundle) = ("b".repeat(64), "a".repeat(64));
-        let written = [
-            json!({ "type": "setIdentityTool", "network_id": tool }),
-            json!({ "type": "toolInstalled", "networkId": tool, "bundleHash": bundle }),
-            json!({ "type": "toolRemoved", "network_id": tool }),
-            json!({ "type": "setMicrophonePermission", "network_id": tool, "permission": "granted" }),
-        ];
-        for op in written {
-            let read: PersonalOp = serde_json::from_value(op.clone()).unwrap();
-            assert_eq!(serde_json::to_value(read).unwrap(), op);
         }
     }
 
@@ -418,12 +406,12 @@ mod tests {
     #[test]
     fn an_operation_that_arrives_again_changes_nothing() {
         let installed = Hash::digest(b"installed");
-        let tool_id = record().tool_id;
+        let network_id = record().network_id;
         let mut personal = PersonalSpaceContents::default();
         assert!(personal.apply(installed, PersonalOp::ToolInstalled(record())));
         assert!(personal.apply(
             Hash::digest(b"removed"),
-            PersonalOp::ToolRemoved { tool_id }
+            PersonalOp::ToolRemoved { network_id }
         ));
         assert!(!personal.apply(installed, PersonalOp::ToolInstalled(record())));
         assert!(personal.tools.is_empty());

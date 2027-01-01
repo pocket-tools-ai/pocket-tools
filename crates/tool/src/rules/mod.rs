@@ -1,8 +1,8 @@
 use std::{borrow::Borrow, collections::BTreeMap, fmt};
 
 use crate::{
-    FunctionHash, Genesis, Icon, Manifest, ProblemKind, RulesHash, Schema, ToolBundle, ToolId,
-    TopicId,
+    FunctionHash, Genesis, Icon, Manifest, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle,
+    ToolId, TopicId,
     api::CallToOtherTools,
     functions::{FunctionDefinition, ToolFunction},
     sandbox::Script,
@@ -141,7 +141,7 @@ pub enum UnknownOpType {
 }
 
 /// Length prefixes keep ("ab", "c") and ("a", "bc") apart.
-fn topic_id(network: &ToolId, topic_type: &str, key: &str) -> TopicId {
+fn topic_id(network: &NetworkId, topic_type: &str, key: &str) -> TopicId {
     let mut hasher = blake3::Hasher::new();
     for part in [network.to_string().as_str(), topic_type, key] {
         hasher.update(&(part.len() as u64).to_le_bytes());
@@ -156,11 +156,11 @@ impl Tool {
         if self.is_private(topic_type).is_none() {
             return Err(UnknownOpType::TopicType(topic_type.to_string()));
         }
-        Ok(topic_id(&self.id(), topic_type, key))
+        Ok(topic_id(&self.network_id(), topic_type, key))
     }
 
     pub fn versions_topic_id(&self) -> TopicId {
-        topic_id(&self.id(), VERSIONS_TOPIC_TYPE, "")
+        topic_id(&self.network_id(), VERSIONS_TOPIC_TYPE, "")
     }
 
     pub fn is_private(&self, topic_type: &str) -> Option<bool> {
@@ -284,7 +284,11 @@ impl Tool {
     }
 
     pub fn id(&self) -> ToolId {
-        self.genesis.tool_id()
+        self.network_id().tool_id()
+    }
+
+    pub fn network_id(&self) -> NetworkId {
+        self.genesis.network_id()
     }
 
     pub fn bundle(&self) -> &ToolBundle {
@@ -298,7 +302,7 @@ mod tests {
 
     #[test]
     fn the_type_is_part_of_the_topic() {
-        let network = ToolId::of(b"network");
+        let network = NetworkId::of(b"network");
         assert_ne!(
             topic_id(&network, "items", "a"),
             topic_id(&network, "games", "a")
@@ -309,7 +313,7 @@ mod tests {
         );
         assert_ne!(
             topic_id(&network, "items", ""),
-            topic_id(&ToolId::of(b"other network"), "items", "")
+            topic_id(&NetworkId::of(b"other network"), "items", "")
         );
     }
 }

@@ -5,7 +5,7 @@ use std::{collections::HashMap, time::Duration};
 
 use futures::StreamExt;
 use supabase_relay::Supabase;
-use tool::{ToolId, TopicId};
+use tool::{NetworkId, TopicId};
 
 use tools_runtime::ToolsRuntime;
 
@@ -55,7 +55,7 @@ async fn sleep_if(retrying: Option<Duration>) {
 async fn send_followed_topics(
     tools: &ToolsRuntime,
     supabase: &Supabase,
-    told: &mut Option<HashMap<ToolId, Vec<TopicId>>>,
+    told: &mut Option<HashMap<NetworkId, Vec<TopicId>>>,
 ) -> Result<(), Error> {
     let followed = tools.followed_topics()?;
     if told.as_ref() == Some(&followed) {

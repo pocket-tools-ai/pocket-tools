@@ -251,7 +251,7 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
         .store_blob(b"not yet".to_vec(), "", None)
         .await
         .unwrap();
-    let network = *node.tool().id().as_bytes();
+    let network = *node.tool().network_id().as_bytes();
 
     let in_the_network = alpn_in(&network);
     assert_eq!(
@@ -270,6 +270,9 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
     );
     let elsewhere = alpn_in(&[7; 32]);
     assert!(size_from(&node, &elsewhere, named).await.is_err());
+    // What the tool's address says lets nobody in.
+    let by_the_tools_id = alpn_in(node.tool().id().as_bytes());
+    assert!(size_from(&node, &by_the_tools_id, named).await.is_err());
     assert!(size_from(&node, iroh_blobs::ALPN, named).await.is_err());
     node.close().await;
 }
@@ -288,7 +291,7 @@ async fn every_bundle_a_tool_runs_from_is_kept_and_no_other() {
     let dir = tempfile::tempdir().unwrap();
     let blobs = tool_node::Blobs::open(dir.path()).await.unwrap();
     let first = fixtures::list_tool_of(tool::Author::fictional("marta"), "");
-    let tool_id = first.id();
+    let network_id = first.network_id();
     let (authors, _kept) = blobs.put_bundle(first.bundle()).await.unwrap();
     let customized = restyled_list(&first);
     let (customized, _kept) = blobs.put_bundle(customized.bundle()).await.unwrap();
@@ -304,11 +307,11 @@ async fn every_bundle_a_tool_runs_from_is_kept_and_no_other() {
     };
 
     let both = [authors, customized];
-    blobs.keep_running_bundles(tool_id, &both).await.unwrap();
+    blobs.keep_running_bundles(network_id, &both).await.unwrap();
     let both = HashSet::from(both.map(|bundle| *bundle.as_bytes()));
     assert_eq!(kept().await, both);
     blobs
-        .keep_running_bundles(tool_id, &[authors])
+        .keep_running_bundles(network_id, &[authors])
         .await
         .unwrap();
     assert_eq!(kept().await, HashSet::from([*authors.as_bytes()]));
@@ -407,7 +410,7 @@ async fn a_change_request_brings_the_version_it_was_made_from() {
         .await
         .unwrap();
     blobs
-        .keep_running_bundles(first.id(), &[next_bundle])
+        .keep_running_bundles(first.network_id(), &[next_bundle])
         .await
         .unwrap();
     drop(kept);
@@ -496,7 +499,7 @@ async fn as_served(node: &ToolNode, blob: BlobHash) -> Vec<u8> {
     let folder = tempfile::tempdir().unwrap();
     let theirs = tool_node::Blobs::open(folder.path()).await.unwrap();
     let endpoint = outsider().await;
-    let alpn = alpn_in(node.tool().id().as_bytes());
+    let alpn = alpn_in(node.tool().network_id().as_bytes());
     let connection = endpoint
         .connect(node.endpoint_addr().await.unwrap(), &alpn)
         .await
@@ -618,7 +621,7 @@ async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
 
 async fn kept_for_the_tool(node: &ToolNode) -> HashSet<BlobHash> {
     let tags = node.blobs().blobs_of_every_tool().store().tags();
-    let prefix = format!("tool/{}/needed/", node.tool().id());
+    let prefix = format!("tool/{}/needed/", node.tool().network_id());
     let kept: Vec<_> = tags
         .list_prefix(prefix)
         .await
@@ -636,7 +639,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
     let node = open_list(dir.path(), &credentials, &credentials).await;
-    let alpn = alpn_in(node.tool().id().as_bytes());
+    let alpn = alpn_in(node.tool().network_id().as_bytes());
     let first = node.tool().clone();
     let first_list = BlobHash::from(*first.bundle().hash().as_bytes());
     let icon = BlobHash::of(first.icon().as_str().as_bytes());

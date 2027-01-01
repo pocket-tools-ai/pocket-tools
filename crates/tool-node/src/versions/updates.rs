@@ -162,7 +162,7 @@ pub async fn check_author_published_in_temporary_node(
     timeout: Duration,
 ) -> Result<bool, ToolNodeError> {
     let bundle = temporary_node.tool.bundle().hash();
-    let tool_id = temporary_node.tool.id();
+    let network_id = temporary_node.tool.network_id();
     let (blobs, dir) = (temporary_node.blobs.clone(), temporary_node.dir.clone());
     let published = async {
         let node = ToolNode::open(temporary_node).await?;
@@ -173,7 +173,7 @@ pub async fn check_author_published_in_temporary_node(
         Ok(published)
     }
     .await;
-    let _ = blobs.forget_tool(tool_id).await;
+    let _ = blobs.forget_network(network_id).await;
     let _ = std::fs::remove_dir_all(dir);
     published
 }

@@ -47,11 +47,11 @@ impl ToolsSnapshot {
         let record = |of: &ToolsSnapshot, tool_id: ToolId| {
             of.records
                 .iter()
-                .find(|record| record.tool_id == tool_id)
+                .find(|record| record.tool_id() == tool_id)
                 .cloned()
         };
         for tool_id in self.records.iter().chain(&before.records) {
-            let tool_id = tool_id.tool_id;
+            let tool_id = tool_id.tool_id();
             if record(self, tool_id) != record(before, tool_id) {
                 tell(ToolsChange::Tool { tool_id });
             }
