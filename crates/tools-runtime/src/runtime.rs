@@ -401,7 +401,6 @@ mod languages_tests;
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
 
     use super::*;
     use crate::testing::{Device, MemRelay, record, shopping_list, wait_for_changes};
