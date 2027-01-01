@@ -42,6 +42,11 @@ pub(crate) trait Judge: Send + Sync + 'static {
         accepted: Self::Accepted,
     ) -> Result<(), StoreError>;
 
+    /// Whether what waits may be judged once this is ingested.
+    fn says_which_group(&self, _message: &Self::Message) -> bool {
+        false
+    }
+
     fn group_changed(&self) -> impl Future<Output = Result<(), ToolNodeError>> + Send;
 
     fn private_members_changed(&self, _members: HashMap<ActorId, AccessLevel>) {}
@@ -100,6 +105,7 @@ impl<J: Judge> UndecidedOperations<J> {
     async fn decide_in_order(&mut self, operations: Vec<ProcessedOperation<J::Message>>) {
         let topic_id = self.judge.topic_id();
         let mut authors_who_wait = HashSet::new();
+        let mut learned_which_group = false;
         for operation in operations {
             let id = operation.id();
             let verdict = if !was_written_in(operation.processed().header(), &topic_id) {
@@ -116,6 +122,7 @@ impl<J: Judge> UndecidedOperations<J> {
                         log::warn!("Could not ingest {id} of {topic_id}: {error}");
                         continue;
                     }
+                    learned_which_group |= self.judge.says_which_group(operation.message());
                 }
                 Verdict::Refuse(why) => log::warn!("Refused {id} in {topic_id}: {why}"),
                 Verdict::Wait => {
@@ -127,6 +134,9 @@ impl<J: Judge> UndecidedOperations<J> {
             if let Err(error) = operation.ack().await {
                 log::warn!("Could not acknowledge {id}: {error}");
             }
+        }
+        if learned_which_group {
+            Box::pin(self.group_changed()).await;
         }
     }
 }

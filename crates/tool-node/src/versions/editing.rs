@@ -8,10 +8,6 @@ use super::{VersionRefusal, VersionsTopic, compile};
 use crate::ToolNodeError;
 
 impl VersionsTopic {
-    pub fn is_author(&self) -> bool {
-        self.store.tool().genesis().author == self.me
-    }
-
     pub async fn publish_first_version(&self) -> Result<BundleHash, ToolNodeError> {
         let tool = self.store.tool();
         let (bundle, _kept) = self.store_bundle(tool).await?;
@@ -21,9 +17,8 @@ impl VersionsTopic {
     }
 
     pub async fn publish_new_version(&self, files: ToolBundle) -> Result<Arc<Tool>, ToolNodeError> {
-        if !self.is_author() {
-            return Err(VersionRefusal::OnlyTheAuthorPublishes.into());
-        }
+        self.require_author(VersionRefusal::OnlyAuthorsPublish)?;
+        self.require_nothing_to_merge()?;
         let next = self.next_version(files).await?;
         let (bundle, _kept) = self.store_bundle(&next).await?;
         self.publish_version_with_bundle(bundle, next.rules_hash())
@@ -40,8 +35,8 @@ impl VersionsTopic {
         title: String,
         summary: String,
     ) -> Result<OpHash, ToolNodeError> {
-        if self.is_author() {
-            return Err(VersionRefusal::TheAuthorAsksNobody.into());
+        if self.is_author()? {
+            return Err(VersionRefusal::AuthorsAskNobody.into());
         }
         if title.chars().count() > MAX_TITLE_CHARS {
             return Err(VersionRefusal::TitleTooLong.into());
@@ -74,6 +69,7 @@ impl VersionsTopic {
         files: ToolBundle,
     ) -> Result<Arc<Tool>, ToolNodeError> {
         let request = self.waiting_change_request(change_request)?;
+        self.require_nothing_to_merge()?;
         let next = self.next_version(files).await?;
         let (bundle, _kept) = self.store_bundle(&next).await?;
         self.merge_change_request(request, bundle, next.rules_hash())
@@ -112,9 +108,7 @@ impl VersionsTopic {
         &self,
         change_request: OpHash,
     ) -> Result<ChangeRequest, ToolNodeError> {
-        if !self.is_author() {
-            return Err(VersionRefusal::NotTheAuthor.into());
-        }
+        self.require_author(VersionRefusal::OnlyAuthorsAnswer)?;
         let is_it = |request: &ChangeRequest| {
             request.hash == change_request && request.state == RequestState::Waiting
         };
@@ -123,14 +117,23 @@ impl VersionsTopic {
     }
 
     /// Kept only while the tag is held: by then a version has to name it.
-    async fn store_bundle(&self, tool: &Tool) -> Result<(BundleHash, TempTag), ToolNodeError> {
+    pub(super) async fn store_bundle(
+        &self,
+        tool: &Tool,
+    ) -> Result<(BundleHash, TempTag), ToolNodeError> {
         let stored = self.blobs.put_bundle(tool.bundle()).await;
         stored.map_err(ToolNodeError::blobs)
     }
 
-    async fn next_version(&self, files: ToolBundle) -> Result<Arc<Tool>, ToolNodeError> {
-        let previous = self.store.tool();
-        let next = files.as_version_after(previous);
+    pub(super) async fn next_version(&self, files: ToolBundle) -> Result<Arc<Tool>, ToolNodeError> {
+        self.compile_to_publish(files.as_version_after(self.store.tool()))
+            .await
+    }
+
+    pub(super) async fn compile_to_publish(
+        &self,
+        next: ToolBundle,
+    ) -> Result<Arc<Tool>, ToolNodeError> {
         let too_large = |contents: &Vec<u8>| contents.len() as u64 > MAX_BLOB_BYTES;
         if let Some((path, _)) = next
             .files()
@@ -139,7 +142,7 @@ impl VersionsTopic {
         {
             return Err(VersionRefusal::FileTooLarge(path.clone()).into());
         }
-        if next.hash() == previous.bundle().hash() {
+        if next.hash() == self.store.tool().bundle().hash() {
             return Err(VersionRefusal::NothingChanged.into());
         }
         let next = compile(next).await?.map_err(VersionRefusal::NotATool)?;

@@ -1,9 +1,10 @@
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
+    path::Path,
     sync::Arc,
 };
 
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, params};
 use serde::de::DeserializeOwned;
 use tool::{Author, BundleHash, Genesis, OpHash, RulesHash, Tool, VersionHash};
 
@@ -888,6 +889,15 @@ impl VersionsStore {
         )?)
     }
 
+    pub fn last_common_version(
+        &self,
+        one: VersionHash,
+        other: VersionHash,
+    ) -> Result<Option<Version>, StoreError> {
+        let graph = load_version_graph(&self.database.lock().connection)?;
+        Ok(graph.last_common_ancestor(one, other).cloned())
+    }
+
     pub fn history_missing_from_log_of(
         &self,
         author: &Author,
@@ -980,6 +990,22 @@ impl VersionsStore {
             .collect::<rusqlite::Result<_>>()?;
         Ok(authors)
     }
+}
+
+/// Of a closed database.
+pub fn tool_authors_in(path: &Path) -> Result<Vec<Author>, StoreError> {
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let is_there = connection
+        .prepare("SELECT 1 FROM sqlite_master WHERE name = 'tool_authors'")?
+        .exists([])?;
+    Ok(if is_there {
+        tool_authors(&connection)?
+    } else {
+        Vec::new()
+    })
 }
 
 fn tool_authors(connection: &Connection) -> rusqlite::Result<Vec<Author>> {

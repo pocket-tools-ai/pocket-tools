@@ -7,7 +7,7 @@ use serde::Serialize;
 use tool::{Author, BundleHash, OpHash, is_written_only_by_the_app};
 use tool_store::{ChangeRequest, RequestState, StoreError, Version};
 
-use super::VersionsTopic;
+use super::{AuthorInfo, AuthorRequestInfo, VersionsTopic};
 use crate::Blobs;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -15,7 +15,15 @@ pub struct KnownVersions {
     /// Oldest first.
     pub versions: Vec<Version>,
     me: Author,
-    is_author: bool,
+    /// Newest of those this device has or moves to: of two published at once, the
+    /// other waits.
+    current: Option<Version>,
+    pub authors: Vec<AuthorInfo>,
+    /// Who else asks to be one. Nobody but the authors is told.
+    pub author_requests: Vec<AuthorRequestInfo>,
+    pub is_waiting_to_be_author: bool,
+    /// Another version its authors have to put into one with this device's.
+    pub has_versions_to_merge: bool,
     /// Oldest first.
     change_requests: Vec<ChangeRequest>,
     /// Nothing reads them: they make this differ from before when a bundle
@@ -56,7 +64,15 @@ impl VersionsTopic {
         Ok(KnownVersions {
             versions: self.list_versions()?,
             me: self.me,
-            is_author: self.is_author(),
+            current: self.current_version()?,
+            author_requests: if self.is_author()? {
+                self.list_author_requests()?
+            } else {
+                Vec::new()
+            },
+            authors: self.list_authors()?,
+            is_waiting_to_be_author: self.is_waiting_to_be_author()?,
+            has_versions_to_merge: self.is_author()? && self.version_to_merge()?.is_some(),
             change_requests,
             arrived_bundles,
         })
@@ -86,6 +102,10 @@ impl ChangeRequestNews {
 }
 
 impl KnownVersions {
+    pub fn is_author(&self) -> bool {
+        self.authors.iter().any(|author| author.is_me)
+    }
+
     pub fn change_request_news_since(&self, before: &KnownVersions) -> Vec<ChangeRequestNews> {
         let mut news = Vec::new();
         for request in &self.change_requests {
@@ -100,7 +120,7 @@ impl KnownVersions {
                     let state = request.state;
                     news.push(ChangeRequestNews::MineAnswered { hash, title, state });
                 }
-            } else if self.is_author
+            } else if self.is_author()
                 && request.state == RequestState::Waiting
                 && state_before.is_none()
             {
@@ -118,7 +138,7 @@ impl KnownVersions {
 
     pub async fn change_requests_to_answer(&self, blobs: &Blobs) -> Vec<ChangeRequestInfo> {
         let mut to_answer = Vec::new();
-        if !self.is_author {
+        if !self.is_author() {
             return to_answer;
         }
         let newest_first = self.change_requests.iter().rev();
@@ -146,7 +166,7 @@ impl KnownVersions {
             version: requested,
             ..
         } = request;
-        let newest = self.versions.last();
+        let newest = self.current.as_ref();
         ChangeRequestInfo {
             hash: request.hash,
             timestamp: request.timestamp,

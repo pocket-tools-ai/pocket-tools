@@ -5,7 +5,7 @@
 use std::{sync::Arc, time::Duration};
 
 use tokio::sync::broadcast::error::RecvError;
-use tool::{BundleHash, Problem, Tool, ToolError};
+use tool::{BundleHash, Problem, RulesHash, Tool, ToolError};
 use tool_store::{StoreEvent, Version};
 
 use super::{VersionsTopic, compile};
@@ -37,7 +37,7 @@ fn check_version_is_sound(
     tool: &Tool,
     current: &Tool,
     version: &Version,
-    earlier_versions: &[Version],
+    rules_before: &[RulesHash],
 ) -> Result<(), WhyVersionIsRefused> {
     if tool.genesis() != current.genesis() {
         return Err(WhyVersionIsRefused::AnotherTools);
@@ -51,9 +51,9 @@ fn check_version_is_sound(
         return Err(WhyVersionIsRefused::NotTheRulesItNames);
     }
     // Operations written so far keep the rules they are judged by.
-    if earlier_versions
+    if rules_before
         .iter()
-        .any(|earlier| tool.rules(&earlier.rules).is_none())
+        .any(|earlier| tool.rules(earlier).is_none())
     {
         return Err(WhyVersionIsRefused::DropsEarlierRules);
     }
@@ -65,20 +65,22 @@ impl VersionsTopic {
         &self,
         running: BundleHash,
     ) -> Result<NewestVersionCheck, ToolNodeError> {
-        let versions = self.list_versions()?;
-        let Some((newest, earlier_versions)) = versions.split_last() else {
-            return Ok(NewestVersionCheck::UpToDate);
+        let main = self.main_history()?;
+        let is_published = main.iter().any(|one| one.version.bundle == running);
+        let newest = if is_published {
+            main.newest_from(running)
+        } else {
+            main.newest().first().copied()
         };
-        if newest.bundle == running {
-            return Ok(NewestVersionCheck::UpToDate);
+        match newest {
+            Some(newest) => self.check_version(&newest.version).await,
+            None => Ok(NewestVersionCheck::UpToDate),
         }
-        self.check_version(newest, earlier_versions).await
     }
 
     pub async fn check_version(
         &self,
         version: &Version,
-        earlier_versions: &[Version],
     ) -> Result<NewestVersionCheck, ToolNodeError> {
         let bundle = self
             .blobs
@@ -88,6 +90,13 @@ impl VersionsTopic {
         let Some(bundle) = bundle else {
             return Ok(NewestVersionCheck::BundleNotArrivedYet);
         };
+        let main = self.main_history()?;
+        let before = main.before(&version.hash());
+        let rules_before: Vec<RulesHash> = main
+            .iter()
+            .filter(|one| before.contains(&one.version.hash()))
+            .map(|one| one.version.rules)
+            .collect();
         // The author named exactly these files, so what is wrong with them is
         // theirs.
         let tool = match compile(bundle).await? {
@@ -99,7 +108,7 @@ impl VersionsTopic {
             }
         };
         if let Err(unsound) =
-            check_version_is_sound(&tool, self.store.tool(), version, earlier_versions)
+            check_version_is_sound(&tool, self.store.tool(), version, &rules_before)
         {
             return Ok(NewestVersionCheck::Refused(unsound));
         }

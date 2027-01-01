@@ -39,11 +39,11 @@ pub(crate) fn dial_authors(
                 Ok(StoreEvent::ChangeRequested(request)) => {
                     dialed.mark_dialed_and_give_new(&[request.author], &me)
                 }
-                // Only the tool's author publishes the first two, whoever asked
-                // withdraws, and nobody is dialed for an operation that is not
+                // Whoever did these wrote in the tool before, or will again, and nobody is dialed for an operation that is not
                 // valid yet.
                 Ok(
                     StoreEvent::VersionPublished(_)
+                    | StoreEvent::AuthorsChanged
                     | StoreEvent::ChangeRequestDeclined { .. }
                     | StoreEvent::ChangeRequestWithdrawn { .. }
                     | StoreEvent::OperationIngested,

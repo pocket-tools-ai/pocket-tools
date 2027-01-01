@@ -54,6 +54,11 @@ pub struct ToolNode {
     pool: sqlx::SqlitePool,
 }
 
+/// With the tool's node closed. Empty while whoever made it is its only author.
+pub fn tool_authors_in(dir: &Path) -> Result<Vec<Author>, StoreError> {
+    tool_store::tool_authors_in(&dir.join(DATA_DATABASE))
+}
+
 pub fn subscribed_topics_in(dir: &Path) -> Result<Vec<TopicId>, StoreError> {
     tool_store::subscribed_ids_in(&dir.join(DATA_DATABASE))
 }
@@ -132,9 +137,15 @@ impl ToolNode {
         let blob_relay = relays.as_ref().map(|relays| relays.blobs.clone());
         let blobs = ToolBlobs::start(blobs, &store, &p2panda, blob_relay, me).await?;
         let node_events = broadcast::channel(NODE_EVENTS_BUFFER).0;
-        // The author's versions first: everything else is validated by them.
-        let versions =
-            VersionsTopic::open(&p2panda, &store, blobs.blobs_of_every_tool(), me).await?;
+        // Its authors' versions first: everything else is validated by them.
+        let versions = VersionsTopic::open(
+            &p2panda,
+            &signed_logs,
+            &store,
+            blobs.blobs_of_every_tool(),
+            me,
+        )
+        .await?;
         let topics = Arc::new(ToolTopics {
             open_topics: OpenTopics::default(),
             p2panda: p2panda.clone(),
