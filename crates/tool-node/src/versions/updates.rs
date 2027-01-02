@@ -126,6 +126,37 @@ impl VersionsTopic {
 }
 
 impl ToolNode {
+    /// Those who have by then.
+    async fn wait_until_authors_say_who_they_are(
+        &self,
+        timeout: Duration,
+    ) -> Result<Vec<PublishedBy>, ToolNodeError> {
+        // Listening before the first read, so nothing in between is missed.
+        let (mut events, mut avatars) = (self.events(), self.blobs().arrived());
+        let all_said = async {
+            while !self.versions().is_known_who_all_authors_are().await? {
+                tokio::select! {
+                    event = events.recv() => if let Err(RecvError::Closed) = event { break },
+                    avatar = avatars.recv() => if let Err(RecvError::Closed) = avatar { break },
+                }
+            }
+            Ok::<_, StoreError>(())
+        };
+        if let Ok(known) = tokio::time::timeout(timeout, all_said).await {
+            known?;
+        }
+        let mut by = Vec::new();
+        for author in self.versions().list_authors().await? {
+            let Some(name) = author.name else { continue };
+            let avatar_jpeg = match author.avatar {
+                Some(avatar) => self.blobs().blobs_of_every_tool().read(&avatar).await,
+                None => None,
+            };
+            by.push(PublishedBy { name, avatar_jpeg });
+        }
+        Ok(by)
+    }
+
     pub async fn wait_until_author_published_bundle(
         &self,
         bundle: BundleHash,
@@ -171,11 +202,23 @@ impl ToolNode {
     }
 }
 
-/// For someone who does not have the tool yet. Leaves nothing behind.
-pub async fn check_author_published_in_temporary_node(
+/// One of a tool's authors, for someone who does not have it yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PublishedBy {
+    pub name: String,
+    pub avatar_jpeg: Option<Vec<u8>>,
+}
+
+/// Said right after what they publish, and nobody waits longer for it: one from
+/// before authors said who they are never does.
+const WHO_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// For someone who does not have the tool yet. None if none of its authors
+/// published it. Leaves nothing behind.
+pub async fn look_at_published_in_temporary_node(
     temporary_node: ToolNodeConfig,
     timeout: Duration,
-) -> Result<bool, ToolNodeError> {
+) -> Result<Option<Vec<PublishedBy>>, ToolNodeError> {
     let bundle = temporary_node.tool.bundle().hash();
     let network_id = temporary_node.tool.network_id();
     let (blobs, dir) = (temporary_node.blobs.clone(), temporary_node.dir.clone());
@@ -184,8 +227,13 @@ pub async fn check_author_published_in_temporary_node(
         let published = node
             .wait_until_author_published_bundle(bundle, timeout)
             .await;
+        let by = if published {
+            Some(node.wait_until_authors_say_who_they_are(WHO_TIMEOUT).await)
+        } else {
+            None
+        };
         node.close().await;
-        Ok(published)
+        by.transpose()
     }
     .await;
     let _ = blobs.forget_network(network_id).await;

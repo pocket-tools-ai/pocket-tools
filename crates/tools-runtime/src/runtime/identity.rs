@@ -80,35 +80,39 @@ impl ToolsRuntime {
             ToolsRuntimeError::Refused("there is no identity tool to save it in".to_string())
         })?;
         let tool = self.compiled_tool(tool_id).await?;
-        self.with_node(tool, async |node| {
-            let private_group = get_or_create_identity_topic(node).await?;
-            let avatar = match avatar {
-                AvatarChange::LeftAsItWas => {
-                    let saved = node.own_last_op(&private_group.id())?;
-                    saved.and_then(|op| op.written.blobs.first().copied())
-                }
-                AvatarChange::Removed => None,
-                AvatarChange::Replaced { jpeg_base64 } => {
-                    let Base64(jpeg) = serde_json::from_value(json!(jpeg_base64))
-                        .map_err(|error| ToolsRuntimeError::Refused(error.to_string()))?;
-                    let topic = Some(private_group.id());
-                    let blob = node.store_blob(jpeg, "image/jpeg", topic).await?;
-                    // What is saved must never name a picture the device could
-                    // lose.
-                    self.blobs.flush_to_disk().await?;
-                    Some(blob)
-                }
-            };
-            private_group
-                .publish(
-                    SET_IDENTITY_OP_TYPE,
-                    json!({ "name": name }),
-                    avatar.into_iter().collect(),
-                )
-                .await?;
-            Ok(())
-        })
-        .await?
+        let saved: Result<(), ToolsRuntimeError> = self
+            .with_node(tool, async |node| {
+                let private_group = get_or_create_identity_topic(node).await?;
+                let avatar = match avatar {
+                    AvatarChange::LeftAsItWas => {
+                        let saved = node.own_last_op(&private_group.id())?;
+                        saved.and_then(|op| op.written.blobs.first().copied())
+                    }
+                    AvatarChange::Removed => None,
+                    AvatarChange::Replaced { jpeg_base64 } => {
+                        let Base64(jpeg) = serde_json::from_value(json!(jpeg_base64))
+                            .map_err(|error| ToolsRuntimeError::Refused(error.to_string()))?;
+                        let topic = Some(private_group.id());
+                        let blob = node.store_blob(jpeg, "image/jpeg", topic).await?;
+                        // What is saved must never name a picture the device could
+                        // lose.
+                        self.blobs.flush_to_disk().await?;
+                        Some(blob)
+                    }
+                };
+                private_group
+                    .publish(
+                        SET_IDENTITY_OP_TYPE,
+                        json!({ "name": name }),
+                        avatar.into_iter().collect(),
+                    )
+                    .await?;
+                Ok(())
+            })
+            .await?;
+        saved?;
+        self.start_saying_who_i_am_again();
+        Ok(())
     }
 
     /// Empty until they say it; None if there is no identity tool.

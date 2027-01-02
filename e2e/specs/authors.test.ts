@@ -97,19 +97,19 @@ describe('a tool with several authors, from asking to be one to merging what two
 	});
 
 	step('she finds him among the change requests, and accepts', async () => {
-		const badge = () => marta.$('home-requests-badge');
+		const badge = () => marta.$('home-notifications-badge');
 		await untilHeard(
 			marta,
 			() => badge().isExisting(),
 			'his request never arrived',
 		);
-		await marta.$('home-tab-requests').click();
-		await marta.untilPage('requests-tab');
+		await marta.$('home-tab-notifications').click();
+		await marta.untilPage('notifications-tab');
 		await marta.browser.$('[data-testid="requests-author"] .item-link').click();
 		await dialog(marta).waitForDisplayed();
 		assert.match(await dialog(marta).getText(), /joan/);
 		await dialog(marta).$('.author-request-accept').click();
-		await marta.$('requests-empty').waitForDisplayed();
+		await marta.$('notifications-empty').waitForDisplayed();
 		await marta.$('home-tab-tools').click();
 		await marta.untilPage('tools-tab');
 	});

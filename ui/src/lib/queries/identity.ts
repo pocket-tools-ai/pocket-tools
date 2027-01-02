@@ -6,6 +6,9 @@ import { keys } from './keys';
 
 const JPEG_DATA_URL = 'data:image/jpeg;base64,';
 
+export const jpegUrl = (base64: string | null) =>
+	base64 && JPEG_DATA_URL + base64;
+
 /** As the identity tool's rules have it. */
 export const NAME_MAX_LENGTH = 40;
 
@@ -24,10 +27,7 @@ export const identityQueries = {
 	avatarUrl: () =>
 		queryOptions({
 			queryKey: keys.identityAvatarUrl,
-			queryFn: async () => {
-				const jpegBase64 = await commands.identityAvatarJpeg();
-				return jpegBase64 && JPEG_DATA_URL + jpegBase64;
-			},
+			queryFn: async () => jpegUrl(await commands.identityAvatarJpeg()),
 		}),
 };
 

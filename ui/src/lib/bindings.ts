@@ -37,6 +37,8 @@ export const commands = {
 	/**  The page's, so what the app says in a notification is in the language it shows. */
 	useNotificationLanguage: (language: Language, options?: InvokeOptions) => __TAURI_INVOKE<void>("use_notification_language", { language }, options),
 	toolAuthors: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolAuthors>("tool_authors", { toolId }, options),
+	/**  In base64. `None` if this device does not have it. */
+	authorAvatarJpeg: (avatar: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("author_avatar_jpeg", { avatar }, options),
 	/**  Empty for someone else's tool. */
 	authorRequests: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<AuthorRequestInfo[]>("author_requests", { toolId }, options),
 	askToBeAuthor: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("ask_to_be_author", { toolId }, options),
@@ -191,6 +193,8 @@ export type AuthorInfo = {
 	author: string,
 	/**  None if they have not said. */
 	name: string | null,
+	/**  None also until it arrives. */
+	avatar: string | null,
 	isMe: boolean,
 };
 
@@ -199,6 +203,14 @@ export type AuthorRequestInfo = {
 	timestamp: number,
 	/**  As they say: nobody checks that it is them. */
 	name: string,
+	/**  None also until it arrives. */
+	avatar: string | null,
+};
+
+export type AuthorToShow = {
+	name: string,
+	/**  In base64. */
+	avatarJpeg: string | null,
 };
 
 /**  `LeftAsItWas` is also for a picture that could not be read, not to lose it. */
@@ -556,7 +568,9 @@ export type ToolLanguage = string;
 
 export type ToolToInstallCheck = { kind: "pending"; pendingId: string; name: string; icon: number[]; 
 /**  A new tool of the person's own, not one they join. */
-startsEmpty: boolean; route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null } | 
+startsEmpty: boolean; 
+/**  Its authors, as far as they have said who they are. */
+authors: AuthorToShow[]; route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null } | 
 /**  The link was reset, or never was one. */
 { kind: "linkLeadsNowhere" };
 

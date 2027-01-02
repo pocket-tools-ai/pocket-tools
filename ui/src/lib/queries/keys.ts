@@ -17,6 +17,8 @@ export const keys = {
 	myChangeRequests: (toolId: string) =>
 		[...toolChangeRequests(toolId), 'mine'] as const,
 	toolAuthors: (toolId: string) => ['tool', toolId, 'authors'] as const,
+	/** The same one always is the same picture. */
+	authorAvatarUrl: (avatar: string) => ['author-avatar', avatar] as const,
 	authorRequests: (toolId: string) =>
 		[...toolChangeRequests(toolId), 'authors'] as const,
 	bridgedCallPermissions: (toolId: string) =>

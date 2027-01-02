@@ -10,12 +10,13 @@ use std::sync::{Arc, Mutex};
 use p2panda::{Hash, spaces::AccessLevel, streams::StreamPublisher};
 use p2panda_store::SqliteStore;
 use serde::Serialize;
-use tool::{Author, OpHash};
-use tool_store::{MAX_NAME_CHARS, StoreError, ToolStore, VersionOp};
+use tool::{Author, BlobHash, OpHash};
+use tool_store::{MAX_NAME_CHARS, Profile, StoreError, ToolStore, VersionOp};
 
 use super::{VersionRefusal, VersionsTopic};
 use crate::{
     ToolNodeError,
+    blobs::blob_hash,
     open_topic::{CouldWrite, PublicGroup, import_one, sign_group_creation},
     p2panda_ids::{author, verifying_key},
 };
@@ -26,6 +27,8 @@ pub struct AuthorInfo {
     pub author: Author,
     /// None if they have not said.
     pub name: Option<String>,
+    /// None also until it arrives.
+    pub avatar: Option<BlobHash>,
     pub is_me: bool,
 }
 
@@ -36,6 +39,15 @@ pub struct AuthorRequestInfo {
     pub timestamp: u64,
     /// As they say: nobody checks that it is them.
     pub name: String,
+    /// None also until it arrives.
+    pub avatar: Option<BlobHash>,
+}
+
+/// What the person goes by, to say it to the others.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MyProfile {
+    pub name: String,
+    pub avatar_jpeg: Option<Vec<u8>>,
 }
 
 pub(super) struct AuthorsGroup {
@@ -158,32 +170,56 @@ impl VersionsTopic {
         }
     }
 
-    pub fn list_authors(&self) -> Result<Vec<AuthorInfo>, StoreError> {
-        let names = self.store.versions.names()?;
-        let authors = self.store.versions.tool_authors()?;
-        Ok(authors
-            .into_iter()
-            .map(|author| AuthorInfo {
+    pub async fn list_authors(&self) -> Result<Vec<AuthorInfo>, StoreError> {
+        let mut profiles = self.store.versions.profiles()?;
+        let mut authors = Vec::new();
+        for author in self.store.versions.tool_authors()? {
+            let profile = profiles.remove(&author);
+            let avatar = profile.as_ref().and_then(|profile| profile.avatar);
+            authors.push(AuthorInfo {
                 author,
-                name: names.get(&author).cloned(),
+                name: profile.map(|profile| profile.name),
+                avatar: self.once_arrived(avatar).await,
                 is_me: author == self.me,
-            })
-            .collect())
+            });
+        }
+        Ok(authors)
+    }
+
+    /// Their pictures too, if they have one.
+    pub(super) async fn is_known_who_all_authors_are(&self) -> Result<bool, StoreError> {
+        let profiles = self.store.versions.profiles()?;
+        for author in self.store.versions.tool_authors()? {
+            let Some(profile) = profiles.get(&author) else {
+                return Ok(false);
+            };
+            if profile.avatar != self.once_arrived(profile.avatar).await {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    async fn once_arrived(&self, avatar: Option<BlobHash>) -> Option<BlobHash> {
+        let avatar = avatar?;
+        self.blobs.has(avatar).await.then_some(avatar)
     }
 
     /// Those no author has answered yet.
-    pub fn list_author_requests(&self) -> Result<Vec<AuthorRequestInfo>, StoreError> {
+    pub async fn list_author_requests(&self) -> Result<Vec<AuthorRequestInfo>, StoreError> {
         let authors = self.store.versions.tool_authors()?;
         let mut requests = self.store.versions.author_requests()?;
         requests.retain(|request| !request.is_declined && !authors.contains(&request.author));
-        Ok(requests
-            .into_iter()
-            .map(|request| AuthorRequestInfo {
+        let mut waiting = Vec::new();
+        for request in requests {
+            waiting.push(AuthorRequestInfo {
                 hash: request.hash,
                 timestamp: request.timestamp,
-                name: request.name,
-            })
-            .collect())
+                name: request.profile.name,
+                avatar: self.once_arrived(request.profile.avatar).await,
+            });
+        }
+        Ok(waiting)
     }
 
     pub fn is_waiting_to_be_author(&self) -> Result<bool, StoreError> {
@@ -194,25 +230,54 @@ impl VersionsTopic {
         Ok(mine && !self.is_author()?)
     }
 
-    pub async fn ask_to_be_author(&self, name: String) -> Result<(), ToolNodeError> {
+    pub async fn ask_to_be_author(&self, me: MyProfile) -> Result<(), ToolNodeError> {
         if self.is_author()? {
             return Err(VersionRefusal::IsAnAuthorAlready.into());
         }
         if self.is_waiting_to_be_author()? {
             return Ok(());
         }
-        let name = check_name(name)?;
-        self.publish(VersionOp::AskToBeAuthor { name }).await?;
+        self.publish_profile(me, VersionOp::AskToBeAuthor).await
+    }
+
+    /// Nothing is written if it is what they said last, or they have no name.
+    pub async fn say_who_i_am(&self, me: MyProfile) -> Result<(), ToolNodeError> {
+        if me.name.trim().is_empty() {
+            return Ok(());
+        }
+        self.publish_profile(me, VersionOp::AuthorProfile).await
+    }
+
+    async fn publish_profile(
+        &self,
+        me: MyProfile,
+        op_with: fn(Profile) -> VersionOp,
+    ) -> Result<(), ToolNodeError> {
+        let name = check_name(me.name)?;
+        // Kept until an operation names it.
+        let kept = match me.avatar_jpeg {
+            Some(jpeg) => Some(self.blobs.put(jpeg).await.map_err(ToolNodeError::blobs)?),
+            None => None,
+        };
+        let avatar = kept.as_ref().map(|kept| blob_hash(kept.hash()));
+        if avatar.is_some() {
+            self.blobs
+                .flush_to_disk()
+                .await
+                .map_err(ToolNodeError::blobs)?;
+        }
+        let op = op_with(Profile { name, avatar });
+        let said = self.store.versions.profiles()?.remove(&self.me);
+        if matches!(&op, VersionOp::AuthorProfile(profile) if said.as_ref() == Some(profile)) {
+            return Ok(());
+        }
+        self.publish(op).await?;
         Ok(())
     }
 
-    /// `my_name` is what whoever accepts goes by, for the one who asked to know who
-    /// the other authors are.
-    pub async fn accept_author(
-        &self,
-        request: OpHash,
-        my_name: String,
-    ) -> Result<(), ToolNodeError> {
+    /// `me` is whoever accepts, for the one who asked to know who the other authors
+    /// are.
+    pub async fn accept_author(&self, request: OpHash, me: MyProfile) -> Result<(), ToolNodeError> {
         let _changing = self.changing_authors.lock().await;
         let asked = self.author_to_answer(request)?;
         let key = verifying_key(&asked).ok_or(ToolNodeError::NobodysKey(asked))?;
@@ -220,10 +285,7 @@ impl VersionsTopic {
             Some(group) => group,
             None => self.start_authors_group().await?,
         };
-        if self.store.versions.names()?.get(&self.me) != Some(&my_name) && !my_name.is_empty() {
-            let name = check_name(my_name)?;
-            self.publish(VersionOp::AuthorName { name }).await?;
-        }
+        self.say_who_i_am(me).await?;
         Box::pin(group.add(key, AccessLevel::Manage)).await?;
         self.authors.save_authors().await
     }

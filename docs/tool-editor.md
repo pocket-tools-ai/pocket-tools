@@ -277,7 +277,7 @@ nothing of it was ever anywhere.
 
 ## A change request
 
-The author opens one from the **Propostes de canvis** tab (see
+The author opens one from the **Notificacions** tab (see
 [Change requests](tool-versions.md#change-requests)), and gets the same
 editor as for any edit, with three differences. Closing it, accepting or
 declining goes back to that tab:

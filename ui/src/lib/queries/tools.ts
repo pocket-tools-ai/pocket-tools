@@ -3,6 +3,7 @@ import { queryOptions } from '@tanstack/svelte-query';
 import { type BrokenTool, type InstalledTool, commands } from '../bindings';
 import { m } from '../paraglide/messages.js';
 import { toolIconUrl } from '../tool-files';
+import { jpegUrl } from './identity';
 import { keys } from './keys';
 
 export interface Tool {
@@ -87,6 +88,12 @@ export const toolQueries = {
 		queryOptions({
 			queryKey: keys.toolAuthors(toolId),
 			queryFn: () => commands.toolAuthors(toolId),
+		}),
+	authorAvatarUrl: (avatar: string) =>
+		queryOptions({
+			queryKey: keys.authorAvatarUrl(avatar),
+			queryFn: async () => jpegUrl(await commands.authorAvatarJpeg(avatar)),
+			staleTime: Infinity,
 		}),
 	/** Of whoever wants to be one of its authors. */
 	authorRequests: (toolId: string) =>

@@ -13,6 +13,10 @@ impl BlobSync {
         if self.store.topic_naming_blob(&blob_hash(hash))?.is_some() {
             return Ok(true);
         }
+        let avatars = self.store.versions.list_needed_avatars(&self.me)?;
+        if avatars.iter().any(|(avatar, _)| *avatar == blob_hash(hash)) {
+            return Ok(true);
+        }
         for wanted in self.store.versions.list_needed_bundles(&self.me)? {
             if self.blobs.bundle_blobs(wanted.bundle).await.contains(&hash) {
                 return Ok(true);

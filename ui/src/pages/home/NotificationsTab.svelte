@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { mdiInboxArrowDownOutline, mdiNotificationClearAll } from '@mdi/js';
+	import { mdiBellOutline, mdiNotificationClearAll } from '@mdi/js';
 	import {
 		BlockFooter,
 		BlockTitle,
@@ -102,12 +102,12 @@
 </script>
 
 {#if isEmpty}
-	<div class="empty" data-testid="requests-empty">
+	<div class="empty" data-testid="notifications-empty">
 		<div class="empty-icon">
-			<MdiIcon path={mdiInboxArrowDownOutline} size={64} />
+			<MdiIcon path={mdiBellOutline} size={64} />
 		</div>
-		<BlockTitle large>{m.change_requests_empty()}</BlockTitle>
-		<BlockFooter>{m.change_requests_empty_hint()}</BlockFooter>
+		<BlockTitle large>{m.notifications_empty()}</BlockTitle>
+		<BlockFooter>{m.notifications_empty_hint()}</BlockFooter>
 	</div>
 {:else}
 	{#if wantToBeAuthors.all.length > 0}

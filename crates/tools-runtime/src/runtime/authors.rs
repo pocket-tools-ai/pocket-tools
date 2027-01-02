@@ -5,8 +5,12 @@
 use std::sync::Arc;
 
 use serde::Serialize;
-use tool::{Author, BundleHash, OpHash, Tool, ToolBundle, ToolId, VersionHash};
-use tool_node::{AuthorInfo, AuthorRequestInfo, BundlesToMerge, KnownVersions, ToolNode};
+use tool::{
+    Author, BlobHash, BundleHash, OpHash, Tool, ToolBundle, ToolId, VersionHash, api::Base64,
+};
+use tool_node::{
+    AuthorInfo, AuthorRequestInfo, BundlesToMerge, KnownVersions, MyProfile, ToolNode,
+};
 
 use super::{ToolsRuntime, ToolsRuntimeError, change_requests::BUNDLE_TIMEOUT};
 
@@ -51,6 +55,50 @@ impl ToolsRuntime {
         Ok(known.map_or_else(Vec::new, |known| known.author_requests))
     }
 
+    async fn my_profile(&self) -> Result<MyProfile, ToolsRuntimeError> {
+        let avatar = self.identity_avatar_jpeg().await?;
+        Ok(MyProfile {
+            name: self.identity_name().await?.unwrap_or_default(),
+            avatar_jpeg: avatar.map(|Base64(jpeg)| jpeg),
+        })
+    }
+
+    /// For those they share the tool with, and for none before: whoever has the tool
+    /// or its link can read it, and the relay too.
+    pub(super) async fn say_who_i_am_in(&self, tool_id: ToolId) -> Result<(), ToolsRuntimeError> {
+        let me = self.my_profile().await?;
+        self.change_versions_of(tool_id, async |node| node.versions().say_who_i_am(me).await)
+            .await
+    }
+
+    /// Once the person changes it, in the tools where they had said it.
+    pub(super) fn start_saying_who_i_am_again(&self) {
+        let has_said = |known: &KnownVersions| {
+            let mut authors = known.authors.iter();
+            authors.any(|author| author.is_me && author.name.is_some())
+        };
+        let known = self.known_versions.borrow();
+        let said_in: Vec<ToolId> = known
+            .iter()
+            .filter(|(_, known)| has_said(known))
+            .map(|(tool_id, _)| *tool_id)
+            .collect();
+        drop(known);
+        let tools = self.clone();
+        tokio::spawn(async move {
+            for tool_id in said_in {
+                if let Err(error) = tools.say_who_i_am_in(tool_id).await {
+                    log::warn!("{tool_id} still has the person as they were: {error}");
+                }
+            }
+        });
+    }
+
+    /// As `AuthorInfo` or `AuthorRequestInfo` names it.
+    pub async fn author_avatar_jpeg(&self, avatar: BlobHash) -> Option<Base64> {
+        self.blobs.read(&avatar).await.map(Base64)
+    }
+
     async fn read_known_versions(
         &self,
         tool_id: ToolId,
@@ -65,11 +113,11 @@ impl ToolsRuntime {
         .await?
     }
 
-    /// By the name the person goes by in the app.
+    /// With the name and picture the person has in the app.
     pub async fn ask_to_be_author(&self, tool_id: ToolId) -> Result<(), ToolsRuntimeError> {
-        let name = self.identity_name().await?.unwrap_or_default();
+        let me = self.my_profile().await?;
         self.change_versions_of(tool_id, async |node| {
-            node.versions().ask_to_be_author(name).await
+            node.versions().ask_to_be_author(me).await
         })
         .await
     }
@@ -79,9 +127,9 @@ impl ToolsRuntime {
         tool_id: ToolId,
         request: OpHash,
     ) -> Result<(), ToolsRuntimeError> {
-        let my_name = self.identity_name().await?.unwrap_or_default();
+        let me = self.my_profile().await?;
         self.change_versions_of(tool_id, async |node| {
-            node.versions().accept_author(request, my_name).await
+            node.versions().accept_author(request, me).await
         })
         .await
     }

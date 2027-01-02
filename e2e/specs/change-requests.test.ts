@@ -111,21 +111,21 @@ describe('a change someone asks the author for, from editing to everyone having 
 			async () => {
 				await comeBack(marta);
 				return (
-					(await marta.$('home-requests-badge').isExisting()) &&
-					(await marta.$('home-requests-badge').getText()).trim() === '1'
+					(await marta.$('home-notifications-badge').isExisting()) &&
+					(await marta.$('home-notifications-badge').getText()).trim() === '1'
 				);
 			},
 			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the request never arrived' },
 		);
-		await marta.$('home-tab-requests').click();
-		await marta.untilPage('requests-tab');
+		await marta.$('home-tab-notifications').click();
+		await marta.untilPage('notifications-tab');
 	}
 
 	/** Of all that Joan proposed, waiting or answered. */
 	async function joansRequestStates() {
 		await comeBack(joan);
-		await joan.$('home-tab-requests').click();
-		await joan.untilPage('requests-tab');
+		await joan.$('home-tab-notifications').click();
+		await joan.untilPage('notifications-tab');
 		const states = await joan.browser
 			.$$('[data-testid="requests-sent"], [data-testid="requests-answered"]')
 			.map(request => request.getAttribute('data-state'));
@@ -202,15 +202,15 @@ describe('a change someone asks the author for, from editing to everyone having 
 	step('accepting it publishes it, and the tab has nothing left', async () => {
 		await untilIdle(marta);
 		await finishEditing(marta, 'editor-accept');
-		await marta.untilPage('requests-tab');
-		await marta.$('requests-empty').waitForDisplayed();
+		await marta.untilPage('notifications-tab');
+		await marta.$('notifications-empty').waitForDisplayed();
 		await showTools(marta);
 		// The tools are read again apart from the requests, maybe after them.
 		await marta.browser.waitUntil(
 			async () => (await tileName(marta)) === 'Compra de la setmana',
 			{ timeoutMsg: 'the accepted name never showed' },
 		);
-		assert.ok(!(await marta.$('home-requests-badge').isExisting()));
+		assert.ok(!(await marta.$('home-notifications-badge').isExisting()));
 	});
 
 	step('the person who asked gets it', async () => {
@@ -250,7 +250,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 			await openEditorAtHome(marta, () => reviewRequest(marta));
 			await untilIdle(marta);
 			await finishEditing(marta, 'editor-accept');
-			await marta.untilPage('requests-tab');
+			await marta.untilPage('notifications-tab');
 			await showTools(marta);
 
 			assert.equal(await tileName(marta), 'Compra i sopar');
@@ -266,8 +266,8 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await openEditorAtHome(marta, () => reviewRequest(marta));
 		await untilIdle(marta);
 		await finishEditing(marta, 'editor-decline');
-		await marta.untilPage('requests-tab');
-		await marta.$('requests-empty').waitForDisplayed();
+		await marta.untilPage('notifications-tab');
+		await marta.$('notifications-empty').waitForDisplayed();
 
 		joan = await relaunch('joan');
 		await joan.browser.waitUntil(

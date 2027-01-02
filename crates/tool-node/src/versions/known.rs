@@ -66,11 +66,11 @@ impl VersionsTopic {
             me: self.me,
             current: self.current_version()?,
             author_requests: if self.is_author()? {
-                self.list_author_requests()?
+                self.list_author_requests().await?
             } else {
                 Vec::new()
             },
-            authors: self.list_authors()?,
+            authors: self.list_authors().await?,
             is_waiting_to_be_author: self.is_waiting_to_be_author()?,
             has_versions_to_merge: self.is_author()? && self.version_to_merge()?.is_some(),
             change_requests,
@@ -104,6 +104,13 @@ impl ChangeRequestNews {
 impl KnownVersions {
     pub fn is_author(&self) -> bool {
         self.authors.iter().any(|author| author.is_me)
+    }
+
+    pub fn has_same_authors(&self, other: &KnownVersions) -> bool {
+        let keys = |known: &KnownVersions| -> Vec<Author> {
+            known.authors.iter().map(|author| author.author).collect()
+        };
+        keys(self) == keys(other)
     }
 
     pub fn change_request_news_since(&self, before: &KnownVersions) -> Vec<ChangeRequestNews> {

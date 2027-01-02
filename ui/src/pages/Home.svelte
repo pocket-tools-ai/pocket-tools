@@ -3,7 +3,7 @@
 		mdiCogOutline,
 		mdiHomeOutline,
 		mdiPlus,
-		mdiInboxArrowDownOutline,
+		mdiBellOutline,
 	} from '@mdi/js';
 	import { createQuery } from '@tanstack/svelte-query';
 	import {
@@ -39,7 +39,7 @@
 	} from '../lib/requests-of-all-tools.svelte';
 	import { toolQueries } from '../lib/queries/tools';
 	import FirstToolHint from './home/FirstToolHint.svelte';
-	import RequestsTab from './home/RequestsTab.svelte';
+	import NotificationsTab from './home/NotificationsTab.svelte';
 	import SettingsTab from './home/SettingsTab.svelte';
 	import ToolsTab from './home/ToolsTab.svelte';
 
@@ -51,10 +51,10 @@
 			title: m.launcher_title,
 		},
 		{
-			id: 'requests',
-			icon: mdiInboxArrowDownOutline,
-			label: m.home_tab_requests,
-			title: m.home_tab_requests,
+			id: 'notifications',
+			icon: mdiBellOutline,
+			label: m.home_tab_notifications,
+			title: m.home_tab_notifications,
 		},
 		{
 			id: 'settings',
@@ -69,7 +69,7 @@
 	const toAnswer = requestsToAnswer();
 	const wantToBeAuthors = authorRequests();
 	const sent = myRequests();
-	const requestsBadge = $derived(
+	const notificationsBadge = $derived(
 		toAnswer.all.length +
 			wantToBeAuthors.all.length +
 			countUnseenAnswers(sent.all),
@@ -149,9 +149,12 @@
 			>
 				<i class="icon">
 					<MdiIcon path={tab.icon} />
-					{#if tab.id === 'requests' && requestsBadge > 0}
-						<span class="badge color-red" data-testid="home-requests-badge">
-							{requestsBadge}
+					{#if tab.id === 'notifications' && notificationsBadge > 0}
+						<span
+							class="badge color-red"
+							data-testid="home-notifications-badge"
+						>
+							{notificationsBadge}
 						</span>
 					{/if}
 				</i>
@@ -191,9 +194,9 @@
 					<ToolsTab
 						isFirstToolLifted={isExplanationOnScreen('openAToolsMenu')}
 					/>
-				{:else if tab.id === 'requests'}
+				{:else if tab.id === 'notifications'}
 					<div class="column">
-						<RequestsTab isShown={shown === 'requests'} />
+						<NotificationsTab isShown={shown === 'notifications'} />
 					</div>
 				{:else}
 					<div class="column"><SettingsTab /></div>

@@ -28,6 +28,7 @@ pub fn typed_commands_and_events() -> Builder<Wry> {
             commands::tools::mark_change_request_answers_seen,
             commands::notifications::use_notification_language,
             commands::tools::tool_authors,
+            commands::tools::author_avatar_jpeg,
             commands::tools::author_requests,
             commands::tools::ask_to_be_author,
             commands::tools::accept_author,

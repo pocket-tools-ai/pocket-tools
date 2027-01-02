@@ -13,7 +13,7 @@ pub mod main_history;
 pub mod store;
 
 use serde::{Deserialize, Serialize};
-use tool::{Author, OpHash, VersionHash};
+use tool::{Author, BlobHash, OpHash, VersionHash};
 
 pub use graph::{BranchHistory, MAX_PARENTS, Version, VersionGraph};
 pub use main_history::{MainHistory, PublishedVersion, RulesHistory};
@@ -29,7 +29,7 @@ pub const MAX_SUMMARY_CHARS: usize = 2000;
 pub const DECLINE_OP_TYPE: &str = "decline";
 pub const WITHDRAW_OP_TYPE: &str = "withdraw";
 pub const START_AUTHORS_GROUP_OP_TYPE: &str = "start-authors-group";
-pub const AUTHOR_NAME_OP_TYPE: &str = "author-name";
+pub const AUTHOR_PROFILE_OP_TYPE: &str = "author-profile";
 pub const ASK_TO_BE_AUTHOR_OP_TYPE: &str = "ask-to-be-author";
 pub const DECLINE_AUTHOR_OP_TYPE: &str = "decline-author";
 pub const MAX_NAME_CHARS: usize = 80;
@@ -98,18 +98,23 @@ pub enum VersionOp {
     StartAuthorsGroup {
         creation: OpHash,
     },
-    /// What an author goes by, for the rest to know who is who.
-    AuthorName {
-        name: String,
-    },
-    AskToBeAuthor {
-        name: String,
-    },
+    /// For the rest to know who is who.
+    AuthorProfile(Profile),
+    AskToBeAuthor(Profile),
     DeclineAuthor {
         request: OpHash,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         seen_author_changes: Vec<OpHash>,
     },
+}
+
+/// As whoever it is of says: nobody checks that it is them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Profile {
+    pub name: String,
+    /// A JPEG.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<BlobHash>,
 }
 
 /// Someone who asks to publish the tool's versions too. They are let in by being
@@ -119,7 +124,7 @@ pub struct AuthorRequest {
     pub hash: OpHash,
     pub author: Author,
     pub timestamp: u64,
-    pub name: String,
+    pub profile: Profile,
     pub is_declined: bool,
 }
 
@@ -143,8 +148,8 @@ impl VersionOp {
             VersionOp::Decline { .. } => DECLINE_OP_TYPE,
             VersionOp::Withdraw { .. } => WITHDRAW_OP_TYPE,
             VersionOp::StartAuthorsGroup { .. } => START_AUTHORS_GROUP_OP_TYPE,
-            VersionOp::AuthorName { .. } => AUTHOR_NAME_OP_TYPE,
-            VersionOp::AskToBeAuthor { .. } => ASK_TO_BE_AUTHOR_OP_TYPE,
+            VersionOp::AuthorProfile(_) => AUTHOR_PROFILE_OP_TYPE,
+            VersionOp::AskToBeAuthor(_) => ASK_TO_BE_AUTHOR_OP_TYPE,
             VersionOp::DeclineAuthor { .. } => DECLINE_AUTHOR_OP_TYPE,
         }
     }
@@ -181,8 +186,8 @@ impl VersionOp {
             VersionOp::Decline { .. }
             | VersionOp::Withdraw { .. }
             | VersionOp::StartAuthorsGroup { .. }
-            | VersionOp::AuthorName { .. }
-            | VersionOp::AskToBeAuthor { .. }
+            | VersionOp::AuthorProfile(_)
+            | VersionOp::AskToBeAuthor(_)
             | VersionOp::DeclineAuthor { .. } => &[],
         }
     }

@@ -5,7 +5,7 @@ use std::{path::Path, time::Duration};
 use fixtures::{key_of, open_list, open_list_through, until_writable};
 use tool::{Author, OpHash, ToolBundle};
 use tool_node::{
-    Credentials, NewestVersionCheck, ToolNode, ToolNodeError, VersionRefusal,
+    Credentials, MyProfile, NewestVersionCheck, ToolNode, ToolNodeError, VersionRefusal,
     testing::{MemRelay, until},
 };
 
@@ -15,6 +15,13 @@ fn with_file(node: &ToolNode, path: &str, contents: &str) -> ToolBundle {
     let mut files = node.tool().bundle().files().clone();
     files.insert(path.to_string(), contents.as_bytes().to_vec());
     ToolBundle::new(files).unwrap()
+}
+
+fn goes_by(name: &str) -> MyProfile {
+    MyProfile {
+        name: name.to_string(),
+        avatar_jpeg: None,
+    }
 }
 
 fn refusal<T: std::fmt::Debug>(refused: Result<T, ToolNodeError>) -> VersionRefusal {
@@ -54,7 +61,7 @@ impl MartaAndJoan {
         let request = ask(&both.joan, &both.marta, "Joan").await;
         both.marta
             .versions()
-            .accept_author(request, "Marta".to_string())
+            .accept_author(request, goes_by("Marta"))
             .await
             .unwrap();
         until_authors(&both.joan, 2).await;
@@ -80,10 +87,10 @@ async fn open_through(
 }
 
 async fn ask(from: &ToolNode, to: &ToolNode, name: &str) -> OpHash {
-    let asking = from.versions().ask_to_be_author(name.to_string());
+    let asking = from.versions().ask_to_be_author(goes_by(name));
     asking.await.unwrap();
     until("the request reaches an author", async || {
-        let requests = to.versions().list_author_requests().unwrap();
+        let requests = to.versions().list_author_requests().await.unwrap();
         let request = requests.into_iter().find(|request| request.name == name);
         request.map(|request| request.hash)
     })
@@ -92,7 +99,7 @@ async fn ask(from: &ToolNode, to: &ToolNode, name: &str) -> OpHash {
 
 async fn until_authors(node: &ToolNode, count: usize) {
     until("everyone knows who the authors are", async || {
-        (node.versions().list_authors().unwrap().len() == count).then_some(())
+        (node.versions().list_authors().await.unwrap().len() == count).then_some(())
     })
     .await;
 }
@@ -128,25 +135,25 @@ async fn whoever_made_it_is_the_only_author_until_they_accept_another() {
 
     assert!(marta.is_author().unwrap());
     assert!(!joan.is_author().unwrap());
-    let nameless = joan.ask_to_be_author("  ".to_string()).await;
+    let nameless = joan.ask_to_be_author(goes_by("  ")).await;
     assert!(matches!(refusal(nameless), VersionRefusal::NoName));
-    let asking = marta.ask_to_be_author("Marta".to_string()).await;
+    let asking = marta.ask_to_be_author(goes_by("Marta")).await;
     assert!(matches!(refusal(asking), VersionRefusal::IsAnAuthorAlready));
 
     let request = ask(&both.joan, &both.marta, "Joan").await;
     assert!(joan.is_waiting_to_be_author().unwrap());
-    let himself = joan.accept_author(request, "Joan".to_string()).await;
+    let himself = joan.accept_author(request, goes_by("Joan")).await;
     assert!(matches!(
         refusal(himself),
         VersionRefusal::OnlyAuthorsChooseAuthors
     ));
     marta
-        .accept_author(request, "Marta".to_string())
+        .accept_author(request, goes_by("Marta"))
         .await
         .unwrap();
 
     until("Joan hears that he is an author", async || {
-        let authors = joan.list_authors().unwrap();
+        let authors = joan.list_authors().await.unwrap();
         let mut names: Vec<_> = authors.into_iter().filter_map(|it| it.name).collect();
         names.sort();
         (names == ["Joan", "Marta"]).then_some(())
@@ -154,7 +161,7 @@ async fn whoever_made_it_is_the_only_author_until_they_accept_another() {
     .await;
     assert!(joan.is_author().unwrap());
     assert!(!joan.is_waiting_to_be_author().unwrap());
-    assert!(marta.list_author_requests().unwrap().is_empty());
+    assert!(marta.list_author_requests().await.unwrap().is_empty());
 
     let edited = with_file(&both.joan, "ui/style.css", "h1 { color: teal }");
     joan.publish_new_version(edited).await.unwrap();
@@ -181,7 +188,7 @@ async fn one_who_was_declined_may_ask_again() {
     let accepting = both
         .marta
         .versions()
-        .accept_author(second, "Marta".to_string());
+        .accept_author(second, goes_by("Marta"));
     accepting.await.unwrap();
     until_authors(&both.joan, 2).await;
     both.close().await;

@@ -4,9 +4,9 @@ mod fixtures;
 
 use std::sync::Arc;
 
-use tool::{Author, BundleHash, OpHash, RulesHash, Tool, VersionHash, testing::TestTool};
+use tool::{Author, BlobHash, BundleHash, OpHash, RulesHash, Tool, VersionHash, testing::TestTool};
 use tool_store::{
-    Branch, Database, ReceivedVersionOp, RequestState, ToolStore, Version, VersionOp,
+    Branch, Database, Profile, ReceivedVersionOp, RequestState, ToolStore, Version, VersionOp,
 };
 
 const MARTA: &str = "marta";
@@ -268,29 +268,36 @@ fn the_tools_maker_alone_starts_the_group_of_its_authors() {
 }
 
 #[test]
-fn whoever_asks_to_be_an_author_is_known_by_the_name_they_give() {
+fn people_are_known_by_the_name_and_picture_they_last_gave() {
     let store = store();
-    let name = |name: &str| name.to_string();
-    let joans = Log::of(JOAN).sign(VersionOp::AskToBeAuthor { name: name("Joan") });
+    let profile = |name: &str, picture: Option<&str>| Profile {
+        name: name.to_string(),
+        avatar: picture.map(|picture| BlobHash::of(picture.as_bytes())),
+    };
+    let joans = Log::of(JOAN).sign(VersionOp::AskToBeAuthor(profile("Joan", Some("his"))));
     let request = joans.ops[0].hash;
     receive(&store, &[&joans]);
     let asked = store.versions.author_requests().unwrap();
-    assert_eq!((asked.len(), &*asked[0].name), (1, "Joan"));
+    assert_eq!((asked.len(), &*asked[0].profile.name), (1, "Joan"));
     assert!(!asked[0].is_declined);
 
     let martas = Log::of(MARTA)
-        .sign(VersionOp::AuthorName {
-            name: name("Marta"),
-        })
+        .sign(VersionOp::AuthorProfile(profile("Marta", None)))
+        .sign(VersionOp::AuthorProfile(profile("Marta", Some("hers"))))
         .sign(VersionOp::DeclineAuthor {
             request,
             seen_author_changes: Vec::new(),
         });
     receive(&store, &[&martas]);
     assert!(store.versions.author_requests().unwrap()[0].is_declined);
-    let names = store.versions.names().unwrap();
-    assert_eq!(names[&Author::fictional(MARTA)], "Marta");
-    assert_eq!(names[&Author::fictional(JOAN)], "Joan");
+    let (marta, joan) = (Author::fictional(MARTA), Author::fictional(JOAN));
+    let profiles = store.versions.profiles().unwrap();
+    assert_eq!(profiles[&marta], profile("Marta", Some("hers")));
+    assert_eq!(profiles[&joan], profile("Joan", Some("his")));
+    // His was declined, and nobody else shows it.
+    let hers = (BlobHash::of(b"hers"), marta);
+    let needed = store.versions.list_needed_avatars(&marta).unwrap();
+    assert_eq!(needed, [hers]);
 }
 
 #[test]

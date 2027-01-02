@@ -28,7 +28,7 @@ pub use stored_blobs::{MAX_BLOB_BYTES, StoredBlob, StoredBlobs};
 pub use topics::{Topic, Topics, subscribed_ids_in};
 pub use versions::{
     AuthorRequest, Branch, BranchHistory, CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE,
-    MAX_NAME_CHARS, MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, MainHistory, NeededBundle,
+    MAX_NAME_CHARS, MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, MainHistory, NeededBundle, Profile,
     PublishedVersion, ReceivedVersionOp, RequestState, SET_BRANCH_HEAD_OP_TYPE, VERSION_OP_TYPE,
     Version, VersionGraph, VersionOp, VersionRejection, VersionsStore, WITHDRAW_OP_TYPE,
     tool_authors_in,

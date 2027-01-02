@@ -1,10 +1,5 @@
 <script lang="ts">
-	import {
-		mdiAccount,
-		mdiAccountPlus,
-		mdiClockOutline,
-		mdiExitToApp,
-	} from '@mdi/js';
+	import { mdiAccountPlus, mdiClockOutline, mdiExitToApp } from '@mdi/js';
 	import { createQuery } from '@tanstack/svelte-query';
 	import {
 		Block,
@@ -16,6 +11,7 @@
 		theme,
 	} from 'framework7-svelte';
 
+	import AuthorAvatar from '../lib/AuthorAvatar.svelte';
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import PageLoading from '../lib/PageLoading.svelte';
 	import {
@@ -28,7 +24,6 @@
 	} from '../lib/authors';
 	import { messageOf } from '../lib/errors';
 	import { m } from '../lib/paraglide/messages.js';
-	import { identityQueries } from '../lib/queries/identity';
 	import { toolQueries } from '../lib/queries/tools';
 
 	let { f7route }: { f7route: { params: { toolId: string } } } = $props();
@@ -37,27 +32,15 @@
 	const toolQuery = createQuery(() => toolQueries.tool(toolId));
 	const authorsQuery = createQuery(() => toolQueries.authors(toolId));
 	const requestsQuery = createQuery(() => toolQueries.authorRequests(toolId));
-	const avatarQuery = createQuery(() => identityQueries.avatarUrl());
 	const tool = $derived(toolQuery.data);
 	const known = $derived(authorsQuery.data);
 	const requests = $derived(requestsQuery.data ?? []);
-	const myAvatarUrl = $derived(avatarQuery.data);
 	const me = $derived(known?.authors.find(author => author.isMe));
 	const others = $derived(known?.authors.filter(author => !author.isMe) ?? []);
 	const authors = $derived(me ? [me, ...others] : others);
 	// The last one stays: someone has to publish its versions.
 	const isOneOfSeveral = $derived(!!me && authors.length > 1);
 </script>
-
-{#snippet person(avatarUrl?: string | null)}
-	<span class="circle">
-		{#if avatarUrl}
-			<img src={avatarUrl} alt="" />
-		{:else}
-			<MdiIcon path={mdiAccount} size={26} />
-		{/if}
-	</span>
-{/snippet}
 
 <Page name="authors" data-testid="authors-page">
 	<Navbar title={m.tool_authors()} backLink transparent={!theme.ios} />
@@ -86,7 +69,7 @@
 						data-testid="authors-request"
 						onClick={() => tool && answerAuthorRequest(tool, request)}
 					>
-						{#snippet media()}{@render person()}{/snippet}
+						{#snippet media()}<AuthorAvatar avatar={request.avatar} />{/snippet}
 					</ListItem>
 				{/each}
 			</List>
@@ -131,9 +114,10 @@
 						onClick={() =>
 							isRemovable && tool && offerAuthorActions(tool, author)}
 					>
-						{#snippet media()}
-							{@render person(author.isMe ? myAvatarUrl : null)}
-						{/snippet}
+						{#snippet media()}<AuthorAvatar
+								avatar={author.avatar}
+								isMe={author.isMe}
+							/>{/snippet}
 						{#snippet after()}
 							<span class="role">{m.tool_author_role()}</span>
 						{/snippet}
@@ -210,15 +194,8 @@
 		width: 44px;
 		height: 44px;
 		border-radius: 50%;
-		overflow: hidden;
 		color: var(--f7-theme-color);
 		background: rgba(var(--f7-theme-color-rgb), 0.14);
-	}
-
-	.circle img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
 	}
 
 	.circle.action {

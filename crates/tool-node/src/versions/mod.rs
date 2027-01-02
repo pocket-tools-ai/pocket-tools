@@ -7,13 +7,13 @@ mod publishing;
 mod refusal;
 mod updates;
 
-pub use authors::{AuthorInfo, AuthorRequestInfo};
+pub use authors::{AuthorInfo, AuthorRequestInfo, MyProfile};
 pub use bundles_to_merge::BundlesToMerge;
 pub use known::{ChangeRequestInfo, ChangeRequestNews, KnownVersions};
 pub use merging::VersionToMerge;
 pub use refusal::VersionRefusal;
 pub use updates::{
-    NewestVersionCheck, WhyVersionIsRefused, check_author_published_in_temporary_node,
+    NewestVersionCheck, PublishedBy, WhyVersionIsRefused, look_at_published_in_temporary_node,
 };
 
 use std::sync::Arc;

@@ -6,18 +6,18 @@ use std::{
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, params};
 use serde::de::DeserializeOwned;
-use tool::{Author, BundleHash, Genesis, OpHash, RulesHash, Tool, VersionHash};
+use tool::{Author, BlobHash, BundleHash, Genesis, OpHash, RulesHash, Tool, VersionHash};
 
 use super::{
-    ASK_TO_BE_AUTHOR_OP_TYPE, AUTHOR_NAME_OP_TYPE, AuthorRequest, Branch, BranchHistory,
+    ASK_TO_BE_AUTHOR_OP_TYPE, AUTHOR_PROFILE_OP_TYPE, AuthorRequest, Branch, BranchHistory,
     CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_AUTHOR_OP_TYPE, DECLINE_OP_TYPE, MAX_NAME_CHARS,
-    MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, MainHistory, PublishedVersion, ReceivedVersionOp,
+    MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, MainHistory, Profile, PublishedVersion, ReceivedVersionOp,
     RequestState, SET_BRANCH_HEAD_OP_TYPE, START_AUTHORS_GROUP_OP_TYPE, VERSION_OP_TYPE, Version,
     VersionGraph, VersionOp, VersionRejection, WITHDRAW_OP_TYPE,
 };
 use crate::{
     Status, StoreError, StoreEvent, WriteRejection,
-    database::{SharedDatabase, corrupt_column_error, hex_column},
+    database::{SharedDatabase, corrupt_column_error, hex_column, hex_column_if_written},
     validation_order::{TopicValidator, Verdict, validate_with_dependents},
 };
 
@@ -63,13 +63,14 @@ CREATE TABLE IF NOT EXISTS tool_authors (author TEXT PRIMARY KEY) WITHOUT ROWID;
 
 /// Of `version_ops`, since a tool can have several authors: a database from before
 /// lacks them.
-const COLUMNS_OF_AUTHORS: [(&str, &str); 5] = [
+const COLUMNS_OF_AUTHORS: [(&str, &str); 6] = [
     ("is_by_an_author", "INTEGER NOT NULL DEFAULT 1"),
     // Of a new head of `main`, as JSON.
     ("takes_place_of", "TEXT"),
     ("seen_author_changes", "TEXT"),
     ("authors_group", "TEXT"),
     ("name", "TEXT"),
+    ("avatar", "TEXT"),
 ];
 
 pub(crate) fn add_missing_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -98,7 +99,7 @@ struct Stored {
 }
 
 const COLUMNS: &str = "hash, author, seq, timestamp, status, kind, version, bundle, rules, parents, change_request, title, summary, \
-     is_by_an_author, takes_place_of, seen_author_changes, authors_group, name";
+     is_by_an_author, takes_place_of, seen_author_changes, authors_group, name, avatar";
 
 #[derive(thiserror::Error, Debug)]
 #[error("a row of the versions topic is not as this database writes them")]
@@ -126,6 +127,12 @@ fn stored_op_from_row(row: &Row<'_>) -> rusqlite::Result<Stored> {
     let text = |column| {
         Ok::<_, rusqlite::Error>(row.get::<_, Option<String>>(column)?.unwrap_or_default())
     };
+    let profile = || {
+        Ok::<_, rusqlite::Error>(Profile {
+            name: text(17)?,
+            avatar: hex_column_if_written(row, 18)?,
+        })
+    };
     let op = match kind.as_str() {
         VERSION_OP_TYPE => VersionOp::Version(version_from_columns(row, 7)?),
         SET_BRANCH_HEAD_OP_TYPE => VersionOp::SetBranchHead {
@@ -149,8 +156,8 @@ fn stored_op_from_row(row: &Row<'_>) -> rusqlite::Result<Stored> {
         START_AUTHORS_GROUP_OP_TYPE => VersionOp::StartAuthorsGroup {
             creation: hex_column(row, 16)?,
         },
-        AUTHOR_NAME_OP_TYPE => VersionOp::AuthorName { name: text(17)? },
-        ASK_TO_BE_AUTHOR_OP_TYPE => VersionOp::AskToBeAuthor { name: text(17)? },
+        AUTHOR_PROFILE_OP_TYPE => VersionOp::AuthorProfile(profile()?),
+        ASK_TO_BE_AUTHOR_OP_TYPE => VersionOp::AskToBeAuthor(profile()?),
         DECLINE_AUTHOR_OP_TYPE => VersionOp::DeclineAuthor {
             request: hex_column(row, 10)?,
             seen_author_changes: list_from_column(row, 15)?,
@@ -395,14 +402,14 @@ fn author_requests_oldest_first(connection: &Connection) -> rusqlite::Result<Vec
     )?;
     let declined = requests_named_by(connection, DECLINE_AUTHOR_OP_TYPE)?;
     let requests = requests.into_iter().filter_map(|Stored { received, .. }| {
-        let VersionOp::AskToBeAuthor { name } = received.op else {
+        let VersionOp::AskToBeAuthor(profile) = received.op else {
             return None;
         };
         Some(AuthorRequest {
             hash: received.hash,
             author: received.author,
             timestamp: received.timestamp,
-            name,
+            profile,
             is_declined: declined.contains(&received.hash),
         })
     });
@@ -447,8 +454,8 @@ fn validate(
             Ok(Err(VersionRejection::NotItsMaker))
         }
         VersionOp::StartAuthorsGroup { .. } => Ok(Ok(())),
-        VersionOp::AuthorName { name } | VersionOp::AskToBeAuthor { name } => {
-            Ok(if name.chars().count() > MAX_NAME_CHARS {
+        VersionOp::AuthorProfile(profile) | VersionOp::AskToBeAuthor(profile) => {
+            Ok(if profile.name.chars().count() > MAX_NAME_CHARS {
                 Err(VersionRejection::NameTooLong)
             } else {
                 Ok(())
@@ -688,20 +695,24 @@ pub(crate) fn receive(
         }
         VersionOp::DeclineAuthor { request, .. } => (None, Some(request)),
         VersionOp::StartAuthorsGroup { .. }
-        | VersionOp::AuthorName { .. }
-        | VersionOp::AskToBeAuthor { .. } => (None, None),
+        | VersionOp::AuthorProfile(_)
+        | VersionOp::AskToBeAuthor(_) => (None, None),
     };
     let version_record = match op {
         VersionOp::Version(version) => Some(version),
+        _ => None,
+    };
+    let profile = match op {
+        VersionOp::AuthorProfile(profile) | VersionOp::AskToBeAuthor(profile) => Some(profile),
         _ => None,
     };
     let inserted = connection.execute(
         "INSERT OR IGNORE INTO version_ops
          (hash, author, seq, timestamp, status, kind, version, bundle, rules, parents,
           change_request, title, summary, is_by_an_author, takes_place_of,
-          seen_author_changes, authors_group, name)
+          seen_author_changes, authors_group, name, avatar)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                 ?18)",
+                 ?18, ?19)",
         params![
             received.hash.to_string(),
             received.author.to_string(),
@@ -735,12 +746,8 @@ pub(crate) fn receive(
                 VersionOp::StartAuthorsGroup { creation } => Some(creation.to_string()),
                 _ => None,
             },
-            match op {
-                VersionOp::AuthorName { name } | VersionOp::AskToBeAuthor { name } => {
-                    Some(name.as_str())
-                }
-                _ => None,
-            },
+            profile.map(|profile| profile.name.as_str()),
+            profile.and_then(|profile| Some(profile.avatar?.to_string())),
         ],
     )?;
     if inserted == 0 {
@@ -793,8 +800,8 @@ pub(crate) fn events_of_valid_version_ops(
                 });
             }
             VersionOp::StartAuthorsGroup { .. }
-            | VersionOp::AuthorName { .. }
-            | VersionOp::AskToBeAuthor { .. }
+            | VersionOp::AuthorProfile(_)
+            | VersionOp::AskToBeAuthor(_)
             | VersionOp::DeclineAuthor { .. } => events.push(StoreEvent::AuthorsChanged),
         }
     }
@@ -857,18 +864,22 @@ impl VersionsStore {
         })
     }
 
-    /// What each goes by: the last they said.
-    pub fn names(&self) -> Result<HashMap<Author, String>, StoreError> {
+    /// The last each has said.
+    pub fn profiles(&self) -> Result<HashMap<Author, Profile>, StoreError> {
         let said = select_ops(
             &self.database.lock().connection,
             "status = ?1 AND kind IN (?2, ?3) ORDER BY seq",
-            params![Status::Valid, AUTHOR_NAME_OP_TYPE, ASK_TO_BE_AUTHOR_OP_TYPE],
+            params![
+                Status::Valid,
+                AUTHOR_PROFILE_OP_TYPE,
+                ASK_TO_BE_AUTHOR_OP_TYPE
+            ],
         )?;
         Ok(said
             .into_iter()
             .filter_map(|stored| match stored.received.op {
-                VersionOp::AuthorName { name } | VersionOp::AskToBeAuthor { name } => {
-                    Some((stored.received.author, name))
+                VersionOp::AuthorProfile(profile) | VersionOp::AskToBeAuthor(profile) => {
+                    Some((stored.received.author, profile))
                 }
                 _ => None,
             })
@@ -938,6 +949,22 @@ impl VersionsStore {
             |row| row.get(0),
         )?;
         Ok(next)
+    }
+
+    /// Of the tool's authors and, for them, of whoever asks to be one.
+    pub fn list_needed_avatars(&self, me: &Author) -> Result<Vec<(BlobHash, Author)>, StoreError> {
+        let authors = self.tool_authors()?;
+        let mut shown: HashSet<Author> = authors.iter().copied().chain([*me]).collect();
+        if authors.contains(me) {
+            let requests = self.author_requests()?;
+            let waiting = requests.into_iter().filter(|request| !request.is_declined);
+            shown.extend(waiting.map(|request| request.author));
+        }
+        let profiles = self.profiles()?.into_iter();
+        Ok(profiles
+            .filter(|(author, _)| shown.contains(author))
+            .filter_map(|(author, profile)| Some((profile.avatar?, author)))
+            .collect())
     }
 
     /// A waiting change request brings its merge base too: an author compares the

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::*;
 use crate::{
-    OpenedInvite, ToolsChange,
+    AvatarChange, OpenedInvite, ToolsChange,
     testing::{
         Device, MemRelay, page_of, record, reopen_on_newer_version, restyled, shopping_list, until,
         wait_for_changes,
@@ -114,6 +114,58 @@ async fn one_who_is_accepted_publishes_and_leads_the_link_as_who_made_it_does() 
     assert_ne!(new, old);
     assert_eq!(marta.tools.invite_code(compra).await.unwrap(), Some(new));
     both.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn who_the_authors_are_is_shown_before_joining_and_follows_what_they_change() {
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = marta.another_device(&relay).await;
+    marta.set_name("Marta").await;
+    let avatar = |jpeg: &[u8]| AvatarChange::Replaced {
+        jpeg_base64: serde_json::to_value(Base64(jpeg.to_vec()))
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .to_string(),
+    };
+    let saving = marta.tools.save_identity("Marta", avatar(b"at home"));
+    saving.await.unwrap();
+    let compra = marta.create(shopping_list()).await;
+    let unshared = marta.tools.tool_authors(compra).await.unwrap();
+    assert_eq!(unshared.authors[0].name, None);
+
+    let code = marta.tools.invite_code(compra).await.unwrap().unwrap();
+    let OpenedInvite::ToJoin(tool) = joan.tools.open_invite(code).await.unwrap() else {
+        panic!("Joan was not invited");
+    };
+    let [by] = tool.published_by() else {
+        panic!("it has one author: {:?}", tool.published_by());
+    };
+    assert_eq!(by.name, "Marta");
+    assert_eq!(by.avatar_jpeg.as_deref(), Some(&b"at home"[..]));
+    joan.tools.install(tool).await.unwrap();
+
+    let saving = marta
+        .tools
+        .save_identity("Marta Puig", avatar(b"by the sea"));
+    saving.await.unwrap();
+    let shown = until("Joan sees her as she is now", async || {
+        let_sync(&joan, compra).await;
+        let known = joan.tools.tool_authors(compra).await.unwrap();
+        let [marta] = &known.authors[..] else {
+            return None;
+        };
+        let avatar = marta
+            .avatar
+            .filter(|_| marta.name.as_deref() == Some("Marta Puig"))?;
+        joan.tools.author_avatar_jpeg(avatar).await
+    })
+    .await;
+    assert_eq!(shown.0, b"by the sea");
+    for device in [marta, joan] {
+        device.close().await;
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

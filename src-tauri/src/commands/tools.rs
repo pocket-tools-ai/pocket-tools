@@ -1,6 +1,7 @@
+use base64::{Engine, prelude::BASE64_STANDARD};
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tool::{Author, OpHash, PreferredLanguages, ToolId};
+use tool::{Author, BlobHash, OpHash, PreferredLanguages, ToolId};
 
 use super::{CommandError, run_and_report_changed_tools};
 
@@ -91,6 +92,17 @@ pub async fn tool_authors(
     tool_id: ToolId,
 ) -> Result<ToolAuthors, CommandError> {
     Ok(tools.tool_authors(tool_id).await?)
+}
+
+/// In base64. `None` if this device does not have it.
+#[tauri::command]
+#[specta::specta]
+pub async fn author_avatar_jpeg(
+    tools: State<'_, ToolsRuntime>,
+    avatar: BlobHash,
+) -> Result<Option<String>, CommandError> {
+    let jpeg = tools.author_avatar_jpeg(avatar).await;
+    Ok(jpeg.map(|jpeg| jpeg.to_string()))
 }
 
 /// Empty for someone else's tool.
@@ -191,6 +203,14 @@ pub async fn show_tool_window(
 }
 
 #[derive(Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthorToShow {
+    name: String,
+    /// In base64.
+    avatar_jpeg: Option<String>,
+}
+
+#[derive(Serialize, specta::Type)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -203,6 +223,8 @@ pub enum ToolToInstallCheck {
         icon: Vec<u8>,
         /// A new tool of the person's own, not one they join.
         starts_empty: bool,
+        /// Its authors, as far as they have said who they are.
+        authors: Vec<AuthorToShow>,
         route: Option<String>,
     },
     AlreadyInstalled {
@@ -288,11 +310,20 @@ fn wait_for_agreement(
     let tool = checked.tool();
     let name = tool.name_for(preferred).to_string();
     let icon = tool.icon().as_str().into();
+    let authors = checked.published_by().iter().map(|author| AuthorToShow {
+        name: author.name.clone(),
+        avatar_jpeg: author
+            .avatar_jpeg
+            .as_ref()
+            .map(|jpeg| BASE64_STANDARD.encode(jpeg)),
+    });
+    let authors = authors.collect();
     ToolToInstallCheck::Pending {
         pending_id: pending.add(checked),
         name,
         icon,
         starts_empty,
+        authors,
         route,
     }
 }

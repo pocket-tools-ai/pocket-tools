@@ -37,6 +37,6 @@ pub use tool_relay::{BlobRelay, Relays};
 pub use topics::ToolTopic;
 pub use versions::{
     AuthorInfo, AuthorRequestInfo, BundlesToMerge, ChangeRequestInfo, ChangeRequestNews,
-    KnownVersions, NewestVersionCheck, VersionRefusal, VersionToMerge, VersionsTopic,
-    WhyVersionIsRefused, check_author_published_in_temporary_node,
+    KnownVersions, MyProfile, NewestVersionCheck, PublishedBy, VersionRefusal, VersionToMerge,
+    VersionsTopic, WhyVersionIsRefused, look_at_published_in_temporary_node,
 };

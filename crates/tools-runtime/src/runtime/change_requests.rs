@@ -60,7 +60,7 @@ impl ToolsRuntime {
             before.as_ref() != Some(&known)
         });
         if let Some(before) = before {
-            if known.authors != before.authors && known.is_author() {
+            if !known.has_same_authors(&before) && known.is_author() {
                 self.start_leading_invite_link_to_newest_version(tool_id);
             }
             self.tell_change_request_news(tool_id, known.change_request_news_since(&before));

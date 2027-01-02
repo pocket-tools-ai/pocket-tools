@@ -208,9 +208,17 @@ stays.
 
 - **Whoever wants to be one asks**: **Demana ser-ne autor** writes
   `ask-to-be-author`, with the name they go by in the app. The authors see it in
-  **Propostes de canvis** and in **Autors**, and accept or decline it there. Being asked, and not
+  **Notificacions** and in **Autors**, and accept or decline it there. Being asked, and not
   adding someone themselves, means that no key has to be passed around by
   hand.
+- **Their names and pictures** are `author-profile` operations, with the picture as
+  a blob of the tool. An author's device writes one as they invite someone or
+  accept another author, and again in those tools when the person changes their
+  name or picture. So a tool nobody else has says nothing of who made it. From then
+  on **whoever has the tool or its link can read them, and the relay too**: they
+  are in the open, as the versions are.
+- **Whoever is about to add a tool sees who its authors are**: the device that
+  checks it reads them on the way, and waits no more than two seconds.
 - **A name is only what somebody says of themselves.** Anyone could ask under
   somebody else's. Before they accept, the app says that an author can change the
   tool for everyone.
@@ -228,10 +236,10 @@ stays.
 - An author of the tool is a device, as anyone in it is.
 
 ```
-ask-to-be-author     { "name": <text> }
+ask-to-be-author     { "name": <text>, "avatar": <hash of a JPEG> }
 decline-author       { "request": <hash of an ask-to-be-author> }
 start-authors-group  { "creation": <hash of the operation that created it> }
-author-name          { "name": <text> }
+author-profile       { "name": <text>, "avatar": <hash of a JPEG> }
 ```
 
 The author's device publishes the first one when the tool is made. **The first
@@ -440,7 +448,7 @@ the relay, or after a few seconds.
 What it hears this way, and whatever an open tool's network hears, goes
 into one live list per tool, which the launcher subscribes to:
 
-- **For the author, the open requests**, and who wants to be an author. The **Propostes de canvis** tab has
+- **For the author, the open requests**, and who wants to be an author. The **Notificacions** tab has
   a badge with how many there are. The tab lists them
   under **Rebudes**, for every tool at once: one item per open request,
   newest first, each with the tool's name and icon, when it was sent, and
@@ -451,7 +459,7 @@ into one live list per tool, which the launcher subscribes to:
   made on an older version. Its **Revisa** opens it in the editor (see
   [Looking at one](#looking-at-one)). The sheet follows the request as it
   changes, and closes once it is answered or withdrawn.
-- **For anyone else, their own requests.** The **Propostes de canvis** tab lists all of them that aren't
+- **For anyone else, their own requests.** The **Notificacions** tab lists all of them that aren't
   withdrawn under **Enviades**, for every tool, newest first, each with its
   state, when it was sent and its title or files. Tapping one opens the same sheet as the author's, with its state as
   it changes. While it waits, its **Retira la proposta** withdraws it, after asking; an
@@ -466,7 +474,7 @@ into one live list per tool, which the launcher subscribes to:
 On a wide window (where Home's tabs go down the side) the sheet is a dialog
 in the middle of the window instead.
 
-The badge of **Propostes de canvis** also counts **answers not seen yet**:
+The badge of **Notificacions** also counts **answers not seen yet**:
 answers to the person's own requests until they have looked at them. One is
 seen once the tab shows it under **Enviades**, or its sheet opens. That is kept
 in the personal space too (`ChangeRequestAnswersSeen`, a tool's requests seen
@@ -609,7 +617,7 @@ name. Once it is cloned the app goes back to the launcher, where the clone is.
 - **A lost author key.** If no other author is left, the tool can't have new
   versions; it can be cloned.
 - **Telling of who wants to be an author by a notification.** It waits in
-  **Propostes de canvis**, and counts in its badge.
+  **Notificacions**, and counts in its badge.
 - **Carrying a tool's operations into a clone.** Writing the original's
   operations again loses who wrote them and breaks the hashes payloads refer
   to each other by; keeping them as they were means a network accepting another's
