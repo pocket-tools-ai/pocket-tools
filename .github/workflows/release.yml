@@ -74,18 +74,18 @@ jobs:
         include:
           - platform: macos-26 # Arm Macs.
             args: --target aarch64-apple-darwin
-            debug_files: target/aarch64-apple-darwin/release/einesdebutxaca target/aarch64-apple-darwin/release/einesdebutxaca.dSYM
+            debug_files: target/aarch64-apple-darwin/release/pocket-tools target/aarch64-apple-darwin/release/pocket-tools.dSYM
           - platform: macos-26 # Intel Macs.
             args: --target x86_64-apple-darwin
-            debug_files: target/x86_64-apple-darwin/release/einesdebutxaca target/x86_64-apple-darwin/release/einesdebutxaca.dSYM
+            debug_files: target/x86_64-apple-darwin/release/pocket-tools target/x86_64-apple-darwin/release/pocket-tools.dSYM
           # Not the flake's shell: an AppImage carries the libraries it was
           # built against, and those must be an ordinary distribution's.
           - platform: ubuntu-22.04
             args: --bundles appimage,deb
-            debug_files: target/release/einesdebutxaca
+            debug_files: target/release/pocket-tools
           - platform: windows-latest
             args: ""
-            debug_files: target/release/einesdebutxaca.exe target/release/*.pdb
+            debug_files: target/release/pocket-tools.exe target/release/*.pdb
     runs-on: ${{ matrix.platform }}
     env:
       MACOSX_DEPLOYMENT_TARGET: "10.15"

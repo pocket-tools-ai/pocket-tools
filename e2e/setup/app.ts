@@ -19,7 +19,7 @@ const run = promisify(execFile);
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const TARGET = process.env.CARGO_TARGET_DIR ?? path.join(ROOT, 'target');
-const BINARY = path.join(TARGET, 'debug', 'einesdebutxaca');
+const BINARY = path.join(TARGET, 'debug', 'pocket-tools');
 export const UI_TIMEOUT = 20_000;
 const QUIT_TIMEOUT = 10_000;
 
