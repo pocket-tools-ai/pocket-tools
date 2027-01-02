@@ -440,7 +440,7 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
     editor
         .change(&marta.tools, async |attempt| {
             let topic = "rules/topics/items";
-            attempt.write_file(&format!("{topic}/topic.json"), r#"{ "private": false }"#)?;
+            attempt.write_file(&format!("{topic}/topic.json"), r#"{ "group": false }"#)?;
             attempt.write_file(&format!("{topic}/ops/add-item/schema.json"),
                 r#"{ "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] }"#,
             )?;

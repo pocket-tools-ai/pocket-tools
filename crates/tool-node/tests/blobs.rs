@@ -3,7 +3,7 @@ mod fixtures;
 use std::{collections::HashSet, time::Duration};
 use tool::testing::TestTool;
 
-use fixtures::{open_list, open_list_through, set_device_blobs, until_writable};
+use fixtures::{PRIVATE, open_list, open_list_through, set_device_blobs, until_writable};
 use futures::TryStreamExt;
 use iroh_blobs::format::collection::Collection;
 use serde_json::json;
@@ -25,7 +25,7 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
     let martas = Credentials::generate();
 
     let marta = open_list_through(martas_dir.path(), &martas, &martas, Some(relay.relays())).await;
-    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_open_topic("items", "").await.unwrap();
     let picture_hash = marta
         .store_blob(picture(), "image/png", Some(items.id()))
         .await
@@ -53,7 +53,7 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
     .await;
     let mut arrived = joan.blobs().arrived();
     until_writable(&joan).await;
-    let joans_items = joan.subscribe_to_public_topic("items", "").await.unwrap();
+    let joans_items = joan.subscribe_to_open_topic("items", "").await.unwrap();
     let op = until("the operation arrives", async || {
         ops_in(&joan, joans_items.id())
             .into_iter()
@@ -106,7 +106,7 @@ async fn a_picture_the_relay_lacks_comes_from_whoever_wrote_in_the_topic() {
     let martas = Credentials::generate();
     let marta =
         open_list_through(martas_dir.path(), &martas, &martas, Some(operations_only())).await;
-    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_open_topic("items", "").await.unwrap();
     let picture_hash = marta
         .store_blob(picture(), "image/png", Some(items.id()))
         .await
@@ -123,7 +123,7 @@ async fn a_picture_the_relay_lacks_comes_from_whoever_wrote_in_the_topic() {
         .unwrap();
     let mut arrived = joan.blobs().arrived();
     until_writable(&joan).await;
-    joan.subscribe_to_public_topic("items", "").await.unwrap();
+    joan.subscribe_to_open_topic("items", "").await.unwrap();
     let shown = until("the picture arrives", async || {
         joan.read_blob(&picture_hash).await.unwrap()
     })
@@ -142,7 +142,7 @@ async fn a_picture_squatted_on_at_the_relay_comes_from_whoever_wrote_in_the_topi
     let joans_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
     let marta = open_list_through(martas_dir.path(), &martas, &martas, Some(relay.relays())).await;
-    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_open_topic("items", "").await.unwrap();
     let picture_hash = BlobHash::of(&picture());
     let larger_than_any = (tool_store::MAX_BLOB_BYTES + 1).to_le_bytes().to_vec();
     relay.insert_blob_unchecked(picture_hash, larger_than_any.into());
@@ -162,7 +162,7 @@ async fn a_picture_squatted_on_at_the_relay_comes_from_whoever_wrote_in_the_topi
         .await
         .unwrap();
     until_writable(&joan).await;
-    joan.subscribe_to_public_topic("items", "").await.unwrap();
+    joan.subscribe_to_open_topic("items", "").await.unwrap();
     let shown = until("the picture arrives", async || {
         joan.read_blob(&picture_hash).await.unwrap()
     })
@@ -177,7 +177,7 @@ async fn an_operation_can_only_name_blobs_on_the_device() {
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
     let node = open_list(dir.path(), &credentials, &credentials).await;
-    let items = node.subscribe_to_public_topic("items", "").await.unwrap();
+    let items = node.subscribe_to_open_topic("items", "").await.unwrap();
     let nowhere = BlobHash::of(b"never stored");
     let refused = items
         .publish("add-item", json!({ "text": "pa" }), vec![nowhere])
@@ -241,7 +241,7 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
     let node = open_list(dir.path(), &credentials, &credentials).await;
-    let items = node.subscribe_to_public_topic("items", "").await.unwrap();
+    let items = node.subscribe_to_open_topic("items", "").await.unwrap();
     let named = node.store_blob(picture(), "image/png", None).await.unwrap();
     items
         .publish("add-item", json!({ "text": "pa" }), vec![named])
@@ -516,7 +516,7 @@ async fn as_served(node: &ToolNode, blob: BlobHash) -> Vec<u8> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
+async fn a_blob_in_a_private_group_is_only_readable_by_its_members() {
     let relay = MemRelay::default();
     let dirs = [(); 2].map(|_| tempfile::tempdir().unwrap());
     let martas = Credentials::generate();
@@ -529,10 +529,8 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
     )
     .await;
     until_writable(&joan).await;
-    let secrets = marta.create_private_topic("secrets").await.unwrap();
-    joan.join_private_topic("secrets", secrets.id())
-        .await
-        .unwrap();
+    let secrets = marta.create_group("secrets", PRIVATE).await.unwrap();
+    joan.join_group("secrets", secrets.id()).await.unwrap();
     let joans_bundle = joan.key_bundle().await.unwrap();
     secrets
         .add_member(&joans_bundle, Access::Read)
@@ -586,13 +584,13 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
+async fn an_operation_in_a_private_group_only_names_blobs_stored_for_it() {
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
     let node = open_list(dir.path(), &credentials, &credentials).await;
-    let secrets = node.create_private_topic("secrets").await.unwrap();
-    let others = node.create_private_topic("secrets").await.unwrap();
-    let items = node.subscribe_to_public_topic("items", "").await.unwrap();
+    let secrets = node.create_group("secrets", PRIVATE).await.unwrap();
+    let others = node.create_group("secrets", PRIVATE).await.unwrap();
+    let items = node.subscribe_to_open_topic("items", "").await.unwrap();
     let in_secrets = async |blob: BlobHash| {
         secrets
             .publish("add-item", json!({ "text": "foto" }), vec![blob])
@@ -601,7 +599,7 @@ async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
 
     let plain = node.store_blob(picture(), "image/png", None).await.unwrap();
     let refused = in_secrets(plain).await.unwrap_err().to_string();
-    assert!(refused.contains("was not stored for this private topic"));
+    assert!(refused.contains("was not stored for this private group"));
     assert!(refused.contains("storeBlob(bytes, mime, { topic })"));
     let for_items = node.store_blob(picture(), "image/png", Some(items.id()));
     assert_eq!(for_items.await.unwrap(), plain);

@@ -49,7 +49,10 @@ pub(crate) const EPHEMERAL_DIR: &str = "ephemeral/";
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct TopicConfig {
-    pub(crate) private: bool,
+    // TODO: drop the old name once nobody has a tool made before groups could be
+    // public.
+    #[serde(alias = "private")]
+    pub(crate) group: bool,
 }
 
 #[derive(Default)]

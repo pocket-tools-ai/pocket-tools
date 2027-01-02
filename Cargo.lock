@@ -6189,6 +6189,7 @@ dependencies = [
  "tokio-stream",
  "tokio-util",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -10411,7 +10412,9 @@ dependencies = [
  "iroh-blobs",
  "log",
  "p2panda",
+ "p2panda-auth",
  "p2panda-core",
+ "p2panda-spaces",
  "p2panda-store",
  "serde",
  "serde_bytes",

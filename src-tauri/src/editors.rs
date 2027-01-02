@@ -13,13 +13,15 @@ use tool::{
     BundleHash, OpHash, Problem, Tool, ToolBundle, ToolId,
     api::{Access, Member},
 };
-use tool_editor::{AttemptError, Draft, SimulatedBackend, SimulatedBackendError, blank_tool_files};
+use tool_editor::{
+    AttemptError, Draft, SimulatedBackend, SimulatedBackendError, SimulatedGroup, blank_tool_files,
+};
 use tool_store::Database;
 
 pub use editor::Editor;
 use editor::{EditTarget, TriedRequest};
 use tools_runtime::{
-    ChangeRequestBundles, ToolToEdit, ToolsRuntime, ToolsRuntimeError, run_blocking,
+    ChangeRequestBundles, GroupCopy, ToolToEdit, ToolsRuntime, ToolsRuntimeError, run_blocking,
 };
 
 #[derive(thiserror::Error, Debug)]
@@ -206,7 +208,12 @@ impl Editors {
         let me = tools.me()?;
         let data = tools.copy_tool_data(tool_id).await?;
         let mut backend = SimulatedBackend::new(me, running.clone(), data.store)?;
-        for (topic_id, mut members) in data.members {
+        for GroupCopy {
+            id,
+            is_private,
+            mut members,
+        } in data.groups
+        {
             // Its members are not at hand: in the editor the person may still try
             // everything in it.
             if members.is_empty() {
@@ -215,7 +222,11 @@ impl Editors {
                     access: Access::Manage,
                 });
             }
-            backend.set_members(topic_id, members);
+            let group = SimulatedGroup {
+                is_private,
+                members,
+            };
+            backend.set_group(id, group);
         }
         let mut draft = Draft::of(running.clone()).with_problems(problems);
         let target = match change_request {

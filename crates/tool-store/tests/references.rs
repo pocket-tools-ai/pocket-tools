@@ -14,7 +14,7 @@ const SCHEMA: &str = r#"{ "type": "object" }"#;
 
 fn chain_tool() -> Arc<Tool> {
     let tool = TestTool::new()
-        .public_topic("items")
+        .open_topic("items")
         .op(
             "items",
             "add-item",
@@ -60,7 +60,7 @@ fn chain() -> Chain {
     );
     let topic = store
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id();
     Chain { store, topic }
@@ -247,7 +247,7 @@ fn an_op_naming_one_of_another_topic_waits_for_ever() {
     let elsewhere = chain
         .store
         .topics
-        .subscribe_to_public_topic("items", "elsewhere")
+        .subscribe_to_open_topic("items", "elsewhere")
         .unwrap()
         .id();
     chain.receive(steps(&chain, "joan", 0, "marta-0"));
@@ -309,7 +309,7 @@ fn a_draft_names_only_operations_this_device_has_valid_in_its_topic() {
     let elsewhere = chain
         .store
         .topics
-        .subscribe_to_public_topic("items", "elsewhere")
+        .subscribe_to_open_topic("items", "elsewhere")
         .unwrap()
         .id();
     chain

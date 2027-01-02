@@ -139,7 +139,7 @@ hash_type!(DefinitionHash);
 // It has no type for the interface, so that no command can answer one.
 hex_type_kept_from_the_interface!(
     /// Of a tool's p2panda network. Whoever has it can join, and work out the
-    /// tool's public topics, so only who has the tool may: it is in no address,
+    /// tool's open topics, so only who has the tool may: it is in no address,
     /// and nothing of it reaches a page.
     NetworkId,
     32

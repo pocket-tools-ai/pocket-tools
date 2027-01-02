@@ -34,7 +34,7 @@ pub fn shopping_list() -> TestTool {
     TestTool::new()
         .name("Compra")
         .ui("index.html", "<h1>Hola</h1>")
-        .public_topic("items")
+        .open_topic("items")
         .op(
             "items",
             "add-item",
@@ -197,7 +197,7 @@ async fn open_node(device: &Device, tool_id: ToolId) -> Arc<tool_node::ToolNode>
 /// As `(author, text)`, sorted. Leaves the tool open.
 pub async fn read_items(device: &Device, tool_id: ToolId) -> Vec<(Author, String)> {
     let node = open_node(device, tool_id).await;
-    let topic = node.subscribe_to_public_topic("items", "").await.unwrap();
+    let topic = node.subscribe_to_open_topic("items", "").await.unwrap();
     let mut items: Vec<(Author, String)> = tool_node::testing::ops_in(&node, topic.id())
         .into_iter()
         .filter(|op| op.written.op_type == "add-item")
@@ -222,7 +222,7 @@ pub async fn try_add_item(
     payload: Value,
 ) -> Result<OpHash, String> {
     let node = open_node(device, tool_id).await;
-    let topic = node.subscribe_to_public_topic("items", "").await.unwrap();
+    let topic = node.subscribe_to_open_topic("items", "").await.unwrap();
     until("the tool can be written to", async || {
         node.versions().can_write().unwrap().then_some(())
     })

@@ -22,9 +22,9 @@ app treats it differently in four things:
 - **It is not in the launcher.** `InstalledTool.isIdentityTool` tells it apart.
 - **It can't be uninstalled**: the form would have nowhere to write.
 
-The app writes `set-identity` in the private topic of type `identity`, and reads
+The app writes `set-identity` in the private group of type `identity`, and reads
 the last one: the name by itself, since the first screen waits for it, and the
-picture apart, since it takes being in the private topic again. Saving says what
+picture apart, since it takes being in the private group again. Saving says what
 becomes of the picture (`AvatarChange`), so one that could not be read stays.
 
 The tool has one language (see [translations.md](translations.md)), since the app
@@ -49,7 +49,7 @@ What the others in a tool see is **the tool's own copy**, an operation in one of
 its topics that names the picture's blob: nobody else can read the identity
 tool. The tool keeps the copy up to date. Each time it opens it asks again, and
 writes only if the name or the picture is not the one in its copy: `storeBlob`
-gives the same hash for the same picture, outside private topics.
+gives the same hash for the same picture, outside private groups.
 
 - A tool asks the first time the person does something others see, not only to
   look. One where people have to find each other, such as a chat or a game,

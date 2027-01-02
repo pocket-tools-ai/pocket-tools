@@ -7,7 +7,7 @@ fn list_tool() -> TestTool {
     TestTool::new()
         .ui("index.html", "<h1>Compra</h1>")
         .file("AGENTS.md", "# An eina de butxaca")
-        .public_topic("items")
+        .open_topic("items")
         .op(
             "items",
             "add-item",

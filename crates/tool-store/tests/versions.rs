@@ -26,7 +26,7 @@ fn op_hashes(names: &[&str]) -> Vec<OpHash> {
 fn list(validate: &str, title: &str) -> TestTool {
     TestTool::new()
         .ui("index.html", title)
-        .public_topic("items")
+        .open_topic("items")
         .op("items", "add-item", r#"{ "type": "object", "required": ["text"] }"#, validate)
         .op(
             "items",
@@ -182,7 +182,7 @@ fn add_item(hash: &str, seq: u64, text: &str, under: RulesHash) -> ReceivedOp {
 fn items(store: &ToolStore) -> TopicId {
     store
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id()
 }
@@ -379,7 +379,7 @@ fn the_versions_topic_is_not_one_of_the_tools() {
     assert!(
         store
             .topics
-            .subscribe_to_public_topic("$versions", "")
+            .subscribe_to_open_topic("$versions", "")
             .is_err()
     );
 }
@@ -989,7 +989,7 @@ fn a_topic_type_the_rules_dropped_can_not_be_opened() {
 
     let things = Arc::new(
         TestTool::new()
-            .public_topic("things")
+            .open_topic("things")
             .bundle()
             .as_version_after(&first())
             .compile()
@@ -997,7 +997,7 @@ fn a_topic_type_the_rules_dropped_can_not_be_opened() {
     );
     let reopened = ToolStore::new(things, database()).unwrap();
     assert!(matches!(
-        reopened.topics.subscribe_to_public_topic("items", ""),
+        reopened.topics.subscribe_to_open_topic("items", ""),
         Err(StoreError::UnknownTopicType(_))
     ));
     assert!(reopened.topics.subscribed().unwrap().is_empty());
@@ -1063,7 +1063,7 @@ fn every_operation_taken_in_is_told_valid_yet_or_not() {
 }
 
 #[test]
-fn what_a_device_stored_is_remembered_with_its_type_and_its_private_topic() {
+fn what_a_device_stored_is_remembered_with_its_type_and_its_private_group() {
     let store = store(first());
     let plain = tool::BlobHash::of(b"a picture");
     let encrypted = tool::BlobHash::of(b"a secret picture");
@@ -1072,11 +1072,11 @@ fn what_a_device_stored_is_remembered_with_its_type_and_its_private_topic() {
 
     let in_the_open = tool_store::StoredBlob {
         mime: "image/png".to_string(),
-        private_topic: None,
+        private_group: None,
     };
     let for_the_topic = tool_store::StoredBlob {
         mime: "image/jpeg".to_string(),
-        private_topic: Some(secrets),
+        private_group: Some(secrets),
     };
     store
         .stored_blobs

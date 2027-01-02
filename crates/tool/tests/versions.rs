@@ -7,7 +7,7 @@ use tool::{
 fn list(validate: &str) -> TestTool {
     TestTool::new()
         .ui("index.html", "<h1>Hola</h1>")
-        .public_topic("items")
+        .open_topic("items")
         .op(
             "items",
             "add-item",
@@ -253,7 +253,7 @@ fn the_past_is_not_an_edits_to_write() {
     let edited = list(SHORT_TEXT)
         .file(
             &format!("history/{}/topics/items/topic.json", "11".repeat(32)),
-            r#"{ "private": true }"#,
+            r#"{ "group": true }"#,
         )
         .file(
             "genesis.json",
@@ -294,24 +294,24 @@ fn earlier_rules_must_hash_to_their_folders_name() {
 }
 
 #[test]
-fn a_topic_type_stays_public_or_private() {
+fn a_topic_type_stays_open_or_a_group() {
     let first = authored(list(ANY_TEXT));
-    let made_private = TestTool::new().private_topic("items");
+    let made_private = TestTool::new().group_topic("items");
     let refused = made_private.bundle().as_version_after(&first).compile();
     assert!(
-        matches!(&refused, Err(ToolError(problems)) if problems[0].kind == ProblemKind::PrivacyChanged("public")),
+        matches!(&refused, Err(ToolError(problems)) if problems[0].kind == ProblemKind::GroupChanged("open")),
         "{refused:?}"
     );
     let next = TestTool::new()
-        .public_topic("things")
+        .open_topic("things")
         .bundle()
         .as_version_after(&first)
         .compile()
         .unwrap();
-    assert_eq!(next.is_private("items"), None);
+    assert_eq!(next.is_group("items"), None);
     assert!(next.topic_id("items", "").is_err());
     assert!(next.topic_id("nothing", "").is_err());
-    assert_eq!(next.is_private("things"), Some(false));
+    assert_eq!(next.is_group("things"), Some(false));
     assert!(
         next.rules(&first.rules_hash())
             .unwrap()

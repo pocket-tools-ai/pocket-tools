@@ -112,16 +112,16 @@ impl TestTool {
         self.file(&layout::ui_path(path), contents)
     }
 
-    pub fn public_topic(self, topic_type: &str) -> Self {
+    pub fn open_topic(self, topic_type: &str) -> Self {
         self.topic(topic_type, false)
     }
 
-    pub fn private_topic(self, topic_type: &str) -> Self {
+    pub fn group_topic(self, topic_type: &str) -> Self {
         self.topic(topic_type, true)
     }
 
-    pub fn topic(self, topic_type: &str, private: bool) -> Self {
-        let config = format!(r#"{{ "private": {private} }}"#);
+    pub fn topic(self, topic_type: &str, group: bool) -> Self {
+        let config = format!(r#"{{ "group": {group} }}"#);
         self.file(&format!("rules/topics/{topic_type}/topic.json"), config)
     }
 

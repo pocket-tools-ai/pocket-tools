@@ -19,12 +19,12 @@ use tool_store::{ChangeRequest, ReceivedVersionOp, StoreError, ToolStore, Versio
 use crate::{
     Blobs, ToolNodeError,
     ingest::ingest_arriving_operations,
-    open_topic::{SyncingPublicTopic, Task},
+    open_topic::{SyncingOpenTopic, Task},
     p2panda_ids::{author, op_hash},
 };
 
 pub struct VersionsTopic {
-    topic: SyncingPublicTopic<VersionOp>,
+    topic: SyncingOpenTopic<VersionOp>,
     _ingesting: Task,
     store: ToolStore,
     blobs: Blobs,
@@ -40,7 +40,7 @@ impl VersionsTopic {
     ) -> Result<Self, ToolNodeError> {
         let (store, blobs) = (store.clone(), blobs.clone());
         let topic_id = store.tool().versions_topic_id();
-        let (topic, operations) = SyncingPublicTopic::open(p2panda, topic_id).await?;
+        let (topic, operations) = SyncingOpenTopic::open(p2panda, topic_id).await?;
         let ingesting =
             ingest_arriving_operations(store.clone(), topic_id, operations, ingest_version);
         Ok(VersionsTopic {

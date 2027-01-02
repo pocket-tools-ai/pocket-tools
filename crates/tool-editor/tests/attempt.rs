@@ -12,7 +12,7 @@ fn shopping_list() -> Arc<Tool> {
     let files = TestTool::new()
         .name("Compra")
         .ui("index.html", "<h1>Hola</h1>")
-        .public_topic("items")
+        .open_topic("items")
         .op(
             "items",
             "add-item",
@@ -34,7 +34,7 @@ fn an_example() -> Files {
         .ui("index.html", "<h1>Tasques</h1>")
         .ui("lib/library.js", "a library")
         .file("AGENTS.md", "How it is built")
-        .public_topic("comments")
+        .open_topic("comments")
         .op(
             "comments",
             "add-comment",

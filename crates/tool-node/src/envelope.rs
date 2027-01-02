@@ -1,4 +1,4 @@
-use p2panda::operation::Header;
+use p2panda::{Hash, operation::Header};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tool::{Author, BlobHash, Op, RulesHash, TopicId, WrittenOp};
@@ -14,6 +14,11 @@ pub(crate) struct Envelope {
     pub payload: Value,
     pub blobs: Vec<tool::BlobHash>,
     pub rules: RulesHash,
+    /// Only in a public group: the newest changes of its members that the author
+    /// had seen, which say whether they could write. In a private one, p2panda
+    /// keeps it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seen_member_changes: Vec<Hash>,
 }
 
 pub(crate) fn ingest_envelope(
@@ -61,5 +66,6 @@ pub(crate) fn validated_envelope_to_publish(
         payload,
         blobs,
         rules,
+        seen_member_changes: Vec::new(),
     })
 }

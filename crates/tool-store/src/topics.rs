@@ -9,7 +9,7 @@ use crate::{
     database::{SharedDatabase, hex_column},
 };
 
-// `key` is null for a private topic: p2panda gives it its id, not the tool.
+// `key` is null for a group: p2panda gives it its id, not the tool.
 pub(crate) const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS topics (
     position INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS topics (
 ";
 
 /// Which kind it is was settled when this device subscribed: rules that later
-/// make its type private, or no longer, don't change it.
+/// make its type a group, or no longer, don't change it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -28,29 +28,26 @@ CREATE TABLE IF NOT EXISTS topics (
     rename_all_fields = "camelCase"
 )]
 pub enum Topic {
-    // Tools know this kind as `open`.
-    #[serde(rename = "open")]
-    Public {
+    Open {
         id: TopicId,
         topic_type: String,
         /// Empty for the one topic of its type the whole tool shares.
         key: String,
     },
-    // Tools read it by this name.
-    #[serde(rename = "space")]
-    Private { id: TopicId, topic_type: String },
+    /// Whether it is private is the group's to say, and for the node to know.
+    Group { id: TopicId, topic_type: String },
 }
 
 impl Topic {
     pub fn id(&self) -> TopicId {
         match self {
-            Topic::Public { id, .. } | Topic::Private { id, .. } => *id,
+            Topic::Open { id, .. } | Topic::Group { id, .. } => *id,
         }
     }
 
     pub fn topic_type(&self) -> &str {
         match self {
-            Topic::Public { topic_type, .. } | Topic::Private { topic_type, .. } => topic_type,
+            Topic::Open { topic_type, .. } | Topic::Group { topic_type, .. } => topic_type,
         }
     }
 }
@@ -66,45 +63,45 @@ impl Topics {
         Topics { tool, database }
     }
 
-    pub fn subscribe_to_public_topic(
+    pub fn subscribe_to_open_topic(
         &self,
         topic_type: &str,
         key: &str,
     ) -> Result<Topic, StoreError> {
-        if self.is_private(topic_type)? {
-            return Err(StoreError::PrivateTopicType(topic_type.to_string()));
+        if self.is_group(topic_type)? {
+            return Err(StoreError::GroupTopicType(topic_type.to_string()));
         }
-        self.subscribe(Topic::Public {
+        self.subscribe(Topic::Open {
             id: self.tool.topic_id(topic_type, key)?,
             topic_type: topic_type.to_string(),
             key: key.to_string(),
         })
     }
 
-    pub fn subscribe_to_private_topic(
+    pub fn subscribe_to_group(
         &self,
         topic_type: &str,
         topic_id: TopicId,
     ) -> Result<Topic, StoreError> {
-        if !self.is_private(topic_type)? {
-            return Err(StoreError::PublicTopicType(topic_type.to_string()));
+        if !self.is_group(topic_type)? {
+            return Err(StoreError::OpenTopicType(topic_type.to_string()));
         }
-        self.subscribe(Topic::Private {
+        self.subscribe(Topic::Group {
             id: topic_id,
             topic_type: topic_type.to_string(),
         })
     }
 
-    pub fn is_private(&self, topic_type: &str) -> Result<bool, StoreError> {
+    pub fn is_group(&self, topic_type: &str) -> Result<bool, StoreError> {
         self.tool
-            .is_private(topic_type)
+            .is_group(topic_type)
             .ok_or_else(|| UnknownOpType::TopicType(topic_type.to_string()).into())
     }
 
     fn subscribe(&self, topic: Topic) -> Result<Topic, StoreError> {
         let key = match &topic {
-            Topic::Public { key, .. } => Some(key.as_str()),
-            Topic::Private { .. } => None,
+            Topic::Open { key, .. } => Some(key.as_str()),
+            Topic::Group { .. } => None,
         };
         self.database.lock().connection.execute(
             "INSERT OR IGNORE INTO topics (topic, topic_type, key) VALUES (?1, ?2, ?3)",
@@ -138,12 +135,12 @@ impl Topics {
                 let id = hex_column(row, 0)?;
                 let topic_type = row.get(1)?;
                 Ok(match row.get::<_, Option<String>>(2)? {
-                    Some(key) => Topic::Public {
+                    Some(key) => Topic::Open {
                         id,
                         topic_type,
                         key,
                     },
-                    None => Topic::Private { id, topic_type },
+                    None => Topic::Group { id, topic_type },
                 })
             })?
             .collect::<Result<Vec<Topic>, _>>()?;

@@ -15,7 +15,7 @@ const SCHEMA: &str = r#"{ "type": "object" }"#;
 
 fn list_with_thanks() -> Arc<Tool> {
     let tool = TestTool::new()
-        .public_topic("items")
+        .open_topic("items")
         .op(
             "items",
             "add-item",
@@ -129,7 +129,7 @@ fn accepted_by_a_device<'a>(
     );
     let topic = store
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id();
     for arrived in as_they_arrive {

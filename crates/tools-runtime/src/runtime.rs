@@ -36,7 +36,7 @@ pub use bridged_calls::{
 pub use broken_tools::{BrokenTool, ToolToEdit};
 pub use change_requests::{MyChangeRequest, RequestWording};
 pub use changes::{ToolsChange, ToolsSnapshot};
-pub use data_copy::DataCopy;
+pub use data_copy::{DataCopy, GroupCopy};
 pub use external_domains::{
     ExternalDomainError, ExternalDomainIcon, ExternalDomainPermission, ExternalDomainToDecide,
 };

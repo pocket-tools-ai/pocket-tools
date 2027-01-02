@@ -43,9 +43,9 @@ in, and now and then:
 There is one kind of thing throughout: a blob. A bundle is its list, and
 then, once the list is there, the files it names.
 
-## Private topics
+## Private groups
 
-A blob for a private topic is encrypted to the topic's space as it is
+A blob for a private group is encrypted to the topic's space as it is
 stored, as Dash Chat does for media: `storeBlob` is told the topic. Its hash
 is the ciphertext's; only members can read it, and the relay and everyone
 else in the network only ever hold ciphertext. An operation in a private
@@ -79,10 +79,10 @@ above:
 
 - **What kind of bytes a blob is.** An operation names hashes and nothing
   else, so the type `storeBlob` is given stays on the device that stored it,
-  beside the private topic it was encrypted for, if any. Elsewhere the app
+  beside the private group it was encrypted for, if any. Elsewhere the app
   works out the type from the bytes (and SVG from its text) when it shows
   the blob.
-- **A blob in a private topic** is encrypted once, when it is stored: the
+- **A blob in a private group** is encrypted once, when it is stored: the
   mutation has a hash that stands for it until then, and what is published names
   the one it got. A device that stored a blob knows which topic
   decrypts it; one that received it finds the topic from the operation that
@@ -127,7 +127,7 @@ above:
   down is not handed to it again while the node runs. It asks every two
   seconds while operations come or go, and less and less often while none
   do, down to every half minute; the store ingesting an operation, a
-  topic opening and a private topic's members changing ask at once. A blob
+  topic opening and a private group's members changing ask at once. A blob
   is asked of the relay in one request, which starts with its size and
   stops there if it is over the cap.
 - **Installing from a link** fetches the bundle's files from the relay a few

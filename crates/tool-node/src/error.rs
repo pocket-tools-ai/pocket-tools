@@ -1,5 +1,5 @@
 use tool::{
-    Author, BlobHash, BundleHash, TopicId, api::NotStoredForPrivateTopic,
+    Author, BlobHash, BundleHash, TopicId, api::NotStoredForPrivateGroup,
     queries_and_mutations::CodeError,
 };
 use tool_store::{EphemeralRefusal, MAX_BLOB_BYTES, StoreError};
@@ -20,32 +20,34 @@ pub enum ToolNodeError {
     NotProcessed,
     #[error("the operation could not be published: p2panda did not keep it")]
     NotKept,
-    #[error("the operation could not be published: {}", NotStoredForPrivateTopic(*.0))]
-    NotStoredForPrivateTopic(BlobHash),
+    #[error("the operation could not be published: {}", NotStoredForPrivateGroup(*.0))]
+    NotStoredForPrivateGroup(BlobHash),
     #[error("the relay could not be reached: {0}")]
     Relay(#[source] Cause),
     #[error("the relay could not be reached: there is no relay")]
     NoRelay,
-    #[error("the private topic could not be reached: {0}")]
-    Space(#[source] Cause),
+    #[error("the group could not be reached: {0}")]
+    Group(#[source] Cause),
     #[error("this device is not in that topic yet")]
     NotInTopicYet,
-    #[error("{0} is not private")]
-    NotPrivate(TopicId),
-    #[error("that is not a key bundle")]
-    NotAKeyBundle,
+    #[error("{0} is not a group: it has no members")]
+    NotAGroup(TopicId),
+    #[error("that is nobody's id nor a key bundle")]
+    NotAMemberToAdd,
+    #[error("a private group needs the key bundle of whoever is added, not only their id")]
+    NeedsKeyBundle,
     #[error("{0} is nobody's key")]
     NobodysKey(Author),
-    #[error("this device may only read in this private topic")]
+    #[error("this device may only read in this group")]
     MayNotWrite,
-    #[error("this device may not manage this private topic")]
+    #[error("this device may not manage this group")]
     MayNotManage,
-    #[error("{0} is in this private topic already")]
+    #[error("{0} is in this group already")]
     AlreadyMember(Author),
-    #[error("{0} is not in this private topic")]
+    #[error("{0} is not in this group")]
     NotAMember(Author),
     #[error(
-        "the short-lived message was not sent: only members who may write in a private topic can send in it"
+        "the short-lived message was not sent: only members who may write in a group can send in it"
     )]
     MayNotSend,
     #[error(transparent)]
@@ -99,8 +101,8 @@ impl ToolNodeError {
         ToolNodeError::Relay(cause.into())
     }
 
-    pub(crate) fn space(cause: impl Into<Cause>) -> Self {
-        ToolNodeError::Space(cause.into())
+    pub(crate) fn group(cause: impl Into<Cause>) -> Self {
+        ToolNodeError::Group(cause.into())
     }
 
     pub(crate) fn blobs(cause: impl Into<Cause>) -> Self {

@@ -20,7 +20,7 @@ bucket of blobs, all in `supabase/migrations`; and two Edge Functions, in
 
 Every log change is numbered, so a device asks only what changed since it
 last asked about each topic it has open, not how far every log goes. Every
-device still checks what it takes in, and blobs in private topics are
+device still checks what it takes in, and blobs in private groups are
 encrypted before they leave it.
 
 You need the `supabase` CLI and the Rust toolchain, which the dev shell has,

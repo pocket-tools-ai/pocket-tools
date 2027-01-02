@@ -296,7 +296,7 @@ fn a_query_called_twice_runs_once_until_something_is_written() {
             "export function mutate({ writes }, ctx) {
                 ctx.query('logs');
                 ctx.query('logs');
-                if (writes) ctx.createSpace('items');
+                if (writes) ctx.createGroup('items', { private: true });
                 ctx.query('logs');
                 return null;
             }",

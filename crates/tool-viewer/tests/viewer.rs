@@ -55,14 +55,14 @@ fn list_showing(credentials: &Credentials, page: &str) -> Arc<Tool> {
         .file("translations/ca.json", r#"{ "messages": { "add": "Afegeix" } }"#)
         .file("translations/en.json", r#"{ "messages": { "add": "Add" } }"#)
         .ui("index.html", page)
-        .public_topic("items")
+        .open_topic("items")
         .op(
             "items",
             "add-item",
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
         )
-        .private_topic("secrets")
+        .group_topic("secrets")
         .op(
             "secrets",
             "add-item",
@@ -106,7 +106,7 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
         node.versions().publish_first_version().await.unwrap();
     }
     node.blobs().upload_bundle(bundle).await.unwrap();
-    let items = node.subscribe_to_public_topic("items", "").await.unwrap();
+    let items = node.subscribe_to_open_topic("items", "").await.unwrap();
     if publish {
         items
             .publish("add-item", json!({ "text": "pomes" }), vec![])

@@ -21,7 +21,7 @@ fn failed(error: impl std::fmt::Display) -> ToolNodeError {
 
 impl Membership {
     pub(crate) async fn encrypt_blob(&self, plaintext: &[u8]) -> Result<Vec<u8>, ToolNodeError> {
-        let space = self.wait_until_joined().await?;
+        let space = self.wait_for_space().await?;
         let deadline = tokio::time::Instant::now() + SECRET_WAIT;
         loop {
             let encrypted = space
@@ -46,7 +46,7 @@ impl Membership {
     }
 
     pub(crate) async fn decrypt_blob(&self, blob: &[u8]) -> Result<Vec<u8>, ToolNodeError> {
-        let space = self.wait_until_joined().await?;
+        let space = self.wait_for_space().await?;
         if blob.len() < SECRET_ID_LEN + NONCE_LEN {
             return Err(ToolNodeError::NotAnEncryptedBlob);
         }

@@ -1,9 +1,9 @@
 mod calls;
 
 pub use calls::{
-    ApiCall, Base64, CallToOtherTools, CreateOperationOptions, ExternalPageCall, HostCall,
-    HttpRequest, InputFile, NodeCall, ONLY_OWN_CODE_CALLS_OTHER_TOOLS, OneToolOptions, OwnCodeCall,
-    StoreBlobOptions, StoreCall,
+    ApiCall, Base64, CallToOtherTools, CreateGroupOptions, CreateOperationOptions,
+    ExternalPageCall, HostCall, HttpRequest, InputFile, NodeCall, ONLY_OWN_CODE_CALLS_OTHER_TOOLS,
+    OneToolOptions, OwnCodeCall, StoreBlobOptions, StoreCall,
 };
 
 use serde::{Deserialize, Serialize};
@@ -94,9 +94,9 @@ pub struct Member {
 
 #[derive(thiserror::Error, Debug, Clone, Copy, PartialEq, Eq)]
 #[error(
-    "the blob {0} was not stored for this private topic: store it with storeBlob(bytes, mime, {{ topic }})"
+    "the blob {0} was not stored for this private group: store it with storeBlob(bytes, mime, {{ topic }})"
 )]
-pub struct NotStoredForPrivateTopic(pub BlobHash);
+pub struct NotStoredForPrivateGroup(pub BlobHash);
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct CalledToolResult {

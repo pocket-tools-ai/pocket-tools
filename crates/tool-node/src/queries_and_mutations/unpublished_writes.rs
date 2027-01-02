@@ -16,7 +16,7 @@ use tool_store::{Database, MAX_BLOB_BYTES, StoreError, ToolStore, Topic};
 
 use crate::{
     ToolNode, ToolNodeError,
-    topics::{new_private_topic_id, owner_of_key_bundle},
+    topics::{MemberToAdd, NewGroup, new_private_group_id},
 };
 
 /// What a mutation has written so far in one tool, in a copy of its data that
@@ -29,9 +29,11 @@ pub struct UnpublishedWrites {
 
 struct Written {
     copy: ToolStore,
-    /// Only of the private topics whose members it changed, or that it started or
+    /// Only of the groups whose members it changed, or that it started or
     /// joined.
     members: HashMap<TopicId, Vec<Member>>,
+    /// Whether each group it started is private.
+    started_groups: HashMap<TopicId, bool>,
     writes: Vec<Write>,
 }
 
@@ -43,13 +45,16 @@ struct Write {
 
 enum WhatToWrite {
     Subscription(Topic),
-    NewPrivateTopic {
+    NewGroup {
+        /// The final one too, unless the group is public: then it is known once
+        /// what creates it is signed.
         id: TopicId,
         topic_type: String,
+        private: bool,
     },
     NewMember {
         topic_id: TopicId,
-        key_bundle: String,
+        new_member: String,
         access: Access,
     },
     RemovedMember {
@@ -57,7 +62,7 @@ enum WhatToWrite {
         member: Author,
     },
     Blob {
-        /// The final one too, unless it is of a private topic: then it is known
+        /// The final one too, unless it is of a private group: then it is known
         /// once the bytes are encrypted.
         hash: BlobHash,
         blob: InputFile,
@@ -114,6 +119,7 @@ impl UnpublishedWrites {
             written: Mutex::new(Written {
                 copy,
                 members: HashMap::new(),
+                started_groups: HashMap::new(),
                 writes: Vec::new(),
             }),
         })
@@ -171,27 +177,29 @@ impl UnpublishedWrites {
                 let id = node.tool().topic_id(&topic_type, &key);
                 let id = id.map_err(StoreError::from)?;
                 self.subscribe(&id, |copy| {
-                    copy.topics.subscribe_to_public_topic(&topic_type, &key)
+                    copy.topics.subscribe_to_open_topic(&topic_type, &key)
                 })?;
                 json!(id)
             }
-            HostCall::JoinSpace {
+            HostCall::JoinGroup {
                 topic_type,
                 topic_id,
             } => {
                 self.subscribe(&topic_id, |copy| {
-                    copy.topics
-                        .subscribe_to_private_topic(&topic_type, topic_id)
+                    copy.topics.subscribe_to_group(&topic_type, topic_id)
                 })?;
                 json!(topic_id)
             }
-            HostCall::CreateSpace { topic_type } => json!(self.create_private_topic(topic_type)?),
+            HostCall::CreateGroup {
+                topic_type,
+                options,
+            } => json!(self.create_group(topic_type, options.private)?),
             HostCall::GetMembers { topic_id } => json!(self.members(node, &topic_id)?),
             HostCall::AddMember {
                 topic_id,
-                key_bundle,
+                member,
                 access,
-            } => json!(self.add_member(node, topic_id, key_bundle, access)?),
+            } => json!(self.add_member(node, topic_id, member, access)?),
             HostCall::RemoveMember { topic_id, member } => {
                 self.remove_member(node, topic_id, member)?;
                 Value::Null
@@ -225,31 +233,48 @@ impl UnpublishedWrites {
         if is_known {
             return Ok(());
         }
-        if let Topic::Private { .. } = topic {
-            // Until someone in it adds this device.
+        if let Topic::Group { .. } = topic {
+            // Until it arrives or, if it is private, someone in it adds this device.
             written.members.insert(*id, Vec::new());
         }
         self.write_later(&mut written, WhatToWrite::Subscription(topic));
         Ok(())
     }
 
-    fn create_private_topic(&self, topic_type: String) -> Result<TopicId, ToolNodeError> {
+    fn create_group(&self, topic_type: String, private: bool) -> Result<TopicId, ToolNodeError> {
         let mut written = self.written();
-        let id = new_private_topic_id();
-        written
-            .copy
-            .topics
-            .subscribe_to_private_topic(&topic_type, id)?;
+        let id = new_private_group_id();
+        written.copy.topics.subscribe_to_group(&topic_type, id)?;
         let only_me = Member {
             member: self.me,
             access: Access::Manage,
         };
         written.members.insert(id, vec![only_me]);
+        written.started_groups.insert(id, private);
         self.write_later(
             &mut written,
-            WhatToWrite::NewPrivateTopic { id, topic_type },
+            WhatToWrite::NewGroup {
+                id,
+                topic_type,
+                private,
+            },
         );
         Ok(id)
+    }
+
+    /// One that has not said yet counts as private, which asks for more.
+    fn is_private(&self, node: &ToolNode, id: &TopicId) -> Result<bool, ToolNodeError> {
+        let written = self.written();
+        if let Topic::Open { .. } = written.topic(id)? {
+            return Ok(false);
+        }
+        if let Some(private) = written.started_groups.get(id) {
+            return Ok(*private);
+        }
+        let open = node.topics.get(id);
+        Ok(open
+            .and_then(|open| open.is_private_if_known())
+            .unwrap_or(true))
     }
 
     fn members(&self, node: &ToolNode, id: &TopicId) -> Result<Vec<Member>, ToolNodeError> {
@@ -257,8 +282,8 @@ impl UnpublishedWrites {
         if let Some(members) = written.members.get(id) {
             return Ok(members.clone());
         }
-        if let Topic::Public { .. } = written.topic(id)? {
-            return Err(ToolNodeError::NotPrivate(*id));
+        if let Topic::Open { .. } = written.topic(id)? {
+            return Err(ToolNodeError::NotAGroup(*id));
         }
         Ok(node.get_open_topic(id)?.members()?.borrow().clone())
     }
@@ -280,11 +305,15 @@ impl UnpublishedWrites {
         &self,
         node: &ToolNode,
         topic_id: TopicId,
-        key_bundle: String,
+        new_member: String,
         access: Access,
     ) -> Result<Author, ToolNodeError> {
         let mut members = self.members_if_manager(node, &topic_id)?;
-        let member = owner_of_key_bundle(&key_bundle)?;
+        let to_add: MemberToAdd = new_member.parse()?;
+        if matches!(to_add, MemberToAdd::Id(_)) && self.is_private(node, &topic_id)? {
+            return Err(ToolNodeError::NeedsKeyBundle);
+        }
+        let member = to_add.author();
         if members.iter().any(|other| other.member == member) {
             return Err(ToolNodeError::AlreadyMember(member));
         }
@@ -294,7 +323,7 @@ impl UnpublishedWrites {
         written.members.insert(topic_id, members);
         let what = WhatToWrite::NewMember {
             topic_id,
-            key_bundle,
+            new_member,
             access,
         };
         self.write_later(&mut written, what);
@@ -330,7 +359,7 @@ impl UnpublishedWrites {
     fn check_may_write(&self, node: &ToolNode, id: &TopicId) -> Result<(), ToolNodeError> {
         let access_of_me = {
             let written = self.written();
-            if let Topic::Public { .. } = written.topic(id)? {
+            if let Topic::Open { .. } = written.topic(id)? {
                 return Ok(());
             }
             written.members.get(id).map(|members| {
@@ -352,45 +381,50 @@ impl UnpublishedWrites {
         topic_id: &TopicId,
         blobs: &[BlobHash],
     ) -> Result<(), ToolNodeError> {
-        let (published, is_private) = {
+        let is_private = self.is_private(node, topic_id)?;
+        let published = {
             let written = self.written();
-            let is_private = matches!(written.topic(topic_id)?, Topic::Private { .. });
             let mut published = Vec::new();
             for blob in blobs {
                 match written.unpublished_blob(blob) {
                     Some((_, for_topic)) if is_private && for_topic != Some(*topic_id) => {
-                        return Err(ToolNodeError::NotStoredForPrivateTopic(*blob));
+                        return Err(ToolNodeError::NotStoredForPrivateGroup(*blob));
                     }
                     Some(_) => {}
                     None => published.push(*blob),
                 }
             }
-            (published, is_private)
+            published
         };
         if let Some(topic) = node.topics.get(topic_id) {
             return topic.check_can_name(&published).await;
         }
         node.topics.blobs.has_all(&published).await?;
         match published.first() {
-            Some(blob) if is_private => Err(ToolNodeError::NotStoredForPrivateTopic(*blob)),
+            Some(blob) if is_private => Err(ToolNodeError::NotStoredForPrivateGroup(*blob)),
             _ => Ok(()),
         }
     }
 
     pub(super) fn store_blob(
         &self,
+        node: &ToolNode,
         blob: InputFile,
         topic: Option<TopicId>,
     ) -> Result<BlobHash, ToolNodeError> {
         if blob.bytes.0.len() as u64 > MAX_BLOB_BYTES {
             return Err(ToolNodeError::BlobTooLarge);
         }
-        let mut written = self.written();
-        let topic_to_name_it = topic.map(|topic| written.topic(&topic)).transpose()?;
-        let hash = match topic_to_name_it {
-            Some(Topic::Private { .. }) => BlobHash::of(new_private_topic_id().as_bytes()),
-            _ => BlobHash::of(&blob.bytes.0),
+        let for_private_group = match &topic {
+            Some(topic) => self.is_private(node, topic)?,
+            None => false,
         };
+        let hash = if for_private_group {
+            BlobHash::of(new_private_group_id().as_bytes())
+        } else {
+            BlobHash::of(&blob.bytes.0)
+        };
+        let mut written = self.written();
         self.write_later(&mut written, WhatToWrite::Blob { hash, blob, topic });
         Ok(hash)
     }
@@ -481,7 +515,7 @@ impl WhatToWrite {
         final_hashes: &mut FinalHashes,
     ) -> Result<(), ToolNodeError> {
         match self {
-            WhatToWrite::Subscription(Topic::Public {
+            WhatToWrite::Subscription(Topic::Open {
                 id,
                 topic_type,
                 key,
@@ -489,24 +523,36 @@ impl WhatToWrite {
                 // Its key may be the hash of something just written, and its id
                 // comes from it.
                 let key: String = final_hashes.put_in_one(&key);
-                let topic = node.subscribe_to_public_topic(&topic_type, &key).await?;
+                let topic = node.subscribe_to_open_topic(&topic_type, &key).await?;
                 final_hashes.add(id, topic.id());
             }
-            WhatToWrite::Subscription(Topic::Private { id, topic_type }) => {
-                node.join_private_topic(&topic_type, id).await?;
+            WhatToWrite::Subscription(Topic::Group { id, topic_type }) => {
+                node.join_group(&topic_type, id).await?;
             }
-            WhatToWrite::NewPrivateTopic { id, topic_type } => {
-                node.topics.create_private(&topic_type, id).await?;
+            WhatToWrite::NewGroup {
+                id,
+                topic_type,
+                private,
+            } => {
+                let group = if private {
+                    NewGroup::Private(id)
+                } else {
+                    NewGroup::Public
+                };
+                let topic = node.topics.create_group(&topic_type, group).await?;
+                final_hashes.add(id, topic.id());
             }
             WhatToWrite::NewMember {
                 topic_id,
-                key_bundle,
+                new_member,
                 access,
             } => {
+                let topic_id = final_hashes.put_in_one(&topic_id);
                 let topic = node.get_open_topic(&topic_id)?;
-                topic.add_member(&key_bundle, access).await?;
+                topic.add_member(&new_member, access).await?;
             }
             WhatToWrite::RemovedMember { topic_id, member } => {
+                let topic_id = final_hashes.put_in_one(&topic_id);
                 node.get_open_topic(&topic_id)?
                     .remove_member(&member)
                     .await?;

@@ -92,7 +92,7 @@ pub fn list_tool(style: &str) -> Arc<Tool> {
 pub fn list_tool_of(author: Author, style: &str) -> Arc<Tool> {
     let files = TestTool::new()
         .ui("style.css", style)
-        .public_topic("items")
+        .open_topic("items")
         .op(
             "items",
             "add-item",
@@ -111,7 +111,7 @@ pub fn list_tool_of(author: Author, style: &str) -> Arc<Tool> {
             "typing",
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
         )
-        .private_topic("secrets")
+        .group_topic("secrets")
         .ephemeral(
             "secrets",
             "typing",

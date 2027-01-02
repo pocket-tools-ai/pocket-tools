@@ -18,4 +18,6 @@ pub use draft::Draft;
 pub use merge::{Conflict, Merged, merge};
 pub use naming::renamed;
 pub use render::{PageFinding, RenderOutcome, RenderReport};
-pub use simulated_backend::{AnswerWithEvents, SimulatedBackend, SimulatedBackendError};
+pub use simulated_backend::{
+    AnswerWithEvents, SimulatedBackend, SimulatedBackendError, SimulatedGroup,
+};

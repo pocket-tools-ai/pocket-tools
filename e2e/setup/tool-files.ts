@@ -505,7 +505,7 @@ const CHANGES = {
 			path.join(tool, rules('items')),
 			path.join(tool, rules('lists')),
 		);
-		write(tool, rules('lists/topic.json'), '{ "private": true }\n');
+		write(tool, rules('lists/topic.json'), '{ "group": true }\n');
 		write(
 			tool,
 			rules('lists/ephemeral/typing/schema.json'),

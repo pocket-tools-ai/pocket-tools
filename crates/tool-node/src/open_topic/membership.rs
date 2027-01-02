@@ -7,51 +7,85 @@ use tool::{
     api::{Access, Member},
 };
 
+use super::public_group::PublicGroup;
 use crate::{Envelope, ToolNodeError, p2panda_ids::author};
 
 const JOIN_WAIT: Duration = Duration::from_secs(10);
 
+#[derive(Clone)]
+pub(crate) enum Group {
+    /// This device is in it.
+    Private(Arc<Space<Envelope>>),
+    Public(Arc<PublicGroup>),
+}
+
 #[derive(Default)]
-enum Joining {
+enum Opening {
     #[default]
     Waiting,
-    Joined(Arc<Space<Envelope>>),
+    Found(Group),
     /// p2panda waits again only once the topic is opened again.
     GaveUp,
 }
 
 #[derive(Default)]
 pub(crate) struct Membership {
-    joining: watch::Sender<Joining>,
+    opening: watch::Sender<Opening>,
     members: watch::Sender<Vec<Member>>,
 }
 
 impl Membership {
-    pub(crate) fn joined_space(&self) -> Result<Arc<Space<Envelope>>, ToolNodeError> {
-        match &*self.joining.borrow() {
-            Joining::Joined(space) => Ok(space.clone()),
-            Joining::Waiting | Joining::GaveUp => Err(ToolNodeError::NotInTopicYet),
+    pub(crate) fn group(&self) -> Result<Group, ToolNodeError> {
+        match &*self.opening.borrow() {
+            Opening::Found(group) => Ok(group.clone()),
+            Opening::Waiting | Opening::GaveUp => Err(ToolNodeError::NotInTopicYet),
         }
     }
 
-    pub(crate) async fn wait_until_joined(&self) -> Result<Arc<Space<Envelope>>, ToolNodeError> {
-        let mut joining = self.joining.subscribe();
-        let no_longer_waiting = joining.wait_for(|joining| !matches!(joining, Joining::Waiting));
+    /// For a public group, until what created it arrives; for a private one, until
+    /// someone in it adds this device.
+    pub(crate) async fn wait_for_group(&self) -> Result<Group, ToolNodeError> {
+        let mut opening = self.opening.subscribe();
+        let no_longer_waiting = opening.wait_for(|opening| !matches!(opening, Opening::Waiting));
         let _ = tokio::time::timeout(JOIN_WAIT, no_longer_waiting).await;
-        self.joined_space()
+        self.group()
     }
 
-    pub(super) async fn set_joined(&self, space: Space<Envelope>) {
-        self.joining.send_replace(Joining::Joined(Arc::new(space)));
-        self.refresh_members().await;
+    pub(super) async fn wait_for_space(&self) -> Result<Arc<Space<Envelope>>, ToolNodeError> {
+        match self.wait_for_group().await? {
+            Group::Private(space) => Ok(space),
+            Group::Public(_) => Err(ToolNodeError::NotAnEncryptedBlob),
+        }
+    }
+
+    /// That it is public is never taken back: its id says so. Someone could still
+    /// make a space with the same one and add this device.
+    pub(super) fn set_group(&self, group: Group) {
+        self.opening.send_if_modified(|opening| {
+            let is_public = matches!(opening, Opening::Found(Group::Public(_)));
+            if !is_public {
+                *opening = Opening::Found(group);
+            }
+            !is_public
+        });
+    }
+
+    pub(super) fn is_public(&self) -> bool {
+        matches!(*self.opening.borrow(), Opening::Found(Group::Public(_)))
     }
 
     pub(super) fn give_up_joining(&self) {
-        self.joining.send_replace(Joining::GaveUp);
+        self.opening.send_if_modified(|opening| {
+            let was_waiting = matches!(opening, Opening::Waiting);
+            if was_waiting {
+                *opening = Opening::GaveUp;
+            }
+            was_waiting
+        });
     }
 
     pub(super) fn gave_up_joining(&self) -> bool {
-        matches!(*self.joining.borrow(), Joining::GaveUp)
+        matches!(*self.opening.borrow(), Opening::GaveUp)
     }
 
     pub(crate) fn members(&self) -> watch::Receiver<Vec<Member>> {
@@ -60,11 +94,11 @@ impl Membership {
 
     /// p2panda tells who is in a topic also to those who are not in it: they
     /// are shown nobody.
-    pub(crate) fn set_members_if_joined(
+    pub(crate) fn set_members_if_private(
         &self,
         members: impl IntoIterator<Item = (ActorId, AccessLevel)>,
     ) {
-        if self.joined_space().is_ok() {
+        if let Ok(Group::Private(_)) = self.group() {
             self.set_members(members);
         }
     }
@@ -88,10 +122,14 @@ impl Membership {
     }
 
     pub(crate) async fn refresh_members(&self) {
-        if let Ok(space) = self.joined_space()
-            && let Ok(members) = space.members().await
-        {
-            self.set_members(members);
+        let members = match self.group() {
+            Ok(Group::Private(space)) => space.members().await.map_err(ToolNodeError::group),
+            Ok(Group::Public(group)) => group.members().await,
+            Err(_) => return,
+        };
+        match members {
+            Ok(members) => self.set_members(members),
+            Err(error) => log::warn!("Could not read who is in a group: {error}"),
         }
     }
 

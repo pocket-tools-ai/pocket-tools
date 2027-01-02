@@ -684,18 +684,18 @@ async fn code_that_catches_what_the_person_has_to_decide_publishes_nothing() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn what_runs_again_once_she_decides_starts_a_private_topic_only_once() {
+async fn what_runs_again_once_she_decides_starts_a_private_group_only_once() {
     let device = Device::new(&MemRelay::default()).await;
     let marta = Marta::at(&device);
     let compra = shopping_list().exported_mutation("add", &adds(), ADDS_ITEM);
     let compra = device.create(compra).await;
     let starts = "export function mutate(input, ctx) {
-        ctx.createSpace('secrets');
+        ctx.createGroup('secrets', { private: true });
         return ctx.mutateTool('add', { text: 'pa' });
     }";
     let diary = shopping_list()
         .name("Diari")
-        .private_topic("secrets")
+        .group_topic("secrets")
         .mutation("start", starts)
         .external_mutation("mutations/start", "add", &adds());
     let diary = device.create(diary).await;

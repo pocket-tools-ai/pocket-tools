@@ -14,7 +14,7 @@ fn a_bundle_is_named_by_its_files_and_nothing_else() {
 
 #[test]
 fn only_what_judges_operations_changes_the_rules() {
-    let list = || TestTool::new().public_topic("items");
+    let list = || TestTool::new().open_topic("items");
     let was = list().bundle().rules_hash();
     for other in [
         list().ui("index.html", "<h1>Hola</h1>"),
@@ -25,7 +25,7 @@ fn only_what_judges_operations_changes_the_rules() {
     ] {
         assert_eq!(other.bundle().rules_hash(), was);
     }
-    let private = TestTool::new().private_topic("items");
+    let private = TestTool::new().group_topic("items");
     assert_ne!(private.bundle().rules_hash(), was);
 }
 

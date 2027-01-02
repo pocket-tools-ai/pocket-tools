@@ -24,7 +24,7 @@ fn nth_in_turns(nth: usize) -> ReceivedOp {
 fn items(store: &ToolStore) -> TopicId {
     store
         .topics
-        .subscribe_to_public_topic("items", "")
+        .subscribe_to_open_topic("items", "")
         .unwrap()
         .id()
 }

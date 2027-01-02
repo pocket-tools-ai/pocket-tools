@@ -18,7 +18,9 @@ log = "0.4"
 iroh = { workspace = true }
 iroh-blobs = { workspace = true }
 p2panda = { workspace = true }
+p2panda-auth = { workspace = true }
 p2panda-core = { workspace = true }
+p2panda-spaces = { workspace = true }
 p2panda-store = { workspace = true }
 sqlx = { version = "0.9.1", features = ["runtime-tokio", "sqlite"] }
 serde_json = { workspace = true }

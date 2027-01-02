@@ -44,7 +44,7 @@ fn songbook() -> TestTool {
         )
         .query("events", CALLS_EVENTS)
         .external_query("queries/events", "events", &events)
-        .public_topic("songs")
+        .open_topic("songs")
         .op(
             "songs",
             "add-song",

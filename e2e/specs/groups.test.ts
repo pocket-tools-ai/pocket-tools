@@ -15,7 +15,7 @@ import {
 } from '../setup/tool-api.ts';
 import { toolFile } from '../setup/tool-files.ts';
 
-describe('a private topic, between the people in it', () => {
+describe('groups, between the people in them', () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
 	let marta: App;
@@ -33,10 +33,12 @@ describe('a private topic, between the people in it', () => {
 	});
 
 	step('one starts a private list and adds the other', async () => {
-		martasList = (await callTool(marta, 'createSpace', 'lists')) as string;
+		martasList = (await callTool(marta, 'createGroup', 'lists', {
+			private: true,
+		})) as string;
 		joansList = (await callTool(
 			joan,
-			'joinSpace',
+			'joinGroup',
 			'lists',
 			martasList,
 		)) as string;
@@ -69,8 +71,10 @@ describe('a private topic, between the people in it', () => {
 
 	step('someone removed gets nothing written after', async () => {
 		// It shows when what Marta writes after has reached Joan.
-		const ourList = (await callTool(marta, 'createSpace', 'lists')) as string;
-		await callTool(joan, 'joinSpace', 'lists', ourList);
+		const ourList = (await callTool(marta, 'createGroup', 'lists', {
+			private: true,
+		})) as string;
+		await callTool(joan, 'joinGroup', 'lists', ourList);
 		const joansBundle = (await callTool(joan, 'myKeyBundle')) as string;
 		await callTool(marta, 'addMember', ourList, joansBundle, 'write');
 		await untilMembers(joan, ourList, 2);
@@ -91,8 +95,24 @@ describe('a private topic, between the people in it', () => {
 		]);
 	});
 
+	step('everyone reads a public one, and whoever is added writes', async () => {
+		const openToAll = (await callTool(marta, 'createGroup', 'lists', {
+			private: false,
+		})) as string;
+		await addItem(marta, openToAll, 'dissabte a les 10');
+		await callTool(joan, 'joinGroup', 'lists', openToAll);
+		await untilItemTexts(joan, openToAll, ['dissabte a les 10']);
+		await untilMembers(joan, openToAll, 1);
+		await assert.rejects(addItem(joan, openToAll, 'i diumenge'));
+
+		await callTool(marta, 'addMember', openToAll, joansId, 'write');
+		await untilMembers(joan, openToAll, 2);
+		await addItem(joan, openToAll, 'porto coca');
+		await untilItemTexts(marta, openToAll, ['dissabte a les 10', 'porto coca']);
+	});
+
 	step(
-		'the relay never holds what was written',
+		'the relay never holds what was written in a private one',
 		async () => {
 			for (const text of ['regal per la Laia', 'pastís', 'només per a mi']) {
 				assert.equal(

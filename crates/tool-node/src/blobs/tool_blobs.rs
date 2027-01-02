@@ -25,7 +25,7 @@ pub struct ShownBlob {
     pub mime: Option<String>,
 }
 
-/// Its bytes are encrypted if it is of a private topic.
+/// Its bytes are encrypted if it is of a private group.
 pub(crate) struct BlobAsStored {
     pub bytes: Vec<u8>,
     pub mime: Option<String>,
@@ -118,7 +118,7 @@ impl ToolBlobs {
         let store = &self.sync.store;
         let stored = store.stored_blobs.get(hash)?;
         let of_topic = match &stored {
-            Some(stored) => stored.private_topic,
+            Some(stored) => stored.private_group,
             // It arrived from someone else.
             None => match store.topic_naming_blob(hash)? {
                 Some(topic) => Some(topic),

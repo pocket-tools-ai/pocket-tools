@@ -33,10 +33,10 @@ pub enum OwnPreviousOp {
 pub enum StoreError {
     #[error("there is no topic {0} in this tool")]
     UnknownTopic(String),
-    #[error("topic type {0} is private: start one with createSpace, or join one with joinSpace")]
-    PrivateTopicType(String),
-    #[error("topic type {0} is not private")]
-    PublicTopicType(String),
+    #[error("topic type {0} is a group: start one with createGroup, or join one with joinGroup")]
+    GroupTopicType(String),
+    #[error("topic type {0} is not a group")]
+    OpenTopicType(String),
     #[error(transparent)]
     UnknownTopicType(#[from] UnknownOpType),
     #[error("the tool's rules refuse it: {0}")]

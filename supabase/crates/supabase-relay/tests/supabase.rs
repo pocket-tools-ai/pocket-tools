@@ -183,7 +183,7 @@ async fn supabase_answers_only_what_changed_since_the_device_last_asked() {
     let martas_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
     let (marta, _) = open_list(martas_dir.path(), &martas, &martas).await;
-    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_open_topic("items", "").await.unwrap();
     for text in ["pomes", "peres"] {
         items
             .publish("add-item", json!({ "text": text }), vec![])
@@ -431,7 +431,7 @@ async fn a_push_longer_than_one_request_is_kept_whole() {
 
 fn list_tool_of(author: Author) -> Arc<Tool> {
     let tool = TestTool::new()
-        .public_topic("items")
+        .open_topic("items")
         .op(
             "items",
             "add-item",
@@ -469,7 +469,7 @@ async fn devices_never_online_together_catch_up_through_supabase() {
     let martas = Credentials::generate();
 
     let (marta, _) = open_list(martas_dir.path(), &martas, &martas).await;
-    let items = marta.subscribe_to_public_topic("items", "").await.unwrap();
+    let items = marta.subscribe_to_open_topic("items", "").await.unwrap();
     let picture = unique_bytes(300_000);
     let picture_hash = marta
         .store_blob(picture.clone(), "image/png", None)
@@ -489,7 +489,7 @@ async fn devices_never_online_together_catch_up_through_supabase() {
         joan.versions().can_write().unwrap().then_some(())
     })
     .await;
-    let joans_items = joan.subscribe_to_public_topic("items", "").await.unwrap();
+    let joans_items = joan.subscribe_to_open_topic("items", "").await.unwrap();
     let texts = until("Marta's items arrive", async || {
         let texts: Vec<String> = ops_in(&joan, joans_items.id())
             .into_iter()
