@@ -40,10 +40,7 @@ async fn the_author_publishes_new_versions() {
         .versions()
         .create_change_request(edited.clone(), String::new(), String::new())
         .await;
-    assert!(matches!(
-        refusal(asked),
-        VersionRefusal::TheAuthorAsksNobody
-    ));
+    assert!(matches!(refusal(asked), VersionRefusal::AuthorsAskNobody));
     let newest = marta.versions().publish_new_version(edited).await.unwrap();
     assert_eq!(newest.ui_file("style.css").unwrap(), b"h1 { color: teal }");
     let versions = marta.versions().list_versions().unwrap();
@@ -73,7 +70,7 @@ async fn anyone_else_creates_change_requests_and_the_author_answers_them() {
         let published = joan.versions().publish_new_version(edited.clone()).await;
         assert!(matches!(
             refusal(published),
-            VersionRefusal::OnlyTheAuthorPublishes
+            VersionRefusal::OnlyAuthorsPublish
         ));
         let too_long = "a".repeat(MAX_TITLE_CHARS + 1);
         let asking = joan
@@ -107,7 +104,7 @@ async fn anyone_else_creates_change_requests_and_the_author_answers_them() {
     let not_the_author = joan.versions().decline_change_request(blue).await;
     assert!(matches!(
         refusal(not_the_author),
-        VersionRefusal::NotTheAuthor
+        VersionRefusal::OnlyAuthorsAnswer
     ));
     marta.versions().decline_change_request(blue).await.unwrap();
     let answered = marta.change_request_bundles(blue, PATIENCE).await;
@@ -117,9 +114,7 @@ async fn anyone_else_creates_change_requests_and_the_author_answers_them() {
     ));
     let bundles = marta.change_request_bundles(red, PATIENCE).await.unwrap();
     assert_eq!(bundles.merge_base.hash(), marta.tool().bundle().hash());
-    let accepting = marta
-        .versions()
-        .accept_change_request(red, bundles.requested);
+    let accepting = marta.versions().accept_change_request(red, bundles.other);
     let accepted = accepting.await.unwrap();
     assert_eq!(accepted.ui_file("style.css").unwrap(), b"h1 { color: red }");
 

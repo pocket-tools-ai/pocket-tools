@@ -8,7 +8,7 @@ use super::{
 use crate::{
     Status, StoreError, topics,
     validation_order::{TopicValidator, Verdict, validate_with_dependents},
-    versions,
+    versions::{self, RulesHistory},
 };
 
 macro_rules! step {
@@ -23,17 +23,14 @@ macro_rules! step {
 /// Made for one transaction: it reads the published rules only once.
 pub(crate) struct ToolTopicsValidator<'a> {
     tool: &'a Tool,
-    pub(crate) rules_oldest_first: Vec<RulesHash>,
+    pub(crate) published_rules: RulesHistory,
 }
 
 impl<'a> ToolTopicsValidator<'a> {
     pub(crate) fn new(tool: &'a Tool, connection: &Connection) -> rusqlite::Result<Self> {
         Ok(ToolTopicsValidator {
             tool,
-            rules_oldest_first: versions::store::published_rules_oldest_first(
-                connection,
-                tool.genesis(),
-            )?,
+            published_rules: versions::store::main_history(connection)?.rules(),
         })
     }
 
@@ -57,13 +54,13 @@ impl<'a> ToolTopicsValidator<'a> {
         step!(reject_if_forked(connection, stored)?);
         step!(wait_for_known_rules(
             self.tool,
-            &self.rules_oldest_first,
+            &self.published_rules,
             stored
         ));
         let previous = queries::previous_in_log(connection, stored)?;
         step!(verdict_from_previous(previous.as_deref()));
         Ok(validate_after_previous(
-            &self.rules_oldest_first,
+            &self.published_rules,
             &stored.op.written.rules,
             previous.as_deref().and_then(<[_]>::first),
         ))
@@ -78,7 +75,7 @@ impl<'a> ToolTopicsValidator<'a> {
         ReadableOps::with_readable_ops(
             connection,
             &stored.topic,
-            &self.rules_oldest_first,
+            &self.published_rules,
             &stored.op.written.rules,
             |readable| self.tool.validate(topic_type, &stored.op.written, readable),
         )
@@ -155,13 +152,9 @@ fn reject_if_forked(connection: &Connection, stored: &StoredOp) -> rusqlite::Res
 
 /// Waits for rules no published version has yet, or that only a newer bundle
 /// than this device's carries.
-fn wait_for_known_rules(
-    tool: &Tool,
-    rules_oldest_first: &[RulesHash],
-    stored: &StoredOp,
-) -> Verdict {
+fn wait_for_known_rules(tool: &Tool, published_rules: &RulesHistory, stored: &StoredOp) -> Verdict {
     let named = stored.op.written.rules;
-    if !rules_oldest_first.contains(&named) || tool.rules(&named).is_none() {
+    if !published_rules.contains(&named) || tool.rules(&named).is_none() {
         return Verdict::Waiting;
     }
     Verdict::Ready
@@ -180,16 +173,12 @@ fn verdict_from_previous(previous: Option<&[StatusAndRules]>) -> Verdict {
 /// Refuses going back to earlier rules than those of the previous operation, so
 /// tightened rules can't be got around.
 pub(crate) fn validate_after_previous(
-    rules_oldest_first: &[RulesHash],
+    published_rules: &RulesHistory,
     rules: &RulesHash,
     previous: Option<&StatusAndRules>,
 ) -> Verdict {
-    let place = |rules: &RulesHash| {
-        rules_oldest_first
-            .iter()
-            .position(|published| published == rules)
-    };
-    let after_later = previous.is_some_and(|previous| place(&previous.rules) > place(rules));
+    let after_later = previous
+        .is_some_and(|previous| !published_rules.is_same_or_earlier(&previous.rules, rules));
     if after_later {
         Verdict::Rejected
     } else {

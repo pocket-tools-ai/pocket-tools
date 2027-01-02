@@ -74,12 +74,18 @@ async fn only_its_author_resets_a_tools_link_and_others_links_lead_nowhere() {
     assert!(matches!(reset, Err(ToolsRuntimeError::Refused(_))));
     let bundle = record(&joan, compra).bundle_hash;
     let links = joan.tools.invite_links().unwrap();
-    let joans_own = links
-        .publish_invite_link(&record(&joan, compra).network_id, &bundle)
-        .await
-        .unwrap();
+    let as_if_made_by = |made_by: Author| LinkedTool {
+        network: record(&joan, compra).network_id,
+        made_by,
+        authors: vec![joan.author()],
+    };
+    let martas = as_if_made_by(marta.author());
+    let changed = links.publish_invite_link(&martas, &bundle).await;
+    assert_eq!(changed.unwrap(), None);
+    let joans_own = as_if_made_by(joan.author());
+    let joans_own = links.publish_invite_link(&joans_own, &bundle).await;
 
-    assert!(leads_nowhere(&pere, joans_own).await);
+    assert!(leads_nowhere(&pere, joans_own.unwrap().unwrap()).await);
     assert_eq!(join(&pere, code).await, compra);
     for device in [&marta, &joan, &pere] {
         device.close().await;

@@ -59,6 +59,15 @@ const HANDING_IN: Record<EditorMode, HandInButton> = {
 		},
 		failed: m.editor_accept_failed,
 	},
+	merging: {
+		label: m.editor_save,
+		confirm: m.editor_merge_confirm,
+		async handIn(editorId) {
+			await mutate(commands.publishMerge(editorId));
+			return m.editor_merged();
+		},
+		failed: m.editor_finish_failed,
+	},
 };
 
 export class EditorExit {
@@ -92,7 +101,9 @@ export class EditorExit {
 	async confirmAndHandIn() {
 		const { mode } = this.draft;
 		const { changed, name } = await this.draft.readDraft();
-		if (!changed && mode !== 'tryingRequest') return this.leaveEditor();
+		// Merged, it may be as this device had it, and there is still to say so.
+		const isOfTwo = mode === 'tryingRequest' || mode === 'merging';
+		if (!changed && !isOfTwo) return this.leaveEditor();
 		const handingIn = HANDING_IN[mode];
 		// Whoever gets a change request is told what it does in the words of
 		// whoever asks: written before the editor goes, which stops its model.

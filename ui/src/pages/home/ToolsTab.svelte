@@ -1,6 +1,8 @@
 <script lang="ts">
 	import {
+		mdiAccountMultipleOutline,
 		mdiAccountPlusOutline,
+		mdiCallMerge,
 		mdiDeleteOutline,
 		mdiExclamationThick,
 		mdiPencilOutline,
@@ -24,13 +26,19 @@
 	import { closeExplanation } from '../../lib/first-steps.svelte';
 	import { installFromFile } from '../../lib/links';
 	import { m } from '../../lib/paraglide/messages.js';
-	import { type Tool, toolQueries } from '../../lib/queries/tools';
+	import {
+		type InstalledTools,
+		type Tool,
+		toolQueries,
+	} from '../../lib/queries/tools';
 	import { showTool } from '../../lib/show-tool';
+	import { openMerge } from '../../lib/show-editor';
 	import { tapHold } from '../../lib/tap-hold';
 	import {
 		cloneTool,
 		deleteTool,
 		editTool,
+		showAuthors,
 		showInvite,
 		showToolPermissions,
 	} from '../../lib/tool-actions';
@@ -44,9 +52,11 @@
 		new Set((broken.data ?? []).map(({ toolId }) => toolId)),
 	);
 
-	function openTool(tool: Tool) {
+	async function openTool(tool: InstalledTools[number]) {
 		// On a computer it opens in a window of its own, and this one stays.
 		closeExplanation();
+		// What can't be merged now, as with no connection, is still of use.
+		if (tool.hasVersionsToMerge && (await openMerge(tool.id))) return;
 		showTool(tool.id);
 	}
 
@@ -70,6 +80,15 @@
 		const x = tile.left + tile.width / 2 - menuLeft;
 		const y = menu.el.classList.contains('popover-on-top') ? '100%' : '0';
 		menu.el.style.transformOrigin = `${x}px ${y}`;
+	}
+
+	// What its badge says, which only shows.
+	function tileLabel(
+		{ name, hasVersionsToMerge }: InstalledTools[number],
+		isBroken: boolean,
+	) {
+		if (isBroken) return m.tool_broken_tile({ name });
+		return hasVersionsToMerge ? m.tool_merge_tile({ name }) : null;
 	}
 
 	const isToolFile = (path: string) => path.endsWith('.tool');
@@ -111,7 +130,7 @@
 			type="button"
 			class="tile"
 			class:broken={isBroken}
-			aria-label={isBroken ? m.tool_broken_tile({ name: tool.name }) : null}
+			aria-label={tileLabel(tool, isBroken)}
 			class:lifted={isFirstToolLifted}
 			data-testid="tool-tile"
 			onclick={() => openTool(tool)}
@@ -126,8 +145,12 @@
 					{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
 				</span>
 				{#if isBroken}
-					<span class="broken-badge" data-testid="tool-tile-broken"
+					<span class="tile-badge" data-testid="tool-tile-broken"
 						><MdiIcon path={mdiExclamationThick} size={14} /></span
+					>
+				{:else if tool.hasVersionsToMerge}
+					<span class="tile-badge to-merge" data-testid="tool-tile-to-merge"
+						><MdiIcon path={mdiCallMerge} size={14} /></span
 					>
 				{/if}
 			</span>
@@ -174,6 +197,18 @@
 		>
 			{#snippet media()}
 				<MdiIcon path={mdiPlusBoxMultipleOutline} size={22} />
+			{/snippet}
+		</ListItem>
+		<ListItem
+			link="#"
+			noChevron
+			popoverClose
+			title={m.tool_authors()}
+			data-testid="tool-menu-authors"
+			onClick={() => toolOfTheMenu && showAuthors(toolOfTheMenu.id)}
+		>
+			{#snippet media()}
+				<MdiIcon path={mdiAccountMultipleOutline} size={22} />
 			{/snippet}
 		</ListItem>
 		<ListItem
@@ -298,7 +333,7 @@
 		opacity: 0.45;
 	}
 
-	.tile .broken-badge {
+	.tile .tile-badge {
 		position: absolute;
 		top: -6px;
 		right: -6px;
@@ -311,6 +346,11 @@
 		color: #fff;
 		/* Apart from the icon under it, whatever its colours. */
 		box-shadow: 0 0 0 2px var(--f7-page-bg-color);
+	}
+
+	/* It works: there is only something to do. */
+	.tile .tile-badge.to-merge {
+		background: var(--f7-color-orange);
 	}
 
 	.tile .name {

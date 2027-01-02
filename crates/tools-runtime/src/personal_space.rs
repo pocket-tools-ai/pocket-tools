@@ -342,9 +342,8 @@ impl PersonalSpace {
     pub async fn publish(&self, op: PersonalOp) -> Result<(), PersonalSpaceError> {
         let publish_error = |error: String| PersonalSpaceError::Publish(error);
         let _one_at_a_time = self.publishing.lock().await;
-        let published = self
-            .space
-            .publish(op.clone())
+        let publishing = Box::pin(self.space.publish(op.clone()));
+        let published = publishing
             .await
             .map_err(|error| publish_error(error.to_string()))?;
         let id = published.hash();

@@ -19,9 +19,9 @@ use tool_editor::{
 use tool_store::Database;
 
 pub use editor::Editor;
-use editor::{EditTarget, TriedRequest};
+use editor::{EditTarget, MergedIn};
 use tools_runtime::{
-    ChangeRequestBundles, GroupCopy, ToolToEdit, ToolsRuntime, ToolsRuntimeError, run_blocking,
+    BundlesToMerge, GroupCopy, ToolToEdit, ToolsRuntime, ToolsRuntimeError, run_blocking,
 };
 
 #[derive(thiserror::Error, Debug)]
@@ -55,6 +55,8 @@ pub enum EditorMode {
     Proposing,
     /// A change request to the person's own tool.
     TryingRequest,
+    /// Two versions of the person's own tool, published at once by two of its authors.
+    Merging,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -78,8 +80,8 @@ pub struct ShownDraft {
     pub broken: bool,
     /// Changes whenever the draft must be shown anew.
     pub files_hash: BundleHash,
-    /// Files that both the change request and the newest version changed, not
-    /// resolved yet.
+    /// Files that both the change request, or the other author's version, and the one this
+    /// device runs changed, not resolved yet.
     pub conflicts: Vec<String>,
 }
 
@@ -176,6 +178,7 @@ impl Editors {
         tools: &ToolsRuntime,
         tool_id: ToolId,
     ) -> Result<OpenedEditor, EditorsError> {
+        tools.try_to_move_to_newest_version(tool_id).await;
         self.open_on(tools, tool_id, None).await
     }
 
@@ -185,21 +188,32 @@ impl Editors {
         tool_id: ToolId,
         change_request: OpHash,
     ) -> Result<OpenedEditor, EditorsError> {
+        tools.try_to_move_to_newest_version(tool_id).await;
         let bundles = tools
             .change_request_bundles(tool_id, change_request)
             .await?;
-        let tried = TriedRequest {
-            hash: change_request,
-            bundles,
-        };
-        self.open_on(tools, tool_id, Some(tried)).await
+        let merged_in = MergedIn::ChangeRequest(change_request);
+        self.open_on(tools, tool_id, Some((merged_in, bundles)))
+            .await
+    }
+
+    /// The person's tool has two newest versions: this one's draft has the changes of both.
+    pub async fn open_merge(
+        &self,
+        tools: &ToolsRuntime,
+        tool_id: ToolId,
+    ) -> Result<OpenedEditor, EditorsError> {
+        let (other, bundles) = tools.versions_to_merge(tool_id).await?;
+        let merged_in = MergedIn::OtherVersion(other);
+        self.open_on(tools, tool_id, Some((merged_in, bundles)))
+            .await
     }
 
     async fn open_on(
         &self,
         tools: &ToolsRuntime,
         tool_id: ToolId,
-        change_request: Option<TriedRequest>,
+        to_merge: Option<(MergedIn, BundlesToMerge)>,
     ) -> Result<OpenedEditor, EditorsError> {
         let ToolToEdit {
             tool: running,
@@ -229,13 +243,10 @@ impl Editors {
             backend.set_group(id, group);
         }
         let mut draft = Draft::of(running.clone()).with_problems(problems);
-        let target = match change_request {
-            Some(tried) => {
-                let ChangeRequestBundles {
-                    merge_base,
-                    requested,
-                } = &tried.bundles;
-                let merged = tool_editor::merge(merge_base, running.bundle(), requested);
+        let target = match to_merge {
+            Some((merged_in, bundles)) => {
+                let BundlesToMerge { merge_base, other } = &bundles;
+                let merged = tool_editor::merge(merge_base, running.bundle(), other);
                 draft = draft.with_files(&merged.files);
                 // With conflicts it may not compile: until then it runs on the version's
                 // rules.
@@ -243,8 +254,9 @@ impl Editors {
                     backend.switch_to_version(next)?;
                     draft = draft.with_problems(Vec::new());
                 }
-                EditTarget::ChangeRequest {
-                    tried,
+                EditTarget::Merge {
+                    merged_in,
+                    bundles,
                     conflicts: Mutex::new(merged.conflicts),
                 }
             }

@@ -32,5 +32,11 @@ pub(super) async fn list_needed_blobs(
             });
         }
     }
+    for (avatar, author) in store.versions.list_needed_avatars(me)? {
+        needed.entry(iroh_hash(avatar)).or_insert(NamedIn {
+            topic: versions_topic,
+            author,
+        });
+    }
     Ok(needed)
 }

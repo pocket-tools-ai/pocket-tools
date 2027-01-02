@@ -9,10 +9,9 @@ import {
 import { temporaryDevices } from '../setup/devices.ts';
 import {
 	ask,
-	endTalk,
 	finishEditing,
 	openEditorAtHome,
-	simulateVoice,
+	renameInEditor,
 	untilIdle,
 } from '../setup/editor.ts';
 import {
@@ -99,19 +98,6 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await sheet.$('[data-testid="change-request-sheet-action"]').click();
 	}
 
-	/** In a talk: nothing else renames it in the editor. */
-	async function rename(app: App, name: string) {
-		await simulateVoice(app, { named: name });
-		await app.$('editor-talk').click();
-		await app.browser.waitUntil(
-			async () =>
-				(await app.browser.execute(() => window.appForTests.lastNamed())) ===
-				name,
-			{ timeoutMsg: `the tool was never called ${name}` },
-		);
-		await endTalk(app);
-	}
-
 	async function suggest(edit: (app: App) => Promise<void>) {
 		await openEditorAtHome(joan, () => toolAction(joan, 'edit'));
 		await edit(joan);
@@ -125,21 +111,21 @@ describe('a change someone asks the author for, from editing to everyone having 
 			async () => {
 				await comeBack(marta);
 				return (
-					(await marta.$('home-requests-badge').isExisting()) &&
-					(await marta.$('home-requests-badge').getText()).trim() === '1'
+					(await marta.$('home-notifications-badge').isExisting()) &&
+					(await marta.$('home-notifications-badge').getText()).trim() === '1'
 				);
 			},
 			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the request never arrived' },
 		);
-		await marta.$('home-tab-requests').click();
-		await marta.untilPage('requests-tab');
+		await marta.$('home-tab-notifications').click();
+		await marta.untilPage('notifications-tab');
 	}
 
 	/** Of all that Joan proposed, waiting or answered. */
 	async function joansRequestStates() {
 		await comeBack(joan);
-		await joan.$('home-tab-requests').click();
-		await joan.untilPage('requests-tab');
+		await joan.$('home-tab-notifications').click();
+		await joan.untilPage('notifications-tab');
 		const states = await joan.browser
 			.$$('[data-testid="requests-sent"], [data-testid="requests-answered"]')
 			.map(request => request.getAttribute('data-state'));
@@ -167,7 +153,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		async () => {
 			const before = await tileName(joan);
 			await suggest(async app => {
-				await rename(app, 'Compra de la setmana');
+				await renameInEditor(app, 'Compra de la setmana');
 				await ask(app, 'Saluda en català', 'Ara saluda en català.');
 			});
 			// It is handed in once the editor is gone.
@@ -216,15 +202,15 @@ describe('a change someone asks the author for, from editing to everyone having 
 	step('accepting it publishes it, and the tab has nothing left', async () => {
 		await untilIdle(marta);
 		await finishEditing(marta, 'editor-accept');
-		await marta.untilPage('requests-tab');
-		await marta.$('requests-empty').waitForDisplayed();
+		await marta.untilPage('notifications-tab');
+		await marta.$('notifications-empty').waitForDisplayed();
 		await showTools(marta);
 		// The tools are read again apart from the requests, maybe after them.
 		await marta.browser.waitUntil(
 			async () => (await tileName(marta)) === 'Compra de la setmana',
 			{ timeoutMsg: 'the accepted name never showed' },
 		);
-		assert.ok(!(await marta.$('home-requests-badge').isExisting()));
+		assert.ok(!(await marta.$('home-notifications-badge').isExisting()));
 	});
 
 	step('the person who asked gets it', async () => {
@@ -247,7 +233,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 			await suggest(app => ask(app, 'Afegeix un peu', 'Hi he posat un peu.'));
 			const iconUrlBefore = await tileIconUrl(marta);
 			await openEditorAtHome(marta, () => toolAction(marta, 'edit'));
-			await rename(marta, 'Compra i sopar');
+			await renameInEditor(marta, 'Compra i sopar');
 			await finishEditing(marta, 'editor-hand-in');
 			await marta.untilPage('launcher-page');
 			// She must not be relaunched while it publishes.
@@ -264,7 +250,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 			await openEditorAtHome(marta, () => reviewRequest(marta));
 			await untilIdle(marta);
 			await finishEditing(marta, 'editor-accept');
-			await marta.untilPage('requests-tab');
+			await marta.untilPage('notifications-tab');
 			await showTools(marta);
 
 			assert.equal(await tileName(marta), 'Compra i sopar');
@@ -275,13 +261,13 @@ describe('a change someone asks the author for, from editing to everyone having 
 	);
 
 	step('declining closes it, and the person who asked sees so', async () => {
-		await suggest(app => rename(app, 'Res'));
+		await suggest(app => renameInEditor(app, 'Res'));
 		await martaOpensChangeRequests();
 		await openEditorAtHome(marta, () => reviewRequest(marta));
 		await untilIdle(marta);
 		await finishEditing(marta, 'editor-decline');
-		await marta.untilPage('requests-tab');
-		await marta.$('requests-empty').waitForDisplayed();
+		await marta.untilPage('notifications-tab');
+		await marta.$('notifications-empty').waitForDisplayed();
 
 		joan = await relaunch('joan');
 		await joan.browser.waitUntil(

@@ -2,32 +2,28 @@
 //! what arrives says so. A public one begins with the operation its id is the
 //! hash of. A private one is what p2panda calls a space, and lets this device in.
 
-use std::{collections::HashSet, sync::Arc};
+use std::{collections::HashMap, sync::Arc};
 
 use p2panda::{
     Hash,
     operation::{ExtensionsVariantV1, Operation, SpacesHeaderArgs},
-    spaces::SpaceSubscription,
-    streams::{ProcessedOperation, StreamEvent, StreamFrom, StreamPublisher},
+    spaces::{AccessLevel, ActorId, SpaceSubscription},
+    streams::{ProcessedOperation, StreamFrom, StreamPublisher},
 };
 use p2panda_store::{SqliteStore, operations::OperationStore};
 use tokio::sync::Mutex;
-use tokio_stream::StreamExt;
 use tool::{Author, TopicId};
-use tool_store::ToolStore;
+use tool_store::{StoreError, ToolStore};
 
 use super::{
     Membership, Published, Task,
+    judging::{Judge, Verdict, ingest_judged_operations},
     membership::Group,
     open::publish_unencrypted,
     public_group::{CouldWrite, PublicGroup, import_one, sign_group_creation},
     spawn,
 };
-use crate::{
-    Envelope, ToolNodeError,
-    envelope::ingest_envelope,
-    ingest::{ingest_and_acknowledge, was_written_in},
-};
+use crate::{Envelope, ToolNodeError, envelope::ingest_envelope};
 
 pub(crate) struct SyncingGroup {
     pub(crate) membership: Arc<Membership>,
@@ -51,12 +47,9 @@ impl PublicGroupFinder {
     /// Also tells `membership` who is in it now.
     async fn find_and_refresh_members(&self) -> Result<(), ToolNodeError> {
         if !self.membership.is_public() {
-            let found = PublicGroup::find(
-                &self.p2panda,
-                &self.signed_logs,
-                self.topic_id,
-                &self.importer,
-            );
+            let creation = Hash::from(*self.topic_id.as_bytes());
+            let found =
+                PublicGroup::find(&self.p2panda, &self.signed_logs, creation, &self.importer);
             let Some(group) = found.await? else {
                 return Ok(());
             };
@@ -73,10 +66,8 @@ impl SyncingGroup {
         topic_id: TopicId,
         signed_logs: SqliteStore,
     ) -> Result<(Self, SpaceSubscription<Envelope>), ToolNodeError> {
-        let (created, operations) = p2panda
-            .create_space_with_id::<Envelope>(*topic_id.as_bytes())
-            .await
-            .map_err(ToolNodeError::group)?;
+        let creating = Box::pin(p2panda.create_space_with_id::<Envelope>(*topic_id.as_bytes()));
+        let (created, operations) = creating.await.map_err(ToolNodeError::group)?;
         let importer = created.publisher().clone();
         let membership = Arc::new(Membership::default());
         membership.set_group(Group::Private(Arc::new(created)));
@@ -222,26 +213,11 @@ impl SyncingGroup {
     pub(crate) fn ingest_arriving(
         &self,
         store: ToolStore,
-        mut events: SpaceSubscription<Envelope>,
+        operations: SpaceSubscription<Envelope>,
     ) -> Task {
         let finder = self.finder.clone();
-        spawn(async move {
-            let mut undecided = UndecidedOperations {
-                store,
-                finder,
-                waiting: Vec::new(),
-            };
-            while let Some(event) = events.next().await {
-                match event {
-                    StreamEvent::Processed { operation, .. } => undecided.decide(operation).await,
-                    StreamEvent::Group { .. } => undecided.group_changed().await,
-                    StreamEvent::Space { members, .. } => {
-                        undecided.finder.membership.set_members_if_private(members);
-                    }
-                    _ => {}
-                }
-            }
-        })
+        let judge = GroupJudge { store, finder };
+        ingest_judged_operations(Arc::new(judge), operations)
     }
 
     pub(crate) async fn close(&self) {
@@ -249,96 +225,37 @@ impl SyncingGroup {
     }
 }
 
-enum Verdict {
-    Accept,
-    Refuse(&'static str),
-    Wait,
-}
-
-/// None is acknowledged while it waits, so it comes again at the next start.
-struct UndecidedOperations {
+struct GroupJudge {
     store: ToolStore,
     finder: PublicGroupFinder,
-    waiting: Vec<ProcessedOperation<Envelope>>,
 }
 
-impl UndecidedOperations {
-    async fn decide(&mut self, operation: ProcessedOperation<Envelope>) {
-        let author = operation.author();
-        if self.waiting.iter().any(|before| before.author() == author) {
-            self.waiting.push(operation);
-            return;
-        }
-        self.decide_in_order(vec![operation]).await;
+impl Judge for GroupJudge {
+    type Message = Envelope;
+    type Accepted = ();
+
+    fn topic_id(&self) -> TopicId {
+        self.finder.topic_id
     }
 
-    async fn group_changed(&mut self) {
-        if let Err(error) = self.finder.find_and_refresh_members().await {
-            log::warn!("Could not read who is in a group: {error}");
-        }
-        let waiting = std::mem::take(&mut self.waiting);
-        self.decide_in_order(waiting).await;
-    }
-
-    async fn decide_in_order(&mut self, operations: Vec<ProcessedOperation<Envelope>>) {
-        let mut authors_who_wait = HashSet::new();
-        for operation in operations {
-            let verdict = if authors_who_wait.contains(&operation.author()) {
-                Verdict::Wait
-            } else {
-                self.verdict(&operation).await
-            };
-            match verdict {
-                Verdict::Accept => {
-                    ingest_and_acknowledge(
-                        &self.store,
-                        &self.finder.topic_id,
-                        &operation,
-                        ingest_envelope,
-                    )
-                    .await;
-                }
-                Verdict::Refuse(why) => {
-                    log::warn!(
-                        "Refused {} in {}: {why}",
-                        operation.id(),
-                        self.finder.topic_id
-                    );
-                    if let Err(error) = operation.ack().await {
-                        log::warn!("Could not acknowledge {}: {error}", operation.id());
-                    }
-                }
-                Verdict::Wait => {
-                    authors_who_wait.insert(operation.author());
-                    self.waiting.push(operation);
-                }
-            }
-        }
-    }
-
-    async fn verdict(&self, operation: &ProcessedOperation<Envelope>) -> Verdict {
-        let header = operation.processed().header();
-        if !was_written_in(header, &self.finder.topic_id) {
-            return Verdict::Refuse("it was written in another topic");
-        }
-        let known = self.finder.membership.group().ok();
-        let is_encrypted = match &header.extensions.variant {
+    async fn verdict(&self, operation: &ProcessedOperation<Envelope>) -> Verdict<()> {
+        let is_encrypted = match &operation.processed().header().extensions.variant {
             ExtensionsVariantV1::Basic(_) => false,
             ExtensionsVariantV1::Space(space) => {
                 matches!(space.args, SpacesHeaderArgs::Application { .. })
             }
         };
-        match known {
+        match self.finder.membership.group().ok() {
             // p2panda gives only what its members wrote.
-            Some(Group::Private(_)) if is_encrypted => Verdict::Accept,
+            Some(Group::Private(_)) if is_encrypted => Verdict::Accept(()),
             Some(Group::Private(_)) => Verdict::Refuse("it is not encrypted"),
             Some(Group::Public(_)) if is_encrypted => {
                 Verdict::Refuse("it is encrypted in a public group")
             }
             Some(Group::Public(group)) => {
-                let seen: &[Hash] = &operation.message().seen_member_changes;
+                let seen = &operation.message().seen_member_changes;
                 match group.could_write(operation.author(), seen).await {
-                    Ok(CouldWrite::Yes) => Verdict::Accept,
+                    Ok(CouldWrite::Yes) => Verdict::Accept(()),
                     Ok(CouldWrite::No) => {
                         Verdict::Refuse("its author was not let write in the group")
                     }
@@ -351,8 +268,25 @@ impl UndecidedOperations {
             }
             // Only whoever is in a private group gets to decrypt, and is told so a
             // moment after the first operations.
-            None if is_encrypted => Verdict::Accept,
+            None if is_encrypted => Verdict::Accept(()),
             None => Verdict::Wait,
         }
+    }
+
+    fn ingest(&self, operation: &ProcessedOperation<Envelope>, (): ()) -> Result<(), StoreError> {
+        ingest_envelope(
+            &self.store,
+            &self.finder.topic_id,
+            operation.message(),
+            operation.processed().header(),
+        )
+    }
+
+    async fn group_changed(&self) -> Result<(), ToolNodeError> {
+        self.finder.find_and_refresh_members().await
+    }
+
+    fn private_members_changed(&self, members: HashMap<ActorId, AccessLevel>) {
+        self.finder.membership.set_members_if_private(members);
     }
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { mdiInboxArrowDownOutline, mdiNotificationClearAll } from '@mdi/js';
+	import { mdiBellOutline, mdiNotificationClearAll } from '@mdi/js';
 	import {
 		BlockFooter,
 		BlockTitle,
@@ -11,6 +11,7 @@
 		SwipeoutButton,
 	} from 'framework7-svelte';
 
+	import AuthorAvatar from '../../lib/AuthorAvatar.svelte';
 	import ChangeRequestSheet from '../../lib/ChangeRequestSheet.svelte';
 	import MdiIcon from '../../lib/MdiIcon.svelte';
 	import type { MyChangeRequest } from '../../lib/bindings';
@@ -30,12 +31,15 @@
 	import { m } from '../../lib/paraglide/messages.js';
 	import type { Tool } from '../../lib/queries/tools';
 	import {
+		authorRequests,
 		myRequests,
 		requestsToAnswer,
 	} from '../../lib/requests-of-all-tools.svelte';
+	import { showAuthors } from '../../lib/tool-actions';
 
 	let { isShown }: { isShown: boolean } = $props();
 
+	const wantToBeAuthors = authorRequests();
 	const received = requestsToAnswer();
 	const sent = myRequests();
 	let shown = $state<{ tool: Tool; hash: string; isMine: boolean }>();
@@ -89,22 +93,41 @@
 	}
 
 	const isEmpty = $derived(
-		!received.isPending &&
+		!wantToBeAuthors.isPending &&
+			!received.isPending &&
 			!sent.isPending &&
+			wantToBeAuthors.all.length === 0 &&
 			received.all.length === 0 &&
 			sent.all.length === 0,
 	);
 </script>
 
 {#if isEmpty}
-	<div class="empty" data-testid="requests-empty">
+	<div class="empty" data-testid="notifications-empty">
 		<div class="empty-icon">
-			<MdiIcon path={mdiInboxArrowDownOutline} size={64} />
+			<MdiIcon path={mdiBellOutline} size={64} />
 		</div>
-		<BlockTitle large>{m.change_requests_empty()}</BlockTitle>
-		<BlockFooter>{m.change_requests_empty_hint()}</BlockFooter>
+		<BlockTitle large>{m.notifications_empty()}</BlockTitle>
+		<BlockFooter>{m.notifications_empty_hint()}</BlockFooter>
 	</div>
 {:else}
+	{#if wantToBeAuthors.all.length > 0}
+		<BlockTitle>{m.author_requests()}</BlockTitle>
+		<List insetIos strongIos dividersIos>
+			{#each wantToBeAuthors.all as { tool, request } (request.hash)}
+				<!-- Answered among the tool's authors, where who they join shows. -->
+				<ListItem
+					link="#"
+					title={request.name}
+					footer={m.author_request_for_tool({ tool: tool.name })}
+					data-testid="notifications-author-request"
+					onClick={() => showAuthors(tool.id)}
+				>
+					{#snippet media()}<AuthorAvatar avatar={request.avatar} />{/snippet}
+				</ListItem>
+			{/each}
+		</List>
+	{/if}
 	{#if received.all.length > 0}
 		<BlockTitle>{m.change_requests_received()}</BlockTitle>
 		<List mediaList insetIos strongIos dividersIos>

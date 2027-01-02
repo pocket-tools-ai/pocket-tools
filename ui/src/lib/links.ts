@@ -1,6 +1,7 @@
 import { f7 } from 'framework7-svelte';
 
 import {
+	type AuthorToShow,
 	type OpenRequest,
 	type ToolToInstallCheck,
 	commands,
@@ -15,9 +16,14 @@ import {
 	whileUnderWay,
 } from './open-requests-under-way.svelte';
 import { m } from './paraglide/messages.js';
+import { getLocale } from './paraglide/runtime.js';
 import { mutate } from './queries/client';
+import { jpegUrl } from './queries/identity';
 import { openEditorToFix } from './show-editor';
 import { showTool } from './show-tool';
+import { showAuthors } from './tool-actions';
+
+const MOST_AVATARS = 3;
 
 export function installFromLink(link: string) {
 	return alertOnFailure(m.link_failed(), () => offerToolOfLink(link));
@@ -82,7 +88,7 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 		f7.dialog.alert(m.link_leads_nowhere(), m.link_failed());
 		return;
 	}
-	const { pendingId, name, icon, startsEmpty, route } = checked;
+	const { pendingId, name, icon, startsEmpty, authors, route } = checked;
 	const iconUrl = URL.createObjectURL(
 		new Blob([new Uint8Array(icon)], { type: 'image/svg+xml' }),
 	);
@@ -92,7 +98,7 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 			.create({
 				title: startsEmpty ? m.install_title() : m.join_title(),
 				cssClass: 'install-dialog',
-				content: `<div class="install-dialog-tool"><img src="${iconUrl}" alt="" /><strong>${escapeHtml(name)}</strong><p>${escapeHtml(startsEmpty ? m.install_explanation() : m.join_explanation())}</p></div>`,
+				content: `<div class="install-dialog-tool"><img src="${iconUrl}" alt="" /><strong>${escapeHtml(name)}</strong>${authorsHtml(authors)}${startsEmpty ? `<p>${escapeHtml(m.install_explanation())}</p>` : ''}</div>`,
 				buttons: [
 					{ text: m.cancel() },
 					{
@@ -120,6 +126,20 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 	});
 }
 
+/** Who made what they are about to add, as far as it is known. */
+function authorsHtml(authors: AuthorToShow[]) {
+	if (authors.length === 0) return '';
+	const avatars = authors
+		.map(({ avatarJpeg }) => jpegUrl(avatarJpeg))
+		.filter(url => !!url)
+		.slice(0, MOST_AVATARS)
+		.map(url => `<img src="${url}" alt="" />`);
+	const names = new Intl.ListFormat(getLocale()).format(
+		authors.map(({ name }) => name),
+	);
+	return `<div class="install-dialog-authors" data-testid="install-authors"><span class="avatars">${avatars.join('')}</span><span>${escapeHtml(m.install_made_by({ names }))}</span></div>`;
+}
+
 async function handleOpenRequest(opened: OpenRequest) {
 	switch (opened.kind) {
 		case 'toolLink':
@@ -130,6 +150,8 @@ async function handleOpenRequest(opened: OpenRequest) {
 			return void (await installFromFile(opened.file));
 		case 'notification':
 			return showTool(opened.toolId, opened.route ?? undefined);
+		case 'authorRequestNotification':
+			return showAuthors(opened.toolId);
 		case 'changeRequestNotification':
 			return showChangeRequest(opened.toolId, opened.changeRequest);
 		case 'toolToFix':

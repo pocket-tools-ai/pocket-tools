@@ -108,6 +108,29 @@ body,
 	text-align: center;
 }
 
+/* Each over the one before. */
+.install-dialog-authors,
+.install-dialog-authors .avatars {
+	display: flex;
+	align-items: center;
+}
+
+.install-dialog-authors {
+	gap: 8px;
+	color: var(--f7-block-footer-text-color);
+}
+
+.install-dialog-authors img {
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+	object-fit: cover;
+}
+
+.install-dialog-authors img + img {
+	margin-inline-start: -8px;
+}
+
 .tool-menu {
 	--f7-popover-width: 180px;
 }

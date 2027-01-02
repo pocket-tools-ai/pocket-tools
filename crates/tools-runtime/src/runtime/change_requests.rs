@@ -6,9 +6,7 @@ use std::{collections::HashSet, sync::atomic::Ordering, time::Duration};
 use futures::StreamExt;
 use serde::Serialize;
 use tool::{BundleHash, OpHash, ToolBundle, ToolId};
-use tool_node::{
-    ChangeRequestBundles, ChangeRequestInfo, ChangeRequestNews, KnownVersions, ToolNode,
-};
+use tool_node::{BundlesToMerge, ChangeRequestInfo, KnownVersions, RequestNews, ToolNode};
 use tool_store::{MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, RequestState};
 
 use super::{
@@ -20,7 +18,7 @@ use crate::personal_space::PersonalOp;
 /// For the relay to hand over what it holds.
 const TIME_OPEN_PER_TOOL: Duration = Duration::from_secs(10);
 const CATCHING_UP_AT_ONCE: usize = 3;
-const BUNDLE_TIMEOUT: Duration = Duration::from_secs(30);
+pub(super) const BUNDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// What whoever asks names a change request and says it does: both empty when
 /// they could not tell.
@@ -57,12 +55,19 @@ impl ToolsRuntime {
         let known = node.versions().known_versions().await?;
         let tool_id = node.tool().id();
         let mut before = None;
-        self.known_versions.send_if_modified(|all| {
+        let has_changed = self.known_versions.send_if_modified(|all| {
             before = all.insert(tool_id, known.clone());
             before.as_ref() != Some(&known)
         });
+        if has_changed {
+            // The versions topic is followed only by some.
+            self.followed_topics_may_have_changed.send_replace(());
+        }
         if let Some(before) = before {
-            self.tell_change_request_news(tool_id, known.change_request_news_since(&before));
+            if !known.has_same_authors(&before) && known.is_author() {
+                self.start_leading_invite_link_to_newest_version(tool_id);
+            }
+            self.tell_request_news(tool_id, known.request_news_since(&before));
         }
         Ok(())
     }
@@ -73,17 +78,20 @@ impl ToolsRuntime {
     }
 
     /// Not of an answer the person has seen, or put away, on another device.
-    fn tell_change_request_news(&self, tool_id: ToolId, news: Vec<ChangeRequestNews>) {
-        let looked_at = self.change_requests_looked_at(tool_id);
+    fn tell_request_news(&self, tool_id: ToolId, news: Vec<RequestNews>) {
         for news in news {
-            if let ChangeRequestNews::MineAnswered { hash, .. } = &news
-                && looked_at.contains(hash)
-            {
+            if self.is_answer_seen(tool_id, &news) {
                 continue;
             }
-            let kind = ToolEventKind::ChangeRequestNews(news);
+            let kind = ToolEventKind::RequestNews(news);
             let _ = self.tool_events.send(ToolEvent { tool_id, kind });
         }
+    }
+
+    /// On any of the person's devices.
+    pub fn is_answer_seen(&self, tool_id: ToolId, news: &RequestNews) -> bool {
+        matches!(news, RequestNews::MyChangeAnswered { hash, .. }
+            if self.change_requests_looked_at(tool_id).contains(hash))
     }
 
     fn change_requests_looked_at(&self, tool_id: ToolId) -> HashSet<OpHash> {
@@ -184,7 +192,7 @@ impl ToolsRuntime {
         Ok(())
     }
 
-    fn known_versions_of(
+    pub(super) fn known_versions_of(
         &self,
         tool_id: ToolId,
     ) -> Result<Option<KnownVersions>, ToolsRuntimeError> {
@@ -208,11 +216,9 @@ impl ToolsRuntime {
                 if let Err(error) = held.await {
                     log::warn!("Could not catch up on {tool_id}: {error}");
                 }
-                // Nobody can open it, which is when a tool moves to its author's newest version.
-                if !problems.is_empty()
-                    && let Err(error) = self.move_to_newest_version(tool_id).await
-                {
-                    log::warn!("{tool_id} is still broken: {error}");
+                // Nobody can open it, which is when a tool moves to its newest version.
+                if !problems.is_empty() {
+                    self.try_to_move_to_newest_version(tool_id).await;
                 }
             })
             .await;
@@ -223,7 +229,7 @@ impl ToolsRuntime {
         &self,
         tool_id: ToolId,
         change_request: OpHash,
-    ) -> Result<ChangeRequestBundles, ToolsRuntimeError> {
+    ) -> Result<BundlesToMerge, ToolsRuntimeError> {
         let tool = self.tool_to_edit(tool_id).await?.tool;
         let bundles = self.with_node(tool, async |node| {
             node.change_request_bundles(change_request, BUNDLE_TIMEOUT)
@@ -272,18 +278,11 @@ impl ToolsRuntime {
         change_request: OpHash,
         files: ToolBundle,
     ) -> Result<BundleHash, ToolsRuntimeError> {
-        let _changing = self.changing.lock().await;
-        let running = self.tool_to_edit(tool_id).await?.tool;
-        let accepted = self
-            .change_versions(running, async |node| {
-                let versions = node.versions();
-                versions.accept_change_request(change_request, files).await
-            })
-            .await?;
-        let bundle_hash = accepted.bundle().hash();
-        self.set_installed_version(accepted).await?;
-        self.start_leading_invite_link_to_newest_version(tool_id);
-        Ok(bundle_hash)
+        self.publish_and_run(tool_id, async |node| {
+            let versions = node.versions();
+            versions.accept_change_request(change_request, files).await
+        })
+        .await
     }
 
     pub async fn withdraw_change_request(

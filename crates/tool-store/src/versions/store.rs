@@ -1,16 +1,23 @@
-use std::{collections::HashSet, sync::Arc};
+use std::{
+    collections::{BTreeSet, HashMap, HashSet},
+    path::Path,
+    sync::Arc,
+};
 
-use rusqlite::{Connection, OptionalExtension, Row, params};
-use tool::{Author, BundleHash, Genesis, OpHash, RulesHash, Tool, VersionHash};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, params};
+use serde::de::DeserializeOwned;
+use tool::{Author, BlobHash, BundleHash, Genesis, OpHash, RulesHash, Tool, VersionHash};
 
 use super::{
-    Branch, BranchHistory, CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE,
-    MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, ReceivedVersionOp, RequestState, SET_BRANCH_HEAD_OP_TYPE,
-    VERSION_OP_TYPE, Version, VersionGraph, VersionOp, VersionRejection, WITHDRAW_OP_TYPE,
+    ASK_TO_BE_AUTHOR_OP_TYPE, AUTHOR_PROFILE_OP_TYPE, AuthorRequest, Branch, BranchHistory,
+    CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_AUTHOR_OP_TYPE, DECLINE_OP_TYPE, MAX_NAME_CHARS,
+    MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, MainHistory, Profile, PublishedVersion, ReceivedVersionOp,
+    RequestState, SET_BRANCH_HEAD_OP_TYPE, START_AUTHORS_GROUP_OP_TYPE, VERSION_OP_TYPE, Version,
+    VersionGraph, VersionOp, VersionRejection, WITHDRAW_OP_TYPE,
 };
 use crate::{
     Status, StoreError, StoreEvent, WriteRejection,
-    database::{SharedDatabase, corrupt_column_error, hex_column},
+    database::{SharedDatabase, corrupt_column_error, hex_column, hex_column_if_written},
     validation_order::{TopicValidator, Verdict, validate_with_dependents},
 };
 
@@ -23,7 +30,7 @@ CREATE TABLE IF NOT EXISTS version_ops (
     timestamp INTEGER NOT NULL,
     -- received | valid | rejected
     status TEXT NOT NULL,
-    -- version | set-branch-head | change-request | decline
+    -- As `VersionOp::op_type` names them.
     kind TEXT NOT NULL,
     -- The hash of the version it is, or of the one it names.
     version TEXT,
@@ -31,7 +38,8 @@ CREATE TABLE IF NOT EXISTS version_ops (
     bundle TEXT,
     rules TEXT,
     parents TEXT,
-    -- The change request a decline turns down, or a withdrawal takes back.
+    -- The request, to change the tool or to be its author, that this declines or
+    -- takes back.
     change_request TEXT,
     -- Of a change request, what whoever asks names it and says it does.
     title TEXT,
@@ -49,7 +57,35 @@ CREATE TABLE IF NOT EXISTS version_dependencies (
     op TEXT NOT NULL,
     PRIMARY KEY (version, op)
 ) WITHOUT ROWID;
+-- Empty until whoever made the tool lets someone else be its author.
+CREATE TABLE IF NOT EXISTS tool_authors (author TEXT PRIMARY KEY) WITHOUT ROWID;
 ";
+
+/// Of `version_ops`, since a tool can have several authors: a database from before
+/// lacks them.
+const COLUMNS_OF_AUTHORS: [(&str, &str); 6] = [
+    ("is_by_an_author", "INTEGER NOT NULL DEFAULT 1"),
+    // Of a new head of `main`, as JSON.
+    ("takes_place_of", "TEXT"),
+    ("seen_author_changes", "TEXT"),
+    ("authors_group", "TEXT"),
+    ("name", "TEXT"),
+    ("avatar", "TEXT"),
+];
+
+pub(crate) fn add_missing_columns(connection: &Connection) -> rusqlite::Result<()> {
+    for (column, definition) in COLUMNS_OF_AUTHORS {
+        let is_there = connection
+            .prepare("SELECT 1 FROM pragma_table_info('version_ops') WHERE name = ?1")?
+            .exists([column])?;
+        if !is_there {
+            connection.execute_batch(&format!(
+                "ALTER TABLE version_ops ADD COLUMN {column} {definition}"
+            ))?;
+        }
+    }
+    Ok(())
+}
 
 #[derive(Clone)]
 pub struct VersionsStore {
@@ -62,7 +98,8 @@ struct Stored {
     status: Status,
 }
 
-const COLUMNS: &str = "hash, author, seq, timestamp, status, kind, version, bundle, rules, parents, change_request, title, summary";
+const COLUMNS: &str = "hash, author, seq, timestamp, status, kind, version, bundle, rules, parents, change_request, title, summary, \
+     is_by_an_author, takes_place_of, seen_author_changes, authors_group, name, avatar";
 
 #[derive(thiserror::Error, Debug)]
 #[error("a row of the versions topic is not as this database writes them")]
@@ -78,24 +115,52 @@ fn version_from_columns(row: &Row<'_>, first_column: usize) -> rusqlite::Result<
     })
 }
 
+fn list_from_column<T: DeserializeOwned>(row: &Row<'_>, column: usize) -> rusqlite::Result<Vec<T>> {
+    let Some(list) = row.get::<_, Option<String>>(column)? else {
+        return Ok(Vec::new());
+    };
+    serde_json::from_str(&list).map_err(|error| corrupt_column_error(column, error))
+}
+
 fn stored_op_from_row(row: &Row<'_>) -> rusqlite::Result<Stored> {
     let kind: String = row.get(5)?;
+    let text = |column| {
+        Ok::<_, rusqlite::Error>(row.get::<_, Option<String>>(column)?.unwrap_or_default())
+    };
+    let profile = || {
+        Ok::<_, rusqlite::Error>(Profile {
+            name: text(17)?,
+            avatar: hex_column_if_written(row, 18)?,
+        })
+    };
     let op = match kind.as_str() {
         VERSION_OP_TYPE => VersionOp::Version(version_from_columns(row, 7)?),
         SET_BRANCH_HEAD_OP_TYPE => VersionOp::SetBranchHead {
             branch: Branch::Main,
             version: hex_column(row, 6)?,
+            takes_place_of: list_from_column(row, 14)?,
+            seen_author_changes: list_from_column(row, 15)?,
         },
         CHANGE_REQUEST_OP_TYPE => VersionOp::ChangeRequest {
             version: hex_column(row, 6)?,
-            title: row.get::<_, Option<String>>(11)?.unwrap_or_default(),
-            summary: row.get::<_, Option<String>>(12)?.unwrap_or_default(),
+            title: text(11)?,
+            summary: text(12)?,
         },
         DECLINE_OP_TYPE => VersionOp::Decline {
             change_request: hex_column(row, 10)?,
+            seen_author_changes: list_from_column(row, 15)?,
         },
         WITHDRAW_OP_TYPE => VersionOp::Withdraw {
             change_request: hex_column(row, 10)?,
+        },
+        START_AUTHORS_GROUP_OP_TYPE => VersionOp::StartAuthorsGroup {
+            creation: hex_column(row, 16)?,
+        },
+        AUTHOR_PROFILE_OP_TYPE => VersionOp::AuthorProfile(profile()?),
+        ASK_TO_BE_AUTHOR_OP_TYPE => VersionOp::AskToBeAuthor(profile()?),
+        DECLINE_AUTHOR_OP_TYPE => VersionOp::DeclineAuthor {
+            request: hex_column(row, 10)?,
+            seen_author_changes: list_from_column(row, 15)?,
         },
         _ => return Err(corrupt_column_error(5, NotAVersionOp)),
     };
@@ -105,6 +170,7 @@ fn stored_op_from_row(row: &Row<'_>) -> rusqlite::Result<Stored> {
             author: hex_column(row, 1)?,
             seq: row.get(2)?,
             timestamp: row.get(3)?,
+            is_by_an_author: row.get(13)?,
             op,
         },
         status: row.get(4)?,
@@ -147,28 +213,54 @@ fn ops_at_seq(
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-fn heads_of_main_oldest_first(
-    connection: &Connection,
-    genesis: &Genesis,
-) -> rusqlite::Result<Vec<Version>> {
+pub(crate) fn main_history(connection: &Connection) -> rusqlite::Result<MainHistory> {
     // Grouped, as several people may have published the same version.
     let mut query = connection.prepare_cached(
-        "SELECT version.bundle, version.rules, version.parents
+        "SELECT version.bundle, version.rules, version.parents, head.author, head.takes_place_of,
+                head.position
          FROM version_ops AS head JOIN version_ops AS version
-         ON version.version = head.version AND version.kind = ?4 AND version.status = ?2
-         WHERE head.author = ?1 AND head.status = ?2 AND head.kind = ?3
-         GROUP BY head.seq ORDER BY head.seq",
+         ON version.version = head.version AND version.kind = ?3 AND version.status = ?1
+         WHERE head.status = ?1 AND head.kind = ?2
+         GROUP BY head.author, head.seq ORDER BY head.seq",
     )?;
     let rows = query.query_map(
-        params![
-            genesis.author.to_string(),
-            Status::Valid,
-            SET_BRANCH_HEAD_OP_TYPE,
-            VERSION_OP_TYPE
-        ],
-        |row| version_from_columns(row, 0),
+        params![Status::Valid, SET_BRANCH_HEAD_OP_TYPE, VERSION_OP_TYPE],
+        |row| {
+            let published = PublishedVersion {
+                version: version_from_columns(row, 0)?,
+                published_by: hex_column(row, 3)?,
+                takes_place_of: list_from_column(row, 4)?.into_iter().collect(),
+            };
+            Ok((row.get::<_, u64>(5)?, published))
+        },
     )?;
-    Ok(rows.collect::<Result<_, _>>()?)
+    let mut last_by_author: HashMap<Author, VersionHash> = HashMap::new();
+    let mut arrived = Vec::new();
+    for published in rows {
+        let (position, mut published) = published?;
+        let their_last = last_by_author.insert(published.published_by, published.version.hash());
+        published.takes_place_of.extend(their_last);
+        arrived.push((position, published));
+    }
+    arrived.sort_by_key(|(position, _)| *position);
+    let arrived = arrived.into_iter().map(|(_, published)| published);
+    Ok(MainHistory::from_arrived(arrived.collect()))
+}
+
+fn last_published_by(
+    connection: &Connection,
+    author: &Author,
+) -> rusqlite::Result<Option<VersionHash>> {
+    Ok(connection
+        .prepare_cached(
+            "SELECT version FROM version_ops
+             WHERE author = ?1 AND kind = ?2 AND status = ?3 ORDER BY seq DESC LIMIT 1",
+        )?
+        .query_row(
+            params![author.to_string(), SET_BRANCH_HEAD_OP_TYPE, Status::Valid],
+            |row| hex_column(row, 0),
+        )
+        .optional()?)
 }
 
 fn load_version_graph(connection: &Connection) -> rusqlite::Result<VersionGraph> {
@@ -202,88 +294,57 @@ fn versions_in_log_of(
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// The tool's author waits for nobody else's log.
+/// Whoever made the tool waits for nobody to begin it: anyone else only copies its
+/// first version.
+fn versions_to_wait_for(genesis: &Genesis, author: &Author, op: &VersionOp) -> Vec<VersionHash> {
+    match op {
+        VersionOp::Version(version) if version.parents.is_empty() && *author != genesis.author => {
+            vec![version.hash()]
+        }
+        _ => op.referenced_versions().to_vec(),
+    }
+}
+
 fn dependencies_have_arrived(
     connection: &Connection,
     genesis: &Genesis,
     author: &Author,
     op: &VersionOp,
 ) -> rusqlite::Result<bool> {
-    if *author == genesis.author {
-        return Ok(true);
-    }
-    for version in op.referenced_versions() {
-        if !has_valid_version(connection, version)? {
+    for version in versions_to_wait_for(genesis, author, op) {
+        if !has_valid_version(connection, &version)? {
             return Ok(false);
         }
     }
-    let needs_main = matches!(op, VersionOp::ChangeRequest { .. });
-    Ok(!needs_main || !heads_of_main_oldest_first(connection, genesis)?.is_empty())
-}
-
-/// Rules never come back once replaced, so each has one place here, except the
-/// rules of no files, under which nothing is written.
-pub(crate) fn published_rules_oldest_first(
-    connection: &Connection,
-    genesis: &Genesis,
-) -> rusqlite::Result<Vec<RulesHash>> {
-    Ok(distinct_rules_in_order(&heads_of_main_oldest_first(
-        connection, genesis,
-    )?))
-}
-
-fn distinct_rules_in_order(published: &[Version]) -> Vec<RulesHash> {
-    let mut rules: Vec<RulesHash> = published.iter().map(|version| version.rules).collect();
-    rules.dedup();
-    rules
+    match op {
+        VersionOp::ChangeRequest { .. } => Ok(!main_history(connection)?.is_empty()),
+        VersionOp::SetBranchHead { takes_place_of, .. } => {
+            let main = main_history(connection)?;
+            Ok(takes_place_of.iter().all(|version| main.contains(version)))
+        }
+        _ => Ok(true),
+    }
 }
 
 /// This device writes under the rules of the bundle it runs, so a published
 /// version must have them.
 pub(crate) fn can_write(connection: &Connection, tool: &Tool) -> rusqlite::Result<bool> {
-    Ok(published_rules_oldest_first(connection, tool.genesis())?.contains(&tool.rules_hash()))
+    Ok(main_history(connection)?
+        .rules()
+        .contains(&tool.rules_hash()))
 }
 
-fn declined_change_requests(
-    connection: &Connection,
-    genesis: &Genesis,
-) -> rusqlite::Result<HashSet<OpHash>> {
-    change_requests_named_by(
-        connection,
-        "author = ?1 AND status = ?2 AND kind = ?3",
-        params![genesis.author.to_string(), Status::Valid, DECLINE_OP_TYPE],
-    )
-}
-
-/// Each by whoever asked for it: validation lets nobody else.
-fn withdrawn_change_requests(connection: &Connection) -> rusqlite::Result<HashSet<OpHash>> {
-    change_requests_named_by(
-        connection,
-        "status = ?1 AND kind = ?2",
-        params![Status::Valid, WITHDRAW_OP_TYPE],
-    )
-}
-
-fn change_requests_named_by(
-    connection: &Connection,
-    which_ops: &str,
-    params: &[&dyn rusqlite::ToSql],
-) -> rusqlite::Result<HashSet<OpHash>> {
-    let ops = select_ops(connection, which_ops, params)?;
-    Ok(ops
-        .into_iter()
-        .filter_map(|stored| match stored.received.op {
-            VersionOp::Decline { change_request } | VersionOp::Withdraw { change_request } => {
-                Some(change_request)
-            }
-            _ => None,
-        })
-        .collect())
+/// Each declined by an author, or withdrawn by whoever asked for it: validation
+/// lets nobody else.
+fn requests_named_by(connection: &Connection, op_type: &str) -> rusqlite::Result<HashSet<OpHash>> {
+    let mut query = connection
+        .prepare_cached("SELECT change_request FROM version_ops WHERE status = ?1 AND kind = ?2")?;
+    let named = query.query_map(params![Status::Valid, op_type], |row| hex_column(row, 0))?;
+    Ok(named.collect::<Result<_, _>>()?)
 }
 
 fn change_requests_oldest_first(
     connection: &Connection,
-    genesis: &Genesis,
     filter: impl Fn(&ReceivedVersionOp) -> bool,
 ) -> rusqlite::Result<Vec<ChangeRequest>> {
     let mut requests = select_ops(
@@ -296,9 +357,9 @@ fn change_requests_oldest_first(
         return Ok(Vec::new());
     }
     let graph = load_version_graph(connection)?;
-    let main = BranchHistory::new(&graph, &heads_of_main_oldest_first(connection, genesis)?);
-    let declined = declined_change_requests(connection, genesis)?;
-    let withdrawn = withdrawn_change_requests(connection)?;
+    let main = BranchHistory::new(&graph, &main_history(connection)?.versions());
+    let declined = requests_named_by(connection, DECLINE_OP_TYPE)?;
+    let withdrawn = requests_named_by(connection, WITHDRAW_OP_TYPE)?;
     Ok(requests
         .into_iter()
         .filter_map(|Stored { received, .. }| {
@@ -333,70 +394,87 @@ fn change_requests_oldest_first(
         .collect())
 }
 
+fn author_requests_oldest_first(connection: &Connection) -> rusqlite::Result<Vec<AuthorRequest>> {
+    let requests = select_ops(
+        connection,
+        "status = ?1 AND kind = ?2 ORDER BY timestamp, hash",
+        params![Status::Valid, ASK_TO_BE_AUTHOR_OP_TYPE],
+    )?;
+    let declined = requests_named_by(connection, DECLINE_AUTHOR_OP_TYPE)?;
+    let requests = requests.into_iter().filter_map(|Stored { received, .. }| {
+        let VersionOp::AskToBeAuthor(profile) = received.op else {
+            return None;
+        };
+        Some(AuthorRequest {
+            hash: received.hash,
+            author: received.author,
+            timestamp: received.timestamp,
+            profile,
+            is_declined: declined.contains(&received.hash),
+        })
+    });
+    Ok(requests.collect())
+}
+
 /// For a received operation, called only once all before it in its author's log
 /// is valid.
 fn validate(
     connection: &Connection,
     genesis: &Genesis,
     author: &Author,
+    is_by_an_author: bool,
     op: &VersionOp,
 ) -> rusqlite::Result<Result<(), VersionRejection>> {
-    let is_the_author = *author == genesis.author;
     if !dependencies_have_arrived(connection, genesis, author, op)? {
         return Ok(Err(VersionRejection::UnknownVersion));
     }
-    if is_the_author && !are_in_log_of(connection, author, op.referenced_versions())? {
-        return Ok(Err(VersionRejection::UnknownVersion));
+    if op.seen_author_changes().is_some() && !is_by_an_author {
+        return Ok(Err(VersionRejection::NotAnAuthor));
     }
     match op {
-        VersionOp::Version(version) => Ok(validate_version(genesis, is_the_author, version)),
-        VersionOp::SetBranchHead { .. } if !is_the_author => {
-            Ok(Err(VersionRejection::NotTheAuthor))
-        }
+        VersionOp::Version(version) => Ok(validate_version(genesis, version)),
         VersionOp::SetBranchHead {
             branch: Branch::Main,
             version,
-        } => validate_new_head_of_main(connection, genesis, version),
-        VersionOp::ChangeRequest { .. } if is_the_author => Ok(Err(VersionRejection::AuthorAsks)),
+            takes_place_of,
+            ..
+        } => validate_new_head_of_main(connection, genesis, author, version, takes_place_of),
         VersionOp::ChangeRequest { title, .. } if title.chars().count() > MAX_TITLE_CHARS => {
             Ok(Err(VersionRejection::TitleTooLong))
         }
         VersionOp::ChangeRequest { summary, .. } if summary.chars().count() > MAX_SUMMARY_CHARS => {
             Ok(Err(VersionRejection::SummaryTooLong))
         }
-        VersionOp::ChangeRequest { version, .. } => {
-            validate_change_request(connection, genesis, version)
-        }
-        VersionOp::Decline { .. } if !is_the_author => Ok(Err(VersionRejection::NotTheAuthor)),
-        VersionOp::Decline { change_request } => {
-            validate_decline(connection, genesis, change_request)
-        }
+        VersionOp::ChangeRequest { version, .. } => validate_change_request(connection, version),
+        VersionOp::Decline { change_request, .. } => validate_decline(connection, change_request),
         VersionOp::Withdraw { change_request } => {
-            validate_withdrawal(connection, genesis, author, change_request)
+            validate_withdrawal(connection, author, change_request)
+        }
+        VersionOp::StartAuthorsGroup { .. } if *author != genesis.author => {
+            Ok(Err(VersionRejection::NotItsMaker))
+        }
+        VersionOp::StartAuthorsGroup { .. } => Ok(Ok(())),
+        VersionOp::AuthorProfile(profile) | VersionOp::AskToBeAuthor(profile) => {
+            Ok(if profile.name.chars().count() > MAX_NAME_CHARS {
+                Err(VersionRejection::NameTooLong)
+            } else {
+                Ok(())
+            })
+        }
+        VersionOp::DeclineAuthor { request, .. } => {
+            let requests = author_requests_oldest_first(connection)?;
+            let is_one = requests.iter().any(|asked| asked.hash == *request);
+            Ok(if is_one {
+                Ok(())
+            } else {
+                Err(VersionRejection::AnswersNothing)
+            })
         }
     }
 }
 
-/// Otherwise whoever lacks someone else's log could not follow `main`.
-fn are_in_log_of(
-    connection: &Connection,
-    author: &Author,
-    versions: &[VersionHash],
-) -> rusqlite::Result<bool> {
-    if versions.is_empty() {
-        return Ok(true);
-    }
-    let in_log = versions_in_log_of(connection, author)?;
-    Ok(versions.iter().all(|version| in_log.contains(version)))
-}
-
-fn validate_version(
-    genesis: &Genesis,
-    is_the_author: bool,
-    version: &Version,
-) -> Result<(), VersionRejection> {
+fn validate_version(genesis: &Genesis, version: &Version) -> Result<(), VersionRejection> {
     match &version.parents[..] {
-        [] if !is_the_author => Err(VersionRejection::RootNotByTheAuthor),
         [] if version.rules != genesis.rules => Err(VersionRejection::NotTheGenesisRules),
         [] | [_] => Ok(()),
         [one, other] if one != other => Ok(()),
@@ -404,35 +482,44 @@ fn validate_version(
     }
 }
 
+/// Looks only at what the operation waited for, so every device says the same.
 fn validate_new_head_of_main(
     connection: &Connection,
     genesis: &Genesis,
+    author: &Author,
     new_head_hash: &VersionHash,
+    of_others: &[VersionHash],
 ) -> rusqlite::Result<Result<(), VersionRejection>> {
     let graph = load_version_graph(connection)?;
     let Some(new_head) = graph.get(new_head_hash) else {
         return Ok(Err(VersionRejection::UnknownVersion));
     };
-    let heads = heads_of_main_oldest_first(connection, genesis)?;
-    let Some(current_head) = heads.last().map(Version::hash) else {
-        return Ok(if new_head.parents.is_empty() {
+    let in_log = versions_in_log_of(connection, author)?;
+    let past = graph.self_and_ancestors(*new_head_hash);
+    if !past.is_subset(&in_log) {
+        return Ok(Err(VersionRejection::HistoryNotInItsLog));
+    }
+    let their_last = last_published_by(connection, author)?;
+    let takes_place_of: BTreeSet<VersionHash> =
+        of_others.iter().copied().chain(their_last).collect();
+    if takes_place_of.is_empty() {
+        return Ok(if *author != genesis.author {
+            Err(VersionRejection::NotADescendantOfMain)
+        } else if new_head.parents.is_empty() {
             Ok(())
         } else {
             Err(VersionRejection::FirstVersionHasParents)
         });
-    };
-    let is_descendant = current_head != *new_head_hash
-        && graph
-            .self_and_ancestors(*new_head_hash)
-            .contains(&current_head);
-    if !is_descendant {
+    }
+    let comes_from_all = takes_place_of
+        .iter()
+        .all(|replaced| replaced != new_head_hash && past.contains(replaced));
+    if !comes_from_all {
         return Ok(Err(VersionRejection::NotADescendantOfMain));
     }
     // Each set of rules has one place in the tool's past, so the rules an
     // operation names say when it was written. None names those of no files.
-    let past_rules = distinct_rules_in_order(&heads);
-    let rules_come_back =
-        past_rules.last() != Some(&new_head.rules) && past_rules.contains(&new_head.rules);
+    let rules_come_back = main_history(connection)?.had_replaced(new_head.rules, &takes_place_of);
     if rules_come_back && new_head.rules != RulesHash::of_no_files() {
         return Ok(Err(VersionRejection::RulesCameBack));
     }
@@ -443,11 +530,10 @@ fn validate_new_head_of_main(
 /// have stopped halfway and left one.
 fn validate_change_request(
     connection: &Connection,
-    genesis: &Genesis,
     version: &VersionHash,
 ) -> rusqlite::Result<Result<(), VersionRejection>> {
     let graph = load_version_graph(connection)?;
-    let main = BranchHistory::new(&graph, &heads_of_main_oldest_first(connection, genesis)?);
+    let main = BranchHistory::new(&graph, &main_history(connection)?.versions());
     Ok(if main.first_head_is_ancestor_of(*version) {
         Ok(())
     } else {
@@ -455,40 +541,29 @@ fn validate_change_request(
     })
 }
 
+/// Not whether it still waits: another author may have answered it at once, and the
+/// devices must agree whichever comes first. Accepted wins, and then declined.
 fn validate_decline(
     connection: &Connection,
-    genesis: &Genesis,
     change_request: &OpHash,
 ) -> rusqlite::Result<Result<(), VersionRejection>> {
-    let declined = change_requests_oldest_first(connection, genesis, |request| {
-        request.hash == *change_request
-    })?;
-    // Also one withdrawn: what the author may answer depends only on the
-    // author's own log, so devices agree whichever arrives first.
-    let is_waiting = declined.iter().any(|request| {
-        matches!(
-            request.state,
-            RequestState::Waiting | RequestState::Withdrawn
-        )
-    });
-    Ok(if is_waiting {
-        Ok(())
-    } else {
+    let requests =
+        change_requests_oldest_first(connection, |request| request.hash == *change_request)?;
+    Ok(if requests.is_empty() {
         Err(VersionRejection::AnswersNothing)
+    } else {
+        Ok(())
     })
 }
 
-/// Not whether it still waits: whoever asked may withdraw it as the author
-/// accepts it, and the devices must agree whichever comes first. Accepted wins.
+/// Not whether it still waits either: an author may answer it at once.
 fn validate_withdrawal(
     connection: &Connection,
-    genesis: &Genesis,
     by: &Author,
     change_request: &OpHash,
 ) -> rusqlite::Result<Result<(), VersionRejection>> {
-    let requests = change_requests_oldest_first(connection, genesis, |request| {
-        request.hash == *change_request
-    })?;
+    let requests =
+        change_requests_oldest_first(connection, |request| request.hash == *change_request)?;
     Ok(match requests.first() {
         Some(request) if request.author == *by => Ok(()),
         Some(_) => Err(VersionRejection::NotWhoAsked),
@@ -525,9 +600,13 @@ impl TopicValidator for VersionsTopicValidator<'_> {
             }
             dependencies.extend(previous.into_iter().map(|(_, status)| Some(status)));
         }
-        if let VersionOp::Decline { change_request } = &received.op {
-            dependencies
-                .push(op_with_hash(connection, change_request)?.map(|stored| stored.status));
+        if let VersionOp::Decline {
+            change_request: request,
+            ..
+        }
+        | VersionOp::DeclineAuthor { request, .. } = &received.op
+        {
+            dependencies.push(op_with_hash(connection, request)?.map(|stored| stored.status));
         }
         if !dependencies_have_arrived(connection, self.genesis, &received.author, &received.op)? {
             dependencies.push(None);
@@ -537,7 +616,14 @@ impl TopicValidator for VersionsTopicValidator<'_> {
             Verdict::Waiting => return Ok(None),
             Verdict::Rejected => Status::Rejected,
             Verdict::Ready => {
-                match validate(connection, self.genesis, &received.author, &received.op)? {
+                let judged = validate(
+                    connection,
+                    self.genesis,
+                    &received.author,
+                    received.is_by_an_author,
+                    &received.op,
+                )?;
+                match judged {
                     Ok(()) => Status::Valid,
                     Err(_) => Status::Rejected,
                 }
@@ -550,8 +636,8 @@ impl TopicValidator for VersionsTopicValidator<'_> {
         Ok(Some((received, status)))
     }
 
-    /// With the first head of `main`, also the change requests that waited for
-    /// one.
+    /// With a head of `main`, also the ones that take its place, and with the first,
+    /// the change requests that waited for one.
     fn dependents_of(
         &self,
         connection: &Connection,
@@ -565,15 +651,15 @@ impl TopicValidator for VersionsTopicValidator<'_> {
              SELECT hash, position FROM version_ops
              WHERE hash IN (SELECT op FROM version_dependencies WHERE version = ?4)
              UNION
-             SELECT hash, position FROM version_ops WHERE ?5 AND status = ?6 AND kind = ?7
+             SELECT hash, position FROM version_ops
+             WHERE ?5 AND status = ?6 AND kind IN (?7, ?8)
              ORDER BY 2",
         )?;
         let version = match &op.op {
             VersionOp::Version(version) => Some(version.hash().to_string()),
             _ => None,
         };
-        let is_first_head = matches!(op.op, VersionOp::SetBranchHead { .. })
-            && heads_of_main_oldest_first(connection, self.genesis)?.len() == 1;
+        let is_new_head = matches!(op.op, VersionOp::SetBranchHead { .. });
         let hashes = query
             .query_map(
                 params![
@@ -581,9 +667,10 @@ impl TopicValidator for VersionsTopicValidator<'_> {
                     op.seq,
                     op.hash.to_string(),
                     version,
-                    is_first_head,
+                    is_new_head,
                     Status::Received,
                     CHANGE_REQUEST_OP_TYPE,
+                    SET_BRANCH_HEAD_OP_TYPE,
                 ],
                 |row| hex_column(row, 0),
             )?
@@ -603,19 +690,29 @@ pub(crate) fn receive(
         VersionOp::SetBranchHead { version, .. } | VersionOp::ChangeRequest { version, .. } => {
             (Some(*version), None)
         }
-        VersionOp::Decline { change_request } | VersionOp::Withdraw { change_request } => {
+        VersionOp::Decline { change_request, .. } | VersionOp::Withdraw { change_request } => {
             (None, Some(change_request))
         }
+        VersionOp::DeclineAuthor { request, .. } => (None, Some(request)),
+        VersionOp::StartAuthorsGroup { .. }
+        | VersionOp::AuthorProfile(_)
+        | VersionOp::AskToBeAuthor(_) => (None, None),
     };
     let version_record = match op {
         VersionOp::Version(version) => Some(version),
         _ => None,
     };
+    let profile = match op {
+        VersionOp::AuthorProfile(profile) | VersionOp::AskToBeAuthor(profile) => Some(profile),
+        _ => None,
+    };
     let inserted = connection.execute(
         "INSERT OR IGNORE INTO version_ops
          (hash, author, seq, timestamp, status, kind, version, bundle, rules, parents,
-          change_request, title, summary)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+          change_request, title, summary, is_by_an_author, takes_place_of,
+          seen_author_changes, authors_group, name, avatar)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
+                 ?18, ?19)",
         params![
             received.hash.to_string(),
             received.author.to_string(),
@@ -636,12 +733,27 @@ pub(crate) fn receive(
                 VersionOp::ChangeRequest { summary, .. } => Some(summary.as_str()),
                 _ => None,
             },
+            received.is_by_an_author,
+            match op {
+                VersionOp::SetBranchHead { takes_place_of, .. } => {
+                    Some(serde_json::json!(takes_place_of).to_string())
+                }
+                _ => None,
+            },
+            op.seen_author_changes()
+                .map(|seen| serde_json::json!(seen).to_string()),
+            match op {
+                VersionOp::StartAuthorsGroup { creation } => Some(creation.to_string()),
+                _ => None,
+            },
+            profile.map(|profile| profile.name.as_str()),
+            profile.and_then(|profile| Some(profile.avatar?.to_string())),
         ],
     )?;
     if inserted == 0 {
         return Ok(Vec::new());
     }
-    for version in op.referenced_versions() {
+    for version in versions_to_wait_for(genesis, &received.author, op) {
         connection.execute(
             "INSERT OR IGNORE INTO version_dependencies (version, op) VALUES (?1, ?2)",
             [version.to_string(), received.hash.to_string()],
@@ -660,7 +772,6 @@ pub(crate) fn receive(
 
 pub(crate) fn events_of_valid_version_ops(
     connection: &Connection,
-    genesis: &Genesis,
     newly_valid_ops: Vec<ReceivedVersionOp>,
 ) -> Result<Vec<StoreEvent>, StoreError> {
     let mut events = Vec::new();
@@ -668,17 +779,17 @@ pub(crate) fn events_of_valid_version_ops(
         match received.op {
             VersionOp::Version(_) => {}
             VersionOp::SetBranchHead { version, .. } => {
-                let published = heads_of_main_oldest_first(connection, genesis)?;
+                let published = main_history(connection)?.versions();
                 let version = published.into_iter().find(|one| one.hash() == version);
                 events.extend(version.map(StoreEvent::VersionPublished));
             }
             VersionOp::ChangeRequest { .. } => {
-                let request = change_requests_oldest_first(connection, genesis, |request| {
+                let request = change_requests_oldest_first(connection, |request| {
                     request.hash == received.hash
                 })?;
                 events.extend(request.into_iter().map(StoreEvent::ChangeRequested));
             }
-            VersionOp::Decline { change_request } => {
+            VersionOp::Decline { change_request, .. } => {
                 events.push(StoreEvent::ChangeRequestDeclined {
                     request: change_request,
                 });
@@ -688,6 +799,10 @@ pub(crate) fn events_of_valid_version_ops(
                     request: change_request,
                 });
             }
+            VersionOp::StartAuthorsGroup { .. }
+            | VersionOp::AuthorProfile(_)
+            | VersionOp::AskToBeAuthor(_)
+            | VersionOp::DeclineAuthor { .. } => events.push(StoreEvent::AuthorsChanged),
         }
     }
     Ok(events)
@@ -698,19 +813,107 @@ impl VersionsStore {
         VersionsStore { tool, database }
     }
 
+    pub fn main_history(&self) -> Result<MainHistory, StoreError> {
+        Ok(main_history(&self.database.lock().connection)?)
+    }
+
     pub fn published(&self) -> Result<Vec<Version>, StoreError> {
-        Ok(heads_of_main_oldest_first(
+        Ok(self.main_history()?.versions())
+    }
+
+    /// None while whoever made the tool is its only author.
+    pub fn authors_group(&self) -> Result<Option<OpHash>, StoreError> {
+        let started = select_ops(
             &self.database.lock().connection,
-            self.tool.genesis(),
+            "status = ?1 AND kind = ?2 ORDER BY seq LIMIT 1",
+            params![Status::Valid, START_AUTHORS_GROUP_OP_TYPE],
+        )?;
+        Ok(started
+            .first()
+            .and_then(|started| match &started.received.op {
+                VersionOp::StartAuthorsGroup { creation } => Some(*creation),
+                _ => None,
+            }))
+    }
+
+    pub fn tool_authors(&self) -> Result<Vec<Author>, StoreError> {
+        let authors = tool_authors(&self.database.lock().connection)?;
+        Ok(if authors.is_empty() {
+            vec![self.tool.genesis().author]
+        } else {
+            authors
+        })
+    }
+
+    /// As the group of its authors says. Says whether they are others than before.
+    pub(crate) fn set_tool_authors(&self, authors: &[Author]) -> Result<bool, StoreError> {
+        self.database.in_one_transaction(|connection| {
+            let mut authors: Vec<Author> = authors.to_vec();
+            authors.sort();
+            if tool_authors(connection)? == authors {
+                return Ok(false);
+            }
+            connection.execute("DELETE FROM tool_authors", [])?;
+            for author in authors {
+                connection.execute(
+                    "INSERT INTO tool_authors (author) VALUES (?1)",
+                    [author.to_string()],
+                )?;
+            }
+            Ok(true)
+        })
+    }
+
+    /// The last each has said.
+    pub fn profiles(&self) -> Result<HashMap<Author, Profile>, StoreError> {
+        let said = select_ops(
+            &self.database.lock().connection,
+            "status = ?1 AND kind IN (?2, ?3) ORDER BY seq",
+            params![
+                Status::Valid,
+                AUTHOR_PROFILE_OP_TYPE,
+                ASK_TO_BE_AUTHOR_OP_TYPE
+            ],
+        )?;
+        Ok(said
+            .into_iter()
+            .filter_map(|stored| match stored.received.op {
+                VersionOp::AuthorProfile(profile) | VersionOp::AskToBeAuthor(profile) => {
+                    Some((stored.received.author, profile))
+                }
+                _ => None,
+            })
+            .collect())
+    }
+
+    pub fn valid_op(&self, hash: &OpHash) -> Result<Option<VersionOp>, StoreError> {
+        let stored = op_with_hash(&self.database.lock().connection, hash)?;
+        Ok(stored
+            .filter(|stored| stored.status == Status::Valid)
+            .map(|stored| stored.received.op))
+    }
+
+    /// Also those of people who are its authors by now.
+    pub fn author_requests(&self) -> Result<Vec<AuthorRequest>, StoreError> {
+        Ok(author_requests_oldest_first(
+            &self.database.lock().connection,
         )?)
     }
 
     pub fn change_requests(&self) -> Result<Vec<ChangeRequest>, StoreError> {
         Ok(change_requests_oldest_first(
             &self.database.lock().connection,
-            self.tool.genesis(),
             |_| true,
         )?)
+    }
+
+    pub fn last_common_version(
+        &self,
+        one: VersionHash,
+        other: VersionHash,
+    ) -> Result<Option<Version>, StoreError> {
+        let graph = load_version_graph(&self.database.lock().connection)?;
+        Ok(graph.last_common_ancestor(one, other).cloned())
     }
 
     pub fn history_missing_from_log_of(
@@ -733,9 +936,17 @@ impl VersionsStore {
         author: &Author,
         draft: &VersionOp,
     ) -> Result<(), StoreError> {
+        let is_by_an_author = self.tool_authors()?.contains(author);
         let database = self.database.lock();
-        validate(&database.connection, self.tool.genesis(), author, draft)?
-            .map_err(|rejection| StoreError::Rejected(WriteRejection::from(rejection)))
+        let genesis = self.tool.genesis();
+        validate(
+            &database.connection,
+            genesis,
+            author,
+            is_by_an_author,
+            draft,
+        )?
+        .map_err(|rejection| StoreError::Rejected(WriteRejection::from(rejection)))
     }
 
     pub(crate) fn next_seq(&self, author: &Author) -> Result<u64, StoreError> {
@@ -747,21 +958,49 @@ impl VersionsStore {
         Ok(next)
     }
 
-    /// A waiting change request brings its merge base too: the author compares
-    /// the two, and may no longer have it. Whoever asks does.
+    /// Of the tool's authors and, for them, of whoever asks to be one.
+    pub fn list_needed_avatars(&self, me: &Author) -> Result<Vec<(BlobHash, Author)>, StoreError> {
+        let authors = self.tool_authors()?;
+        let mut shown: HashSet<Author> = authors.iter().copied().chain([*me]).collect();
+        if authors.contains(me) {
+            let requests = self.author_requests()?;
+            let waiting = requests.into_iter().filter(|request| !request.is_declined);
+            shown.extend(waiting.map(|request| request.author));
+        }
+        let profiles = self.profiles()?.into_iter();
+        Ok(profiles
+            .filter(|(author, _)| shown.contains(author))
+            .filter_map(|(author, profile)| Some((profile.avatar?, author)))
+            .collect())
+    }
+
+    /// A waiting change request brings its merge base too: an author compares the
+    /// two, and may no longer have it. Whoever asks does. So do versions that wait
+    /// to be merged.
     pub fn list_needed_bundles(&self, me: &Author) -> Result<Vec<NeededBundle>, StoreError> {
-        let genesis = self.tool.genesis();
+        let am_author = self.tool_authors()?.contains(me);
         let database = self.database.lock();
-        let mut wanted = Vec::new();
-        if let Some(newest) = heads_of_main_oldest_first(&database.connection, genesis)?.pop() {
+        let main = main_history(&database.connection)?;
+        let mut wanted: Vec<NeededBundle> = Vec::new();
+        let newest = main.newest();
+        for published in &newest {
             wanted.push(NeededBundle {
-                bundle: newest.bundle,
-                author: genesis.author,
+                bundle: published.version.bundle,
+                author: published.published_by,
             });
         }
-        let concerns_me =
-            |request: &ReceivedVersionOp| *me == genesis.author || *me == request.author;
-        for request in change_requests_oldest_first(&database.connection, genesis, concerns_me)? {
+        if am_author && let [one, others @ ..] = &newest[..] {
+            let graph = load_version_graph(&database.connection)?;
+            for other in others {
+                let common = graph.last_common_ancestor(one.version.hash(), other.version.hash());
+                wanted.extend(common.map(|common| NeededBundle {
+                    bundle: common.bundle,
+                    author: other.published_by,
+                }));
+            }
+        }
+        let concerns_me = |request: &ReceivedVersionOp| am_author || *me == request.author;
+        for request in change_requests_oldest_first(&database.connection, concerns_me)? {
             let from_requester = |bundle| NeededBundle {
                 bundle,
                 author: request.author,
@@ -785,6 +1024,43 @@ impl VersionsStore {
             .collect::<rusqlite::Result<_>>()?;
         Ok(authors)
     }
+}
+
+/// Of a closed database.
+pub fn tool_authors_in(path: &Path) -> Result<Vec<Author>, StoreError> {
+    Ok(match open_closed_database(path)? {
+        Some(connection) => tool_authors(&connection)?,
+        None => Vec::new(),
+    })
+}
+
+/// Of a closed database: whether a change that `author` asked for waits to be answered.
+pub fn has_waiting_change_request_in(path: &Path, author: &Author) -> Result<bool, StoreError> {
+    let Some(connection) = open_closed_database(path)? else {
+        return Ok(false);
+    };
+    let theirs = change_requests_oldest_first(&connection, |request| request.author == *author)?;
+    Ok(theirs
+        .iter()
+        .any(|request| request.state == RequestState::Waiting))
+}
+
+/// None if nothing was written since a tool can have several authors.
+fn open_closed_database(path: &Path) -> Result<Option<Connection>, StoreError> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let is_there = connection
+        .prepare("SELECT 1 FROM sqlite_master WHERE name = 'tool_authors'")?
+        .exists([])?;
+    Ok(is_there.then_some(connection))
+}
+
+fn tool_authors(connection: &Connection) -> rusqlite::Result<Vec<Author>> {
+    let mut query = connection.prepare_cached("SELECT author FROM tool_authors ORDER BY author")?;
+    let authors = query.query_map([], |row| hex_column(row, 0))?;
+    Ok(authors.collect::<Result<_, _>>()?)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

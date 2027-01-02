@@ -427,23 +427,37 @@ export class Conversation {
 				typeof described === 'object' && described.answered !== NOTHING_SAID
 					? described.answered
 					: undefined;
-			let leftOut: string | undefined;
-			const draft = await queryClient.query(editorQueries.draft(this.editorId));
-			if (draft.conflicts.length > 0) {
-				const resolved =
-					described === 'refused'
-						? 'refused'
-						: await this.askRetryingOnceGranted({ kind: 'resolution' });
-				if (resolved === 'failed') this.removeLastRequest();
-				if (typeof resolved !== 'object' || !resolved.changed) {
-					const files = draft.conflicts.map(shownPath).join(', ');
-					leftOut = m.editor_request_left_out({ files });
-					this.addLineOnlyForPerson('agent', leftOut);
-				}
-			}
+			const files = await this.resolveConflicts(described !== 'refused');
+			const leftOut = files && m.editor_request_left_out({ files });
+			if (leftOut) this.addLineOnlyForPerson('agent', leftOut);
 			if (!whatItDoes) return;
 			return leftOut ? { whatItDoes, leftOut } : { whatItDoes };
 		});
+	}
+
+	/** Of two versions published at once, which the draft puts together. */
+	async introduceMerge(): Promise<void> {
+		this.addLineOnlyForPerson('agent', m.editor_merge_intro());
+		return this.whileRunning('introduction', async () => {
+			const files = await this.resolveConflicts(true);
+			if (!files) return;
+			this.addLineOnlyForPerson('agent', m.editor_merge_left_out({ files }));
+		});
+	}
+
+	/** Gives the files that both changed and stayed as the person has them, if
+	 * any: the model did not put them together. */
+	private async resolveConflicts(
+		mayAskModel: boolean,
+	): Promise<string | undefined> {
+		const draft = await queryClient.query(editorQueries.draft(this.editorId));
+		if (draft.conflicts.length === 0) return;
+		const resolved = mayAskModel
+			? await this.askRetryingOnceGranted({ kind: 'resolution' })
+			: 'refused';
+		if (resolved === 'failed') this.removeLastRequest();
+		if (typeof resolved === 'object' && resolved.changed) return;
+		return draft.conflicts.map(shownPath).join(', ');
 	}
 
 	/** None if the model couldn't tell what is wrong with the broken tool, which

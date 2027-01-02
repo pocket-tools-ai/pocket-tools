@@ -36,6 +36,16 @@ export const commands = {
 	markChangeRequestAnswersSeen: (toolId: string, changeRequests: string[], options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("mark_change_request_answers_seen", { toolId, changeRequests }, options),
 	/**  The page's, so what the app says in a notification is in the language it shows. */
 	useNotificationLanguage: (language: Language, options?: InvokeOptions) => __TAURI_INVOKE<void>("use_notification_language", { language }, options),
+	toolAuthors: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolAuthors>("tool_authors", { toolId }, options),
+	/**  In base64. `None` if this device does not have it. */
+	authorAvatarJpeg: (avatar: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("author_avatar_jpeg", { avatar }, options),
+	/**  Empty for someone else's tool. */
+	authorRequests: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<AuthorRequestInfo[]>("author_requests", { toolId }, options),
+	askToBeAuthor: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("ask_to_be_author", { toolId }, options),
+	acceptAuthor: (toolId: string, request: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("accept_author", { toolId, request }, options),
+	declineAuthor: (toolId: string, request: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("decline_author", { toolId, request }, options),
+	/**  Also the person, to stop being one. */
+	removeAuthor: (toolId: string, author: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("remove_author", { toolId, author }, options),
 	deleteTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("delete_tool", { toolId }, options),
 	/**  False on a phone, which shows the tool in the one window it has. */
 	showToolWindow: (toolId: string, route: string | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("show_tool_window", { toolId, route }, options),
@@ -61,6 +71,8 @@ export const commands = {
 	fixToolInLauncher: (toolId: string, request: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("fix_tool_in_launcher", { toolId, request }, options),
 	openEditor: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedEditor>("open_editor", { toolId }, options),
 	openChangeRequest: (toolId: string, changeRequest: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedEditor>("open_change_request", { toolId, changeRequest }, options),
+	/**  Two versions of the tool, published at once by two of its authors. */
+	openMerge: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedEditor>("open_merge", { toolId }, options),
 	declineChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("decline_change_request", { editorId }, options),
 	/**  Not one of this device's tools until `create_tool`. */
 	createInEditor: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedEditor>("create_in_editor", { name }, options),
@@ -98,6 +110,7 @@ export const commands = {
 	publishNewVersion: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("publish_new_version", { editorId }, options),
 	createChangeRequest: (editorId: string, title: string, summary: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("create_change_request", { editorId, title, summary }, options),
 	acceptChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("accept_change_request", { editorId }, options),
+	publishMerge: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("publish_merge", { editorId }, options),
 	discardEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<WithWhatChanged<null>>("discard_editing", { editorId }, options),
 	/**  `None` in a build without an agent gateway. */
 	gatewayUrl: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("gateway_url", undefined, options),
@@ -174,6 +187,30 @@ export type AllowedForNow = {
 export type AttemptStart = {
 	instructions: string,
 	opening: string,
+};
+
+export type AuthorInfo = {
+	author: string,
+	/**  None if they have not said. */
+	name: string | null,
+	/**  None also until it arrives. */
+	avatar: string | null,
+	isMe: boolean,
+};
+
+export type AuthorRequestInfo = {
+	hash: string,
+	timestamp: number,
+	/**  As they say: nobody checks that it is them. */
+	name: string,
+	/**  None also until it arrives. */
+	avatar: string | null,
+};
+
+export type AuthorToShow = {
+	name: string,
+	/**  In base64. */
+	avatarJpeg: string | null,
 };
 
 /**  `LeftAsItWas` is also for a picture that could not be read, not to lose it. */
@@ -267,7 +304,9 @@ export type EditorMode = "creating" |
  */
 "proposing" | 
 /**  A change request to the person's own tool. */
-"tryingRequest";
+"tryingRequest" | 
+/**  Two versions of the person's own tool, published at once by two of its authors. */
+"merging";
 
 /**  A draft receives none: nobody else is there. */
 export type EphemeralEvent = {
@@ -335,6 +374,8 @@ export type InstalledTool = {
 	manifest: Manifest | null,
 	runningBundle: string,
 	isIdentityTool: boolean,
+	/**  The person is one of its authors, and two of them published at once. */
+	hasVersionsToMerge: boolean,
 };
 
 export type Language = "ca" | "en";
@@ -405,7 +446,7 @@ export type Op = {
 	timestamp: number,
 } & WrittenOp;
 
-export type OpenRequest = { kind: "toolLink"; link: string } | { kind: "toolTheAppWasInstalledFor"; link: string } | { kind: "toolFile"; file: string } | { kind: "notification"; toolId: string; route: string | null } | { kind: "changeRequestNotification"; toolId: string; changeRequest: string } | 
+export type OpenRequest = { kind: "toolLink"; link: string } | { kind: "toolTheAppWasInstalledFor"; link: string } | { kind: "toolFile"; file: string } | { kind: "notification"; toolId: string; route: string | null } | { kind: "changeRequestNotification"; toolId: string; changeRequest: string } | { kind: "authorRequestNotification"; toolId: string } | 
 /**  From the tool's own window, which has no way to the coding agent. */
 { kind: "toolToFix"; toolId: string; request: string };
 
@@ -481,8 +522,8 @@ export type ShownDraft = {
 	/**  Changes whenever the draft must be shown anew. */
 	filesHash: string,
 	/**
-	 *  Files that both the change request and the newest version changed, not
-	 *  resolved yet.
+	 *  Files that both the change request, or the other author's version, and the one this
+	 *  device runs changed, not resolved yet.
 	 */
 	conflicts: string[],
 };
@@ -491,6 +532,12 @@ export type Target = {
 	toolId: string,
 	/**  None until the person decides. */
 	permission: Permission | null,
+};
+
+export type ToolAuthors = {
+	authors: AuthorInfo[],
+	/**  The person asked to be one, and no author has answered. */
+	isWaitingToBeAuthor: boolean,
 };
 
 export type ToolCallAnswer = ({ value: Value }) & { decisionNeeded?: never; externalDomainToDecide?: never } | 
@@ -521,7 +568,9 @@ export type ToolLanguage = string;
 
 export type ToolToInstallCheck = { kind: "pending"; pendingId: string; name: string; icon: number[]; 
 /**  A new tool of the person's own, not one they join. */
-startsEmpty: boolean; route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null } | 
+startsEmpty: boolean; 
+/**  Its authors, as far as they have said who they are. */
+authors: AuthorToShow[]; route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null } | 
 /**  The link was reset, or never was one. */
 { kind: "linkLeadsNowhere" };
 

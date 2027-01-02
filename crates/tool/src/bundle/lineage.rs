@@ -86,6 +86,29 @@ impl ToolBundle {
         }
         self
     }
+
+    /// Also carries the rules of `other`, which was published at the same time as
+    /// `current`.
+    pub fn as_merge_of(self, current: &Tool, other: &ToolBundle) -> Self {
+        let mut merged = self.as_version_after(current);
+        let (rules, other_rules) = (merged.rules_hash(), other.rules_hash());
+        for (path, contents) in &other.files {
+            let earlier = if path.starts_with(HISTORY_DIR) {
+                Some(path.clone())
+            } else {
+                path.strip_prefix(RULES_DIR)
+                    .filter(|_| other_rules != rules)
+                    .map(|inside| format!("{HISTORY_DIR}{other_rules}/{inside}"))
+            };
+            if let Some(earlier) = earlier {
+                merged
+                    .files
+                    .entry(earlier)
+                    .or_insert_with(|| contents.clone());
+            }
+        }
+        merged
+    }
 }
 
 pub(crate) fn genesis(

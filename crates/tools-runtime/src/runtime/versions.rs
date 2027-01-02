@@ -1,7 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use tool::{BundleHash, GenesisNonce, InviteCode, Tool, ToolBundle, ToolError, ToolId};
-use tool_node::{ToolNode, ToolNodeError};
+use tool_node::{Person, ToolNode, ToolNodeError};
 
 use super::{ToolsRuntime, ToolsRuntimeError, locked, run_blocking};
 use crate::personal_space::{PersonalOp, ToolRecord};
@@ -16,6 +16,7 @@ pub struct CheckedTool {
     origin: Origin,
     invite_code: Option<InviteCode>,
     cloned_from: Option<ToolId>,
+    authors: Vec<Person>,
 }
 
 #[derive(Debug)]
@@ -27,6 +28,11 @@ enum Origin {
 impl CheckedTool {
     pub fn tool(&self) -> &Tool {
         &self.tool
+    }
+
+    /// Its authors, as far as they have said who they are. Empty for a new tool.
+    pub fn authors(&self) -> &[Person] {
+        &self.authors
     }
 
     pub(super) fn invited_with(self, code: InviteCode) -> Self {
@@ -73,6 +79,7 @@ impl ToolsRuntime {
             origin: Origin::NewByThisDevice,
             invite_code: None,
             cloned_from: None,
+            authors: Vec::new(),
         })
     }
 
@@ -95,19 +102,19 @@ impl ToolsRuntime {
             iroh_relay: self.iroh_relay.clone(),
             dir: self.data_folder.new_temporary_network_dir()?,
         };
-        let published =
-            tool_node::check_author_published_in_temporary_node(passing, VERSIONS_TIMEOUT).await?;
-        if !published {
+        let authors = tool_node::find_authors_in_temporary_node(passing, VERSIONS_TIMEOUT).await?;
+        let Some(authors) = authors else {
             return Err(ToolsRuntimeError::Refused(
                 "this tool could not be checked: its author's versions have not arrived, or this is not one of them"
                     .to_string(),
             ));
-        }
+        };
         Ok(PublishedCheck::Published(CheckedTool {
             tool: Arc::unwrap_or_clone(tool),
             origin: Origin::PublishedByItsAuthor,
             invite_code: None,
             cloned_from: None,
+            authors,
         }))
     }
 
@@ -141,6 +148,7 @@ impl ToolsRuntime {
             origin,
             invite_code,
             cloned_from,
+            authors: _,
         }: CheckedTool,
     ) -> Result<ToolId, ToolsRuntimeError> {
         let tool_id = tool.id();
@@ -174,15 +182,10 @@ impl ToolsRuntime {
         tool_id: ToolId,
         files: ToolBundle,
     ) -> Result<(), ToolsRuntimeError> {
-        let _changing = self.changing.lock().await;
-        let running = self.tool_to_edit(tool_id).await?.tool;
-        let newest = self
-            .change_versions(running, async |node| {
-                node.versions().publish_new_version(files).await
-            })
-            .await?;
-        self.set_installed_version(newest).await?;
-        self.start_leading_invite_link_to_newest_version(tool_id);
+        self.publish_and_run(tool_id, async |node| {
+            node.versions().publish_new_version(files).await
+        })
+        .await?;
         Ok(())
     }
 

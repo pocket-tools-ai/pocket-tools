@@ -1,5 +1,3 @@
-use std::{collections::BTreeMap, path::Path};
-
 use serde_json::Value;
 use tool::{
     api::{ApiCall, OwnCodeCall},
@@ -10,33 +8,10 @@ use super::*;
 use crate::{
     AllowedForNow, CallTargets, DecisionNeeded, PersonsDecisions,
     runtime::BridgedCallError,
-    testing::{Device, MemRelay},
+    testing::{Device, MemRelay, shipped_identity_bundle, shipped_identity_files},
 };
 
 const JPEG: &[u8] = b"a square picture of Marta";
-
-fn add_files_in(dir: &Path, root: &Path, files: &mut BTreeMap<String, Vec<u8>>) {
-    for entry in std::fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
-        if path.is_dir() {
-            add_files_in(&path, root, files);
-        } else {
-            let name = path.strip_prefix(root).unwrap().to_str().unwrap();
-            files.insert(name.to_string(), std::fs::read(&path).unwrap());
-        }
-    }
-}
-
-fn shipped_identity_files() -> BTreeMap<String, Vec<u8>> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../identity");
-    let mut files = BTreeMap::new();
-    add_files_in(&root, &root, &mut files);
-    files
-}
-
-fn shipped_identity_bundle() -> ToolBundle {
-    ToolBundle::new(shipped_identity_files()).unwrap()
-}
 
 async fn device_with_identity() -> (Device, ToolId) {
     let device = Device::new(&MemRelay::default()).await;

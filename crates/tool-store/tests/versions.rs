@@ -81,6 +81,7 @@ fn in_versions(hash: &str, by: &str, seq: u64, op: VersionOp) -> ReceivedVersion
         author: author(by),
         seq,
         timestamp: seq,
+        is_by_an_author: by == AUTHOR,
         op,
     }
 }
@@ -113,6 +114,8 @@ fn set_main_head_op(seq: u64, version: &Version) -> ReceivedVersionOp {
     let set_head = VersionOp::SetBranchHead {
         branch: Branch::Main,
         version: version.hash(),
+        takes_place_of: Vec::new(),
+        seen_author_changes: Vec::new(),
     };
     in_versions(&format!("{AUTHOR}-{seq}"), AUTHOR, seq, set_head)
 }
@@ -205,11 +208,12 @@ fn only_the_author_publishes_versions() {
     receive(&store, [version_op(ANNA, 0, &annas)]);
     let by_anna = ReceivedVersionOp {
         author: author(ANNA),
+        is_by_an_author: false,
         ..set_main_head_op(1, &annas)
     };
     assert_eq!(
         rejection_of(&store, ANNA, &by_anna),
-        Some(VersionRejection::NotTheAuthor)
+        Some(VersionRejection::NotAnAuthor)
     );
     receive(&store, [by_anna]);
     assert_eq!(store.versions.published().unwrap(), [one]);
@@ -218,7 +222,7 @@ fn only_the_author_publishes_versions() {
     let begins = version_op(AUTHOR, 0, &first_version());
     assert_eq!(
         rejection_of(&fresh, ANNA, &begins),
-        Some(VersionRejection::RootNotByTheAuthor)
+        Some(VersionRejection::UnknownVersion)
     );
     assert_eq!(rejection_of(&fresh, AUTHOR, &begins), None);
 }
@@ -735,7 +739,7 @@ fn the_authors_log_is_enough_to_follow_main() {
     assert!(missing_from_authors_log(&one).is_empty());
     assert_eq!(
         rejection_of(&store, AUTHOR, &set_main_head_op(2, &annas)),
-        Some(VersionRejection::UnknownVersion)
+        Some(VersionRejection::HistoryNotInItsLog)
     );
     receive(&store, [version_op(AUTHOR, 2, &draft)]);
     assert_eq!(
@@ -911,24 +915,10 @@ fn the_order_versions_arrive_in_changes_nothing() {
     }
 }
 
-#[test]
-fn the_author_publishes_versions_and_does_not_ask() {
-    let store = store(first());
-    let one = release(&store, 0, &first());
-    let own = edited_version("own", &[&one]);
-    receive(&store, [version_op(AUTHOR, 2, &own)]);
-    let asking = change_request_op("r1", AUTHOR, 3, &own);
-    assert_eq!(
-        rejection_of(&store, AUTHOR, &asking),
-        Some(VersionRejection::AuthorAsks)
-    );
-    receive(&store, [asking]);
-    assert!(store.versions.change_requests().unwrap().is_empty());
-}
-
 fn decline_op(hash: &str, by: &str, seq: u64, change_request: &str) -> ReceivedVersionOp {
     let decline = VersionOp::Decline {
         change_request: op_hash(change_request),
+        seen_author_changes: Vec::new(),
     };
     in_versions(hash, by, seq, decline)
 }
@@ -965,7 +955,7 @@ fn the_author_declines_a_request_that_waits() {
         requests_in_state(&store, RequestState::Waiting),
         op_hashes(&["r2"])
     );
-    assert_eq!(declining("r1"), answers_nothing);
+    assert_eq!(declining("r1"), None, "another author may say it at once");
 
     receive(
         &store,
@@ -975,7 +965,6 @@ fn the_author_declines_a_request_that_waits() {
         requests_in_state(&store, RequestState::Accepted),
         op_hashes(&["r1"])
     );
-    assert_eq!(declining("r1"), answers_nothing);
 }
 
 #[test]

@@ -175,11 +175,21 @@ pub fn blob_size_from_encoding(encoded: &[u8]) -> Option<u64> {
 }
 
 /// Whoever opens a link checks that `author` is the one the genesis of `bundle` names: anyone can
-/// make a link of their own to a tool they have, which its author could not reset.
+/// make a link of their own to a tool they have, which its authors could not reset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub struct InvitedTool {
     pub author: Author,
     pub bundle: BundleHash,
+}
+
+/// What the relay has to know of a tool to let its authors share its link.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkedTool {
+    pub network: NetworkId,
+    /// Who made it, as its genesis says.
+    pub made_by: Author,
+    /// Who may change its link from now on.
+    pub authors: Vec<Author>,
 }
 
 /// A tool has one invite link at a time, with the code the relay keeps for it.
@@ -191,26 +201,27 @@ pub trait InviteLinks: Send + Sync + 'static {
         code: &InviteCode,
     ) -> Result<Option<InvitedTool>, anyhow::Error>;
 
-    /// `None` while the tool's author has published no link.
+    /// `None` while the tool's authors have published no link.
     async fn invite_code_of(
         &self,
-        author: &Author,
+        made_by: &Author,
         network: &NetworkId,
     ) -> Result<Option<InviteCode>, anyhow::Error>;
 
-    /// Of a tool of this device's own. Its code stays the same whatever `bundle` it had before.
+    /// Its code stays the same whatever `bundle` it had before. `None` if this device may not
+    /// change it: whoever made the tool publishes its first link, and says who else may.
     async fn publish_invite_link(
         &self,
-        network: &NetworkId,
+        tool: &LinkedTool,
         bundle: &BundleHash,
-    ) -> Result<InviteCode, anyhow::Error>;
+    ) -> Result<Option<InviteCode>, anyhow::Error>;
 
-    /// Of a tool of this device's own. The code it had before leads nowhere from now on.
+    /// The code it had before leads nowhere from now on. `None` as in `publish_invite_link`.
     async fn reset_invite_link(
         &self,
-        network: &NetworkId,
+        tool: &LinkedTool,
         bundle: &BundleHash,
-    ) -> Result<InviteCode, anyhow::Error>;
+    ) -> Result<Option<InviteCode>, anyhow::Error>;
 }
 
 #[derive(Clone)]

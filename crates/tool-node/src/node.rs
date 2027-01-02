@@ -18,7 +18,8 @@ use tool::{
 use tool_store::{Database, StoreError, StoreEvent, ToolStore, Topic};
 
 use crate::{
-    Blobs, NodeEvent, NodeEvents, Relays, ToolBlobs, ToolNodeError, ToolTopic, VersionsTopic,
+    Blobs, NodeEvent, NodeEvents, Relays, RequestNews, ToolBlobs, ToolNodeError, ToolTopic,
+    VersionsTopic,
     events::NODE_EVENTS_BUFFER,
     open_topic::{OpenTopics, Task},
     p2panda_ids::author,
@@ -52,6 +53,16 @@ pub struct ToolNode {
     node_events: broadcast::Sender<NodeEvent>,
     dialing_authors: Option<Task>,
     pool: sqlx::SqlitePool,
+}
+
+/// With the tool's node closed. Empty while whoever made it is its only author.
+pub fn tool_authors_in(dir: &Path) -> Result<Vec<Author>, StoreError> {
+    tool_store::tool_authors_in(&dir.join(DATA_DATABASE))
+}
+
+/// With the tool's node closed.
+pub fn has_waiting_change_request_in(dir: &Path, author: &Author) -> Result<bool, StoreError> {
+    tool_store::has_waiting_change_request_in(&dir.join(DATA_DATABASE), author)
 }
 
 pub fn subscribed_topics_in(dir: &Path) -> Result<Vec<TopicId>, StoreError> {
@@ -132,9 +143,15 @@ impl ToolNode {
         let blob_relay = relays.as_ref().map(|relays| relays.blobs.clone());
         let blobs = ToolBlobs::start(blobs, &store, &p2panda, blob_relay, me).await?;
         let node_events = broadcast::channel(NODE_EVENTS_BUFFER).0;
-        // The author's versions first: everything else is validated by them.
-        let versions =
-            VersionsTopic::open(&p2panda, &store, blobs.blobs_of_every_tool(), me).await?;
+        // Its authors' versions first: everything else is validated by them.
+        let versions = VersionsTopic::open(
+            &p2panda,
+            &signed_logs,
+            &store,
+            blobs.blobs_of_every_tool(),
+            me,
+        )
+        .await?;
         let topics = Arc::new(ToolTopics {
             open_topics: OpenTopics::default(),
             p2panda: p2panda.clone(),
@@ -243,6 +260,23 @@ impl ToolNode {
                         }
                     },
                 );
+            }
+            if let Err(broadcast::error::RecvError::Closed) = events.recv().await {
+                std::future::pending::<()>().await;
+            }
+        }
+    }
+
+    /// As `notification_once_valid`, for an operation in the versions topic: what it
+    /// asks of this author, or answers to this device.
+    pub async fn request_news_once_valid(
+        &self,
+        hash: OpHash,
+    ) -> Result<Option<RequestNews>, ToolNodeError> {
+        let mut events = self.store.events();
+        loop {
+            if let Some(op) = self.store.versions.valid_op(&hash)? {
+                return Ok(self.versions().request_news_from(hash, op).await?);
             }
             if let Err(broadcast::error::RecvError::Closed) = events.recv().await {
                 std::future::pending::<()>().await;

@@ -40,8 +40,8 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
         .await
         .unwrap();
     marta.close_once_delivered(Duration::from_secs(60)).await;
-    // The tool's version, `main` moving to it, and the item.
-    assert_eq!(relay.count_operations_of(&marta.author()), 3);
+    // Her key bundle, the tool's version, `main` moving to it, and the item.
+    assert_eq!(relay.count_operations_of(&marta.author()), 4);
     assert!(relay.holds_blob(&picture_hash));
 
     let joan = open_list_through(

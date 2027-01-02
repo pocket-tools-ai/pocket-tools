@@ -35,7 +35,7 @@ Which tool it is, `SetIdentityTool` says in the personal space.
 
 ## Its data is private
 
-It has one topic, private, with only the person in it. Nothing of it is in the
+It has one topic, private, with only the person in it. Nothing of it here is in the
 open: the relay has it encrypted, the picture too.
 
 ## How a tool uses it
@@ -44,6 +44,9 @@ A query or a mutation of its own has the definition in
 `identity/queries/identity/definition.json`, word for word, in its
 `external-queries/`, and calls `ctx.queryTool('identity', {})`, which gives `{ name, avatar }`: `avatar` is a JPEG in
 base64, or missing.
+
+The app itself copies both, in the open, to the tools the person shares as their
+author (see [Authors](tool-versions.md#authors)).
 
 What the others in a tool see is **the tool's own copy**, an operation in one of
 its topics that names the picture's blob: nobody else can read the identity

@@ -10,8 +10,8 @@ use super::{AgentRequest, CommitOutcome, Editor, EditorMode, Editors, EditorsErr
 use tools_runtime::{
     ToolsRuntime,
     testing::{
-        Device, MemRelay, add_item, break_installed, page_of, read_items, shopping_list, until,
-        until_items,
+        Device, MemRelay, add_item, break_installed, page_of, read_items, reopen_on_newer_version,
+        shopping_list, until, until_items,
     },
 };
 
@@ -677,6 +677,81 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
         waiting.is_empty().then_some(())
     })
     .await;
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_versions_published_at_once_are_merged_in_the_editor() {
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
+    marta.set_name("Marta").await;
+    joan.set_name("Joan").await;
+    let compra = marta.create(shopping_list()).await;
+    joan.install_shared(marta.share(compra).await).await;
+    let let_sync = async |device: &Device| {
+        device.tools.open(compra).await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        device.tools.close_and_wait(compra).await;
+    };
+    joan.tools.ask_to_be_author(compra).await.unwrap();
+    let request = until("Joan's request reaches Marta", async || {
+        let_sync(&marta).await;
+        let requests = marta.tools.author_requests(compra).unwrap();
+        requests.into_iter().next()
+    })
+    .await;
+    marta
+        .tools
+        .accept_author(compra, request.hash)
+        .await
+        .unwrap();
+    until("Joan is an author", async || {
+        let_sync(&joan).await;
+        let about = joan.tools.tool_info(compra).await.unwrap();
+        about.is_author.then_some(())
+    })
+    .await;
+    let_sync(&marta).await;
+    // Neither hears of the other's before publishing.
+    relay.delay_listing_changes(std::time::Duration::from_secs(5));
+    for (device, title) in [(&marta, "Mercat"), (&joan, "Llista")] {
+        let files = shopping_list().ui("index.html", format!("<h1>{title}</h1>"));
+        let publishing = device.tools.publish_new_version(compra, files.bundle());
+        publishing.await.unwrap();
+    }
+    relay.delay_listing_changes(std::time::Duration::ZERO);
+
+    let editors = Editors::default();
+    let opened = until("Marta is told there are versions to merge", async || {
+        let_sync(&marta).await;
+        editors.open_merge(&marta.tools, compra).await.ok()
+    })
+    .await;
+    assert_eq!(opened.mode, EditorMode::Merging);
+    let editor = editors.get(&opened.editor_id).unwrap();
+    assert_eq!(draft(&editor, "index.html"), "<h1>Mercat</h1>");
+    assert_eq!(editor.shown_draft().conflicts, ["ui/index.html"]);
+    assert!(editor.accept_change_request(&marta.tools).await.is_err());
+
+    editor
+        .begin_attempt(&marta.tools, AgentRequest::Resolution)
+        .await
+        .unwrap();
+    editor
+        .work_on_attempt(async |attempt| {
+            attempt.edit_file("ui/index.html", "Mercat", "Llista del Mercat")
+        })
+        .await
+        .unwrap();
+    assert!(editor.commit().await.unwrap().changed);
+    editor.publish_merge(&marta.tools).await.unwrap();
+
+    assert_eq!(page_of(&marta, compra).await, "<h1>Llista del Mercat</h1>");
+    marta.tools.close_and_wait(compra).await;
+    reopen_on_newer_version(&joan, compra).await;
+    assert_eq!(page_of(&joan, compra).await, "<h1>Llista del Mercat</h1>");
     marta.close().await;
     joan.close().await;
 }

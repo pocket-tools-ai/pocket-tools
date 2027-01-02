@@ -3,14 +3,15 @@ use std::sync::{Arc, Mutex};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 use tool::{
-    BundleHash, Manifest, OpHash, PreferredLanguages, Tool, ToolId, ToolTexts, api::ApiCall,
+    BundleHash, Manifest, OpHash, PreferredLanguages, Tool, ToolBundle, ToolId, ToolTexts,
+    VersionHash, api::ApiCall,
 };
 use tool_editor::{
     AnswerWithEvents, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, Request,
     SimulatedBackend,
 };
 use tools_runtime::{
-    ChangeRequestBundles, RequestWording, ToolsRuntime, ToolsRuntimeError, run_blocking,
+    BundlesToMerge, RequestWording, ToolsRuntime, ToolsRuntimeError, run_blocking,
 };
 
 use super::{
@@ -18,9 +19,11 @@ use super::{
     locked, tool_name,
 };
 
-pub(super) struct TriedRequest {
-    pub(super) hash: OpHash,
-    pub(super) bundles: ChangeRequestBundles,
+/// What the draft has besides the version this device runs.
+#[derive(Clone, Copy)]
+pub(super) enum MergedIn {
+    ChangeRequest(OpHash),
+    OtherVersion(VersionHash),
 }
 
 pub(super) enum EditTarget {
@@ -29,8 +32,9 @@ pub(super) enum EditTarget {
     SomeoneElses {
         authors_version: Arc<Tool>,
     },
-    ChangeRequest {
-        tried: TriedRequest,
+    Merge {
+        merged_in: MergedIn,
+        bundles: BundlesToMerge,
         conflicts: Mutex<Vec<Conflict>>,
     },
 }
@@ -41,7 +45,14 @@ impl EditTarget {
             EditTarget::New => EditorMode::Creating,
             EditTarget::Authored => EditorMode::Editing,
             EditTarget::SomeoneElses { .. } => EditorMode::Proposing,
-            EditTarget::ChangeRequest { .. } => EditorMode::TryingRequest,
+            EditTarget::Merge {
+                merged_in: MergedIn::ChangeRequest(_),
+                ..
+            } => EditorMode::TryingRequest,
+            EditTarget::Merge {
+                merged_in: MergedIn::OtherVersion(_),
+                ..
+            } => EditorMode::Merging,
         }
     }
 }
@@ -104,7 +115,7 @@ impl Editor {
             paths.collect()
         };
         let conflicts = match &self.target {
-            EditTarget::ChangeRequest { conflicts, .. } => paths(&locked(conflicts)),
+            EditTarget::Merge { conflicts, .. } => paths(&locked(conflicts)),
             _ => Vec::new(),
         };
         ShownDraft {
@@ -196,17 +207,18 @@ impl Editor {
         let request = match (&asked, &self.target) {
             (AgentRequest::Change { request }, _) => Request::Change(request),
             (AgentRequest::Question { question }, _) => Request::Question(question),
-            (AgentRequest::Description { language }, EditTarget::ChangeRequest { tried, .. }) => {
-                let ChangeRequestBundles {
-                    merge_base,
-                    requested,
-                } = &tried.bundles;
-                Request::Describe {
-                    base: merge_base,
-                    requested,
-                    language,
-                }
-            }
+            (
+                AgentRequest::Description { language },
+                EditTarget::Merge {
+                    merged_in: MergedIn::ChangeRequest(_),
+                    bundles: BundlesToMerge { merge_base, other },
+                    ..
+                },
+            ) => Request::Describe {
+                base: merge_base,
+                requested: other,
+                language,
+            },
             (AgentRequest::Summary { language }, EditTarget::SomeoneElses { authors_version }) => {
                 Request::Summarize {
                     language,
@@ -220,7 +232,7 @@ impl Editor {
             (AgentRequest::Diagnosis { .. }, _) => {
                 return Err(EditorsError::Refused("this tool is not broken".to_string()));
             }
-            (AgentRequest::Resolution, EditTarget::ChangeRequest { conflicts, .. }) => {
+            (AgentRequest::Resolution, EditTarget::Merge { conflicts, .. }) => {
                 resolved = std::mem::take(&mut *locked(conflicts));
                 Request::Resolve(&resolved)
             }
@@ -382,8 +394,7 @@ impl Editor {
             return Err(not_of_an_authored_tool());
         };
         let draft = self.draft_to_hand_in()?;
-        let current = tools.tool_to_edit(self.tool_id()).await?.tool;
-        let files = draft.merge_onto_current_version(&current);
+        let files = files_on_newest_version(&draft, tools).await?;
         tools.publish_new_version(self.tool_id(), files).await?;
         Ok(())
     }
@@ -399,9 +410,7 @@ impl Editor {
             return Err(not_of_someone_elses_tool());
         };
         let draft = self.draft_to_hand_in()?;
-        // The tool may have moved to a newer version while the person edited.
-        let current = tools.tool_to_edit(self.tool_id()).await?.tool;
-        let files = draft.merge_onto_current_version(&current);
+        let files = files_on_newest_version(&draft, tools).await?;
         let wording = RequestWording {
             title: title.to_string(),
             summary: summary.to_string(),
@@ -414,22 +423,42 @@ impl Editor {
 
     /// As the draft has it, changed by the author or not.
     pub async fn accept_change_request(&self, tools: &ToolsRuntime) -> Result<(), EditorsError> {
-        let EditTarget::ChangeRequest { tried, .. } = &self.target else {
-            return Err(not_trying_a_request());
-        };
-        let files = locked(&self.draft).files().clone();
+        let change_request = self.tried_request()?;
+        let draft = locked(&self.draft).clone();
+        let files = files_on_newest_version(&draft, tools).await?;
         tools
-            .accept_change_request(self.tool_id(), tried.hash, files)
+            .accept_change_request(self.tool_id(), change_request, files)
             .await?;
         Ok(())
     }
 
-    pub async fn decline_change_request(&self, tools: &ToolsRuntime) -> Result<(), EditorsError> {
-        let EditTarget::ChangeRequest { tried, .. } = &self.target else {
-            return Err(not_trying_a_request());
+    /// As the draft has it: everyone moves to it, from either of the two versions.
+    pub async fn publish_merge(&self, tools: &ToolsRuntime) -> Result<(), EditorsError> {
+        let EditTarget::Merge {
+            merged_in: MergedIn::OtherVersion(other),
+            ..
+        } = &self.target
+        else {
+            return Err(not_merging_versions());
         };
+        let files = locked(&self.draft).files().clone();
+        tools.publish_merge(self.tool_id(), *other, files).await?;
+        Ok(())
+    }
+
+    fn tried_request(&self) -> Result<OpHash, EditorsError> {
+        match &self.target {
+            EditTarget::Merge {
+                merged_in: MergedIn::ChangeRequest(change_request),
+                ..
+            } => Ok(*change_request),
+            _ => Err(not_trying_a_request()),
+        }
+    }
+
+    pub async fn decline_change_request(&self, tools: &ToolsRuntime) -> Result<(), EditorsError> {
         tools
-            .decline_change_request(self.tool_id(), tried.hash)
+            .decline_change_request(self.tool_id(), self.tried_request()?)
             .await?;
         Ok(())
     }
@@ -443,6 +472,17 @@ impl Editor {
     }
 }
 
+/// An author may have published a newer one while the person edited.
+async fn files_on_newest_version(
+    draft: &Draft,
+    tools: &ToolsRuntime,
+) -> Result<ToolBundle, EditorsError> {
+    let tool_id = draft.tool_id();
+    tools.try_to_move_to_newest_version(tool_id).await;
+    let newest = tools.tool_to_edit(tool_id).await?.tool;
+    Ok(draft.merge_onto_current_version(&newest))
+}
+
 fn not_of_a_new_tool() -> EditorsError {
     EditorsError::Refused("this editor is of a tool that exists already".to_string())
 }
@@ -453,6 +493,10 @@ fn not_of_an_authored_tool() -> EditorsError {
 
 fn not_of_someone_elses_tool() -> EditorsError {
     EditorsError::Refused("this editor is not of someone else's tool".to_string())
+}
+
+fn not_merging_versions() -> EditorsError {
+    EditorsError::Refused("this editor is not merging two versions".to_string())
 }
 
 fn not_trying_a_request() -> EditorsError {

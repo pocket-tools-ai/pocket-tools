@@ -5,10 +5,10 @@
 use std::{sync::Arc, time::Duration};
 
 use tokio::sync::broadcast::error::RecvError;
-use tool::{BundleHash, Problem, Tool, ToolError};
-use tool_store::{StoreEvent, Version};
+use tool::{BundleHash, Problem, RulesHash, Tool, ToolError};
+use tool_store::{StoreError, StoreEvent, Version};
 
-use super::{VersionsTopic, compile};
+use super::{Person, VersionsTopic, compile};
 use crate::{NodeEvent, ToolNode, ToolNodeConfig, ToolNodeError};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -37,7 +37,7 @@ fn check_version_is_sound(
     tool: &Tool,
     current: &Tool,
     version: &Version,
-    earlier_versions: &[Version],
+    rules_before: &[RulesHash],
 ) -> Result<(), WhyVersionIsRefused> {
     if tool.genesis() != current.genesis() {
         return Err(WhyVersionIsRefused::AnotherTools);
@@ -51,9 +51,9 @@ fn check_version_is_sound(
         return Err(WhyVersionIsRefused::NotTheRulesItNames);
     }
     // Operations written so far keep the rules they are judged by.
-    if earlier_versions
+    if rules_before
         .iter()
-        .any(|earlier| tool.rules(&earlier.rules).is_none())
+        .any(|earlier| tool.rules(earlier).is_none())
     {
         return Err(WhyVersionIsRefused::DropsEarlierRules);
     }
@@ -61,24 +61,32 @@ fn check_version_is_sound(
 }
 
 impl VersionsTopic {
+    /// Only one made from `running`: one published at the same time waits until an
+    /// author merges both. None when `running` is the newest.
+    pub fn newest_version_from(&self, running: BundleHash) -> Result<Option<Version>, StoreError> {
+        let main = self.main_history()?;
+        let is_published = main.iter().any(|one| one.version.bundle == running);
+        let newest = if is_published {
+            main.newest_from(running)
+        } else {
+            main.newest().first().copied()
+        };
+        Ok(newest.map(|newest| newest.version.clone()))
+    }
+
     pub async fn check_newest_version(
         &self,
         running: BundleHash,
     ) -> Result<NewestVersionCheck, ToolNodeError> {
-        let versions = self.list_versions()?;
-        let Some((newest, earlier_versions)) = versions.split_last() else {
-            return Ok(NewestVersionCheck::UpToDate);
-        };
-        if newest.bundle == running {
-            return Ok(NewestVersionCheck::UpToDate);
+        match self.newest_version_from(running)? {
+            Some(newest) => self.check_version(&newest).await,
+            None => Ok(NewestVersionCheck::UpToDate),
         }
-        self.check_version(newest, earlier_versions).await
     }
 
     pub async fn check_version(
         &self,
         version: &Version,
-        earlier_versions: &[Version],
     ) -> Result<NewestVersionCheck, ToolNodeError> {
         let bundle = self
             .blobs
@@ -88,7 +96,14 @@ impl VersionsTopic {
         let Some(bundle) = bundle else {
             return Ok(NewestVersionCheck::BundleNotArrivedYet);
         };
-        // The author named exactly these files, so what is wrong with them is
+        let main = self.main_history()?;
+        let before = main.before(&version.hash());
+        let rules_before: Vec<RulesHash> = main
+            .iter()
+            .filter(|one| before.contains(&one.version.hash()))
+            .map(|one| one.version.rules)
+            .collect();
+        // An author named exactly these files, so what is wrong with them is
         // theirs.
         let tool = match compile(bundle).await? {
             Ok(tool) => tool,
@@ -99,7 +114,7 @@ impl VersionsTopic {
             }
         };
         if let Err(unsound) =
-            check_version_is_sound(&tool, self.store.tool(), version, earlier_versions)
+            check_version_is_sound(&tool, self.store.tool(), version, &rules_before)
         {
             return Ok(NewestVersionCheck::Refused(unsound));
         }
@@ -111,6 +126,37 @@ impl VersionsTopic {
 }
 
 impl ToolNode {
+    /// Those who have by then.
+    async fn wait_for_author_profiles(
+        &self,
+        timeout: Duration,
+    ) -> Result<Vec<Person>, ToolNodeError> {
+        // Listening before the first read, so nothing in between is missed.
+        let (mut events, mut avatars) = (self.events(), self.blobs().arrived());
+        let all_said = async {
+            while !self.versions().has_profile_of_every_author().await? {
+                tokio::select! {
+                    event = events.recv() => if let Err(RecvError::Closed) = event { break },
+                    avatar = avatars.recv() => if let Err(RecvError::Closed) = avatar { break },
+                }
+            }
+            Ok::<_, StoreError>(())
+        };
+        if let Ok(known) = tokio::time::timeout(timeout, all_said).await {
+            known?;
+        }
+        let mut by = Vec::new();
+        for author in self.versions().list_authors().await? {
+            let Some(name) = author.name else { continue };
+            let avatar_jpeg = match author.avatar {
+                Some(avatar) => self.blobs().blobs_of_every_tool().read(&avatar).await,
+                None => None,
+            };
+            by.push(Person { name, avatar_jpeg });
+        }
+        Ok(by)
+    }
+
     pub async fn wait_until_author_published_bundle(
         &self,
         bundle: BundleHash,
@@ -156,11 +202,16 @@ impl ToolNode {
     }
 }
 
-/// For someone who does not have the tool yet. Leaves nothing behind.
-pub async fn check_author_published_in_temporary_node(
+/// Said right after what they publish, and nobody waits longer for it: one from
+/// before authors said who they are never does.
+const PROFILES_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// The tool's authors, for someone who does not have it yet. None if they did not
+/// publish it. Leaves nothing behind.
+pub async fn find_authors_in_temporary_node(
     temporary_node: ToolNodeConfig,
     timeout: Duration,
-) -> Result<bool, ToolNodeError> {
+) -> Result<Option<Vec<Person>>, ToolNodeError> {
     let bundle = temporary_node.tool.bundle().hash();
     let network_id = temporary_node.tool.network_id();
     let (blobs, dir) = (temporary_node.blobs.clone(), temporary_node.dir.clone());
@@ -169,8 +220,13 @@ pub async fn check_author_published_in_temporary_node(
         let published = node
             .wait_until_author_published_bundle(bundle, timeout)
             .await;
+        let by = if published {
+            Some(node.wait_for_author_profiles(PROFILES_TIMEOUT).await)
+        } else {
+            None
+        };
         node.close().await;
-        Ok(published)
+        by.transpose()
     }
     .await;
     let _ = blobs.forget_network(network_id).await;

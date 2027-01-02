@@ -62,6 +62,9 @@ hears. Another app could go on writing as if it had not. To close that, a
 removal would have to say which was their last operation, and devices take back
 what they had accepted after it.
 
+A tool's authors are a public group too, which the app uses for itself (see
+[Authors](tool-versions.md#authors)).
+
 In a private group p2panda leaves out what arrives from someone this device
 knows was removed. So what they wrote at the same time as they were removed can
 be there on one device and not on another.

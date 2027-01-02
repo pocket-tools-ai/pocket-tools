@@ -3,6 +3,7 @@ import { queryOptions } from '@tanstack/svelte-query';
 import { type BrokenTool, type InstalledTool, commands } from '../bindings';
 import { m } from '../paraglide/messages.js';
 import { toolIconUrl } from '../tool-files';
+import { jpegUrl } from './identity';
 import { keys } from './keys';
 
 export interface Tool {
@@ -30,6 +31,7 @@ function toolWithNameAndIcon({
 export type InstalledTools = (Tool & {
 	runningBundle: string;
 	isIdentityTool: boolean;
+	hasVersionsToMerge: boolean;
 })[];
 
 export const toolQueries = {
@@ -42,6 +44,7 @@ export const toolQueries = {
 					...toolWithNameAndIcon(tool),
 					runningBundle: tool.runningBundle,
 					isIdentityTool: tool.isIdentityTool,
+					hasVersionsToMerge: tool.hasVersionsToMerge,
 				})),
 		}),
 	/** Those the launcher shows: who the person is is the settings'. */
@@ -80,6 +83,23 @@ export const toolQueries = {
 		queryOptions({
 			queryKey: keys.myChangeRequests(toolId),
 			queryFn: () => commands.myChangeRequests(toolId),
+		}),
+	authors: (toolId: string) =>
+		queryOptions({
+			queryKey: keys.toolAuthors(toolId),
+			queryFn: () => commands.toolAuthors(toolId),
+		}),
+	authorAvatarUrl: (avatar: string) =>
+		queryOptions({
+			queryKey: keys.authorAvatarUrl(avatar),
+			queryFn: async () => jpegUrl(await commands.authorAvatarJpeg(avatar)),
+			staleTime: Infinity,
+		}),
+	/** Of whoever wants to be one of its authors. */
+	authorRequests: (toolId: string) =>
+		queryOptions({
+			queryKey: keys.authorRequests(toolId),
+			queryFn: () => commands.authorRequests(toolId),
 		}),
 	bridgedCallPermissions: (toolId: string) =>
 		queryOptions({

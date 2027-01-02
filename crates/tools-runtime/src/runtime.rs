@@ -1,3 +1,4 @@
+mod authors;
 mod bridged_calls;
 mod broken_tools;
 mod change_requests;
@@ -29,6 +30,7 @@ use tool::{
 use tool_node::{Blobs, KnownVersions, RelayUrl, Relays, ShownBlob, ToolNodeError, VersionRefusal};
 use tool_relay::InviteLinks;
 
+pub use authors::ToolAuthors;
 pub use bridged_calls::{
     AllowedForNow, BridgedCallError, BridgedCallPermissions, CallTargets, ConfirmedChange,
     DecisionNeeded, PersonsDecisions, UndecidedCall,
@@ -133,6 +135,8 @@ pub struct InstalledTool {
     pub manifest: Option<Manifest>,
     pub running_bundle: tool::BundleHash,
     pub is_identity_tool: bool,
+    /// The person is one of its authors, and two of them published at once.
+    pub has_versions_to_merge: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -271,19 +275,28 @@ impl ToolsRuntime {
                 manifest: self.manifest_for_person(record.bundle_hash).await,
                 running_bundle: record.bundle_hash,
                 is_identity_tool: self.identity_tool_id() == Some(record.tool_id()),
+                has_versions_to_merge: self.has_versions_to_merge(record.tool_id()),
             });
         }
         installed
     }
 
-    /// Opens no network.
-    pub fn followed_topics(
+    /// Opens no network. The versions topic is followed by an author, for what is asked
+    /// of them, and by whoever waits for an answer.
+    pub async fn followed_topics(
         &self,
     ) -> Result<HashMap<tool::NetworkId, Vec<tool::TopicId>>, ToolsRuntimeError> {
         let mut followed = HashMap::new();
         for record in self.tool_records() {
             let dir = self.data_folder.network_dir(record.network_id)?;
-            followed.insert(record.network_id, tool_node::subscribed_topics_in(&dir)?);
+            let mut topics = tool_node::subscribed_topics_in(&dir)?;
+            if let Ok(tool) = self.compiled_tool(record.tool_id()).await
+                && (self.is_author(&tool)?
+                    || tool_node::has_waiting_change_request_in(&dir, &self.me()?)?)
+            {
+                topics.push(tool.versions_topic_id());
+            }
+            followed.insert(record.network_id, topics);
         }
         Ok(followed)
     }
@@ -345,11 +358,6 @@ impl ToolsRuntime {
         Ok(tool_node::author(
             &self.data_folder.credentials()?.verifying_key(),
         ))
-    }
-
-    pub fn is_author(&self, tool: &Tool) -> Result<bool, ToolsRuntimeError> {
-        let me = self.me()?;
-        Ok(tool.genesis().author == me)
     }
 
     /// Through the tool's node, which knows of no other tool's blobs.
@@ -424,6 +432,7 @@ mod tests {
             manifest: manifest.clone(),
             running_bundle: record(&marta, compra).bundle_hash,
             is_identity_tool: false,
+            has_versions_to_merge: false,
         };
         assert_eq!(marta.tools.installed_tools().await, vec![listed]);
         let about = ToolInfo {

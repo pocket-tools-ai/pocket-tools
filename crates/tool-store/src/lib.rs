@@ -27,10 +27,11 @@ pub use status::Status;
 pub use stored_blobs::{MAX_BLOB_BYTES, StoredBlob, StoredBlobs};
 pub use topics::{Topic, Topics, subscribed_ids_in};
 pub use versions::{
-    Branch, BranchHistory, CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE,
-    MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, NeededBundle, ReceivedVersionOp, RequestState,
-    SET_BRANCH_HEAD_OP_TYPE, VERSION_OP_TYPE, Version, VersionGraph, VersionOp, VersionRejection,
-    VersionsStore, WITHDRAW_OP_TYPE,
+    AuthorRequest, Branch, BranchHistory, CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE,
+    MAX_NAME_CHARS, MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, MainHistory, NeededBundle, Profile,
+    PublishedVersion, ReceivedVersionOp, RequestState, SET_BRANCH_HEAD_OP_TYPE, VERSION_OP_TYPE,
+    Version, VersionGraph, VersionOp, VersionRejection, VersionsStore, WITHDRAW_OP_TYPE,
+    has_waiting_change_request_in, tool_authors_in,
 };
 
 use std::sync::Arc;
@@ -60,7 +61,8 @@ impl ToolStore {
         // listens to the events yet, so none are sent.
         database.in_one_transaction(|connection| {
             let validator = ToolTopicsValidator::new(&tool, connection)?;
-            validator.validate_waiting_for_rules(connection, &validator.rules_oldest_first)
+            validator
+                .validate_waiting_for_rules(connection, &validator.published_rules.oldest_first)
         })?;
         Ok(ToolStore {
             versions: VersionsStore::new(tool.clone(), database.clone()),
@@ -93,11 +95,8 @@ impl ToolStore {
     pub fn receive_version(&self, received: &ReceivedVersionOp) -> Result<(), StoreError> {
         let (version_events, operations) = self.database.in_one_transaction(|connection| {
             let versions = versions::store::receive(connection, self.tool.genesis(), received)?;
-            let version_events = versions::store::events_of_valid_version_ops(
-                connection,
-                self.tool.genesis(),
-                versions,
-            )?;
+            let version_events =
+                versions::store::events_of_valid_version_ops(connection, versions)?;
             let newly_published: Vec<RulesHash> = version_events
                 .iter()
                 .filter_map(|event| match event {
@@ -112,6 +111,13 @@ impl ToolStore {
         self.send_events(version_events);
         self.send_events(logs::list_grown_logs(operations).map(StoreEvent::LogGrew));
         self.send_events([StoreEvent::OperationIngested]);
+        Ok(())
+    }
+
+    pub fn set_tool_authors(&self, authors: &[Author]) -> Result<(), StoreError> {
+        if self.versions.set_tool_authors(authors)? {
+            self.send_events([StoreEvent::AuthorsChanged]);
+        }
         Ok(())
     }
 
@@ -136,7 +142,7 @@ impl ToolStore {
         let connection = &database.connection;
         let topic_type = topics::topic_type(connection, topic)?
             .ok_or_else(|| StoreError::UnknownTopic(topic.to_string()))?;
-        let rules = versions::store::published_rules_oldest_first(connection, self.tool.genesis())?;
+        let rules = versions::store::main_history(connection)?.rules();
         let texts = self.tool.texts_for(preferred);
         Ok(operations::ReadableOps::with_readable_ops(
             connection,

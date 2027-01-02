@@ -11,7 +11,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 use tool::{Notification, OpHash, Tool, ToolId, queries_and_mutations::ReadByQuery};
-use tool_node::{ChangeRequestNews, NewestVersionCheck, NodeEvent, ToolNode, ToolNodeConfig};
+use tool_node::{NewestVersionCheck, NodeEvent, RequestNews, ToolNode, ToolNodeConfig};
 use tool_store::StoreEvent;
 
 use super::{ToolsRuntime, ToolsRuntimeError, locked};
@@ -33,7 +33,7 @@ pub enum ToolEventKind {
         hash: OpHash,
         notification: Notification,
     },
-    ChangeRequestNews(ChangeRequestNews),
+    RequestNews(RequestNews),
     /// Something that a query its page follows read in another tool changed.
     FollowedQueryOutdated {
         followed_as: String,
@@ -204,6 +204,13 @@ impl ToolsRuntime {
         };
         self.set_installed_version(newest).await?;
         self.reopen_if_open(tool_id).await
+    }
+
+    /// For what goes on well enough on the version it runs.
+    pub async fn try_to_move_to_newest_version(&self, tool_id: ToolId) {
+        if let Err(error) = self.move_to_newest_version(tool_id).await {
+            log::warn!("{tool_id} stays on the version it runs: {error}");
+        }
     }
 
     /// On what it runs now, if the person has it open.
@@ -378,7 +385,7 @@ impl ToolsRuntime {
     }
 
     /// Afterwards nothing uses its databases.
-    pub(crate) async fn close_and_wait(&self, tool_id: ToolId) {
+    pub async fn close_and_wait(&self, tool_id: ToolId) {
         let slot = self.networks.slot(tool_id);
         let mut it = slot.lock().await;
         it.is_open_by_person = false;
@@ -522,6 +529,7 @@ impl ToolsRuntime {
                             event,
                             NodeEvent::Store(
                                 StoreEvent::VersionPublished(_)
+                                    | StoreEvent::AuthorsChanged
                                     | StoreEvent::ChangeRequested(_)
                                     | StoreEvent::ChangeRequestDeclined { .. }
                                     | StoreEvent::ChangeRequestWithdrawn { .. }
@@ -625,7 +633,7 @@ mod tests {
             .await
             .expect("it is told while the tool is open")
             .unwrap();
-        let followed = device.tools.followed_topics().unwrap();
+        let followed = device.tools.followed_topics().await.unwrap();
         assert!(
             followed[&device.tools.tool_record(compra).unwrap().network_id].contains(&topic.id())
         );

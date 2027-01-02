@@ -38,18 +38,13 @@ impl ToolStore {
             blobs,
             rules: self.tool().rules_hash(),
         };
-        let rules_oldest_first =
-            versions::store::published_rules_oldest_first(connection, self.tool().genesis())?;
+        let published_rules = versions::store::main_history(connection)?.rules();
         let previous = queries::newest_in_log(connection, topic, author)?;
         let after_previous = match previous.as_ref().map(|previous| previous.status) {
             Some(Status::Received) => Err(OwnPreviousOp::Unjudged),
             Some(Status::Rejected) => Err(OwnPreviousOp::Refused),
             Some(Status::Valid) | None => {
-                match validate_after_previous(
-                    &rules_oldest_first,
-                    &written.rules,
-                    previous.as_ref(),
-                ) {
+                match validate_after_previous(&published_rules, &written.rules, previous.as_ref()) {
                     Verdict::Rejected => Err(OwnPreviousOp::UnderLaterRules),
                     _ => Ok(()),
                 }
@@ -59,7 +54,7 @@ impl ToolStore {
         let verdict = ReadableOps::with_readable_ops(
             connection,
             topic,
-            &rules_oldest_first,
+            &published_rules,
             &written.rules,
             |readable| self.tool().validate(&topic_type, &written, readable),
         )?;

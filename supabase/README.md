@@ -42,18 +42,22 @@ again when it runs out or Auth turns it down. See
 ## Invite links
 
 An invite link carries a code, and `invite_links` says which tool it stands
-for: its author's key and the bundle whoever opens it installs. Resetting the
+for: the key of whoever made it and the bundle whoever opens it installs. Resetting the
 link gives the tool another code, and the one before leads nowhere. Nobody
 reads the table itself, only through its functions:
 
 - `open_invite_link(code)`, for anyone: the author and the bundle, or null.
 - `invite_code_of(author, network_id)`, for whoever has the tool, to invite others.
-- `publish_invite_link(network_id, bundle)` and `reset_invite_link(network_id,
-  bundle)`, for a device signed in with its key, on the tools under that key.
+- `publish_invite_link(author, network_id, bundle, authors)` and
+  `reset_invite_link(author, network_id, bundle, authors)`, for a device signed in
+  with its key: the code, or null if it may not change that link. A tool's first
+  link is made under one's own key, as `author`. From then on, those in its
+  `authors` change it, and say who may from then on.
 
-The database does not check that the key made the tool. Whoever opens a code
+The database does not check that the key made the tool, nor who its authors are:
+it goes by what whoever may change the link says. Whoever opens a code
 must check that `author` is the one the bundle's genesis names: otherwise
-anybody who has a tool could make a link to it that its author can't reset.
+anybody who has a tool could make a link to it that its authors can't reset.
 
 ## Push notifications
 

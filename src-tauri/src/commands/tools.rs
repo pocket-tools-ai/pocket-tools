@@ -1,16 +1,17 @@
+use base64::{Engine, prelude::BASE64_STANDARD};
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tool::{OpHash, PreferredLanguages, ToolId};
+use tool::{Author, BlobHash, OpHash, PreferredLanguages, ToolId};
 
 use super::{CommandError, run_and_report_changed_tools};
 
 use crate::{
     changed::WithWhatChanged, cloning::clone_tool as clone_as, links,
-    notifications::change_requests::Language, opened_tool_files, pending_installs::PendingInstalls,
+    notifications::requests::Language, opened_tool_files, pending_installs::PendingInstalls,
 };
 use tools_runtime::{
-    ChangeRequestInfo, CheckedTool, MyChangeRequest, OpenedInvite, PublishedCheck, ToolInfo,
-    ToolsRuntime,
+    AuthorRequestInfo, ChangeRequestInfo, CheckedTool, MyChangeRequest, OpenedInvite,
+    PublishedCheck, ToolAuthors, ToolInfo, ToolsRuntime,
 };
 
 #[tauri::command]
@@ -86,6 +87,76 @@ pub async fn withdraw_change_request(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn tool_authors(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+) -> Result<ToolAuthors, CommandError> {
+    Ok(tools.tool_authors(tool_id).await?)
+}
+
+/// In base64. `None` if this device does not have it.
+#[tauri::command]
+#[specta::specta]
+pub async fn author_avatar_jpeg(
+    tools: State<'_, ToolsRuntime>,
+    avatar: BlobHash,
+) -> Result<Option<String>, CommandError> {
+    let jpeg = tools.author_avatar_jpeg(avatar).await;
+    Ok(jpeg.map(|jpeg| jpeg.to_string()))
+}
+
+/// Empty for someone else's tool.
+#[tauri::command]
+#[specta::specta]
+pub fn author_requests(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+) -> Result<Vec<AuthorRequestInfo>, CommandError> {
+    Ok(tools.author_requests(tool_id)?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn ask_to_be_author(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+) -> Result<WithWhatChanged<()>, CommandError> {
+    run_and_report_changed_tools(&tools, Box::pin(tools.ask_to_be_author(tool_id))).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn accept_author(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+    request: OpHash,
+) -> Result<WithWhatChanged<()>, CommandError> {
+    run_and_report_changed_tools(&tools, Box::pin(tools.accept_author(tool_id, request))).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn decline_author(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+    request: OpHash,
+) -> Result<WithWhatChanged<()>, CommandError> {
+    run_and_report_changed_tools(&tools, Box::pin(tools.decline_author(tool_id, request))).await
+}
+
+/// Also the person, to stop being one.
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_author(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+    author: Author,
+) -> Result<WithWhatChanged<()>, CommandError> {
+    run_and_report_changed_tools(&tools, Box::pin(tools.remove_author(tool_id, author))).await
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn delete_tool(
     app: AppHandle,
     tools: State<'_, ToolsRuntime>,
@@ -132,6 +203,14 @@ pub async fn show_tool_window(
 }
 
 #[derive(Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthorToShow {
+    name: String,
+    /// In base64.
+    avatar_jpeg: Option<String>,
+}
+
+#[derive(Serialize, specta::Type)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -144,6 +223,8 @@ pub enum ToolToInstallCheck {
         icon: Vec<u8>,
         /// A new tool of the person's own, not one they join.
         starts_empty: bool,
+        /// Its authors, as far as they have said who they are.
+        authors: Vec<AuthorToShow>,
         route: Option<String>,
     },
     AlreadyInstalled {
@@ -229,11 +310,20 @@ fn wait_for_agreement(
     let tool = checked.tool();
     let name = tool.name_for(preferred).to_string();
     let icon = tool.icon().as_str().into();
+    let authors = checked.authors().iter().map(|author| AuthorToShow {
+        name: author.name.clone(),
+        avatar_jpeg: author
+            .avatar_jpeg
+            .as_ref()
+            .map(|jpeg| BASE64_STANDARD.encode(jpeg)),
+    });
+    let authors = authors.collect();
     ToolToInstallCheck::Pending {
         pending_id: pending.add(checked),
         name,
         icon,
         starts_empty,
+        authors,
         route,
     }
 }

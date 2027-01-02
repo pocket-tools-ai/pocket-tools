@@ -13,6 +13,10 @@ import { openEditor } from './show-editor';
 
 export const editTool = (tool: Tool) => openEditor(tool.id);
 
+export function showAuthors(toolId: string) {
+	f7.views.main.router.navigate(`/tool/${toolId}/authors/`);
+}
+
 export function showInvite(tool: Tool) {
 	f7.views.main.router.navigate(`/tool/${tool.id}/invite/`);
 }
