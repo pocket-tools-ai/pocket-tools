@@ -43,9 +43,9 @@ pub struct AuthorRequestInfo {
     pub avatar: Option<BlobHash>,
 }
 
-/// What the person goes by, to say it to the others.
+/// What someone goes by, as they say.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct MyProfile {
+pub struct Person {
     pub name: String,
     pub avatar_jpeg: Option<Vec<u8>>,
 }
@@ -179,7 +179,7 @@ impl VersionsTopic {
             authors.push(AuthorInfo {
                 author,
                 name: profile.map(|profile| profile.name),
-                avatar: self.once_arrived(avatar).await,
+                avatar: self.if_arrived(avatar).await,
                 is_me: author == self.me,
             });
         }
@@ -187,20 +187,20 @@ impl VersionsTopic {
     }
 
     /// Their pictures too, if they have one.
-    pub(super) async fn is_known_who_all_authors_are(&self) -> Result<bool, StoreError> {
+    pub(super) async fn has_profile_of_every_author(&self) -> Result<bool, StoreError> {
         let profiles = self.store.versions.profiles()?;
         for author in self.store.versions.tool_authors()? {
             let Some(profile) = profiles.get(&author) else {
                 return Ok(false);
             };
-            if profile.avatar != self.once_arrived(profile.avatar).await {
+            if profile.avatar != self.if_arrived(profile.avatar).await {
                 return Ok(false);
             }
         }
         Ok(true)
     }
 
-    async fn once_arrived(&self, avatar: Option<BlobHash>) -> Option<BlobHash> {
+    async fn if_arrived(&self, avatar: Option<BlobHash>) -> Option<BlobHash> {
         let avatar = avatar?;
         self.blobs.has(avatar).await.then_some(avatar)
     }
@@ -216,7 +216,7 @@ impl VersionsTopic {
                 hash: request.hash,
                 timestamp: request.timestamp,
                 name: request.profile.name,
-                avatar: self.once_arrived(request.profile.avatar).await,
+                avatar: self.if_arrived(request.profile.avatar).await,
             });
         }
         Ok(waiting)
@@ -230,7 +230,7 @@ impl VersionsTopic {
         Ok(mine && !self.is_author()?)
     }
 
-    pub async fn ask_to_be_author(&self, me: MyProfile) -> Result<(), ToolNodeError> {
+    pub async fn ask_to_be_author(&self, me: Person) -> Result<(), ToolNodeError> {
         if self.is_author()? {
             return Err(VersionRefusal::IsAnAuthorAlready.into());
         }
@@ -241,7 +241,7 @@ impl VersionsTopic {
     }
 
     /// Nothing is written if it is what they said last, or they have no name.
-    pub async fn say_who_i_am(&self, me: MyProfile) -> Result<(), ToolNodeError> {
+    pub async fn share_profile(&self, me: Person) -> Result<(), ToolNodeError> {
         if me.name.trim().is_empty() {
             return Ok(());
         }
@@ -250,7 +250,7 @@ impl VersionsTopic {
 
     async fn publish_profile(
         &self,
-        me: MyProfile,
+        me: Person,
         op_with: fn(Profile) -> VersionOp,
     ) -> Result<(), ToolNodeError> {
         let name = check_name(me.name)?;
@@ -277,7 +277,7 @@ impl VersionsTopic {
 
     /// `me` is whoever accepts, for the one who asked to know who the other authors
     /// are.
-    pub async fn accept_author(&self, request: OpHash, me: MyProfile) -> Result<(), ToolNodeError> {
+    pub async fn accept_author(&self, request: OpHash, me: Person) -> Result<(), ToolNodeError> {
         let _changing = self.changing_authors.lock().await;
         let asked = self.author_to_answer(request)?;
         let key = verifying_key(&asked).ok_or(ToolNodeError::NobodysKey(asked))?;
@@ -285,7 +285,7 @@ impl VersionsTopic {
             Some(group) => group,
             None => self.start_authors_group().await?,
         };
-        self.say_who_i_am(me).await?;
+        self.share_profile(me).await?;
         Box::pin(group.add(key, AccessLevel::Manage)).await?;
         self.authors.save_authors().await
     }

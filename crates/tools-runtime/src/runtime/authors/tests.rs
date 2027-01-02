@@ -139,8 +139,8 @@ async fn who_the_authors_are_is_shown_before_joining_and_follows_what_they_chang
     let OpenedInvite::ToJoin(tool) = joan.tools.open_invite(code).await.unwrap() else {
         panic!("Joan was not invited");
     };
-    let [by] = tool.published_by() else {
-        panic!("it has one author: {:?}", tool.published_by());
+    let [by] = tool.authors() else {
+        panic!("it has one author: {:?}", tool.authors());
     };
     assert_eq!(by.name, "Marta");
     assert_eq!(by.avatar_jpeg.as_deref(), Some(&b"at home"[..]));
@@ -263,7 +263,7 @@ async fn an_author_is_told_once_of_who_wants_to_be_one_and_is_pushed_what_they_a
     let_sync(marta, compra).await;
     joan.tools.ask_to_be_author(compra).await.unwrap();
     let hash = both.until_marta_is_asked().await.hash;
-    let asked = RequestNews::WantsToBeAuthor {
+    let asked = RequestNews::AuthorshipRequested {
         hash,
         name: "Joan".to_string(),
     };

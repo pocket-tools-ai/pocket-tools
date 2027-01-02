@@ -8,9 +8,7 @@ use serde::Serialize;
 use tool::{
     Author, BlobHash, BundleHash, OpHash, Tool, ToolBundle, ToolId, VersionHash, api::Base64,
 };
-use tool_node::{
-    AuthorInfo, AuthorRequestInfo, BundlesToMerge, KnownVersions, MyProfile, ToolNode,
-};
+use tool_node::{AuthorInfo, AuthorRequestInfo, BundlesToMerge, KnownVersions, Person, ToolNode};
 
 use super::{ToolsRuntime, ToolsRuntimeError, change_requests::BUNDLE_TIMEOUT};
 
@@ -55,9 +53,9 @@ impl ToolsRuntime {
         Ok(known.map_or_else(Vec::new, |known| known.author_requests))
     }
 
-    async fn my_profile(&self) -> Result<MyProfile, ToolsRuntimeError> {
+    async fn my_profile(&self) -> Result<Person, ToolsRuntimeError> {
         let avatar = self.identity_avatar_jpeg().await?;
-        Ok(MyProfile {
+        Ok(Person {
             name: self.identity_name().await?.unwrap_or_default(),
             avatar_jpeg: avatar.map(|Base64(jpeg)| jpeg),
         })
@@ -65,14 +63,19 @@ impl ToolsRuntime {
 
     /// For those they share the tool with, and for none before: whoever has the tool
     /// or its link can read it, and the relay too.
-    pub(super) async fn say_who_i_am_in(&self, tool_id: ToolId) -> Result<(), ToolsRuntimeError> {
+    pub(super) async fn share_my_profile_in(
+        &self,
+        tool_id: ToolId,
+    ) -> Result<(), ToolsRuntimeError> {
         let me = self.my_profile().await?;
-        self.change_versions_of(tool_id, async |node| node.versions().say_who_i_am(me).await)
-            .await
+        self.change_versions_of(tool_id, async |node| {
+            node.versions().share_profile(me).await
+        })
+        .await
     }
 
     /// Once the person changes it, in the tools where they had said it.
-    pub(super) fn start_saying_who_i_am_again(&self) {
+    pub(super) fn start_updating_my_shared_profile(&self) {
         let has_said = |known: &KnownVersions| {
             let mut authors = known.authors.iter();
             authors.any(|author| author.is_me && author.name.is_some())
@@ -87,7 +90,7 @@ impl ToolsRuntime {
         let tools = self.clone();
         tokio::spawn(async move {
             for tool_id in said_in {
-                if let Err(error) = tools.say_who_i_am_in(tool_id).await {
+                if let Err(error) = tools.share_my_profile_in(tool_id).await {
                     log::warn!("{tool_id} still has the person as they were: {error}");
                 }
             }

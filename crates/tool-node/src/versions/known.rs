@@ -84,30 +84,30 @@ impl VersionsTopic {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RequestNews {
     /// One this device asked for went from waiting to accepted or declined.
-    MineAnswered {
+    MyChangeAnswered {
         hash: OpHash,
         title: String,
         state: RequestState,
     },
     /// Someone asked the author for a change.
-    ArrivedToAnswer { hash: OpHash, title: String },
+    ChangeRequested { hash: OpHash, title: String },
     /// Someone asked the authors to be one of them.
-    WantsToBeAuthor { hash: OpHash, name: String },
+    AuthorshipRequested { hash: OpHash, name: String },
 }
 
 impl RequestNews {
-    pub fn request(&self) -> OpHash {
+    pub fn request_hash(&self) -> OpHash {
         match self {
-            RequestNews::MineAnswered { hash, .. }
-            | RequestNews::ArrivedToAnswer { hash, .. }
-            | RequestNews::WantsToBeAuthor { hash, .. } => *hash,
+            RequestNews::MyChangeAnswered { hash, .. }
+            | RequestNews::ChangeRequested { hash, .. }
+            | RequestNews::AuthorshipRequested { hash, .. } => *hash,
         }
     }
 }
 
 impl VersionsTopic {
     /// None for a request that this device need not answer, or no longer.
-    pub(crate) async fn request_news_in(
+    pub(crate) async fn request_news_from(
         &self,
         hash: OpHash,
         op: VersionOp,
@@ -116,7 +116,7 @@ impl VersionsTopic {
         let mine = |state: RequestState, is_it: &dyn Fn(&ChangeRequest) -> bool| {
             let mut mine = requests.iter().filter(|asked| asked.author == self.me);
             let answered = mine.find(|asked| asked.state == state && is_it(asked))?;
-            Some(RequestNews::MineAnswered {
+            Some(RequestNews::MyChangeAnswered {
                 hash: answered.hash,
                 title: answered.title.clone(),
                 state,
@@ -127,13 +127,16 @@ impl VersionsTopic {
                 let waiting = self.list_author_requests().await?;
                 let asked = waiting.into_iter().find(|asked| asked.hash == hash);
                 asked.map(
-                    |AuthorRequestInfo { name, .. }| RequestNews::WantsToBeAuthor { hash, name },
+                    |AuthorRequestInfo { name, .. }| RequestNews::AuthorshipRequested {
+                        hash,
+                        name,
+                    },
                 )
             }
             VersionOp::ChangeRequest { title, .. } if self.is_author()? => requests
                 .iter()
                 .any(|asked| asked.hash == hash && asked.state == RequestState::Waiting)
-                .then_some(RequestNews::ArrivedToAnswer { hash, title }),
+                .then_some(RequestNews::ChangeRequested { hash, title }),
             VersionOp::Decline { change_request, .. } => mine(RequestState::Declined, &|asked| {
                 asked.hash == change_request
             }),
@@ -159,14 +162,6 @@ impl KnownVersions {
         self.authors.iter().any(|author| author.is_me)
     }
 
-    /// Whether what others write about the tool's versions may be for this person: what
-    /// is asked of an author, or the answer to what they asked.
-    pub fn may_bring_news(&self) -> bool {
-        let mut requests = self.change_requests.iter();
-        self.is_author()
-            || requests.any(|asked| asked.author == self.me && asked.state == RequestState::Waiting)
-    }
-
     pub fn has_same_authors(&self, other: &KnownVersions) -> bool {
         let keys = |known: &KnownVersions| -> Vec<Author> {
             known.authors.iter().map(|author| author.author).collect()
@@ -186,13 +181,13 @@ impl KnownVersions {
             if request.author == self.me {
                 if is_answered && state_before == Some(RequestState::Waiting) {
                     let state = request.state;
-                    news.push(RequestNews::MineAnswered { hash, title, state });
+                    news.push(RequestNews::MyChangeAnswered { hash, title, state });
                 }
             } else if self.is_author()
                 && request.state == RequestState::Waiting
                 && state_before.is_none()
             {
-                news.push(RequestNews::ArrivedToAnswer { hash, title });
+                news.push(RequestNews::ChangeRequested { hash, title });
             }
         }
         let known_before = |hash: OpHash| {
@@ -202,7 +197,7 @@ impl KnownVersions {
         for AuthorRequestInfo { hash, name, .. } in &self.author_requests {
             if !known_before(*hash) {
                 let (hash, name) = (*hash, name.clone());
-                news.push(RequestNews::WantsToBeAuthor { hash, name });
+                news.push(RequestNews::AuthorshipRequested { hash, name });
             }
         }
         news

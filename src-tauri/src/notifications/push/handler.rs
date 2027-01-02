@@ -6,7 +6,8 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 use jni::{JNIEnv, objects::JClass};
 use tauri::Manager;
 use tauri_plugin_notification::{NotificationData, ReceivePushNotificationContext};
-use tool::{NetworkId, Notification, OpHash, Tool, ToolId, TopicId};
+use tool::{NetworkId, OpHash, Tool, ToolId, TopicId};
+use tool_node::{ToolNode, ToolNodeError};
 
 use super::RUNNING_APP;
 use crate::{
@@ -109,98 +110,106 @@ async fn notification_to_show_for_push(
 ) -> Result<Option<NotificationData>, Error> {
     let state = AppState::get_or_open(FileSystem::from_app_data_dir(data_dir)?).await?;
     let tool = state.tools.compiled_tool(pushed.tool_id()).await?;
-    if pushed.topic == tool.versions_topic_id() {
-        return request_to_show_for_push(pushed, state, tool).await;
-    }
-    let bringing = state
-        .tools
-        .with_node(tool, async |node| {
-            let preferred = state.tools.preferred_languages();
-            let once_valid = node.notification_once_valid(&pushed.topic, &pushed.hash, &preferred);
-            tokio::time::timeout(BRINGING_LIMIT, once_valid).await
-        })
-        .await?;
-    let Ok(notification) = bringing else {
+    let shown = if pushed.topic == tool.versions_topic_id() {
+        request_notification(&pushed, state, tool).await?
+    } else {
+        tool_notification(&pushed, state, tool).await?
+    };
+    let Some(shown) = shown else {
+        return Ok(None);
+    };
+    log::info!("Showing {}", pushed.hash);
+    Ok(Some(NotificationData {
+        large_icon_bytes: tool_icon_as_base64_png(&state.tools, pushed.tool_id()).await,
+        icon: Some(NOTIFICATION_ICON.to_string()),
+        auto_cancel: true,
+        ..shown
+    }))
+}
+
+/// What `read` makes of the operation once it is here. None if it never comes.
+async fn once_brought<T>(
+    pushed: &PushedOperation,
+    state: &AppState,
+    tool: Arc<Tool>,
+    read: impl AsyncFnOnce(&ToolNode) -> Result<Option<T>, ToolNodeError>,
+) -> Result<Option<T>, Error> {
+    let bringing = state.tools.with_node(tool, async |node| {
+        tokio::time::timeout(BRINGING_LIMIT, read(node)).await
+    });
+    let Ok(read) = bringing.await? else {
         log::warn!("The operation {} a push named never came", pushed.hash);
         return Ok(None);
     };
-    let Some(notification) = notification? else {
-        log::info!("The tool tells nothing of {}", pushed.hash);
+    let read = read?;
+    if read.is_none() {
+        log::info!("There is nothing to tell of {}", pushed.hash);
+    }
+    Ok(read)
+}
+
+async fn tool_notification(
+    pushed: &PushedOperation,
+    state: &AppState,
+    tool: Arc<Tool>,
+) -> Result<Option<NotificationData>, Error> {
+    let preferred = state.tools.preferred_languages();
+    let notification = once_brought(pushed, state, tool, async |node| {
+        node.notification_once_valid(&pushed.topic, &pushed.hash, &preferred)
+            .await
+    });
+    let Some(notification) = notification.await? else {
         return Ok(None);
     };
     if !claim_notification(&state.notified, &pushed.hash).await {
         log::info!("{} was shown already", pushed.hash);
         return Ok(None);
     }
+    let route = notification.route.as_deref();
     if let Some(app) = RUNNING_APP.get()
-        && is_person_looking_at_route(app, pushed.tool_id(), notification.route.as_deref()).await
+        && is_person_looking_at_route(app, pushed.tool_id(), route).await
     {
         log::info!("{} is not shown: the person is looking at it", pushed.hash);
         return Ok(None);
     }
-    log::info!("Showing {}", pushed.hash);
     Ok(Some(NotificationData {
-        large_icon_bytes: tool_icon_as_base64_png(&state.tools, pushed.tool_id()).await,
-        ..as_push_notification_data(pushed.tool_id(), notification)
+        route: Some(app_route(pushed.tool_id(), route)),
+        title: Some(notification.title),
+        body: Some(notification.body),
+        group: notification.thread,
+        ..Default::default()
     }))
 }
 
-/// The versions topic is followed for what it says of requests: the rest shows nothing.
-async fn request_to_show_for_push(
-    pushed: PushedOperation,
+/// The versions topic is followed for what it says of requests.
+async fn request_notification(
+    pushed: &PushedOperation,
     state: &AppState,
     tool: Arc<Tool>,
 ) -> Result<Option<NotificationData>, Error> {
     let tool_id = pushed.tool_id();
-    let bringing = state
-        .tools
-        .with_node(tool, async |node| {
-            let once_valid = node.request_news_once_valid(pushed.hash);
-            tokio::time::timeout(BRINGING_LIMIT, once_valid).await
-        })
-        .await?;
-    let Ok(request) = bringing else {
-        log::warn!("The operation {} a push named never came", pushed.hash);
+    let news = once_brought(pushed, state, tool, async |node| {
+        node.request_news_once_valid(pushed.hash).await
+    });
+    let Some(news) = news.await? else {
         return Ok(None);
     };
-    let Some(request) = request? else {
-        log::info!("{} says nothing of a request to the person", pushed.hash);
-        return Ok(None);
-    };
-    if state.tools.has_looked_at(tool_id, &request) {
-        log::info!("{} was seen already", pushed.hash);
-        return Ok(None);
-    }
     let language = match RUNNING_APP.get() {
         Some(app) => app.state::<NotificationLanguage>().get(),
         None => Language::of_the_device(),
     };
-    let notification = notification_of(&state.tools, tool_id, &request, language).await?;
-    if !claim_request_news(&state.notified, &request).await {
-        log::info!("{} was shown already", pushed.hash);
+    let NotificationOfRequest { title, body, route } =
+        notification_of(&state.tools, tool_id, &news, language).await?;
+    if state.tools.is_answer_seen(tool_id, &news)
+        || !claim_request_news(&state.notified, &news).await
+    {
+        log::info!("{} was seen or shown already", pushed.hash);
         return Ok(None);
     }
-    log::info!("Showing {}", pushed.hash);
-    let NotificationOfRequest { title, body, route } = notification;
     Ok(Some(NotificationData {
-        large_icon_bytes: tool_icon_as_base64_png(&state.tools, tool_id).await,
         route: Some(route),
         title: Some(title),
         body: Some(body),
-        icon: Some(NOTIFICATION_ICON.to_string()),
-        auto_cancel: true,
         ..Default::default()
     }))
-}
-
-fn as_push_notification_data(tool_id: ToolId, notification: Notification) -> NotificationData {
-    NotificationData {
-        route: Some(app_route(tool_id, notification.route.as_deref())),
-        title: Some(notification.title),
-        body: Some(notification.body),
-        icon: Some(NOTIFICATION_ICON.to_string()),
-        group: notification.thread,
-        auto_cancel: true,
-        ..Default::default()
-    }
 }

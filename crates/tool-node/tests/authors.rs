@@ -5,7 +5,7 @@ use std::{path::Path, time::Duration};
 use fixtures::{key_of, open_list, open_list_through, until_writable};
 use tool::{Author, OpHash, ToolBundle};
 use tool_node::{
-    Credentials, MyProfile, NewestVersionCheck, ToolNode, ToolNodeError, VersionRefusal,
+    Credentials, NewestVersionCheck, Person, ToolNode, ToolNodeError, VersionRefusal,
     testing::{MemRelay, until},
 };
 
@@ -17,8 +17,8 @@ fn with_file(node: &ToolNode, path: &str, contents: &str) -> ToolBundle {
     ToolBundle::new(files).unwrap()
 }
 
-fn goes_by(name: &str) -> MyProfile {
-    MyProfile {
+fn goes_by(name: &str) -> Person {
+    Person {
         name: name.to_string(),
         avatar_jpeg: None,
     }
@@ -104,9 +104,10 @@ async fn until_authors(node: &ToolNode, count: usize) {
     .await;
 }
 
+/// More may be there already: on one computer, devices reach each other without the relay.
 async fn until_main_has(node: &ToolNode, count: usize) {
     until("the versions arrive", async || {
-        (node.versions().list_versions().unwrap().len() == count).then_some(())
+        (node.versions().list_versions().unwrap().len() >= count).then_some(())
     })
     .await;
 }

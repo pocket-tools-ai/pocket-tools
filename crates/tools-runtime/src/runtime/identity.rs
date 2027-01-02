@@ -111,7 +111,7 @@ impl ToolsRuntime {
             })
             .await?;
         saved?;
-        self.start_saying_who_i_am_again();
+        self.start_updating_my_shared_profile();
         Ok(())
     }
 

@@ -1,7 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use tool::{BundleHash, GenesisNonce, InviteCode, Tool, ToolBundle, ToolError, ToolId};
-use tool_node::{PublishedBy, ToolNode, ToolNodeError};
+use tool_node::{Person, ToolNode, ToolNodeError};
 
 use super::{ToolsRuntime, ToolsRuntimeError, locked, run_blocking};
 use crate::personal_space::{PersonalOp, ToolRecord};
@@ -16,7 +16,7 @@ pub struct CheckedTool {
     origin: Origin,
     invite_code: Option<InviteCode>,
     cloned_from: Option<ToolId>,
-    published_by: Vec<PublishedBy>,
+    authors: Vec<Person>,
 }
 
 #[derive(Debug)]
@@ -31,8 +31,8 @@ impl CheckedTool {
     }
 
     /// Its authors, as far as they have said who they are. Empty for a new tool.
-    pub fn published_by(&self) -> &[PublishedBy] {
-        &self.published_by
+    pub fn authors(&self) -> &[Person] {
+        &self.authors
     }
 
     pub(super) fn invited_with(self, code: InviteCode) -> Self {
@@ -79,7 +79,7 @@ impl ToolsRuntime {
             origin: Origin::NewByThisDevice,
             invite_code: None,
             cloned_from: None,
-            published_by: Vec::new(),
+            authors: Vec::new(),
         })
     }
 
@@ -102,9 +102,8 @@ impl ToolsRuntime {
             iroh_relay: self.iroh_relay.clone(),
             dir: self.data_folder.new_temporary_network_dir()?,
         };
-        let published_by =
-            tool_node::look_at_published_in_temporary_node(passing, VERSIONS_TIMEOUT).await?;
-        let Some(published_by) = published_by else {
+        let authors = tool_node::find_authors_in_temporary_node(passing, VERSIONS_TIMEOUT).await?;
+        let Some(authors) = authors else {
             return Err(ToolsRuntimeError::Refused(
                 "this tool could not be checked: its author's versions have not arrived, or this is not one of them"
                     .to_string(),
@@ -115,7 +114,7 @@ impl ToolsRuntime {
             origin: Origin::PublishedByItsAuthor,
             invite_code: None,
             cloned_from: None,
-            published_by,
+            authors,
         }))
     }
 
@@ -149,7 +148,7 @@ impl ToolsRuntime {
             origin,
             invite_code,
             cloned_from,
-            published_by: _,
+            authors: _,
         }: CheckedTool,
     ) -> Result<ToolId, ToolsRuntimeError> {
         let tool_id = tool.id();

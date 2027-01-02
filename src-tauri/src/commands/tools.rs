@@ -310,7 +310,7 @@ fn wait_for_agreement(
     let tool = checked.tool();
     let name = tool.name_for(preferred).to_string();
     let icon = tool.icon().as_str().into();
-    let authors = checked.published_by().iter().map(|author| AuthorToShow {
+    let authors = checked.authors().iter().map(|author| AuthorToShow {
         name: author.name.clone(),
         avatar_jpeg: author
             .avatar_jpeg

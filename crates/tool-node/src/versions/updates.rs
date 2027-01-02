@@ -8,7 +8,7 @@ use tokio::sync::broadcast::error::RecvError;
 use tool::{BundleHash, Problem, RulesHash, Tool, ToolError};
 use tool_store::{StoreError, StoreEvent, Version};
 
-use super::{VersionsTopic, compile};
+use super::{Person, VersionsTopic, compile};
 use crate::{NodeEvent, ToolNode, ToolNodeConfig, ToolNodeError};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -127,14 +127,14 @@ impl VersionsTopic {
 
 impl ToolNode {
     /// Those who have by then.
-    async fn wait_until_authors_say_who_they_are(
+    async fn wait_for_author_profiles(
         &self,
         timeout: Duration,
-    ) -> Result<Vec<PublishedBy>, ToolNodeError> {
+    ) -> Result<Vec<Person>, ToolNodeError> {
         // Listening before the first read, so nothing in between is missed.
         let (mut events, mut avatars) = (self.events(), self.blobs().arrived());
         let all_said = async {
-            while !self.versions().is_known_who_all_authors_are().await? {
+            while !self.versions().has_profile_of_every_author().await? {
                 tokio::select! {
                     event = events.recv() => if let Err(RecvError::Closed) = event { break },
                     avatar = avatars.recv() => if let Err(RecvError::Closed) = avatar { break },
@@ -152,7 +152,7 @@ impl ToolNode {
                 Some(avatar) => self.blobs().blobs_of_every_tool().read(&avatar).await,
                 None => None,
             };
-            by.push(PublishedBy { name, avatar_jpeg });
+            by.push(Person { name, avatar_jpeg });
         }
         Ok(by)
     }
@@ -202,23 +202,16 @@ impl ToolNode {
     }
 }
 
-/// One of a tool's authors, for someone who does not have it yet.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PublishedBy {
-    pub name: String,
-    pub avatar_jpeg: Option<Vec<u8>>,
-}
-
 /// Said right after what they publish, and nobody waits longer for it: one from
 /// before authors said who they are never does.
-const WHO_TIMEOUT: Duration = Duration::from_secs(2);
+const PROFILES_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// For someone who does not have the tool yet. None if none of its authors
-/// published it. Leaves nothing behind.
-pub async fn look_at_published_in_temporary_node(
+/// The tool's authors, for someone who does not have it yet. None if they did not
+/// publish it. Leaves nothing behind.
+pub async fn find_authors_in_temporary_node(
     temporary_node: ToolNodeConfig,
     timeout: Duration,
-) -> Result<Option<Vec<PublishedBy>>, ToolNodeError> {
+) -> Result<Option<Vec<Person>>, ToolNodeError> {
     let bundle = temporary_node.tool.bundle().hash();
     let network_id = temporary_node.tool.network_id();
     let (blobs, dir) = (temporary_node.blobs.clone(), temporary_node.dir.clone());
@@ -228,7 +221,7 @@ pub async fn look_at_published_in_temporary_node(
             .wait_until_author_published_bundle(bundle, timeout)
             .await;
         let by = if published {
-            Some(node.wait_until_authors_say_who_they_are(WHO_TIMEOUT).await)
+            Some(node.wait_for_author_profiles(PROFILES_TIMEOUT).await)
         } else {
             None
         };

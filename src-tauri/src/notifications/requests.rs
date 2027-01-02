@@ -67,7 +67,7 @@ pub async fn show_request_news(app: &AppHandle, tool_id: ToolId, news: RequestNe
 
 /// False if it was claimed before.
 pub async fn claim_request_news(notified: &NotifiedOperations, news: &RequestNews) -> bool {
-    claim_notification_of(notified, &news.request(), claim_tag(news)).await
+    claim_notification_of(notified, &news.request_hash(), claim_tag(news)).await
 }
 
 pub struct NotificationOfRequest {
@@ -88,20 +88,20 @@ pub async fn notification_of(
         title: manifest.map(|manifest| manifest.name).unwrap_or_default(),
         body: body_of(news, language),
         route: match news {
-            RequestNews::WantsToBeAuthor { .. } => authors_route(tool_id),
-            _ => requests_route(tool_id, news.request()),
+            RequestNews::AuthorshipRequested { .. } => authors_route(tool_id),
+            _ => requests_route(tool_id, news.request_hash()),
         },
     })
 }
 
 fn claim_tag(news: &RequestNews) -> &'static [u8] {
     match news {
-        RequestNews::ArrivedToAnswer { .. } | RequestNews::WantsToBeAuthor { .. } => b"arrived",
-        RequestNews::MineAnswered {
+        RequestNews::ChangeRequested { .. } | RequestNews::AuthorshipRequested { .. } => b"arrived",
+        RequestNews::MyChangeAnswered {
             state: RequestState::Accepted,
             ..
         } => b"accepted",
-        RequestNews::MineAnswered { .. } => b"declined",
+        RequestNews::MyChangeAnswered { .. } => b"declined",
     }
 }
 
@@ -112,7 +112,7 @@ fn body_of(news: &RequestNews, language: Language) -> String {
         title => format!(" «{title}»"),
     };
     match news {
-        RequestNews::ArrivedToAnswer { title, .. } => {
+        RequestNews::ChangeRequested { title, .. } => {
             let title = match title.trim() {
                 "" => String::new(),
                 title => format!(": «{title}»"),
@@ -122,11 +122,11 @@ fn body_of(news: &RequestNews, language: Language) -> String {
                 English => format!("You've been proposed a change{title}"),
             }
         }
-        RequestNews::WantsToBeAuthor { name, .. } => match language {
+        RequestNews::AuthorshipRequested { name, .. } => match language {
             Catalan => format!("{name} vol ser autor d'aquesta eina"),
             English => format!("{name} wants to be an author of this tool"),
         },
-        RequestNews::MineAnswered { title, state, .. } => {
+        RequestNews::MyChangeAnswered { title, state, .. } => {
             let title = quoted(title);
             let is_accepted = *state == RequestState::Accepted;
             match (language, is_accepted) {
@@ -175,7 +175,7 @@ mod tests {
     use super::*;
 
     fn answered(title: &str, state: RequestState) -> RequestNews {
-        RequestNews::MineAnswered {
+        RequestNews::MyChangeAnswered {
             hash: OpHash::from([1; 32]),
             title: title.to_string(),
             state,
@@ -183,14 +183,14 @@ mod tests {
     }
 
     fn arrived(title: &str) -> RequestNews {
-        RequestNews::ArrivedToAnswer {
+        RequestNews::ChangeRequested {
             hash: OpHash::from([1; 32]),
             title: title.to_string(),
         }
     }
 
     fn wants_to_be_author(name: &str) -> RequestNews {
-        RequestNews::WantsToBeAuthor {
+        RequestNews::AuthorshipRequested {
             hash: OpHash::from([1; 32]),
             name: name.to_string(),
         }

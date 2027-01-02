@@ -415,7 +415,7 @@ async fn the_author_hears_once_of_a_request_and_whoever_asked_once_of_its_answer
     let change_request = ask_for(&joan, joans, restyled()).await;
 
     until_to_answer(&marta, compra, |to_answer| !to_answer.is_empty()).await;
-    let arrived = RequestNews::ArrivedToAnswer {
+    let arrived = RequestNews::ChangeRequested {
         hash: change_request,
         title: "Llista".to_string(),
     };
@@ -428,7 +428,7 @@ async fn the_author_hears_once_of_a_request_and_whoever_asked_once_of_its_answer
         .unwrap();
     until_my_request_is(&joan, joans, RequestState::Declined).await;
 
-    let answered = RequestNews::MineAnswered {
+    let answered = RequestNews::MyChangeAnswered {
         hash: change_request,
         title: "Llista".to_string(),
         state: RequestState::Declined,
@@ -492,7 +492,7 @@ async fn an_answer_that_arrives_after_the_app_starts_again_is_told() {
     until_my_request_is(&joan, joans, RequestState::Declined).await;
     let told = joan.request_news();
     assert!(
-        matches!(&told[..], [RequestNews::MineAnswered { hash, .. }] if *hash == change_request),
+        matches!(&told[..], [RequestNews::MyChangeAnswered { hash, .. }] if *hash == change_request),
         "{told:?}"
     );
     marta.close().await;
@@ -564,7 +564,7 @@ async fn whoever_asks_is_pushed_the_answer_and_follows_the_versions_only_until_t
     assert!(follows_versions(&joan).await);
     until_to_answer(&marta, compra, |to_answer| !to_answer.is_empty()).await;
     let arrived = news_in(&marta, declined).await;
-    assert!(matches!(arrived, Some(RequestNews::ArrivedToAnswer { hash, .. }) if hash == declined));
+    assert!(matches!(arrived, Some(RequestNews::ChangeRequested { hash, .. }) if hash == declined));
     assert_eq!(news_in(&joan, declined).await, None);
     let tool = marta.tools.compiled_tool(compra).await.unwrap();
     let declining = marta.tools.with_node(tool, async |node| {
@@ -575,7 +575,7 @@ async fn whoever_asks_is_pushed_the_answer_and_follows_the_versions_only_until_t
     until_my_request_is(&joan, joans, RequestState::Declined).await;
     let told = |hash, state| {
         let title = "Llista".to_string();
-        Some(RequestNews::MineAnswered { hash, title, state })
+        Some(RequestNews::MyChangeAnswered { hash, title, state })
     };
     assert_eq!(
         news_in(&joan, answer).await,

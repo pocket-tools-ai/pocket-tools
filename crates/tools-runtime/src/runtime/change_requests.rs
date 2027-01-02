@@ -55,14 +55,15 @@ impl ToolsRuntime {
         let known = node.versions().known_versions().await?;
         let tool_id = node.tool().id();
         let mut before = None;
-        self.known_versions.send_if_modified(|all| {
+        let has_changed = self.known_versions.send_if_modified(|all| {
             before = all.insert(tool_id, known.clone());
             before.as_ref() != Some(&known)
         });
+        if has_changed {
+            // The versions topic is followed only by some.
+            self.followed_topics_may_have_changed.send_replace(());
+        }
         if let Some(before) = before {
-            if known.may_bring_news() != before.may_bring_news() {
-                self.followed_topics_may_have_changed.send_replace(());
-            }
             if !known.has_same_authors(&before) && known.is_author() {
                 self.start_leading_invite_link_to_newest_version(tool_id);
             }
@@ -79,7 +80,7 @@ impl ToolsRuntime {
     /// Not of an answer the person has seen, or put away, on another device.
     fn tell_request_news(&self, tool_id: ToolId, news: Vec<RequestNews>) {
         for news in news {
-            if self.has_looked_at(tool_id, &news) {
+            if self.is_answer_seen(tool_id, &news) {
                 continue;
             }
             let kind = ToolEventKind::RequestNews(news);
@@ -88,8 +89,8 @@ impl ToolsRuntime {
     }
 
     /// On any of the person's devices.
-    pub fn has_looked_at(&self, tool_id: ToolId, news: &RequestNews) -> bool {
-        matches!(news, RequestNews::MineAnswered { hash, .. }
+    pub fn is_answer_seen(&self, tool_id: ToolId, news: &RequestNews) -> bool {
+        matches!(news, RequestNews::MyChangeAnswered { hash, .. }
             if self.change_requests_looked_at(tool_id).contains(hash))
     }
 

@@ -276,7 +276,7 @@ impl ToolNode {
         let mut events = self.store.events();
         loop {
             if let Some(op) = self.store.versions.valid_op(&hash)? {
-                return Ok(self.versions().request_news_in(hash, op).await?);
+                return Ok(self.versions().request_news_from(hash, op).await?);
             }
             if let Err(broadcast::error::RecvError::Closed) = events.recv().await {
                 std::future::pending::<()>().await;

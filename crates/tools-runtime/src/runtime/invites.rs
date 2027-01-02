@@ -72,7 +72,7 @@ impl ToolsRuntime {
         let tool = self.compiled_tool(tool_id).await?;
         let authors = self.authors_of(&tool)?;
         let published = if authors.contains(&self.me()?) {
-            if let Err(error) = self.say_who_i_am_in(tool_id).await {
+            if let Err(error) = self.share_my_profile_in(tool_id).await {
                 log::warn!("Whoever joins {tool_id} won't see who made it: {error}");
             }
             self.publish_invite_link(&tool, authors).await?
