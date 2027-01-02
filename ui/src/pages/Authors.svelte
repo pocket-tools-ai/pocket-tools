@@ -35,7 +35,8 @@
 	const toolQuery = createQuery(() => toolQueries.tool(toolId));
 	const authorsQuery = createQuery(() => toolQueries.authors(toolId));
 	const tool = $derived(toolQuery.data);
-	const authors = $derived(authorsQuery.data?.authors ?? []);
+	const known = $derived(authorsQuery.data);
+	const authors = $derived(known?.authors ?? []);
 	const me = $derived(authors.find(author => author.isMe));
 	// The last one stays: someone has to publish its versions.
 	const isOneOfSeveral = $derived(!!me && authors.length > 1);
@@ -44,7 +45,13 @@
 <Page name="authors" data-testid="authors-page">
 	<Navbar title={m.tool_authors()} backLink transparent={!theme.ios} />
 	<div class="column">
-		{#if tool && authorsQuery.data}
+		{#if tool}
+			<div class="header">
+				{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
+				<h1>{tool.name}</h1>
+			</div>
+		{/if}
+		{#if known}
 			<List insetIos strongIos dividersIos>
 				{#each authors as author (author.author)}
 					<ListItem title={authorName(author)} data-testid="authors-author">
@@ -54,7 +61,7 @@
 								<Link
 									iconOnly
 									aria-label={m.tool_author_remove()}
-									onclick={() => removeAuthor(tool, author)}
+									onclick={() => tool && removeAuthor(tool, author)}
 									data-testid="authors-remove"
 								>
 									<MdiIcon path={mdiAccountMinusOutline} size={22} />
@@ -68,7 +75,7 @@
 
 			<!-- Handlers go in as onClick: an onclick would also land on the list
 			     item, and run twice. -->
-			{#if authorsQuery.data.isWaitingToBeAuthor}
+			{#if known.isWaitingToBeAuthor}
 				<List insetIos strongIos>
 					<ListItem
 						title={m.tool_author_waiting()}
@@ -85,7 +92,7 @@
 						noChevron
 						title={m.tool_author_ask()}
 						data-testid="authors-ask"
-						onClick={() => askToBeAuthor(tool)}
+						onClick={() => tool && askToBeAuthor(tool)}
 					>
 						{#snippet media()}<MdiIcon path={mdiAccountPlusOutline} />{/snippet}
 					</ListItem>
@@ -96,7 +103,7 @@
 						link="#"
 						noChevron
 						data-testid="authors-leave"
-						onClick={() => leaveAuthors(tool, me)}
+						onClick={() => tool && leaveAuthors(tool, me)}
 					>
 						{#snippet media()}
 							<span class="text-color-red">
@@ -125,6 +132,24 @@
 	.column {
 		max-width: 640px;
 		margin-inline: auto;
+	}
+
+	.header {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		padding: 16px var(--f7-block-padding-horizontal) 8px;
+	}
+
+	.header img {
+		width: 56px;
+		height: 56px;
+		border-radius: 14px;
+	}
+
+	.header h1 {
+		margin: 0;
+		font-size: 22px;
 	}
 
 	.why {

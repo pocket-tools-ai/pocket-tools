@@ -9,6 +9,7 @@ import { identityQueries } from './queries/identity';
 import type { Tool } from './queries/tools';
 
 export function authorName({ name, isMe }: AuthorInfo) {
+	// Everyone else said theirs as they asked to be one.
 	if (!isMe) return name ?? m.tool_author_unnamed();
 	return name ? m.tool_author_me({ name }) : m.tool_author_me_unnamed();
 }

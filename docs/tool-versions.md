@@ -182,7 +182,7 @@ hearing of the other's. Then `main` has two newest versions:
   are.
 - **The authors are told**, and nobody else: the tool's tile has a badge. The
   tool works as always, and is opened with a tap. Long-pressing it offers
-  **Fusiona les dues versions**, which opens the tool editor on both together
+  **Fusiona**, which opens the tool editor on both together
   (see [Two versions at once](tool-editor.md#two-versions-at-once)).
 - **Until they are merged no author publishes anything else**, nor accepts a
   request: it would only leave three to merge.
