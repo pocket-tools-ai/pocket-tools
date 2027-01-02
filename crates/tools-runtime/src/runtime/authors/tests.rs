@@ -80,7 +80,7 @@ async fn let_sync(device: &Device, tool_id: ToolId) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn one_who_is_accepted_publishes_and_leads_the_link_as_who_made_it_does() {
-    let both = MartaAndJoan::new().await;
+    let both = Box::pin(MartaAndJoan::new()).await;
     let (marta, joan, compra) = (&both.marta, &both.joan, both.compra);
     let mut joans_changes = Box::pin(joan.tools.changes());
     assert!(!joan.tools.tool_info(compra).await.unwrap().is_author);

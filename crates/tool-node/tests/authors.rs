@@ -123,7 +123,7 @@ fn style_of(checked: &NewestVersionCheck) -> &[u8] {
 #[tokio::test(flavor = "multi_thread")]
 async fn whoever_made_it_is_the_only_author_until_they_accept_another() {
     let dir = tempfile::tempdir().unwrap();
-    let both = MartaAndJoan::open(dir.path()).await;
+    let both = Box::pin(MartaAndJoan::open(dir.path())).await;
     let (marta, joan) = (both.marta.versions(), both.joan.versions());
 
     assert!(marta.is_author().unwrap());
@@ -167,7 +167,7 @@ async fn whoever_made_it_is_the_only_author_until_they_accept_another() {
 #[tokio::test(flavor = "multi_thread")]
 async fn one_who_was_declined_may_ask_again() {
     let dir = tempfile::tempdir().unwrap();
-    let both = MartaAndJoan::open(dir.path()).await;
+    let both = Box::pin(MartaAndJoan::open(dir.path())).await;
     let first = ask(&both.joan, &both.marta, "Joan").await;
     both.marta.versions().decline_author(first).await.unwrap();
     until("Joan hears the answer", async || {

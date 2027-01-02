@@ -1,6 +1,5 @@
 //! Versions of a tool that several people are the authors of.
 
-#[allow(dead_code)]
 mod fixtures;
 
 use std::sync::Arc;
