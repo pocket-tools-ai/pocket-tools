@@ -66,10 +66,8 @@ impl SyncingGroup {
         topic_id: TopicId,
         signed_logs: SqliteStore,
     ) -> Result<(Self, SpaceSubscription<Envelope>), ToolNodeError> {
-        let (created, operations) = p2panda
-            .create_space_with_id::<Envelope>(*topic_id.as_bytes())
-            .await
-            .map_err(ToolNodeError::group)?;
+        let creating = Box::pin(p2panda.create_space_with_id::<Envelope>(*topic_id.as_bytes()));
+        let (created, operations) = creating.await.map_err(ToolNodeError::group)?;
         let importer = created.publisher().clone();
         let membership = Arc::new(Membership::default());
         membership.set_group(Group::Private(Arc::new(created)));

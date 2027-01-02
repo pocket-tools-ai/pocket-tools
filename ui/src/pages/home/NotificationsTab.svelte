@@ -11,9 +11,9 @@
 		SwipeoutButton,
 	} from 'framework7-svelte';
 
+	import AuthorRequestItem from '../../lib/AuthorRequestItem.svelte';
 	import ChangeRequestSheet from '../../lib/ChangeRequestSheet.svelte';
 	import MdiIcon from '../../lib/MdiIcon.svelte';
-	import { answerAuthorRequest } from '../../lib/authors';
 	import type { MyChangeRequest } from '../../lib/bindings';
 	import {
 		isAnswered,
@@ -112,26 +112,12 @@
 {:else}
 	{#if wantToBeAuthors.all.length > 0}
 		<BlockTitle>{m.author_requests()}</BlockTitle>
-		<List mediaList insetIos strongIos dividersIos>
+		<List insetIos strongIos dividersIos>
 			{#each wantToBeAuthors.all as { tool, request } (request.hash)}
-				<ListItem
-					link="#"
-					title={tool.name}
-					after={whenSent(request)}
-					text={request.name}
-					data-testid="requests-author"
-					onClick={() => answerAuthorRequest(tool, request)}
-				>
-					{#snippet media()}
-						{#if tool.iconUrl}<img
-								class="icon"
-								src={tool.iconUrl}
-								alt=""
-							/>{/if}
-					{/snippet}
-				</ListItem>
+				<AuthorRequestItem {tool} {request} namesTool />
 			{/each}
 		</List>
+		<BlockFooter>{m.author_requests_hint()}</BlockFooter>
 	{/if}
 	{#if received.all.length > 0}
 		<BlockTitle>{m.change_requests_received()}</BlockTitle>

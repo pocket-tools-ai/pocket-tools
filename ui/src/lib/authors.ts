@@ -80,37 +80,14 @@ function removeAuthor(tool: Tool, author: AuthorInfo) {
 	);
 }
 
-/** They see what an author may do before they let someone be one. */
-export function answerAuthorRequest(tool: Tool, request: AuthorRequestInfo) {
-	const name = escapeHtml(request.name);
-	const answer = (done: string, work: () => Promise<unknown>) => () =>
-		toastOnceDone(done, m.author_request_failed(), work);
-	f7.dialog
-		.create({
-			title: escapeHtml(tool.name),
-			text: m.author_request_confirm({ name }),
-			cssClass: 'author-request',
-			verticalButtons: true,
-			// To answer another time.
-			closeByBackdropClick: true,
-			destroyOnClose: true,
-			buttons: [
-				{
-					text: m.author_request_accept(),
-					cssClass: 'author-request-accept',
-					strong: true,
-					onClick: answer(m.author_request_accepted({ name }), () =>
-						mutate(commands.acceptAuthor(tool.id, request.hash)),
-					),
-				},
-				{
-					text: m.author_request_decline(),
-					color: 'red',
-					onClick: answer(m.author_request_declined(), () =>
-						mutate(commands.declineAuthor(tool.id, request.hash)),
-					),
-				},
-			],
-		})
-		.open();
-}
+export const acceptAuthor = (tool: Tool, request: AuthorRequestInfo) =>
+	toastOnceDone(
+		m.author_request_accepted({ name: escapeHtml(request.name) }),
+		m.author_request_failed(),
+		() => mutate(commands.acceptAuthor(tool.id, request.hash)),
+	);
+
+export const declineAuthor = (tool: Tool, request: AuthorRequestInfo) =>
+	toastOnceDone(m.author_request_declined(), m.author_request_failed(), () =>
+		mutate(commands.declineAuthor(tool.id, request.hash)),
+	);

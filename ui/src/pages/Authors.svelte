@@ -3,6 +3,7 @@
 	import { createQuery } from '@tanstack/svelte-query';
 	import {
 		Block,
+		BlockFooter,
 		BlockTitle,
 		List,
 		ListItem,
@@ -12,10 +13,10 @@
 	} from 'framework7-svelte';
 
 	import AuthorAvatar from '../lib/AuthorAvatar.svelte';
+	import AuthorRequestItem from '../lib/AuthorRequestItem.svelte';
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import PageLoading from '../lib/PageLoading.svelte';
 	import {
-		answerAuthorRequest,
 		askToBeAuthor,
 		authorCount,
 		authorName,
@@ -58,21 +59,14 @@
 		{/if}
 		<!-- Handlers go in as onClick: an onclick would also land on the list
 		     item, and run twice. -->
-		{#if requests.length > 0}
+		{#if tool && requests.length > 0}
 			<BlockTitle>{m.author_requests()}</BlockTitle>
 			<List>
 				{#each requests as request (request.hash)}
-					<ListItem
-						link="#"
-						noChevron
-						title={request.name}
-						data-testid="authors-request"
-						onClick={() => tool && answerAuthorRequest(tool, request)}
-					>
-						{#snippet media()}<AuthorAvatar avatar={request.avatar} />{/snippet}
-					</ListItem>
+					<AuthorRequestItem {tool} {request} />
 				{/each}
 			</List>
+			<BlockFooter>{m.author_requests_hint()}</BlockFooter>
 		{/if}
 		{#if known}
 			<BlockTitle>{authorCount(authors.length)}</BlockTitle>

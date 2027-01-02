@@ -105,10 +105,9 @@ describe('a tool with several authors, from asking to be one to merging what two
 		);
 		await marta.$('home-tab-notifications').click();
 		await marta.untilPage('notifications-tab');
-		await marta.browser.$('[data-testid="requests-author"] .item-link').click();
-		await dialog(marta).waitForDisplayed();
-		assert.match(await dialog(marta).getText(), /joan/);
-		await dialog(marta).$('.author-request-accept').click();
+		await marta.$('author-request').waitForDisplayed();
+		assert.match(await marta.$('author-request').getText(), /joan/);
+		await marta.$('author-request-accept').click();
 		await marta.$('notifications-empty').waitForDisplayed();
 		await marta.$('home-tab-tools').click();
 		await marta.untilPage('tools-tab');
