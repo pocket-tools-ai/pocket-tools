@@ -1,6 +1,6 @@
 [package]
 name = "pocket-tools"
-version = "0.1.9"
+version = "0.1.10"
 description = "pocket-tools"
 edition = "2024"
 
