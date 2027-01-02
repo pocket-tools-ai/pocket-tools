@@ -538,3 +538,76 @@ async fn each_edit_is_a_request_apart_and_the_author_takes_those_they_want() {
     marta.close().await;
     joan.close().await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn whoever_asks_is_pushed_the_answer_and_follows_the_versions_only_until_then() {
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
+    let compra = marta.create(shopping_list()).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
+    let follows_versions = async |device: &Device| {
+        let tool = device.tools.compiled_tool(compra).await.unwrap();
+        let followed = device.tools.followed_topics().await.unwrap();
+        followed[&tool.network_id()].contains(&tool.versions_topic_id())
+    };
+    let news_in = async |device: &Device, op: OpHash| {
+        let tool = device.tools.compiled_tool(compra).await.unwrap();
+        let reading = device.tools.with_node(tool, async |node| {
+            node.request_news_once_valid(op).await.unwrap()
+        });
+        reading.await.unwrap()
+    };
+    assert!(!follows_versions(&joan).await);
+
+    let declined = ask_for(&joan, joans, restyled()).await;
+    assert!(follows_versions(&joan).await);
+    until_to_answer(&marta, compra, |to_answer| !to_answer.is_empty()).await;
+    let arrived = news_in(&marta, declined).await;
+    assert!(matches!(arrived, Some(RequestNews::ArrivedToAnswer { hash, .. }) if hash == declined));
+    assert_eq!(news_in(&joan, declined).await, None);
+    let tool = marta.tools.compiled_tool(compra).await.unwrap();
+    let declining = marta.tools.with_node(tool, async |node| {
+        let declining = node.versions().decline_change_request(declined);
+        declining.await.unwrap()
+    });
+    let answer = declining.await.unwrap();
+    until_my_request_is(&joan, joans, RequestState::Declined).await;
+    let told = |hash, state| {
+        let title = "Llista".to_string();
+        Some(RequestNews::MineAnswered { hash, title, state })
+    };
+    assert_eq!(
+        news_in(&joan, answer).await,
+        told(declined, RequestState::Declined)
+    );
+    assert_eq!(news_in(&marta, answer).await, None);
+    assert!(!follows_versions(&joan).await);
+
+    let accepted = ask_for(&joan, joans, with_quantities()).await;
+    accept(&marta, compra, accepted).await;
+    until_my_request_is(&joan, joans, RequestState::Accepted).await;
+    let answer = last_head_of_main(&joan, joans);
+    assert_eq!(
+        news_in(&joan, answer).await,
+        told(accepted, RequestState::Accepted)
+    );
+    assert!(!follows_versions(&joan).await);
+    marta.close().await;
+    joan.close().await;
+}
+
+/// The operation that published the newest version.
+fn last_head_of_main(device: &Device, tool_id: ToolId) -> OpHash {
+    let network_id = device.tools.tool_record(tool_id).unwrap().network_id;
+    let dir = device.tools.data_folder.network_dir(network_id).unwrap();
+    let database = rusqlite::Connection::open(dir.join("data.db")).unwrap();
+    let hash: String = database
+        .query_row(
+            "SELECT hash FROM version_ops WHERE kind = 'set-branch-head' ORDER BY position DESC",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    hash.parse().unwrap()
+}

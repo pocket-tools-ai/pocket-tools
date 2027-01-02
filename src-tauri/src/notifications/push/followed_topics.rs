@@ -1,5 +1,5 @@
 //! The relay wakes a device only for the topics it named, so it names those of every installed
-//! tool, open or not, and the versions topic of those the person is an author of.
+//! tool, open or not, and the versions topic where it may bring news of a request.
 
 use std::{collections::HashMap, time::Duration};
 

@@ -504,11 +504,11 @@ what happened to it on this device, claimed with the operations it notified
 (which the app keeps across restarts). The page tells the app which language
 it shows as it starts.
 
-**While the app is closed, an author is told by a push** on Android of both kinds
-of request: an author's device follows `$versions` at the relay, as it does the
-topics of its tools. Whatever else is written there wakes it too, and shows
-nothing. Nobody else follows it, so an answer is noticed at the next start or
-return to the foreground, when the app catches up.
+**While the app is closed, all of these come by a push** on Android. A device
+follows `$versions` at the relay, as it does the topics of its tools, while it may
+bring news of a request: an author's always, and that of whoever asked for a
+change until it is answered. Whatever else is written there wakes it too, and
+shows nothing.
 
 #### Looking at one
 
@@ -615,8 +615,6 @@ name. Once it is cloned the app goes back to the launcher, where the clone is.
 - **Changing someone else's tool for oneself alone.** It would run something
   its author never published, to be merged with every version they publish
   after. Whoever wants the tool another way proposes it, or clones it.
-- **Hearing of an answer while the app is closed.** Whoever asked hears of it
-  when the app starts or comes back to the foreground.
 - **Blocking and spam**, and any limit on how many strangers can send
   requests to a tool anyone can install. Comes with p2panda's own blocking.
 - **A lost author key.** If no other author is left, the tool can't have new

@@ -145,8 +145,7 @@ async fn notification_to_show_for_push(
     }))
 }
 
-/// An author follows the versions topic for what is asked of them: the rest of what it has shows
-/// nothing.
+/// The versions topic is followed for what it says of requests: the rest shows nothing.
 async fn request_to_show_for_push(
     pushed: PushedOperation,
     state: &AppState,
@@ -156,7 +155,7 @@ async fn request_to_show_for_push(
     let bringing = state
         .tools
         .with_node(tool, async |node| {
-            let once_valid = node.request_to_answer_once_valid(pushed.hash);
+            let once_valid = node.request_news_once_valid(pushed.hash);
             tokio::time::timeout(BRINGING_LIMIT, once_valid).await
         })
         .await?;
@@ -165,9 +164,13 @@ async fn request_to_show_for_push(
         return Ok(None);
     };
     let Some(request) = request? else {
-        log::info!("{} asks nothing of the person", pushed.hash);
+        log::info!("{} says nothing of a request to the person", pushed.hash);
         return Ok(None);
     };
+    if state.tools.has_looked_at(tool_id, &request) {
+        log::info!("{} was seen already", pushed.hash);
+        return Ok(None);
+    }
     let language = match RUNNING_APP.get() {
         Some(app) => app.state::<NotificationLanguage>().get(),
         None => Language::of_the_device(),

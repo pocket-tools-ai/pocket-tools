@@ -60,6 +60,11 @@ pub fn tool_authors_in(dir: &Path) -> Result<Vec<Author>, StoreError> {
     tool_store::tool_authors_in(&dir.join(DATA_DATABASE))
 }
 
+/// With the tool's node closed.
+pub fn has_waiting_change_request_in(dir: &Path, author: &Author) -> Result<bool, StoreError> {
+    tool_store::has_waiting_change_request_in(&dir.join(DATA_DATABASE), author)
+}
+
 pub fn subscribed_topics_in(dir: &Path) -> Result<Vec<TopicId>, StoreError> {
     tool_store::subscribed_ids_in(&dir.join(DATA_DATABASE))
 }
@@ -263,18 +268,20 @@ impl ToolNode {
     }
 
     /// As `notification_once_valid`, for an operation in the versions topic: what it
-    /// asks of this author, if anything.
-    pub async fn request_to_answer_once_valid(
+    /// asks of this author, or answers to this device.
+    pub async fn request_news_once_valid(
         &self,
         hash: OpHash,
     ) -> Result<Option<RequestNews>, ToolNodeError> {
         let mut events = self.store.events();
-        while !self.store.versions.is_valid(&hash)? {
+        loop {
+            if let Some(op) = self.store.versions.valid_op(&hash)? {
+                return Ok(self.versions().request_news_in(hash, op).await?);
+            }
             if let Err(broadcast::error::RecvError::Closed) = events.recv().await {
                 std::future::pending::<()>().await;
             }
         }
-        Ok(self.versions().request_to_answer(hash).await?)
     }
 
     pub async fn subscribe_to_open_topic(

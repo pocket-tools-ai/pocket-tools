@@ -886,9 +886,11 @@ impl VersionsStore {
             .collect())
     }
 
-    pub fn is_valid(&self, hash: &OpHash) -> Result<bool, StoreError> {
+    pub fn valid_op(&self, hash: &OpHash) -> Result<Option<VersionOp>, StoreError> {
         let stored = op_with_hash(&self.database.lock().connection, hash)?;
-        Ok(stored.is_some_and(|stored| stored.status == Status::Valid))
+        Ok(stored
+            .filter(|stored| stored.status == Status::Valid)
+            .map(|stored| stored.received.op))
     }
 
     /// Also those of people who are its authors by now.
@@ -1026,18 +1028,33 @@ impl VersionsStore {
 
 /// Of a closed database.
 pub fn tool_authors_in(path: &Path) -> Result<Vec<Author>, StoreError> {
+    Ok(match open_closed_database(path)? {
+        Some(connection) => tool_authors(&connection)?,
+        None => Vec::new(),
+    })
+}
+
+/// Of a closed database: whether a change that `author` asked for waits to be answered.
+pub fn has_waiting_change_request_in(path: &Path, author: &Author) -> Result<bool, StoreError> {
+    let Some(connection) = open_closed_database(path)? else {
+        return Ok(false);
+    };
+    let theirs = change_requests_oldest_first(&connection, |request| request.author == *author)?;
+    Ok(theirs
+        .iter()
+        .any(|request| request.state == RequestState::Waiting))
+}
+
+/// None if nothing was written since a tool can have several authors.
+fn open_closed_database(path: &Path) -> Result<Option<Connection>, StoreError> {
     if !path.exists() {
-        return Ok(Vec::new());
+        return Ok(None);
     }
     let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let is_there = connection
         .prepare("SELECT 1 FROM sqlite_master WHERE name = 'tool_authors'")?
         .exists([])?;
-    Ok(if is_there {
-        tool_authors(&connection)?
-    } else {
-        Vec::new()
-    })
+    Ok(is_there.then_some(connection))
 }
 
 fn tool_authors(connection: &Connection) -> rusqlite::Result<Vec<Author>> {

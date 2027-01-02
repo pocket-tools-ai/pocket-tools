@@ -34,6 +34,7 @@ test-server = []
 testing = ["dep:tempfile", "tool/testing", "tool-node/testing", "tool-relay/testing"]
 
 [dev-dependencies]
+rusqlite = "0.43.0"
 tool-editor = { workspace = true }
 tokio = { version = "1", features = ["io-util"] }
 tools-runtime = { path = ".", features = ["testing"] }

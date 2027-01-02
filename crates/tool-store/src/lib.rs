@@ -31,7 +31,7 @@ pub use versions::{
     MAX_NAME_CHARS, MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, MainHistory, NeededBundle, Profile,
     PublishedVersion, ReceivedVersionOp, RequestState, SET_BRANCH_HEAD_OP_TYPE, VERSION_OP_TYPE,
     Version, VersionGraph, VersionOp, VersionRejection, VersionsStore, WITHDRAW_OP_TYPE,
-    tool_authors_in,
+    has_waiting_change_request_in, tool_authors_in,
 };
 
 use std::sync::Arc;

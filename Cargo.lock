@@ -10504,6 +10504,7 @@ dependencies = [
  "p2panda",
  "p2panda-core",
  "reqwest 0.12.28",
+ "rusqlite",
  "serde",
  "serde_json",
  "specta",

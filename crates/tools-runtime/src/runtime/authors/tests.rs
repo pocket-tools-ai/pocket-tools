@@ -272,7 +272,7 @@ async fn an_author_is_told_once_of_who_wants_to_be_one_and_is_pushed_what_they_a
     let asked_of = async |device: &Device| {
         let tool = device.tools.compiled_tool(compra).await.unwrap();
         let asking = device.tools.with_node(tool, async |node| {
-            node.request_to_answer_once_valid(hash).await.unwrap()
+            node.request_news_once_valid(hash).await.unwrap()
         });
         asking.await.unwrap()
     };

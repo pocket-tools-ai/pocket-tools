@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use iroh_blobs::Hash;
 use serde::Serialize;
 use tool::{Author, BundleHash, OpHash, is_written_only_by_the_app};
-use tool_store::{ChangeRequest, RequestState, StoreError, Version};
+use tool_store::{ChangeRequest, RequestState, StoreError, Version, VersionOp};
 
 use super::{AuthorInfo, AuthorRequestInfo, VersionsTopic};
 use crate::Blobs;
@@ -106,26 +106,65 @@ impl RequestNews {
 }
 
 impl VersionsTopic {
-    /// What this author is asked by the operation, if it still waits for an answer.
-    pub async fn request_to_answer(&self, hash: OpHash) -> Result<Option<RequestNews>, StoreError> {
-        if !self.is_author()? {
-            return Ok(None);
-        }
-        let to_be_author = self.list_author_requests().await?;
-        if let Some(request) = to_be_author.into_iter().find(|asked| asked.hash == hash) {
-            let name = request.name;
-            return Ok(Some(RequestNews::WantsToBeAuthor { hash, name }));
-        }
-        let waiting = self.list_change_requests()?.into_iter().find(|asked| {
-            asked.hash == hash && asked.author != self.me && asked.state == RequestState::Waiting
-        });
-        Ok(waiting.map(|ChangeRequest { title, .. }| RequestNews::ArrivedToAnswer { hash, title }))
+    /// None for a request that this device need not answer, or no longer.
+    pub(crate) async fn request_news_in(
+        &self,
+        hash: OpHash,
+        op: VersionOp,
+    ) -> Result<Option<RequestNews>, StoreError> {
+        let requests = self.list_change_requests()?;
+        let mine = |state: RequestState, is_it: &dyn Fn(&ChangeRequest) -> bool| {
+            let mut mine = requests.iter().filter(|asked| asked.author == self.me);
+            let answered = mine.find(|asked| asked.state == state && is_it(asked))?;
+            Some(RequestNews::MineAnswered {
+                hash: answered.hash,
+                title: answered.title.clone(),
+                state,
+            })
+        };
+        Ok(match op {
+            VersionOp::AskToBeAuthor(_) if self.is_author()? => {
+                let waiting = self.list_author_requests().await?;
+                let asked = waiting.into_iter().find(|asked| asked.hash == hash);
+                asked.map(
+                    |AuthorRequestInfo { name, .. }| RequestNews::WantsToBeAuthor { hash, name },
+                )
+            }
+            VersionOp::ChangeRequest { title, .. } if self.is_author()? => requests
+                .iter()
+                .any(|asked| asked.hash == hash && asked.state == RequestState::Waiting)
+                .then_some(RequestNews::ArrivedToAnswer { hash, title }),
+            VersionOp::Decline { change_request, .. } => mine(RequestState::Declined, &|asked| {
+                asked.hash == change_request
+            }),
+            // Accepted by publishing a version made from it.
+            VersionOp::SetBranchHead { version, .. } => {
+                let published = self.list_versions()?;
+                let parents = published
+                    .into_iter()
+                    .find(|one| one.hash() == version)
+                    .map_or_else(Vec::new, |published| published.parents);
+                mine(RequestState::Accepted, &|asked| {
+                    let asked = asked.version.hash();
+                    asked == version || parents.contains(&asked)
+                })
+            }
+            _ => None,
+        })
     }
 }
 
 impl KnownVersions {
     pub fn is_author(&self) -> bool {
         self.authors.iter().any(|author| author.is_me)
+    }
+
+    /// Whether what others write about the tool's versions may be for this person: what
+    /// is asked of an author, or the answer to what they asked.
+    pub fn may_bring_news(&self) -> bool {
+        let mut requests = self.change_requests.iter();
+        self.is_author()
+            || requests.any(|asked| asked.author == self.me && asked.state == RequestState::Waiting)
     }
 
     pub fn has_same_authors(&self, other: &KnownVersions) -> bool {

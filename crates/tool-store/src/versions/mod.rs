@@ -17,7 +17,7 @@ use tool::{Author, BlobHash, OpHash, VersionHash};
 
 pub use graph::{BranchHistory, MAX_PARENTS, Version, VersionGraph};
 pub use main_history::{MainHistory, PublishedVersion, RulesHistory};
-pub use store::{NeededBundle, VersionsStore, tool_authors_in};
+pub use store::{NeededBundle, VersionsStore, has_waiting_change_request_in, tool_authors_in};
 
 pub const VERSION_OP_TYPE: &str = "version";
 pub const SET_BRANCH_HEAD_OP_TYPE: &str = "set-branch-head";

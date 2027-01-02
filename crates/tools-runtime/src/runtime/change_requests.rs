@@ -60,11 +60,11 @@ impl ToolsRuntime {
             before.as_ref() != Some(&known)
         });
         if let Some(before) = before {
-            if !known.has_same_authors(&before) {
+            if known.may_bring_news() != before.may_bring_news() {
                 self.followed_topics_may_have_changed.send_replace(());
-                if known.is_author() {
-                    self.start_leading_invite_link_to_newest_version(tool_id);
-                }
+            }
+            if !known.has_same_authors(&before) && known.is_author() {
+                self.start_leading_invite_link_to_newest_version(tool_id);
             }
             self.tell_request_news(tool_id, known.request_news_since(&before));
         }
@@ -78,16 +78,19 @@ impl ToolsRuntime {
 
     /// Not of an answer the person has seen, or put away, on another device.
     fn tell_request_news(&self, tool_id: ToolId, news: Vec<RequestNews>) {
-        let looked_at = self.change_requests_looked_at(tool_id);
         for news in news {
-            if let RequestNews::MineAnswered { hash, .. } = &news
-                && looked_at.contains(hash)
-            {
+            if self.has_looked_at(tool_id, &news) {
                 continue;
             }
             let kind = ToolEventKind::RequestNews(news);
             let _ = self.tool_events.send(ToolEvent { tool_id, kind });
         }
+    }
+
+    /// On any of the person's devices.
+    pub fn has_looked_at(&self, tool_id: ToolId, news: &RequestNews) -> bool {
+        matches!(news, RequestNews::MineAnswered { hash, .. }
+            if self.change_requests_looked_at(tool_id).contains(hash))
     }
 
     fn change_requests_looked_at(&self, tool_id: ToolId) -> HashSet<OpHash> {
