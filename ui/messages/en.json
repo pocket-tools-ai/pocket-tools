@@ -100,6 +100,7 @@
 	"author_request_accepted": "{name} is now an author",
 	"author_request_declined": "Declined",
 	"tool_merge": "Merge",
+	"tool_merge_first": "Two authors published a version at once. They have to be merged before answering proposals. Do it now?",
 	"tool_merge_tile": "{name}, has two versions to merge",
 	"tool_merge_opening": "Putting the two versions together…",
 	"tool_merge_open_failed": "The versions could not be put together",

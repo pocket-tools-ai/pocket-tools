@@ -69,6 +69,10 @@ impl VersionsTopic {
         files: ToolBundle,
     ) -> Result<Arc<Tool>, ToolNodeError> {
         let request = self.waiting_change_request(change_request)?;
+        // It may be made from the other one, which only a merge takes in whole.
+        if self.version_to_merge()?.is_some() {
+            return Err(VersionRefusal::HasVersionsToMerge.into());
+        }
         self.require_newest_version()?;
         let next = self.next_version(files).await?;
         let (bundle, _kept) = self.store_bundle(&next).await?;
@@ -127,9 +131,6 @@ impl VersionsTopic {
 
     /// Or what the others published since would be left out.
     fn require_newest_version(&self) -> Result<(), ToolNodeError> {
-        if self.version_to_merge()?.is_some() {
-            return Err(VersionRefusal::HasVersionsToMerge.into());
-        }
         let current = self.current_version()?;
         let newer = match current {
             Some(current) => self.newest_version_from(current.bundle)?,

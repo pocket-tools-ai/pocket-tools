@@ -9,7 +9,7 @@ import { doneOrAlert, toast, withPreloader } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { mutate } from './queries/client';
-import { showEditor } from './show-editor';
+import { hasToMergeFirst, showEditor } from './show-editor';
 import { shownPath } from './tool-files';
 
 /** Opens the request in the tool editor, on the newest version. */
@@ -17,6 +17,7 @@ export async function tryOutChangeRequest(
 	toolId: string,
 	request: ChangeRequestInfo,
 ) {
+	if (await hasToMergeFirst(toolId)) return;
 	const opened = await withPreloader(
 		m.change_request_opening(),
 		m.change_request_open_failed(),

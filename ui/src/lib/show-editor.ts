@@ -2,10 +2,11 @@ import { f7 } from 'framework7-svelte';
 
 import { type OpenedEditor, commands } from './bindings';
 import { alertOnFailure, withPreloader } from './dialogs';
+import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { mutate, queryClient } from './queries/client';
 import { editorQueries } from './queries/editor';
-import { findBrokenTool } from './queries/tools';
+import { findBrokenTool, toolQueries } from './queries/tools';
 
 export interface FirstRequest {
 	text: string;
@@ -44,6 +45,17 @@ export async function openEditor(toolId: string) {
 	} finally {
 		isOpening = false;
 	}
+}
+
+/** What someone proposes may be made from the other of the two. */
+export async function hasToMergeFirst(toolId: string): Promise<boolean> {
+	const tools = await queryClient.query(toolQueries.installed());
+	const tool = tools.find(({ id }) => id === toolId);
+	if (!tool?.hasVersionsToMerge) return false;
+	f7.dialog.confirm(m.tool_merge_first(), escapeHtml(tool.name), () =>
+		openMerge(toolId),
+	);
+	return true;
 }
 
 /** On both the versions that two of its authors published at once. */

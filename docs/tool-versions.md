@@ -184,8 +184,9 @@ hearing of the other's. Then `main` has two newest versions:
   tool works as always, and is opened with a tap. Long-pressing it offers
   **Fusiona**, which opens the tool editor on both together
   (see [Two versions at once](tool-editor.md#two-versions-at-once)).
-- **Until they are merged no author publishes anything else**, nor accepts a
-  request: it would only leave three to merge.
+- **Until they are merged, each author may go on publishing from the one they
+  have**: there are still two to merge. They don't accept requests, which may be
+  made from the other one.
 - What is written under rules that only 3a has can't be judged by who runs 3b.
   It waits for 4, which carries the rules of both.
 - An author who hasn't moved yet to a version that did arrive moves to it

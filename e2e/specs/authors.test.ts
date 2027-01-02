@@ -126,14 +126,21 @@ describe('a tool with several authors, from asking to be one to merging what two
 	});
 
 	step('each publishes a version without having the other one', async () => {
-		marta = await devices.launchOffline('marta');
-		await marta.untilPage('launcher-page');
+		// Never both at once: on one computer they reach each other without the
+		// relay.
+		await devices.quit('marta');
 		await openEditorAtHome(joan, () => toolAction(joan, 'edit'));
 		await ask(joan, 'Saluda en català', 'Ara saluda en català.');
 		await finishEditing(joan, 'editor-hand-in');
 		await joan.untilPage('launcher-page');
-		assert.match(await toolText(joan), /Una llista de la compra/);
+		await joan.browser.waitUntil(
+			async () => /Una llista de la compra/.test(await toolText(joan)),
+			{ timeoutMsg: 'his edit was never published' },
+		);
+		await devices.quit('joan');
 
+		marta = await devices.launchOffline('marta');
+		await marta.untilPage('launcher-page');
 		await openEditorAtHome(marta, () => toolAction(marta, 'edit'));
 		await renameInEditor(marta, 'Compra de la setmana');
 		await finishEditing(marta, 'editor-hand-in');
@@ -146,6 +153,7 @@ describe('a tool with several authors, from asking to be one to merging what two
 
 	step('both are told there are two versions to merge', async () => {
 		marta = await relaunch('marta');
+		joan = await relaunch('joan');
 		for (const app of [marta, joan])
 			await untilHeard(
 				app,

@@ -45,14 +45,18 @@ export function temporaryDevices({ skip: skipAll = false }: Skipping = {}) {
 		return theirs;
 	}
 
+	async function quit(person: string) {
+		await running.get(person)?.quit();
+		running.delete(person);
+	}
+
 	/** Launching again reopens the app on the same device. */
 	async function launch(
 		person: string,
 		args: string[] = [],
 		through = relay,
 	): Promise<App> {
-		await running.get(person)?.quit();
-		running.delete(person);
+		await quit(person);
 		const device = path.join(dir, person);
 		await mkdir(device, { recursive: true });
 		const app = await App.launch(device, through, await desktop(person), args);
@@ -109,6 +113,7 @@ export function temporaryDevices({ skip: skipAll = false }: Skipping = {}) {
 		launch,
 		launchOffline,
 		launchToInstall,
+		quit,
 		step,
 	};
 }

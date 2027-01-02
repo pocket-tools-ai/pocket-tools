@@ -100,6 +100,7 @@
 	"author_request_accepted": "Ara {name} n'és autor",
 	"author_request_declined": "Rebutjat",
 	"tool_merge": "Fusiona",
+	"tool_merge_first": "Dos autors heu publicat una versió alhora. Abans de respondre propostes, cal fusionar-les. Vols fer-ho ara?",
 	"tool_merge_tile": "{name}, té dues versions per fusionar",
 	"tool_merge_opening": "Ajuntant les dues versions…",
 	"tool_merge_open_failed": "No s'han pogut ajuntar les versions",

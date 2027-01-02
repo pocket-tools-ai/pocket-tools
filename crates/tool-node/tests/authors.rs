@@ -225,13 +225,15 @@ async fn nobody_moves_to_the_other_of_two_versions_until_an_author_merges_them()
         let running = own.bundle().hash();
         let newest = node.versions().check_newest_version(running).await.unwrap();
         assert_eq!(newest, NewestVersionCheck::UpToDate);
-        let green = with_file(node, "ui/style.css", "h1 { color: green }");
-        let publishing = node.versions().publish_new_version(green).await;
-        assert!(matches!(
-            refusal(publishing),
-            VersionRefusal::HasVersionsToMerge
-        ));
     }
+    // She goes on from hers, and there are still two to merge.
+    let crimson = with_file(&marta, "ui/style.css", "h1 { color: crimson }");
+    let publishing = marta.versions().publish_new_version(crimson).await;
+    let red = publishing.unwrap();
+    for node in [&joan, &pere] {
+        until_main_has(node, 4).await;
+    }
+    assert_eq!(joan.versions().main_history().unwrap().newest().len(), 2);
     // He moved to Joan's, the first he heard of.
     let blues = blue.bundle().hash();
     let newest = pere.versions().check_newest_version(blues).await.unwrap();
