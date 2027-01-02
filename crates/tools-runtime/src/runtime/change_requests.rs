@@ -6,9 +6,7 @@ use std::{collections::HashSet, sync::atomic::Ordering, time::Duration};
 use futures::StreamExt;
 use serde::Serialize;
 use tool::{BundleHash, OpHash, ToolBundle, ToolId};
-use tool_node::{
-    ChangeRequestBundles, ChangeRequestInfo, ChangeRequestNews, KnownVersions, ToolNode,
-};
+use tool_node::{BundlesToMerge, ChangeRequestInfo, ChangeRequestNews, KnownVersions, ToolNode};
 use tool_store::{MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, RequestState};
 
 use super::{
@@ -20,7 +18,7 @@ use crate::personal_space::PersonalOp;
 /// For the relay to hand over what it holds.
 const TIME_OPEN_PER_TOOL: Duration = Duration::from_secs(10);
 const CATCHING_UP_AT_ONCE: usize = 3;
-const BUNDLE_TIMEOUT: Duration = Duration::from_secs(30);
+pub(super) const BUNDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// What whoever asks names a change request and says it does: both empty when
 /// they could not tell.
@@ -62,6 +60,9 @@ impl ToolsRuntime {
             before.as_ref() != Some(&known)
         });
         if let Some(before) = before {
+            if known.authors != before.authors && known.is_author() {
+                self.start_leading_invite_link_to_newest_version(tool_id);
+            }
             self.tell_change_request_news(tool_id, known.change_request_news_since(&before));
         }
         Ok(())
@@ -184,7 +185,7 @@ impl ToolsRuntime {
         Ok(())
     }
 
-    fn known_versions_of(
+    pub(super) fn known_versions_of(
         &self,
         tool_id: ToolId,
     ) -> Result<Option<KnownVersions>, ToolsRuntimeError> {
@@ -208,11 +209,9 @@ impl ToolsRuntime {
                 if let Err(error) = held.await {
                     log::warn!("Could not catch up on {tool_id}: {error}");
                 }
-                // Nobody can open it, which is when a tool moves to its author's newest version.
-                if !problems.is_empty()
-                    && let Err(error) = self.move_to_newest_version(tool_id).await
-                {
-                    log::warn!("{tool_id} is still broken: {error}");
+                // Nobody can open it, which is when a tool moves to its newest version.
+                if !problems.is_empty() {
+                    self.try_to_move_to_newest_version(tool_id).await;
                 }
             })
             .await;
@@ -223,7 +222,7 @@ impl ToolsRuntime {
         &self,
         tool_id: ToolId,
         change_request: OpHash,
-    ) -> Result<ChangeRequestBundles, ToolsRuntimeError> {
+    ) -> Result<BundlesToMerge, ToolsRuntimeError> {
         let tool = self.tool_to_edit(tool_id).await?.tool;
         let bundles = self.with_node(tool, async |node| {
             node.change_request_bundles(change_request, BUNDLE_TIMEOUT)
@@ -272,18 +271,11 @@ impl ToolsRuntime {
         change_request: OpHash,
         files: ToolBundle,
     ) -> Result<BundleHash, ToolsRuntimeError> {
-        let _changing = self.changing.lock().await;
-        let running = self.tool_to_edit(tool_id).await?.tool;
-        let accepted = self
-            .change_versions(running, async |node| {
-                let versions = node.versions();
-                versions.accept_change_request(change_request, files).await
-            })
-            .await?;
-        let bundle_hash = accepted.bundle().hash();
-        self.set_installed_version(accepted).await?;
-        self.start_leading_invite_link_to_newest_version(tool_id);
-        Ok(bundle_hash)
+        self.publish_and_run(tool_id, async |node| {
+            let versions = node.versions();
+            versions.accept_change_request(change_request, files).await
+        })
+        .await
     }
 
     pub async fn withdraw_change_request(

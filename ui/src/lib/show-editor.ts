@@ -1,7 +1,7 @@
 import { f7 } from 'framework7-svelte';
 
 import { type OpenedEditor, commands } from './bindings';
-import { alertOnFailure } from './dialogs';
+import { alertOnFailure, withPreloader } from './dialogs';
 import { m } from './paraglide/messages.js';
 import { mutate, queryClient } from './queries/client';
 import { editorQueries } from './queries/editor';
@@ -44,6 +44,16 @@ export async function openEditor(toolId: string) {
 	} finally {
 		isOpening = false;
 	}
+}
+
+/** On both the versions that two of its authors published at once. */
+export async function openMerge(toolId: string) {
+	const opened = await withPreloader(
+		m.tool_merge_opening(),
+		m.tool_merge_open_failed(),
+		() => commands.openMerge(toolId),
+	);
+	if (opened) await showEditor(opened);
 }
 
 export async function openEditorToFix(

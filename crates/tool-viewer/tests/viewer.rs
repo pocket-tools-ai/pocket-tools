@@ -5,13 +5,14 @@ use serde_json::{Value, json};
 use tokio::net::TcpStream;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
 use tool::{
-    BlobHash, BundleHash, GenesisNonce, InviteCode, RulesHash, Tool, TopicId, testing::TestTool,
+    Author, BlobHash, BundleHash, GenesisNonce, InviteCode, RulesHash, Tool, TopicId,
+    testing::TestTool,
 };
 use tool_node::{
     Blobs, Credentials, ToolNode,
     testing::{MemRelay, open_node_of_installed_tool, until},
 };
-use tool_relay::{InviteLinks, testing::MemInviteLinks};
+use tool_relay::{InviteLinks, LinkedTool, testing::MemInviteLinks};
 use tool_viewer::{
     Config, LINK_LEADS_NOWHERE, Limits, NEEDS_THE_APP, NEWER_VERSION, OpenTools, router,
 };
@@ -32,11 +33,17 @@ impl Martas {
     /// The tool's link is the same whatever version it has whoever opens it install.
     async fn invites_to(&self, viewer: &Viewer, bundle: BundleHash) -> InviteCode {
         let links = self.links_at(viewer);
-        let network_id = self.node.tool().network_id();
-        links
-            .publish_invite_link(&network_id, &bundle)
-            .await
-            .unwrap()
+        let linked = self.linked_by(self.node.author());
+        let published = links.publish_invite_link(&linked, &bundle).await;
+        published.unwrap().expect("it is her tool")
+    }
+
+    fn linked_by(&self, author: Author) -> LinkedTool {
+        LinkedTool {
+            network: self.node.tool().network_id(),
+            made_by: author,
+            authors: vec![author],
+        }
     }
 }
 
@@ -784,11 +791,9 @@ async fn a_link_that_was_reset_shows_a_tool_that_is_still_open_no_more() {
     let mut looking = wait_for_ready(&viewer, old).await;
 
     let links = marta.links_at(&viewer);
-    let network_id = marta.node.tool().network_id();
-    let new = links
-        .reset_invite_link(&network_id, &marta.bundle)
-        .await
-        .unwrap();
+    let linked = marta.linked_by(marta.node.author());
+    let reset = links.reset_invite_link(&linked, &marta.bundle).await;
+    let new = reset.unwrap().expect("it is her tool");
 
     assert_eq!(closed_with(&mut looking).await, Some(LINK_LEADS_NOWHERE));
     assert_eq!(viewer.open_tools.open_count(), 1);
@@ -803,12 +808,11 @@ async fn a_link_someone_else_made_to_the_tool_leads_nowhere() {
     let relay = MemRelay::default();
     let marta = marta_shares(&relay, true).await;
     let viewer = viewer(&relay, limits()).await;
-    let joan = viewer.links.from_device(tool::Author::fictional("joan"));
-    let network_id = marta.node.tool().network_id();
-    let joans = joan
-        .publish_invite_link(&network_id, &marta.bundle)
-        .await
-        .unwrap();
+    let joan = Author::fictional("joan");
+    let links = viewer.links.from_device(joan);
+    let linked = marta.linked_by(joan);
+    let published = links.publish_invite_link(&linked, &marta.bundle).await;
+    let joans = published.unwrap().expect("it is a link of his own");
 
     let (_, told) = Page::open(&viewer, joans).await;
 

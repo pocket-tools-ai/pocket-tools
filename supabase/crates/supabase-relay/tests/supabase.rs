@@ -28,8 +28,8 @@ use tool_node::{
     testing::{open_node_of_installed_tool, ops_in, until},
 };
 use tool_relay::{
-    AuthorLog, BlobRelay, ChangeNumber, Changes, InviteLinks, InvitedTool, OperationRelay, Refusal,
-    RefusedLog, RelayBlob, SeqNum, Wanted, testing::log_of,
+    AuthorLog, BlobRelay, ChangeNumber, Changes, InviteLinks, InvitedTool, LinkedTool,
+    OperationRelay, Refusal, RefusedLog, RelayBlob, SeqNum, Wanted, testing::log_of,
 };
 
 fn supabase_as(credentials: Credentials) -> Supabase {
@@ -683,44 +683,49 @@ fn new_authors_device() -> AuthorsDevice {
     }
 }
 
-const TOOL: [u8; 32] = [11; 32];
+impl AuthorsDevice {
+    /// Of a tool this device made.
+    fn linked_tool(&self, authors: &[&AuthorsDevice]) -> LinkedTool {
+        LinkedTool {
+            network: NetworkId::from([11; 32]),
+            made_by: self.author,
+            authors: authors.iter().map(|device| device.author).collect(),
+        }
+    }
+
+    async fn publish(&self, tool: &LinkedTool, bundle: BundleHash) -> Option<InviteCode> {
+        let published = self.supabase.publish_invite_link(tool, &bundle).await;
+        published.unwrap()
+    }
+
+    async fn reset(&self, tool: &LinkedTool, bundle: BundleHash) -> Option<InviteCode> {
+        let reset = self.supabase.reset_invite_link(tool, &bundle).await;
+        reset.unwrap()
+    }
+}
+
+async fn code_of(tool: &LinkedTool) -> Option<InviteCode> {
+    let asked = supabase()
+        .invite_code_of(&tool.made_by, &tool.network)
+        .await;
+    asked.unwrap()
+}
 
 #[tokio::test]
 #[ignore = "needs a local Supabase"]
 async fn an_invite_link_stays_the_same_from_one_version_to_the_next() {
     let marta = new_authors_device();
-    let network = NetworkId::from(TOOL);
+    let tool = marta.linked_tool(&[&marta]);
     let (first, second) = (BundleHash::of(b"first"), BundleHash::of(b"second"));
-    let anyone = supabase();
-    assert_eq!(
-        anyone
-            .invite_code_of(&marta.author, &network)
-            .await
-            .unwrap(),
-        None
-    );
+    assert_eq!(code_of(&tool).await, None);
 
-    let code = marta
-        .supabase
-        .publish_invite_link(&network, &first)
-        .await
-        .unwrap();
-    let again = marta
-        .supabase
-        .publish_invite_link(&network, &second)
-        .await
-        .unwrap();
+    let code = marta.publish(&tool, first).await.unwrap();
+    let again = marta.publish(&tool, second).await.unwrap();
 
     assert_eq!(again, code);
+    assert_eq!(code_of(&tool).await, Some(code));
     assert_eq!(
-        anyone
-            .invite_code_of(&marta.author, &network)
-            .await
-            .unwrap(),
-        Some(code)
-    );
-    assert_eq!(
-        anyone.open_invite_link(&code).await.unwrap(),
+        supabase().open_invite_link(&code).await.unwrap(),
         Some(InvitedTool {
             author: marta.author,
             bundle: second
@@ -732,70 +737,51 @@ async fn an_invite_link_stays_the_same_from_one_version_to_the_next() {
 #[ignore = "needs a local Supabase"]
 async fn a_link_that_was_reset_leads_nowhere() {
     let marta = new_authors_device();
-    let network = NetworkId::from(TOOL);
+    let tool = marta.linked_tool(&[&marta]);
     let bundle = BundleHash::of(b"first");
-    let old = marta
-        .supabase
-        .publish_invite_link(&network, &bundle)
-        .await
-        .unwrap();
+    let old = marta.publish(&tool, bundle).await.unwrap();
 
-    let new = marta
-        .supabase
-        .reset_invite_link(&network, &bundle)
-        .await
-        .unwrap();
+    let new = marta.reset(&tool, bundle).await.unwrap();
 
     let anyone = supabase();
     assert_eq!(anyone.open_invite_link(&old).await.unwrap(), None);
     let opened = anyone.open_invite_link(&new).await.unwrap();
     assert_eq!(opened.map(|invited| invited.bundle), Some(bundle));
-    assert_eq!(
-        anyone
-            .invite_code_of(&marta.author, &network)
-            .await
-            .unwrap(),
-        Some(new)
-    );
+    assert_eq!(code_of(&tool).await, Some(new));
 }
 
 #[tokio::test]
 #[ignore = "needs a local Supabase"]
-async fn only_its_author_resets_a_tools_link() {
+async fn only_its_authors_change_a_tools_link() {
     let marta = new_authors_device();
     let joan = new_authors_device();
-    let network = NetworkId::from(TOOL);
     let bundle = BundleHash::of(b"first");
-    let martas = marta
-        .supabase
-        .publish_invite_link(&network, &bundle)
-        .await
-        .unwrap();
+    let (martas, with_joan) = (
+        marta.linked_tool(&[&marta]),
+        marta.linked_tool(&[&marta, &joan]),
+    );
+    assert_eq!(joan.publish(&with_joan, bundle).await, None);
+    let code = marta.publish(&martas, bundle).await.unwrap();
+    assert_eq!(joan.publish(&with_joan, bundle).await, None);
+    assert_eq!(joan.reset(&with_joan, bundle).await, None);
+    assert_eq!(code_of(&martas).await, Some(code));
 
-    let joans = joan
-        .supabase
-        .reset_invite_link(&network, &bundle)
-        .await
-        .unwrap();
+    marta.publish(&with_joan, bundle).await.unwrap();
+    let without_marta = marta.linked_tool(&[&joan]);
+    let joans = joan.reset(&without_marta, bundle).await.unwrap();
 
-    let anyone = supabase();
-    let author_behind = async |code: InviteCode| {
-        let opened = anyone.open_invite_link(&code).await.unwrap();
-        opened.map(|invited| invited.author)
-    };
-    assert_eq!(author_behind(martas).await, Some(marta.author));
-    assert_eq!(author_behind(joans).await, Some(joan.author));
+    assert_ne!(joans, code);
+    assert_eq!(marta.reset(&martas, bundle).await, None);
+    assert_eq!(code_of(&martas).await, Some(joans));
 }
 
 #[tokio::test]
 #[ignore = "needs a local Supabase"]
 async fn nobody_lists_the_invite_links_or_makes_one_without_signing_in() {
-    let network = NetworkId::from(TOOL);
+    let marta = new_authors_device();
+    let tool = marta.linked_tool(&[&marta]);
     let bundle = BundleHash::of(b"first");
-    supabase()
-        .publish_invite_link(&network, &bundle)
-        .await
-        .unwrap();
+    marta.publish(&tool, bundle).await.unwrap();
     let url = std::env::var("SUPABASE_URL").unwrap();
     let key = std::env::var("SUPABASE_KEY").unwrap();
     let http = reqwest::Client::new();
@@ -812,7 +798,12 @@ async fn nobody_lists_the_invite_links_or_makes_one_without_signing_in() {
         let made = http
             .post(format!("{url}/rest/v1/rpc/{function}"))
             .header("apikey", &key)
-            .json(&json!({ "network_id": network, "bundle": bundle }))
+            .json(&json!({
+                "author": tool.made_by,
+                "network_id": tool.network,
+                "bundle": bundle,
+                "authors": tool.authors,
+            }))
             .send()
             .await
             .unwrap();

@@ -15,7 +15,9 @@ pub use runtime::{
     ExternalDomainIcon, ExternalDomainPermission, ExternalDomainToDecide, ExternalPage,
     ExternalPageId, FetchSharedBundleError, GroupCopy, HttpResponse, IdentityPermission,
     InstalledTool, InviteLinksError, MyChangeRequest, OpenedInvite, PersonsDecisions,
-    PublishedCheck, RequestWording, ToolEvent, ToolEventKind, ToolInfo, ToolToEdit, ToolsChange,
-    ToolsRuntime, ToolsRuntimeError, ToolsSnapshot, UndecidedCall, run_blocking,
+    PublishedCheck, RequestWording, ToolAuthors, ToolEvent, ToolEventKind, ToolInfo, ToolToEdit,
+    ToolsChange, ToolsRuntime, ToolsRuntimeError, ToolsSnapshot, UndecidedCall, run_blocking,
 };
-pub use tool_node::{ChangeRequestBundles, ChangeRequestInfo, ChangeRequestNews};
+pub use tool_node::{
+    AuthorInfo, AuthorRequestInfo, BundlesToMerge, ChangeRequestInfo, ChangeRequestNews,
+};

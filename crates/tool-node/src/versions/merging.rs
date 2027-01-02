@@ -41,13 +41,6 @@ impl VersionsTopic {
         }))
     }
 
-    pub(super) fn require_nothing_to_merge(&self) -> Result<(), ToolNodeError> {
-        match self.version_to_merge()? {
-            Some(_) => Err(VersionRefusal::HasVersionsToMerge.into()),
-            None => Ok(()),
-        }
-    }
-
     /// `files` put `other` and the version this device runs into one.
     pub async fn publish_merge(
         &self,

@@ -206,6 +206,13 @@ impl ToolsRuntime {
         self.reopen_if_open(tool_id).await
     }
 
+    /// For what goes on well enough on the version it runs.
+    pub async fn try_to_move_to_newest_version(&self, tool_id: ToolId) {
+        if let Err(error) = self.move_to_newest_version(tool_id).await {
+            log::warn!("{tool_id} stays on the version it runs: {error}");
+        }
+    }
+
     /// On what it runs now, if the person has it open.
     pub(super) async fn reopen_if_open(&self, tool_id: ToolId) -> Result<(), ToolsRuntimeError> {
         if self.node_of_open_tool(tool_id).await.is_ok() {
@@ -378,7 +385,7 @@ impl ToolsRuntime {
     }
 
     /// Afterwards nothing uses its databases.
-    pub(crate) async fn close_and_wait(&self, tool_id: ToolId) {
+    pub async fn close_and_wait(&self, tool_id: ToolId) {
         let slot = self.networks.slot(tool_id);
         let mut it = slot.lock().await;
         it.is_open_by_person = false;
@@ -522,6 +529,7 @@ impl ToolsRuntime {
                             event,
                             NodeEvent::Store(
                                 StoreEvent::VersionPublished(_)
+                                    | StoreEvent::AuthorsChanged
                                     | StoreEvent::ChangeRequested(_)
                                     | StoreEvent::ChangeRequestDeclined { .. }
                                     | StoreEvent::ChangeRequestWithdrawn { .. }

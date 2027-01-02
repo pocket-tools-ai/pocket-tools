@@ -8,7 +8,7 @@ use crate::personal_space::{DecidedPermissions, Permission, ToolRecord};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ToolsChange {
-    /// Also when a tool's name or icon changes.
+    /// Also when a tool's name or icon changes, or its authors have versions to merge.
     InstalledTools,
     Tool {
         tool_id: ToolId,
@@ -115,6 +115,18 @@ impl ToolsSnapshot {
             }
             // Whether a request is behind `main` depends on the versions too.
             tell(ToolsChange::ToolChangeRequests { tool_id });
+            let who = |known: Option<&KnownVersions>| {
+                known.map(|known| (known.authors.clone(), known.is_waiting_to_be_author))
+            };
+            if who(now) != who(then) {
+                tell(ToolsChange::Tool { tool_id });
+            }
+            let has_to_merge = |known: Option<&KnownVersions>| {
+                known.is_some_and(|known| known.has_versions_to_merge)
+            };
+            if has_to_merge(now) != has_to_merge(then) {
+                tell(ToolsChange::InstalledTools);
+            }
         }
         changed
     }

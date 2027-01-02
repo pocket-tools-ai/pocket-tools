@@ -4,7 +4,6 @@ import {
 	createQuery,
 } from '@tanstack/svelte-query';
 
-import type { ChangeRequestInfo } from './bindings';
 import { toolQueries } from './queries/tools';
 
 type RequestsOfOneTool<Request, Key extends readonly unknown[]> = (
@@ -14,7 +13,7 @@ type RequestsOfOneTool<Request, Key extends readonly unknown[]> = (
 /** Of all the person's tools, newest first: those that wait for them to
  * answer, or those they asked for. */
 function requestsOfAllTools<
-	Request extends ChangeRequestInfo,
+	Request extends { timestamp: number },
 	Key extends readonly unknown[],
 >(requestsOf: RequestsOfOneTool<Request, Key>) {
 	const installed = createQuery(() => toolQueries.installed());
@@ -49,6 +48,9 @@ function requestsOfAllTools<
 
 export const requestsToAnswer = () =>
 	requestsOfAllTools(toolQueries.changeRequestsToAnswer);
+
+export const authorRequests = () =>
+	requestsOfAllTools(toolQueries.authorRequests);
 
 export const myRequests = () =>
 	requestsOfAllTools(toolQueries.myChangeRequests);

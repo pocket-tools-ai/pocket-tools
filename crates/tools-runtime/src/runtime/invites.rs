@@ -1,10 +1,10 @@
 //! A tool has one invite link at a time. Whoever has the tool invites with it, and
-//! only its author resets it: then the one before lets nobody else in.
+//! only its authors reset it: then the one before lets nobody else in.
 
 use std::sync::Arc;
 
-use tool::{InviteCode, ToolId};
-use tool_relay::{InviteLinks, InvitedTool};
+use tool::{Author, InviteCode, Tool, ToolId};
+use tool_relay::{InviteLinks, InvitedTool, LinkedTool};
 
 use super::{CheckedTool, PublishedCheck, ToolsRuntime, ToolsRuntimeError};
 use crate::personal_space::PersonalOp;
@@ -21,8 +21,16 @@ pub enum InviteLinksError {
 pub enum OpenedInvite {
     ToJoin(CheckedTool),
     AlreadyInstalled(ToolId),
-    /// Its author reset the link, or it never was one.
+    /// An author reset the link, or it never was one.
     LeadsNowhere,
+}
+
+fn linked_tool(tool: &Tool, authors: Vec<Author>) -> LinkedTool {
+    LinkedTool {
+        network: tool.network_id(),
+        made_by: tool.genesis().author,
+        authors,
+    }
 }
 
 impl ToolsRuntime {
@@ -42,8 +50,8 @@ impl ToolsRuntime {
             return Ok(OpenedInvite::LeadsNowhere);
         };
         let files = self.fetch_shared_bundle(bundle).await?;
-        // Anyone who has the tool can make a link of their own to it, which its author could not
-        // reset.
+        // Anyone who has the tool can make a link of their own to it, which its authors could
+        // not reset.
         if files.author() != Some(author) {
             return Ok(OpenedInvite::LeadsNowhere);
         }
@@ -56,22 +64,28 @@ impl ToolsRuntime {
         })
     }
 
-    /// `None` for someone else's tool whose author has invited nobody yet: it came in a file.
+    /// `None` for someone else's tool whose authors have invited nobody yet: it came in a file.
     pub async fn invite_code(
         &self,
         tool_id: ToolId,
     ) -> Result<Option<InviteCode>, ToolsRuntimeError> {
         let tool = self.compiled_tool(tool_id).await?;
-        let links = self.invite_links()?;
-        let code = if self.is_author(&tool)? {
-            let bundle = self.upload_installed_version(tool_id).await?;
-            let published = links.publish_invite_link(&tool.network_id(), &bundle).await;
-            Some(published.map_err(InviteLinksError::NotReached)?)
+        let authors = self.authors_of(&tool)?;
+        let published = if authors.contains(&self.me()?) {
+            self.publish_invite_link(&tool, authors).await?
         } else {
-            let asked = links
-                .invite_code_of(&tool.genesis().author, &tool.network_id())
-                .await;
-            asked.map_err(InviteLinksError::NotReached)?
+            None
+        };
+        let code = match published {
+            Some(code) => Some(code),
+            // Not theirs to change, or the relay does not know yet that it is.
+            None => {
+                let asked = self
+                    .invite_links()?
+                    .invite_code_of(&tool.genesis().author, &tool.network_id())
+                    .await;
+                asked.map_err(InviteLinksError::NotReached)?
+            }
         };
         if let Some(code) = code {
             self.remember_invite_code(tool_id, code).await?;
@@ -85,22 +99,42 @@ impl ToolsRuntime {
         tool_id: ToolId,
     ) -> Result<InviteCode, ToolsRuntimeError> {
         let tool = self.compiled_tool(tool_id).await?;
-        if !self.is_author(&tool)? {
+        let authors = self.authors_of(&tool)?;
+        if !authors.contains(&self.me()?) {
             return Err(ToolsRuntimeError::Refused(
-                "only the tool's author resets its invite link".to_string(),
+                "only the tool's authors reset its invite link".to_string(),
             ));
         }
         let bundle = self.upload_installed_version(tool_id).await?;
+        let linked = linked_tool(&tool, authors);
         let links = self.invite_links()?;
-        let network_id = tool.network_id();
-        let reset = links.reset_invite_link(&network_id, &bundle);
-        let code = reset.await.map_err(InviteLinksError::NotReached)?;
+        let reset = links.reset_invite_link(&linked, &bundle).await;
+        let code = reset.map_err(InviteLinksError::NotReached)?;
+        let code = code.ok_or_else(|| {
+            ToolsRuntimeError::Refused(
+                "the relay has not heard yet that this device is one of the tool's authors"
+                    .to_string(),
+            )
+        })?;
         self.remember_invite_code(tool_id, code).await?;
         Ok(code)
     }
 
-    /// Whoever is invited from now on installs the version just published. If it fails they
-    /// install the one before, and move to it as they open the tool.
+    async fn publish_invite_link(
+        &self,
+        tool: &Tool,
+        authors: Vec<Author>,
+    ) -> Result<Option<InviteCode>, ToolsRuntimeError> {
+        let bundle = self.upload_installed_version(tool.id()).await?;
+        let linked = linked_tool(tool, authors);
+        let links = self.invite_links()?;
+        let published = links.publish_invite_link(&linked, &bundle).await;
+        Ok(published.map_err(InviteLinksError::NotReached)?)
+    }
+
+    /// Whoever is invited from now on installs the version just published, and the relay hears who
+    /// its authors are. If it fails they install the one before, and move to it as they open the
+    /// tool.
     pub(super) fn start_leading_invite_link_to_newest_version(&self, tool_id: ToolId) {
         let has_invited = self
             .personal_space
@@ -109,7 +143,9 @@ impl ToolsRuntime {
             .tools_by_invite_code
             .values()
             .any(|invited_to| *invited_to == tool_id);
-        if !has_invited {
+        let known = self.known_versions.borrow().get(&tool_id).cloned();
+        let has_other_authors = known.is_some_and(|known| known.authors.len() > 1);
+        if !has_invited && !has_other_authors {
             return;
         }
         let tools = self.clone();

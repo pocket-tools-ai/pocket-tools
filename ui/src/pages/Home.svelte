@@ -33,6 +33,7 @@
 	import { showEditor } from '../lib/show-editor';
 	import { countUnseenAnswers } from '../lib/change-request-answers';
 	import {
+		authorRequests,
 		myRequests,
 		requestsToAnswer,
 	} from '../lib/requests-of-all-tools.svelte';
@@ -66,9 +67,12 @@
 
 	let shown = $state<TabId>('tools');
 	const toAnswer = requestsToAnswer();
+	const wantToBeAuthors = authorRequests();
 	const sent = myRequests();
 	const requestsBadge = $derived(
-		toAnswer.all.length + countUnseenAnswers(sent.all),
+		toAnswer.all.length +
+			wantToBeAuthors.all.length +
+			countUnseenAnswers(sent.all),
 	);
 	const tools = createQuery(() => toolQueries.inLauncher());
 	// Under another page, or before what the person came for has been offered,

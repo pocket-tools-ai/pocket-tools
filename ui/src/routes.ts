@@ -1,3 +1,4 @@
+import Authors from './pages/Authors.svelte';
 import BridgedCall from './pages/BridgedCall.svelte';
 import Feedback from './pages/Feedback.svelte';
 import Help from './pages/Help.svelte';
@@ -17,6 +18,7 @@ export default [
 	{ path: '/tool/:toolId/', component: Tool },
 	{ path: '/tool/:toolId/permissions/', component: ToolPermissions },
 	{ path: '/tool/:toolId/invite/', component: Invite },
+	{ path: '/tool/:toolId/authors/', component: Authors },
 	{ path: '/tool/:toolId/calls/:definitionHash/', component: BridgedCall },
 	{ path: '/editor/:editorId/', component: ToolEditor },
 	{ path: '/usage/', component: Usage },

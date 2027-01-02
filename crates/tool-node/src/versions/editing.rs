@@ -18,7 +18,7 @@ impl VersionsTopic {
 
     pub async fn publish_new_version(&self, files: ToolBundle) -> Result<Arc<Tool>, ToolNodeError> {
         self.require_author(VersionRefusal::OnlyAuthorsPublish)?;
-        self.require_nothing_to_merge()?;
+        self.require_newest_version()?;
         let next = self.next_version(files).await?;
         let (bundle, _kept) = self.store_bundle(&next).await?;
         self.publish_version_with_bundle(bundle, next.rules_hash())
@@ -69,7 +69,7 @@ impl VersionsTopic {
         files: ToolBundle,
     ) -> Result<Arc<Tool>, ToolNodeError> {
         let request = self.waiting_change_request(change_request)?;
-        self.require_nothing_to_merge()?;
+        self.require_newest_version()?;
         let next = self.next_version(files).await?;
         let (bundle, _kept) = self.store_bundle(&next).await?;
         self.merge_change_request(request, bundle, next.rules_hash())
@@ -125,9 +125,28 @@ impl VersionsTopic {
         stored.map_err(ToolNodeError::blobs)
     }
 
+    /// Or what the others published since would be left out.
+    fn require_newest_version(&self) -> Result<(), ToolNodeError> {
+        if self.version_to_merge()?.is_some() {
+            return Err(VersionRefusal::HasVersionsToMerge.into());
+        }
+        let current = self.current_version()?;
+        let newer = match current {
+            Some(current) => self.newest_version_from(current.bundle)?,
+            None => None,
+        };
+        match newer {
+            Some(_) => Err(VersionRefusal::NotTheNewestVersion.into()),
+            None => Ok(()),
+        }
+    }
+
     pub(super) async fn next_version(&self, files: ToolBundle) -> Result<Arc<Tool>, ToolNodeError> {
-        self.compile_to_publish(files.as_version_after(self.store.tool()))
-            .await
+        let next = files.as_version_after(self.store.tool());
+        if next.hash() == self.store.tool().bundle().hash() {
+            return Err(VersionRefusal::NothingChanged.into());
+        }
+        self.compile_to_publish(next).await
     }
 
     pub(super) async fn compile_to_publish(
@@ -141,9 +160,6 @@ impl VersionsTopic {
             .find(|(_, contents)| too_large(contents))
         {
             return Err(VersionRefusal::FileTooLarge(path.clone()).into());
-        }
-        if next.hash() == self.store.tool().bundle().hash() {
-            return Err(VersionRefusal::NothingChanged.into());
         }
         let next = compile(next).await?.map_err(VersionRefusal::NotATool)?;
         Ok(Arc::new(next))

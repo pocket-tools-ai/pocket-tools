@@ -1,6 +1,6 @@
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tool::{OpHash, PreferredLanguages, ToolId};
+use tool::{Author, OpHash, PreferredLanguages, ToolId};
 
 use super::{CommandError, run_and_report_changed_tools};
 
@@ -9,8 +9,8 @@ use crate::{
     notifications::change_requests::Language, opened_tool_files, pending_installs::PendingInstalls,
 };
 use tools_runtime::{
-    ChangeRequestInfo, CheckedTool, MyChangeRequest, OpenedInvite, PublishedCheck, ToolInfo,
-    ToolsRuntime,
+    AuthorRequestInfo, ChangeRequestInfo, CheckedTool, MyChangeRequest, OpenedInvite,
+    PublishedCheck, ToolAuthors, ToolInfo, ToolsRuntime,
 };
 
 #[tauri::command]
@@ -82,6 +82,65 @@ pub async fn withdraw_change_request(
         Box::pin(tools.withdraw_change_request(tool_id, change_request)),
     )
     .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn tool_authors(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+) -> Result<ToolAuthors, CommandError> {
+    Ok(tools.tool_authors(tool_id).await?)
+}
+
+/// Empty for someone else's tool.
+#[tauri::command]
+#[specta::specta]
+pub fn author_requests(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+) -> Result<Vec<AuthorRequestInfo>, CommandError> {
+    Ok(tools.author_requests(tool_id)?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn ask_to_be_author(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+) -> Result<WithWhatChanged<()>, CommandError> {
+    run_and_report_changed_tools(&tools, Box::pin(tools.ask_to_be_author(tool_id))).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn accept_author(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+    request: OpHash,
+) -> Result<WithWhatChanged<()>, CommandError> {
+    run_and_report_changed_tools(&tools, Box::pin(tools.accept_author(tool_id, request))).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn decline_author(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+    request: OpHash,
+) -> Result<WithWhatChanged<()>, CommandError> {
+    run_and_report_changed_tools(&tools, Box::pin(tools.decline_author(tool_id, request))).await
+}
+
+/// Also the person, to stop being one.
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_author(
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+    author: Author,
+) -> Result<WithWhatChanged<()>, CommandError> {
+    run_and_report_changed_tools(&tools, Box::pin(tools.remove_author(tool_id, author))).await
 }
 
 #[tauri::command]

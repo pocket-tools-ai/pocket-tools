@@ -25,7 +25,7 @@ export async function tryOutChangeRequest(
 	if (opened) showEditor(opened);
 }
 
-export function whenSent(request: ChangeRequestInfo) {
+export function whenSent(request: { timestamp: number }) {
 	// Operations are timed in microseconds.
 	return new Date(request.timestamp / 1000).toLocaleString(undefined, {
 		dateStyle: 'medium',

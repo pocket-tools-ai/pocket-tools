@@ -174,15 +174,10 @@ impl ToolsRuntime {
         tool_id: ToolId,
         files: ToolBundle,
     ) -> Result<(), ToolsRuntimeError> {
-        let _changing = self.changing.lock().await;
-        let running = self.tool_to_edit(tool_id).await?.tool;
-        let newest = self
-            .change_versions(running, async |node| {
-                node.versions().publish_new_version(files).await
-            })
-            .await?;
-        self.set_installed_version(newest).await?;
-        self.start_leading_invite_link_to_newest_version(tool_id);
+        self.publish_and_run(tool_id, async |node| {
+            node.versions().publish_new_version(files).await
+        })
+        .await?;
         Ok(())
     }
 

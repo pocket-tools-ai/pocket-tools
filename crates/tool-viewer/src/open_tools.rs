@@ -81,9 +81,9 @@ impl OpenTool {
     }
 
     fn newest_version_to_try(&self) -> Option<BundleHash> {
-        let versions = self.node.versions().list_versions().ok()?;
-        let newest = versions.last()?.bundle;
-        (newest != self.bundle && Some(newest) != self.refused).then_some(newest)
+        let versions = self.node.versions();
+        let newest = versions.newest_version_from(self.bundle).ok()??.bundle;
+        (Some(newest) != self.refused).then_some(newest)
     }
 }
 
@@ -256,11 +256,10 @@ impl OpenTools {
             if linked != running {
                 self.is_published(node, linked).await;
             }
-            let versions = node.versions().list_versions().unwrap_or_default();
-            let Some(newest) = versions.last() else {
+            let Ok(Some(newest)) = node.versions().newest_version_from(running) else {
                 return;
             };
-            if newest.bundle == running || Some(newest.bundle) == refused {
+            if Some(newest.bundle) == refused {
                 return;
             }
             // The node fetches it too, but whoever asks now would see the old one.
@@ -432,12 +431,7 @@ impl OpenTools {
     ) -> Result<Option<(Arc<Tool>, BundleHash)>, ViewError> {
         let versions = node.versions().list_versions();
         let versions = versions.map_err(ToolNodeError::from)?;
-        let mut earlier_versions = versions.as_slice();
-        for _ in 0..MOST_VERSIONS_TRIED {
-            let Some((version, before)) = earlier_versions.split_last() else {
-                break;
-            };
-            earlier_versions = before;
+        for version in versions.iter().rev().take(MOST_VERSIONS_TRIED) {
             match self.fetch(version.bundle).await {
                 Ok(_) => {}
                 // The relay may only be failing: the tool would stay open on an
@@ -451,7 +445,7 @@ impl OpenTools {
                 }
                 Err(error) => return Err(error),
             }
-            let checked = node.versions().check_version(version, before).await?;
+            let checked = node.versions().check_version(version).await?;
             if let NewestVersionCheck::Ready { tool, bundle } = checked {
                 return Ok(Some((tool, bundle)));
             }

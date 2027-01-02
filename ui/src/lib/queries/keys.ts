@@ -16,6 +16,9 @@ export const keys = {
 		[...toolChangeRequests(toolId), 'toAnswer'] as const,
 	myChangeRequests: (toolId: string) =>
 		[...toolChangeRequests(toolId), 'mine'] as const,
+	toolAuthors: (toolId: string) => ['tool', toolId, 'authors'] as const,
+	authorRequests: (toolId: string) =>
+		[...toolChangeRequests(toolId), 'authors'] as const,
 	bridgedCallPermissions: (toolId: string) =>
 		['tool', toolId, 'bridged-call-permissions'] as const,
 	inviteLink: (toolId: string) => ['tool', toolId, 'invite-link'] as const,

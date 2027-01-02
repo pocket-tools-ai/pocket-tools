@@ -13,6 +13,7 @@
 
 	import ChangeRequestSheet from '../../lib/ChangeRequestSheet.svelte';
 	import MdiIcon from '../../lib/MdiIcon.svelte';
+	import { answerAuthorRequest } from '../../lib/authors';
 	import type { MyChangeRequest } from '../../lib/bindings';
 	import {
 		isAnswered,
@@ -30,12 +31,14 @@
 	import { m } from '../../lib/paraglide/messages.js';
 	import type { Tool } from '../../lib/queries/tools';
 	import {
+		authorRequests,
 		myRequests,
 		requestsToAnswer,
 	} from '../../lib/requests-of-all-tools.svelte';
 
 	let { isShown }: { isShown: boolean } = $props();
 
+	const wantToBeAuthors = authorRequests();
 	const received = requestsToAnswer();
 	const sent = myRequests();
 	let shown = $state<{ tool: Tool; hash: string; isMine: boolean }>();
@@ -89,8 +92,10 @@
 	}
 
 	const isEmpty = $derived(
-		!received.isPending &&
+		!wantToBeAuthors.isPending &&
+			!received.isPending &&
 			!sent.isPending &&
+			wantToBeAuthors.all.length === 0 &&
 			received.all.length === 0 &&
 			sent.all.length === 0,
 	);
@@ -105,6 +110,29 @@
 		<BlockFooter>{m.change_requests_empty_hint()}</BlockFooter>
 	</div>
 {:else}
+	{#if wantToBeAuthors.all.length > 0}
+		<BlockTitle>{m.author_requests()}</BlockTitle>
+		<List mediaList insetIos strongIos dividersIos>
+			{#each wantToBeAuthors.all as { tool, request } (request.hash)}
+				<ListItem
+					link="#"
+					title={tool.name}
+					after={whenSent(request)}
+					text={request.name}
+					data-testid="requests-author"
+					onClick={() => answerAuthorRequest(tool, request)}
+				>
+					{#snippet media()}
+						{#if tool.iconUrl}<img
+								class="icon"
+								src={tool.iconUrl}
+								alt=""
+							/>{/if}
+					{/snippet}
+				</ListItem>
+			{/each}
+		</List>
+	{/if}
 	{#if received.all.length > 0}
 		<BlockTitle>{m.change_requests_received()}</BlockTitle>
 		<List mediaList insetIos strongIos dividersIos>

@@ -3,7 +3,7 @@ use tool_node::OpHash;
 use tool_store::RequestState;
 
 use crate::{
-    ChangeRequestBundles, ChangeRequestInfo, ChangeRequestNews, MyChangeRequest, RequestWording,
+    BundlesToMerge, ChangeRequestInfo, ChangeRequestNews, MyChangeRequest, RequestWording,
     ToolsChange, ToolsRuntimeError,
     testing::{
         Device, MemRelay, add_item, page_of, record, reopen_on_newer_version, restyled,
@@ -72,9 +72,9 @@ async fn until_my_request_is(device: &Device, tool_id: ToolId, state: RequestSta
 }
 
 async fn draft(author: &Device, tool_id: ToolId, change_request: OpHash) -> tool_editor::Merged {
-    let ChangeRequestBundles {
+    let BundlesToMerge {
         merge_base,
-        requested,
+        other: requested,
     } = author
         .tools
         .change_request_bundles(tool_id, change_request)

@@ -383,6 +383,19 @@ pub async fn accept_change_request(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn publish_merge(
+    editors: State<'_, Editors>,
+    tools: State<'_, ToolsRuntime>,
+    editor_id: String,
+) -> Result<WithWhatChanged<()>, CommandError> {
+    let done = editors.close_once_handed_in(&editor_id, async |editor| {
+        editor.publish_merge(&tools).await
+    });
+    run_and_report_changed_tools_and_draft(&tools, &editors, &editor_id, Box::pin(done)).await
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn discard_editing(
     editors: State<'_, Editors>,
     tools: State<'_, ToolsRuntime>,
@@ -406,6 +419,17 @@ pub async fn open_change_request(
     Ok(editors
         .open_change_request(&tools, tool_id, change_request)
         .await?)
+}
+
+/// Two versions of the tool, published at once by two of its authors.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_merge(
+    editors: State<'_, Editors>,
+    tools: State<'_, ToolsRuntime>,
+    tool_id: ToolId,
+) -> Result<OpenedEditor, CommandError> {
+    Ok(editors.open_merge(&tools, tool_id).await?)
 }
 
 #[tauri::command]

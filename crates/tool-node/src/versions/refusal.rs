@@ -33,6 +33,8 @@ pub enum VersionRefusal {
     NameTooLong,
     #[error("its authors published two versions at once: they have to be merged first")]
     HasVersionsToMerge,
+    #[error("another author published a newer version: this device has to move to it first")]
+    NotTheNewestVersion,
     #[error("there are no versions to merge")]
     NothingToMerge,
     #[error("only whoever asked for a change withdraws it")]

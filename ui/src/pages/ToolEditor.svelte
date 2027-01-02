@@ -72,6 +72,7 @@
 		untrack(() => !firstRequest) &&
 			!wasBroken &&
 			mode !== 'tryingRequest' &&
+			mode !== 'merging' &&
 			(!hasMetEditor || (isProposing && !isExplained('proposeAChange'))),
 	);
 
@@ -181,6 +182,10 @@
 		if (mode === 'tryingRequest') {
 			const readAloud = await conversation.describeChangeRequest();
 			return readAloud && { readAloud };
+		}
+		if (mode === 'merging') {
+			await conversation.introduceMerge();
+			return;
 		}
 		if (!wasBroken) return;
 		const readRepairPlan = await conversation.proposeRepairPlan();

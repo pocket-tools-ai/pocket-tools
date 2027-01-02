@@ -20,8 +20,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::json;
 use tool::{Author, BlobHash, BundleHash, InviteCode, NetworkId, TopicId};
 use tool_relay::{
-    BlobRelay, ChangeNumber, Changes, InviteLinks, InvitedTool, OperationRelay, RefusedLog,
-    RelayBlob, Relays, Wanted, blob_size_from_encoding, encoded_length,
+    BlobRelay, ChangeNumber, Changes, InviteLinks, InvitedTool, LinkedTool, OperationRelay,
+    RefusedLog, RelayBlob, Relays, Wanted, blob_size_from_encoding, encoded_length,
 };
 
 const BUCKET: &str = "blobs";
@@ -258,6 +258,21 @@ impl Supabase {
             .await?;
         Ok(answer.json().await?)
     }
+
+    async fn change_invite_link(
+        &self,
+        function: &str,
+        tool: &LinkedTool,
+        bundle: &BundleHash,
+    ) -> Result<Option<InviteCode>, SupabaseError> {
+        let arguments = json!({
+            "author": tool.made_by,
+            "network_id": tool.network,
+            "bundle": bundle,
+            "authors": tool.authors,
+        });
+        self.rpc_as_signed_in_device(function, arguments).await
+    }
 }
 
 async fn send_and_refuse_errors(
@@ -431,31 +446,29 @@ impl InviteLinks for Supabase {
 
     async fn invite_code_of(
         &self,
-        author: &Author,
+        made_by: &Author,
         network: &NetworkId,
     ) -> Result<Option<InviteCode>, anyhow::Error> {
-        let arguments = json!({ "author": author, "network_id": network });
+        let arguments = json!({ "author": made_by, "network_id": network });
         Ok(self.rpc("invite_code_of", arguments).await?)
     }
 
     async fn publish_invite_link(
         &self,
-        network: &NetworkId,
+        tool: &LinkedTool,
         bundle: &BundleHash,
-    ) -> Result<InviteCode, anyhow::Error> {
-        let arguments = json!({ "network_id": network, "bundle": bundle });
-        let published = self.rpc_as_signed_in_device("publish_invite_link", arguments);
-        Ok(published.await?)
+    ) -> Result<Option<InviteCode>, anyhow::Error> {
+        let changed = self.change_invite_link("publish_invite_link", tool, bundle);
+        Ok(changed.await?)
     }
 
     async fn reset_invite_link(
         &self,
-        network: &NetworkId,
+        tool: &LinkedTool,
         bundle: &BundleHash,
-    ) -> Result<InviteCode, anyhow::Error> {
-        let arguments = json!({ "network_id": network, "bundle": bundle });
-        let reset = self.rpc_as_signed_in_device("reset_invite_link", arguments);
-        Ok(reset.await?)
+    ) -> Result<Option<InviteCode>, anyhow::Error> {
+        let changed = self.change_invite_link("reset_invite_link", tool, bundle);
+        Ok(changed.await?)
     }
 }
 

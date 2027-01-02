@@ -6,7 +6,7 @@ use std::{sync::Arc, time::Duration};
 
 use tokio::sync::broadcast::error::RecvError;
 use tool::{BundleHash, Problem, RulesHash, Tool, ToolError};
-use tool_store::{StoreEvent, Version};
+use tool_store::{StoreError, StoreEvent, Version};
 
 use super::{VersionsTopic, compile};
 use crate::{NodeEvent, ToolNode, ToolNodeConfig, ToolNodeError};
@@ -61,10 +61,9 @@ fn check_version_is_sound(
 }
 
 impl VersionsTopic {
-    pub async fn check_newest_version(
-        &self,
-        running: BundleHash,
-    ) -> Result<NewestVersionCheck, ToolNodeError> {
+    /// Only one made from `running`: one published at the same time waits until an
+    /// author merges both. None when `running` is the newest.
+    pub fn newest_version_from(&self, running: BundleHash) -> Result<Option<Version>, StoreError> {
         let main = self.main_history()?;
         let is_published = main.iter().any(|one| one.version.bundle == running);
         let newest = if is_published {
@@ -72,8 +71,15 @@ impl VersionsTopic {
         } else {
             main.newest().first().copied()
         };
-        match newest {
-            Some(newest) => self.check_version(&newest.version).await,
+        Ok(newest.map(|newest| newest.version.clone()))
+    }
+
+    pub async fn check_newest_version(
+        &self,
+        running: BundleHash,
+    ) -> Result<NewestVersionCheck, ToolNodeError> {
+        match self.newest_version_from(running)? {
+            Some(newest) => self.check_version(&newest).await,
             None => Ok(NewestVersionCheck::UpToDate),
         }
     }
@@ -97,7 +103,7 @@ impl VersionsTopic {
             .filter(|one| before.contains(&one.version.hash()))
             .map(|one| one.version.rules)
             .collect();
-        // The author named exactly these files, so what is wrong with them is
+        // An author named exactly these files, so what is wrong with them is
         // theirs.
         let tool = match compile(bundle).await? {
             Ok(tool) => tool,

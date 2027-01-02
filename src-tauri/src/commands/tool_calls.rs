@@ -213,6 +213,7 @@ pub fn emit_node_event(app: &AppHandle, origin: &CallOrigin, event: NodeEvent) {
         NodeEvent::Store(
             StoreEvent::OperationIngested
             | StoreEvent::VersionPublished(_)
+            | StoreEvent::AuthorsChanged
             | StoreEvent::ChangeRequested(_)
             | StoreEvent::ChangeRequestDeclined { .. }
             | StoreEvent::ChangeRequestWithdrawn { .. },

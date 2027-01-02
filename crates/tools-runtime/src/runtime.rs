@@ -1,3 +1,4 @@
+mod authors;
 mod bridged_calls;
 mod broken_tools;
 mod change_requests;
@@ -29,6 +30,7 @@ use tool::{
 use tool_node::{Blobs, KnownVersions, RelayUrl, Relays, ShownBlob, ToolNodeError, VersionRefusal};
 use tool_relay::InviteLinks;
 
+pub use authors::ToolAuthors;
 pub use bridged_calls::{
     AllowedForNow, BridgedCallError, BridgedCallPermissions, CallTargets, ConfirmedChange,
     DecisionNeeded, PersonsDecisions, UndecidedCall,
@@ -133,6 +135,8 @@ pub struct InstalledTool {
     pub manifest: Option<Manifest>,
     pub running_bundle: tool::BundleHash,
     pub is_identity_tool: bool,
+    /// The person is one of its authors, and two of them published at once.
+    pub has_versions_to_merge: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -271,6 +275,7 @@ impl ToolsRuntime {
                 manifest: self.manifest_for_person(record.bundle_hash).await,
                 running_bundle: record.bundle_hash,
                 is_identity_tool: self.identity_tool_id() == Some(record.tool_id()),
+                has_versions_to_merge: self.has_versions_to_merge(record.tool_id()),
             });
         }
         installed
@@ -347,11 +352,6 @@ impl ToolsRuntime {
         ))
     }
 
-    pub fn is_author(&self, tool: &Tool) -> Result<bool, ToolsRuntimeError> {
-        let me = self.me()?;
-        Ok(tool.genesis().author == me)
-    }
-
     /// Through the tool's node, which knows of no other tool's blobs.
     pub async fn tool_blob(&self, tool_id: ToolId, blob: &BlobHash) -> Option<ShownBlob> {
         let tool = self.compiled_tool(tool_id).await.ok()?;
@@ -424,6 +424,7 @@ mod tests {
             manifest: manifest.clone(),
             running_bundle: record(&marta, compra).bundle_hash,
             is_identity_tool: false,
+            has_versions_to_merge: false,
         };
         assert_eq!(marta.tools.installed_tools().await, vec![listed]);
         let about = ToolInfo {

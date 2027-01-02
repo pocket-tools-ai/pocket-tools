@@ -15,9 +15,9 @@ use p2panda_core::Body;
 use tool::{Author, BlobHash, BundleHash, InviteCode, NetworkId};
 
 use crate::{
-    AuthorLog, BlobRelay, ChangeNumber, Changes, InviteLinks, InvitedTool, OperationRelay, Refusal,
-    RefusedLog, RelayBlob, Relays, SeqNum, Wanted, author_log_of, blob_size_from_encoding,
-    encoded_length, seq_num_of,
+    AuthorLog, BlobRelay, ChangeNumber, Changes, InviteLinks, InvitedTool, LinkedTool,
+    OperationRelay, Refusal, RefusedLog, RelayBlob, Relays, SeqNum, Wanted, author_log_of,
+    blob_size_from_encoding, encoded_length, seq_num_of,
 };
 
 #[derive(Default)]
@@ -252,9 +252,15 @@ impl BlobRelay for MemRelay {
     }
 }
 
+struct HeldInviteLink {
+    code: InviteCode,
+    bundle: BundleHash,
+    authors: Vec<Author>,
+}
+
 #[derive(Default)]
 struct HeldInviteLinks {
-    links: BTreeMap<(Author, NetworkId), (InviteCode, BundleHash)>,
+    links: BTreeMap<(Author, NetworkId), HeldInviteLink>,
     codes_given: u128,
     is_failing: bool,
 }
@@ -263,6 +269,29 @@ impl HeldInviteLinks {
     fn new_code(&mut self) -> InviteCode {
         self.codes_given += 1;
         InviteCode::from(self.codes_given.to_be_bytes())
+    }
+
+    fn change(
+        &mut self,
+        device: Author,
+        tool: &LinkedTool,
+        bundle: &BundleHash,
+        gets_new_code: bool,
+    ) -> Option<InviteCode> {
+        let link = (tool.made_by, tool.network);
+        let code = match self.links.get(&link) {
+            Some(held) if !held.authors.contains(&device) => return None,
+            Some(held) if !gets_new_code => held.code,
+            None if tool.made_by != device => return None,
+            _ => self.new_code(),
+        };
+        let held = HeldInviteLink {
+            code,
+            bundle: *bundle,
+            authors: tool.authors.clone(),
+        };
+        self.links.insert(link, held);
+        Some(code)
     }
 }
 
@@ -310,47 +339,37 @@ impl InviteLinks for MemInviteLinks {
     ) -> Result<Option<InvitedTool>, anyhow::Error> {
         let held = self.reach()?;
         let mut links = held.links.iter();
-        Ok(links.find_map(|((author, _), (held_code, bundle))| {
-            (held_code == code).then_some(InvitedTool {
+        Ok(links.find_map(|((author, _), held)| {
+            (held.code == *code).then_some(InvitedTool {
                 author: *author,
-                bundle: *bundle,
+                bundle: held.bundle,
             })
         }))
     }
 
     async fn invite_code_of(
         &self,
-        author: &Author,
+        made_by: &Author,
         network: &NetworkId,
     ) -> Result<Option<InviteCode>, anyhow::Error> {
         let held = self.reach()?;
-        Ok(held.links.get(&(*author, *network)).map(|(code, _)| *code))
+        Ok(held.links.get(&(*made_by, *network)).map(|held| held.code))
     }
 
     async fn publish_invite_link(
         &self,
-        network: &NetworkId,
+        tool: &LinkedTool,
         bundle: &BundleHash,
-    ) -> Result<InviteCode, anyhow::Error> {
-        let mut held = self.reach()?;
-        let link = (self.device, *network);
-        let code = match held.links.get(&link) {
-            Some((code, _)) => *code,
-            None => held.new_code(),
-        };
-        held.links.insert(link, (code, *bundle));
-        Ok(code)
+    ) -> Result<Option<InviteCode>, anyhow::Error> {
+        Ok(self.reach()?.change(self.device, tool, bundle, false))
     }
 
     async fn reset_invite_link(
         &self,
-        network: &NetworkId,
+        tool: &LinkedTool,
         bundle: &BundleHash,
-    ) -> Result<InviteCode, anyhow::Error> {
-        let mut held = self.reach()?;
-        let code = held.new_code();
-        held.links.insert((self.device, *network), (code, *bundle));
-        Ok(code)
+    ) -> Result<Option<InviteCode>, anyhow::Error> {
+        Ok(self.reach()?.change(self.device, tool, bundle, true))
     }
 }
 

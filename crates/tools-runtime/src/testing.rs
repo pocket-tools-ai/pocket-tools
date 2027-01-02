@@ -1,4 +1,9 @@
-use std::{collections::BTreeMap, path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
 use futures::{Stream, StreamExt};
 use serde_json::{Value, json};
@@ -8,7 +13,9 @@ pub use crate::personal_space::ToolRecord;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tool_node::ChangeRequestNews;
 
-use crate::{DataFolder, PublishedCheck, ToolEvent, ToolEventKind, ToolsChange, ToolsRuntime};
+use crate::{
+    AvatarChange, DataFolder, PublishedCheck, ToolEvent, ToolEventKind, ToolsChange, ToolsRuntime,
+};
 pub use tool_node::testing::until;
 
 pub async fn wait_for_changes(
@@ -123,6 +130,16 @@ impl Device {
 
     pub fn author(&self) -> Author {
         tool_node::author(&self.data_folder.credentials().unwrap().verifying_key())
+    }
+
+    /// What the person goes by in the app.
+    pub async fn set_name(&self, name: &str) {
+        self.tools
+            .create_identity_tool_once(shipped_identity_bundle())
+            .await
+            .unwrap();
+        let saving = self.tools.save_identity(name, AvatarChange::LeftAsItWas);
+        saving.await.unwrap();
     }
 
     pub async fn create(&self, files: TestTool) -> ToolId {
@@ -273,6 +290,29 @@ pub fn with_quantities() -> TestTool {
             r#"{ "type": "object", "required": ["text", "quantity"] }"#,
             b"export function validate(op) { return op.payload.text.trim().length > 0 && op.payload.quantity > 0; }",
         )
+}
+
+fn add_files_in(dir: &Path, root: &Path, files: &mut BTreeMap<String, Vec<u8>>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            add_files_in(&path, root, files);
+        } else {
+            let name = path.strip_prefix(root).unwrap().to_str().unwrap();
+            files.insert(name.to_string(), std::fs::read(&path).unwrap());
+        }
+    }
+}
+
+pub fn shipped_identity_files() -> BTreeMap<String, Vec<u8>> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../identity");
+    let mut files = BTreeMap::new();
+    add_files_in(&root, &root, &mut files);
+    files
+}
+
+pub fn shipped_identity_bundle() -> ToolBundle {
+    ToolBundle::new(shipped_identity_files()).unwrap()
 }
 
 pub async fn page_of(device: &Device, tool_id: ToolId) -> String {
