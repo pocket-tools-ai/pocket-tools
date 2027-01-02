@@ -446,7 +446,7 @@ export type Op = {
 	timestamp: number,
 } & WrittenOp;
 
-export type OpenRequest = { kind: "toolLink"; link: string } | { kind: "toolTheAppWasInstalledFor"; link: string } | { kind: "toolFile"; file: string } | { kind: "notification"; toolId: string; route: string | null } | { kind: "changeRequestNotification"; toolId: string; changeRequest: string } | 
+export type OpenRequest = { kind: "toolLink"; link: string } | { kind: "toolTheAppWasInstalledFor"; link: string } | { kind: "toolFile"; file: string } | { kind: "notification"; toolId: string; route: string | null } | { kind: "changeRequestNotification"; toolId: string; changeRequest: string } | { kind: "authorRequestNotification"; toolId: string } | 
 /**  From the tool's own window, which has no way to the coding agent. */
 { kind: "toolToFix"; toolId: string; request: string };
 

@@ -1,10 +1,10 @@
 //! A notification is not shown when the person is looking at the very place in the tool it would
 //! open; elsewhere in the tool, it still shows.
 
-pub mod change_requests;
 mod notified_operations;
 #[cfg(mobile)]
 pub mod push;
+pub mod requests;
 mod route_on_screen;
 mod tool_icon;
 

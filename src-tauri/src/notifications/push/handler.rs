@@ -1,11 +1,12 @@
 //! Runs in the app's process, with or without the app on screen.
 
-use std::{path::PathBuf, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 // What the plugin's macros expand to names them unqualified.
 use jni::{JNIEnv, objects::JClass};
+use tauri::Manager;
 use tauri_plugin_notification::{NotificationData, ReceivePushNotificationContext};
-use tool::{NetworkId, Notification, OpHash, ToolId, TopicId};
+use tool::{NetworkId, Notification, OpHash, Tool, ToolId, TopicId};
 
 use super::RUNNING_APP;
 use crate::{
@@ -13,6 +14,10 @@ use crate::{
     filesystem::FileSystem,
     notifications::{
         app_route, claim_notification, is_person_looking_at_route,
+        requests::{
+            Language, NotificationLanguage, NotificationOfRequest, claim_request_news,
+            notification_of,
+        },
         tool_icon::tool_icon_as_base64_png,
     },
 };
@@ -104,6 +109,9 @@ async fn notification_to_show_for_push(
 ) -> Result<Option<NotificationData>, Error> {
     let state = AppState::get_or_open(FileSystem::from_app_data_dir(data_dir)?).await?;
     let tool = state.tools.compiled_tool(pushed.tool_id()).await?;
+    if pushed.topic == tool.versions_topic_id() {
+        return request_to_show_for_push(pushed, state, tool).await;
+    }
     let bringing = state
         .tools
         .with_node(tool, async |node| {
@@ -134,6 +142,51 @@ async fn notification_to_show_for_push(
     Ok(Some(NotificationData {
         large_icon_bytes: tool_icon_as_base64_png(&state.tools, pushed.tool_id()).await,
         ..as_push_notification_data(pushed.tool_id(), notification)
+    }))
+}
+
+/// An author follows the versions topic for what is asked of them: the rest of what it has shows
+/// nothing.
+async fn request_to_show_for_push(
+    pushed: PushedOperation,
+    state: &AppState,
+    tool: Arc<Tool>,
+) -> Result<Option<NotificationData>, Error> {
+    let tool_id = pushed.tool_id();
+    let bringing = state
+        .tools
+        .with_node(tool, async |node| {
+            let once_valid = node.request_to_answer_once_valid(pushed.hash);
+            tokio::time::timeout(BRINGING_LIMIT, once_valid).await
+        })
+        .await?;
+    let Ok(request) = bringing else {
+        log::warn!("The operation {} a push named never came", pushed.hash);
+        return Ok(None);
+    };
+    let Some(request) = request? else {
+        log::info!("{} asks nothing of the person", pushed.hash);
+        return Ok(None);
+    };
+    let language = match RUNNING_APP.get() {
+        Some(app) => app.state::<NotificationLanguage>().get(),
+        None => Language::of_the_device(),
+    };
+    let notification = notification_of(&state.tools, tool_id, &request, language).await?;
+    if !claim_request_news(&state.notified, &request).await {
+        log::info!("{} was shown already", pushed.hash);
+        return Ok(None);
+    }
+    log::info!("Showing {}", pushed.hash);
+    let NotificationOfRequest { title, body, route } = notification;
+    Ok(Some(NotificationData {
+        large_icon_bytes: tool_icon_as_base64_png(&state.tools, tool_id).await,
+        route: Some(route),
+        title: Some(title),
+        body: Some(body),
+        icon: Some(NOTIFICATION_ICON.to_string()),
+        auto_cancel: true,
+        ..Default::default()
     }))
 }
 

@@ -281,14 +281,21 @@ impl ToolsRuntime {
         installed
     }
 
-    /// Opens no network.
-    pub fn followed_topics(
+    /// Opens no network. An author also follows what is asked of them, in the versions
+    /// topic.
+    pub async fn followed_topics(
         &self,
     ) -> Result<HashMap<tool::NetworkId, Vec<tool::TopicId>>, ToolsRuntimeError> {
         let mut followed = HashMap::new();
         for record in self.tool_records() {
             let dir = self.data_folder.network_dir(record.network_id)?;
-            followed.insert(record.network_id, tool_node::subscribed_topics_in(&dir)?);
+            let mut topics = tool_node::subscribed_topics_in(&dir)?;
+            if let Ok(tool) = self.compiled_tool(record.tool_id()).await
+                && self.is_author(&tool)?
+            {
+                topics.push(tool.versions_topic_id());
+            }
+            followed.insert(record.network_id, topics);
         }
         Ok(followed)
     }

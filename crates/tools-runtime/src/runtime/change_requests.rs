@@ -6,7 +6,7 @@ use std::{collections::HashSet, sync::atomic::Ordering, time::Duration};
 use futures::StreamExt;
 use serde::Serialize;
 use tool::{BundleHash, OpHash, ToolBundle, ToolId};
-use tool_node::{BundlesToMerge, ChangeRequestInfo, ChangeRequestNews, KnownVersions, ToolNode};
+use tool_node::{BundlesToMerge, ChangeRequestInfo, KnownVersions, RequestNews, ToolNode};
 use tool_store::{MAX_SUMMARY_CHARS, MAX_TITLE_CHARS, RequestState};
 
 use super::{
@@ -60,10 +60,13 @@ impl ToolsRuntime {
             before.as_ref() != Some(&known)
         });
         if let Some(before) = before {
-            if !known.has_same_authors(&before) && known.is_author() {
-                self.start_leading_invite_link_to_newest_version(tool_id);
+            if !known.has_same_authors(&before) {
+                self.followed_topics_may_have_changed.send_replace(());
+                if known.is_author() {
+                    self.start_leading_invite_link_to_newest_version(tool_id);
+                }
             }
-            self.tell_change_request_news(tool_id, known.change_request_news_since(&before));
+            self.tell_request_news(tool_id, known.request_news_since(&before));
         }
         Ok(())
     }
@@ -74,15 +77,15 @@ impl ToolsRuntime {
     }
 
     /// Not of an answer the person has seen, or put away, on another device.
-    fn tell_change_request_news(&self, tool_id: ToolId, news: Vec<ChangeRequestNews>) {
+    fn tell_request_news(&self, tool_id: ToolId, news: Vec<RequestNews>) {
         let looked_at = self.change_requests_looked_at(tool_id);
         for news in news {
-            if let ChangeRequestNews::MineAnswered { hash, .. } = &news
+            if let RequestNews::MineAnswered { hash, .. } = &news
                 && looked_at.contains(hash)
             {
                 continue;
             }
-            let kind = ToolEventKind::ChangeRequestNews(news);
+            let kind = ToolEventKind::RequestNews(news);
             let _ = self.tool_events.send(ToolEvent { tool_id, kind });
         }
     }

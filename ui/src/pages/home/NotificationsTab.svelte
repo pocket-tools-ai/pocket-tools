@@ -121,7 +121,7 @@
 					title={request.name}
 					footer={m.author_request_for_tool({ tool: tool.name })}
 					data-testid="notifications-author-request"
-					onClick={() => showAuthors(tool)}
+					onClick={() => showAuthors(tool.id)}
 				>
 					{#snippet media()}<AuthorAvatar avatar={request.avatar} />{/snippet}
 				</ListItem>

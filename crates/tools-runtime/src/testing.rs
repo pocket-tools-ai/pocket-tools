@@ -11,7 +11,7 @@ use tool::{Author, BundleHash, OpHash, ToolBundle, ToolId, testing::TestTool};
 
 pub use crate::personal_space::ToolRecord;
 use tokio::sync::mpsc::UnboundedReceiver;
-use tool_node::ChangeRequestNews;
+use tool_node::RequestNews;
 
 use crate::{
     AvatarChange, DataFolder, PublishedCheck, ToolEvent, ToolEventKind, ToolsChange, ToolsRuntime,
@@ -111,18 +111,18 @@ impl Device {
     }
 
     /// What the runtime told of change requests since this was last asked.
-    pub fn change_request_news(&self) -> Vec<ChangeRequestNews> {
+    pub fn request_news(&self) -> Vec<RequestNews> {
         let mut events = self.tool_events.lock().unwrap();
         let mut news = Vec::new();
         while let Ok(ToolEvent { kind, .. }) = events.try_recv() {
-            if let ToolEventKind::ChangeRequestNews(told) = kind {
+            if let ToolEventKind::RequestNews(told) = kind {
                 news.push(told);
             }
         }
         news
     }
 
-    /// From then on, `change_request_news` tells nothing.
+    /// From then on, `request_news` tells nothing.
     pub fn take_tool_events(&self) -> UnboundedReceiver<ToolEvent> {
         let (_, nothing) = tokio::sync::mpsc::unbounded_channel();
         std::mem::replace(&mut *self.tool_events.lock().unwrap(), nothing)

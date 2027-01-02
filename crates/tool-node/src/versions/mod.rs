@@ -9,7 +9,7 @@ mod updates;
 
 pub use authors::{AuthorInfo, AuthorRequestInfo, MyProfile};
 pub use bundles_to_merge::BundlesToMerge;
-pub use known::{ChangeRequestInfo, ChangeRequestNews, KnownVersions};
+pub use known::{ChangeRequestInfo, KnownVersions, RequestNews};
 pub use merging::VersionToMerge;
 pub use refusal::VersionRefusal;
 pub use updates::{

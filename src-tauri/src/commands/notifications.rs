@@ -4,7 +4,7 @@ use tools_runtime::ToolsRuntime;
 
 use crate::notifications::{
     RouteOnScreenRequests,
-    change_requests::{Language, NotificationLanguage},
+    requests::{Language, NotificationLanguage},
 };
 
 /// The page's, so what the app says in a notification is in the language it shows.

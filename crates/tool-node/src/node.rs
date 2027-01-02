@@ -18,7 +18,8 @@ use tool::{
 use tool_store::{Database, StoreError, StoreEvent, ToolStore, Topic};
 
 use crate::{
-    Blobs, NodeEvent, NodeEvents, Relays, ToolBlobs, ToolNodeError, ToolTopic, VersionsTopic,
+    Blobs, NodeEvent, NodeEvents, Relays, RequestNews, ToolBlobs, ToolNodeError, ToolTopic,
+    VersionsTopic,
     events::NODE_EVENTS_BUFFER,
     open_topic::{OpenTopics, Task},
     p2panda_ids::author,
@@ -259,6 +260,21 @@ impl ToolNode {
                 std::future::pending::<()>().await;
             }
         }
+    }
+
+    /// As `notification_once_valid`, for an operation in the versions topic: what it
+    /// asks of this author, if anything.
+    pub async fn request_to_answer_once_valid(
+        &self,
+        hash: OpHash,
+    ) -> Result<Option<RequestNews>, ToolNodeError> {
+        let mut events = self.store.events();
+        while !self.store.versions.is_valid(&hash)? {
+            if let Err(broadcast::error::RecvError::Closed) = events.recv().await {
+                std::future::pending::<()>().await;
+            }
+        }
+        Ok(self.versions().request_to_answer(hash).await?)
     }
 
     pub async fn subscribe_to_open_topic(

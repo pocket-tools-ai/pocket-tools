@@ -19,5 +19,5 @@ pub use runtime::{
     ToolsChange, ToolsRuntime, ToolsRuntimeError, ToolsSnapshot, UndecidedCall, run_blocking,
 };
 pub use tool_node::{
-    AuthorInfo, AuthorRequestInfo, BundlesToMerge, ChangeRequestInfo, ChangeRequestNews,
+    AuthorInfo, AuthorRequestInfo, BundlesToMerge, ChangeRequestInfo, RequestNews,
 };

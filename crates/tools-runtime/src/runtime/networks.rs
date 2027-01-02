@@ -11,7 +11,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 use tool::{Notification, OpHash, Tool, ToolId, queries_and_mutations::ReadByQuery};
-use tool_node::{ChangeRequestNews, NewestVersionCheck, NodeEvent, ToolNode, ToolNodeConfig};
+use tool_node::{NewestVersionCheck, NodeEvent, RequestNews, ToolNode, ToolNodeConfig};
 use tool_store::StoreEvent;
 
 use super::{ToolsRuntime, ToolsRuntimeError, locked};
@@ -33,7 +33,7 @@ pub enum ToolEventKind {
         hash: OpHash,
         notification: Notification,
     },
-    ChangeRequestNews(ChangeRequestNews),
+    RequestNews(RequestNews),
     /// Something that a query its page follows read in another tool changed.
     FollowedQueryOutdated {
         followed_as: String,
@@ -633,7 +633,7 @@ mod tests {
             .await
             .expect("it is told while the tool is open")
             .unwrap();
-        let followed = device.tools.followed_topics().unwrap();
+        let followed = device.tools.followed_topics().await.unwrap();
         assert!(
             followed[&device.tools.tool_record(compra).unwrap().network_id].contains(&topic.id())
         );

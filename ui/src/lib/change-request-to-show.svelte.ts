@@ -4,11 +4,11 @@ type ChangeRequestToShow = { toolId: string; hash: string };
 
 let toShow = $state<ChangeRequestToShow>();
 
-/** Home shows it in the change requests' tab, from wherever the person is. */
+/** Home shows it among the notifications, from wherever the person is. */
 export function showChangeRequest(toolId: string, hash: string) {
 	const { router } = f7.views.main;
 	if (router.currentRoute.path !== '/') router.back('/', { force: true });
-	f7.tab.show('#home-requests');
+	f7.tab.show('#home-notifications');
 	toShow = { toolId, hash };
 }
 

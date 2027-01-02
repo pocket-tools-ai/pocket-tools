@@ -886,6 +886,11 @@ impl VersionsStore {
             .collect())
     }
 
+    pub fn is_valid(&self, hash: &OpHash) -> Result<bool, StoreError> {
+        let stored = op_with_hash(&self.database.lock().connection, hash)?;
+        Ok(stored.is_some_and(|stored| stored.status == Status::Valid))
+    }
+
     /// Also those of people who are its authors by now.
     pub fn author_requests(&self) -> Result<Vec<AuthorRequest>, StoreError> {
         Ok(author_requests_oldest_first(

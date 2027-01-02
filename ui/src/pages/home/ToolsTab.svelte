@@ -205,7 +205,7 @@
 			popoverClose
 			title={m.tool_authors()}
 			data-testid="tool-menu-authors"
-			onClick={() => toolOfTheMenu && showAuthors(toolOfTheMenu)}
+			onClick={() => toolOfTheMenu && showAuthors(toolOfTheMenu.id)}
 		>
 			{#snippet media()}
 				<MdiIcon path={mdiAccountMultipleOutline} size={22} />

@@ -13,7 +13,10 @@ use tool::{OpHash, ToolId};
 use crate::{
     commands::CommandError,
     links::tool_link_in_referrer,
-    notifications::{change_requests::parse_requests_route, parse_app_route},
+    notifications::{
+        parse_app_route,
+        requests::{parse_authors_route, parse_requests_route},
+    },
     opened_tool_files::is_tool_file,
 };
 
@@ -40,6 +43,9 @@ pub enum OpenRequest {
     ChangeRequestNotification {
         tool_id: ToolId,
         change_request: OpHash,
+    },
+    AuthorRequestNotification {
+        tool_id: ToolId,
     },
     /// From the tool's own window, which has no way to the coding agent.
     ToolToFix {
@@ -213,6 +219,9 @@ impl NotificationTap {
                 tool_id,
                 change_request,
             });
+        }
+        if let Some(tool_id) = parse_authors_route(tapped_route) {
+            return Some(OpenRequest::AuthorRequestNotification { tool_id });
         }
         let (tool_id, route) = parse_app_route(tapped_route)?;
         Some(OpenRequest::Notification { tool_id, route })

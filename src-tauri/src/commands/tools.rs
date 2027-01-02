@@ -7,7 +7,7 @@ use super::{CommandError, run_and_report_changed_tools};
 
 use crate::{
     changed::WithWhatChanged, cloning::clone_tool as clone_as, links,
-    notifications::change_requests::Language, opened_tool_files, pending_installs::PendingInstalls,
+    notifications::requests::Language, opened_tool_files, pending_installs::PendingInstalls,
 };
 use tools_runtime::{
     AuthorRequestInfo, ChangeRequestInfo, CheckedTool, MyChangeRequest, OpenedInvite,

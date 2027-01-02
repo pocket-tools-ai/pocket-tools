@@ -490,9 +490,12 @@ name, in the language the app shows (Catalan or English):
   «Fons vermell»" or "S'ha rebutjat…" ("Your proposal «Fons vermell» was
   accepted", "…was declined");
 - to the author, when a new request arrives: "T'han proposat un canvi:
-  «Fons vermell»" ("You've been proposed a change: «Fons vermell»").
+  «Fons vermell»" ("You've been proposed a change: «Fons vermell»");
+- to the authors, when someone asks to be one: "Joan vol ser autor d'aquesta
+  eina" ("Joan wants to be an author of this tool"). Tapping it opens
+  **Autors**.
 
-Without a title, the «…» is left out. Tapping one opens the tab, with that
+Without a title, the «…» is left out. Tapping one of a change opens the tab, with that
 request's sheet. `tools-runtime` finds these as it reads what is known of a
 tool's versions again: what changed since the read before is news, and the
 first read of a tool since the app started is only what was known already, so
@@ -501,9 +504,11 @@ what happened to it on this device, claimed with the operations it notified
 (which the app keeps across restarts). The page tells the app which language
 it shows as it starts.
 
-While the app is closed nothing is told: there is no push for these. The
-answer, or the request, is noticed at the next start or return to the
-foreground, when the app catches up.
+**While the app is closed, an author is told by a push** on Android of both kinds
+of request: an author's device follows `$versions` at the relay, as it does the
+topics of its tools. Whatever else is written there wakes it too, and shows
+nothing. Nobody else follows it, so an answer is noticed at the next start or
+return to the foreground, when the app catches up.
 
 #### Looking at one
 
@@ -610,15 +615,12 @@ name. Once it is cloned the app goes back to the launcher, where the clone is.
 - **Changing someone else's tool for oneself alone.** It would run something
   its author never published, to be merged with every version they publish
   after. Whoever wants the tool another way proposes it, or clones it.
-- **Hearing of requests while the app is closed.** The author hears of them
-  when the app starts or comes back to the foreground. Anything sooner
-  needs a push service.
+- **Hearing of an answer while the app is closed.** Whoever asked hears of it
+  when the app starts or comes back to the foreground.
 - **Blocking and spam**, and any limit on how many strangers can send
   requests to a tool anyone can install. Comes with p2panda's own blocking.
 - **A lost author key.** If no other author is left, the tool can't have new
   versions; it can be cloned.
-- **Telling of who wants to be an author by a notification.** It waits in
-  **Notificacions**, and counts in its badge.
 - **Carrying a tool's operations into a clone.** Writing the original's
   operations again loses who wrote them and breaks the hashes payloads refer
   to each other by; keeping them as they were means a network accepting another's

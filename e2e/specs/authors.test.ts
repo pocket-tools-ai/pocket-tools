@@ -103,6 +103,13 @@ describe('a tool with several authors, from asking to be one to merging what two
 			() => badge().isExisting(),
 			'his request never arrived',
 		);
+		await marta.browser.waitUntil(
+			async () =>
+				(await devices.desktop('marta')).shown.some(({ body }) =>
+					body.startsWith('joan '),
+				),
+			{ timeoutMsg: 'her desktop never told of his request' },
+		);
 		await marta.$('home-tab-notifications').click();
 		await marta.untilPage('notifications-tab');
 		const request = marta.$('notifications-author-request');

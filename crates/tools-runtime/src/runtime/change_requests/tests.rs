@@ -3,8 +3,8 @@ use tool_node::OpHash;
 use tool_store::RequestState;
 
 use crate::{
-    BundlesToMerge, ChangeRequestInfo, ChangeRequestNews, MyChangeRequest, RequestWording,
-    ToolsChange, ToolsRuntimeError,
+    BundlesToMerge, ChangeRequestInfo, MyChangeRequest, RequestNews, RequestWording, ToolsChange,
+    ToolsRuntimeError,
     testing::{
         Device, MemRelay, add_item, page_of, record, reopen_on_newer_version, restyled,
         shopping_list, until, until_items, wait_for_changes, with_quantities,
@@ -415,12 +415,12 @@ async fn the_author_hears_once_of_a_request_and_whoever_asked_once_of_its_answer
     let change_request = ask_for(&joan, joans, restyled()).await;
 
     until_to_answer(&marta, compra, |to_answer| !to_answer.is_empty()).await;
-    let arrived = ChangeRequestNews::ArrivedToAnswer {
+    let arrived = RequestNews::ArrivedToAnswer {
         hash: change_request,
         title: "Llista".to_string(),
     };
-    assert_eq!(marta.change_request_news(), [arrived]);
-    assert_eq!(joan.change_request_news(), []);
+    assert_eq!(marta.request_news(), [arrived]);
+    assert_eq!(joan.request_news(), []);
     marta
         .tools
         .decline_change_request(compra, change_request)
@@ -428,15 +428,15 @@ async fn the_author_hears_once_of_a_request_and_whoever_asked_once_of_its_answer
         .unwrap();
     until_my_request_is(&joan, joans, RequestState::Declined).await;
 
-    let answered = ChangeRequestNews::MineAnswered {
+    let answered = RequestNews::MineAnswered {
         hash: change_request,
         title: "Llista".to_string(),
         state: RequestState::Declined,
     };
-    assert_eq!(joan.change_request_news(), [answered]);
+    assert_eq!(joan.request_news(), [answered]);
     open_until_versions_arrive(&joan, joans).await;
-    assert_eq!(joan.change_request_news(), []);
-    assert_eq!(marta.change_request_news(), []);
+    assert_eq!(joan.request_news(), []);
+    assert_eq!(marta.request_news(), []);
     marta.close().await;
     joan.close().await;
 }
@@ -458,11 +458,11 @@ async fn only_an_answer_is_marked_seen_and_one_known_at_start_is_not_told_again(
     assert!(!is_seen(&joan).await);
     accept(&marta, compra, change_request).await;
     until_my_request_is(&joan, joans, RequestState::Accepted).await;
-    assert_eq!(joan.change_request_news().len(), 1);
+    assert_eq!(joan.request_news().len(), 1);
 
     joan.as_if_started_again().await;
     open_until_versions_arrive(&joan, joans).await;
-    assert_eq!(joan.change_request_news(), []);
+    assert_eq!(joan.request_news(), []);
     assert!(!is_seen(&joan).await);
     joan.tools
         .mark_change_request_answers_seen(joans, vec![change_request])
@@ -490,9 +490,9 @@ async fn an_answer_that_arrives_after_the_app_starts_again_is_told() {
         .await
         .unwrap();
     until_my_request_is(&joan, joans, RequestState::Declined).await;
-    let told = joan.change_request_news();
+    let told = joan.request_news();
     assert!(
-        matches!(&told[..], [ChangeRequestNews::MineAnswered { hash, .. }] if *hash == change_request),
+        matches!(&told[..], [RequestNews::MineAnswered { hash, .. }] if *hash == change_request),
         "{told:?}"
     );
     marta.close().await;

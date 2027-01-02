@@ -10,7 +10,7 @@
 use reqwest::Url;
 use tool::InviteCode;
 
-use crate::notifications::change_requests::Language;
+use crate::notifications::requests::Language;
 
 pub const PUBLIC_VIEWER: &str = "https://tool.pockettools.ai";
 pub const CATALAN_VIEWER: &str = "https://eina.einesdebutxaca.cat";

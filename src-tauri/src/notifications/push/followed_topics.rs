@@ -1,5 +1,5 @@
 //! The relay wakes a device only for the topics it named, so it names those of every installed
-//! tool, open or not.
+//! tool, open or not, and the versions topic of those the person is an author of.
 
 use std::{collections::HashMap, time::Duration};
 
@@ -57,7 +57,7 @@ async fn send_followed_topics(
     supabase: &Supabase,
     told: &mut Option<HashMap<NetworkId, Vec<TopicId>>>,
 ) -> Result<(), Error> {
-    let followed = tools.followed_topics()?;
+    let followed = tools.followed_topics().await?;
     if told.as_ref() == Some(&followed) {
         return Ok(());
     }

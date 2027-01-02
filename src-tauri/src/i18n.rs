@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 const CATALAN: &str = "ca";
-const ENGLISH: &str = "en";
+pub const ENGLISH: &str = "en";
 
 const PAGE_MESSAGES: [(&str, &str); 2] = [
     (CATALAN, include_str!("../../ui/messages/ca.json")),
@@ -19,9 +19,15 @@ pub fn init_i18n() {
         let namespaces = HashMap::from([("home".to_string(), messages)]);
         (language.to_string(), namespaces)
     });
-    let language = sys_locale::get_locale().map_or(CATALAN, |locale| supported_language(&locale));
-    sonix_i18n::init(HashMap::from(messages), Some(language.to_string()))
-        .expect("both languages have the same messages");
+    sonix_i18n::init(
+        HashMap::from(messages),
+        Some(language_of_the_device().to_string()),
+    )
+    .expect("both languages have the same messages");
+}
+
+pub fn language_of_the_device() -> &'static str {
+    sys_locale::get_locale().map_or(CATALAN, |locale| supported_language(&locale))
 }
 
 /// Catalan for the rest, as the page falls back to.

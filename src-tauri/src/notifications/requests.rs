@@ -1,4 +1,4 @@
-//! Change requests are the app's own, not a tool's: what their notifications say is worded here,
+//! Requests, to change a tool or to be its author, are the app's own, not a tool's: what their notifications say is worded here,
 //! in the language the launcher's page shows.
 
 use std::sync::Mutex;
@@ -7,7 +7,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Manager, Url};
 use tool::{OpHash, ToolId};
 use tool_store::RequestState;
-use tools_runtime::{ChangeRequestNews, ToolsRuntime};
+use tools_runtime::{RequestNews, ToolsRuntime, ToolsRuntimeError};
 
 use super::{NotifiedOperations, claim_notification_of, show_notification};
 
@@ -21,6 +21,17 @@ pub enum Language {
     English,
 }
 
+impl Language {
+    /// For when the page has not run to say which it shows.
+    #[cfg(target_os = "android")]
+    pub fn of_the_device() -> Self {
+        match crate::i18n::language_of_the_device() {
+            crate::i18n::ENGLISH => Language::English,
+            _ => Language::Catalan,
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct NotificationLanguage(Mutex<Language>);
 
@@ -32,7 +43,7 @@ impl NotificationLanguage {
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = language;
     }
 
-    fn get(&self) -> Language {
+    pub fn get(&self) -> Language {
         *self
             .0
             .lock()
@@ -41,44 +52,67 @@ impl NotificationLanguage {
 }
 
 /// Once per request and what happened to it, on this device.
-pub async fn show_change_request_news(app: &AppHandle, tool_id: ToolId, news: ChangeRequestNews) {
-    let change_request = news.change_request();
-    let notified = app.state::<NotifiedOperations>();
-    if !claim_notification_of(&notified, &change_request, claim_tag(&news)).await {
+pub async fn show_request_news(app: &AppHandle, tool_id: ToolId, news: RequestNews) {
+    if !claim_request_news(&app.state::<NotifiedOperations>(), &news).await {
         return;
     }
-    let tool_name = match app.state::<ToolsRuntime>().tool_info(tool_id).await {
-        Ok(tool) => tool.manifest.map(|manifest| manifest.name),
-        Err(error) => {
-            log::warn!("{tool_id}, whose change request this is, can't be read: {error}");
-            return;
+    let language = app.state::<NotificationLanguage>().get();
+    match notification_of(&app.state::<ToolsRuntime>(), tool_id, &news, language).await {
+        Ok(NotificationOfRequest { title, body, route }) => {
+            show_notification(app, tool_id, &title, &body, route, None).await
         }
-    };
-    let body = body_of(&news, app.state::<NotificationLanguage>().get());
-    let route = requests_route(tool_id, change_request);
-    let title = tool_name.unwrap_or_default();
-    show_notification(app, tool_id, &title, &body, route, None).await;
+        Err(error) => log::warn!("{tool_id}, whose request this is, can't be read: {error}"),
+    }
 }
 
-fn claim_tag(news: &ChangeRequestNews) -> &'static [u8] {
+/// False if it was claimed before.
+pub async fn claim_request_news(notified: &NotifiedOperations, news: &RequestNews) -> bool {
+    claim_notification_of(notified, &news.request(), claim_tag(news)).await
+}
+
+pub struct NotificationOfRequest {
+    pub title: String,
+    pub body: String,
+    /// What a tap on it opens in the app.
+    pub route: String,
+}
+
+pub async fn notification_of(
+    tools: &ToolsRuntime,
+    tool_id: ToolId,
+    news: &RequestNews,
+    language: Language,
+) -> Result<NotificationOfRequest, ToolsRuntimeError> {
+    let manifest = tools.tool_info(tool_id).await?.manifest;
+    Ok(NotificationOfRequest {
+        title: manifest.map(|manifest| manifest.name).unwrap_or_default(),
+        body: body_of(news, language),
+        route: match news {
+            RequestNews::WantsToBeAuthor { .. } => authors_route(tool_id),
+            _ => requests_route(tool_id, news.request()),
+        },
+    })
+}
+
+fn claim_tag(news: &RequestNews) -> &'static [u8] {
     match news {
-        ChangeRequestNews::ArrivedToAnswer { .. } => b"arrived",
-        ChangeRequestNews::MineAnswered {
+        RequestNews::ArrivedToAnswer { .. } | RequestNews::WantsToBeAuthor { .. } => b"arrived",
+        RequestNews::MineAnswered {
             state: RequestState::Accepted,
             ..
         } => b"accepted",
-        ChangeRequestNews::MineAnswered { .. } => b"declined",
+        RequestNews::MineAnswered { .. } => b"declined",
     }
 }
 
-fn body_of(news: &ChangeRequestNews, language: Language) -> String {
+fn body_of(news: &RequestNews, language: Language) -> String {
     use Language::{Catalan, English};
     let quoted = |title: &str| match title.trim() {
         "" => String::new(),
         title => format!(" «{title}»"),
     };
     match news {
-        ChangeRequestNews::ArrivedToAnswer { title, .. } => {
+        RequestNews::ArrivedToAnswer { title, .. } => {
             let title = match title.trim() {
                 "" => String::new(),
                 title => format!(": «{title}»"),
@@ -88,7 +122,11 @@ fn body_of(news: &ChangeRequestNews, language: Language) -> String {
                 English => format!("You've been proposed a change{title}"),
             }
         }
-        ChangeRequestNews::MineAnswered { title, state, .. } => {
+        RequestNews::WantsToBeAuthor { name, .. } => match language {
+            Catalan => format!("{name} vol ser autor d'aquesta eina"),
+            English => format!("{name} wants to be an author of this tool"),
+        },
+        RequestNews::MineAnswered { title, state, .. } => {
             let title = quoted(title);
             let is_accepted = *state == RequestState::Accepted;
             match (language, is_accepted) {
@@ -105,6 +143,16 @@ fn body_of(news: &ChangeRequestNews, language: Language) -> String {
 /// a tap on it is told to the page as an `OpenRequest::ChangeRequest`.
 pub fn requests_route(tool_id: ToolId, change_request: OpHash) -> String {
     format!("/requests/?tool={tool_id}&request={change_request}")
+}
+
+/// The page that `ui/src/routes.ts` has for a tool's authors, where the request is answered.
+fn authors_route(tool_id: ToolId) -> String {
+    format!("/tool/{tool_id}/authors/")
+}
+
+pub fn parse_authors_route(route: &str) -> Option<ToolId> {
+    let tool_id = route.strip_prefix("/tool/")?.strip_suffix("/authors/")?;
+    tool_id.parse().ok()
 }
 
 pub fn parse_requests_route(route: &str) -> Option<(ToolId, OpHash)> {
@@ -126,18 +174,25 @@ pub fn parse_requests_route(route: &str) -> Option<(ToolId, OpHash)> {
 mod tests {
     use super::*;
 
-    fn answered(title: &str, state: RequestState) -> ChangeRequestNews {
-        ChangeRequestNews::MineAnswered {
+    fn answered(title: &str, state: RequestState) -> RequestNews {
+        RequestNews::MineAnswered {
             hash: OpHash::from([1; 32]),
             title: title.to_string(),
             state,
         }
     }
 
-    fn arrived(title: &str) -> ChangeRequestNews {
-        ChangeRequestNews::ArrivedToAnswer {
+    fn arrived(title: &str) -> RequestNews {
+        RequestNews::ArrivedToAnswer {
             hash: OpHash::from([1; 32]),
             title: title.to_string(),
+        }
+    }
+
+    fn wants_to_be_author(name: &str) -> RequestNews {
+        RequestNews::WantsToBeAuthor {
+            hash: OpHash::from([1; 32]),
+            name: name.to_string(),
         }
     }
 
@@ -182,6 +237,16 @@ mod tests {
                 "You've been proposed a change: «Fons vermell»",
             ),
             (arrived(""), Catalan, "T'han proposat un canvi"),
+            (
+                wants_to_be_author("Joan"),
+                Catalan,
+                "Joan vol ser autor d'aquesta eina",
+            ),
+            (
+                wants_to_be_author("Joan"),
+                English,
+                "Joan wants to be an author of this tool",
+            ),
         ];
         for (news, language, expected) in worded {
             assert_eq!(body_of(&news, language), expected);
@@ -208,5 +273,14 @@ mod tests {
             Some((tool_id, change_request))
         );
         assert_eq!(parse_requests_route(&format!("/tool/{tool_id}/")), None);
+    }
+
+    #[test]
+    fn a_tap_on_who_wants_to_be_an_author_names_the_tool() {
+        let tool_id = ToolId::from([2; 32]);
+        assert_eq!(parse_authors_route(&authors_route(tool_id)), Some(tool_id));
+        for elsewhere in [format!("/tool/{tool_id}/"), "/tool/x/authors/".to_string()] {
+            assert_eq!(parse_authors_route(&elsewhere), None);
+        }
     }
 }

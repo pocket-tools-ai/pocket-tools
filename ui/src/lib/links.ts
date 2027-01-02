@@ -21,6 +21,7 @@ import { mutate } from './queries/client';
 import { jpegUrl } from './queries/identity';
 import { openEditorToFix } from './show-editor';
 import { showTool } from './show-tool';
+import { showAuthors } from './tool-actions';
 
 const MOST_AVATARS = 3;
 
@@ -149,6 +150,8 @@ async function handleOpenRequest(opened: OpenRequest) {
 			return void (await installFromFile(opened.file));
 		case 'notification':
 			return showTool(opened.toolId, opened.route ?? undefined);
+		case 'authorRequestNotification':
+			return showAuthors(opened.toolId);
 		case 'changeRequestNotification':
 			return showChangeRequest(opened.toolId, opened.changeRequest);
 		case 'toolToFix':

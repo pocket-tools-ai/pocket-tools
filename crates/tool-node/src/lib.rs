@@ -36,7 +36,7 @@ pub use tool::{OpHash, TopicId};
 pub use tool_relay::{BlobRelay, Relays};
 pub use topics::ToolTopic;
 pub use versions::{
-    AuthorInfo, AuthorRequestInfo, BundlesToMerge, ChangeRequestInfo, ChangeRequestNews,
-    KnownVersions, MyProfile, NewestVersionCheck, PublishedBy, VersionRefusal, VersionToMerge,
-    VersionsTopic, WhyVersionIsRefused, look_at_published_in_temporary_node,
+    AuthorInfo, AuthorRequestInfo, BundlesToMerge, ChangeRequestInfo, KnownVersions, MyProfile,
+    NewestVersionCheck, PublishedBy, RequestNews, VersionRefusal, VersionToMerge, VersionsTopic,
+    WhyVersionIsRefused, look_at_published_in_temporary_node,
 };

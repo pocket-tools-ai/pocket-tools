@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::*;
 use crate::{
-    AvatarChange, OpenedInvite, ToolsChange,
+    AvatarChange, OpenedInvite, RequestNews, ToolsChange,
     testing::{
         Device, MemRelay, page_of, record, reopen_on_newer_version, restyled, shopping_list, until,
         wait_for_changes,
@@ -245,5 +245,46 @@ async fn who_made_it_may_leave_it_to_the_others() {
     assert!(matches!(leaving, Err(ToolsRuntimeError::Refused(_))));
     let publishing = marta.tools.publish_new_version(compra, restyled().bundle());
     assert!(publishing.await.is_err());
+    both.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_author_is_told_once_of_who_wants_to_be_one_and_is_pushed_what_they_ask() {
+    let both = Box::pin(MartaAndJoan::new()).await;
+    let (marta, joan, compra) = (&both.marta, &both.joan, both.compra);
+    let is_pushed_requests = async |device: &Device| {
+        let tool = device.tools.compiled_tool(compra).await.unwrap();
+        let followed = device.tools.followed_topics().await.unwrap();
+        followed[&tool.network_id()].contains(&tool.versions_topic_id())
+    };
+    assert!(is_pushed_requests(marta).await);
+    assert!(!is_pushed_requests(joan).await);
+
+    let_sync(marta, compra).await;
+    joan.tools.ask_to_be_author(compra).await.unwrap();
+    let hash = both.until_marta_is_asked().await.hash;
+    let asked = RequestNews::WantsToBeAuthor {
+        hash,
+        name: "Joan".to_string(),
+    };
+    assert_eq!(marta.request_news(), std::slice::from_ref(&asked));
+    assert_eq!(joan.request_news(), []);
+    let asked_of = async |device: &Device| {
+        let tool = device.tools.compiled_tool(compra).await.unwrap();
+        let asking = device.tools.with_node(tool, async |node| {
+            node.request_to_answer_once_valid(hash).await.unwrap()
+        });
+        asking.await.unwrap()
+    };
+    assert_eq!(asked_of(marta).await, Some(asked));
+    assert_eq!(asked_of(joan).await, None);
+
+    let told = joan.tools.followed_topics_may_have_changed();
+    marta.tools.accept_author(compra, hash).await.unwrap();
+    both.until_authors(joan, 2).await;
+    assert!(told.has_changed().unwrap());
+    assert!(is_pushed_requests(joan).await);
+    assert_eq!(asked_of(marta).await, None);
+    assert_eq!(marta.request_news(), []);
     both.close().await;
 }
