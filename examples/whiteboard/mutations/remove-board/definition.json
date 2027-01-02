@@ -1,0 +1,16 @@
+{
+	"name": "remove-board",
+	"description": "Removes a board",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"board"
+		],
+		"properties": {
+			"board": {
+				"type": "string"
+			}
+		}
+	}
+}

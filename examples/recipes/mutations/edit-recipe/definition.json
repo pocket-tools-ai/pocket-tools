@@ -1,0 +1,54 @@
+{
+	"name": "edit-recipe",
+	"description": "Changes what it is given of a recipe. `withoutPicture` takes its photo away",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"recipe"
+		],
+		"properties": {
+			"recipe": {
+				"type": "string"
+			},
+			"title": {
+				"type": "string"
+			},
+			"servings": {
+				"type": "integer"
+			},
+			"ingredients": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"name"
+					],
+					"properties": {
+						"name": {
+							"type": "string"
+						},
+						"quantity": {
+							"type": "number"
+						},
+						"unit": {
+							"type": "string"
+						}
+					}
+				}
+			},
+			"steps": {
+				"type": "array",
+				"items": {
+					"type": "string"
+				}
+			},
+			"picture": {
+				"type": "object"
+			},
+			"withoutPicture": {
+				"const": true
+			}
+		}
+	}
+}

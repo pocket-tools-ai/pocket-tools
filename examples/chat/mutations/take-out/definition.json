@@ -1,0 +1,20 @@
+{
+	"name": "take-out",
+	"description": "Takes someone out of a conversation. Anyone may go, and an admin may take out others",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"conversation",
+			"person"
+		],
+		"properties": {
+			"conversation": {
+				"type": "string"
+			},
+			"person": {
+				"type": "string"
+			}
+		}
+	}
+}

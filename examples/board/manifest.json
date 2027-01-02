@@ -1,0 +1,12 @@
+{
+	"name": "Tauler",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"events",
+		"export-board",
+		"tasks"
+	],
+	"exportedMutations": [
+		"add-tasks"
+	]
+}

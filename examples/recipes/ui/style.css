@@ -1,0 +1,66 @@
+/* A photo fills its place, whatever its shape, over the icon that shows until it is there. */
+.picture {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 4 / 3;
+	border-radius: var(--f7-list-inset-border-radius);
+	overflow: hidden;
+	color: var(--f7-list-item-footer-text-color);
+	background: rgba(128, 128, 128, 0.15);
+}
+
+.picture img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.item-media .picture {
+	--f7-list-item-media-icons-margin: 0px;
+	width: 72px;
+	aspect-ratio: 1;
+	border-radius: 12px;
+}
+
+/* Framework7's are 40px wide: as large as each platform asks of what is tapped. */
+.stepper-button-minus,
+.stepper-button-plus {
+	width: 48px;
+}
+
+/* The same, without making the title taller. */
+.title-with-link .link {
+	min-width: 48px;
+	min-height: 48px;
+	margin: -16px 0;
+	justify-content: flex-end;
+}
+
+/* Several fields in one row, which Framework7 has only one by one. */
+.ingredient-inputs,
+.step-inputs {
+	display: grid;
+	grid-template-columns: 1fr 1fr 48px;
+	column-gap: 8px;
+}
+
+.written-first {
+	grid-column: 1 / 3;
+}
+
+.ingredient-inputs .item-input-error-message {
+	grid-column: 1 / -1;
+}
+
+.ingredient-inputs input,
+.remove-row {
+	min-height: 48px;
+}
+
+/* Quieter than what is written beside it. */
+.remove-row,
+#ingredients .item-media {
+	color: var(--f7-list-item-after-text-color);
+}

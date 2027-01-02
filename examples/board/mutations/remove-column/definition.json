@@ -1,0 +1,20 @@
+{
+	"name": "remove-column",
+	"description": "Removes a column. Its cards go after those of another, in the order they had",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"column",
+			"cardsTo"
+		],
+		"properties": {
+			"column": {
+				"type": "string"
+			},
+			"cardsTo": {
+				"type": "string"
+			}
+		}
+	}
+}

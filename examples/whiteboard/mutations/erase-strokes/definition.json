@@ -1,0 +1,26 @@
+{
+	"name": "erase-strokes",
+	"description": "Erases strokes of a board, and gives the place of the last that it writes among what this person has written",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"board",
+			"strokes"
+		],
+		"properties": {
+			"board": {
+				"type": "string"
+			},
+			"strokes": {
+				"type": "array",
+				"items": {
+					"type": "string"
+				}
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "integer"
+	}
+}

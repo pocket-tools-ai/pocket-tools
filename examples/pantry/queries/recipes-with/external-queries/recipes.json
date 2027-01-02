@@ -1,0 +1,33 @@
+{
+	"name": "recipes",
+	"title": "Veure les receptes",
+	"description": "The recipes there are, each with what it needs for how many people. With `ingredient`, only those with an ingredient whose name has that text. `id` is what the tool that has it knows it by.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": { "ingredient": { "type": "string" } },
+		"additionalProperties": false,
+		"examples": [{ "ingredient": "ou" }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["recipes"],
+		"properties": {
+			"recipes": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": ["id", "title", "servings", "ingredients"],
+					"properties": {
+						"id": { "type": "string" },
+						"title": { "type": "string" },
+						"servings": { "type": "integer" },
+						"ingredients": { "type": "array", "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "quantity": { "type": "number" }, "unit": { "type": "string" } } } }
+					}
+				}
+			}
+		},
+		"examples": [{ "recipes": [{ "id": "47c80dea7dc0ce5ac5ef1d3049b3d592964396696067df2c31cdec5667bc10d8", "title": "Truita de patates", "servings": 4, "ingredients": [{ "name": "Ous", "quantity": 6 }, { "name": "Patates", "quantity": 1, "unit": "kg" }, { "name": "Sal" }] }] }]
+	},
+	"annotations": { "readOnlyHint": true }
+}

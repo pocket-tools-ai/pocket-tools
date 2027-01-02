@@ -1,0 +1,48 @@
+{
+	"name": "debts",
+	"description": "What each person is owed, or owes if it is negative, in cents, and the fewest payments that leave everyone even. `after` is the last payment between the same two, which the next one follows",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"balances",
+			"payments"
+		],
+		"properties": {
+			"balances": {
+				"type": "object",
+				"additionalProperties": {
+					"type": "integer"
+				}
+			},
+			"payments": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"from",
+						"to",
+						"amount"
+					],
+					"properties": {
+						"from": {
+							"type": "string"
+						},
+						"to": {
+							"type": "string"
+						},
+						"amount": {
+							"type": "integer"
+						},
+						"after": {
+							"type": "string"
+						}
+					}
+				}
+			}
+		}
+	}
+}

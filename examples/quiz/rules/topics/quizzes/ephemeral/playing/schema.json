@@ -1,0 +1,39 @@
+{
+	"type": "object",
+	"required": [
+		"game"
+	],
+	"additionalProperties": false,
+	"properties": {
+		"game": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 32
+		},
+		"answered": {
+			"type": "object",
+			"required": [
+				"question",
+				"answer",
+				"elapsed"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"question": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 50
+				},
+				"answer": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 3
+				},
+				"elapsed": {
+					"type": "integer",
+					"minimum": 0
+				}
+			}
+		}
+	}
+}

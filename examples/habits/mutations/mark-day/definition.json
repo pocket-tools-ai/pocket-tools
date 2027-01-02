@@ -1,0 +1,24 @@
+{
+	"name": "mark-day",
+	"description": "Says whether a habit was done on a day",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"habit",
+			"day",
+			"done"
+		],
+		"properties": {
+			"habit": {
+				"type": "string"
+			},
+			"day": {
+				"type": "string"
+			},
+			"done": {
+				"type": "boolean"
+			}
+		}
+	}
+}

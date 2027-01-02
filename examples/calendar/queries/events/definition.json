@@ -1,0 +1,35 @@
+{
+	"name": "events",
+	"title": "Veure què hi ha cada dia",
+	"description": "The events between two days, both included. Days are YYYY-MM-DD and times HH:MM, as the person's own; an event without a start lasts all day. `id` is what the tool that has it knows it by.",
+	"inputSchema": {
+		"type": "object",
+		"required": ["from", "to"],
+		"properties": { "from": { "type": "string" }, "to": { "type": "string" } },
+		"additionalProperties": false,
+		"examples": [{ "from": "2026-03-01", "to": "2026-03-31" }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["events"],
+		"properties": {
+			"events": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": ["id", "title", "day"],
+					"properties": {
+						"id": { "type": "string" },
+						"title": { "type": "string" },
+						"day": { "type": "string" },
+						"start": { "type": "string" },
+						"end": { "type": "string" },
+						"done": { "type": "boolean" }
+					}
+				}
+			}
+		},
+		"examples": [{ "events": [{ "id": "c2ce41a3fb54740b28f919d0716430fa7fbec98f8cd180cc8f150e8cf7d76a57", "title": "Sopar", "day": "2026-03-14", "start": "21:00", "end": "23:00" }, { "id": "8f3b0c6e2d4a4c1f9e7a5b3d1c0e8f6a4b2d0c9e7f5a3b1d0c8e6f4a2b0d9c7e", "title": "Regar les plantes", "day": "2026-03-15", "done": false }] }]
+	},
+	"annotations": { "readOnlyHint": true }
+}

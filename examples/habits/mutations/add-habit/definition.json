@@ -1,0 +1,22 @@
+{
+	"name": "add-habit",
+	"title": "Afegir un hàbit",
+	"description": "Adds a habit of the person's, for the days of the week in `weekdays`, from 1, Monday, to 7, Sunday, or every day without them. Answers how many it added.",
+	"inputSchema": {
+		"type": "object",
+		"required": ["name"],
+		"properties": {
+			"name": { "type": "string", "minLength": 1, "maxLength": 100 },
+			"weekdays": { "type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true, "items": { "type": "integer", "minimum": 1, "maximum": 7 } }
+		},
+		"additionalProperties": false,
+		"examples": [{ "name": "Beure aigua", "weekdays": [1, 2, 3, 4, 5] }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["added"],
+		"properties": { "added": { "type": "integer" } },
+		"examples": [{ "added": 1 }]
+	},
+	"annotations": { "destructiveHint": false }
+}

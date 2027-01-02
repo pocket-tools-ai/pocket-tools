@@ -1,0 +1,40 @@
+{
+	"name": "edit-card",
+	"description": "Changes what it is given of a card. `null` takes it away",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"card"
+		],
+		"properties": {
+			"card": {
+				"type": "string"
+			},
+			"title": {
+				"type": "string"
+			},
+			"notes": {
+				"type": [
+					"string",
+					"null"
+				]
+			},
+			"person": {
+				"type": [
+					"string",
+					"null"
+				]
+			},
+			"due": {
+				"type": [
+					"string",
+					"null"
+				]
+			},
+			"done": {
+				"type": "boolean"
+			}
+		}
+	}
+}

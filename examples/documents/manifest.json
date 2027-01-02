@@ -1,0 +1,8 @@
+{
+	"name": "Documents",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"documents",
+		"export-documents"
+	]
+}

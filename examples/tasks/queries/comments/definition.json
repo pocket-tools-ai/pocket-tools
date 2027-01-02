@@ -1,0 +1,38 @@
+{
+	"name": "comments",
+	"description": "The comments of an item, oldest first",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"item"
+		],
+		"properties": {
+			"item": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"hash",
+				"author",
+				"text"
+			],
+			"properties": {
+				"hash": {
+					"type": "string"
+				},
+				"author": {
+					"type": "string"
+				},
+				"text": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

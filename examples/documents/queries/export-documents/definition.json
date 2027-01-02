@@ -1,0 +1,66 @@
+{
+	"name": "export-documents",
+	"title": "Portar els documents a una còpia",
+	"description": "Everything in the tool Documents that can go to a clone of it: each document with its title and the Loro updates, in base64, that its text is made of. Not who wrote what. One document at a time: `next`, if there are more, is the `from` to ask for them.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": {
+			"from": {
+				"type": "integer",
+				"minimum": 0
+			}
+		},
+		"additionalProperties": false,
+		"examples": [
+			{}
+		]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"documents"
+		],
+		"properties": {
+			"documents": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"title",
+						"updates"
+					],
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"updates": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						}
+					}
+				}
+			},
+			"next": {
+				"type": "integer"
+			}
+		},
+		"examples": [
+			{
+				"documents": [
+					{
+						"title": "Acta de la reunió",
+						"updates": [
+							"bG9ybwAAAAAAAAAAAAAAAN1N4vkABIEBACgAKAEQAQEAAAAAAAAAAQEAAAAAAAUBAAABAAYBBAECAAQPBGJvbGQEbGluZQRib2R5ABgBBAIKAAYJABYVSkkGCQUMAAwABAEkCAEAMiRIZW0gcXVlZGF0IGRpc3NhYnRlLgpQb3J0YXIgY2FkaXJlcwqECAABgAEBBQR0b2Rv"
+						]
+					}
+				]
+			}
+		]
+	},
+	"annotations": {
+		"readOnlyHint": true
+	}
+}

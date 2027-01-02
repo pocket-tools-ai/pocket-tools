@@ -1,0 +1,35 @@
+{
+	"name": "write-expense",
+	"description": "Adds an expense, in cents, between people by their id",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"title",
+			"amount",
+			"payer",
+			"day",
+			"among"
+		],
+		"properties": {
+			"title": {
+				"type": "string"
+			},
+			"amount": {
+				"type": "integer"
+			},
+			"payer": {
+				"type": "string"
+			},
+			"day": {
+				"type": "string"
+			},
+			"among": {
+				"type": "array",
+				"items": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

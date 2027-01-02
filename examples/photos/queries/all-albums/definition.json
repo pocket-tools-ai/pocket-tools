@@ -1,0 +1,79 @@
+{
+	"name": "all-albums",
+	"description": "The private albums that the person is in, the one that changed last first, each with its photos, the newest first, and who is in it. `lastNaming` is the operation that the next naming follows, and `lastTold` the last that was said of whether each person is in",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"album",
+				"name",
+				"lastNaming",
+				"photos",
+				"members",
+				"lastTold",
+				"lastChange"
+			],
+			"properties": {
+				"album": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"lastNaming": {
+					"type": "string"
+				},
+				"photos": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"hash",
+							"author",
+							"taken",
+							"photo",
+							"thumbnail"
+						],
+						"properties": {
+							"hash": {
+								"type": "string"
+							},
+							"author": {
+								"type": "string"
+							},
+							"taken": {
+								"type": "string"
+							},
+							"photo": {
+								"type": "string"
+							},
+							"thumbnail": {
+								"type": "string"
+							}
+						}
+					}
+				},
+				"members": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"lastTold": {
+					"type": "object",
+					"additionalProperties": {
+						"type": "string"
+					}
+				},
+				"lastChange": {
+					"type": "number"
+				}
+			}
+		}
+	}
+}

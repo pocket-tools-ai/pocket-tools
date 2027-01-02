@@ -1,0 +1,20 @@
+{
+	"name": "change-quantity",
+	"description": "Puts in some of an item, or takes some out if `by` is negative",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"item",
+			"by"
+		],
+		"properties": {
+			"item": {
+				"type": "string"
+			},
+			"by": {
+				"type": "number"
+			}
+		}
+	}
+}

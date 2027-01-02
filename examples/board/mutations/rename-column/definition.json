@@ -1,0 +1,20 @@
+{
+	"name": "rename-column",
+	"description": "Gives a column another name",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"column",
+			"name"
+		],
+		"properties": {
+			"column": {
+				"type": "string"
+			},
+			"name": {
+				"type": "string"
+			}
+		}
+	}
+}

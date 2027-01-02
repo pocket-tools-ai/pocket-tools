@@ -1,0 +1,34 @@
+{
+	"name": "edit-event",
+	"description": "Changes what it is given of an event. `null` takes a time away",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"event"
+		],
+		"properties": {
+			"event": {
+				"type": "string"
+			},
+			"title": {
+				"type": "string"
+			},
+			"day": {
+				"type": "string"
+			},
+			"start": {
+				"type": [
+					"string",
+					"null"
+				]
+			},
+			"end": {
+				"type": [
+					"string",
+					"null"
+				]
+			}
+		}
+	}
+}

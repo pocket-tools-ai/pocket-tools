@@ -1,0 +1,41 @@
+{
+	"name": "my-fleets",
+	"description": "Where the ships of this person are, by what they promised of them. Nobody else can read it",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "object",
+		"additionalProperties": {
+			"type": "object",
+			"required": [
+				"ships",
+				"salt"
+			],
+			"properties": {
+				"ships": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"cell",
+							"vertical"
+						],
+						"properties": {
+							"cell": {
+								"type": "integer"
+							},
+							"vertical": {
+								"type": "boolean"
+							}
+						}
+					}
+				},
+				"salt": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

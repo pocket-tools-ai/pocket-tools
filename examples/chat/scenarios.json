@@ -1,0 +1,38 @@
+{
+	"profiles": [
+		{"author":"marta","type":"set-profile","payload":{"name":"Marta"}},
+		{"author":"joan","type":"set-profile","payload":{"name":"  "},"refused":true},
+		{"author":"joan","type":"set-profile","payload":{},"refused":true}
+	],
+	"people": [
+		{"author":"marta","type":"introduce","payload":{"bundle":"00ff"}},
+		{"author":"joan","type":"introduce","payload":{"bundle":""},"refused":true},
+		{"author":"marta","type":"invite","payload":{"conversation":"una-conversa","member":"joan"}},
+		{"author":"marta","type":"invite","payload":{"conversation":"una-conversa","member":""},"refused":true}
+	],
+	"conversations": [
+		{"name":"hola","author":"marta","type":"send","payload":{"text":"Hola!"}},
+		{"author":"joan","type":"send","payload":{"text":"Ei","after":{"$step":"hola"}}},
+		{"author":"joan","type":"send","payload":{"text":"   "},"refused":true},
+		{"author":"joan","type":"delete-message","payload":{"message":{"$step":"hola"}},"refused":true},
+		{"name":"fora","author":"marta","type":"delete-message","payload":{"message":{"$step":"hola"}}},
+		{"author":"marta","type":"delete-message","payload":{"message":{"$step":"fora"}},"refused":true},
+		{"author":"marta","type":"send","payload":{"text":"Ei","after":{"$step":"fora"}},"refused":true},
+		{"name":"grup","author":"marta","type":"start-group","payload":{"name":"Sopar de dissabte"}},
+		{"author":"joan","type":"start-group","payload":{"name":"   "},"refused":true},
+		{"name":"nom","author":"joan","type":"edit-group","payload":{"name":"Sopar de divendres","replaces":{"$step":"grup"},"after":{"$step":"grup"}}},
+		{"author":"joan","type":"edit-group","payload":{"replaces":{"$step":"grup"}},"refused":true},
+		{"author":"joan","type":"edit-group","payload":{"name":" "},"refused":true},
+		{"author":"joan","type":"edit-group","payload":{"name":"Sopar","replaces":{"$step":"hola"}},"refused":true},
+		{"name":"entra","author":"marta","type":"tell-membership","payload":{"change":"added","member":"pau","after":{"$step":"nom"}}},
+		{"author":"pau","type":"send","payload":{"text":"Hola a tothom!","after":{"$step":"entra"}}},
+		{"name":"error","author":"marta","type":"tell-membership","payload":{"change":"removed","member":"joan"}},
+		{"author":"joan","type":"delete-message","payload":{"message":{"$step":"error"}},"refused":true},
+		{"author":"marta","type":"delete-message","payload":{"message":{"$step":"error"}}},
+		{"author":"marta","type":"delete-message","payload":{"message":{"$step":"grup"}},"refused":true},
+		{"author":"joan","type":"tell-membership","payload":{"change":"left","member":"pau"},"refused":true},
+		{"author":"joan","type":"tell-membership","payload":{"change":"added"},"refused":true},
+		{"author":"joan","type":"tell-membership","payload":{"change":"promoted","member":"pau"},"refused":true},
+		{"author":"pau","type":"tell-membership","payload":{"change":"left"}}
+	]
+}

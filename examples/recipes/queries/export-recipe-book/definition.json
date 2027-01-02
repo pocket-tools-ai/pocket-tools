@@ -1,0 +1,111 @@
+{
+	"name": "export-recipe-book",
+	"title": "Portar les receptes a una còpia",
+	"description": "Everything in the tool Recipe book that can go to a clone of it: the recipes, with their steps and photos. A few at a time: `next`, if there are more, is the `from` to ask for them.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": {
+			"from": {
+				"type": "integer",
+				"minimum": 0
+			}
+		},
+		"additionalProperties": false,
+		"examples": [
+			{}
+		]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"recipes"
+		],
+		"properties": {
+			"recipes": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"title",
+						"servings",
+						"ingredients",
+						"steps"
+					],
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"servings": {
+							"type": "integer"
+						},
+						"ingredients": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"required": [
+									"name"
+								],
+								"properties": {
+									"name": {
+										"type": "string"
+									},
+									"quantity": {
+										"type": "number"
+									},
+									"unit": {
+										"type": "string"
+									}
+								}
+							}
+						},
+						"steps": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						},
+						"photo": {
+							"type": "string"
+						}
+					}
+				}
+			},
+			"next": {
+				"type": "integer"
+			}
+		},
+		"examples": [
+			{
+				"recipes": [
+					{
+						"title": "Truita de patates",
+						"servings": 4,
+						"ingredients": [
+							{
+								"name": "Ous",
+								"quantity": 6
+							},
+							{
+								"name": "Patates",
+								"quantity": 1,
+								"unit": "kg"
+							},
+							{
+								"name": "Sal"
+							}
+						],
+						"steps": [
+							"Pela les patates i talla-les ben fines.",
+							"Fregeix-les a foc lent.",
+							"Bat els ous i qualla la truita."
+						]
+					}
+				]
+			}
+		]
+	},
+	"annotations": {
+		"readOnlyHint": true
+	}
+}

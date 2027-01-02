@@ -1,0 +1,20 @@
+{
+	"name": "add-person",
+	"description": "Adds someone to an album and lets them know",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"album",
+			"person"
+		],
+		"properties": {
+			"album": {
+				"type": "string"
+			},
+			"person": {
+				"type": "string"
+			}
+		}
+	}
+}

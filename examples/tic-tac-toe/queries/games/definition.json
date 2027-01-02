@@ -1,0 +1,34 @@
+{
+	"name": "games",
+	"title": "Veure les partides",
+	"description": "The games the person has played with someone else, or is playing, the latest first. `with` is the other's name. With `over`, only those that are over, or only those that go on. `result` is `won`, `lost` or `draw` once that is known of one that is over, and `my_turn` says, of one that goes on in turns, whether the person is the one to play. `id` is what the tool that has it knows it by.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": { "over": { "type": "boolean" } },
+		"additionalProperties": false,
+		"examples": [{}]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["games"],
+		"properties": {
+			"games": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": ["id", "with", "over"],
+					"properties": {
+						"id": { "type": "string" },
+						"with": { "type": "string" },
+						"over": { "type": "boolean" },
+						"result": { "enum": ["won", "lost", "draw"] },
+						"my_turn": { "type": "boolean" }
+					}
+				}
+			}
+		},
+		"examples": [{ "games": [{ "id": "dffba4a8b0ecb563c5a5102fc9a7be3c7251e483c39b6db54a24b7a454ed1ef1", "with": "Marta", "over": false, "my_turn": true }, { "id": "5a1c0e7f9b2d4c6e8a0b1d3f5e7c9a2b4d6f8e0a1c3e5b7d9f0a2c4e6b8d0f1a", "with": "Marta", "over": true, "result": "won" }] }]
+	},
+	"annotations": { "readOnlyHint": true }
+}

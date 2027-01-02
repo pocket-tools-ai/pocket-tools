@@ -1,0 +1,119 @@
+/* Only the columns scroll, each on its own and down to the edge of the screen. */
+.board-content {
+	overflow: hidden;
+}
+
+/* The next one shows at the edge, which says there are more: no bar is needed. */
+.columns {
+	gap: 16px;
+	height: calc(100% + var(--f7-page-content-extra-padding-bottom, 0px));
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	scroll-padding: 0 16px;
+	scrollbar-width: none;
+}
+
+.column {
+	flex: 0 0 min(85%, 340px);
+	scroll-snap-align: start;
+}
+
+.column-cards {
+	flex-grow: 1;
+	min-height: 0;
+	padding-bottom: calc(16px + var(--f7-page-content-extra-padding-bottom, 0px));
+	overflow-y: auto;
+}
+
+/* A column's name takes what is left beside how many it has and its menu, smaller than the board's. */
+.column-title .block-title {
+	--f7-block-title-medium-font-size: 20px;
+	flex-grow: 1;
+}
+
+/* No line is drawn under it here: in line with what is beside it. */
+.column-title .detail-title textarea {
+	padding-bottom: 0;
+}
+
+.column-title .link {
+	width: 48px;
+	height: 48px;
+}
+
+/* A long press carries it, and neither selects its text nor opens its link. */
+.column .card,
+.carried-card {
+	--f7-card-margin-horizontal: 0px;
+	--f7-card-margin-vertical: 0px;
+	display: block;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+	overflow-wrap: anywhere;
+}
+
+.column .card,
+.landing {
+	margin-bottom: 8px;
+}
+
+.carried-card {
+	position: fixed;
+	z-index: 12000;
+	pointer-events: none;
+}
+
+/* Where what is carried would go. */
+.landing {
+	height: 56px;
+	border-radius: var(--f7-card-border-radius);
+	background: rgba(var(--f7-theme-color-rgb), 0.16);
+}
+
+.card-details {
+	gap: 12px;
+	font-size: 13px;
+}
+
+.card-details .icon {
+	margin-right: 4px;
+	font-size: 16px;
+	vertical-align: text-bottom;
+}
+
+.card-person {
+	margin-left: auto;
+}
+
+/* Beside what it is about, a picture is smaller than a person alone. */
+.card-person .avatar,
+.item-after .avatar {
+	--size: 28px;
+}
+
+.item-after .avatar {
+	margin-right: 8px;
+}
+
+/* A value ends where its row does, as wide as what it says, and is read as well
+   when it cannot be changed. */
+.item-after select {
+	field-sizing: content;
+	text-align-last: right;
+	opacity: 1;
+}
+
+.sheet-buttons {
+	padding-bottom: calc(16px + var(--f7-safe-area-bottom));
+}
+
+/* Framework7 draws its menus as links to somewhere. */
+.menu {
+	--f7-list-chevron-icon-color: transparent;
+	--f7-list-chevron-icon-area: 0px;
+}
+
+.md .menu {
+	--f7-popover-border-radius: 4px;
+}

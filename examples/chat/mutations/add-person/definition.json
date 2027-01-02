@@ -1,0 +1,31 @@
+{
+	"name": "add-person",
+	"description": "Adds someone to a conversation and lets them know. With `tells`, it says so to those who are in it too",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"conversation",
+			"person",
+			"access"
+		],
+		"properties": {
+			"conversation": {
+				"type": "string"
+			},
+			"person": {
+				"type": "string"
+			},
+			"access": {
+				"type": "string",
+				"enum": [
+					"write",
+					"manage"
+				]
+			},
+			"tells": {
+				"type": "boolean"
+			}
+		}
+	}
+}

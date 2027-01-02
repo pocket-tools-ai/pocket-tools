@@ -1,0 +1,48 @@
+{
+	"name": "add-message",
+	"title": "Enviar un missatge",
+	"description": "Sends a message from the person to the conversation with the id `conversation`. Answers how many it sent: none if the person is in no such conversation.",
+	"inputSchema": {
+		"type": "object",
+		"required": [
+			"conversation",
+			"text"
+		],
+		"properties": {
+			"conversation": {
+				"type": "string"
+			},
+			"text": {
+				"type": "string",
+				"minLength": 1,
+				"maxLength": 4000
+			}
+		},
+		"additionalProperties": false,
+		"examples": [
+			{
+				"conversation": "5b8e2f0a9c7d6e4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b",
+				"text": "Arribo tard, comenceu sense mi"
+			}
+		]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"added"
+		],
+		"properties": {
+			"added": {
+				"type": "integer"
+			}
+		},
+		"examples": [
+			{
+				"added": 1
+			}
+		]
+	},
+	"annotations": {
+		"destructiveHint": false
+	}
+}

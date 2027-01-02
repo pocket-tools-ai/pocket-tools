@@ -1,0 +1,8 @@
+{
+	"type": "object",
+	"required": ["entry"],
+	"additionalProperties": false,
+	"properties": {
+		"entry": { "type": "string", "minLength": 1, "maxLength": 128 }
+	}
+}

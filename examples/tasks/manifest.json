@@ -1,0 +1,11 @@
+{
+	"name": "Tasques",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"export-task-list",
+		"tasks"
+	],
+	"exportedMutations": [
+		"add-tasks"
+	]
+}

@@ -46,7 +46,7 @@ export const requestInfoOf = (message: UIMessage): RequestInfo | undefined =>
 const repository = z
 	.string()
 	.describe(
-		'A public repository on GitHub, as owner/name, such as facebook/react',
+		'A public repository on GitHub, as owner/name, such as facebook/react, or owner/name@tag at one of its tags, branches or commits',
 	);
 
 const toolToRead = z

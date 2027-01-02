@@ -1,0 +1,62 @@
+/* One week in the page, with the look of Framework7's calendar, which only draws
+   whole months. A row is as tall as what is tapped has to be. */
+#week .calendar {
+	--f7-calendar-height: auto;
+}
+
+#week .calendar-row {
+	height: 48px;
+}
+
+/* As large as each platform asks of what is tapped, so the shade a tap leaves
+   stays in the bar; the arrow, not the box, lines up 16px from the edge. */
+#week-bar {
+	padding: 0 4px;
+}
+
+#week-bar .link {
+	justify-content: center;
+	min-width: 48px;
+	min-height: 48px;
+}
+
+.ios #week-bar .link {
+	min-width: 44px;
+	min-height: 44px;
+}
+
+/* As wide as they need, all alike, and moved with a finger when they do not fit. */
+#things {
+	overflow-x: auto;
+	scroll-padding: 0 16px;
+	scrollbar-width: none;
+}
+
+#things .segmented {
+	display: grid;
+	grid-auto-columns: 1fr;
+	grid-auto-flow: column;
+	width: max-content;
+	min-width: 100%;
+}
+
+/* As large as the icons it is in line with. */
+#slots .avatar {
+	--size: 28px;
+}
+
+.md #slots .avatar {
+	--size: 24px;
+}
+
+/* Someone's name is read whole beside the time, which is never what gives way. */
+#slots .item-title {
+	flex-shrink: 0;
+}
+
+#slots .item-after {
+	flex-shrink: 1;
+	text-align: end;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}

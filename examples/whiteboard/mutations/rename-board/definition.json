@@ -1,0 +1,20 @@
+{
+	"name": "rename-board",
+	"description": "Gives a board another name",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"board",
+			"name"
+		],
+		"properties": {
+			"board": {
+				"type": "string"
+			},
+			"name": {
+				"type": "string"
+			}
+		}
+	}
+}

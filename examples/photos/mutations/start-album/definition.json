@@ -1,0 +1,19 @@
+{
+	"name": "start-album",
+	"description": "Starts a private album, where there is only this person, and gives its topic",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"name"
+		],
+		"properties": {
+			"name": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "string"
+	}
+}

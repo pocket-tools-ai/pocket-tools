@@ -1,0 +1,40 @@
+{
+	"name": "best-laps",
+	"description": "The best lap of each person on each circuit, by its id, the fastest first, with the way they went",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "object",
+		"additionalProperties": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"required": [
+					"hash",
+					"person",
+					"time",
+					"path"
+				],
+				"properties": {
+					"hash": {
+						"type": "string"
+					},
+					"person": {
+						"type": "string"
+					},
+					"time": {
+						"type": "integer"
+					},
+					"path": {
+						"type": "array",
+						"items": {
+							"type": "integer"
+						}
+					}
+				}
+			}
+		}
+	}
+}

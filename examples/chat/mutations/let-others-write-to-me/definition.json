@@ -1,0 +1,8 @@
+{
+	"name": "let-others-write-to-me",
+	"description": "Publishes what others need to add this person to a conversation, if it has changed: it does with time",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	}
+}

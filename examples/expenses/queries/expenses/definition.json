@@ -1,0 +1,37 @@
+{
+	"name": "expenses",
+	"title": "Veure les despeses",
+	"description": "What was spent between two days, YYYY-MM-DD, both included. `amount` is the whole of it and `share` the part that is the person's own, both in the currency's unit; `paid_by` is the name of who paid, and `by_the_person` whether that is them. `id` is what the tool that has it knows it by.",
+	"inputSchema": {
+		"type": "object",
+		"required": ["from", "to"],
+		"properties": { "from": { "type": "string" }, "to": { "type": "string" } },
+		"additionalProperties": false,
+		"examples": [{ "from": "2026-03-01", "to": "2026-03-31" }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["expenses"],
+		"properties": {
+			"expenses": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": ["id", "title", "day", "amount", "currency", "share", "by_the_person"],
+					"properties": {
+						"id": { "type": "string" },
+						"title": { "type": "string" },
+						"day": { "type": "string" },
+						"amount": { "type": "number" },
+						"currency": { "type": "string" },
+						"share": { "type": "number" },
+						"paid_by": { "type": "string" },
+						"by_the_person": { "type": "boolean" }
+					}
+				}
+			}
+		},
+		"examples": [{ "expenses": [{ "id": "bf61903cf0d7178d5de8456b139e537d2128e5e967126d42a7634c0fdc74b6b2", "title": "Sopar", "day": "2026-03-14", "amount": 48.5, "currency": "EUR", "share": 24.25, "paid_by": "Marta", "by_the_person": false }] }]
+	},
+	"annotations": { "readOnlyHint": true }
+}

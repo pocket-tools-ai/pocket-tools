@@ -1,0 +1,22 @@
+{
+	"name": "edit-habit",
+	"description": "Changes the name of a habit, or whether it is given up",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"habit"
+		],
+		"properties": {
+			"habit": {
+				"type": "string"
+			},
+			"name": {
+				"type": "string"
+			},
+			"archived": {
+				"type": "boolean"
+			}
+		}
+	}
+}

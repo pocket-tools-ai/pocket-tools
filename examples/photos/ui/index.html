@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ca">
+	<head>
+		<meta charset="utf-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+		/>
+		<link rel="stylesheet" href="lib/framework7-bundle.min.css" />
+		<link rel="stylesheet" href="lib/icons.css" />
+		<link rel="stylesheet" href="lib/look.css" />
+		<link rel="stylesheet" href="style.css" />
+		<script>
+			// Before anything shows: Framework7's look and dark mode, as it will
+			// set them once it starts, so the loading screen is already in them.
+			// The look the app chose is in the address; `auto` is iOS's on iPhones
+			// and iPads (iPadOS says it is a Mac with a touch screen).
+			(() => {
+				const theme = new URLSearchParams(location.search).get('theme');
+				const agent = navigator.userAgent;
+				const ios =
+					theme === 'ios' ||
+					(theme !== 'md' &&
+						(/iPhone|iPad|iPod/.test(agent) ||
+							(/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)));
+				document.documentElement.classList.add(ios ? 'ios' : 'md');
+				if (matchMedia('(prefers-color-scheme: dark)').matches) {
+					document.documentElement.classList.add('dark');
+				}
+			})();
+		</script>
+	</head>
+	<body>
+		<div id="app">
+			<div class="view view-main view-init" data-url="/"></div>
+		</div>
+		<!-- Until the first screen is in: Framework7's spinner, on its page's
+		     ground. app.js takes it away. -->
+		<div class="page display-flex justify-content-center align-items-center" id="loading">
+			<div class="preloader">
+				<span class="preloader-inner"></span>
+			</div>
+		</div>
+		<script>
+			// Each look draws its spinner from its own parts.
+			document.querySelector('#loading .preloader-inner').innerHTML =
+				document.documentElement.classList.contains('ios')
+					? '<span class="preloader-inner-line"></span>'.repeat(8)
+					: '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16"></circle></svg>';
+		</script>
+		<script src="lib/sandbox.js"></script>
+		<script src="lib/framework7-bundle.min.js"></script>
+		<script type="module" src="app.js"></script>
+	</body>
+</html>

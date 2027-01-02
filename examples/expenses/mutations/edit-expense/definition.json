@@ -1,0 +1,34 @@
+{
+	"name": "edit-expense",
+	"description": "Changes what it is given of an expense",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"expense"
+		],
+		"properties": {
+			"expense": {
+				"type": "string"
+			},
+			"title": {
+				"type": "string"
+			},
+			"amount": {
+				"type": "integer"
+			},
+			"payer": {
+				"type": "string"
+			},
+			"day": {
+				"type": "string"
+			},
+			"among": {
+				"type": "array",
+				"items": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

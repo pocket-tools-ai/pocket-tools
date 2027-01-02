@@ -1,0 +1,31 @@
+{
+	"type": "object",
+	"required": ["board", "color", "width", "start", "from", "points"],
+	"additionalProperties": false,
+	"properties": {
+		"board": { "type": "string", "minLength": 1, "maxLength": 128 },
+		"color": { "enum": ["ink", "grey", "red", "orange", "green", "blue", "purple", "pink"] },
+		"width": { "enum": [30, 70, 160] },
+		"start": {
+			"type": "array",
+			"minItems": 2,
+			"maxItems": 2,
+			"items": { "type": "integer", "minimum": -1000000, "maximum": 1000000 }
+		},
+		"from": { "type": "integer", "minimum": 0, "maximum": 1000 },
+		"points": {
+			"type": "array",
+			"maxItems": 120,
+			"items": {
+				"type": "array",
+				"minItems": 2,
+				"maxItems": 3,
+				"prefixItems": [
+					{ "type": "integer", "minimum": -1000000, "maximum": 1000000 },
+					{ "type": "integer", "minimum": -1000000, "maximum": 1000000 },
+					{ "type": "integer", "minimum": 0, "maximum": 100 }
+				]
+			}
+		}
+	}
+}

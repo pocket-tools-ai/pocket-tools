@@ -1,0 +1,37 @@
+{
+	"name": "bookings",
+	"title": "Veure les reserves",
+	"description": "Who has booked what, between two days, YYYY-MM-DD and both included: each booking of a slot of something shared, with its day and times, HH:MM, and the name of who has it. With `resource`, only those of that thing, and with `mine`, only those of the person, or only those of the others. `id` is what the tool that has it knows it by.",
+	"inputSchema": {
+		"type": "object",
+		"required": ["from", "to"],
+		"properties": { "from": { "type": "string" }, "to": { "type": "string" }, "resource": { "type": "string" }, "mine": { "type": "boolean" } },
+		"additionalProperties": false,
+		"examples": [{ "from": "2026-03-01", "to": "2026-03-31" }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["bookings"],
+		"properties": {
+			"bookings": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": ["id", "resource", "title", "day", "start", "end", "by", "by_the_person"],
+					"properties": {
+						"id": { "type": "string" },
+						"resource": { "type": "string" },
+						"title": { "type": "string" },
+						"day": { "type": "string" },
+						"start": { "type": "string" },
+						"end": { "type": "string" },
+						"by": { "type": "string" },
+						"by_the_person": { "type": "boolean" }
+					}
+				}
+			}
+		},
+		"examples": [{ "bookings": [{ "id": "2cca75a7080c1e2d23bf3d98631362442e2563d14204645882ef9b1c1a839518", "resource": "a53aa74cbcc9d5076b444b80e0923a9f3173533ba59317f6cd3d1654147dfa5c", "title": "Bugaderia", "day": "2026-03-14", "start": "12:00", "end": "14:00", "by": "Marta", "by_the_person": true }] }]
+	},
+	"annotations": { "readOnlyHint": true }
+}

@@ -1,0 +1,10 @@
+{
+	"type": "object",
+	"required": ["change"],
+	"additionalProperties": false,
+	"properties": {
+		"change": { "enum": ["added", "removed", "left"] },
+		"member": { "type": "string", "minLength": 1, "maxLength": 128 },
+		"after": { "type": "string", "minLength": 1, "maxLength": 128 }
+	}
+}

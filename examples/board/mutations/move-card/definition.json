@@ -1,0 +1,24 @@
+{
+	"name": "move-card",
+	"description": "Puts a card in a place of a column",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"card",
+			"column",
+			"position"
+		],
+		"properties": {
+			"card": {
+				"type": "string"
+			},
+			"column": {
+				"type": "string"
+			},
+			"position": {
+				"type": "number"
+			}
+		}
+	}
+}

@@ -1,0 +1,48 @@
+{
+	"name": "events-of-others",
+	"description": "What the person's other tools have from one day to another, both included, with the name of each tool",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"from",
+			"to"
+		],
+		"properties": {
+			"from": {
+				"type": "string"
+			},
+			"to": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"title",
+				"day",
+				"from"
+			],
+			"properties": {
+				"title": {
+					"type": "string"
+				},
+				"day": {
+					"type": "string"
+				},
+				"from": {
+					"type": "string"
+				},
+				"start": {
+					"type": "string"
+				},
+				"end": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

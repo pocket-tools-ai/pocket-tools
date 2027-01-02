@@ -1,0 +1,13 @@
+{
+	"type": "object",
+	"required": ["item"],
+	"anyOf": [{ "required": ["name"] }, { "required": ["unit"] }, { "required": ["expires"] }],
+	"additionalProperties": false,
+	"properties": {
+		"item": { "type": "string", "minLength": 1, "maxLength": 128 },
+		"name": { "type": "string", "minLength": 1, "maxLength": 100 },
+		"unit": { "enum": ["unitats", "kg", "g", "l", "ml", "paquets"] },
+		"expires": { "type": ["string", "null"], "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+		"after": { "type": "string", "minLength": 1, "maxLength": 128 }
+	}
+}

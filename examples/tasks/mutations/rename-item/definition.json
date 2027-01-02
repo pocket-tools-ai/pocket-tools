@@ -1,0 +1,20 @@
+{
+	"name": "rename-item",
+	"description": "Changes what an item says",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"item",
+			"text"
+		],
+		"properties": {
+			"item": {
+				"type": "string"
+			},
+			"text": {
+				"type": "string"
+			}
+		}
+	}
+}

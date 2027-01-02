@@ -1,0 +1,16 @@
+{
+	"name": "close-poll",
+	"description": "Closes a poll with the votes there are",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"poll"
+		],
+		"properties": {
+			"poll": {
+				"type": "string"
+			}
+		}
+	}
+}

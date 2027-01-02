@@ -1,0 +1,101 @@
+{
+	"name": "board",
+	"description": "One board, `null` if it was removed, and how many operations of this person it counts: with more than the place of one they wrote, that one is in it",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"board"
+		],
+		"properties": {
+			"board": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"board",
+			"countOfMine"
+		],
+		"properties": {
+			"board": {
+				"anyOf": [
+					{
+						"type": "object",
+						"required": [
+							"hash",
+							"isMine",
+							"name",
+							"strokes",
+							"myActions"
+						],
+						"properties": {
+							"hash": {
+								"type": "string"
+							},
+							"isMine": {
+								"type": "boolean"
+							},
+							"name": {
+								"type": "string"
+							},
+							"strokes": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"required": [
+										"hash",
+										"author",
+										"color",
+										"width",
+										"points"
+									],
+									"properties": {
+										"hash": {
+											"type": "string"
+										},
+										"author": {
+											"type": "string"
+										},
+										"color": {
+											"type": "string"
+										},
+										"width": {
+											"type": "number"
+										},
+										"points": {
+											"type": "array",
+											"items": {
+												"type": "array",
+												"items": {
+													"type": "number"
+												}
+											}
+										}
+									}
+								}
+							},
+							"myActions": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							},
+							"lastRename": {
+								"type": "string"
+							}
+						}
+					},
+					{
+						"type": "null"
+					}
+				]
+			},
+			"countOfMine": {
+				"type": "integer"
+			}
+		}
+	}
+}

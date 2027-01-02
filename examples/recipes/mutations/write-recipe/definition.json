@@ -1,0 +1,51 @@
+{
+	"name": "write-recipe",
+	"description": "Adds a recipe, with its photo if it has one",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"title",
+			"servings",
+			"ingredients",
+			"steps"
+		],
+		"properties": {
+			"title": {
+				"type": "string"
+			},
+			"servings": {
+				"type": "integer"
+			},
+			"ingredients": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"name"
+					],
+					"properties": {
+						"name": {
+							"type": "string"
+						},
+						"quantity": {
+							"type": "number"
+						},
+						"unit": {
+							"type": "string"
+						}
+					}
+				}
+			},
+			"steps": {
+				"type": "array",
+				"items": {
+					"type": "string"
+				}
+			},
+			"picture": {
+				"type": "object"
+			}
+		}
+	}
+}

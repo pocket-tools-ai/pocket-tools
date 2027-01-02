@@ -1,0 +1,24 @@
+{
+	"name": "add-card",
+	"description": "Adds a card in a place of a column",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"title",
+			"column",
+			"position"
+		],
+		"properties": {
+			"title": {
+				"type": "string"
+			},
+			"column": {
+				"type": "string"
+			},
+			"position": {
+				"type": "number"
+			}
+		}
+	}
+}

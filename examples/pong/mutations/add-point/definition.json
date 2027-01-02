@@ -1,0 +1,28 @@
+{
+	"name": "add-point",
+	"description": "Keeps a point of the match going on with another person. `after` is the last that whoever decides had seen",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"other",
+			"after",
+			"to"
+		],
+		"properties": {
+			"other": {
+				"type": "string"
+			},
+			"after": {
+				"type": "string"
+			},
+			"to": {
+				"type": "string",
+				"enum": [
+					"host",
+					"guest"
+				]
+			}
+		}
+	}
+}

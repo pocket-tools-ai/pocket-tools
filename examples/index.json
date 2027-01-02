@@ -1,0 +1,213 @@
+{
+	"examples": [
+		{
+			"folder": "tasks",
+			"description": "A shared list: anyone adds, renames and ticks items, only an item's author removes it, and each item has comments.",
+			"shows": [
+				"lists with swipe actions, a form, and a name changed where it is read",
+				"a topic per item",
+				"rules that check the author",
+				"who people are, with their picture",
+				"giving other tools what is in the list, and letting them add to it"
+			]
+		},
+		{
+			"folder": "calendar",
+			"description": "A shared month calendar: events with a day and optional times, that anyone adds, edits or removes.",
+			"shows": [
+				"days and times",
+				"a month",
+				"reading the person's other tools, and giving them its events or taking one",
+				"a form with several fields and errors"
+			]
+		},
+		{
+			"folder": "chat",
+			"description": "Private conversations between two people or in groups, with a name, a picture and admins.",
+			"shows": [
+				"private topics, adding people to them and taking them out",
+				"who may manage a group, from the access the app keeps",
+				"a long history read a page at a time",
+				"notifications",
+				"message bubbles, with what happened in the group between them"
+			]
+		},
+		{
+			"folder": "tic-tac-toe",
+			"description": "A game for two in turns, on a canvas: pick someone and play, with the score between you.",
+			"shows": [
+				"matches waiting for you first, and a topic for every two",
+				"turns as a chain that the rules check",
+				"a canvas that is still until something changes",
+				"playing again"
+			]
+		},
+		{
+			"folder": "pong",
+			"description": "A game for two in real time, each moving a paddle with a finger, against whoever has it open.",
+			"shows": [
+				"short-lived messages, who is here now, and asking them to play",
+				"a game loop on a canvas",
+				"one device deciding for both",
+				"a score that survives leaving"
+			]
+		},
+		{
+			"folder": "poll",
+			"description": "Polls for a group: answers in text or days, one vote each that can change, and a result that stays once closed.",
+			"shows": [
+				"one vote per person",
+				"an end that nothing changes later",
+				"results with bars",
+				"several days picked in a month",
+				"asking for events from a tap and adding one to a calendar"
+			]
+		},
+		{
+			"folder": "expenses",
+			"description": "What a flat or a trip spends together: who paid, who shares it, who owes whom and the fewest payments that settle it.",
+			"shows": [
+				"exact sums in cents that every device agrees on",
+				"people who do not have the tool, by name",
+				"edits that change only one field",
+				"the same thing done by two people at once counting once",
+				"functions that answer with what is worked out"
+			]
+		},
+		{
+			"folder": "pantry",
+			"description": "What there is at home and how much, what expires soon and what has run out.",
+			"shows": [
+				"a number that several people change at once",
+				"quick taps written as one",
+				"a search in the list",
+				"fields changed where they are read",
+				"asking other tools to add things and what they know of one thing"
+			]
+		},
+		{
+			"folder": "recipes",
+			"description": "A recipe book that several people share: photos, ingredients for as many as there are, and numbered steps.",
+			"shows": [
+				"a photo taken or chosen, made smaller and shown when it arrives",
+				"a form with rows that are added, removed and put in order",
+				"edits that change only one field",
+				"a search that ignores accents",
+				"asking other tools what there is and adding what is missing"
+			]
+		},
+		{
+			"folder": "bookings",
+			"description": "Shared things, such as a laundry room, a car or a court, booked by slots: whose each one is, and what you have booked.",
+			"shows": [
+				"what only one can have when two take it at once, and telling who lost",
+				"a week of days and the slots of each",
+				"warning of what the person has in other tools before writing",
+				"what goes by with the time, without a clock in the rules"
+			]
+		},
+		{
+			"folder": "habits",
+			"description": "Habits of one's own: today's with a check, streaks, the days missed to mend, and a page for each with its month and last weeks.",
+			"shows": [
+				"something only for the person, in a private topic of their own",
+				"a day that changes at midnight with the tool open",
+				"a plan that changes from a day on, without changing the past",
+				"a month where days are marked with a tap",
+				"streaks and a chart worked out from the days"
+			]
+		},
+		{
+			"folder": "photos",
+			"description": "Shared photo albums, each private to the people in it: add several photos at once, see them by day and one by one.",
+			"shows": [
+				"a private topic per album, with adding people and leaving",
+				"many pictures at once: made smaller, with progress and trying again",
+				"a grid of thumbnails and a full-screen photo viewer",
+				"blobs that arrive late",
+				"a query that answers other tools with pictures"
+			]
+		},
+		{
+			"folder": "board",
+			"description": "A shared board: columns of cards that anyone carries from one to another, each with notes, who does it and a day.",
+			"shows": [
+				"carrying things with a long press, and the same without it",
+				"an order that several people change at once",
+				"columns side by side that scroll by themselves",
+				"things that are there before anyone writes them",
+				"removing something and saying where what it had goes",
+				"assigning things to people"
+			]
+		},
+		{
+			"folder": "documents",
+			"description": "Documents that several people write at the same time, with headings, lists and lists to tick.",
+			"shows": [
+				"text that merges by itself, with Loro (a CRDT in WebAssembly)",
+				"a rich text editor",
+				"where the others are writing, live",
+				"undoing only one's own",
+				"saving while one writes, and snapshots so that a long history opens fast"
+			]
+		},
+		{
+			"folder": "quiz",
+			"description": "A live quiz: one person hosts, everyone else answers on their own phone against the clock, with points and a podium.",
+			"shows": [
+				"one device deciding for many, with short-lived messages that repeat the whole state",
+				"a countdown on every phone without comparing clocks",
+				"inviting whoever has the tool open, and joining late or leaving",
+				"a form with questions inside that says what is missing",
+				"a ranking and a podium"
+			]
+		},
+		{
+			"folder": "whiteboard",
+			"description": "Boards that a group draws on together, live, with a finger or a pen.",
+			"shows": [
+				"a stroke seen by others while it is drawn, then kept as one operation",
+				"a canvas with one finger to draw and two to move and zoom",
+				"undoing one's own last actions",
+				"what is being written shown before it comes back",
+				"small pictures of each thing in a grid of cards"
+			]
+		},
+		{
+			"folder": "battleship",
+			"description": "Battleship for two in turns: each hides their ships, with no server, and every phone checks at the end that nobody cheated.",
+			"shows": [
+				"keeping something secret until the end, and proving it was not changed",
+				"a secret of one's own that survives closing the tool",
+				"what a device answers by itself when it opens",
+				"dragging things on a board",
+				"two people starting at once"
+			]
+		},
+		{
+			"folder": "arcade",
+			"description": "A one-finger arcade game, a flea that jumps from sheep to sheep, with everyone's best scores of all time and of the week.",
+			"shows": [
+				"a game loop with fixed steps, the same at 60 and 120 Hz",
+				"a game's rules apart from how it is drawn, so they can be tested",
+				"a full-screen canvas world with native pages around it",
+				"sounds made with WebAudio, with a mute",
+				"a leaderboard of all time and of this week",
+				"pausing when hidden, and a score that is tried again if it could not be saved"
+			]
+		},
+		{
+			"folder": "race",
+			"description": "Car races in 3D, alone against the ghost of your best lap or live with up to five others, with a leaderboard per circuit.",
+			"shows": [
+				"3D with three.js, light enough for a phone",
+				"a full-screen world of its own inside a native tool",
+				"several people live at once, each phone deciding for itself, with movement guessed between messages",
+				"a waiting room anyone here can join",
+				"driving with several fingers",
+				"a ghost replayed from what was kept",
+				"what to do without WebGL or when it is lost"
+			]
+		}
+	]
+}

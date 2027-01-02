@@ -1,0 +1,34 @@
+{
+	"name": "all-documents",
+	"description": "Every document, the last one changed first, with its title and how it begins",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"hash",
+				"author",
+				"title",
+				"beginning"
+			],
+			"properties": {
+				"hash": {
+					"type": "string"
+				},
+				"author": {
+					"type": "string"
+				},
+				"title": {
+					"type": "string"
+				},
+				"beginning": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

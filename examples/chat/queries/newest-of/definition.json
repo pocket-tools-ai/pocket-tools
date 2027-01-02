@@ -1,0 +1,80 @@
+{
+	"name": "newest-of",
+	"description": "Who is in a conversation and its newest messages, with the changes to the group between them, oldest first: `count` of each author, since it may be too long to read whole. `isUnknown` is of one that this device has never been in, and `isOut` of one that the person is no longer in",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"conversation",
+			"count"
+		],
+		"properties": {
+			"conversation": {
+				"type": "string"
+			},
+			"count": {
+				"type": "integer"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"members",
+			"shown",
+			"hasOlder",
+			"isIn",
+			"isOut",
+			"isAdmin",
+			"isUnknown"
+		],
+		"properties": {
+			"members": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"member",
+						"access"
+					],
+					"properties": {
+						"member": {
+							"type": "string"
+						},
+						"access": {
+							"type": "string"
+						}
+					}
+				}
+			},
+			"shown": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"hash",
+						"author",
+						"type",
+						"timestamp",
+						"payload"
+					]
+				}
+			},
+			"hasOlder": {
+				"type": "boolean"
+			},
+			"isIn": {
+				"type": "boolean"
+			},
+			"isOut": {
+				"type": "boolean"
+			},
+			"isAdmin": {
+				"type": "boolean"
+			},
+			"isUnknown": {
+				"type": "boolean"
+			}
+		}
+	}
+}

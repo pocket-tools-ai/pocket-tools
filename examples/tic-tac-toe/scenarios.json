@@ -1,0 +1,22 @@
+{
+	"profiles": [
+		{"author":"marta","type":"set-profile","payload":{"name":"Marta"}},
+		{"author":"joan","type":"set-profile","payload":{"name":"  "},"refused":true},
+		{"author":"joan","type":"set-profile","payload":{},"refused":true}
+	],
+	"pair": [
+		{"name":"inici","author":"marta","type":"start","payload":{}},
+		{"author":"joan","type":"start","payload":{"after":{"$step":"inici"}},"refused":true},
+		{"author":"joan","type":"move","payload":{"after":{"$step":"inici"},"cell":4},"refused":true},
+		{"name":"m1","author":"marta","type":"move","payload":{"after":{"$step":"inici"},"cell":4}},
+		{"author":"marta","type":"move","payload":{"after":{"$step":"m1"},"cell":0},"refused":true},
+		{"author":"joan","type":"move","payload":{"after":{"$step":"m1"},"cell":4},"refused":true},
+		{"name":"m2","author":"joan","type":"move","payload":{"after":{"$step":"m1"},"cell":0}},
+		{"name":"m3","author":"marta","type":"move","payload":{"after":{"$step":"m2"},"cell":2}},
+		{"author":"pau","type":"move","payload":{"after":{"$step":"m3"},"cell":8},"refused":true},
+		{"name":"m4","author":"joan","type":"move","payload":{"after":{"$step":"m3"},"cell":8}},
+		{"name":"m5","author":"marta","type":"move","payload":{"after":{"$step":"m4"},"cell":6}},
+		{"author":"joan","type":"move","payload":{"after":{"$step":"m5"},"cell":1},"refused":true},
+		{"author":"joan","type":"start","payload":{"after":{"$step":"m5"}}}
+	]
+}

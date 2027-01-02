@@ -1,0 +1,11 @@
+{
+	"name": "Receptes",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"export-recipe-book",
+		"recipes"
+	],
+	"exportedMutations": [
+		"add-recipe"
+	]
+}

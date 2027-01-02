@@ -1,0 +1,16 @@
+{
+	"name": "ask",
+	"description": "Lets another person know that this one wants to play",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"other"
+		],
+		"properties": {
+			"other": {
+				"type": "string"
+			}
+		}
+	}
+}

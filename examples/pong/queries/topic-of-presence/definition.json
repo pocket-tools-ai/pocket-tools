@@ -1,0 +1,11 @@
+{
+	"name": "topic-of-presence",
+	"description": "The id of the topic where each one says that they have the tool open, in messages that are not kept",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "string"
+	}
+}

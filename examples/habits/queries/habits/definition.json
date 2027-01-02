@@ -1,0 +1,28 @@
+{
+	"name": "habits",
+	"title": "Veure els hàbits",
+	"description": "The person's habits, each with the days between two, YYYY-MM-DD and both included, on which they did it. `id` is what the tool that has it knows it by.",
+	"inputSchema": {
+		"type": "object",
+		"required": ["from", "to"],
+		"properties": { "from": { "type": "string" }, "to": { "type": "string" } },
+		"additionalProperties": false,
+		"examples": [{ "from": "2026-03-01", "to": "2026-03-07" }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["habits"],
+		"properties": {
+			"habits": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": ["id", "name", "days"],
+					"properties": { "id": { "type": "string" }, "name": { "type": "string" }, "days": { "type": "array", "items": { "type": "string" } } }
+				}
+			}
+		},
+		"examples": [{ "habits": [{ "id": "bf261d35f17080aa30b812366852cfd3c8d8b43679f6592973e026593b170df0", "name": "Llegir", "days": ["2026-03-02", "2026-03-03"] }] }]
+	},
+	"annotations": { "readOnlyHint": true }
+}

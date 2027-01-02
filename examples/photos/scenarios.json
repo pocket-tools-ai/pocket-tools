@@ -1,0 +1,34 @@
+{
+	"profiles": [
+		{"author":"marta","type":"set-profile","payload":{"name":"Marta"}},
+		{"author":"joan","type":"set-profile","payload":{"name":"Joan"}},
+		{"author":"joan","type":"set-profile","payload":{"name":"  "},"refused":true},
+		{"author":"joan","type":"set-profile","payload":{},"refused":true}
+	],
+	"people": [
+		{"author":"marta","type":"introduce","payload":{"bundle":"00ff"}},
+		{"author":"joan","type":"introduce","payload":{"bundle":"ff00"}},
+		{"author":"joan","type":"introduce","payload":{"bundle":""},"refused":true},
+		{"author":"marta","type":"invite","payload":{"album":"un-album","member":"joan"}},
+		{"author":"marta","type":"invite","payload":{"album":"un-album","member":""},"refused":true},
+		{"author":"marta","type":"invite","payload":{"member":"joan"},"refused":true}
+	],
+	"albums": [
+		{"name":"nom","author":"marta","type":"name-album","payload":{"name":"Vacances a Menorca"}},
+		{"name":"nom-nou","author":"joan","type":"name-album","payload":{"name":"Menorca, agost","after":{"$step":"nom"}}},
+		{"author":"joan","type":"name-album","payload":{"name":"   "},"refused":true},
+		{"author":"joan","type":"name-album","payload":{"name":7},"refused":true},
+		{"author":"marta","type":"add-photo","payload":{"taken":"2026-03-14T10:22:05"},"refused":true},
+		{"author":"marta","type":"add-photo","payload":{"taken":"2026-13-14T10:22:05"},"refused":true},
+		{"author":"marta","type":"add-photo","payload":{"taken":"ahir"},"refused":true},
+		{"author":"marta","type":"remove-photo","payload":{"photo":{"$step":"nom"}},"refused":true},
+		{"author":"marta","type":"remove-photo","payload":{"photo":"no-existeix"},"refused":true},
+		{"author":"marta","type":"tell-membership","payload":{"member":"joan","isIn":false},"refused":true},
+		{"name":"torna","author":"marta","type":"tell-membership","payload":{"member":"joan","isIn":true}},
+		{"author":"marta","type":"tell-membership","payload":{"member":"joan","isIn":true,"after":{"$step":"torna"}}},
+		{"author":"marta","type":"tell-membership","payload":{"member":"pau","isIn":true,"after":{"$step":"torna"}},"refused":true},
+		{"author":"marta","type":"tell-membership","payload":{"member":"joan","isIn":true,"after":{"$step":"nom"}},"refused":true},
+		{"author":"marta","type":"tell-membership","payload":{"member":"joan"},"refused":true},
+		{"author":"joan","type":"name-album","payload":{"name":"Menorca","after":{"$step":"torna"}},"refused":true}
+	]
+}

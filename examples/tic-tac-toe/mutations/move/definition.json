@@ -1,0 +1,23 @@
+{
+	"name": "move",
+	"description": "Marks a cell in the match going on with another person. Without one, or to start `another` once it is over, it starts it. Nothing is written if it is not this person's turn, or the cell is taken",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"other",
+			"cell"
+		],
+		"properties": {
+			"other": {
+				"type": "string"
+			},
+			"cell": {
+				"type": "integer"
+			},
+			"another": {
+				"type": "boolean"
+			}
+		}
+	}
+}

@@ -1,0 +1,14 @@
+{
+	"name": "my-topics",
+	"description": "The private topics where the habits of the person are: none until they add the first one",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "string"
+		}
+	}
+}

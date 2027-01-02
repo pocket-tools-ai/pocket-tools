@@ -1,0 +1,11 @@
+{
+	"type": "object",
+	"required": ["card", "column", "position"],
+	"additionalProperties": false,
+	"properties": {
+		"card": { "type": "string", "minLength": 1, "maxLength": 128 },
+		"column": { "type": "string", "minLength": 1, "maxLength": 128 },
+		"position": { "type": "number", "minimum": -1e300, "maximum": 1e300 },
+		"after": { "type": "string", "minLength": 1, "maxLength": 128 }
+	}
+}

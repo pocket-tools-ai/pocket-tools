@@ -1,0 +1,19 @@
+{
+	"name": "add-booking",
+	"title": "Reservar una estona",
+	"description": "Books for the person the slot of that thing that starts at `start`, HH:MM, on `day`, YYYY-MM-DD; `resource` gives the slots of a day. Answers 0 when there is no such thing or someone already has that slot.",
+	"inputSchema": {
+		"type": "object",
+		"required": ["resource", "day", "start"],
+		"properties": { "resource": { "type": "string" }, "day": { "type": "string" }, "start": { "type": "string" } },
+		"additionalProperties": false,
+		"examples": [{ "resource": "a53aa74cbcc9d5076b444b80e0923a9f3173533ba59317f6cd3d1654147dfa5c", "day": "2026-03-16", "start": "08:00" }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["added"],
+		"properties": { "added": { "type": "integer" } },
+		"examples": [{ "added": 1 }]
+	},
+	"annotations": { "destructiveHint": false }
+}

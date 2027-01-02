@@ -1,0 +1,9 @@
+{
+	"type": "object",
+	"required": ["after", "fleet"],
+	"additionalProperties": false,
+	"properties": {
+		"after": { "type": "string", "minLength": 1, "maxLength": 128 },
+		"fleet": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+	}
+}

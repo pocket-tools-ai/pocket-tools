@@ -1,0 +1,79 @@
+{
+	"name": "all-polls",
+	"description": "The polls, the newest first, each with the votes that count",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"hash",
+				"author",
+				"question",
+				"kind",
+				"options",
+				"allowsSeveral",
+				"isClosed",
+				"votes"
+			],
+			"properties": {
+				"hash": {
+					"type": "string"
+				},
+				"author": {
+					"type": "string"
+				},
+				"question": {
+					"type": "string"
+				},
+				"kind": {
+					"type": "string",
+					"enum": [
+						"text",
+						"days"
+					]
+				},
+				"options": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"allowsSeveral": {
+					"type": "boolean"
+				},
+				"isClosed": {
+					"type": "boolean"
+				},
+				"votes": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"hash",
+							"author",
+							"options"
+						],
+						"properties": {
+							"hash": {
+								"type": "string"
+							},
+							"author": {
+								"type": "string"
+							},
+							"options": {
+								"type": "array",
+								"items": {
+									"type": "integer"
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

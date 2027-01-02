@@ -1,0 +1,45 @@
+{
+	"profiles": [
+		{"author":"marta","type":"set-profile","payload":{"name":"Marta"}},
+		{"author":"joan","type":"set-profile","payload":{"name":"  "},"refused":true},
+		{"author":"joan","type":"set-profile","payload":{},"refused":true}
+	],
+	"pair": [
+		{"author":"marta","type":"start","payload":{"fleet":"on son"},"refused":true},
+		{"author":"marta","type":"start","payload":{},"refused":true},
+		{"name":"inici","author":"marta","type":"start","payload":{"fleet":"1aacf2e304bb28fafd8660b905936c3106051b112a7fc76287785fad2e89b91b"}},
+		{"author":"joan","type":"start","payload":{"fleet":"93dba9278bc44de5b2007296aa35bcbe34f6cbc70c4ce7f53e017e4a214bb4b9","after":{"$step":"inici"}},"refused":true},
+		{"author":"marta","type":"join","payload":{"after":{"$step":"inici"},"fleet":"1aacf2e304bb28fafd8660b905936c3106051b112a7fc76287785fad2e89b91b"},"refused":true},
+		{"author":"joan","type":"join","payload":{"after":{"$step":"inici"}},"refused":true},
+		{"author":"joan","type":"shoot","payload":{"after":{"$step":"inici"},"cell":0},"refused":true},
+		{"name":"acceptada","author":"joan","type":"join","payload":{"after":{"$step":"inici"},"fleet":"93dba9278bc44de5b2007296aa35bcbe34f6cbc70c4ce7f53e017e4a214bb4b9"}},
+		{"author":"pau","type":"join","payload":{"after":{"$step":"acceptada"},"fleet":"93dba9278bc44de5b2007296aa35bcbe34f6cbc70c4ce7f53e017e4a214bb4b9"},"refused":true},
+		{"author":"marta","type":"shoot","payload":{"after":{"$step":"acceptada"},"cell":0},"refused":true},
+		{"author":"joan","type":"shoot","payload":{"after":{"$step":"acceptada"},"cell":64},"refused":true},
+		{"author":"joan","type":"answer","payload":{"after":{"$step":"acceptada"},"result":"water"},"refused":true},
+		{"name":"tret1","author":"joan","type":"shoot","payload":{"after":{"$step":"acceptada"},"cell":48}},
+		{"author":"joan","type":"answer","payload":{"after":{"$step":"tret1"},"result":"hit"},"refused":true},
+		{"author":"pau","type":"answer","payload":{"after":{"$step":"tret1"},"result":"hit"},"refused":true},
+		{"author":"marta","type":"answer","payload":{"after":{"$step":"tret1"},"result":"gairebé"},"refused":true},
+		{"author":"marta","type":"shoot","payload":{"after":{"$step":"tret1"},"cell":1},"refused":true},
+		{"name":"resposta1","author":"marta","type":"answer","payload":{"after":{"$step":"tret1"},"result":"hit"}},
+		{"author":"joan","type":"shoot","payload":{"after":{"$step":"resposta1"},"cell":49},"refused":true},
+		{"author":"marta","type":"reveal","payload":{"after":{"$step":"resposta1"},"ships":[{"cell":0,"vertical":false},{"cell":16,"vertical":false},{"cell":32,"vertical":false},{"cell":48,"vertical":false}],"salt":"00112233445566778899aabbccddeeff"},"refused":true},
+		{"name":"tret2","author":"marta","type":"shoot","payload":{"after":{"$step":"resposta1"},"cell":20}},
+		{"name":"resposta2","author":"joan","type":"answer","payload":{"after":{"$step":"tret2"},"result":"hit"}},
+		{"author":"joan","type":"shoot","payload":{"after":{"$step":"resposta2"},"cell":48},"refused":true},
+		{"name":"tret3","author":"joan","type":"shoot","payload":{"after":{"$step":"resposta2"},"cell":49}},
+		{"name":"resposta3","author":"marta","type":"answer","payload":{"after":{"$step":"tret3"},"result":"sunk"}},
+		{"author":"marta","type":"shoot","payload":{"after":{"$step":"resposta3"},"cell":20},"refused":true},
+		{"name":"ensenya","author":"marta","type":"reveal","payload":{"after":{"$step":"resposta3"},"ships":[{"cell":0,"vertical":false},{"cell":16,"vertical":false},{"cell":32,"vertical":false},{"cell":48,"vertical":false}],"salt":"00112233445566778899aabbccddeeff"}},
+		{"author":"joan","type":"reveal","payload":{"after":{"$step":"resposta3"},"ships":[{"cell":18,"vertical":false},{"cell":33,"vertical":false},{"cell":60,"vertical":false}],"salt":"ffeeddccbbaa99887766554433221100"},"refused":true},
+		{"author":"joan","type":"reveal","payload":{"after":{"$step":"resposta3"},"ships":[{"cell":7,"vertical":true},{"cell":18,"vertical":false},{"cell":33,"vertical":false},{"cell":60,"vertical":false}],"salt":"curta"},"refused":true},
+		{"author":"joan","type":"reveal","payload":{"after":{"$step":"inici"},"ships":[{"cell":7,"vertical":true},{"cell":18,"vertical":false},{"cell":33,"vertical":false},{"cell":60,"vertical":false}],"salt":"ffeeddccbbaa99887766554433221100"},"refused":true},
+		{"name":"revenja","author":"joan","type":"start","payload":{"fleet":"93dba9278bc44de5b2007296aa35bcbe34f6cbc70c4ce7f53e017e4a214bb4b9","after":{"$step":"resposta3"}}}
+	],
+	"fleets": [
+		{"author":"marta","type":"keep-fleet","payload":{"fleet":"1aacf2e304bb28fafd8660b905936c3106051b112a7fc76287785fad2e89b91b","ships":[{"cell":0,"vertical":false},{"cell":16,"vertical":false},{"cell":32,"vertical":false},{"cell":48,"vertical":false}],"salt":"00112233445566778899aabbccddeeff"}},
+		{"author":"marta","type":"keep-fleet","payload":{"fleet":"1aacf2e304bb28fafd8660b905936c3106051b112a7fc76287785fad2e89b91b","ships":[{"cell":0,"vertical":false},{"cell":16,"vertical":false},{"cell":32,"vertical":false},{"cell":48,"vertical":false}]},"refused":true},
+		{"author":"marta","type":"keep-fleet","payload":{"fleet":"1aacf2e304bb28fafd8660b905936c3106051b112a7fc76287785fad2e89b91b","ships":[{"cell":16,"vertical":false},{"cell":32,"vertical":false},{"cell":48,"vertical":false},{"cell":64,"vertical":false}],"salt":"00112233445566778899aabbccddeeff"},"refused":true}
+	]
+}

@@ -1,6 +1,7 @@
 packages:
   - ui
   - e2e
+  - examples
   - crates/tauri-plugin-foreground-service
 
 verifyDepsBeforeRun: install

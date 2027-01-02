@@ -1,0 +1,84 @@
+{
+	"name": "columns",
+	"description": "The columns of the board, in order, each with its cards in order. `lastChange` and `lastMove` are the operations that last changed and moved a card",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"id",
+				"name",
+				"cards"
+			],
+			"properties": {
+				"id": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"cards": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"hash",
+							"title",
+							"done",
+							"column",
+							"position"
+						],
+						"properties": {
+							"hash": {
+								"type": "string"
+							},
+							"title": {
+								"type": "string"
+							},
+							"done": {
+								"type": "boolean"
+							},
+							"column": {
+								"type": "string"
+							},
+							"position": {
+								"type": "number"
+							},
+							"notes": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"person": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"due": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"lastChange": {
+								"type": "string"
+							},
+							"lastMove": {
+								"type": "string"
+							}
+						}
+					}
+				},
+				"lastEdit": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

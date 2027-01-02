@@ -1,0 +1,6 @@
+{
+	"type": "object",
+	"required": ["photo"],
+	"additionalProperties": false,
+	"properties": { "photo": { "type": "string", "minLength": 1, "maxLength": 128 } }
+}

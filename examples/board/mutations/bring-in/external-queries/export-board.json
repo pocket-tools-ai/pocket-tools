@@ -1,0 +1,103 @@
+{
+	"name": "export-board",
+	"title": "Portar el tauler a una còpia",
+	"description": "Everything in the tool Board that can go to a clone of it: the columns in their order, each with its cards in theirs. `start` says which of the columns every board begins with it was. Not who does each card.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": {},
+		"additionalProperties": false,
+		"examples": [
+			{}
+		]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"columns"
+		],
+		"properties": {
+			"columns": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"name",
+						"cards"
+					],
+					"properties": {
+						"start": {
+							"enum": [
+								"todo",
+								"doing",
+								"done"
+							]
+						},
+						"name": {
+							"type": "string"
+						},
+						"cards": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"required": [
+									"title",
+									"done"
+								],
+								"properties": {
+									"title": {
+										"type": "string"
+									},
+									"notes": {
+										"type": "string"
+									},
+									"due": {
+										"type": "string"
+									},
+									"done": {
+										"type": "boolean"
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"examples": [
+			{
+				"columns": [
+					{
+						"start": "todo",
+						"name": "Per fer",
+						"cards": [
+							{
+								"title": "Triar els colors",
+								"notes": "Clars, que hi toca poc el sol",
+								"due": "2026-05-04",
+								"done": false
+							}
+						]
+					},
+					{
+						"name": "Esperant",
+						"cards": []
+					},
+					{
+						"start": "done",
+						"name": "Fet",
+						"cards": [
+							{
+								"title": "Demanar pressupostos",
+								"done": true
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	"annotations": {
+		"readOnlyHint": true
+	}
+}

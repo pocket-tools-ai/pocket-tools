@@ -1,0 +1,49 @@
+{
+	"name": "add-stroke",
+	"description": "Draws a stroke on a board, and gives its hash and its place among what this person has written",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"board",
+			"color",
+			"width",
+			"points"
+		],
+		"properties": {
+			"board": {
+				"type": "string"
+			},
+			"color": {
+				"type": "string"
+			},
+			"width": {
+				"type": "number"
+			},
+			"points": {
+				"type": "array",
+				"items": {
+					"type": "array",
+					"items": {
+						"type": "number"
+					}
+				}
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"hash",
+			"position"
+		],
+		"properties": {
+			"hash": {
+				"type": "string"
+			},
+			"position": {
+				"type": "integer"
+			}
+		}
+	}
+}

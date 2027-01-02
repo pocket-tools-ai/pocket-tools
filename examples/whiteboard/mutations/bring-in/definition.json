@@ -1,0 +1,59 @@
+{
+	"name": "bring-in",
+	"description": "Writes here the boards of the tool this one was cloned from, if there are none here. The app asks the person first. There may be more than fits in a mutation: then it gives the `next` to call it again with",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"original"
+		],
+		"properties": {
+			"original": {
+				"type": "string"
+			},
+			"next": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"from"
+				],
+				"properties": {
+					"from": {
+						"type": "integer"
+					},
+					"board": {
+						"type": "string"
+					},
+					"strokesDone": {
+						"type": "integer"
+					}
+				}
+			}
+		}
+	},
+	"outputSchema": {
+		"anyOf": [
+			{
+				"type": "null"
+			},
+			{
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"from"
+				],
+				"properties": {
+					"from": {
+						"type": "integer"
+					},
+					"board": {
+						"type": "string"
+					},
+					"strokesDone": {
+						"type": "integer"
+					}
+				}
+			}
+		]
+	}
+}

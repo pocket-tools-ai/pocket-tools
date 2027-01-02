@@ -1,0 +1,16 @@
+{
+	"name": "remove-quiz",
+	"description": "Removes a quiz, and how its games ended",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"quiz"
+		],
+		"properties": {
+			"quiz": {
+				"type": "string"
+			}
+		}
+	}
+}

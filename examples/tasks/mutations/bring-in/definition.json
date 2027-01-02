@@ -1,0 +1,19 @@
+{
+	"name": "bring-in",
+	"description": "Writes here what the tool this one was cloned from has, if there is nothing here yet. The app asks the person first. Gives how many items it brought, none if they said no",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"original"
+		],
+		"properties": {
+			"original": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "integer"
+	}
+}

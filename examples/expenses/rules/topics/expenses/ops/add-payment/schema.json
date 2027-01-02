@@ -1,0 +1,12 @@
+{
+	"type": "object",
+	"required": ["from", "to", "amount", "day"],
+	"additionalProperties": false,
+	"properties": {
+		"from": { "type": "string", "maxLength": 128, "pattern": "^(name:.+|\\w+)$" },
+		"to": { "type": "string", "maxLength": 128, "pattern": "^(name:.+|\\w+)$" },
+		"amount": { "type": "integer", "minimum": 1, "maximum": 9999999999 },
+		"day": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+		"after": { "type": "string", "minLength": 1, "maxLength": 128 }
+	}
+}

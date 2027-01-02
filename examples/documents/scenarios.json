@@ -1,0 +1,37 @@
+{
+	"profiles": [
+		{"author":"marta","type":"set-profile","payload":{"name":"Marta"}},
+		{"author":"joan","type":"set-profile","payload":{"name":"  "},"refused":true},
+		{"author":"joan","type":"set-profile","payload":{},"refused":true}
+	],
+	"documents": [
+		{"name":"acta","author":"marta","type":"add-document","payload":{}},
+		{"name":"titol","author":"marta","type":"rename-document","payload":{"document":{"$step":"acta"},"title":"Acta de la reunió","after":{"$step":"acta"}}},
+		{"name":"inici","author":"joan","type":"describe-document","payload":{"document":{"$step":"acta"},"beginning":"Hem quedat dissabte a les deu a la porta de l’escola. Portarem taules, cadires i alguna cosa per esmorzar.","after":{"$step":"titol"}}},
+		{"name":"viatge","author":"joan","type":"add-document","payload":{"after":{"$step":"inici"}}},
+		{"author":"marta","type":"rename-document","payload":{"document":{"$step":"viatge"},"title":"Què ens emportem de viatge"}},
+		{"author":"joan","type":"describe-document","payload":{"document":{"$step":"viatge"},"beginning":"Passaports\nCarregadors\nCrema de sol"}},
+		{"name":"esborrany","author":"joan","type":"add-document","payload":{}},
+		{"author":"marta","type":"remove-document","payload":{"document":{"$step":"esborrany"}},"refused":true},
+		{"author":"joan","type":"remove-document","payload":{"document":{"$step":"esborrany"}}},
+		{"name":"notes","type":"add-document","payload":{}},
+		{"author":"joan","type":"add-document","payload":{"after":"no-existeix"},"refused":true},
+		{"author":"joan","type":"add-document","payload":{"title":"Acta"},"refused":true},
+		{"author":"joan","type":"rename-document","payload":{"document":{"$step":"acta"},"title":"  "},"refused":true},
+		{"author":"joan","type":"rename-document","payload":{"document":{"$step":"titol"},"title":"Acta"},"refused":true},
+		{"author":"joan","type":"rename-document","payload":{"document":"no-existeix","title":"Acta"},"refused":true},
+		{"author":"joan","type":"describe-document","payload":{"document":{"$step":"titol"},"beginning":"Hem quedat"},"refused":true},
+		{"author":"joan","type":"describe-document","payload":{"document":{"$step":"acta"},"beginning":3},"refused":true},
+		{"author":"marta","type":"remove-document","payload":{"document":{"$step":"titol"}},"refused":true}
+	],
+	"document": [
+		{"author":"marta","type":"change","payload":{"update":"bG9ybwAAAAAAAAAAAAAAAN1N4vkABIEBACgAKAEQAQEAAAAAAAAAAQEAAAAAAAUBAAABAAYBBAECAAQPBGJvbGQEbGluZQRib2R5ABgBBAIKAAYJABYVSkkGCQUMAAwABAEkCAEAMiRIZW0gcXVlZGF0IGRpc3NhYnRlLgpQb3J0YXIgY2FkaXJlcwqECAABgAEBBQR0b2Rv"}},
+		{"author":"joan","type":"change","payload":{"update":""},"refused":true},
+		{"author":"joan","type":"change","payload":{"update":"abcde"},"refused":true},
+		{"author":"joan","type":"change","payload":{"update":"<b>a</b>"},"refused":true},
+		{"author":"joan","type":"change","payload":{},"refused":true},
+		{"author":"marta","type":"sum-up","payload":{"text":"Hem quedat dissabte.\nPortar cadires\n","edits":40}},
+		{"author":"joan","type":"sum-up","payload":{"text":"Hem quedat","edits":0},"refused":true},
+		{"author":"joan","type":"sum-up","payload":{"edits":3},"refused":true}
+	]
+}

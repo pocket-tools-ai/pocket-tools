@@ -1,0 +1,169 @@
+/* Room under the last thing on a page that has one, so Material's floating + button never covers
+   it; iOS adds from the navigation bar. */
+.md .fab ~ .page-content {
+	--f7-page-content-extra-padding-bottom: 88px;
+}
+
+/* What a toast says goes over Material's floating + button, never on it. */
+.md:has(.page-current .fab) .toast-bottom {
+	margin-bottom: 80px;
+}
+
+/* Material's search, in line with the lists under it. */
+.md .page-content .searchbar:not(.searchbar-inline) {
+	--f7-searchbar-inner-padding-left: 16px;
+	--f7-searchbar-inner-padding-right: 16px;
+	margin-top: 8px;
+}
+
+/* Shown before Framework7 starts, which is when it works out Material's
+   colours: until then, its surface for its default one. */
+#loading {
+	z-index: 20000;
+}
+
+.md #loading {
+	--f7-page-bg-color: var(--f7-md-surface, #faf9fe);
+}
+
+.md.dark #loading {
+	--f7-page-bg-color: var(--f7-md-surface, #0d0e12);
+}
+
+/* Framework7's transparent navbar would hide the title too until the page
+   scrolls: only its ground fades in. */
+.md .navbar-transparent:not(.detail-navbar) .title {
+	opacity: 1 !important;
+}
+
+/* The browser's own parts, such as a date field's icon, in dark too. */
+.dark {
+	color-scheme: dark;
+}
+
+/* An iPhone's accents are lighter in dark, or words in them can hardly be read:
+   Material's already are. What is filled with it stays as it was, under white. */
+.ios.dark {
+	--f7-theme-color: color-mix(in srgb, var(--f7-ios-primary) 70%, white);
+	--f7-button-fill-bg-color: var(--f7-ios-primary);
+	--f7-message-sent-bg-color: var(--f7-ios-primary);
+	--f7-calendar-selected-bg-color: var(--f7-ios-primary);
+}
+
+/* Framework7 gives Material's dark fields and bubbles the page's own ground,
+   where they cannot be seen. */
+.md.dark {
+	--f7-md-surface-variant: var(--f7-md-surface-5);
+}
+
+/* Framework7 leaves Material's composer against the screen's edge. */
+.md .messagebar {
+	--f7-messagebar-inner-padding-left: 16px;
+}
+
+/* What comes first starts near its bar: Framework7 leaves it as far as two
+   groups are from each other. A title is closer to what it is over. */
+.page-content > .list:first-child,
+.page-content > .block:first-child,
+.page-content > div:first-child > .list:first-child,
+.page-content > div:first-child > .block:first-child {
+	margin-top: 8px;
+}
+
+.page-content > .block-title:first-child,
+.page-content > div:first-child > .block-title:first-child {
+	margin-top: 16px;
+}
+
+.md {
+	--f7-block-title-margin-bottom: 8px;
+	--f7-list-margin-vertical: 24px;
+}
+
+/* A screen with nothing in it yet: an icon and what to do, in the middle. */
+.empty {
+	gap: 16px;
+	min-height: 65%;
+	padding: 0 40px;
+	color: var(--f7-list-item-footer-text-color);
+}
+
+.empty > .icon {
+	font-size: 64px;
+	opacity: 0.6;
+}
+
+/* A name may be long: whole over the page, and in the bar once that has gone. */
+.detail-title {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.md .detail-title {
+	--f7-block-title-large-text-color: var(--f7-md-on-surface);
+}
+
+/* The name is written where it is read, and looks as it does when read. */
+.detail-title textarea {
+	padding: 0;
+	border: 0;
+	outline: 0;
+	overflow: hidden;
+	resize: none;
+	background: none;
+	color: inherit;
+	font: inherit;
+}
+
+/* Material draws a line under it, which would touch the letters. */
+.md .detail-title textarea {
+	padding-bottom: 4px;
+}
+
+/* What people wrote is read whole, over as many lines as it takes. */
+.list {
+	--f7-list-item-title-white-space: normal;
+}
+
+.typed {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* A person's picture over their initials, as large as where it is. */
+.avatar {
+	--size: 40px;
+	position: relative;
+	width: var(--size);
+	height: var(--size);
+	border-radius: 50%;
+	overflow: hidden;
+	color: #fff;
+	font-size: calc(var(--size) * 0.4);
+	font-weight: 500;
+	line-height: 1;
+}
+
+/* Material's accent is light in dark, and white over it can hardly be seen. */
+.md .avatar.bg-color-primary {
+	color: var(--f7-md-on-primary);
+}
+
+.avatar img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+/* Framework7 leaves it against the list on Android. */
+.md .list + .block-footer {
+	margin-top: -16px;
+}
+
+/* What Framework7 measures a field with starts two lines high, so that the
+   first long name it is asked about would stay cut to one. */
+.textarea-resizable-shadow {
+	height: 0;
+}

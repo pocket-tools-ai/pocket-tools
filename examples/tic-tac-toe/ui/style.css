@@ -1,0 +1,56 @@
+/* The board's own colours: the rest of the screen is Framework7's. */
+:root {
+	--first: #c2410c;
+	--second: #0f766e;
+	--line: #00000033;
+	--ink: #1c1917;
+}
+
+.dark {
+	--first: #fb923c;
+	--second: #2dd4bf;
+	--line: #ffffff40;
+	--ink: #fafaf9;
+}
+
+.game {
+	gap: 16px;
+	height: 100%;
+	padding: 8px 16px 16px;
+	box-sizing: border-box;
+}
+
+.game .button {
+	width: min(100%, 360px);
+}
+
+.status {
+	font-size: 20px;
+}
+
+/* The board takes what room is left, whichever way the phone is held. */
+.board {
+	flex: 1;
+	min-height: 0;
+}
+
+.board canvas {
+	touch-action: manipulation;
+}
+
+.players {
+	gap: 48px;
+}
+
+.player {
+	gap: 12px;
+}
+
+.player-won {
+	font-size: 24px;
+}
+
+.player-next .avatar {
+	outline: 3px solid var(--f7-theme-color);
+	outline-offset: 2px;
+}

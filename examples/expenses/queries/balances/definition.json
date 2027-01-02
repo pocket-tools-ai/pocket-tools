@@ -1,0 +1,58 @@
+{
+	"name": "balances",
+	"title": "Veure què us deveu",
+	"description": "What the person and each of the others owe each other: `amount`, in the currency's unit, is positive when the other owes it to them, and negative when they owe it. Those who are even are left out.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": {},
+		"additionalProperties": false,
+		"examples": [
+			{}
+		]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"balances"
+		],
+		"properties": {
+			"balances": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"name",
+						"amount",
+						"currency"
+					],
+					"properties": {
+						"name": {
+							"type": "string"
+						},
+						"amount": {
+							"type": "number"
+						},
+						"currency": {
+							"type": "string"
+						}
+					}
+				}
+			}
+		},
+		"examples": [
+			{
+				"balances": [
+					{
+						"name": "Marta",
+						"amount": -24.25,
+						"currency": "EUR"
+					}
+				]
+			}
+		]
+	},
+	"annotations": {
+		"readOnlyHint": true
+	}
+}

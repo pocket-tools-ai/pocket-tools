@@ -1,0 +1,22 @@
+{
+	"profiles": [
+		{"author":"marta","type":"set-profile","payload":{"name":"Marta"}},
+		{"author":"joan","type":"set-profile","payload":{"name":"  "},"refused":true},
+		{"author":"joan","type":"set-profile","payload":{},"refused":true}
+	],
+	"pair": [
+		{"author":"joan","type":"ask","payload":{}},
+		{"author":"joan","type":"ask","payload":{"after":"res"},"refused":true},
+		{"name":"inici","author":"marta","type":"start","payload":{}},
+		{"author":"joan","type":"start","payload":{"after":{"$step":"inici"}},"refused":true},
+		{"author":"joan","type":"point","payload":{"after":{"$step":"inici"},"to":"guest"},"refused":true},
+		{"name":"p1","author":"marta","type":"point","payload":{"after":{"$step":"inici"},"to":"guest"}},
+		{"name":"p2","author":"marta","type":"point","payload":{"after":{"$step":"p1"},"to":"guest"}},
+		{"name":"p3","author":"marta","type":"point","payload":{"after":{"$step":"p2"},"to":"host"}},
+		{"name":"p4","author":"marta","type":"point","payload":{"after":{"$step":"p3"},"to":"guest"}},
+		{"name":"p5","author":"marta","type":"point","payload":{"after":{"$step":"p4"},"to":"guest"}},
+		{"name":"p6","author":"marta","type":"point","payload":{"after":{"$step":"p5"},"to":"guest"}},
+		{"author":"marta","type":"point","payload":{"after":{"$step":"p6"},"to":"host"},"refused":true},
+		{"author":"joan","type":"start","payload":{"after":{"$step":"p6"}}}
+	]
+}

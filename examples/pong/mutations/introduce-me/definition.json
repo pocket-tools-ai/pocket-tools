@@ -1,0 +1,16 @@
+{
+	"name": "introduce-me",
+	"description": "Publishes the name and the picture of this person for the others here: what the app says, or the `name` they wrote. Gives whether they have a profile now: the person may not let the app say",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"properties": {
+			"name": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "boolean"
+	}
+}

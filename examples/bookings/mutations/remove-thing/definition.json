@@ -1,0 +1,16 @@
+{
+	"name": "remove-thing",
+	"description": "Removes something that could be booked, and all its bookings",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"thing"
+		],
+		"properties": {
+			"thing": {
+				"type": "string"
+			}
+		}
+	}
+}

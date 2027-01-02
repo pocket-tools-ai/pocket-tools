@@ -1,0 +1,34 @@
+{
+	"name": "resources",
+	"title": "Veure què es pot reservar",
+	"description": "The things that are shared and booked by slots, such as a room, a car or a court: when each opens and closes, HH:MM with 00:00 for the end of the day, and how many minutes a slot lasts, the slots one after the other from opening. `id` is what the tool that has it knows it by.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": {},
+		"additionalProperties": false,
+		"examples": [{}]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["resources"],
+		"properties": {
+			"resources": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": ["id", "name", "opens", "closes", "slot_minutes"],
+					"properties": {
+						"id": { "type": "string" },
+						"name": { "type": "string" },
+						"opens": { "type": "string" },
+						"closes": { "type": "string" },
+						"slot_minutes": { "type": "integer" }
+					}
+				}
+			}
+		},
+		"examples": [{ "resources": [{ "id": "a53aa74cbcc9d5076b444b80e0923a9f3173533ba59317f6cd3d1654147dfa5c", "name": "Bugaderia", "opens": "08:00", "closes": "22:00", "slot_minutes": 120 }] }]
+	},
+	"annotations": { "readOnlyHint": true }
+}

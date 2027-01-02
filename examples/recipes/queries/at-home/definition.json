@@ -1,0 +1,44 @@
+{
+	"name": "at-home",
+	"description": "What the person's other tools say there is at home, and the names of those that say it",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"items",
+			"tools"
+		],
+		"properties": {
+			"items": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"name",
+						"quantity"
+					],
+					"properties": {
+						"name": {
+							"type": "string"
+						},
+						"quantity": {
+							"type": "number"
+						},
+						"unit": {
+							"type": "string"
+						}
+					}
+				}
+			},
+			"tools": {
+				"type": "array",
+				"items": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

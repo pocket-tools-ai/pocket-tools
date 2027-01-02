@@ -1,0 +1,58 @@
+{
+	"name": "albums",
+	"title": "Veure els àlbums",
+	"description": "The photo albums the person is in, each with its name and how many photos it has. `id` is what the tool that has it knows it by.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": {},
+		"additionalProperties": false,
+		"examples": [
+			{}
+		]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"albums"
+		],
+		"properties": {
+			"albums": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"id",
+						"name",
+						"photos"
+					],
+					"properties": {
+						"id": {
+							"type": "string"
+						},
+						"name": {
+							"type": "string"
+						},
+						"photos": {
+							"type": "integer"
+						}
+					}
+				}
+			}
+		},
+		"examples": [
+			{
+				"albums": [
+					{
+						"id": "0c9a8b7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b",
+						"name": "Vacances",
+						"photos": 24
+					}
+				]
+			}
+		]
+	},
+	"annotations": {
+		"readOnlyHint": true
+	}
+}

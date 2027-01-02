@@ -1,0 +1,77 @@
+{
+	"name": "all-boards",
+	"description": "Every board with what is drawn on it, by when they were added. `myActions` is what this person can still undo",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"hash",
+				"isMine",
+				"name",
+				"strokes",
+				"myActions"
+			],
+			"properties": {
+				"hash": {
+					"type": "string"
+				},
+				"isMine": {
+					"type": "boolean"
+				},
+				"name": {
+					"type": "string"
+				},
+				"strokes": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"hash",
+							"author",
+							"color",
+							"width",
+							"points"
+						],
+						"properties": {
+							"hash": {
+								"type": "string"
+							},
+							"author": {
+								"type": "string"
+							},
+							"color": {
+								"type": "string"
+							},
+							"width": {
+								"type": "number"
+							},
+							"points": {
+								"type": "array",
+								"items": {
+									"type": "array",
+									"items": {
+										"type": "number"
+									}
+								}
+							}
+						}
+					}
+				},
+				"myActions": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"lastRename": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,20 @@
+{
+	"events": [
+		{ "name": "sopar", "author": "marta", "type": "add-event", "payload": { "title": "Sopar", "day": "2026-03-14", "start": "21:00", "end": "23:00" } },
+		{ "name": "festa", "author": "joan", "type": "add-event", "payload": { "title": "Festa major", "day": "2026-03-20" } },
+		{ "author": "joan", "type": "add-event", "payload": { "title": "  ", "day": "2026-03-14" }, "refused": true },
+		{ "author": "joan", "type": "add-event", "payload": { "title": "Dinar", "day": "14/3/2026" }, "refused": true },
+		{ "author": "joan", "type": "add-event", "payload": { "title": "Dinar", "day": "2026-03-14", "start": "15:00", "end": "14:00" }, "refused": true },
+		{ "author": "joan", "type": "add-event", "payload": { "title": "Dinar", "day": "2026-03-14", "end": "14:00" }, "refused": true },
+		{ "author": "joan", "type": "edit-event", "payload": { "event": { "$step": "sopar" }, "title": "Sopar a casa" } },
+		{ "author": "marta", "type": "edit-event", "payload": { "event": { "$step": "sopar" }, "day": "2026-03-15", "start": "21:30", "end": null } },
+		{ "author": "marta", "type": "edit-event", "payload": { "event": { "$step": "sopar" } }, "refused": true },
+		{ "author": "marta", "type": "edit-event", "payload": { "event": { "$step": "sopar" }, "title": " " }, "refused": true },
+		{ "author": "marta", "type": "add-event", "payload": { "title": "Dinar", "day": "2026-02-29" }, "refused": true },
+		{ "author": "joan", "type": "edit-event", "payload": { "event": "no-existeix", "title": "Sopar", "day": "2026-03-15" }, "refused": true },
+		{ "author": "marta", "type": "remove-event", "payload": { "event": "no-existeix" }, "refused": true },
+		{ "name": "prova", "author": "marta", "type": "add-event", "payload": { "title": "Prova", "day": "2026-03-16" } },
+		{ "name": "fora", "author": "joan", "type": "remove-event", "payload": { "event": { "$step": "prova" } } },
+		{ "author": "joan", "type": "edit-event", "payload": { "event": { "$step": "fora" }, "title": "Prova" }, "refused": true }
+	]
+}

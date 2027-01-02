@@ -1,0 +1,14 @@
+{
+	"name": "bundles",
+	"description": "What it takes to add each person to a conversation, by their id: only those who have opened the tool and said who they are",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "object",
+		"additionalProperties": {
+			"type": "string"
+		}
+	}
+}

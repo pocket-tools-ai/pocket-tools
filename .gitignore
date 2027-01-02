@@ -10,7 +10,7 @@ target
 
 .direnv/
 .env.development
-result*
+/result*
 
 src-tauri/gen/schemas/
 

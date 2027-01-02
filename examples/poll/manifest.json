@@ -1,0 +1,10 @@
+{
+	"name": "Votació",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"polls"
+	],
+	"exportedMutations": [
+		"add-poll"
+	]
+}

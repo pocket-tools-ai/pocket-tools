@@ -1,0 +1,27 @@
+{
+	"name": "add-item",
+	"description": "Adds something there is at home",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"name",
+			"quantity",
+			"unit"
+		],
+		"properties": {
+			"name": {
+				"type": "string"
+			},
+			"quantity": {
+				"type": "number"
+			},
+			"unit": {
+				"type": "string"
+			},
+			"expires": {
+				"type": "string"
+			}
+		}
+	}
+}

@@ -1,0 +1,38 @@
+{
+	"name": "promise-of",
+	"description": "What is said of where some ships are before a match, so that nobody can know it nor change it later: a hash of it",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"ships",
+			"salt"
+		],
+		"properties": {
+			"ships": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"cell",
+						"vertical"
+					],
+					"properties": {
+						"cell": {
+							"type": "integer"
+						},
+						"vertical": {
+							"type": "boolean"
+						}
+					}
+				}
+			},
+			"salt": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "string"
+	}
+}

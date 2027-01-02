@@ -1,0 +1,8 @@
+{
+	"name": "let-others-add-me",
+	"description": "Publishes what others need to add this person to an album, if it has changed: it does with time",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	}
+}

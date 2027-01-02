@@ -1,0 +1,11 @@
+{
+	"name": "Despeses",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"balances",
+		"expenses"
+	],
+	"exportedMutations": [
+		"add-expense"
+	]
+}

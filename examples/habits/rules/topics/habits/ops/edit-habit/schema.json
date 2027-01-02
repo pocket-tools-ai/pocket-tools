@@ -1,0 +1,12 @@
+{
+	"type": "object",
+	"required": ["habit"],
+	"anyOf": [{ "required": ["name"] }, { "required": ["archived"] }],
+	"additionalProperties": false,
+	"properties": {
+		"habit": { "type": "string", "minLength": 1, "maxLength": 128 },
+		"name": { "type": "string", "minLength": 1, "maxLength": 100 },
+		"archived": { "type": "boolean" },
+		"after": { "type": "string", "minLength": 1, "maxLength": 128 }
+	}
+}

@@ -1,0 +1,7 @@
+{
+	"name": "Salta, puça!",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"scores"
+	]
+}

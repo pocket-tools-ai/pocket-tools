@@ -1,0 +1,33 @@
+{
+	"name": "scores",
+	"title": "Veure les millors puntuacions",
+	"description": "The best score of each player of all time, the highest first, with the player's name, empty if they have not said it, and whether it is the person's. `id` is what the tool that has it knows it by.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": {},
+		"additionalProperties": false,
+		"examples": [{}]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["scores"],
+		"properties": {
+			"scores": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": ["id", "name", "points", "by_the_person"],
+					"properties": {
+						"id": { "type": "string" },
+						"name": { "type": "string" },
+						"points": { "type": "integer" },
+						"by_the_person": { "type": "boolean" }
+					}
+				}
+			}
+		},
+		"examples": [{ "scores": [{ "id": "82e9ccca3aa38174e9305395c78e587a75d87b6dfa76db99076ade2e682eb379", "name": "Marta", "points": 48, "by_the_person": false }, { "id": "92e8bdc218e4cd180de4c52428ac60ea820b7f28d9697c1ce54bf13265e11692", "name": "Joan", "points": 31, "by_the_person": true }] }]
+	},
+	"annotations": { "readOnlyHint": true }
+}

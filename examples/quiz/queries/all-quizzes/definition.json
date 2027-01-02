@@ -1,0 +1,94 @@
+{
+	"name": "all-quizzes",
+	"description": "The quizzes, the newest first, each with how its games ended, the last one first",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"hash",
+				"author",
+				"title",
+				"questions",
+				"results"
+			],
+			"properties": {
+				"hash": {
+					"type": "string"
+				},
+				"author": {
+					"type": "string"
+				},
+				"title": {
+					"type": "string"
+				},
+				"questions": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"text",
+							"answers",
+							"right",
+							"seconds"
+						],
+						"properties": {
+							"text": {
+								"type": "string"
+							},
+							"answers": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							},
+							"right": {
+								"type": "integer"
+							},
+							"seconds": {
+								"type": "integer"
+							}
+						}
+					}
+				},
+				"results": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"hash",
+							"scores"
+						],
+						"properties": {
+							"hash": {
+								"type": "string"
+							},
+							"scores": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"required": [
+										"player",
+										"points"
+									],
+									"properties": {
+										"player": {
+											"type": "string"
+										},
+										"points": {
+											"type": "integer"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

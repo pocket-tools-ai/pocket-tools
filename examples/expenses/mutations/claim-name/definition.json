@@ -1,0 +1,16 @@
+{
+	"name": "claim-name",
+	"description": "Says that this person is who was written down with a name",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"name"
+		],
+		"properties": {
+			"name": {
+				"type": "string"
+			}
+		}
+	}
+}

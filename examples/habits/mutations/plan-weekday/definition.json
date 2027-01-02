@@ -1,0 +1,28 @@
+{
+	"name": "plan-weekday",
+	"description": "Plans a habit for a day of the week, or no longer, from a day on",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"habit",
+			"weekday",
+			"planned",
+			"from"
+		],
+		"properties": {
+			"habit": {
+				"type": "string"
+			},
+			"weekday": {
+				"type": "integer"
+			},
+			"planned": {
+				"type": "boolean"
+			},
+			"from": {
+				"type": "string"
+			}
+		}
+	}
+}

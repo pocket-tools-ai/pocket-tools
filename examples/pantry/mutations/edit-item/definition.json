@@ -1,0 +1,28 @@
+{
+	"name": "edit-item",
+	"description": "Changes what it is given of an item. `null` takes the day it expires away",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"item"
+		],
+		"properties": {
+			"item": {
+				"type": "string"
+			},
+			"name": {
+				"type": "string"
+			},
+			"unit": {
+				"type": "string"
+			},
+			"expires": {
+				"type": [
+					"string",
+					"null"
+				]
+			}
+		}
+	}
+}

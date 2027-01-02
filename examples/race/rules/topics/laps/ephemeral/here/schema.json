@@ -1,0 +1,15 @@
+{
+	"type": "object",
+	"additionalProperties": false,
+	"properties": {
+		"room": {
+			"type": "object",
+			"required": ["circuit", "host"],
+			"additionalProperties": false,
+			"properties": {
+				"circuit": { "type": "string", "maxLength": 40 },
+				"host": { "type": "string", "maxLength": 128 }
+			}
+		}
+	}
+}

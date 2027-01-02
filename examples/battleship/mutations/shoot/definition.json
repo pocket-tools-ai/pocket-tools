@@ -1,0 +1,20 @@
+{
+	"name": "shoot",
+	"description": "Shoots at a cell in the match with another person, if it is this one's turn",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"other",
+			"cell"
+		],
+		"properties": {
+			"other": {
+				"type": "string"
+			},
+			"cell": {
+				"type": "integer"
+			}
+		}
+	}
+}

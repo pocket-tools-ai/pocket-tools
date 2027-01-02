@@ -1,0 +1,20 @@
+{
+	"name": "rename-album",
+	"description": "Gives an album another name",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"album",
+			"name"
+		],
+		"properties": {
+			"album": {
+				"type": "string"
+			},
+			"name": {
+				"type": "string"
+			}
+		}
+	}
+}

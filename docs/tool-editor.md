@@ -233,16 +233,21 @@ the coding model draws the tool its own.
 ### Example tools
 
 A blank tool becomes something by starting as a copy of an example: a small
-whole tool. They are in a repository of their own,
-[example-tools](https://github.com/pocket-tools-ai/example-tools), whose
-`index.json` says what each is for, so anyone can propose one and a new one
-needs no new version of the app. The app carries only the blank tool
-(`blank-tool/`).
+whole tool. They are in `examples/`, whose `index.json` says what each is
+for. The app carries only the blank tool (`blank-tool/`): it reads the
+examples from GitHub, at the tag of its own version
+(`pocket-tools-ai/pocket-tools@v0.1.9`), so a version of the app keeps the
+examples it was released with, and a change to one reaches people with the
+next release. Between releases a build still has the last version, and
+starts from its examples; a build whose version isn't tagged yet can't start
+a blank tool.
 
 - **The app knows nothing of examples.** The coding model can read any public
-  repository on GitHub (`list_repository_files`, `read_repository_file`) and
-  copy files of it into a tool (`copy_from_repository`), a library too. Its
-  instructions say which repository has the examples, and to start from one.
+  repository on GitHub (`list_repository_files`, `read_repository_file`), at
+  one of its tags, branches or commits too (`owner/name@tag`), and copy files
+  of it into a tool (`copy_from_repository`), a library too. Its instructions
+  say where the examples are, and to start from one: `crates/tool-editor/build.rs`
+  writes the app's version (from `src-tauri/tauri.conf.json`) into them.
 - Copying never writes over a file the tool has, but in a blank tool, which
   keeps its name and icon.
 - The app fetches the files (`src-tauri/src/github_repositories.rs`), so a

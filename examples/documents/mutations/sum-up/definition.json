@@ -1,0 +1,31 @@
+{
+	"name": "sum-up",
+	"description": "Saves what a document says now, for who does not open it, and how it begins, for the list. `edits` is how many changes are in it, and `snapshot` all of them in a file, so that they are not read one by one",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"document",
+			"text",
+			"edits",
+			"beginning"
+		],
+		"properties": {
+			"document": {
+				"type": "string"
+			},
+			"text": {
+				"type": "string"
+			},
+			"edits": {
+				"type": "integer"
+			},
+			"beginning": {
+				"type": "string"
+			},
+			"snapshot": {
+				"type": "object"
+			}
+		}
+	}
+}

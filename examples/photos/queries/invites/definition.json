@@ -1,0 +1,14 @@
+{
+	"name": "invites",
+	"description": "The albums that the person was invited to and this device does not follow yet",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "string"
+		}
+	}
+}

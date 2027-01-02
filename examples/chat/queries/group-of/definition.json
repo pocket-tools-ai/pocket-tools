@@ -1,0 +1,36 @@
+{
+	"name": "group-of",
+	"description": "What a conversation is called and looks like, if it is a group. `picture` is the hash of its picture, and `lastEdit` the edit that the next one takes the place of",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"conversation"
+		],
+		"properties": {
+			"conversation": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"isGroup"
+		],
+		"properties": {
+			"isGroup": {
+				"type": "boolean"
+			},
+			"name": {
+				"type": "string"
+			},
+			"picture": {
+				"type": "string"
+			},
+			"lastEdit": {
+				"type": "string"
+			}
+		}
+	}
+}

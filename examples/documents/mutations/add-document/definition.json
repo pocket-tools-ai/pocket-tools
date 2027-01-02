@@ -1,0 +1,11 @@
+{
+	"name": "add-document",
+	"description": "Adds an empty document, and gives its hash",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "string"
+	}
+}

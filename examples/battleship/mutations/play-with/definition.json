@@ -1,0 +1,39 @@
+{
+	"name": "play-with",
+	"description": "Places the ships of this person: joins the match that the other started, or starts one. `salt` is random",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"other",
+			"ships",
+			"salt"
+		],
+		"properties": {
+			"other": {
+				"type": "string"
+			},
+			"ships": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"cell",
+						"vertical"
+					],
+					"properties": {
+						"cell": {
+							"type": "integer"
+						},
+						"vertical": {
+							"type": "boolean"
+						}
+					}
+				}
+			},
+			"salt": {
+				"type": "string"
+			}
+		}
+	}
+}

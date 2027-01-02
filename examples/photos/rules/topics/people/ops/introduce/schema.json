@@ -1,0 +1,6 @@
+{
+	"type": "object",
+	"required": ["bundle"],
+	"additionalProperties": false,
+	"properties": { "bundle": { "type": "string", "minLength": 1, "maxLength": 20000 } }
+}

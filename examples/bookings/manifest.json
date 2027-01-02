@@ -1,0 +1,14 @@
+{
+	"name": "Reserves",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"bookings",
+		"events",
+		"export-things-to-book",
+		"resources"
+	],
+	"exportedMutations": [
+		"add-booking",
+		"add-resource"
+	]
+}

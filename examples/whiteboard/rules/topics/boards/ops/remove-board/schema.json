@@ -1,0 +1,8 @@
+{
+	"type": "object",
+	"required": ["board"],
+	"additionalProperties": false,
+	"properties": {
+		"board": { "type": "string", "minLength": 1, "maxLength": 128 }
+	}
+}

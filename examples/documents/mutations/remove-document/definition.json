@@ -1,0 +1,16 @@
+{
+	"name": "remove-document",
+	"description": "Removes a document",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"document"
+		],
+		"properties": {
+			"document": {
+				"type": "string"
+			}
+		}
+	}
+}

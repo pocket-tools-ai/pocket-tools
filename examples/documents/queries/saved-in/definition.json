@@ -1,0 +1,42 @@
+{
+	"name": "saved-in",
+	"description": "What is saved of a document in part of a log: each change as Loro gives it, in base64, and the hash of a snapshot with all that came before it",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"document",
+			"log",
+			"from",
+			"to"
+		],
+		"properties": {
+			"document": {
+				"type": "string"
+			},
+			"log": {
+				"type": "string"
+			},
+			"from": {
+				"type": "integer"
+			},
+			"to": {
+				"type": "integer"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"properties": {
+				"update": {
+					"type": "string"
+				},
+				"snapshot": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

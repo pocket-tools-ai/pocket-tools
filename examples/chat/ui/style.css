@@ -1,0 +1,81 @@
+/* Line breaks people type show as they were typed. */
+.message-text {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.message-avatar .avatar {
+	--size: var(--f7-message-avatar-size);
+}
+
+/* A long press opens the menu, not the selection. */
+.message-sent .message-bubble {
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+/* Reading older ones moves the page itself: a browser that did too would move
+   it twice. */
+.messages-content {
+	overflow-anchor: none;
+}
+
+/* Framework7 draws its menus as links to somewhere. */
+.message-menu,
+.member-menu {
+	--f7-list-chevron-icon-color: transparent;
+	--f7-list-chevron-icon-area: 0px;
+}
+
+.md .message-menu,
+.md .member-menu {
+	--f7-popover-border-radius: 4px;
+}
+
+/* What happened in a group may take two lines, inside its margins. */
+.happened {
+	box-sizing: border-box;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+
+/* Nobody has said anything yet: in the middle of what is left below what happened. */
+.messages > .empty {
+	flex-grow: 1;
+}
+
+/* Lists part an icon from what follows it, and here the picture covers it. */
+.list .item-media .icon + img {
+	margin: 0;
+}
+
+/* The bar's title opens the group: as high as what is tapped has to be. */
+#open-group {
+	gap: 12px;
+	min-height: 48px;
+	color: inherit;
+}
+
+#open-group .avatar {
+	--size: 32px;
+}
+
+#open-group span:last-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.group-picture {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+.group-picture .avatar {
+	--size: 96px;
+}
+
+.group-picture .avatar .icon {
+	font-size: 48px;
+}

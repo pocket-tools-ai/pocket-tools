@@ -1,0 +1,100 @@
+{
+	"name": "matches-with",
+	"description": "What this person and another have played with each other, oldest first: the last one may be going on. In `board`, 0 is who started and 1 the other",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"other"
+		],
+		"properties": {
+			"other": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"topic",
+			"matches"
+		],
+		"properties": {
+			"topic": {
+				"type": "string"
+			},
+			"matches": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"id",
+						"board",
+						"line",
+						"last",
+						"lastCell",
+						"winner",
+						"over",
+						"next"
+					],
+					"properties": {
+						"id": {
+							"type": "string"
+						},
+						"board": {
+							"type": "array",
+							"items": {
+								"type": [
+									"integer",
+									"null"
+								]
+							}
+						},
+						"line": {
+							"type": [
+								"array",
+								"null"
+							],
+							"items": {
+								"type": "integer"
+							}
+						},
+						"last": {
+							"type": "object",
+							"required": [
+								"hash",
+								"timestamp"
+							],
+							"properties": {
+								"hash": {
+									"type": "string"
+								},
+								"timestamp": {
+									"type": "number"
+								}
+							}
+						},
+						"lastCell": {
+							"type": [
+								"integer",
+								"null"
+							]
+						},
+						"winner": {
+							"type": [
+								"string",
+								"null"
+							]
+						},
+						"over": {
+							"type": "boolean"
+						},
+						"next": {
+							"type": "string"
+						}
+					}
+				}
+			}
+		}
+	}
+}

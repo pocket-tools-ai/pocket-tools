@@ -1,0 +1,35 @@
+{
+	"profiles": [
+		{ "author": "marta", "type": "set-profile", "payload": { "name": "Marta" } },
+		{ "author": "joan", "type": "set-profile", "payload": { "name": "Joan" } },
+		{ "author": "joan", "type": "set-profile", "payload": { "name": "  " }, "refused": true },
+		{ "author": "joan", "type": "set-profile", "payload": {}, "refused": true }
+	],
+	"bookings": [
+		{ "name": "bugaderia", "author": "marta", "type": "add-thing", "payload": { "name": "Bugaderia", "opens": "08:00", "closes": "22:00", "slotMinutes": 120 } },
+		{ "name": "pista", "author": "joan", "type": "add-thing", "payload": { "name": "Pista de pàdel", "opens": "09:00", "closes": "00:00", "slotMinutes": 90 } },
+		{ "name": "cotxe", "author": "joan", "type": "add-thing", "payload": { "name": "Cotxe", "opens": "00:00", "closes": "00:00", "slotMinutes": 720 } },
+		{ "author": "joan", "type": "add-thing", "payload": { "name": "  ", "opens": "08:00", "closes": "22:00", "slotMinutes": 60 }, "refused": true },
+		{ "author": "joan", "type": "add-thing", "payload": { "name": "Terrat", "opens": "22:00", "closes": "08:00", "slotMinutes": 60 }, "refused": true },
+		{ "author": "joan", "type": "add-thing", "payload": { "name": "Terrat", "opens": "08:00", "closes": "09:00", "slotMinutes": 120 }, "refused": true },
+		{ "author": "joan", "type": "add-thing", "payload": { "name": "Terrat", "opens": "08:00", "closes": "22:00", "slotMinutes": 0 }, "refused": true },
+		{ "author": "joan", "type": "add-thing", "payload": { "name": "Terrat", "opens": "8:00", "closes": "24:00", "slotMinutes": 60 }, "refused": true },
+		{ "name": "rentadora", "author": "marta", "type": "book-slot", "payload": { "thing": { "$step": "bugaderia" }, "day": "2026-03-14", "start": "10:00" } },
+		{ "name": "tard", "author": "joan", "type": "book-slot", "payload": { "thing": { "$step": "bugaderia" }, "day": "2026-03-14", "start": "10:00" } },
+		{ "author": "joan", "type": "book-slot", "payload": { "thing": { "$step": "pista" }, "day": "2026-03-15", "start": "22:30" } },
+		{ "author": "joan", "type": "book-slot", "payload": { "thing": { "$step": "bugaderia" }, "day": "2026-03-14", "start": "11:00" }, "refused": true },
+		{ "author": "joan", "type": "book-slot", "payload": { "thing": { "$step": "bugaderia" }, "day": "2026-03-14", "start": "06:00" }, "refused": true },
+		{ "author": "joan", "type": "book-slot", "payload": { "thing": { "$step": "bugaderia" }, "day": "2026-03-14", "start": "22:00" }, "refused": true },
+		{ "author": "joan", "type": "book-slot", "payload": { "thing": { "$step": "bugaderia" }, "day": "2026-02-29", "start": "10:00" }, "refused": true },
+		{ "author": "joan", "type": "book-slot", "payload": { "thing": { "$step": "rentadora" }, "day": "2026-03-14", "start": "10:00" }, "refused": true },
+		{ "author": "joan", "type": "book-slot", "payload": { "thing": "no-existeix", "day": "2026-03-14", "start": "10:00" }, "refused": true },
+		{ "author": "joan", "type": "cancel-booking", "payload": { "booking": { "$step": "rentadora" } }, "refused": true },
+		{ "author": "joan", "type": "cancel-booking", "payload": { "booking": { "$step": "pista" } }, "refused": true },
+		{ "author": "joan", "type": "cancel-booking", "payload": { "booking": { "$step": "tard" } } },
+		{ "author": "marta", "type": "remove-thing", "payload": { "thing": { "$step": "cotxe" } }, "refused": true },
+		{ "author": "marta", "type": "remove-thing", "payload": { "thing": { "$step": "rentadora" } }, "refused": true },
+		{ "author": "joan", "type": "remove-thing", "payload": { "thing": { "$step": "cotxe" } } },
+		{ "name": "traster", "type": "add-thing", "payload": { "name": "Traster", "opens": "08:00", "closes": "20:00", "slotMinutes": 60 } },
+		{ "name": "assecadora", "type": "book-slot", "payload": { "thing": { "$step": "bugaderia" }, "day": "2026-03-14", "start": "12:00" } }
+	]
+}

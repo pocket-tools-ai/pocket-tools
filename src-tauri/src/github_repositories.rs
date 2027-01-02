@@ -29,6 +29,8 @@ pub enum RepositoryError {
     NotARepository(String),
     #[error("GitHub has no public repository {0}: check its owner and name, or it is private")]
     NoSuchRepository(Repository),
+    #[error("GitHub has no {0}: the repository has no such tag, branch or commit")]
+    NothingAt(Repository),
     #[error("GitHub can't be reached now: {0}")]
     NotReached(String),
     #[error("GitHub answers no more questions from here for now: try again in an hour")]
@@ -60,11 +62,17 @@ impl From<reqwest::Error> for RepositoryError {
 pub struct Repository {
     owner: String,
     name: String,
+    /// A tag, a branch or a commit; without one, its default branch.
+    at: Option<String>,
 }
 
 impl Display for Repository {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{}/{}", self.owner, self.name)
+        write!(formatter, "{}/{}", self.owner, self.name)?;
+        match &self.at {
+            Some(at) => write!(formatter, "@{at}"),
+            None => Ok(()),
+        }
     }
 }
 
@@ -72,6 +80,10 @@ impl Repository {
     fn parse(text: &str) -> Result<Self, RepositoryError> {
         let short = text.trim().trim_end_matches('/');
         let short = short.strip_prefix("https://github.com/").unwrap_or(short);
+        let (short, at) = match short.split_once('@') {
+            Some((short, at)) => (short, Some(at)),
+            None => (short, None),
+        };
         let short = short.strip_suffix(".git").unwrap_or(short);
         let is_plain = |part: &str| {
             !part.is_empty()
@@ -81,10 +93,15 @@ impl Repository {
                     .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
         };
         match short.split_once('/') {
-            Some((owner, name)) if is_plain(owner) && is_plain(name) => Ok(Repository {
-                owner: owner.to_string(),
-                name: name.to_string(),
-            }),
+            Some((owner, name))
+                if is_plain(owner) && is_plain(name) && at.is_none_or(is_plain) =>
+            {
+                Ok(Repository {
+                    owner: owner.to_string(),
+                    name: name.to_string(),
+                    at: at.map(str::to_string),
+                })
+            }
             _ => Err(RepositoryError::NotARepository(text.to_string())),
         }
     }
@@ -322,8 +339,9 @@ impl GithubRepositories {
         &self,
         repository: &Repository,
     ) -> Result<Arc<Snapshot>, RepositoryError> {
-        let Repository { owner, name } = repository;
-        let commit = at_path(&self.api, ["repos", owner, name, "commits", "HEAD"]);
+        let Repository { owner, name, at } = repository;
+        let at = at.as_deref().unwrap_or("HEAD");
+        let commit = at_path(&self.api, ["repos", owner, name, "commits", at]);
         let asking = self
             .client
             .get(commit)
@@ -334,6 +352,10 @@ impl GithubRepositories {
         }
         if answered.status() == StatusCode::NOT_FOUND {
             return Err(RepositoryError::NoSuchRepository(repository.clone()));
+        }
+        // What GitHub answers for a tag, branch or commit it doesn't have.
+        if answered.status() == StatusCode::UNPROCESSABLE_ENTITY {
+            return Err(RepositoryError::NothingAt(repository.clone()));
         }
         let commit = answered.error_for_status()?.text().await?;
         let mut tree = at_path(&self.api, ["repos", owner, name, "git", "trees", &commit]);
@@ -362,7 +384,7 @@ impl GithubRepositories {
     }
 
     async fn download(&self, snapshot: &Snapshot, path: &str) -> Result<Vec<u8>, RepositoryError> {
-        let Repository { owner, name } = &snapshot.repository;
+        let Repository { owner, name, .. } = &snapshot.repository;
         let segments = [owner.as_str(), name, &snapshot.commit]
             .into_iter()
             .chain(path.split('/'));

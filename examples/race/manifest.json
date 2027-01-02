@@ -1,0 +1,7 @@
+{
+	"name": "Curses",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"lap-times"
+	]
+}

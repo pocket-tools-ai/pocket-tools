@@ -1,0 +1,42 @@
+{
+	"name": "all-events",
+	"description": "Every event of this calendar, by when it was added",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"hash",
+				"title",
+				"day"
+			],
+			"properties": {
+				"hash": {
+					"type": "string"
+				},
+				"title": {
+					"type": "string"
+				},
+				"day": {
+					"type": "string"
+				},
+				"start": {
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"end": {
+					"type": [
+						"string",
+						"null"
+					]
+				}
+			}
+		}
+	}
+}

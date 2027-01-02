@@ -1,0 +1,108 @@
+{
+	"name": "export-habits",
+	"title": "Portar els hàbits a una còpia",
+	"description": "Everything in the tool Habits that can go to a clone of it: the habits of the person, the days of the week each is for, and the days it was done.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": {},
+		"additionalProperties": false,
+		"examples": [
+			{}
+		]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"habits"
+		],
+		"properties": {
+			"habits": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"name",
+						"weekdays",
+						"weekdayChanges",
+						"archived",
+						"doneDays"
+					],
+					"properties": {
+						"name": {
+							"type": "string"
+						},
+						"weekdays": {
+							"type": "array",
+							"items": {
+								"type": "integer"
+							}
+						},
+						"weekdayChanges": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"required": [
+									"weekday",
+									"planned",
+									"from"
+								],
+								"properties": {
+									"weekday": {
+										"type": "integer"
+									},
+									"planned": {
+										"type": "boolean"
+									},
+									"from": {
+										"type": "string"
+									}
+								}
+							}
+						},
+						"archived": {
+							"type": "boolean"
+						},
+						"doneDays": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						}
+					}
+				}
+			}
+		},
+		"examples": [
+			{
+				"habits": [
+					{
+						"name": "Llegir",
+						"weekdays": [
+							1,
+							2,
+							3,
+							4,
+							5
+						],
+						"weekdayChanges": [
+							{
+								"weekday": 6,
+								"planned": true,
+								"from": "2026-05-04"
+							}
+						],
+						"archived": false,
+						"doneDays": [
+							"2026-05-04",
+							"2026-05-05"
+						]
+					}
+				]
+			}
+		]
+	},
+	"annotations": {
+		"readOnlyHint": true
+	}
+}

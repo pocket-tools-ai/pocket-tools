@@ -1,0 +1,63 @@
+{
+	"name": "export-things-to-book",
+	"title": "Portar què es pot reservar a una còpia",
+	"description": "Everything in the tool Bookings that can go to a clone of it: the things there are to book, with their hours. Not the bookings.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": {},
+		"additionalProperties": false,
+		"examples": [
+			{}
+		]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"things"
+		],
+		"properties": {
+			"things": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"name",
+						"opens",
+						"closes",
+						"slotMinutes"
+					],
+					"properties": {
+						"name": {
+							"type": "string"
+						},
+						"opens": {
+							"type": "string"
+						},
+						"closes": {
+							"type": "string"
+						},
+						"slotMinutes": {
+							"type": "integer"
+						}
+					}
+				}
+			}
+		},
+		"examples": [
+			{
+				"things": [
+					{
+						"name": "Bugaderia",
+						"opens": "08:00",
+						"closes": "22:00",
+						"slotMinutes": 120
+					}
+				]
+			}
+		]
+	},
+	"annotations": {
+		"readOnlyHint": true
+	}
+}

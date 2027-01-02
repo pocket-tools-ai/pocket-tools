@@ -1,0 +1,89 @@
+{
+	"name": "export-quizzes",
+	"title": "Portar els concursos a una còpia",
+	"description": "Everything in the tool Quiz that can go to a clone of it: the quizzes with their questions. Not who made each one, nor how those played ended.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": {},
+		"additionalProperties": false,
+		"examples": [
+			{}
+		]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"quizzes"
+		],
+		"properties": {
+			"quizzes": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"title",
+						"questions"
+					],
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"questions": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"required": [
+									"text",
+									"answers",
+									"right",
+									"seconds"
+								],
+								"properties": {
+									"text": {
+										"type": "string"
+									},
+									"answers": {
+										"type": "array",
+										"items": {
+											"type": "string"
+										}
+									},
+									"right": {
+										"type": "integer"
+									},
+									"seconds": {
+										"type": "integer"
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"examples": [
+			{
+				"quizzes": [
+					{
+						"title": "Capitals d’Europa",
+						"questions": [
+							{
+								"text": "Quina és la capital d’Eslovènia?",
+								"answers": [
+									"Zagreb",
+									"Ljubljana"
+								],
+								"right": 1,
+								"seconds": 20
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	"annotations": {
+		"readOnlyHint": true
+	}
+}

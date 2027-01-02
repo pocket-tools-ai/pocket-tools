@@ -1,0 +1,44 @@
+/* Framework7 Icons 5.0.5 (MIT) for iOS and Material Icons 1.13.14 (Apache
+   2.0) for Android, with the classes Framework7's docs use. Licenses are in
+   fonts/. */
+@font-face {
+	font-family: 'Framework7 Icons';
+	font-style: normal;
+	font-weight: 400;
+	src: url('fonts/Framework7Icons-Regular.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'Material Icons';
+	font-style: normal;
+	font-weight: 400;
+	font-display: block;
+	src: url('fonts/material-icons.woff2') format('woff2');
+}
+
+.f7-icons,
+.material-icons {
+	font-weight: normal;
+	font-style: normal;
+	line-height: 1;
+	letter-spacing: normal;
+	text-transform: none;
+	display: inline-block;
+	white-space: nowrap;
+	word-wrap: normal;
+	direction: ltr;
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+	font-feature-settings: 'liga';
+	text-align: center;
+}
+
+.f7-icons {
+	font-family: 'Framework7 Icons';
+	font-size: 28px;
+}
+
+.material-icons {
+	font-family: 'Material Icons';
+	font-size: 24px;
+}

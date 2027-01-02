@@ -1,0 +1,24 @@
+{
+	"name": "add-stock-item",
+	"title": "Afegir una cosa a casa",
+	"description": "Adds something there is at home, and how much. Without `unit`, or with `unitats`, it is counted one by one; `expires` is the day the first of it does, YYYY-MM-DD. Answers how many it added.",
+	"inputSchema": {
+		"type": "object",
+		"required": ["name", "quantity"],
+		"properties": {
+			"name": { "type": "string", "minLength": 1, "maxLength": 100 },
+			"quantity": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000000 },
+			"unit": { "enum": ["kg", "g", "l", "ml", "paquets", "unitats"] },
+			"expires": { "type": "string" }
+		},
+		"additionalProperties": false,
+		"examples": [{ "name": "Tomàquets", "quantity": 1, "unit": "kg", "expires": "2026-03-20" }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["added"],
+		"properties": { "added": { "type": "integer" } },
+		"examples": [{ "added": 1 }]
+	},
+	"annotations": { "destructiveHint": false }
+}

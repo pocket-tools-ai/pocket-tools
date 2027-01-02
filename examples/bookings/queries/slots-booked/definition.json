@@ -1,0 +1,117 @@
+{
+	"name": "slots-booked",
+	"description": "The things that can be booked, and the slots that someone has booked. `holder` has the slot, which is not its `author` when someone was first, and `isNext` says it is the author's as soon as the holder cancels",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"things",
+			"bookings"
+		],
+		"properties": {
+			"things": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"hash",
+						"author",
+						"name",
+						"opens",
+						"closes",
+						"slotMinutes"
+					],
+					"properties": {
+						"hash": {
+							"type": "string"
+						},
+						"author": {
+							"type": "string"
+						},
+						"name": {
+							"type": "string"
+						},
+						"opens": {
+							"type": "string"
+						},
+						"closes": {
+							"type": "string"
+						},
+						"slotMinutes": {
+							"type": "integer"
+						}
+					}
+				}
+			},
+			"bookings": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"hash",
+						"author",
+						"holder",
+						"isNext",
+						"thing",
+						"day",
+						"start"
+					],
+					"properties": {
+						"hash": {
+							"type": "string"
+						},
+						"author": {
+							"type": "string"
+						},
+						"holder": {
+							"type": "string"
+						},
+						"isNext": {
+							"type": "boolean"
+						},
+						"thing": {
+							"type": "object",
+							"required": [
+								"hash",
+								"author",
+								"name",
+								"opens",
+								"closes",
+								"slotMinutes"
+							],
+							"properties": {
+								"hash": {
+									"type": "string"
+								},
+								"author": {
+									"type": "string"
+								},
+								"name": {
+									"type": "string"
+								},
+								"opens": {
+									"type": "string"
+								},
+								"closes": {
+									"type": "string"
+								},
+								"slotMinutes": {
+									"type": "integer"
+								}
+							}
+						},
+						"day": {
+							"type": "string"
+						},
+						"start": {
+							"type": "string"
+						}
+					}
+				}
+			}
+		}
+	}
+}

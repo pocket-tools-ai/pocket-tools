@@ -1,0 +1,16 @@
+{
+	"name": "remove-habit",
+	"description": "Removes a habit, and the days it was done",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"habit"
+		],
+		"properties": {
+			"habit": {
+				"type": "string"
+			}
+		}
+	}
+}

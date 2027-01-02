@@ -1,0 +1,57 @@
+{
+	"name": "export-task-list",
+	"title": "Portar la llista a una còpia",
+	"description": "Everything in the tool Task list that can go to a clone of it: what is in the list, done or not. Not who added each thing, nor the comments.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": {},
+		"additionalProperties": false,
+		"examples": [
+			{}
+		]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"items"
+		],
+		"properties": {
+			"items": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"text",
+						"done"
+					],
+					"properties": {
+						"text": {
+							"type": "string"
+						},
+						"done": {
+							"type": "boolean"
+						}
+					}
+				}
+			}
+		},
+		"examples": [
+			{
+				"items": [
+					{
+						"text": "Comprar llet",
+						"done": false
+					},
+					{
+						"text": "Regar les plantes",
+						"done": true
+					}
+				]
+			}
+		]
+	},
+	"annotations": {
+		"readOnlyHint": true
+	}
+}

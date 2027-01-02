@@ -1,0 +1,15 @@
+{
+	"type": "object",
+	"required": ["card"],
+	"anyOf": [{ "required": ["title"] }, { "required": ["notes"] }, { "required": ["person"] }, { "required": ["due"] }, { "required": ["done"] }],
+	"additionalProperties": false,
+	"properties": {
+		"card": { "type": "string", "minLength": 1, "maxLength": 128 },
+		"title": { "type": "string", "minLength": 1, "maxLength": 200 },
+		"notes": { "type": ["string", "null"], "minLength": 1, "maxLength": 5000 },
+		"person": { "type": ["string", "null"], "minLength": 1, "maxLength": 128 },
+		"due": { "type": ["string", "null"], "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+		"done": { "type": "boolean" },
+		"after": { "type": "string", "minLength": 1, "maxLength": 128 }
+	}
+}

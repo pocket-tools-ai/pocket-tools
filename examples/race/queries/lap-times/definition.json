@@ -1,0 +1,34 @@
+{
+	"name": "lap-times",
+	"title": "Veure els millors temps per volta",
+	"description": "The best lap of each person on each circuit, by circuit and the fastest first: the circuit's name, the person's, empty if they have not said it, the time in milliseconds and whether it is the person's. With `circuit`, only the circuits whose name has that text. `id` is what the tool that has it knows it by.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": { "circuit": { "type": "string" } },
+		"additionalProperties": false,
+		"examples": [{ "circuit": "vall" }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["laps"],
+		"properties": {
+			"laps": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": ["id", "circuit", "name", "milliseconds", "by_the_person"],
+					"properties": {
+						"id": { "type": "string" },
+						"circuit": { "type": "string" },
+						"name": { "type": "string" },
+						"milliseconds": { "type": "integer" },
+						"by_the_person": { "type": "boolean" }
+					}
+				}
+			}
+		},
+		"examples": [{ "laps": [{ "id": "20c51255363ee09edc0968a396f656b5aff3932c76f810d5ea59f09fc44dd6ba", "circuit": "La vall", "name": "Joan", "milliseconds": 23690, "by_the_person": false }, { "id": "d36bae576409ee800d053749de3d4c7184577465fa90f30b59dc453b83a4df13", "circuit": "La vall", "name": "Marta", "milliseconds": 24110, "by_the_person": true }] }]
+	},
+	"annotations": { "readOnlyHint": true }
+}

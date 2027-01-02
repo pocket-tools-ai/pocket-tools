@@ -1,0 +1,34 @@
+{
+	"name": "quizzes",
+	"title": "Veure els concursos",
+	"description": "The quizzes there are, the newest first, each with how many questions it has and how many times it was played. With `by_the_person`, only those the person wrote, or only those they did not. `id` is what the tool that has it knows it by.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": { "by_the_person": { "type": "boolean" } },
+		"additionalProperties": false,
+		"examples": [{}]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["quizzes"],
+		"properties": {
+			"quizzes": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": ["id", "title", "questions", "played", "by_the_person"],
+					"properties": {
+						"id": { "type": "string" },
+						"title": { "type": "string" },
+						"questions": { "type": "integer" },
+						"played": { "type": "integer" },
+						"by_the_person": { "type": "boolean" }
+					}
+				}
+			}
+		},
+		"examples": [{ "quizzes": [{ "id": "45a053bede173a80b3eac2588188efbbdab29d3d446d70541897562562fce729", "title": "Capitals", "questions": 2, "played": 1, "by_the_person": false }] }]
+	},
+	"annotations": { "readOnlyHint": true }
+}

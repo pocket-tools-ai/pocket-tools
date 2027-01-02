@@ -1,0 +1,86 @@
+{
+	"name": "messages",
+	"title": "Llegir els missatges",
+	"description": "The newest messages of the person's conversations, or of the one with the id `conversation`, the newest first and at most `limit`. `from` is the name of who wrote it, `mine` whether that is the person, and `sent` when, in UTC as its author's clock said, YYYY-MM-DDTHH:MM:SSZ.",
+	"inputSchema": {
+		"type": "object",
+		"required": [
+			"limit"
+		],
+		"properties": {
+			"conversation": {
+				"type": "string"
+			},
+			"limit": {
+				"type": "integer",
+				"minimum": 1,
+				"maximum": 50
+			}
+		},
+		"additionalProperties": false,
+		"examples": [
+			{
+				"limit": 10
+			}
+		]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"messages"
+		],
+		"properties": {
+			"messages": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"id",
+						"conversation",
+						"from",
+						"mine",
+						"text",
+						"sent"
+					],
+					"properties": {
+						"id": {
+							"type": "string"
+						},
+						"conversation": {
+							"type": "string"
+						},
+						"from": {
+							"type": "string"
+						},
+						"mine": {
+							"type": "boolean"
+						},
+						"text": {
+							"type": "string"
+						},
+						"sent": {
+							"type": "string"
+						}
+					}
+				}
+			}
+		},
+		"examples": [
+			{
+				"messages": [
+					{
+						"id": "9d2c4e6f8a0b1c3d5e7f9a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d",
+						"conversation": "5b8e2f0a9c7d6e4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b",
+						"from": "Marta",
+						"mine": false,
+						"text": "Hi aniré a les nou",
+						"sent": "2026-03-14T19:02:11Z"
+					}
+				]
+			}
+		]
+	},
+	"annotations": {
+		"readOnlyHint": true
+	}
+}

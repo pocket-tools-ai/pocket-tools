@@ -1,0 +1,16 @@
+{
+	"name": "remove-card",
+	"description": "Removes a card",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"card"
+		],
+		"properties": {
+			"card": {
+				"type": "string"
+			}
+		}
+	}
+}

@@ -1,0 +1,48 @@
+{
+	"name": "edit-quiz",
+	"description": "Changes what it is given of a quiz",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"quiz"
+		],
+		"properties": {
+			"quiz": {
+				"type": "string"
+			},
+			"title": {
+				"type": "string"
+			},
+			"questions": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"text",
+						"answers",
+						"right",
+						"seconds"
+					],
+					"properties": {
+						"text": {
+							"type": "string"
+						},
+						"answers": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						},
+						"right": {
+							"type": "integer"
+						},
+						"seconds": {
+							"type": "integer"
+						}
+					}
+				}
+			}
+		}
+	}
+}

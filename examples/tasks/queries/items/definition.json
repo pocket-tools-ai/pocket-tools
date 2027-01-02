@@ -1,0 +1,40 @@
+{
+	"name": "items",
+	"description": "What is in the list, by when it was added. `lastEdit` and `lastCheck` are the operations that the next change of each follows",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"hash",
+				"author",
+				"text",
+				"done"
+			],
+			"properties": {
+				"hash": {
+					"type": "string"
+				},
+				"author": {
+					"type": "string"
+				},
+				"text": {
+					"type": "string"
+				},
+				"done": {
+					"type": "boolean"
+				},
+				"lastEdit": {
+					"type": "string"
+				},
+				"lastCheck": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

@@ -12,7 +12,9 @@ mod render;
 mod simulated_backend;
 mod text;
 
-pub use attempt::{Attempt, AttemptError, INSTRUCTIONS, MAX_DRAFT_BYTES, Request};
+pub use attempt::{
+    Attempt, AttemptError, EXAMPLES_REPOSITORY, INSTRUCTIONS, MAX_DRAFT_BYTES, Request,
+};
 pub use blank::{blank_tool_files, files_in_embedded_dir};
 pub use draft::Draft;
 pub use merge::{Conflict, Merged, merge};

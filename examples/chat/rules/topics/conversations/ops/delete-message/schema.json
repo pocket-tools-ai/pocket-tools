@@ -1,0 +1,6 @@
+{
+	"type": "object",
+	"required": ["message"],
+	"additionalProperties": false,
+	"properties": { "message": { "type": "string", "minLength": 1, "maxLength": 128 } }
+}

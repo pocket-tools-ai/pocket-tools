@@ -1,0 +1,35 @@
+{
+	"name": "add-result",
+	"description": "Writes down how a game of a quiz has ended",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"quiz",
+			"scores"
+		],
+		"properties": {
+			"quiz": {
+				"type": "string"
+			},
+			"scores": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"player",
+						"points"
+					],
+					"properties": {
+						"player": {
+							"type": "string"
+						},
+						"points": {
+							"type": "integer"
+						}
+					}
+				}
+			}
+		}
+	}
+}

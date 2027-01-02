@@ -1,0 +1,7 @@
+{
+	"name": "Enfonsar la flota",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"games"
+	]
+}

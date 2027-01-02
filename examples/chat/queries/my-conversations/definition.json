@@ -1,0 +1,14 @@
+{
+	"name": "my-conversations",
+	"description": "The private topics of the conversations that this device follows",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "string"
+		}
+	}
+}

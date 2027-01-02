@@ -1,0 +1,14 @@
+{
+	"type": "object",
+	"required": ["circuit", "time", "path"],
+	"additionalProperties": false,
+	"properties": {
+		"circuit": { "type": "string", "pattern": "^[a-z-]{1,40}$" },
+		"time": { "type": "integer", "minimum": 5000, "maximum": 300000 },
+		"path": {
+			"type": "array",
+			"maxItems": 3603,
+			"items": { "type": "integer", "minimum": -10000, "maximum": 1000000 }
+		}
+	}
+}

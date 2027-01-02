@@ -1,0 +1,24 @@
+{
+	"name": "add-resource",
+	"title": "Afegir una cosa per reservar",
+	"description": "Adds something shared to book by slots: when it opens and closes, HH:MM with 00:00 for the end of the day, and how many minutes each slot lasts, the slots one after the other from opening.",
+	"inputSchema": {
+		"type": "object",
+		"required": ["name", "opens", "closes", "slot_minutes"],
+		"properties": {
+			"name": { "type": "string", "minLength": 1, "maxLength": 30 },
+			"opens": { "type": "string" },
+			"closes": { "type": "string" },
+			"slot_minutes": { "enum": [30, 60, 90, 120, 180, 240, 360, 720] }
+		},
+		"additionalProperties": false,
+		"examples": [{ "name": "Sala de reunions", "opens": "09:00", "closes": "21:00", "slot_minutes": 60 }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["added"],
+		"properties": { "added": { "type": "integer" } },
+		"examples": [{ "added": 1 }]
+	},
+	"annotations": { "destructiveHint": false }
+}

@@ -1,0 +1,6 @@
+{
+	"type": "object",
+	"required": ["conversation", "member"],
+	"additionalProperties": false,
+	"properties": { "conversation": { "type": "string", "minLength": 1, "maxLength": 200 }, "member": { "type": "string", "minLength": 1, "maxLength": 128 } }
+}

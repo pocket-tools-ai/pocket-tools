@@ -1,0 +1,7 @@
+{
+	"name": "Tres en ratlla",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"games"
+	]
+}

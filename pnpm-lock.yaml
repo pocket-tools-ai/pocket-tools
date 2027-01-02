@@ -64,6 +64,12 @@ importers:
         specifier: ^9.29.1
         version: 9.33.1(bare-buffer@3.7.4)(supports-color@7.2.0)
 
+  examples:
+    devDependencies:
+      webdriverio:
+        specifier: 9.33.1
+        version: 9.33.1(bare-buffer@3.7.4)(supports-color@7.2.0)
+
   ui:
     dependencies:
       '@choochmeque/tauri-plugin-google-auth-api':

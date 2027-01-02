@@ -1,0 +1,49 @@
+{
+	"name": "recipes-with",
+	"description": "The recipes with an ingredient that the person's other tools have, with the name of each tool",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"ingredient"
+		],
+		"properties": {
+			"ingredient": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"title",
+				"ingredients",
+				"from"
+			],
+			"properties": {
+				"title": {
+					"type": "string"
+				},
+				"ingredients": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"name"
+						],
+						"properties": {
+							"name": {
+								"type": "string"
+							}
+						}
+					}
+				},
+				"from": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

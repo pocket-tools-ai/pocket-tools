@@ -1,0 +1,160 @@
+/* ---- The circuits, seen from above ---- */
+
+.map {
+	border-radius: var(--f7-card-border-radius);
+	overflow: hidden;
+}
+
+.map svg {
+	display: block;
+	width: 100%;
+	height: 150px;
+	fill: none;
+	stroke-linejoin: round;
+}
+
+/* A card that is a link keeps the color of its text. */
+.circuit-card {
+	display: block;
+	color: inherit;
+}
+
+.circuit-card .map {
+	border-bottom-left-radius: 0;
+	border-bottom-right-radius: 0;
+}
+
+/* As wide with one digit as with two, so the pictures line up. */
+.rank {
+	min-width: 24px;
+	margin-right: 8px;
+	text-align: center;
+}
+
+.result {
+	font-size: 56px;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+/* ---- The race: a world of its own, light or dark whatever the phone is ---- */
+
+.race,
+#scene {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+	color: #fff;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.race-panel {
+	border-radius: 16px;
+	background: #10131a99;
+	color: #fff;
+}
+
+#leave-race {
+	position: absolute;
+	top: calc(12px + var(--f7-safe-area-top));
+	left: calc(12px + var(--f7-safe-area-left));
+	width: 48px;
+	height: 48px;
+}
+
+.race-top {
+	position: absolute;
+	top: calc(12px + var(--f7-safe-area-top));
+	left: 50%;
+	min-width: 120px;
+	padding: 8px 16px;
+	text-align: center;
+	transform: translateX(-50%);
+}
+
+.race-large {
+	font-size: 28px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.2;
+}
+
+/* Over the brake and not on it, and never in the way of a finger. */
+.framework7-root:has(.page-current .race) .toast-bottom {
+	margin-bottom: 120px;
+	pointer-events: none;
+}
+
+/* What is said over the scene, which may be as light as the sky. */
+.race-notice {
+	position: absolute;
+	inset: 19% 24px auto;
+	font-size: 20px;
+	text-align: center;
+	text-shadow: 0 1px 6px #000c;
+}
+
+.race-countdown {
+	font-size: 72px;
+	font-weight: 800;
+}
+
+.race-faster {
+	color: #8df0a0;
+}
+
+.race-name {
+	position: absolute;
+	top: 0;
+	left: 0;
+	visibility: hidden;
+	font-weight: 600;
+	text-shadow: 0 1px 4px #000c;
+}
+
+.race-controls {
+	position: absolute;
+	inset: auto 24px calc(28px + var(--f7-safe-area-bottom));
+}
+
+.race-arrow {
+	opacity: 0.6;
+	pointer-events: none;
+}
+
+.race-arrow .icon {
+	font-size: 48px;
+}
+
+.race-brake {
+	padding: 26px 24px;
+	font-weight: 600;
+}
+
+@media (orientation: portrait) {
+	#second-brake {
+		display: none;
+	}
+}
+
+@media (orientation: landscape) {
+	#brake {
+		margin: 0 auto 0 24px;
+	}
+
+	#second-brake {
+		margin-right: 24px;
+	}
+}
+
+.race-arrow.race-pressed {
+	opacity: 1;
+}
+
+.race-brake.race-pressed {
+	background: #c2303a;
+}

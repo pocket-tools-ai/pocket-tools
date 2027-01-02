@@ -1,0 +1,16 @@
+{
+	"name": "bring-in",
+	"description": "Writes here the board this one was cloned from, if nobody has touched this one. The app asks the person first",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"original"
+		],
+		"properties": {
+			"original": {
+				"type": "string"
+			}
+		}
+	}
+}

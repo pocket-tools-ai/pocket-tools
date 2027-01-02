@@ -1,0 +1,22 @@
+{
+	"name": "add-quiz",
+	"title": "Afegir un concurs",
+	"description": "Adds a quiz with a title and its questions, in that order: each with 2 to 4 different answers, the position of the right one from 0, and the seconds there are to answer it. Answers how many it added.",
+	"inputSchema": {
+		"type": "object",
+		"required": ["title", "questions"],
+		"properties": {
+			"title": { "type": "string", "minLength": 1, "maxLength": 80 },
+			"questions": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "type": "object", "required": ["text", "answers", "right", "seconds"], "additionalProperties": false, "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 120 }, "answers": { "type": "array", "minItems": 2, "maxItems": 4, "items": { "type": "string", "minLength": 1, "maxLength": 60 } }, "right": { "type": "integer", "minimum": 0, "maximum": 3 }, "seconds": { "enum": [10, 20, 30, 60] } } } }
+		},
+		"additionalProperties": false,
+		"examples": [{ "title": "Rius", "questions": [{ "text": "Quin riu passa per Girona?", "answers": ["L’Onyar", "El Llobregat"], "right": 0, "seconds": 20 }] }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["added"],
+		"properties": { "added": { "type": "integer" } },
+		"examples": [{ "added": 1 }]
+	},
+	"annotations": { "destructiveHint": false }
+}

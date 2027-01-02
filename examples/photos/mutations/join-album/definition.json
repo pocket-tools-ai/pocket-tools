@@ -1,0 +1,16 @@
+{
+	"name": "join-album",
+	"description": "Follows an album that the person was invited to",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"album"
+		],
+		"properties": {
+			"album": {
+				"type": "string"
+			}
+		}
+	}
+}

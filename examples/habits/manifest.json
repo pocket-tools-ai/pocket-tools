@@ -1,0 +1,11 @@
+{
+	"name": "Hàbits",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"export-habits",
+		"habits"
+	],
+	"exportedMutations": [
+		"add-habit"
+	]
+}

@@ -1,0 +1,30 @@
+{
+	"profiles": [
+		{"author":"marta","type":"set-profile","payload":{"name":"Marta"}},
+		{"author":"joan","type":"set-profile","payload":{"name":"  "},"refused":true},
+		{"author":"joan","type":"set-profile","payload":{},"refused":true}
+	],
+	"items": [
+		{"name":"pomes","author":"marta","type":"add-item","payload":{"text":"pomes"}},
+		{"author":"joan","type":"add-item","payload":{"text":"   "},"refused":true},
+		{"author":"joan","type":"add-item","payload":{"text":3},"refused":true},
+		{"name":"fet","author":"joan","type":"check-item","payload":{"item":{"$step":"pomes"},"done":true}},
+		{"author":"marta","type":"check-item","payload":{"item":{"$step":"pomes"},"done":false,"after":{"$step":"fet"}}},
+		{"author":"marta","type":"check-item","payload":{"item":{"$step":"pomes"},"done":false,"after":{"$step":"pomes"}},"refused":true},
+		{"author":"joan","type":"check-item","payload":{"item":"no-existeix","done":true},"refused":true},
+		{"name":"vermelles","author":"marta","type":"edit-item","payload":{"item":{"$step":"pomes"},"text":"pomes vermelles"}},
+		{"author":"joan","type":"edit-item","payload":{"item":{"$step":"pomes"},"text":"peres","after":{"$step":"vermelles"}}},
+		{"author":"joan","type":"edit-item","payload":{"item":{"$step":"pomes"},"text":"peres","after":{"$step":"fet"}},"refused":true},
+		{"author":"marta","type":"edit-item","payload":{"item":{"$step":"pomes"},"text":"  "},"refused":true},
+		{"author":"joan","type":"remove-item","payload":{"item":{"$step":"pomes"}},"refused":true},
+		{"author":"marta","type":"remove-item","payload":{"item":{"$step":"pomes"}}},
+		{"name":"llet","type":"add-item","payload":{"text":"Llet"}},
+		{"name":"pa","author":"joan","type":"add-item","payload":{"text":"Pa"}},
+		{"author":"marta","type":"check-item","payload":{"item":{"$step":"pa"},"done":true}}
+	],
+	"comments": [
+		{"author":"joan","type":"add-comment","payload":{"text":"Que siguin madures"}},
+		{"author":"marta","type":"add-comment","payload":{"text":"   "},"refused":true},
+		{"author":"marta","type":"add-comment","payload":{"text":3},"refused":true}
+	]
+}

@@ -19,10 +19,12 @@ use crate::{
     text::{self, OwnPath, TextError},
 };
 
-pub const INSTRUCTIONS: &str = include_str!("instructions.md");
+pub const INSTRUCTIONS: &str = include_str!(concat!(env!("OUT_DIR"), "/instructions.md"));
+pub const EXAMPLES_REPOSITORY: &str = env!("EXAMPLES_REPOSITORY");
 /// Stricter than the app's limits on a version, so a model can't fill the phone.
 pub const MAX_DRAFT_BYTES: usize = 8 * 1024 * 1024;
-const START_IT: &str = include_str!("requests/start_it.md").trim_ascii_end();
+const START_IT: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/requests/start_it.md")).trim_ascii_end();
 const NAME_IT: &str = include_str!("requests/name_it.md").trim_ascii_end();
 const DESCRIBE: &str = include_str!("requests/describe.md").trim_ascii_end();
 const SUMMARIZE: &str = include_str!("requests/summarize.md").trim_ascii_end();

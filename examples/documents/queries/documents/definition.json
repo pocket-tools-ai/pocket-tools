@@ -1,0 +1,28 @@
+{
+	"name": "documents",
+	"title": "Llegir els documents",
+	"description": "The documents there are, each with its title and its text, without the format. With `text`, only those that have it in the title or in the text. `id` is what the tool that has it knows it by.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": { "text": { "type": "string" } },
+		"additionalProperties": false,
+		"examples": [{ "text": "reunió" }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["documents"],
+		"properties": {
+			"documents": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": ["id", "title", "text"],
+					"properties": { "id": { "type": "string" }, "title": { "type": "string" }, "text": { "type": "string" } }
+				}
+			}
+		},
+		"examples": [{ "documents": [{ "id": "b9f9cca521154100ba15018aecdfa070051b7de95b05751fef2b8118e7ecff26", "title": "Acta de la reunió", "text": "Hem quedat dissabte." }] }]
+	},
+	"annotations": { "readOnlyHint": true }
+}

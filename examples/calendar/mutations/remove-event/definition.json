@@ -1,0 +1,16 @@
+{
+	"name": "remove-event",
+	"description": "Removes an event",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"event"
+		],
+		"properties": {
+			"event": {
+				"type": "string"
+			}
+		}
+	}
+}

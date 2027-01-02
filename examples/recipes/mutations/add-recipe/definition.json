@@ -1,0 +1,24 @@
+{
+	"name": "add-recipe",
+	"title": "Afegir una recepta",
+	"description": "Adds a recipe: its title, for how many people it is, what it needs for them in order, each with a quantity and a unit if it has them, and its steps in order. Answers how many it added.",
+	"inputSchema": {
+		"type": "object",
+		"required": ["title", "servings"],
+		"properties": {
+			"title": { "type": "string", "minLength": 1, "maxLength": 100 },
+			"servings": { "type": "integer", "minimum": 1, "maximum": 100 },
+			"ingredients": { "type": "array", "maxItems": 50, "items": { "type": "object", "required": ["name"], "additionalProperties": false, "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 100 }, "quantity": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 }, "unit": { "type": "string", "minLength": 1, "maxLength": 20 } } } },
+			"steps": { "type": "array", "maxItems": 50, "items": { "type": "string", "minLength": 1, "maxLength": 1000 } }
+		},
+		"additionalProperties": false,
+		"examples": [{ "title": "Pa amb tomàquet", "servings": 2, "ingredients": [{ "name": "Pa", "quantity": 4, "unit": "llesques" }, { "name": "Tomàquets", "quantity": 2 }, { "name": "Oli d’oliva" }], "steps": ["Torra el pa.", "Suca-hi el tomàquet i posa-hi oli i sal."] }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["added"],
+		"properties": { "added": { "type": "integer" } },
+		"examples": [{ "added": 1 }]
+	},
+	"annotations": { "destructiveHint": false }
+}

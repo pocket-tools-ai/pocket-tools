@@ -1,0 +1,6 @@
+{
+	"name": "examples",
+	"private": true,
+	"type": "module",
+	"devDependencies": { "webdriverio": "9.33.1" }
+}

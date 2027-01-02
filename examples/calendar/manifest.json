@@ -1,0 +1,11 @@
+{
+	"name": "Calendari",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"events",
+		"export-calendar"
+	],
+	"exportedMutations": [
+		"add-event"
+	]
+}

@@ -1,0 +1,53 @@
+{
+	"name": "my-events-during",
+	"description": "What the person has in their other tools while a slot lasts, with the name of each tool",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"day",
+			"startsAt",
+			"endsAt"
+		],
+		"properties": {
+			"day": {
+				"type": "string"
+			},
+			"startsAt": {
+				"type": "integer"
+			},
+			"endsAt": {
+				"type": "integer"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"title",
+				"day",
+				"start",
+				"from"
+			],
+			"properties": {
+				"title": {
+					"type": "string"
+				},
+				"day": {
+					"type": "string"
+				},
+				"start": {
+					"type": "string"
+				},
+				"from": {
+					"type": "string"
+				},
+				"end": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

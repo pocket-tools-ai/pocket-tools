@@ -1,0 +1,22 @@
+{
+	"name": "start-group",
+	"description": "Makes a group of a conversation, with a name and a picture if it has them",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"conversation"
+		],
+		"properties": {
+			"conversation": {
+				"type": "string"
+			},
+			"name": {
+				"type": "string"
+			},
+			"picture": {
+				"type": "object"
+			}
+		}
+	}
+}

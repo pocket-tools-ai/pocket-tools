@@ -1,0 +1,16 @@
+{
+	"name": "cancel-booking",
+	"description": "Cancels a booking of this person, or takes them out of who waits for a slot",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"booking"
+		],
+		"properties": {
+			"booking": {
+				"type": "string"
+			}
+		}
+	}
+}

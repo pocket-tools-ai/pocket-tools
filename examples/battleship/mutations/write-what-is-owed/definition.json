@@ -1,0 +1,16 @@
+{
+	"name": "write-what-is-owed",
+	"description": "Writes what `owed-to` says that this device has to write",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"other"
+		],
+		"properties": {
+			"other": {
+				"type": "string"
+			}
+		}
+	}
+}

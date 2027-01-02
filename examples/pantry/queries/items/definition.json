@@ -1,0 +1,47 @@
+{
+	"name": "items",
+	"description": "What there is at home, and what has run out, by when it was added. `lastChange` is the operation that the next change follows, and `timesIChangedQuantity` how many times this person has changed how much there is",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"hash",
+				"name",
+				"quantity",
+				"unit",
+				"timesIChangedQuantity"
+			],
+			"properties": {
+				"hash": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"quantity": {
+					"type": "number"
+				},
+				"unit": {
+					"type": "string"
+				},
+				"timesIChangedQuantity": {
+					"type": "integer"
+				},
+				"expires": {
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"lastChange": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

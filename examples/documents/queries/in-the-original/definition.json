@@ -1,0 +1,58 @@
+{
+	"name": "in-the-original",
+	"description": "What the tool that this one was cloned from gives of its documents, one each time. `null` if the person does not let it",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"original"
+		],
+		"properties": {
+			"original": {
+				"type": "string"
+			},
+			"from": {
+				"type": "integer"
+			}
+		}
+	},
+	"outputSchema": {
+		"anyOf": [
+			{
+				"type": "null"
+			},
+			{
+				"type": "object",
+				"required": [
+					"documents"
+				],
+				"properties": {
+					"documents": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"required": [
+								"title",
+								"updates"
+							],
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"updates": {
+									"type": "array",
+									"items": {
+										"type": "string"
+									}
+								}
+							}
+						}
+					},
+					"next": {
+						"type": "integer"
+					}
+				}
+			}
+		]
+	}
+}

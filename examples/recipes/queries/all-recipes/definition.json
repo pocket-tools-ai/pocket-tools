@@ -1,0 +1,64 @@
+{
+	"name": "all-recipes",
+	"description": "Every recipe, by when it was added. `picture` is the hash of its photo, and `lastEdit` the edit that the next one follows",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"hash",
+				"title",
+				"servings",
+				"ingredients",
+				"steps"
+			],
+			"properties": {
+				"hash": {
+					"type": "string"
+				},
+				"title": {
+					"type": "string"
+				},
+				"servings": {
+					"type": "integer"
+				},
+				"ingredients": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"name"
+						],
+						"properties": {
+							"name": {
+								"type": "string"
+							},
+							"quantity": {
+								"type": "number"
+							},
+							"unit": {
+								"type": "string"
+							}
+						}
+					}
+				},
+				"steps": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"picture": {
+					"type": "string"
+				},
+				"lastEdit": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

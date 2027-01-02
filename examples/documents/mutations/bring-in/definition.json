@@ -1,0 +1,35 @@
+{
+	"name": "bring-in",
+	"description": "Writes here a document of the tool this one was cloned from, as it is now",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"title",
+			"updates",
+			"text",
+			"edits",
+			"beginning"
+		],
+		"properties": {
+			"title": {
+				"type": "string"
+			},
+			"updates": {
+				"type": "array",
+				"items": {
+					"type": "string"
+				}
+			},
+			"text": {
+				"type": "string"
+			},
+			"edits": {
+				"type": "integer"
+			},
+			"beginning": {
+				"type": "string"
+			}
+		}
+	}
+}

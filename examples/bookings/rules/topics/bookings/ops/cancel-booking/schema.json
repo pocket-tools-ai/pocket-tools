@@ -1,0 +1,8 @@
+{
+	"type": "object",
+	"required": ["booking"],
+	"additionalProperties": false,
+	"properties": {
+		"booking": { "type": "string", "minLength": 1, "maxLength": 128 }
+	}
+}

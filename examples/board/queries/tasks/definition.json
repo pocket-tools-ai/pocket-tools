@@ -1,0 +1,33 @@
+{
+	"name": "tasks",
+	"title": "Veure què hi ha per fer",
+	"description": "The things there are to do or to get. With `done`, only those that are done, or only those that are not. `due` is the day one has to be done by, YYYY-MM-DD, and `id` what the tool that has it knows it by.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": { "done": { "type": "boolean" } },
+		"additionalProperties": false,
+		"examples": [{ "done": false }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["tasks"],
+		"properties": {
+			"tasks": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": ["id", "title", "done"],
+					"properties": {
+						"id": { "type": "string" },
+						"title": { "type": "string" },
+						"done": { "type": "boolean" },
+						"due": { "type": "string" }
+					}
+				}
+			}
+		},
+		"examples": [{ "tasks": [{ "id": "b558c21618c45df886afaae9b0ccff358292a205cfea6be1c22f2a322816be19", "title": "Comprar pomes", "done": false }, { "id": "7a58756eef8d8357c030ec95258f41acf711fcbe00b1d17860bc49a654d138ea", "title": "Demanar tres pressupostos per pintar el pis", "done": false, "due": "2026-03-20" }] }]
+	},
+	"annotations": { "readOnlyHint": true }
+}

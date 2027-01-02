@@ -1,0 +1,19 @@
+{
+	"name": "topic-of",
+	"description": "The id of the topic of a document, where those who write it show each other what they are typing, in messages that are not kept",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"document"
+		],
+		"properties": {
+			"document": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "string"
+	}
+}

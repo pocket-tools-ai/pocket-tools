@@ -1,0 +1,94 @@
+/* ---- The first page ---- */
+
+/* The game's own picture, in the card's corners. */
+.cover {
+	display: block;
+	width: 100%;
+	height: 150px;
+	border-radius: var(--f7-card-border-radius) var(--f7-card-border-radius) 0 0;
+}
+
+.points {
+	font-size: 56px;
+	font-weight: 700;
+	line-height: 1.1;
+}
+
+/* As wide with one digit as with two, so the pictures line up. */
+.place {
+	min-width: 24px;
+	margin-right: 8px;
+}
+
+/* There is already the card over it. */
+[data-name='home'] .empty {
+	min-height: 200px;
+}
+
+/* ---- The game: a world of its own, dark whatever the phone is ---- */
+
+.game,
+.game canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	color: #fff;
+	touch-action: none;
+}
+
+.game-bar,
+.game-score,
+.game-hint,
+.game-veil {
+	position: absolute;
+	inset: 0 0 auto;
+	padding: calc(8px + var(--f7-safe-area-top)) 8px 0;
+}
+
+/* White sheep go by under what is white too. */
+.game-score {
+	padding-bottom: 40px;
+	background: linear-gradient(#171232 60%, transparent);
+}
+
+.game-hint {
+	inset: auto 0 0;
+	padding-bottom: calc(24px + var(--f7-page-toolbar-bottom-offset, 0px) + var(--f7-safe-area-bottom));
+}
+
+.game-bar .link {
+	width: 48px;
+	height: 48px;
+	color: #fff;
+}
+
+/* What is under it is the game, to be tapped. */
+.game-bar,
+.game-score,
+.game-hint,
+#paused {
+	pointer-events: none;
+}
+
+.game-bar .link {
+	pointer-events: auto;
+}
+
+.verdict {
+	font-size: 20px;
+}
+
+.points-record {
+	color: #ffd43b;
+}
+
+.game-veil {
+	inset: 0;
+	gap: 16px;
+	background: #120c2acc;
+}
+
+.game-veil .button {
+	width: min(100%, 320px);
+}

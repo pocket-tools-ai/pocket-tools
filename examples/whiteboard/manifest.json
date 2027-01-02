@@ -1,0 +1,8 @@
+{
+	"name": "Pissarra",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"drawings",
+		"export-whiteboards"
+	]
+}

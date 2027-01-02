@@ -1,0 +1,16 @@
+{
+	"type": "object",
+	"required": ["question", "kind", "options", "allowsSeveral"],
+	"additionalProperties": false,
+	"properties": {
+		"question": { "type": "string", "minLength": 1, "maxLength": 100 },
+		"kind": { "enum": ["text", "days"] },
+		"options": {
+			"type": "array",
+			"minItems": 2,
+			"maxItems": 20,
+			"items": { "type": "string", "minLength": 1, "maxLength": 100 }
+		},
+		"allowsSeveral": { "type": "boolean" }
+	}
+}

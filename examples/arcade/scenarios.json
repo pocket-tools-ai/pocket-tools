@@ -1,0 +1,21 @@
+{
+	"profiles": [
+		{ "author": "marta", "type": "set-profile", "payload": { "name": "Marta" } },
+		{ "author": "joan", "type": "set-profile", "payload": { "name": "Joan" } },
+		{ "author": "laia", "type": "set-profile", "payload": { "name": "Laia Ferrer" } },
+		{ "author": "joan", "type": "set-profile", "payload": { "name": "  " }, "refused": true },
+		{ "author": "joan", "type": "set-profile", "payload": {}, "refused": true }
+	],
+	"scores": [
+		{ "author": "marta", "type": "add-score", "payload": { "points": 12 } },
+		{ "author": "joan", "type": "add-score", "payload": { "points": 31 } },
+		{ "author": "laia", "type": "add-score", "payload": { "points": 31 } },
+		{ "author": "marta", "type": "add-score", "payload": { "points": 48 } },
+		{ "author": "joan", "type": "add-score", "payload": { "points": 0 }, "refused": true },
+		{ "author": "joan", "type": "add-score", "payload": { "points": 10.5 }, "refused": true },
+		{ "author": "joan", "type": "add-score", "payload": { "points": 10000 }, "refused": true },
+		{ "author": "joan", "type": "add-score", "payload": { "points": "31" }, "refused": true },
+		{ "author": "joan", "type": "add-score", "payload": { "points": 31, "player": "marta" }, "refused": true },
+		{ "author": "joan", "type": "add-score", "payload": {}, "refused": true }
+	]
+}

@@ -1,0 +1,6 @@
+{
+	"type": "object",
+	"required": ["points"],
+	"additionalProperties": false,
+	"properties": { "points": { "type": "integer", "minimum": 1, "maximum": 9999 } }
+}

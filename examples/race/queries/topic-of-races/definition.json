@@ -1,0 +1,11 @@
+{
+	"name": "topic-of-races",
+	"description": "The id of the topic where those who race tell each other where they are, in messages that are not kept",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "string"
+	}
+}

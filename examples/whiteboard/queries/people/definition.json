@@ -1,0 +1,40 @@
+{
+	"name": "people",
+	"description": "Who is looking, and the name and the picture of everyone who has said who they are, by their id. `me` is null for someone without the app",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"me",
+			"profiles"
+		],
+		"properties": {
+			"me": {
+				"type": [
+					"string",
+					"null"
+				]
+			},
+			"profiles": {
+				"type": "object",
+				"additionalProperties": {
+					"type": "object",
+					"required": [
+						"name"
+					],
+					"properties": {
+						"name": {
+							"type": "string"
+						},
+						"avatar": {
+							"type": "string"
+						}
+					}
+				}
+			}
+		}
+	}
+}

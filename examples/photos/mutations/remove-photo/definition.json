@@ -1,0 +1,20 @@
+{
+	"name": "remove-photo",
+	"description": "Removes a photo from an album",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"album",
+			"photo"
+		],
+		"properties": {
+			"album": {
+				"type": "string"
+			},
+			"photo": {
+				"type": "string"
+			}
+		}
+	}
+}

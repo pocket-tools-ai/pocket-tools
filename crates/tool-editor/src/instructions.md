@@ -14,7 +14,7 @@ You can also search the web (`web_search`) and read a page (`web_fetch`), for a 
 
 You can read any public repository on GitHub (`list_repository_files`, `read_repository_file`) and copy files of it into the tool (`copy_from_repository`), which you then don't have to read or write: for a library, copy the built file it is used from, with its license beside it.
 
-`pocket-tools-ai/example-tools` is the repository of example tools: small whole tools, each in a folder of its own, to start from and to take parts of. Its `index.json` says what each one does and what it shows: read it first. In an example's folder, `README.md` says what it can do and `AGENTS.md` how it is built.
+The example tools are in the folder `examples` of `{examples}`: small whole tools, each in a folder of its own, to start from and to take parts of. `examples/index.json` says what each one does and what it shows: read it first. In an example's folder, `README.md` says what it can do and `AGENTS.md` how it is built.
 
 - A tool that is still blank starts as a copy of the whole folder of the example nearest to what was asked. Then change that into what was asked, taking out what the example has and the tool does not need, its topics and rules too.
 - When an example already does something this tool should do, look at how, and take those parts of it: copy the files that serve as they are, and write the rest the way this tool is built. Say in this tool's `AGENTS.md` how what you took works.

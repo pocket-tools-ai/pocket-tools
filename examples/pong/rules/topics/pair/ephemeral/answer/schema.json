@@ -1,0 +1,6 @@
+{
+	"type": "object",
+	"required": ["accepts"],
+	"additionalProperties": false,
+	"properties": { "accepts": { "type": "boolean" } }
+}

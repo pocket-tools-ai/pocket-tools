@@ -1,0 +1,24 @@
+{
+	"name": "add-poll",
+	"title": "Fer una votació",
+	"description": "Asks a question with 2 to 20 different options, which cannot change once asked. With `kind: days` each option is a day, YYYY-MM-DD. With `allows_several`, each person may choose more than one.",
+	"inputSchema": {
+		"type": "object",
+		"required": ["question", "options"],
+		"properties": {
+			"question": { "type": "string", "minLength": 1, "maxLength": 100 },
+			"options": { "type": "array", "minItems": 2, "maxItems": 20, "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
+			"kind": { "enum": ["text", "days"] },
+			"allows_several": { "type": "boolean" }
+		},
+		"additionalProperties": false,
+		"examples": [{ "question": "Quin dia anem a la platja?", "options": ["2026-07-04", "2026-07-11"], "kind": "days", "allows_several": true }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["added"],
+		"properties": { "added": { "type": "integer" } },
+		"examples": [{ "added": 1 }]
+	},
+	"annotations": { "destructiveHint": false }
+}

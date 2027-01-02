@@ -1,0 +1,8 @@
+{
+	"type": "object",
+	"required": ["card"],
+	"additionalProperties": false,
+	"properties": {
+		"card": { "type": "string", "minLength": 1, "maxLength": 128 }
+	}
+}

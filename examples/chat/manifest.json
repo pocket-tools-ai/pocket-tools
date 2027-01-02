@@ -1,0 +1,11 @@
+{
+	"name": "Xat",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"conversations",
+		"messages"
+	],
+	"exportedMutations": [
+		"add-message"
+	]
+}

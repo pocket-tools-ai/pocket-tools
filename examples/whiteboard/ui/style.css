@@ -1,0 +1,103 @@
+/* What is drawn keeps its colour's name, and each is lighter in dark: a black
+   line would not be seen there. */
+:root {
+	--ink: #1c1917;
+	--grey: #868e96;
+	--red: #e03131;
+	--orange: #f08c00;
+	--green: #2f9e44;
+	--blue: #1c7ed6;
+	--purple: #7048e8;
+	--pink: #e64980;
+}
+
+.dark {
+	--ink: #fafaf9;
+	--grey: #adb5bd;
+	--red: #ff6b6b;
+	--orange: #ffa94d;
+	--green: #69db7c;
+	--blue: #4dabf7;
+	--purple: #9775fa;
+	--pink: #faa2c1;
+}
+
+/* A board is white, not the grey of an iPhone's lists. */
+.ios:not(.dark) .board-page {
+	--f7-page-bg-color: #fff;
+	--f7-bars-bg-color: #fff;
+}
+
+/* The board goes on under the bars, and stays still under a finger. */
+.board-page .page-content {
+	overflow: hidden;
+}
+
+.board-page canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	touch-action: none;
+}
+
+/* The tool in use, in a circle as large as Material's: what is tapped is larger. */
+.toolbar [aria-pressed='true'] {
+	background: radial-gradient(circle, var(--f7-button-tonal-bg-color) 20px, transparent 20.5px);
+}
+
+.md #tools {
+	--f7-toolbar-inner-padding-left: 8px;
+	--f7-toolbar-inner-padding-right: 8px;
+}
+
+/* What a toast says goes over the tools, never on them. */
+:root:has(.page-current #tools) .toast-bottom {
+	margin-bottom: calc(var(--f7-toolbar-height) + 8px);
+}
+
+/* Framework7 draws its menus as links to somewhere. */
+.menu {
+	--f7-list-chevron-icon-color: transparent;
+	--f7-list-chevron-icon-area: 0px;
+}
+
+.md .menu {
+	--f7-popover-border-radius: 4px;
+}
+
+.people-drawing {
+	position: relative;
+	gap: 8px;
+	pointer-events: none;
+}
+
+/* As large as a chip has room for. */
+.chip .avatar {
+	--size: var(--f7-chip-media-size);
+}
+
+.preview {
+	display: block;
+	width: 100%;
+	aspect-ratio: 4 / 3;
+	fill: none;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* Framework7 has no swatches: a dot of the colour, as wide as the line. */
+.dot {
+	width: var(--width);
+	height: var(--width);
+	border-radius: 50%;
+}
+
+.color-choice {
+	height: 48px;
+}
+
+.color-choice[aria-pressed='true'] .dot {
+	outline: 2px solid var(--f7-theme-color);
+	outline-offset: 3px;
+}

@@ -1,0 +1,9 @@
+{
+	"type": "object",
+	"required": ["after", "cell"],
+	"additionalProperties": false,
+	"properties": {
+		"after": { "type": "string", "minLength": 1, "maxLength": 128 },
+		"cell": { "type": "integer", "minimum": 0, "maximum": 63 }
+	}
+}

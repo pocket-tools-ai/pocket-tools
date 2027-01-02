@@ -1,0 +1,13 @@
+{
+	"type": "object",
+	"required": ["race", "distance", "offset", "angle", "speed"],
+	"additionalProperties": false,
+	"properties": {
+		"race": { "type": "string", "maxLength": 40 },
+		"distance": { "type": "number", "minimum": -100, "maximum": 100000 },
+		"offset": { "type": "number", "minimum": -10, "maximum": 10 },
+		"angle": { "type": "number", "minimum": -2, "maximum": 2 },
+		"speed": { "type": "number", "minimum": 0, "maximum": 100 },
+		"finishedIn": { "type": "integer", "minimum": 0 }
+	}
+}

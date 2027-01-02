@@ -1,0 +1,113 @@
+{
+	"name": "export-whiteboards",
+	"title": "Portar les pissarres a una còpia",
+	"description": "Everything in the tool Whiteboard that can go to a clone of it: the boards with their strokes. Not who drew each. One board at a time: `next`, if there are more, is the `from` to ask for them.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": {
+			"from": {
+				"type": "integer",
+				"minimum": 0
+			}
+		},
+		"additionalProperties": false,
+		"examples": [
+			{}
+		]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"boards"
+		],
+		"properties": {
+			"boards": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"name",
+						"strokes"
+					],
+					"properties": {
+						"name": {
+							"type": "string"
+						},
+						"strokes": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"required": [
+									"color",
+									"width",
+									"points"
+								],
+								"properties": {
+									"color": {
+										"type": "string"
+									},
+									"width": {
+										"type": "integer"
+									},
+									"points": {
+										"type": "array",
+										"items": {
+											"type": "array",
+											"items": {
+												"type": "integer"
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"next": {
+				"type": "integer"
+			}
+		},
+		"examples": [
+			{
+				"boards": [
+					{
+						"name": "La casa",
+						"strokes": [
+							{
+								"color": "ink",
+								"width": 70,
+								"points": [
+									[
+										-700,
+										900
+									],
+									[
+										-700,
+										0
+									],
+									[
+										0,
+										-600
+									],
+									[
+										700,
+										0
+									],
+									[
+										700,
+										900
+									]
+								]
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	"annotations": {
+		"readOnlyHint": true
+	}
+}

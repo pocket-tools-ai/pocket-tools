@@ -1,0 +1,55 @@
+{
+	"type": "object",
+	"required": [
+		"game",
+		"sequence",
+		"question",
+		"players"
+	],
+	"additionalProperties": false,
+	"properties": {
+		"game": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 32
+		},
+		"sequence": {
+			"type": "integer",
+			"minimum": 1
+		},
+		"question": {
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 50
+		},
+		"players": {
+			"type": "array",
+			"maxItems": 25,
+			"items": {
+				"type": "object",
+				"required": [
+					"player",
+					"points"
+				],
+				"additionalProperties": false,
+				"properties": {
+					"player": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128
+					},
+					"points": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 50000
+					},
+					"gained": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 1000
+					}
+				}
+			}
+		}
+	}
+}

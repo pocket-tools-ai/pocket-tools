@@ -1,0 +1,28 @@
+{
+	"name": "drawings",
+	"title": "Veure els dibuixos",
+	"description": "The drawings there are, the newest first, each with its name, empty if it has none, and how many strokes it has. With `name`, only those whose name has that text. `id` is what the tool that has it knows it by.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": { "name": { "type": "string" } },
+		"additionalProperties": false,
+		"examples": [{ "name": "casa" }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["drawings"],
+		"properties": {
+			"drawings": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": ["id", "name", "strokes"],
+					"properties": { "id": { "type": "string" }, "name": { "type": "string" }, "strokes": { "type": "integer" } }
+				}
+			}
+		},
+		"examples": [{ "drawings": [{ "id": "f7bee4a3b96fe0f74244beb3155f492bd4308346a7285b5c8e732eec86789653", "name": "La casa dels avis", "strokes": 10 }] }]
+	},
+	"annotations": { "readOnlyHint": true }
+}

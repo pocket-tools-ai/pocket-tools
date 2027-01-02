@@ -1,0 +1,32 @@
+{
+	"name": "book-slot",
+	"description": "Books a slot if nobody has it, and gives what has happened: `booked`, `taken` by someone, or `gone`, what was to be booked",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"thing",
+			"day",
+			"start"
+		],
+		"properties": {
+			"thing": {
+				"type": "string"
+			},
+			"day": {
+				"type": "string"
+			},
+			"start": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "string",
+		"enum": [
+			"booked",
+			"taken",
+			"gone"
+		]
+	}
+}

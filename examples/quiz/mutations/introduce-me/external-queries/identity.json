@@ -1,0 +1,16 @@
+{
+	"name": "identity",
+	"title": "Saber com et dius i veure la teva foto",
+	"description": "Who the person is: the name they go by, empty until they have said, and their picture, a square JPEG in base64, if they have one",
+	"inputSchema": { "type": "object", "additionalProperties": false, "examples": [{}] },
+	"outputSchema": {
+		"type": "object",
+		"required": ["name"],
+		"properties": {
+			"name": { "type": "string" },
+			"avatar": { "type": "string", "contentEncoding": "base64", "contentMediaType": "image/jpeg" }
+		},
+		"examples": [{ "name": "Marta" }]
+	},
+	"annotations": { "readOnlyHint": true }
+}

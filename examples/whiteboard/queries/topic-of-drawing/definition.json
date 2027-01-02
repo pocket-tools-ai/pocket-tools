@@ -1,0 +1,11 @@
+{
+	"name": "topic-of-drawing",
+	"description": "The id of the topic where each one shows what they are drawing, in messages that are not kept",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "string"
+	}
+}

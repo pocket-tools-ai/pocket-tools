@@ -1,0 +1,22 @@
+{
+	"name": "edit-group",
+	"description": "Gives a group another name or another picture",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"conversation"
+		],
+		"properties": {
+			"conversation": {
+				"type": "string"
+			},
+			"name": {
+				"type": "string"
+			},
+			"picture": {
+				"type": "object"
+			}
+		}
+	}
+}

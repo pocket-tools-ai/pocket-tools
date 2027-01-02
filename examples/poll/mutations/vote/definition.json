@@ -1,0 +1,23 @@
+{
+	"name": "vote",
+	"description": "Votes for some of the options of a poll, by their place, instead of what this person had voted",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"poll",
+			"options"
+		],
+		"properties": {
+			"poll": {
+				"type": "string"
+			},
+			"options": {
+				"type": "array",
+				"items": {
+					"type": "integer"
+				}
+			}
+		}
+	}
+}

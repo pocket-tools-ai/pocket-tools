@@ -1,0 +1,16 @@
+{
+	"name": "undo",
+	"description": "Undoes the last that this person drew or erased on a board, if anything is left to undo",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"board"
+		],
+		"properties": {
+			"board": {
+				"type": "string"
+			}
+		}
+	}
+}

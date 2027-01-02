@@ -1,0 +1,11 @@
+{
+	"type": "object",
+	"required": ["name", "quantity", "unit"],
+	"additionalProperties": false,
+	"properties": {
+		"name": { "type": "string", "minLength": 1, "maxLength": 100 },
+		"quantity": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000000 },
+		"unit": { "enum": ["unitats", "kg", "g", "l", "ml", "paquets"] },
+		"expires": { "type": "string", "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" }
+	}
+}

@@ -1,0 +1,107 @@
+{
+	"type": "object",
+	"required": [
+		"game",
+		"sequence",
+		"title",
+		"phase",
+		"questionCount"
+	],
+	"additionalProperties": false,
+	"properties": {
+		"game": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 32
+		},
+		"sequence": {
+			"type": "integer",
+			"minimum": 1
+		},
+		"title": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 80
+		},
+		"phase": {
+			"enum": [
+				"lobby",
+				"question",
+				"results",
+				"podium",
+				"stopped"
+			]
+		},
+		"questionCount": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 50
+		},
+		"question": {
+			"type": "object",
+			"required": [
+				"number",
+				"text",
+				"answers",
+				"seconds",
+				"elapsed",
+				"answered"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"number": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 50
+				},
+				"text": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 120
+				},
+				"answers": {
+					"type": "array",
+					"minItems": 2,
+					"maxItems": 4,
+					"items": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 60
+					}
+				},
+				"seconds": {
+					"enum": [
+						10,
+						20,
+						30,
+						60
+					]
+				},
+				"elapsed": {
+					"type": "integer",
+					"minimum": 0
+				},
+				"answered": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 100
+				},
+				"right": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 3
+				},
+				"chosen": {
+					"type": "array",
+					"minItems": 2,
+					"maxItems": 4,
+					"items": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 100
+					}
+				}
+			}
+		}
+	}
+}

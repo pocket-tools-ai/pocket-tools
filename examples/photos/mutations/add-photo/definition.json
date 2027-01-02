@@ -1,0 +1,28 @@
+{
+	"name": "add-photo",
+	"description": "Adds a photo to an album, with the small one that is shown beside others. `taken` is when it was taken",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"album",
+			"taken",
+			"photo",
+			"thumbnail"
+		],
+		"properties": {
+			"album": {
+				"type": "string"
+			},
+			"taken": {
+				"type": "string"
+			},
+			"photo": {
+				"type": "object"
+			},
+			"thumbnail": {
+				"type": "object"
+			}
+		}
+	}
+}

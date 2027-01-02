@@ -1,0 +1,48 @@
+a.open-habit {
+	color: inherit;
+}
+
+/* What the tool is opened for: larger than Framework7's checkbox, and as wide
+   as each platform asks of what is tapped. */
+.habit .check {
+	min-width: 48px;
+	min-height: 48px;
+	margin-left: -8px;
+}
+
+.habit .check .icon {
+	font-size: 36px;
+}
+
+.habit .check + .item-inner {
+	margin-left: 8px;
+}
+
+/* An icon is larger than the line of text it is in. */
+.habit .item-after .icon {
+	margin-right: 4px;
+	font-size: 20px;
+}
+
+/* A day it was not planned for says less than one that was missed. */
+.day-buttons {
+	--f7-button-text-color: var(--f7-list-item-footer-text-color);
+}
+
+/* A week in a line, each day with as much room as there is. */
+.day-buttons .link {
+	flex: 1;
+	min-height: 48px;
+}
+
+.day-buttons .button {
+	--f7-button-height: 36px;
+	width: 36px;
+	padding: 0;
+}
+
+/* The month in the page, not in the sheet Framework7 opens it in. */
+#habit-month .calendar-inline {
+	--f7-calendar-height: 300px;
+	background: none;
+}

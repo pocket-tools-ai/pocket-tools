@@ -1,0 +1,55 @@
+{
+	"name": "add-event",
+	"title": "Afegir un esdeveniment",
+	"description": "Adds one event. The day is YYYY-MM-DD and the times HH:MM, as the person's own. Without `start` it lasts all day; `end` needs a `start` and is not before it.",
+	"inputSchema": {
+		"type": "object",
+		"required": [
+			"title",
+			"day"
+		],
+		"properties": {
+			"title": {
+				"type": "string",
+				"minLength": 1,
+				"maxLength": 100
+			},
+			"day": {
+				"type": "string"
+			},
+			"start": {
+				"type": "string"
+			},
+			"end": {
+				"type": "string"
+			}
+		},
+		"additionalProperties": false,
+		"examples": [
+			{
+				"title": "Sopar",
+				"day": "2026-03-14",
+				"start": "21:00"
+			}
+		]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"added"
+		],
+		"properties": {
+			"added": {
+				"type": "integer"
+			}
+		},
+		"examples": [
+			{
+				"added": 1
+			}
+		]
+	},
+	"annotations": {
+		"destructiveHint": false
+	}
+}

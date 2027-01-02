@@ -1,0 +1,16 @@
+{
+	"name": "bring-in",
+	"description": "Writes here what the pantry this one was cloned from has, if there is nothing here. The app asks the person first",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"original"
+		],
+		"properties": {
+			"original": {
+				"type": "string"
+			}
+		}
+	}
+}

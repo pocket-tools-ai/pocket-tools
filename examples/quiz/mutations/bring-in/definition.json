@@ -1,0 +1,16 @@
+{
+	"name": "bring-in",
+	"description": "Writes here the quizzes of the tool this one was cloned from, if there are none here. The app asks the person first",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"original"
+		],
+		"properties": {
+			"original": {
+				"type": "string"
+			}
+		}
+	}
+}

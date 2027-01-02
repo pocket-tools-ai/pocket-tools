@@ -1,0 +1,16 @@
+{
+	"name": "join-conversation",
+	"description": "Follows a conversation that the person was invited to",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"conversation"
+		],
+		"properties": {
+			"conversation": {
+				"type": "string"
+			}
+		}
+	}
+}

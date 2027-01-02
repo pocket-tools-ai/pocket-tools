@@ -1,0 +1,99 @@
+{
+	"name": "ledger",
+	"description": "What everyone has spent and paid back, by when it was written, in cents. A person is the id of whoever has the tool, or `name:Pere` for whoever takes part without it; `owners` has who each of those turned out to be. `lastPayments` is what the next payment between the same two follows",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"entries",
+			"owners",
+			"lastPayments"
+		],
+		"properties": {
+			"entries": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"hash",
+						"isExpense",
+						"amount",
+						"day"
+					],
+					"properties": {
+						"hash": {
+							"type": "string"
+						},
+						"isExpense": {
+							"type": "boolean"
+						},
+						"amount": {
+							"type": "integer"
+						},
+						"day": {
+							"type": "string"
+						},
+						"title": {
+							"type": "string"
+						},
+						"payer": {
+							"type": "string"
+						},
+						"among": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						},
+						"shares": {
+							"type": "object",
+							"additionalProperties": {
+								"type": "integer"
+							}
+						},
+						"from": {
+							"type": "string"
+						},
+						"to": {
+							"type": "string"
+						},
+						"lastEdit": {
+							"type": "string"
+						}
+					}
+				}
+			},
+			"owners": {
+				"type": "object",
+				"additionalProperties": {
+					"type": "string"
+				}
+			},
+			"lastPayments": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"from",
+						"to",
+						"hash"
+					],
+					"properties": {
+						"from": {
+							"type": "string"
+						},
+						"to": {
+							"type": "string"
+						},
+						"hash": {
+							"type": "string"
+						}
+					}
+				}
+			}
+		}
+	}
+}

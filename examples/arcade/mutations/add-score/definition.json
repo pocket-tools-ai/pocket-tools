@@ -1,0 +1,16 @@
+{
+	"name": "add-score",
+	"description": "Keeps how many points this person has made in a game",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"points"
+		],
+		"properties": {
+			"points": {
+				"type": "integer"
+			}
+		}
+	}
+}

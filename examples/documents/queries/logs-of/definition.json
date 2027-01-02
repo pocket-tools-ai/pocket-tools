@@ -1,0 +1,34 @@
+{
+	"name": "logs-of",
+	"description": "How much of a document is saved: how many operations there are in the log of each person",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"document"
+		],
+		"properties": {
+			"document": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"log",
+				"length"
+			],
+			"properties": {
+				"log": {
+					"type": "string"
+				},
+				"length": {
+					"type": "integer"
+				}
+			}
+		}
+	}
+}

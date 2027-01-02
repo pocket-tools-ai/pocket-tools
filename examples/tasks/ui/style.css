@@ -1,0 +1,30 @@
+a.open-item {
+	color: inherit;
+}
+
+#items .item-content {
+	--f7-list-item-media-margin: 0px;
+}
+
+/* As large as each platform asks of what is tapped. */
+.item-checkbox.item-media {
+	min-width: 48px;
+	min-height: 48px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+/* What can be tapped is larger than the box that is seen: the box, not that,
+   lines up 16px from the edge. */
+.md .item-content > .item-checkbox.item-media {
+	margin-left: -15px;
+}
+
+.ios .item-content > .item-checkbox.item-media {
+	margin-left: -13px;
+}
+
+.sheet-buttons {
+	padding-bottom: calc(16px + var(--f7-safe-area-bottom));
+}

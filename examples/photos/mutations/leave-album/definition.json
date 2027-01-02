@@ -1,0 +1,16 @@
+{
+	"name": "leave-album",
+	"description": "Takes this person out of an album",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"album"
+		],
+		"properties": {
+			"album": {
+				"type": "string"
+			}
+		}
+	}
+}

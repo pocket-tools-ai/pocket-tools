@@ -1,0 +1,11 @@
+{
+	"name": "add-board",
+	"description": "Adds an empty board, and gives its hash",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "string"
+	}
+}

@@ -1,0 +1,40 @@
+{
+	"name": "polls",
+	"title": "Veure les votacions",
+	"description": "The polls, the newest first, each with its options and how many voted for each, and the positions of the options the person chose. With `closed`, only those whose result is final, or only those still open. An option of a poll of `days` is a day, YYYY-MM-DD. `id` is what the tool that has it knows it by.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": { "closed": { "type": "boolean" } },
+		"additionalProperties": false,
+		"examples": [{ "closed": false }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["polls"],
+		"properties": {
+			"polls": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": ["id", "question", "kind", "allows_several", "closed", "asked_by_the_person", "options", "chosen_by_the_person"],
+					"properties": {
+						"id": { "type": "string" },
+						"question": { "type": "string" },
+						"kind": { "enum": ["text", "days"] },
+						"allows_several": { "type": "boolean" },
+						"closed": { "type": "boolean" },
+						"asked_by_the_person": { "type": "boolean" },
+						"options": {
+							"type": "array",
+							"items": { "type": "object", "required": ["option", "votes"], "properties": { "option": { "type": "string" }, "votes": { "type": "integer" } } }
+						},
+						"chosen_by_the_person": { "type": "array", "items": { "type": "integer" } }
+					}
+				}
+			}
+		},
+		"examples": [{ "polls": [{ "id": "5afb74597a55b4241f6ee0e774031cf9318ff3817579bcea5b8aec3a35594d0c", "question": "Quin dia fem el sopar?", "kind": "days", "allows_several": true, "closed": false, "asked_by_the_person": false, "options": [{ "option": "2026-03-13", "votes": 1 }, { "option": "2026-03-14", "votes": 3 }, { "option": "2026-03-20", "votes": 1 }], "chosen_by_the_person": [1] }] }]
+	},
+	"annotations": { "readOnlyHint": true }
+}

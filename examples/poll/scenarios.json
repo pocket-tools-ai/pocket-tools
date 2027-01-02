@@ -1,0 +1,45 @@
+{
+	"profiles": [
+		{"author":"marta","type":"set-profile","payload":{"name":"Marta"}},
+		{"author":"joan","type":"set-profile","payload":{"name":"Joan"}},
+		{"author":"joan","type":"set-profile","payload":{"name":"  "},"refused":true},
+		{"author":"joan","type":"set-profile","payload":{},"refused":true}
+	],
+	"polls": [
+		{"name":"regal","author":"joan","type":"add-poll","payload":{"question":"Què regalem a la Núria?","kind":"text","options":["Un llibre","Una planta","Entrades per al teatre"],"allowsSeveral":false}},
+		{"name":"sopar","author":"marta","type":"add-poll","payload":{"question":"Quin dia fem el sopar?","kind":"days","options":["2026-03-13","2026-03-14","2026-03-20"],"allowsSeveral":true}},
+		{"name":"pizza","author":"marta","type":"add-poll","payload":{"question":"On anem a dinar?","kind":"text","options":["Pizzeria","Japonès"],"allowsSeveral":false}},
+		{"author":"marta","type":"add-poll","payload":{"question":"  ","kind":"text","options":["Sí","No"],"allowsSeveral":false},"refused":true},
+		{"author":"marta","type":"add-poll","payload":{"question":"Venim?","kind":"text","options":["Sí"],"allowsSeveral":false},"refused":true},
+		{"author":"marta","type":"add-poll","payload":{"question":"Venim?","kind":"text","options":["Sí"," Sí "],"allowsSeveral":false},"refused":true},
+		{"author":"marta","type":"add-poll","payload":{"question":"Venim?","kind":"text","options":["Sí","  "],"allowsSeveral":false},"refused":true},
+		{"author":"marta","type":"add-poll","payload":{"question":"Quin dia?","kind":"days","options":["2026-02-28","2026-02-30"],"allowsSeveral":true},"refused":true},
+		{"author":"marta","type":"add-poll","payload":{"question":"Quin dia?","kind":"days","options":["2026-02-28","dilluns"],"allowsSeveral":true},"refused":true},
+		{"author":"marta","type":"add-poll","payload":{"question":"Venim?","kind":"colors","options":["Sí","No"],"allowsSeveral":false},"refused":true},
+
+		{"name":"marta-regal","author":"marta","type":"vote","payload":{"poll":{"$step":"regal"},"options":[2]}},
+		{"name":"joan-regal","author":"joan","type":"vote","payload":{"poll":{"$step":"regal"},"options":[0]}},
+		{"name":"joan-regal-canviat","author":"joan","type":"vote","payload":{"poll":{"$step":"regal"},"options":[2]}},
+		{"author":"joan","type":"vote","payload":{"poll":{"$step":"regal"},"options":[0,1]},"refused":true},
+		{"author":"joan","type":"vote","payload":{"poll":{"$step":"regal"},"options":[]},"refused":true},
+		{"author":"joan","type":"vote","payload":{"poll":{"$step":"regal"},"options":[3]},"refused":true},
+		{"author":"joan","type":"vote","payload":{"poll":{"$step":"marta-regal"},"options":[0]},"refused":true},
+		{"author":"joan","type":"vote","payload":{"poll":"no-existeix","options":[0]},"refused":true},
+		{"author":"marta","type":"vote","payload":{"poll":{"$step":"sopar"},"options":[0,1]}},
+		{"author":"joan","type":"vote","payload":{"poll":{"$step":"sopar"},"options":[1,2]}},
+		{"author":"laia","type":"vote","payload":{"poll":{"$step":"sopar"},"options":[1]}},
+		{"author":"laia","type":"vote","payload":{"poll":{"$step":"sopar"},"options":[1,1]},"refused":true},
+		{"author":"laia","type":"vote","payload":{"poll":{"$step":"sopar"},"options":[]}},
+
+		{"author":"marta","type":"close-poll","payload":{"poll":{"$step":"regal"},"votes":[]},"refused":true},
+		{"author":"joan","type":"close-poll","payload":{"poll":{"$step":"regal"},"votes":[{"$step":"joan-regal"},{"$step":"joan-regal-canviat"}]},"refused":true},
+		{"author":"joan","type":"close-poll","payload":{"poll":{"$step":"regal"},"votes":[{"$step":"sopar"}]},"refused":true},
+		{"author":"marta","type":"close-poll","payload":{"poll":{"$step":"sopar"},"votes":[{"$step":"marta-regal"}]},"refused":true},
+		{"author":"joan","type":"close-poll","payload":{"poll":{"$step":"regal"},"votes":[{"$step":"marta-regal"},{"$step":"joan-regal-canviat"}]}},
+
+		{"author":"joan","type":"remove-poll","payload":{"poll":{"$step":"pizza"}},"refused":true},
+		{"author":"marta","type":"remove-poll","payload":{"poll":{"$step":"marta-regal"}},"refused":true},
+		{"author":"marta","type":"remove-poll","payload":{"poll":{"$step":"pizza"}}},
+		{"name":"excursio","type":"add-poll","payload":{"question":"On anem d’excursió?","kind":"text","options":["Montserrat","El Montseny"],"allowsSeveral":false}}
+	]
+}

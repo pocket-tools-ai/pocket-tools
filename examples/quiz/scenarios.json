@@ -1,0 +1,36 @@
+{
+	"profiles": [
+		{"author":"marta","type":"set-profile","payload":{"name":"Marta"}},
+		{"author":"joan","type":"set-profile","payload":{"name":"Joan"}},
+		{"author":"laia","type":"set-profile","payload":{"name":"Laia"}},
+		{"author":"joan","type":"set-profile","payload":{"name":"  "},"refused":true},
+		{"author":"joan","type":"set-profile","payload":{},"refused":true}
+	],
+	"quizzes": [
+		{"name":"capitals","author":"marta","type":"add-quiz","payload":{"title":"Capitals d’Europa","questions":[{"text":"Quina és la capital d’Eslovènia?","answers":["Zagreb","Ljubljana","Bratislava","Sarajevo"],"right":1,"seconds":20},{"text":"A quina ciutat hi ha l’Acròpolis?","answers":["Roma","Atenes"],"right":1,"seconds":10}]}},
+		{"name":"plats","author":"joan","type":"add-quiz","payload":{"title":"Plats d’aquí","questions":[{"text":"Què no porta mai l’escalivada?","answers":["Albergínia","Pebrot","Patata fregida"],"right":2,"seconds":30}]}},
+		{"author":"joan","type":"add-quiz","payload":{"title":"  ","questions":[{"text":"Sí o no?","answers":["Sí","No"],"right":0,"seconds":20}]},"refused":true},
+		{"author":"joan","type":"add-quiz","payload":{"title":"Sense preguntes","questions":[]},"refused":true},
+		{"author":"joan","type":"add-quiz","payload":{"title":"En blanc","questions":[{"text":" ","answers":["Sí","No"],"right":0,"seconds":20}]},"refused":true},
+		{"author":"joan","type":"add-quiz","payload":{"title":"Una resposta","questions":[{"text":"Sí?","answers":["Sí"],"right":0,"seconds":20}]},"refused":true},
+		{"author":"joan","type":"add-quiz","payload":{"title":"Resposta en blanc","questions":[{"text":"Sí?","answers":["Sí"," "],"right":0,"seconds":20}]},"refused":true},
+		{"author":"joan","type":"add-quiz","payload":{"title":"Iguals","questions":[{"text":"Sí?","answers":["Sí","Sí "],"right":0,"seconds":20}]},"refused":true},
+		{"author":"joan","type":"add-quiz","payload":{"title":"Cap de bona","questions":[{"text":"Sí o no?","answers":["Sí","No"],"right":2,"seconds":20}]},"refused":true},
+		{"author":"joan","type":"add-quiz","payload":{"title":"Massa ràpid","questions":[{"text":"Sí o no?","answers":["Sí","No"],"right":0,"seconds":1}]},"refused":true},
+		{"author":"marta","type":"edit-quiz","payload":{"quiz":{"$step":"capitals"},"title":"Capitals"}},
+		{"author":"marta","type":"edit-quiz","payload":{"quiz":{"$step":"capitals"},"title":" "},"refused":true},
+		{"author":"marta","type":"edit-quiz","payload":{"quiz":{"$step":"capitals"}},"refused":true},
+		{"author":"marta","type":"edit-quiz","payload":{"quiz":{"$step":"capitals"},"questions":[{"text":"Sí o no?","answers":["Sí","No"],"right":3,"seconds":20}]},"refused":true},
+		{"author":"joan","type":"edit-quiz","payload":{"quiz":{"$step":"capitals"},"title":"Meu"},"refused":true},
+		{"name":"resultat","author":"marta","type":"add-result","payload":{"quiz":{"$step":"capitals"},"scores":[{"player":"joan","points":1450},{"player":"laia","points":870}]}},
+		{"author":"joan","type":"edit-quiz","payload":{"quiz":{"$step":"resultat"},"title":"Meu"},"refused":true},
+		{"author":"marta","type":"add-result","payload":{"quiz":{"$step":"capitals"},"scores":[]},"refused":true},
+		{"author":"marta","type":"add-result","payload":{"quiz":{"$step":"capitals"},"scores":[{"player":"joan","points":10},{"player":"joan","points":20}]},"refused":true},
+		{"author":"marta","type":"add-result","payload":{"quiz":{"$step":"resultat"},"scores":[{"player":"joan","points":10}]},"refused":true},
+		{"author":"marta","type":"add-result","payload":{"quiz":{"$step":"capitals"},"scores":[{"player":"joan","points":-1}]},"refused":true},
+		{"author":"marta","type":"remove-quiz","payload":{"quiz":{"$step":"plats"}},"refused":true},
+		{"author":"joan","type":"remove-quiz","payload":{"quiz":{"$step":"resultat"}},"refused":true},
+		{"author":"joan","type":"remove-quiz","payload":{"quiz":{"$step":"plats"}}},
+		{"name":"endevinalles","type":"add-quiz","payload":{"title":"Endevinalles","questions":[{"text":"Què té dents i no menja?","answers":["Una pinta","Un gat"],"right":0,"seconds":30}]}}
+	]
+}

@@ -1,0 +1,19 @@
+{
+	"name": "add-to-shopping-list",
+	"description": "Adds what has run out to a list in another of the person's tools",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"names"
+		],
+		"properties": {
+			"names": {
+				"type": "array",
+				"items": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,31 @@
+{
+	"name": "add-thing",
+	"description": "Adds something that can be booked, and gives its hash",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"name",
+			"opens",
+			"closes",
+			"slotMinutes"
+		],
+		"properties": {
+			"name": {
+				"type": "string"
+			},
+			"opens": {
+				"type": "string"
+			},
+			"closes": {
+				"type": "string"
+			},
+			"slotMinutes": {
+				"type": "integer"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "string"
+	}
+}

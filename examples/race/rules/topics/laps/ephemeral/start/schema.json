@@ -1,0 +1,16 @@
+{
+	"type": "object",
+	"required": ["race", "circuit", "racers", "startsIn"],
+	"additionalProperties": false,
+	"properties": {
+		"race": { "type": "string", "maxLength": 40 },
+		"circuit": { "type": "string", "maxLength": 40 },
+		"racers": {
+			"type": "array",
+			"minItems": 2,
+			"maxItems": 6,
+			"items": { "type": "string", "maxLength": 128 }
+		},
+		"startsIn": { "type": "integer", "minimum": 0, "maximum": 10000 }
+	}
+}

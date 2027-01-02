@@ -1,0 +1,9 @@
+{
+	"type": "object",
+	"required": ["album", "member"],
+	"additionalProperties": false,
+	"properties": {
+		"album": { "type": "string", "minLength": 1, "maxLength": 200 },
+		"member": { "type": "string", "minLength": 1, "maxLength": 128 }
+	}
+}

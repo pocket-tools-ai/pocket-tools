@@ -1,0 +1,51 @@
+{
+	"name": "my-events",
+	"description": "What the person has in their other tools from one day to another, both included, with the name of each tool. `null` if none could say",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"from",
+			"to"
+		],
+		"properties": {
+			"from": {
+				"type": "string"
+			},
+			"to": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": [
+			"array",
+			"null"
+		],
+		"items": {
+			"type": "object",
+			"required": [
+				"title",
+				"day",
+				"from"
+			],
+			"properties": {
+				"title": {
+					"type": "string"
+				},
+				"day": {
+					"type": "string"
+				},
+				"from": {
+					"type": "string"
+				},
+				"start": {
+					"type": "string"
+				},
+				"end": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

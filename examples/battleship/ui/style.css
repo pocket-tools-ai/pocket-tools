@@ -1,0 +1,192 @@
+/* The sea's own colours: the rest of the screen is Framework7's. */
+:root {
+	--sea: #d3e6f5;
+	--waves: #9fc0da;
+	--ship: #52667a;
+	--sunk: #7f1d1d;
+	--hit: #dc2626;
+	--water: #3b6f9c;
+	--aim: #1c1917;
+}
+
+.dark {
+	--sea: #14304a;
+	--waves: #2f5272;
+	--ship: #9fb3c8;
+	--sunk: #b45353;
+	--hit: #e5484d;
+	--water: #8fc1ea;
+	--aim: #ffffff;
+}
+
+/* All on one screen: the board takes what room is left. */
+.play-area {
+	gap: 12px;
+	height: 100%;
+	padding: 8px 16px calc(16px + var(--f7-safe-area-bottom));
+	box-sizing: border-box;
+}
+
+.game {
+	gap: 16px;
+	flex: 1;
+	width: 100%;
+	min-height: 0;
+}
+
+.board {
+	container-type: size;
+	flex: 1;
+	width: 100%;
+	min-height: 120px;
+}
+
+.my-board {
+	container-type: size;
+	flex: none;
+	width: 128px;
+	height: 128px;
+}
+
+.below {
+	gap: 16px;
+}
+
+.shooting {
+	flex: 1;
+}
+
+.quiet {
+	color: var(--f7-list-item-footer-text-color);
+}
+
+.sea {
+	display: grid;
+	grid-template: repeat(8, 1fr) / repeat(8, 1fr);
+	width: 100cqmin;
+	height: 100cqmin;
+	margin: 0 auto;
+	border-radius: 6px;
+	overflow: hidden;
+	background: var(--sea);
+}
+
+.cell {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-shadow: inset 0 0 0 0.5px var(--waves);
+}
+
+/* Over the lines of the cells, and under what is tapped and marked in them. */
+.ship {
+	z-index: 1;
+	margin: 1cqmin;
+	pointer-events: none;
+	border-radius: 100px;
+	background: var(--ship);
+}
+
+.ship-sunk {
+	background: var(--sunk);
+}
+
+.ship-held {
+	z-index: 2;
+	opacity: 0.7;
+}
+
+/* The finger moves the ship, not the page. */
+.placing {
+	touch-action: none;
+}
+
+/* Told apart by their shape too, not only by their colour. */
+.mark {
+	width: 56%;
+	height: 56%;
+	box-sizing: border-box;
+	z-index: 2;
+}
+
+.mark-water {
+	width: 28%;
+	height: 28%;
+	border-radius: 50%;
+	background: var(--water);
+	/* Seen on a ship too, once revealed: it is where someone lied. */
+	box-shadow: 0 0 0 3px var(--sea);
+}
+
+.mark-hit {
+	padding: 12%;
+	border-radius: 50%;
+	background: var(--hit);
+}
+
+.mark-hit::before,
+.mark-sunk::before {
+	content: '';
+	display: block;
+	height: 100%;
+	background: #fff;
+	clip-path: polygon(18% 0, 50% 32%, 82% 0, 100% 18%, 68% 50%, 100% 82%, 82% 100%, 50% 68%, 18% 100%, 0 82%, 32% 50%, 0 18%);
+}
+
+.mark-aim,
+.mark-waiting {
+	width: 72%;
+	height: 72%;
+	border: 3px solid var(--aim);
+	border-radius: 50%;
+}
+
+.mark-waiting {
+	border-style: dotted;
+}
+
+.mark-newest {
+	animation: land 0.3s ease-out;
+}
+
+@keyframes land {
+	from {
+		transform: scale(2);
+		opacity: 0;
+	}
+}
+
+.status {
+	font-size: 20px;
+}
+
+.players {
+	gap: 48px;
+}
+
+.player {
+	gap: 12px;
+}
+
+.player-won {
+	font-size: 24px;
+}
+
+.player-next .avatar {
+	outline: 3px solid var(--f7-theme-color);
+	outline-offset: 2px;
+}
+
+.ships-left {
+	gap: 8px;
+}
+
+.ship-left {
+	height: 12px;
+	border-radius: 6px;
+	background: var(--ship);
+}
+
+.ship-left-sunk {
+	opacity: 0.25;
+}

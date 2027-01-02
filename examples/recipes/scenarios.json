@@ -1,0 +1,30 @@
+{
+	"recipes": [
+		{ "name": "truita", "author": "marta", "type": "add-recipe", "payload": { "title": "Truita de patates", "servings": 4, "ingredients": [{ "name": "Ous", "quantity": 6 }, { "name": "Patates", "quantity": 1, "unit": "kg" }, { "name": "Ceba", "quantity": 1 }, { "name": "Oli d’oliva", "quantity": 200, "unit": "ml" }, { "name": "Sal" }], "steps": ["Pela les patates i talla-les ben fines.", "Fregeix-les amb la ceba a foc lent fins que siguin toves, i escorre-les.", "Bat els ous amb sal, barreja-ho tot i deixa-ho reposar deu minuts.", "Qualla la truita tres minuts per cada costat."] } },
+		{ "name": "crema", "author": "joan", "type": "add-recipe", "payload": { "title": "Crema de carbassa", "servings": 4, "ingredients": [{ "name": "Carbassa", "quantity": 1, "unit": "kg" }, { "name": "Porro", "quantity": 2 }, { "name": "Brou de verdures", "quantity": 0.75, "unit": "l" }, { "name": "Pebre", "unit": "un pessic" }], "steps": ["Sofregeix el porro.", "Afegeix-hi la carbassa a daus i el brou, i bull-ho vint minuts.", "Tritura-ho tot."] } },
+		{ "name": "coca", "author": "marta", "type": "add-recipe", "payload": { "title": "Coca de iogurt", "servings": 8, "ingredients": [{ "name": "Iogurt natural", "quantity": 1 }, { "name": "Ous", "quantity": 3 }, { "name": "Farina", "quantity": 375, "unit": "g" }], "steps": ["Barreja-ho tot.", "Enforna-ho a 180 graus durant trenta-cinc minuts."] } },
+		{ "author": "joan", "type": "add-recipe", "payload": { "title": "Pa amb tomàquet", "servings": 2, "ingredients": [], "steps": [] } },
+		{ "author": "joan", "type": "add-recipe", "payload": { "title": "  ", "servings": 2, "ingredients": [], "steps": [] }, "refused": true },
+		{ "author": "joan", "type": "add-recipe", "payload": { "title": "Sopa", "servings": 0, "ingredients": [], "steps": [] }, "refused": true },
+		{ "author": "joan", "type": "add-recipe", "payload": { "title": "Sopa", "servings": 2.5, "ingredients": [], "steps": [] }, "refused": true },
+		{ "author": "joan", "type": "add-recipe", "payload": { "title": "Sopa", "servings": 2, "ingredients": [{ "name": " " }], "steps": [] }, "refused": true },
+		{ "author": "joan", "type": "add-recipe", "payload": { "title": "Sopa", "servings": 2, "ingredients": [{ "name": "Pasta", "quantity": "100" }], "steps": [] }, "refused": true },
+		{ "author": "joan", "type": "add-recipe", "payload": { "title": "Sopa", "servings": 2, "ingredients": [{ "name": "Pasta", "quantity": -1 }], "steps": [] }, "refused": true },
+		{ "author": "joan", "type": "add-recipe", "payload": { "title": "Sopa", "servings": 2, "ingredients": [{ "name": "Pasta", "quantity": 1, "unit": " " }], "steps": [] }, "refused": true },
+		{ "author": "joan", "type": "add-recipe", "payload": { "title": "Sopa", "servings": 2, "ingredients": [], "steps": ["  "] }, "refused": true },
+		{ "name": "per-a-sis", "author": "joan", "type": "edit-recipe", "payload": { "recipe": { "$step": "crema" }, "servings": 6 } },
+		{ "author": "marta", "type": "edit-recipe", "payload": { "recipe": { "$step": "crema" }, "title": "Crema de carbassa i porro", "after": { "$step": "per-a-sis" } } },
+		{ "author": "marta", "type": "edit-recipe", "payload": { "recipe": { "$step": "coca" }, "withoutPicture": true } },
+		{ "author": "marta", "type": "edit-recipe", "payload": { "recipe": { "$step": "coca" }, "withoutPicture": false }, "refused": true },
+		{ "author": "marta", "type": "edit-recipe", "payload": { "recipe": { "$step": "coca" } }, "refused": true },
+		{ "author": "marta", "type": "edit-recipe", "payload": { "recipe": { "$step": "coca" }, "title": " " }, "refused": true },
+		{ "author": "marta", "type": "edit-recipe", "payload": { "recipe": { "$step": "coca" }, "steps": [" "] }, "refused": true },
+		{ "author": "marta", "type": "edit-recipe", "payload": { "recipe": { "$step": "coca" }, "servings": 6, "after": { "$step": "per-a-sis" } }, "refused": true },
+		{ "author": "marta", "type": "edit-recipe", "payload": { "recipe": { "$step": "coca" }, "servings": 6, "after": { "$step": "coca" } }, "refused": true },
+		{ "author": "joan", "type": "edit-recipe", "payload": { "recipe": "no-existeix", "servings": 6 }, "refused": true },
+		{ "name": "prova", "author": "marta", "type": "add-recipe", "payload": { "title": "Prova", "servings": 1, "ingredients": [], "steps": [] } },
+		{ "name": "fora", "author": "joan", "type": "remove-recipe", "payload": { "recipe": { "$step": "prova" } } },
+		{ "author": "joan", "type": "remove-recipe", "payload": { "recipe": { "$step": "fora" } }, "refused": true },
+		{ "author": "joan", "type": "edit-recipe", "payload": { "recipe": { "$step": "fora" }, "servings": 6 }, "refused": true }
+	]
+}

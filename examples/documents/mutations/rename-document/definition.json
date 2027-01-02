@@ -1,0 +1,20 @@
+{
+	"name": "rename-document",
+	"description": "Gives a document another title",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"document",
+			"title"
+		],
+		"properties": {
+			"document": {
+				"type": "string"
+			},
+			"title": {
+				"type": "string"
+			}
+		}
+	}
+}

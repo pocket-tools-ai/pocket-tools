@@ -1,0 +1,43 @@
+{
+	"profiles": [
+		{ "author": "marta", "type": "set-profile", "payload": { "name": "Marta" } },
+		{ "author": "joan", "type": "set-profile", "payload": { "name": "Joan" } },
+		{ "author": "joan", "type": "set-profile", "payload": { "name": "  " }, "refused": true },
+		{ "author": "joan", "type": "set-profile", "payload": {}, "refused": true }
+	],
+	"expenses": [
+		{ "name": "sopar", "author": "marta", "type": "add-expense", "payload": { "title": "Sopar", "amount": 4850, "payer": "name:Marta", "among": ["name:Joan", "name:Marta", "name:Pere"], "day": "2026-03-14" } },
+		{ "name": "tren", "author": "joan", "type": "add-expense", "payload": { "title": "Bitllets de tren", "amount": 3660, "payer": "name:Joan", "among": ["name:Joan", "name:Marta", "name:Pere"], "day": "2026-03-13" } },
+		{ "name": "museu", "author": "joan", "type": "add-expense", "payload": { "title": "Museu", "amount": 2400, "payer": "name:Joan", "among": ["name:Joan", "name:Marta"], "day": "2026-03-14" } },
+		{ "author": "marta", "type": "claim-name", "payload": { "name": "Marta" } },
+		{ "author": "joan", "type": "claim-name", "payload": { "name": "Joan" } },
+		{ "author": "joan", "type": "claim-name", "payload": { "name": " Joan" }, "refused": true },
+		{ "author": "joan", "type": "claim-name", "payload": { "name": "" }, "refused": true },
+		{ "author": "joan", "type": "add-expense", "payload": { "title": " ", "amount": 100, "payer": "name:Joan", "among": ["name:Joan"], "day": "2026-03-14" }, "refused": true },
+		{ "author": "joan", "type": "add-expense", "payload": { "title": "Gelat", "amount": 2.5, "payer": "name:Joan", "among": ["name:Joan"], "day": "2026-03-14" }, "refused": true },
+		{ "author": "joan", "type": "add-expense", "payload": { "title": "Gelat", "amount": 0, "payer": "name:Joan", "among": ["name:Joan"], "day": "2026-03-14" }, "refused": true },
+		{ "author": "joan", "type": "add-expense", "payload": { "title": "Gelat", "amount": -250, "payer": "name:Joan", "among": ["name:Joan"], "day": "2026-03-14" }, "refused": true },
+		{ "author": "joan", "type": "add-expense", "payload": { "title": "Gelat", "amount": 250, "payer": "name:Joan", "among": [], "day": "2026-03-14" }, "refused": true },
+		{ "author": "joan", "type": "add-expense", "payload": { "title": "Gelat", "amount": 250, "payer": "name:Joan", "among": ["name:Joan", "name:Joan"], "day": "2026-03-14" }, "refused": true },
+		{ "author": "joan", "type": "add-expense", "payload": { "title": "Gelat", "amount": 250, "payer": "name:Joan ", "among": ["name:Joan"], "day": "2026-03-14" }, "refused": true },
+		{ "author": "joan", "type": "add-expense", "payload": { "title": "Gelat", "amount": 250, "payer": "name:Joan", "among": ["name:"], "day": "2026-03-14" }, "refused": true },
+		{ "author": "joan", "type": "add-expense", "payload": { "title": "Gelat", "amount": 250, "payer": "name:Joan", "among": ["name:Joan"], "day": "2026-02-29" }, "refused": true },
+		{ "name": "més car", "author": "joan", "type": "edit-expense", "payload": { "expense": { "$step": "sopar" }, "amount": 5130 } },
+		{ "author": "marta", "type": "edit-expense", "payload": { "expense": { "$step": "sopar" }, "title": "Sopar al port", "after": { "$step": "més car" } } },
+		{ "author": "marta", "type": "edit-expense", "payload": { "expense": { "$step": "sopar" } }, "refused": true },
+		{ "author": "marta", "type": "edit-expense", "payload": { "expense": { "$step": "sopar" }, "title": "  " }, "refused": true },
+		{ "author": "marta", "type": "edit-expense", "payload": { "expense": { "$step": "sopar" }, "day": "2026-04-31" }, "refused": true },
+		{ "author": "marta", "type": "edit-expense", "payload": { "expense": { "$step": "sopar" }, "among": ["name: Pere"] }, "refused": true },
+		{ "author": "marta", "type": "edit-expense", "payload": { "expense": { "$step": "tren" }, "amount": 100, "after": { "$step": "més car" } }, "refused": true },
+		{ "author": "marta", "type": "edit-expense", "payload": { "expense": "no-existeix", "amount": 100 }, "refused": true },
+		{ "name": "pagat", "author": "joan", "type": "add-payment", "payload": { "from": "name:Pere", "to": "name:Marta", "amount": 1000, "day": "2026-03-15" } },
+		{ "name": "de nou", "author": "marta", "type": "add-payment", "payload": { "from": "name:Pere", "to": "name:Marta", "amount": 1000, "day": "2026-03-16", "after": { "$step": "pagat" } } },
+		{ "author": "joan", "type": "add-payment", "payload": { "from": "name:Pere", "to": "name:Pere", "amount": 1000, "day": "2026-03-15" }, "refused": true },
+		{ "author": "joan", "type": "add-payment", "payload": { "from": "name:Pere", "to": "name:Marta", "amount": 0, "day": "2026-03-15" }, "refused": true },
+		{ "author": "joan", "type": "add-payment", "payload": { "from": "name:Pere", "to": "name:Marta", "amount": 1000, "day": "2026-03-15", "after": { "$step": "sopar" } }, "refused": true },
+		{ "author": "joan", "type": "edit-expense", "payload": { "expense": { "$step": "pagat" }, "amount": 100 }, "refused": true },
+		{ "author": "marta", "type": "remove-entry", "payload": { "entry": { "$step": "de nou" } } },
+		{ "author": "marta", "type": "remove-entry", "payload": { "entry": { "$step": "més car" } }, "refused": true },
+		{ "author": "marta", "type": "remove-entry", "payload": { "entry": "no-existeix" }, "refused": true }
+	]
+}

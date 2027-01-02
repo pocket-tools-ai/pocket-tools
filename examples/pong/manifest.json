@@ -1,0 +1,7 @@
+{
+	"name": "Pong",
+	"icon": "icon.svg",
+	"exportedQueries": [
+		"games"
+	]
+}

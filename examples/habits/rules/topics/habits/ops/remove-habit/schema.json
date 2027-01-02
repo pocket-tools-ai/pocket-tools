@@ -1,0 +1,8 @@
+{
+	"type": "object",
+	"required": ["habit"],
+	"additionalProperties": false,
+	"properties": {
+		"habit": { "type": "string", "minLength": 1, "maxLength": 128 }
+	}
+}

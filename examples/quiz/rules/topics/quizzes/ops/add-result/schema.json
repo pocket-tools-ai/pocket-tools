@@ -1,0 +1,40 @@
+{
+	"type": "object",
+	"required": [
+		"quiz",
+		"scores"
+	],
+	"additionalProperties": false,
+	"properties": {
+		"quiz": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 128
+		},
+		"scores": {
+			"type": "array",
+			"minItems": 1,
+			"maxItems": 100,
+			"items": {
+				"type": "object",
+				"required": [
+					"player",
+					"points"
+				],
+				"additionalProperties": false,
+				"properties": {
+					"player": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128
+					},
+					"points": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 50000
+					}
+				}
+			}
+		}
+	}
+}

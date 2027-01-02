@@ -8,6 +8,7 @@ use tokio::{
 use super::*;
 
 const COMMIT: &str = "c0ffee";
+const TAGGED_COMMIT: &str = "7a9";
 
 async fn github_with(files: &[(&str, &str)]) -> (GithubRepositories, Arc<AtomicUsize>) {
     let tree: Vec<_> = files
@@ -28,6 +29,22 @@ async fn github_with(files: &[(&str, &str)]) -> (GithubRepositories, Arc<AtomicU
         (
             format!("/repos/someone/tools/git/trees/{COMMIT}?recursive=1"),
             serde_json::json!({ "tree": tree, "truncated": false }).to_string(),
+        ),
+        (
+            "/repos/someone/tools/commits/v1.0".to_string(),
+            TAGGED_COMMIT.to_string(),
+        ),
+        (
+            format!("/repos/someone/tools/git/trees/{TAGGED_COMMIT}?recursive=1"),
+            serde_json::json!({
+                "tree": [{ "path": "index.json", "mode": "100644", "size": 9 }],
+                "truncated": false,
+            })
+            .to_string(),
+        ),
+        (
+            format!("/someone/tools/{TAGGED_COMMIT}/index.json"),
+            "{\"v\": 1}".to_string(),
         ),
     ]);
     for (path, contents) in files {
@@ -51,6 +68,9 @@ async fn github_with(files: &[(&str, &str)]) -> (GithubRepositories, Arc<AtomicU
             }
             let (status, body) = match answers.get(path) {
                 Some(body) => ("200 OK", body.as_str()),
+                None if path.starts_with("/repos/someone/tools/commits/") => {
+                    ("422 Unprocessable Entity", "")
+                }
                 None => ("404 Not Found", ""),
             };
             let head = format!(
@@ -164,6 +184,9 @@ async fn what_is_not_a_public_repository_is_refused() {
         "https://example.com/a/b",
         "../b",
         "a/..",
+        "a/b@",
+        "a/b@../main",
+        "a/b@v1/x",
     ] {
         assert!(Repository::parse(text).is_err(), "{text}");
     }
@@ -173,19 +196,35 @@ async fn what_is_not_a_public_repository_is_refused() {
     );
 }
 
-/// Run by hand, with `--ignored`: it needs the network.
+#[tokio::test]
+async fn a_repository_is_read_at_the_tag_it_names() {
+    let (github, _) = github_with(FILES).await;
+
+    let tagged = github.list("someone/tools@v1.0", None).await.unwrap();
+    assert_eq!(tagged, "- index.json (9 bytes)");
+    let read = github.read("someone/tools@v1.0", "index.json").await;
+    assert_eq!(read.unwrap(), "{\"v\": 1}");
+    let newest = github.read(TOOLS, "index.json").await;
+    assert_eq!(newest.unwrap(), "{}");
+
+    let missing = github.list("someone/tools@v9.9", None).await;
+    assert!(matches!(missing, Err(RepositoryError::NothingAt(_))));
+}
+
+/// Run by hand, with `--ignored`: it needs the network, and the app's version tagged.
 #[tokio::test]
 #[ignore]
 async fn every_example_the_instructions_name_makes_a_tool() {
-    const EXAMPLES: &str = "pocket-tools-ai/example-tools";
+    const EXAMPLES: &str = tool_editor::EXAMPLES_REPOSITORY;
     assert!(tool_editor::INSTRUCTIONS.contains(EXAMPLES));
     let github = GithubRepositories::default();
-    println!("{}", github.list(EXAMPLES, None).await.unwrap());
-    let index = github.read(EXAMPLES, "index.json").await.unwrap();
+    println!("{}", github.list(EXAMPLES, Some("examples")).await.unwrap());
+    let index = github.read(EXAMPLES, "examples/index.json").await.unwrap();
     let index: serde_json::Value = serde_json::from_str(&index).unwrap();
     for example in index["examples"].as_array().unwrap() {
         let name = example["folder"].as_str().unwrap();
-        let files = github.files(EXAMPLES, name, None).await.unwrap();
+        let folder = format!("examples/{name}");
+        let files = github.files(EXAMPLES, &folder, None).await.unwrap();
         let files = tool::ToolBundle::new(files).unwrap();
         let checked = tool_fuzzer::report::check(files.made_by_fictional_author("me"), 1);
         assert!(checked.valid(), "{name}: {:?}", checked.problems);

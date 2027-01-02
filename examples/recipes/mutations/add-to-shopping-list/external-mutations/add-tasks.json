@@ -1,0 +1,51 @@
+{
+	"name": "add-tasks",
+	"title": "Afegir coses a la llista",
+	"description": "Adds things to do or to get to a list, one for each title, in that order. Answers how many it added.",
+	"inputSchema": {
+		"type": "object",
+		"required": [
+			"titles"
+		],
+		"properties": {
+			"titles": {
+				"type": "array",
+				"minItems": 1,
+				"maxItems": 50,
+				"items": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 200
+				}
+			}
+		},
+		"additionalProperties": false,
+		"examples": [
+			{
+				"titles": [
+					"2 kg de farina",
+					"Llet"
+				]
+			}
+		]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"added"
+		],
+		"properties": {
+			"added": {
+				"type": "integer"
+			}
+		},
+		"examples": [
+			{
+				"added": 2
+			}
+		]
+	},
+	"annotations": {
+		"destructiveHint": false
+	}
+}

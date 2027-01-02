@@ -1,0 +1,14 @@
+{
+	"type": "object",
+	"required": [
+		"quiz"
+	],
+	"additionalProperties": false,
+	"properties": {
+		"quiz": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 128
+		}
+	}
+}

@@ -1,0 +1,16 @@
+{
+	"name": "start",
+	"description": "Starts a match with another person, unless one is going on",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"other"
+		],
+		"properties": {
+			"other": {
+				"type": "string"
+			}
+		}
+	}
+}

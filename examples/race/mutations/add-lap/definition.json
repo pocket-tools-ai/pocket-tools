@@ -1,0 +1,27 @@
+{
+	"name": "add-lap",
+	"description": "Keeps a lap of this person, with the way they went",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"circuit",
+			"time",
+			"path"
+		],
+		"properties": {
+			"circuit": {
+				"type": "string"
+			},
+			"time": {
+				"type": "integer"
+			},
+			"path": {
+				"type": "array",
+				"items": {
+					"type": "integer"
+				}
+			}
+		}
+	}
+}

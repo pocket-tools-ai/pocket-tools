@@ -1,0 +1,8 @@
+{
+	"type": "object",
+	"required": ["thing"],
+	"additionalProperties": false,
+	"properties": {
+		"thing": { "type": "string", "minLength": 1, "maxLength": 128 }
+	}
+}

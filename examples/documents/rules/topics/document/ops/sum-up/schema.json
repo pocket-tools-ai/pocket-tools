@@ -1,0 +1,9 @@
+{
+	"type": "object",
+	"required": ["text", "edits"],
+	"additionalProperties": false,
+	"properties": {
+		"text": { "type": "string", "maxLength": 50000 },
+		"edits": { "type": "integer", "minimum": 1, "maximum": 1000000000 }
+	}
+}

@@ -1,0 +1,8 @@
+{
+	"type": "object",
+	"required": ["recipe"],
+	"additionalProperties": false,
+	"properties": {
+		"recipe": { "type": "string", "minLength": 1, "maxLength": 128 }
+	}
+}

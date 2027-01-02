@@ -1,0 +1,67 @@
+{
+	"name": "export-pantry",
+	"title": "Portar el rebost a una còpia",
+	"description": "Everything in the tool Pantry that can go to a clone of it: each thing with how much there is of it, what has run out too.",
+	"inputSchema": {
+		"type": "object",
+		"required": [],
+		"properties": {},
+		"additionalProperties": false,
+		"examples": [
+			{}
+		]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"items"
+		],
+		"properties": {
+			"items": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"name",
+						"quantity",
+						"unit"
+					],
+					"properties": {
+						"name": {
+							"type": "string"
+						},
+						"quantity": {
+							"type": "number"
+						},
+						"unit": {
+							"type": "string"
+						},
+						"expires": {
+							"type": "string"
+						}
+					}
+				}
+			}
+		},
+		"examples": [
+			{
+				"items": [
+					{
+						"name": "Llet sencera",
+						"quantity": 6,
+						"unit": "l",
+						"expires": "2026-05-20"
+					},
+					{
+						"name": "Farina",
+						"quantity": 0,
+						"unit": "kg"
+					}
+				]
+			}
+		]
+	},
+	"annotations": {
+		"readOnlyHint": true
+	}
+}

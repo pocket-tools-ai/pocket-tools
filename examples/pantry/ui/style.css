@@ -1,0 +1,56 @@
+/* The row opens from anywhere on its name, which is read whole beside the stepper. */
+a.open-item {
+	flex-grow: 1;
+	overflow-wrap: anywhere;
+	hyphens: auto;
+	color: inherit;
+}
+
+/* What there is, is to read; what changes it has the accent. */
+.stepper {
+	--f7-stepper-value-text-color: var(--f7-text-color);
+}
+
+/* An iPhone's own stepper is a grey ground without lines; Framework7's has them. */
+.ios .stepper {
+	--f7-stepper-border-width: 0px;
+	--f7-stepper-value-font-size: 15px;
+	border-radius: 24px;
+	background: rgba(120, 120, 128, 0.12);
+}
+
+/* As wide as each platform asks of what is tapped: `stepper-large` is only as tall. */
+.stepper-button-minus,
+.stepper-button-plus {
+	width: 48px;
+}
+
+/* Room for a unit beside the number, with those of all rows in line. */
+.stepper .stepper-value {
+	box-sizing: border-box;
+	width: auto;
+	min-width: 72px;
+	padding: 0 4px;
+}
+
+.stepper .stepper-input-wrap input {
+	width: 72px;
+}
+
+/* Only its icon has a colour, too light for small letters. */
+.expires-soon {
+	color: var(--f7-text-color);
+}
+
+.expires-soon .icon {
+	margin-right: 4px;
+	font-size: 16px;
+	vertical-align: text-bottom;
+}
+
+/* Beside its name, a value ends where the row does, and is read as well when it
+   cannot be changed. */
+.item-after select {
+	text-align-last: right;
+	opacity: 1;
+}

@@ -1,0 +1,74 @@
+{
+	"name": "all-habits",
+	"description": "The habits of the person, by when they were added, with the days each was done. `lastChange` is the operation that the next change follows, and `topic` where it goes. They are private",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"hash",
+				"topic",
+				"name",
+				"weekdays",
+				"weekdayChanges",
+				"isArchived",
+				"doneDays"
+			],
+			"properties": {
+				"hash": {
+					"type": "string"
+				},
+				"topic": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"weekdays": {
+					"type": "array",
+					"items": {
+						"type": "integer"
+					}
+				},
+				"weekdayChanges": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"weekday",
+							"planned",
+							"from"
+						],
+						"properties": {
+							"weekday": {
+								"type": "integer"
+							},
+							"planned": {
+								"type": "boolean"
+							},
+							"from": {
+								"type": "string"
+							}
+						}
+					}
+				},
+				"isArchived": {
+					"type": "boolean"
+				},
+				"doneDays": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"lastChange": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

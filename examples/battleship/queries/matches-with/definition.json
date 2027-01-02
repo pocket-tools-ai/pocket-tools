@@ -1,0 +1,171 @@
+{
+	"name": "matches-with",
+	"description": "What this person and another have played with each other, oldest first: the last one may be going on. `fleetOf` has what each promised of where their ships are, `reveals` where they said they were once it was over, and `next` is who has to do something for it to go on",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"other"
+		],
+		"properties": {
+			"other": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"topic",
+			"matches"
+		],
+		"properties": {
+			"topic": {
+				"type": "string"
+			},
+			"matches": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"id",
+						"isJoined",
+						"fleetOf",
+						"shots",
+						"last",
+						"isOver",
+						"next",
+						"reveals",
+						"cheaters",
+						"isChecked",
+						"winner"
+					],
+					"properties": {
+						"id": {
+							"type": "string"
+						},
+						"isJoined": {
+							"type": "boolean"
+						},
+						"fleetOf": {
+							"type": "object",
+							"additionalProperties": {
+								"type": "string"
+							}
+						},
+						"shots": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"required": [
+									"hash",
+									"author",
+									"cell"
+								],
+								"properties": {
+									"hash": {
+										"type": "string"
+									},
+									"author": {
+										"type": "string"
+									},
+									"cell": {
+										"type": "integer"
+									},
+									"result": {
+										"type": "string",
+										"enum": [
+											"water",
+											"hit",
+											"sunk"
+										]
+									}
+								}
+							}
+						},
+						"last": {
+							"type": "object",
+							"required": [
+								"hash",
+								"author",
+								"type",
+								"timestamp"
+							],
+							"properties": {
+								"hash": {
+									"type": "string"
+								},
+								"author": {
+									"type": "string"
+								},
+								"type": {
+									"type": "string"
+								},
+								"timestamp": {
+									"type": "number"
+								}
+							}
+						},
+						"isOver": {
+							"type": "boolean"
+						},
+						"next": {
+							"type": "string"
+						},
+						"reveals": {
+							"type": "object",
+							"additionalProperties": {
+								"type": "object",
+								"required": [
+									"ships",
+									"salt"
+								],
+								"properties": {
+									"ships": {
+										"type": "array",
+										"items": {
+											"type": "object",
+											"required": [
+												"cell",
+												"vertical"
+											],
+											"properties": {
+												"cell": {
+													"type": "integer"
+												},
+												"vertical": {
+													"type": "boolean"
+												}
+											}
+										}
+									},
+									"salt": {
+										"type": "string"
+									}
+								}
+							}
+						},
+						"cheaters": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						},
+						"isChecked": {
+							"type": "boolean"
+						},
+						"winner": {
+							"type": [
+								"string",
+								"null"
+							]
+						},
+						"lostFleet": {
+							"type": "string"
+						}
+					}
+				}
+			}
+		}
+	}
+}

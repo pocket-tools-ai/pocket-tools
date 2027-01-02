@@ -1,0 +1,42 @@
+{
+	"name": "in-order",
+	"description": "Some of the operations of a topic, given as part of each log, in the order that `ctx.operationsInOrder` gives all of them: each after those it names",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"logs"
+		],
+		"properties": {
+			"logs": {
+				"type": "array",
+				"items": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"hash",
+							"author",
+							"type",
+							"timestamp",
+							"payload"
+						]
+					}
+				}
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "array",
+		"items": {
+			"type": "object",
+			"required": [
+				"hash",
+				"author",
+				"type",
+				"timestamp",
+				"payload"
+			]
+		}
+	}
+}

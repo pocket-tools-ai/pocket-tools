@@ -1,0 +1,11 @@
+{
+	"type": "object",
+	"required": ["habit", "day", "done"],
+	"additionalProperties": false,
+	"properties": {
+		"habit": { "type": "string", "minLength": 1, "maxLength": 128 },
+		"day": { "type": "string", "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+		"done": { "type": "boolean" },
+		"after": { "type": "string", "minLength": 1, "maxLength": 128 }
+	}
+}

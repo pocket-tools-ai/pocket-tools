@@ -1,0 +1,25 @@
+{
+	"name": "add-expense",
+	"title": "Afegir una despesa",
+	"description": "Adds something spent on a day, YYYY-MM-DD, of `amount` in the currency's unit, shared in equal parts. People are by their names: `paid_by` is the person unless it says who else, and `among` everyone who already shares expenses there unless it says who.",
+	"inputSchema": {
+		"type": "object",
+		"required": ["title", "amount", "day"],
+		"properties": {
+			"title": { "type": "string", "minLength": 1, "maxLength": 200 },
+			"amount": { "type": "number", "minimum": 0.01, "maximum": 999999.99 },
+			"day": { "type": "string" },
+			"paid_by": { "type": "string", "minLength": 1, "maxLength": 40 },
+			"among": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "type": "string", "minLength": 1, "maxLength": 40 } }
+		},
+		"additionalProperties": false,
+		"examples": [{ "title": "Compra del súper", "amount": 32.4, "day": "2026-03-15", "among": ["Marta", "Joan"] }]
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": ["added"],
+		"properties": { "added": { "type": "integer" } },
+		"examples": [{ "added": 1 }]
+	},
+	"annotations": { "destructiveHint": false }
+}

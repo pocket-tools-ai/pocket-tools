@@ -1,0 +1,11 @@
+{
+	"name": "start-conversation",
+	"description": "Starts a private conversation, where there is only this person, and gives its topic",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "string"
+	}
+}

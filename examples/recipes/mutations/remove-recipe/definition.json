@@ -1,0 +1,16 @@
+{
+	"name": "remove-recipe",
+	"description": "Removes a recipe",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"recipe"
+		],
+		"properties": {
+			"recipe": {
+				"type": "string"
+			}
+		}
+	}
+}

@@ -1,0 +1,31 @@
+{
+	"name": "add-payment",
+	"description": "Writes down that someone has paid someone, in cents. `after` is the last payment between them that the person saw: two who write the same one down after it have written one",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"from",
+			"to",
+			"amount",
+			"day"
+		],
+		"properties": {
+			"from": {
+				"type": "string"
+			},
+			"to": {
+				"type": "string"
+			},
+			"amount": {
+				"type": "integer"
+			},
+			"day": {
+				"type": "string"
+			},
+			"after": {
+				"type": "string"
+			}
+		}
+	}
+}

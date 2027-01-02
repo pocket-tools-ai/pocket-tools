@@ -1,0 +1,151 @@
+/* ---- The form ---- */
+
+/* As large as each platform asks of what is tapped. */
+.right-mark.item-media {
+	min-width: 48px;
+	min-height: 48px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+/* What can be tapped is larger than the mark that is seen: the mark, not that,
+   lines up with the text over it. */
+.question-fields .item-content {
+	--f7-list-item-media-margin: 0px;
+}
+
+.md .right-mark.item-media {
+	margin-left: -15px;
+}
+
+.ios .right-mark.item-media {
+	margin-left: -13px;
+}
+
+/* Framework7 leaves room for a second line under the first on an iPhone: one
+   line in the middle, as tall as its fields of one line are. */
+.ios .question-fields textarea {
+	--f7-input-height: 22px;
+	--f7-textarea-padding-vertical: 11px;
+}
+
+/* ---- The game: a world of its own ---- */
+
+/* The question and its answers take the whole screen, whatever its size. */
+.question {
+	gap: 16px;
+	min-height: 100%;
+	box-sizing: border-box;
+}
+
+.question-text {
+	flex: 1;
+	font-size: 26px;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+/* So that all the answers still fit under it. */
+.question-text-long {
+	font-size: 20px;
+}
+
+.time-left {
+	--f7-progressbar-height: 8px;
+}
+
+/* As wide with one digit as with two, or the bar would jump. */
+.seconds-left {
+	min-width: 32px;
+	font-size: 24px;
+	text-align: right;
+}
+
+.question .answers {
+	flex: 2 1 auto;
+	grid-auto-rows: 1fr;
+}
+
+/* The third of three leaves no hole beside it. */
+.answer:last-child:nth-child(odd) {
+	grid-column: 1 / -1;
+}
+
+.answer {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 96px;
+	padding: 12px;
+	border: 0;
+	border-radius: 16px;
+	color: #fff;
+	background: var(--answer);
+	font: inherit;
+	font-size: 17px;
+	font-weight: 600;
+}
+
+.answer-text {
+	overflow-wrap: anywhere;
+}
+
+.answer-0 { --answer: #c92a2a; }
+.answer-1 { --answer: #1864ab; }
+.answer-2 { --answer: #a65300; }
+.answer-3 { --answer: #2b7a34; }
+
+/* Still read whole, in light and in dark. */
+.answer-dimmed {
+	color: var(--f7-text-color);
+	background: color-mix(in srgb, var(--answer) 25%, transparent);
+}
+
+/* What this person answered, right or wrong. */
+.answer[aria-pressed='true'] {
+	outline: 3px solid;
+	outline-offset: -8px;
+}
+
+/* As wide with one digit as with two, or the pictures would not line up. */
+.place {
+	min-width: 28px;
+}
+
+.podium {
+	gap: 8px;
+	margin-top: 32px;
+}
+
+.podium-step {
+	flex: 0 1 120px;
+	min-width: 0;
+	gap: 8px;
+}
+
+.podium-step .avatar {
+	--size: 56px;
+}
+
+.podium-name {
+	width: 100%;
+	overflow-wrap: anywhere;
+}
+
+.podium-block {
+	padding: 12px 0;
+	border-radius: 12px 12px 0 0;
+	color: #fff;
+	background: var(--f7-ios-primary, #a81a8c);
+}
+
+.podium-place {
+	font-size: 32px;
+}
+
+.podium-block-1 { min-height: 160px; }
+.podium-block-2 { min-height: 112px; }
+.podium-block-3 { min-height: 80px; }

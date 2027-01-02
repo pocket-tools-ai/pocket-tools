@@ -1,0 +1,93 @@
+{
+	"name": "matches-with",
+	"description": "What this person and another have played with each other, oldest first: the last one may be going on. The host is who started it. `topic` is where they send each other what is not kept",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"other"
+		],
+		"properties": {
+			"other": {
+				"type": "string"
+			}
+		}
+	},
+	"outputSchema": {
+		"type": "object",
+		"required": [
+			"topic",
+			"matches"
+		],
+		"properties": {
+			"topic": {
+				"type": "string"
+			},
+			"matches": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"required": [
+						"id",
+						"host",
+						"guest",
+						"points",
+						"last",
+						"over",
+						"winner"
+					],
+					"properties": {
+						"id": {
+							"type": "string"
+						},
+						"host": {
+							"type": "string"
+						},
+						"guest": {
+							"type": "string"
+						},
+						"points": {
+							"type": "object",
+							"required": [
+								"host",
+								"guest"
+							],
+							"properties": {
+								"host": {
+									"type": "integer"
+								},
+								"guest": {
+									"type": "integer"
+								}
+							}
+						},
+						"last": {
+							"type": "object",
+							"required": [
+								"hash",
+								"timestamp"
+							],
+							"properties": {
+								"hash": {
+									"type": "string"
+								},
+								"timestamp": {
+									"type": "number"
+								}
+							}
+						},
+						"over": {
+							"type": "boolean"
+						},
+						"winner": {
+							"type": [
+								"string",
+								"null"
+							]
+						}
+					}
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,11 @@
+{
+	"name": "topic-of-games",
+	"description": "The id of the topic where games are played, in messages that are not kept",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false
+	},
+	"outputSchema": {
+		"type": "string"
+	}
+}

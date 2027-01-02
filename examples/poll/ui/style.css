@@ -1,0 +1,21 @@
+/* The month in the page, not in the sheet Framework7 opens it in. */
+#poll-days .calendar-inline {
+	--f7-calendar-height: 300px;
+	background: none;
+}
+
+/* Several to a line, beside their names: smaller than a person alone. */
+.voters {
+	gap: 4px;
+}
+
+.voters .avatar {
+	--size: 24px;
+}
+
+/* Framework7 leaves room for a second line under the first on an iPhone: one
+   line in the middle, as tall as its fields of one line are. */
+.ios #poll-form textarea {
+	--f7-input-height: 22px;
+	--f7-textarea-padding-vertical: 11px;
+}

@@ -1,0 +1,16 @@
+{
+	"name": "remove-entry",
+	"description": "Removes an expense or a payment",
+	"inputSchema": {
+		"type": "object",
+		"additionalProperties": false,
+		"required": [
+			"entry"
+		],
+		"properties": {
+			"entry": {
+				"type": "string"
+			}
+		}
+	}
+}
