@@ -49,8 +49,8 @@ pub(crate) const EPHEMERAL_DIR: &str = "ephemeral/";
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct TopicConfig {
-    // TODO: drop the old name once `genesis.json` names a group of authors, as
-    // no tool made before then goes on working.
+    // TODO: drop the old name once nobody has a tool made before groups could be
+    // public.
     #[serde(alias = "private")]
     pub(crate) group: bool,
 }
