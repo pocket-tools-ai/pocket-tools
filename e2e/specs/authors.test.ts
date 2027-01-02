@@ -88,7 +88,9 @@ describe('a tool with several authors, from asking to be one to merging what two
 	step('he asks to be an author, by his name', async () => {
 		await toolAction(joan, 'authors');
 		await joan.untilPage('authors-page');
-		assert.ok(await showsAuthors(joan, 1));
+		await joan.browser.waitUntil(() => showsAuthors(joan, 1), {
+			timeoutMsg: 'the authors never showed',
+		});
 		await joan.browser.$('[data-testid="authors-ask"] .item-link').click();
 		await dialog(joan).waitForDisplayed();
 		assert.match(await dialog(joan).getText(), /joan/);
