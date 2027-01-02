@@ -220,8 +220,7 @@ stays.
 - **Whoever is about to add a tool sees who its authors are**: the device that
   checks it reads them on the way, and waits no more than two seconds.
 - **A name is only what somebody says of themselves.** Anyone could ask under
-  somebody else's. Next to the requests, the app says that an author can change
-  the tool for everyone.
+  somebody else's.
 - **A request keeps the profile it came with**, as an operation in the log of
   whoever asks. Declining it takes it off the list, not out of the log.
 - **The authors are a public group** (see [Groups](groups.md)) in `$versions`.

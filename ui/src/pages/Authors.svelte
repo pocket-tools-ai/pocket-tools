@@ -3,7 +3,6 @@
 	import { createQuery } from '@tanstack/svelte-query';
 	import {
 		Block,
-		BlockFooter,
 		BlockTitle,
 		List,
 		ListItem,
@@ -66,7 +65,6 @@
 					<AuthorRequestItem {tool} {request} />
 				{/each}
 			</List>
-			<BlockFooter>{m.author_requests_hint()}</BlockFooter>
 		{/if}
 		{#if known}
 			<BlockTitle>{authorCount(authors.length)}</BlockTitle>

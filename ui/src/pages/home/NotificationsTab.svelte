@@ -117,7 +117,6 @@
 				<AuthorRequestItem {tool} {request} namesTool />
 			{/each}
 		</List>
-		<BlockFooter>{m.author_requests_hint()}</BlockFooter>
 	{/if}
 	{#if received.all.length > 0}
 		<BlockTitle>{m.change_requests_received()}</BlockTitle>

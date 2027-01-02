@@ -97,7 +97,7 @@ async function offerToInstall(check: () => Promise<ToolToInstallCheck>) {
 			.create({
 				title: startsEmpty ? m.install_title() : m.join_title(),
 				cssClass: 'install-dialog',
-				content: `<div class="install-dialog-tool"><img src="${iconUrl}" alt="" /><strong>${escapeHtml(name)}</strong>${authorsHtml(authors)}<p>${escapeHtml(startsEmpty ? m.install_explanation() : m.join_explanation())}</p></div>`,
+				content: `<div class="install-dialog-tool"><img src="${iconUrl}" alt="" /><strong>${escapeHtml(name)}</strong>${authorsHtml(authors)}${startsEmpty ? `<p>${escapeHtml(m.install_explanation())}</p>` : ''}</div>`,
 				buttons: [
 					{ text: m.cancel() },
 					{
