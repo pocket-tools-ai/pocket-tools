@@ -58,14 +58,16 @@ export async function hasToMergeFirst(toolId: string): Promise<boolean> {
 	return true;
 }
 
-/** On both the versions that two of its authors published at once. */
-export async function openMerge(toolId: string) {
+/** On both the versions that two of its authors published at once. False if it
+ * could not be opened, once the person has been told. */
+export async function openMerge(toolId: string): Promise<boolean> {
 	const opened = await withPreloader(
 		m.tool_merge_opening(),
 		m.tool_merge_open_failed(),
 		() => commands.openMerge(toolId),
 	);
 	if (opened) await showEditor(opened);
+	return !!opened;
 }
 
 export async function openEditorToFix(

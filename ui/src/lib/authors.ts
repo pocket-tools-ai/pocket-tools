@@ -9,10 +9,13 @@ import { identityQueries } from './queries/identity';
 import type { Tool } from './queries/tools';
 
 export function authorName({ name, isMe }: AuthorInfo) {
+	if (isMe) return m.tool_author_me();
 	// Everyone else said theirs as they asked to be one.
-	if (!isMe) return name ?? m.tool_author_unnamed();
-	return name ? m.tool_author_me({ name }) : m.tool_author_me_unnamed();
+	return name ?? m.tool_author_unnamed();
 }
+
+export const authorCount = (count: number) =>
+	count === 1 ? m.tool_author_count_one() : m.tool_author_count({ count });
 
 async function toastOnceDone(
 	done: string,
@@ -44,7 +47,27 @@ export function leaveAuthors(tool: Tool, me: AuthorInfo) {
 	);
 }
 
-export function removeAuthor(tool: Tool, author: AuthorInfo) {
+/** What an author may do with another one. */
+export function offerAuthorActions(tool: Tool, author: AuthorInfo) {
+	const name = escapeHtml(authorName(author));
+	f7.actions
+		.create({
+			cssClass: 'author-actions',
+			buttons: [
+				[
+					{
+						text: m.tool_author_remove({ name }),
+						color: 'red',
+						onClick: () => removeAuthor(tool, author),
+					},
+				],
+				[{ text: m.cancel(), strong: true }],
+			],
+		})
+		.open();
+}
+
+function removeAuthor(tool: Tool, author: AuthorInfo) {
 	f7.dialog.confirm(
 		m.tool_author_remove_confirm({ name: escapeHtml(authorName(author)) }),
 		escapeHtml(tool.name),
@@ -68,6 +91,8 @@ export function answerAuthorRequest(tool: Tool, request: AuthorRequestInfo) {
 			text: m.author_request_confirm({ name }),
 			cssClass: 'author-request',
 			verticalButtons: true,
+			// To answer another time.
+			closeByBackdropClick: true,
 			destroyOnClose: true,
 			buttons: [
 				{
@@ -85,7 +110,6 @@ export function answerAuthorRequest(tool: Tool, request: AuthorRequestInfo) {
 						mutate(commands.declineAuthor(tool.id, request.hash)),
 					),
 				},
-				{ text: m.author_request_later() },
 			],
 		})
 		.open();

@@ -301,7 +301,7 @@ declining goes back to that tab:
 
 Two authors published at the same time (see
 [Two at once](tool-versions.md#two-at-once)). One of them opens the editor on both
-from the tool's menu:
+by tapping the tool:
 
 - **The draft has both**, merged file by file as a change request is, with the
   version this device runs as the newest one. The coding agent puts together

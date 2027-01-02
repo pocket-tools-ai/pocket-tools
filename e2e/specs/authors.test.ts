@@ -160,13 +160,12 @@ describe('a tool with several authors, from asking to be one to merging what two
 				() => app.$('tool-tile-to-merge').isExisting(),
 				'an author was never told of the other version',
 			);
-		// It goes on working as each one has it.
+		// Each one goes on with theirs.
 		assert.equal(await tileName(marta), 'Compra de la setmana');
-		assert.doesNotMatch(await toolText(marta), /Una llista de la compra/);
 	});
 
-	step('one of them merges them in the editor', async () => {
-		await openEditorAtHome(marta, () => toolAction(marta, 'merge'));
+	step('tapping it opens the editor on both, and one merges them', async () => {
+		await openEditorAtHome(marta, () => marta.$('tool-tile').click());
 		await untilIdle(marta);
 		await finishEditing(marta, 'editor-hand-in');
 		await marta.untilPage('launcher-page');

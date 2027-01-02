@@ -9,11 +9,9 @@ import { mutate, queryClient } from './queries/client';
 import { type Tool, toolQueries } from './queries/tools';
 import { showShareDialog } from './share-dialog';
 import { openShareSheet } from './share-sheet';
-import { openEditor, openMerge } from './show-editor';
+import { openEditor } from './show-editor';
 
 export const editTool = (tool: Tool) => openEditor(tool.id);
-
-export const mergeVersions = (tool: Tool) => openMerge(tool.id);
 
 export function showAuthors(tool: Tool) {
 	f7.views.main.router.navigate(`/tool/${tool.id}/authors/`);

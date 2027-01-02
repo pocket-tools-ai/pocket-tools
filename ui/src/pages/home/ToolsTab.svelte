@@ -32,12 +32,12 @@
 		toolQueries,
 	} from '../../lib/queries/tools';
 	import { showTool } from '../../lib/show-tool';
+	import { openMerge } from '../../lib/show-editor';
 	import { tapHold } from '../../lib/tap-hold';
 	import {
 		cloneTool,
 		deleteTool,
 		editTool,
-		mergeVersions,
 		showAuthors,
 		showInvite,
 		showToolPermissions,
@@ -52,20 +52,19 @@
 		new Set((broken.data ?? []).map(({ toolId }) => toolId)),
 	);
 
-	function openTool(tool: Tool) {
+	async function openTool(tool: InstalledTools[number]) {
 		// On a computer it opens in a window of its own, and this one stays.
 		closeExplanation();
+		// What can't be merged now, as with no connection, is still of use.
+		if (tool.hasVersionsToMerge && (await openMerge(tool.id))) return;
 		showTool(tool.id);
 	}
 
-	let toolOfTheMenu = $state<InstalledTools[number]>();
+	let toolOfTheMenu = $state<Tool>();
 
 	let tileOfTheMenu: HTMLElement | undefined;
 
-	function offerToolActions(
-		tool: InstalledTools[number],
-		tile: EventTarget | null,
-	) {
+	function offerToolActions(tool: Tool, tile: EventTarget | null) {
 		closeExplanation();
 		toolOfTheMenu = tool;
 		tileOfTheMenu = tile as HTMLElement;
@@ -164,20 +163,6 @@
 	     item, and run twice. -->
 <Popover class="tool-menu" onPopoverOpen={growFromTile}>
 	<List>
-		{#if toolOfTheMenu?.hasVersionsToMerge}
-			<ListItem
-				link="#"
-				noChevron
-				popoverClose
-				title={m.tool_merge()}
-				data-testid="tool-menu-merge"
-				onClick={() => toolOfTheMenu && mergeVersions(toolOfTheMenu)}
-			>
-				{#snippet media()}
-					<MdiIcon path={mdiCallMerge} size={22} />
-				{/snippet}
-			</ListItem>
-		{/if}
 		<ListItem
 			link="#"
 			noChevron

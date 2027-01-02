@@ -6,7 +6,7 @@ author's edit is a new version. Anyone else's is a proposal to the authors,
 who accept it or not. Or they clone it, and the clone is theirs.
 
 Whoever makes a tool is its only author until they accept others, and then
-they are all alike (see [Authors](#authors)). Below, *the author* is any of them.
+they are all alike (see [Authors](#authors)). Below, _the author_ is any of them.
 
 ## What a tool is
 
@@ -15,7 +15,11 @@ app writes when the tool is made and that every version's bundle carries
 byte for byte from then on.
 
 ```json
-{ "author": "<device public key, 64 hex>", "nonce": "<32 hex>", "rules": "<hash of the rules files it began with>" }
+{
+	"author": "<device public key, 64 hex>",
+	"nonce": "<32 hex>",
+	"rules": "<hash of the rules files it began with>"
+}
 ```
 
 - **The tool's network is the hash of what that file says**: its author's
@@ -180,10 +184,10 @@ hearing of the other's. Then `main` has two newest versions:
   whoever published 3b on theirs, and the rest on the one that reached them
   first. When 4 arrives, made from both, they all move to it, from wherever they
   are.
-- **The authors are told**, and nobody else: the tool's tile has a badge. The
-  tool works as always, and is opened with a tap. Long-pressing it offers
-  **Fusiona**, which opens the tool editor on both together
-  (see [Two versions at once](tool-editor.md#two-versions-at-once)).
+- **The authors are told**, and nobody else: the tool's tile has a badge, and
+  tapping it opens the tool editor on both together, as it does on a broken tool
+  (see [Two versions at once](tool-editor.md#two-versions-at-once)). If it can't,
+  as when the other's files have not arrived, the tool opens as they have it.
 - **Until they are merged, each author may go on publishing from the one they
   have**: there are still two to merge. They don't accept requests, which may be
   made from the other one.
@@ -204,12 +208,12 @@ stays.
 
 - **Whoever wants to be one asks**: **Demana ser-ne autor** writes
   `ask-to-be-author`, with the name they go by in the app. The authors see it in
-  **Propostes de canvis**, and accept or decline it there. Being asked, and not
+  **Propostes de canvis** and in **Autors**, and accept or decline it there. Being asked, and not
   adding someone themselves, means that no key has to be passed around by
   hand.
 - **A name is only what somebody says of themselves.** Anyone could ask under
-  somebody else's, and an author can change the tool for everyone: the app says
-  so before they accept.
+  somebody else's. Before they accept, the app says that an author can change the
+  tool for everyone.
 - **The authors are a public group** (see [Groups](groups.md)) in `$versions`.
   Nothing starts it until there is a second author: then whoever made the tool
   creates it there, and `start-authors-group` says which it is. Only who made the
@@ -524,7 +528,7 @@ onto the newest version**, never the request's bundle as it came, and every
 request can be accepted, whatever changed since, rules included.
 
 The author's device has all it takes: the last version the request and
-`main` have in common (its *base*), which comes with the request, the newest
+`main` have in common (its _base_), which comes with the request, the newest
 version, and the request. It merges them file by file, leaving out
 `genesis.json` and `history/`, which are the app's:
 
@@ -533,7 +537,6 @@ version, and the request. It merges them file by file, leaving out
   request.
 - A file the request and the newest version both changed, differently, is a
   **conflict**. So is one that one side deleted and the other changed.
-
 
 A request made on the newest version has nothing to merge: the draft is its
 bundle.
