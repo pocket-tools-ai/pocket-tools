@@ -13,11 +13,13 @@
 		conversation,
 		editorExit,
 		isBlank,
+		onsent,
 		ontalk,
 	}: {
 		conversation: Conversation;
 		editorExit: EditorExit;
 		isBlank: boolean;
+		onsent(): void;
 		ontalk(): void;
 	} = $props();
 
@@ -28,6 +30,7 @@
 		if (!conversation.sendTyped()) return;
 		// Through Framework7, which also shrinks the box back to one line.
 		f7.messagebar.get('.page-current .messagebar')?.clear();
+		onsent();
 	}
 </script>
 

@@ -33,6 +33,8 @@ is a tool, it does.
   with the tool's icon and name is always there: tapping it puts the tool
   away, sliding it down into that bar (⌄), and tapping it again slides it
   back up out of it (⌃). Hidden, it keeps running where the person left it.
+  Sending a typed message puts it away too, so that the message and its
+  answer are seen; asking by voice leaves it up.
   A change thrown away goes back to a tool already seen, which stays where
   it is.
 - **On a screen 860px wide or more** (a computer, a tablet held wide),
