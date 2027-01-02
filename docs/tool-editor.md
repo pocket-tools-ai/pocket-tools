@@ -297,6 +297,21 @@ declining goes back to that tab:
 - **The bar has Decline and Accept instead of Save.** Accept publishes the
   draft as it is then, changed by the author or not.
 
+## Two versions at once
+
+Two authors published at the same time (see
+[Two at once](tool-versions.md#two-at-once)). One of them opens the editor on both
+from the tool's menu:
+
+- **The draft has both**, merged file by file as a change request is, with the
+  version this device runs as the newest one. The coding agent puts together
+  the files that both changed. Those it can't stay as this device has them, and
+  the conversation says which.
+- **Save publishes a version made from both**, also when the person changed
+  nothing. Closing leaves them as they were.
+- Two authors who merge at once, and end with the same files, publish the same
+  version. If not, there are two to merge again.
+
 ## A broken tool
 
 A tool that worked when it was installed may not compile in a later version of

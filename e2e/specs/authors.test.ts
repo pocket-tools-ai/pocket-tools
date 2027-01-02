@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import { describe } from 'node:test';
+
+import type { App } from '../setup/app.ts';
+import {
+	needsScriptedModel,
+	simulateCodingModel,
+} from '../setup/coding-model.ts';
+import { temporaryDevices } from '../setup/devices.ts';
+import {
+	ask,
+	finishEditing,
+	openEditorAtHome,
+	renameInEditor,
+	untilIdle,
+} from '../setup/editor.ts';
+import {
+	dialog,
+	goBack,
+	leaveTool,
+	sharedLink,
+	toolAction,
+	toolText,
+} from '../setup/gestures.ts';
+import { SYNC_TIMEOUT } from '../setup/relay.ts';
+import { toolFile, ui } from '../setup/tool-files.ts';
+
+describe('a tool with several authors, from asking to be one to merging what two publish at once', () => {
+	const devices = temporaryDevices(needsScriptedModel);
+	const { step } = devices;
+	let marta: App;
+	let joan: App;
+
+	simulateCodingModel(asked =>
+		asked.includes('Saluda en català')
+			? {
+					edit: {
+						path: ui('index.html'),
+						old: '<p>A shopping list',
+						new: '<p>Una llista de la compra',
+					},
+					said: 'Ara saluda en català.',
+				}
+			: "D'acord.",
+	);
+
+	const tileName = async (app: App) =>
+		(await app.$('tool-tile').$('.name').getText()).trim();
+
+	async function relaunch(person: string) {
+		const again = await devices.launch(person);
+		await again.untilPage('launcher-page');
+		return again;
+	}
+
+	/** The app looks for what is new only for a moment each time it is shown. */
+	async function untilHeard(
+		app: App,
+		hasArrived: () => Promise<boolean>,
+		timeoutMsg: string,
+	) {
+		await app.browser.waitUntil(
+			async () => {
+				await app.browser.execute(() => {
+					document.dispatchEvent(new Event('visibilitychange'));
+				});
+				return hasArrived();
+			},
+			{ timeout: SYNC_TIMEOUT, timeoutMsg },
+		);
+	}
+
+	const showsAuthors = async (app: App, count: number) =>
+		(await app.browser.$$('[data-testid="authors-author"]').length) === count;
+
+	step('someone gets a tool from whoever made it', async () => {
+		marta = await devices.launchToInstall(
+			'marta',
+			toolFile('shopping-list', devices.dir),
+		);
+		await leaveTool(marta);
+		await marta.untilPage('launcher-page');
+		joan = await devices.launchToInstall('joan', await sharedLink(marta));
+		await leaveTool(joan);
+		await joan.untilPage('launcher-page');
+	});
+
+	step('he asks to be an author, by his name', async () => {
+		await toolAction(joan, 'authors');
+		await joan.untilPage('authors-page');
+		assert.ok(await showsAuthors(joan, 1));
+		await joan.browser.$('[data-testid="authors-ask"] .item-link').click();
+		await dialog(joan).waitForDisplayed();
+		assert.match(await dialog(joan).getText(), /joan/);
+		await dialog(joan).$$('.dialog-button')[1].click();
+		await joan.$('authors-waiting').waitForDisplayed();
+	});
+
+	step('she finds him among the change requests, and accepts', async () => {
+		const badge = () => marta.$('home-requests-badge');
+		await untilHeard(
+			marta,
+			() => badge().isExisting(),
+			'his request never arrived',
+		);
+		await marta.$('home-tab-requests').click();
+		await marta.untilPage('requests-tab');
+		await marta.browser.$('[data-testid="requests-author"] .item-link').click();
+		await dialog(marta).waitForDisplayed();
+		assert.match(await dialog(marta).getText(), /joan/);
+		await dialog(marta).$('.author-request-accept').click();
+		await marta.$('requests-empty').waitForDisplayed();
+		await marta.$('home-tab-tools').click();
+		await marta.untilPage('tools-tab');
+	});
+
+	step('he sees both of them are authors now', async () => {
+		await untilHeard(
+			joan,
+			() => showsAuthors(joan, 2),
+			'he never heard that he was accepted',
+		);
+		await joan.$('authors-leave').waitForDisplayed();
+		await goBack(joan);
+		await joan.untilPage('launcher-page');
+	});
+
+	step('each publishes a version without having the other one', async () => {
+		marta = await devices.launchOffline('marta');
+		await marta.untilPage('launcher-page');
+		await openEditorAtHome(joan, () => toolAction(joan, 'edit'));
+		await ask(joan, 'Saluda en català', 'Ara saluda en català.');
+		await finishEditing(joan, 'editor-hand-in');
+		await joan.untilPage('launcher-page');
+		assert.match(await toolText(joan), /Una llista de la compra/);
+
+		await openEditorAtHome(marta, () => toolAction(marta, 'edit'));
+		await renameInEditor(marta, 'Compra de la setmana');
+		await finishEditing(marta, 'editor-hand-in');
+		await marta.untilPage('launcher-page');
+		await marta.browser.waitUntil(
+			async () => (await tileName(marta)) === 'Compra de la setmana',
+			{ timeoutMsg: 'her edit was never published' },
+		);
+	});
+
+	step('both are told there are two versions to merge', async () => {
+		marta = await relaunch('marta');
+		for (const app of [marta, joan])
+			await untilHeard(
+				app,
+				() => app.$('tool-tile-to-merge').isExisting(),
+				'an author was never told of the other version',
+			);
+		// It goes on working as each one has it.
+		assert.equal(await tileName(marta), 'Compra de la setmana');
+		assert.doesNotMatch(await toolText(marta), /Una llista de la compra/);
+	});
+
+	step('one of them merges them in the editor', async () => {
+		await openEditorAtHome(marta, () => toolAction(marta, 'merge'));
+		await untilIdle(marta);
+		await finishEditing(marta, 'editor-hand-in');
+		await marta.untilPage('launcher-page');
+		await marta.$('tool-tile-to-merge').waitForExist({ reverse: true });
+		assert.equal(await tileName(marta), 'Compra de la setmana');
+		assert.match(await toolText(marta), /Una llista de la compra/);
+	});
+
+	step('the other one gets what both had', async () => {
+		await untilHeard(
+			joan,
+			async () => !(await joan.$('tool-tile-to-merge').isExisting()),
+			'the merged version never arrived',
+		);
+		await joan.browser.waitUntil(
+			async () => {
+				assert.match(await toolText(joan), /Una llista de la compra/);
+				return (await tileName(joan)) === 'Compra de la setmana';
+			},
+			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'he never moved to it' },
+		);
+	});
+});

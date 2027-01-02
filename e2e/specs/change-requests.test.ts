@@ -9,10 +9,9 @@ import {
 import { temporaryDevices } from '../setup/devices.ts';
 import {
 	ask,
-	endTalk,
 	finishEditing,
 	openEditorAtHome,
-	simulateVoice,
+	renameInEditor,
 	untilIdle,
 } from '../setup/editor.ts';
 import {
@@ -99,19 +98,6 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await sheet.$('[data-testid="change-request-sheet-action"]').click();
 	}
 
-	/** In a talk: nothing else renames it in the editor. */
-	async function rename(app: App, name: string) {
-		await simulateVoice(app, { named: name });
-		await app.$('editor-talk').click();
-		await app.browser.waitUntil(
-			async () =>
-				(await app.browser.execute(() => window.appForTests.lastNamed())) ===
-				name,
-			{ timeoutMsg: `the tool was never called ${name}` },
-		);
-		await endTalk(app);
-	}
-
 	async function suggest(edit: (app: App) => Promise<void>) {
 		await openEditorAtHome(joan, () => toolAction(joan, 'edit'));
 		await edit(joan);
@@ -167,7 +153,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		async () => {
 			const before = await tileName(joan);
 			await suggest(async app => {
-				await rename(app, 'Compra de la setmana');
+				await renameInEditor(app, 'Compra de la setmana');
 				await ask(app, 'Saluda en català', 'Ara saluda en català.');
 			});
 			// It is handed in once the editor is gone.
@@ -247,7 +233,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 			await suggest(app => ask(app, 'Afegeix un peu', 'Hi he posat un peu.'));
 			const iconUrlBefore = await tileIconUrl(marta);
 			await openEditorAtHome(marta, () => toolAction(marta, 'edit'));
-			await rename(marta, 'Compra i sopar');
+			await renameInEditor(marta, 'Compra i sopar');
 			await finishEditing(marta, 'editor-hand-in');
 			await marta.untilPage('launcher-page');
 			// She must not be relaunched while it publishes.
@@ -275,7 +261,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 	);
 
 	step('declining closes it, and the person who asked sees so', async () => {
-		await suggest(app => rename(app, 'Res'));
+		await suggest(app => renameInEditor(app, 'Res'));
 		await martaOpensChangeRequests();
 		await openEditorAtHome(marta, () => reviewRequest(marta));
 		await untilIdle(marta);

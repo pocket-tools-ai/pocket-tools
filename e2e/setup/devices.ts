@@ -46,12 +46,16 @@ export function temporaryDevices({ skip: skipAll = false }: Skipping = {}) {
 	}
 
 	/** Launching again reopens the app on the same device. */
-	async function launch(person: string, args: string[] = []): Promise<App> {
+	async function launch(
+		person: string,
+		args: string[] = [],
+		through = relay,
+	): Promise<App> {
 		await running.get(person)?.quit();
 		running.delete(person);
 		const device = path.join(dir, person);
 		await mkdir(device, { recursive: true });
-		const app = await App.launch(device, relay, await desktop(person), args);
+		const app = await App.launch(device, through, await desktop(person), args);
 		running.set(person, app);
 		if (!withIdentityFilledIn.has(person)) {
 			await fillInIdentity(app, person);
@@ -59,6 +63,10 @@ export function temporaryDevices({ skip: skipAll = false }: Skipping = {}) {
 		}
 		return app;
 	}
+
+	/** Only to one who launched it before: nothing reaches the relay. */
+	const launchOffline = (person: string) =>
+		launch(person, [], { ...relay, url: 'http://127.0.0.1:1' });
 
 	async function launchToInstall(person: string, link: string): Promise<App> {
 		const app = await launch(person, [link]);
@@ -99,6 +107,7 @@ export function temporaryDevices({ skip: skipAll = false }: Skipping = {}) {
 		},
 		desktop,
 		launch,
+		launchOffline,
 		launchToInstall,
 		step,
 	};

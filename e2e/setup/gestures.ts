@@ -13,7 +13,8 @@ async function openMenuOf(app: App, tile: WebdriverIO.Element) {
 	);
 }
 
-type ToolAction = 'invite' | 'edit' | 'clone' | 'permissions' | 'delete';
+type ToolAction =
+	'merge' | 'invite' | 'edit' | 'clone' | 'authors' | 'permissions' | 'delete';
 
 // The WebDriver server clicks the element itself, so it has to be the link.
 export const toolMenuItem = (app: App, action: ToolAction) =>

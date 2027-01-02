@@ -39,7 +39,7 @@ impl MartaAndJoan {
     }
 
     async fn with_both_authors() -> Self {
-        let both = Self::new().await;
+        let both = Box::pin(Self::new()).await;
         both.joan.tools.ask_to_be_author(both.compra).await.unwrap();
         let request = both.until_marta_is_asked().await;
         let accepting = both.marta.tools.accept_author(both.compra, request.hash);
@@ -118,7 +118,7 @@ async fn one_who_is_accepted_publishes_and_leads_the_link_as_who_made_it_does() 
 
 #[tokio::test(flavor = "multi_thread")]
 async fn only_authors_are_told_of_two_versions_to_merge_and_everyone_moves_to_the_merged_one() {
-    let both = MartaAndJoan::with_both_authors().await;
+    let both = Box::pin(MartaAndJoan::with_both_authors()).await;
     let (marta, joan, compra) = (&both.marta, &both.joan, both.compra);
     let pere = marta.another_device(&both.relay).await;
     let peres = pere.install_shared(marta.share(compra).await).await;
@@ -182,7 +182,7 @@ async fn only_authors_are_told_of_two_versions_to_merge_and_everyone_moves_to_th
 
 #[tokio::test(flavor = "multi_thread")]
 async fn who_made_it_may_leave_it_to_the_others() {
-    let both = MartaAndJoan::with_both_authors().await;
+    let both = Box::pin(MartaAndJoan::with_both_authors()).await;
     let (marta, joan, compra) = (&both.marta, &both.joan, both.compra);
     let leaving = marta.tools.remove_author(compra, marta.author());
     leaving.await.unwrap();

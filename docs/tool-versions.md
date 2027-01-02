@@ -1,9 +1,12 @@
 # Tool versions
 
-A tool keeps being the same tool, with the same data, while its author changes
-how it looks and what its rules are. Anyone who has it can edit it: the
-author's edit is a new version. Anyone else's is a proposal to the author,
-who accepts it or not. Or they clone it, and the clone is theirs.
+A tool keeps being the same tool, with the same data, while its authors change
+how it looks and what its rules are. Anyone who has it can edit it: an
+author's edit is a new version. Anyone else's is a proposal to the authors,
+who accept it or not. Or they clone it, and the clone is theirs.
+
+Whoever makes a tool is its only author until they accept others, and then
+they are all alike (see [Authors](#authors)). Below, *the author* is any of them.
 
 ## What a tool is
 
@@ -45,8 +48,8 @@ arrives. The other way, a device looks for the tool among those it has.
 
 What the genesis says:
 
-- `author` is the device that made the tool. Only the author publishes its
-  versions.
+- `author` is the device that made the tool: its first author, which is not to
+  say that it still is one.
 - `nonce` tells apart two tools the same author makes with the same rules.
 - `rules` is what the tool began with. The first version must have those
   rules, so a tool's network can only begin one way. A bundle must still
@@ -111,11 +114,13 @@ same for every tool:
   the others to name.
 - The author writes `set-branch-head`, which moves the tool's branch, `main`,
   to a version. That is publishing it: each version `main` has been at is one
-  the author published, and the last is the tool's newest. Its bundle
+  an author published, and the last is the tool's newest. Its bundle
   travels to everyone who has the tool (see [Blobs](blobs.md)). One whose
   bundle has other rules than it says is refused.
 - Anyone else writes `change-request`, and the author `decline` (see
   [Change requests](#change-requests)).
+- Who the authors are is a [group](groups.md)'s to say, in this same topic (see
+  [Authors](#authors)).
 
 ### They are a graph
 
@@ -124,7 +129,7 @@ made from, and the rest only name one:
 
 ```
 version           { "bundle": <hash>, "rules": <hash>, "parents": [<hash of a version>, …] }
-set-branch-head   { "branch": "main", "version": <hash of a version> }
+set-branch-head   { "branch": "main", "version": <hash of a version>, "takes_place_of": [<hash of a version>, …] }
 change-request    { "version": <hash of a version> }
 decline           { "change_request": <hash of a change request> }
 ```
@@ -140,14 +145,15 @@ parents, and one that puts others together has two, never more.
 
 - **An operation waits for the versions it names**, whoever's log they come
   in. So a version is only judged once all it comes from is here.
-- **The author's log is enough to follow `main`.** It names only versions that
-  are in it: when 3 takes C in, the author's device first copies A, B and C
-  there. Anything else is refused. Otherwise whoever lacked the log C came
-  in could read nothing the author published from then on.
+- **An author's log is enough to follow what they publish.** It names only
+  versions that are in it: when 3 takes C in, the author's device first copies A,
+  B and C there. Anything else is refused. Otherwise whoever lacked the log C
+  came in could read nothing the author published from then on.
 - **`main` never leaves a version behind**: each one it moves to comes from
-  the one it was at. Any other is refused.
-- Only the author publishes a version with no parents. The tool begins with
-  the one `main` is first moved to, and a change request must come from it.
+  those it says it takes the place of, which are what `main` was at for
+  whoever moves it. Any other is refused.
+- Only whoever made the tool publishes a version with no parents. The tool begins
+  with the one `main` is first moved to, and a change request must come from it.
   Another, left when publishing stopped halfway, is nothing.
 - **Only the bundles somebody needs travel**: those of the newest version and
   of the change requests. The files of A and B stay where they were made: a
@@ -155,8 +161,73 @@ parents, and one that puts others together has two, never more.
   knows their hash.
 - **What two versions have in common** is the last one both come from: for C
   and 2, it is 1. What C changes is what differs between C and 1.
-- In the code, `crates/tool-store/src/versions/graph.rs` has the graph, with
-  nothing of the network or the app in it.
+- In the code, `crates/tool-store/src/versions/graph.rs` has the graph, and
+  `main_history.rs` where `main` has been, with nothing of the network or the
+  app in them.
+
+### Two at once
+
+Two authors may publish at the same time, each on their own device, before
+hearing of the other's. Then `main` has two newest versions:
+
+```
+1 ── 2 ── 3a ── 4     main
+      └── 3b ──┘
+```
+
+- **Nobody takes the other one in by themselves.** A device only moves to a
+  version that comes from the one it runs. Whoever published 3a stays on it,
+  whoever published 3b on theirs, and the rest on the one that reached them
+  first. When 4 arrives, made from both, they all move to it, from wherever they
+  are.
+- **The authors are told**, and nobody else: the tool's tile has a badge. The
+  tool works as always, and is opened with a tap. Long-pressing it offers
+  **Fusiona les dues versions**, which opens the tool editor on both together
+  (see [Two versions at once](tool-editor.md#two-versions-at-once)).
+- **Until they are merged no author publishes anything else**, nor accepts a
+  request: it would only leave three to merge.
+- What is written under rules that only 3a has can't be judged by who runs 3b.
+  It waits for 4, which carries the rules of both.
+- An author who hasn't moved yet to a version that did arrive moves to it
+  before publishing, and their edit is brought onto it: nothing is left to
+  merge.
+
+## Authors
+
+Long-press a tool in the launcher → **Autors** says who they are.
+
+Each author publishes versions, answers change requests, leads the invite link to
+what they publish, resets it, and says who else is an author. Whoever made the
+tool can do no more than the others, and may leave it to them. The last one
+stays.
+
+- **Whoever wants to be one asks**: **Demana ser-ne autor** writes
+  `ask-to-be-author`, with the name they go by in the app. The authors see it in
+  **Propostes de canvis**, and accept or decline it there. Being asked, and not
+  adding someone themselves, means that no key has to be passed around by
+  hand.
+- **A name is only what somebody says of themselves.** Anyone could ask under
+  somebody else's, and an author can change the tool for everyone: the app says
+  so before they accept.
+- **The authors are a public group** (see [Groups](groups.md)) in `$versions`.
+  Nothing starts it until there is a second author: then whoever made the tool
+  creates it there, and `start-authors-group` says which it is. Only who made the
+  tool can say so, once.
+- **What only an author does says which changes of the group they had seen**:
+  `set-branch-head`, `decline` and `decline-author`. So every device says the same
+  of whether they were an author then. With none, it is from before the group,
+  and only whoever made the tool was one.
+- What an author published stays once they are no longer one. As in any public
+  group, **removing one holds only with our app**: another app could go on
+  publishing as if it had not heard.
+- An author of the tool is a device, as anyone in it is.
+
+```
+ask-to-be-author     { "name": <text> }
+decline-author       { "request": <hash of an ask-to-be-author> }
+start-authors-group  { "creation": <hash of the operation that created it> }
+author-name          { "name": <text> }
+```
 
 The author's device publishes the first one when the tool is made. **The first
 version must have the rules the genesis names**; every device checks it and
@@ -244,19 +315,20 @@ The link carries an invite code, and the relay says whose tool it stands for
 and which bundle to install ([Invite links](../supabase/README.md#invite-links)).
 
 1. Ask the relay for the code. One whose link was reset leads nowhere, and so
-   does a link that anybody but the author the genesis names made.
+   does one that is under anybody but the author the genesis names.
 2. Fetch the bundle from the relay, file by file, and compile it.
 3. Join its network and sync `$versions`.
-4. Install only if a version from the author the genesis names pins exactly
-   this bundle. Otherwise it is refused: anybody can put any look around
-   someone's genesis, and only the author can publish the version that makes
-   it theirs. This is the one place that waits for the author's versions, a
+4. Install only if an author's version pins exactly this bundle. Otherwise it
+   is refused: anybody can put any look around someone's genesis, and only an
+   author can publish the version that makes it the tool's. This is the one place that waits for the author's versions, a
    few seconds at most: they come from the relay into a network that was
    only just joined.
 
 A tool has one link, the same from one version to the next, and everybody who
-has the tool invites with it. Its author's device makes it the first time
-they invite someone, and has it lead to each version they publish after.
+has the tool invites with it. The device of whoever made the tool makes it the
+first time they invite someone, or accept another author, and every author's has
+it lead to each version they publish after. The relay knows who else may change
+it from the authors' devices, which tell it as they hear of who they are.
 **Resetting it** gives the tool another code: the one before lets nobody else
 in, and whoever is in the tool stays, and invites with the new one. The device
 keeps the codes it joined or invited with (`InviteCodeKnown` in the personal
@@ -276,18 +348,18 @@ waits under a number that means nothing else.
 
 ## Updates
 
-When a tool is opened, before it shows, the device looks at the author's
+When a tool is opened, before it shows, the device looks at the authors'
 versions it has (`move_to_newest_version` in `crates/tools-runtime`: opening
-a tool alone never moves it). If the newest isn't the author's version the
-device has:
+a tool alone never moves it). If there is a newer one that comes from the version
+the device runs (see [Two at once](#two-at-once)):
 
 1. Take the bundle that version names, which the tool's node fetched when the
    version arrived, like any blob an operation names: only the files that
    changed travel, since the others keep their hash. If it hasn't arrived yet,
    the device stays on what it has and looks again the next time.
 2. Check it: it lists its files as the app does, same genesis, its rules are
-   the ones the version states, and it carries every set of rules there has
-   been before it.
+   the ones the version states, and it carries the rules of every version
+   before it.
 3. Swap it in, and start the tool's network on it.
 
 A tool that no longer compiles in this version of the app can't be opened: it
@@ -363,7 +435,7 @@ the relay, or after a few seconds.
 What it hears this way, and whatever an open tool's network hears, goes
 into one live list per tool, which the launcher subscribes to:
 
-- **For the author, the open requests.** The **Propostes de canvis** tab has
+- **For the author, the open requests**, and who wants to be an author. The **Propostes de canvis** tab has
   a badge with how many there are. The tab lists them
   under **Rebudes**, for every tool at once: one item per open request,
   newest first, each with the tool's name and icon, when it was sent, and
@@ -480,7 +552,7 @@ be rules the tool had before, Accept is refused, as for any edit.
 Long-press a tool in the launcher → **Convida** opens a page with its link: as
 a QR code, as text, to copy and to share. Whoever opens the link joins the
 tool's network and sees all that is public in it. Private groups stay with
-their members. Its author can reset the link there (see
+their members. Its authors can reset the link there (see
 [Installing](#installing)).
 
 A link is opened from anywhere on the device, or pasted into the launcher:
@@ -530,7 +602,10 @@ name. Once it is cloned the app goes back to the launcher, where the clone is.
   needs a push service.
 - **Blocking and spam**, and any limit on how many strangers can send
   requests to a tool anyone can install. Comes with p2panda's own blocking.
-- **A lost author key.** The tool can't have new versions; it can be cloned.
+- **A lost author key.** If no other author is left, the tool can't have new
+  versions; it can be cloned.
+- **Telling of who wants to be an author by a notification.** It waits in
+  **Propostes de canvis**, and counts in its badge.
 - **Carrying a tool's operations into a clone.** Writing the original's
   operations again loses who wrote them and breaks the hashes payloads refer
   to each other by; keeping them as they were means a network accepting another's

@@ -50,7 +50,7 @@ impl MartaAndJoan {
     }
 
     async fn open_with_both_authors(dir: &Path) -> Self {
-        let both = Self::open(dir).await;
+        let both = Box::pin(Self::open(dir)).await;
         let request = ask(&both.joan, &both.marta, "Joan").await;
         both.marta
             .versions()
@@ -191,7 +191,7 @@ async fn one_who_was_declined_may_ask_again() {
 #[tokio::test(flavor = "multi_thread")]
 async fn nobody_moves_to_the_other_of_two_versions_until_an_author_merges_them() {
     let dir = tempfile::tempdir().unwrap();
-    let both = MartaAndJoan::open_with_both_authors(dir.path()).await;
+    let both = Box::pin(MartaAndJoan::open_with_both_authors(dir.path())).await;
     let pere = Credentials::generate();
     let pere = open_through(&both.relay, dir.path(), "pere", &pere, &both.martas).await;
     until_writable(&pere).await;
@@ -273,7 +273,7 @@ async fn nobody_moves_to_the_other_of_two_versions_until_an_author_merges_them()
 #[tokio::test(flavor = "multi_thread")]
 async fn one_who_is_no_longer_an_author_publishes_nothing_more() {
     let dir = tempfile::tempdir().unwrap();
-    let both = MartaAndJoan::open_with_both_authors(dir.path()).await;
+    let both = Box::pin(MartaAndJoan::open_with_both_authors(dir.path())).await;
     let (marta, joan) = (both.marta.versions(), both.joan.versions());
 
     joan.remove_author(key_of(&both.martas)).await.unwrap();
@@ -296,7 +296,7 @@ async fn one_who_is_no_longer_an_author_publishes_nothing_more() {
 #[tokio::test(flavor = "multi_thread")]
 async fn its_authors_are_known_with_the_node_closed() {
     let dir = tempfile::tempdir().unwrap();
-    let both = MartaAndJoan::open_with_both_authors(dir.path()).await;
+    let both = Box::pin(MartaAndJoan::open_with_both_authors(dir.path())).await;
     let mut authors = vec![key_of(&both.martas), key_of(&both.joans)];
     both.close().await;
 

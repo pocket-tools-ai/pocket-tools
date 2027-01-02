@@ -65,3 +65,16 @@ export async function ask(app: App, change: string, answer: string) {
 	// The answer shows while what it changed is still being checked.
 	await untilIdle(app);
 }
+
+/** In a talk: nothing else renames a tool in the editor. */
+export async function renameInEditor(app: App, name: string) {
+	await simulateVoice(app, { named: name });
+	await app.$('editor-talk').click();
+	await app.browser.waitUntil(
+		async () =>
+			(await app.browser.execute(() => window.appForTests.lastNamed())) ===
+			name,
+		{ timeoutMsg: `the tool was never called ${name}` },
+	);
+	await endTalk(app);
+}
