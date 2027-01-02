@@ -208,7 +208,7 @@ stays.
 
 - **Whoever wants to be one asks**: **Demana ser-ne autor** writes
   `ask-to-be-author`, with the name they go by in the app. The authors see it in
-  **Notificacions** and in **Autors**, and accept or decline it there. Being asked, and not
+  **Notificacions**, which leads to **Autors**, and accept or decline it there. Being asked, and not
   adding someone themselves, means that no key has to be passed around by
   hand.
 - **Their names and pictures** are `author-profile` operations, with the picture as

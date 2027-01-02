@@ -96,7 +96,7 @@ describe('a tool with several authors, from asking to be one to merging what two
 		await joan.$('authors-waiting').waitForDisplayed();
 	});
 
-	step('she finds him among the change requests, and accepts', async () => {
+	step('she is notified, and accepts him among the authors', async () => {
 		const badge = () => marta.$('home-notifications-badge');
 		await untilHeard(
 			marta,
@@ -105,9 +105,14 @@ describe('a tool with several authors, from asking to be one to merging what two
 		);
 		await marta.$('home-tab-notifications').click();
 		await marta.untilPage('notifications-tab');
-		await marta.$('author-request').waitForDisplayed();
-		assert.match(await marta.$('author-request').getText(), /joan/);
+		const request = marta.$('notifications-author-request');
+		await request.waitForDisplayed();
+		assert.match(await request.getText(), /joan/);
+		await request.$('.item-link').click();
+		await marta.untilPage('authors-page');
 		await marta.$('author-request-accept').click();
+		await marta.$('author-request').waitForExist({ reverse: true });
+		await goBack(marta);
 		await marta.$('notifications-empty').waitForDisplayed();
 		await marta.$('home-tab-tools').click();
 		await marta.untilPage('tools-tab');

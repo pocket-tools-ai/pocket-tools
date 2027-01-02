@@ -9,11 +9,7 @@
 	import { m } from './paraglide/messages.js';
 	import type { Tool } from './queries/tools';
 
-	let {
-		tool,
-		request,
-		namesTool = false,
-	}: { tool: Tool; request: AuthorRequestInfo; namesTool?: boolean } = $props();
+	let { tool, request }: { tool: Tool; request: AuthorRequestInfo } = $props();
 
 	let isAnswering = $state(false);
 
@@ -25,13 +21,7 @@
 	}
 </script>
 
-<ListItem
-	title={request.name}
-	footer={namesTool
-		? m.author_request_for_tool({ tool: tool.name })
-		: undefined}
-	data-testid="author-request"
->
+<ListItem title={request.name} data-testid="author-request">
 	{#snippet media()}<AuthorAvatar avatar={request.avatar} />{/snippet}
 	{#snippet after()}
 		<span class="answers">

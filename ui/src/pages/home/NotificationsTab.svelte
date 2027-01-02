@@ -11,7 +11,7 @@
 		SwipeoutButton,
 	} from 'framework7-svelte';
 
-	import AuthorRequestItem from '../../lib/AuthorRequestItem.svelte';
+	import AuthorAvatar from '../../lib/AuthorAvatar.svelte';
 	import ChangeRequestSheet from '../../lib/ChangeRequestSheet.svelte';
 	import MdiIcon from '../../lib/MdiIcon.svelte';
 	import type { MyChangeRequest } from '../../lib/bindings';
@@ -35,6 +35,7 @@
 		myRequests,
 		requestsToAnswer,
 	} from '../../lib/requests-of-all-tools.svelte';
+	import { showAuthors } from '../../lib/tool-actions';
 
 	let { isShown }: { isShown: boolean } = $props();
 
@@ -114,7 +115,16 @@
 		<BlockTitle>{m.author_requests()}</BlockTitle>
 		<List insetIos strongIos dividersIos>
 			{#each wantToBeAuthors.all as { tool, request } (request.hash)}
-				<AuthorRequestItem {tool} {request} namesTool />
+				<!-- Answered among the tool's authors, where who they join shows. -->
+				<ListItem
+					link="#"
+					title={request.name}
+					footer={m.author_request_for_tool({ tool: tool.name })}
+					data-testid="notifications-author-request"
+					onClick={() => showAuthors(tool)}
+				>
+					{#snippet media()}<AuthorAvatar avatar={request.avatar} />{/snippet}
+				</ListItem>
 			{/each}
 		</List>
 	{/if}
